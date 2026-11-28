@@ -11,6 +11,10 @@
     "OpenRouterImage",
     "OpenRouterImageConfig"
   ],
+  "roomkit_providers.image.xai": [
+    "XAIImage",
+    "XAIImageConfig"
+  ],
   "roomkit_providers.llm.anthropic": [
     "Anthropic",
     "AnthropicConfig"

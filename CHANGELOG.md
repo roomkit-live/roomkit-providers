@@ -38,6 +38,15 @@ nothing has been released yet.
   once, at most ten, each image with its usage and its cost. It is held to
   43 cases captured on RoomKit's Python provider, 41 replayed as Python and
   2 named, in Rust and through the Python binding.
+- xAI's image provider, in Rust and in Python: `XaiImage` and
+  `XaiImageConfig` in the `roomkit-providers-openai` crate, and
+  `roomkit_providers.image.xai` (`XAIImage`, `XAIImageConfig`), RoomKit's
+  Python `XAIImageProvider` on xAI's images API: one request for the `n`
+  images, a size as an aspect ratio and a resolution tier, an edit as JSON.
+  A generation that names a size or a configured resolution sends them,
+  where Python's fails before its request: the SDK's `images.generate` takes
+  neither. It is held to 62 cases captured on RoomKit's Python provider, 57
+  replayed as Python and 5 named, in Rust and through the Python binding.
 - The image providers in Python: `roomkit_providers.image.openai`
   (`OpenAIImage`, `OpenAIImageConfig`) and `roomkit_providers.image.gemini`
   (`GeminiImage`, `GeminiImageConfig`), each a RoomKit `ImageProvider` over

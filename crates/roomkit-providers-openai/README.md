@@ -743,6 +743,47 @@ It is held to 43 cases captured on RoomKit's Python provider
 `scripts/generate_openrouter_image_cases.py`), 41 replayed as Python and 2
 named.
 
+### xAI's images
+
+`XaiImage` is xAI's image provider, RoomKit's Python `XAIImageProvider`,
+configured with `XaiImageConfig` (the key, xAI's endpoint, the model,
+`grok-imagine-image-2.0` unless given, a quality and a resolution tier). Its
+catalogue, `catalog/xai_images.json`, is Python's: a model it tags `edit`
+takes reference images, and one it does not know is taken to.
+
+- A generation is `POST /v1/images/generations`, an edit `POST
+  /v1/images/edits`, both JSON, the key as a bearer. One request draws the
+  `n` images asked, inline (`response_format: b64_json`): an expiring URL is
+  no result.
+- A size is sent as xAI names a geometry: its pixels reduced to an aspect
+  ratio xAI offers (`19.5:9` for 13:6), and the smallest resolution tier that
+  covers its largest side (`1k` up to 1024, `2k` up to 2048). Another ratio,
+  or a larger side, is refused before any request, never rounded. A size
+  wins over the configured tier.
+- References are `image` for one, `images` for several, each `{"url",
+  "type": "image_url"}`: a remote URL as it is, inline bytes written again
+  as a canonical data URI.
+- The usage rides the first image alone: the input as the text input, the
+  output as the image's.
+- One try. A refusal is a `ProviderError` with xAI's status, tried again
+  only where the vendor ran nothing (408, 409, 429, 503); a request lost in
+  transport only where it never left. The controls of
+  `generate_with_options`, a mask and a progress callback are refused, as
+  Python's provider refuses them.
+
+Python's provider hands a generation's geometry to the SDK's
+`images.generate`, which takes neither `aspect_ratio` nor `resolution`: with
+a size or a configured resolution, it fails before its request. This one
+sends them in the body, as xAI's REST reference lists them
+(`a_generation_sends_its_ratio_and_its_tier`).
+
+It is held to 62 cases captured on RoomKit's Python provider
+(`tests/fixtures/python_xai_image_cases.json`, written by
+`scripts/generate_xai_image_cases.py`), 57 replayed as Python and 5 named:
+the two generations that name a geometry (questioned), a connection the fake
+refuses, a refusal's text bounded to 500 characters where Python repeats the
+whole body, and a page in place of JSON, which Python reads as no image.
+
 ## The wire cases
 
 `tests/fixtures/python_chat_cases.json` is written by

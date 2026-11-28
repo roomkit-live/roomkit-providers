@@ -1,0 +1,29 @@
+{
+ "generator": "scripts/generate_openai_catalogue.py",
+ "roomkit_version": "0.117.0.dev0",
+ "models": [
+  {
+   "id": "grok-imagine-image-2.0",
+   "display_name": "Grok Imagine Image 2.0",
+   "context_window": null,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [
+    "image_gen",
+    "edit"
+   ],
+   "pricing": null
+  },
+  {
+   "id": "grok-imagine-image",
+   "display_name": "Grok Imagine Image",
+   "context_window": null,
+   "supports_vision": false,
+   "deprecated": false,
+   "capabilities": [
+    "image_gen"
+   ],
+   "pricing": null
+  }
+ ]
+}

@@ -32,6 +32,7 @@ mod qwen;
 mod vertex;
 mod vllm;
 mod xai;
+mod xai_image;
 
 /// The entries of every vendor.
 pub(crate) static VENDORS: &[Entries] = &[
@@ -61,4 +62,5 @@ pub(crate) static IMAGE_VENDORS: &[ImageEntries] = &[
     ImageEntries::of::<openai_image::OpenAiImage>(),
     ImageEntries::of::<gemini_image::GeminiImage>(),
     ImageEntries::of::<openrouter_image::OpenRouterImage>(),
+    ImageEntries::of::<xai_image::XaiImage>(),
 ];

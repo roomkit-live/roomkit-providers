@@ -14,6 +14,7 @@ mod answer;
 mod config;
 mod openrouter;
 mod request;
+mod xai;
 
 use std::sync::{Arc, LazyLock};
 
@@ -35,6 +36,7 @@ use self::answer::{Event, PROVIDER, Previews};
 pub use self::config::OpenAiImageConfig;
 pub use self::openrouter::{OpenRouterImage, OpenRouterImageConfig};
 use self::request::{Asked, Checked};
+pub use self::xai::{XaiImage, XaiImageConfig};
 use crate::endpoint::OPENAI_BASE_URL;
 
 /// The most bytes of a whole answer read: ten images of the largest size.
