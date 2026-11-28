@@ -27,7 +27,7 @@ PYTHON_SOURCES := python tests/python examples benchmarks scripts/check-python.p
 	msrv msrv-toolchain hooks redis-test postgres-test postgres-fixture sqlite-fixture \
 	python-public-urls python-proxy-cases python-openai-config \
 	python-openai-chat-cases python-openai-image-cases python-openrouter-image-cases \
-	python-xai-image-cases \
+	python-xai-image-cases python-meta-image-cases \
 	python-openai-catalogue \
 	python-anthropic-config python-anthropic-messages-cases python-anthropic-catalogue \
 	python-gemini-config python-gemini-cases python-gemini-catalogue \
@@ -293,6 +293,12 @@ python-openrouter-image-cases:
 # its own requests: nothing is sent to a network.
 python-xai-image-cases:
 	$(PYTHON) scripts/generate_xai_image_cases.py
+
+# Rewrites the fixture of what RoomKit's Python Meta image provider sends and
+# reads, case by case. PYTHON needs roomkit's `meta` extra. The script answers
+# its own requests: nothing is sent to a network.
+python-meta-image-cases:
+	$(PYTHON) scripts/generate_meta_image_cases.py
 
 # Rewrites the fixture of the JSON forms of RoomKit's Python `AnthropicConfig`.
 python-anthropic-config:
