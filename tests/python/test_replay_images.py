@@ -14,6 +14,7 @@ import unittest
 
 from image_replay import IMAGE_GENERATE, IMAGE_WITH_OPTIONS, ImageReplays, every_case, made_wrong
 from roomkit_providers.image.gemini import GeminiImage, GeminiImageConfig
+from roomkit_providers.image.meta import MetaImage, MetaImageConfig
 from roomkit_providers.image.openai import OpenAIImage, OpenAIImageConfig
 from roomkit_providers.image.openrouter import OpenRouterImage, OpenRouterImageConfig
 from roomkit_providers.image.xai import XAIImage, XAIImageConfig
@@ -61,6 +62,18 @@ XAI = ImageReplays(
         "an_answer_in_html": ["the failure says"],
     },
 )
+META = ImageReplays(
+    vendor="meta",
+    provider=MetaImage,
+    config=MetaImageConfig,
+    fixture_name="python_meta_image_cases.json",
+    crate="openai",
+    # As the Rust replay names them.
+    named={
+        "never_connected": ["the failure's retryable differs"],
+        "an_answer_that_is_no_json": ["the failure's class differs", "the failure says"],
+    },
+)
 
 
 class ReplayTests(unittest.IsolatedAsyncioTestCase):
@@ -97,6 +110,16 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
             (IMAGE_GENERATE, "as Python"): 53,
             (IMAGE_GENERATE, "named"): 5,
             (IMAGE_WITH_OPTIONS, "as Python"): 4,
+        }
+        self.assertEqual(counts, expected)
+
+    async def test_every_meta_image_case_replays_as_python(self) -> None:
+        counts, wrong = await every_case(META)
+        self.assertEqual(wrong, [], "\n".join(wrong))
+        expected = {
+            (IMAGE_GENERATE, "as Python"): 51,
+            (IMAGE_GENERATE, "named"): 2,
+            (IMAGE_WITH_OPTIONS, "as Python"): 15,
         }
         self.assertEqual(counts, expected)
 

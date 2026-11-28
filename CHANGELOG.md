@@ -47,6 +47,15 @@ nothing has been released yet.
   where Python's fails before its request: the SDK's `images.generate` takes
   neither. It is held to 62 cases captured on RoomKit's Python provider, 57
   replayed as Python and 5 named, in Rust and through the Python binding.
+- Meta's image provider, in Rust and in Python: `MetaImage` and
+  `MetaImageConfig` in the `roomkit-providers-openai` crate, and
+  `roomkit_providers.image.meta` (`MetaImage`, `MetaImageConfig`), RoomKit's
+  Python `MetaImageProvider` on Muse Image: one request for the `n` images,
+  the generator's tools off unless asked, the reasoning strength, the
+  moderation and the format from the configuration or the call's controls,
+  the catalogue's capabilities refusing the rest, an edit as JSON. It is held
+  to 68 cases captured on RoomKit's Python provider, 66 replayed as Python
+  and 2 named, in Rust and through the Python binding.
 - The image providers in Python: `roomkit_providers.image.openai`
   (`OpenAIImage`, `OpenAIImageConfig`) and `roomkit_providers.image.gemini`
   (`GeminiImage`, `GeminiImageConfig`), each a RoomKit `ImageProvider` over

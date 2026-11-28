@@ -784,6 +784,45 @@ the two generations that name a geometry (questioned), a connection the fake
 refuses, a refusal's text bounded to 500 characters where Python repeats the
 whole body, and a page in place of JSON, which Python reads as no image.
 
+### Meta's images
+
+`MetaImage` is Meta's image provider, RoomKit's Python `MetaImageProvider`,
+configured with `MetaImageConfig` (the key, Meta's endpoint, the model,
+`muse-image-1.0` unless given, the tools the generator may use, a reasoning
+strength, a moderation and a format, each one of the values Python's
+configuration takes). Its catalogue, `catalog/meta_images.json`, is Python's,
+with Muse Image's capabilities.
+
+- A generation is `POST /v1/images/generations`, an edit `POST
+  /v1/images/edits`, both JSON, the key as a bearer. One request draws the
+  `n` images asked, inline (`response_format: b64_json`).
+- Meta's own fields ride every request. `tool_enablement` names the tools
+  the generator may use, off unless the configuration or the call's
+  `search_types` asks them: Meta turns them all on for a request that says
+  nothing. `reasoning_strength` is the configuration's, or the call's
+  `thinking_level` (`minimal` asks `low`); the moderation and the format are
+  the call's over the configuration's.
+- A generation is written as Python's SDK writes it, the members the SDK
+  takes in its order, then Meta's as its extra body; an edit as Python
+  builds it, its references as `images`, each `{"image_url": ...}`.
+- A size sets the ratio, `auto` included. The catalogue's capabilities
+  refuse what Muse Image does not take before any request: another control,
+  a thinking level or a format it does not offer, more than ten images or
+  sixteen references. A model the catalogue does not know takes no control.
+  A mask and a progress callback are refused.
+- An image's type is read off its bytes, Meta declaring none, WebP when they
+  show nothing. The usage rides the first image: the input's text and image
+  shares where Meta splits them, the output as the image's.
+- One try. A refusal is a `ProviderError` with Meta's status, tried again
+  only where the vendor ran nothing (408, 409, 429, 503); a request lost in
+  transport only where it never left.
+
+It is held to 68 cases captured on RoomKit's Python provider
+(`tests/fixtures/python_meta_image_cases.json`, written by
+`scripts/generate_meta_image_cases.py`), 66 replayed as Python and 2 named:
+a connection the fake refuses, and an answer that is no JSON, which Python's
+provider lets out as its JSON reader's own error.
+
 ## The wire cases
 
 `tests/fixtures/python_chat_cases.json` is written by

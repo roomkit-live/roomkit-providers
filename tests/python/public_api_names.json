@@ -3,6 +3,10 @@
     "GeminiImage",
     "GeminiImageConfig"
   ],
+  "roomkit_providers.image.meta": [
+    "MetaImage",
+    "MetaImageConfig"
+  ],
   "roomkit_providers.image.openai": [
     "OpenAIImage",
     "OpenAIImageConfig"

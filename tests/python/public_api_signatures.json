@@ -16,6 +16,23 @@
     "__init__": ["def", "*", "api_key", "model='gemini-nano-banana-2.1'", "image_size=None", "output_mime_type=None", "timeout=120.0", "connect_timeout=5.0"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.image.meta.MetaImage": {
+    "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
+    "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "catalog_entry": ["def"],
+    "close": ["async def"],
+    "generate": ["async def", "prompt", "*", "size=None", "n=1", "reference_images=None"],
+    "generate_with_options": ["async def", "prompt", "*", "size=None", "n=1", "reference_images=None", "options=None", "mask=None", "on_progress=None"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "supports_editing": ["property"]
+  },
+  "roomkit_providers.image.meta.MetaImageConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "base_url='https://api.meta.ai/v1'", "model='muse-image-1.0'", "tools=[]", "reasoning_strength=None", "moderation=None", "output_format=None", "timeout=120.0", "connect_timeout=5.0"],
+    "model_post_init": ["def", "context", "/"]
+  },
   "roomkit_providers.image.openai.OpenAIImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
     "__init__": ["def", "config"],

@@ -9,8 +9,8 @@ reasoning effort a turn with tools carries; for every vendor, the least
 effort a model takes and whether it reads images. A file is each model of
 the vendor's ``MODELS`` dumped with ``model_dump(mode="json")``, read by the
 contract's ``ModelInfo``; ``images.json`` holds OpenAI's image models and
-``openrouter_images.json`` OpenRouter's and ``xai_images.json`` xAI's, read by
-the contract's ``ImageCatalogEntry``.
+``openrouter_images.json`` OpenRouter's, ``xai_images.json`` xAI's and
+``meta_images.json`` Meta's, read by the contract's ``ImageCatalogEntry``.
 
 Run it with a Python interpreter that has ``roomkit`` installed
 (``make python-openai-catalogue``).
@@ -25,6 +25,7 @@ import roomkit
 from roomkit.providers.cerebras.models import MODELS as CEREBRAS
 from roomkit.providers.deepseek.models import MODELS as DEEPSEEK
 from roomkit.providers.kimi.models import MODELS as KIMI
+from roomkit.providers.meta.image_models import MODELS as META_IMAGES
 from roomkit.providers.meta.models import MODELS as META
 from roomkit.providers.minimax.models import MODELS as MINIMAX
 from roomkit.providers.openai.image_models import MODELS as OPENAI_IMAGES
@@ -57,6 +58,8 @@ FILES = {
     "openrouter_images.json": OPENROUTER_IMAGES,
     # xAI's image models: which of them edit is their edit tag.
     "xai_images.json": XAI_IMAGES,
+    # Meta's image models, each with its image capabilities.
+    "meta_images.json": META_IMAGES,
 }
 
 

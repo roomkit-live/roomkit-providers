@@ -1,0 +1,55 @@
+{
+ "generator": "scripts/generate_openai_catalogue.py",
+ "roomkit_version": "0.117.0.dev0",
+ "models": [
+  {
+   "id": "muse-image-1.0",
+   "display_name": "Muse Image 1.0",
+   "context_window": null,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [
+    "image_gen",
+    "edit"
+   ],
+   "pricing": null,
+   "image": {
+    "options": [
+     "output_format",
+     "moderation",
+     "thinking_level",
+     "search_types"
+    ],
+    "qualities": [],
+    "formats": [
+     "png",
+     "jpeg",
+     "webp"
+    ],
+    "backgrounds": [],
+    "aspect_ratios": [],
+    "image_sizes": [],
+    "thinking_levels": [
+     "minimal",
+     "high"
+    ],
+    "sizes": [
+     "auto"
+    ],
+    "flexible_size": true,
+    "max_images": 10,
+    "max_references": 16,
+    "mask": false,
+    "continuity": false,
+    "search_types": [
+     "web_search",
+     "image_search"
+    ],
+    "streaming": false,
+    "retirement_date": null,
+    "verified": "2026-09-27"
+   },
+   "aliases": []
+  }
+ ]
+}

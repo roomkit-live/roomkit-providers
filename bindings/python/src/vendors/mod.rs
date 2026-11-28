@@ -20,6 +20,7 @@ mod kimi;
 mod litellm;
 mod llamacpp;
 mod meta;
+mod meta_image;
 mod minimax;
 mod mistral;
 mod ollama;
@@ -63,4 +64,5 @@ pub(crate) static IMAGE_VENDORS: &[ImageEntries] = &[
     ImageEntries::of::<gemini_image::GeminiImage>(),
     ImageEntries::of::<openrouter_image::OpenRouterImage>(),
     ImageEntries::of::<xai_image::XaiImage>(),
+    ImageEntries::of::<meta_image::MetaImage>(),
 ];

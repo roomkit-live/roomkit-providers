@@ -13,6 +13,7 @@
 mod answer;
 mod common;
 mod config;
+mod meta;
 mod openrouter;
 mod request;
 mod xai;
@@ -35,6 +36,7 @@ use serde_json::Value;
 
 use self::answer::{Event, PROVIDER, Previews};
 pub use self::config::OpenAiImageConfig;
+pub use self::meta::{MetaImage, MetaImageConfig};
 pub use self::openrouter::{OpenRouterImage, OpenRouterImageConfig};
 use self::request::{Asked, Checked};
 pub use self::xai::{XaiImage, XaiImageConfig};
