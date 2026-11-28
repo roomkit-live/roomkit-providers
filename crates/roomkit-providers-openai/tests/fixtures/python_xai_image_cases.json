@@ -1,0 +1,4978 @@
+{
+ "generator": "scripts/generate_xai_image_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "7f25b8f52767d4e799092b28940f6ac430719151",
+ "roomkit_dirty": false,
+ "openai_version": "3.60.0",
+ "pydantic_version": "2.14.4",
+ "httpx2_version": "2.16.2",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "Every OPENAI_* variable of the environment is removed before a case runs: the SDK reads a key and a base URL from it when its client is given none.",
+  "versions": "The versions the fixture was written from.",
+  "provenance": "roomkit_commit is the commit roomkit was imported at, and roomkit_dirty whether the package's files had changes not committed then.",
+  "config": "The keyword arguments of XAIImageConfig. The key is a placeholder.",
+  "request": "What the image surface was asked: prompt, size, n, reference_images and mask (AIImagePart dumps), options (ImageOptions keywords, null for none) and progress: null for no callback, record for one that records each attempt it is told of, fail for one that records it, then raises RuntimeError('storage unavailable') when told of a succeeded one. image_generate calls generate, image_generate_with_options calls generate_with_options.",
+  "exchanges.request": "What Python sent: the method, the whole URL, the body, and three headers: authorization, the key replaced by <config key>, content-type and accept. A JSON body is written as JSON, its members in the order sent. A multipart body is written under multipart as its parts, in order: each its name, a file's file name, media type and bytes (base64), a field's text; its content type is written without its boundary, which the client draws at random. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "exchanges.response": "What the fake answered: status and headers with a body under json, or under chunks for a body read in several reads, and then, how the reads end after them. A failure in place of a response is under failure: no answer came.",
+  "expected": "What Python returned: results, each ImageResult dumped, or error: its class, its message, its text, the attributes of a ProviderError, raised_from, the class of the error it was raised from, and for an ImageGenerationError its attempts and results, dumped. progress lists, in order, every attempt the callback was told of, dumped. An attempt's id is drawn in order from 00000000-0000-4000-8000-000000000001.",
+  "compare": "On a call that fails, how a replay compares the failure. exactly lists what it reproduces as written. message says whose words the message holds: roomkit (RoomKit's own: compared), server (the text the server sent, handed on: compared), python_repr (RoomKit's text of the server's body, 'Error code: <status> - ' and Python's repr of the JSON: not compared), python_json (what Python's JSON reader says of a text: not compared), transport (the HTTP client's words for a request it would not write: not compared), sdk (the SDK's words: not compared). An attempt's error holds the failure's message: where the message is not compared, whether the attempt has one is.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': one the maintainer is asked about. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_size",
+  "a_configured_resolution"
+ ],
+ "cases": [
+  {
+   "name": "one_image",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_configured_quality",
+   "kinds": [
+    "answer",
+    "generate",
+    "options"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "quality": "low"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "quality": "low",
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "another_endpoint",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "base_url": "https://gateway.example/xai/v1/"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://gateway.example/xai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_endpoint_with_user_information",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "base_url": "https://user:secret@gateway.example/xai/v1"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://user:secret@gateway.example/xai/v1/images/generations",
+      "headers": {
+       "authorization": "Basic dXNlcjpzZWNyZXQ=",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "three_images",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 3,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 3,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "/9j/4CB0aGUgcmVzdCBvZiBhIGpwZWc=",
+         "mime_type": "image/jpeg"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png",
+         "revised_prompt": "a paper fox"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/jpeg;base64,/9j/4CB0aGUgcmVzdCBvZiBhIGpwZWc=",
+      "mime_type": "image/jpeg",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": "a paper fox",
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "eleven_images",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 11,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 11,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     },
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "no_image",
+   "kinds": [
+    "refused"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 0,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "n must be at least 1, got 0",
+     "text": "n must be at least 1, got 0",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_size",
+   "kinds": [
+    "generate",
+    "size"
+   ],
+   "call": "image_generate",
+   "questioned": "A possible defect: Python passes aspect_ratio and resolution to the SDK's images.generate, which takes neither, so a generation with a size or a configured resolution fails before its request; xAI's REST reference lists both in the body of /v1/images/generations, and an edit, posted as JSON, sends them.",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": "1024x768",
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "AsyncImages.generate() got an unexpected keyword argument 'aspect_ratio'",
+     "text": "xai: AsyncImages.generate() got an unexpected keyword argument 'aspect_ratio'",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": "TypeError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_configured_resolution",
+   "kinds": [
+    "generate",
+    "size"
+   ],
+   "call": "image_generate",
+   "questioned": "A possible defect: Python passes aspect_ratio and resolution to the SDK's images.generate, which takes neither, so a generation with a size or a configured resolution fails before its request; xAI's REST reference lists both in the body of /v1/images/generations, and an edit, posted as JSON, sends them.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "resolution": "2k"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "AsyncImages.generate() got an unexpected keyword argument 'resolution'",
+     "text": "xai: AsyncImages.generate() got an unexpected keyword argument 'resolution'",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": "TypeError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_size_that_is_no_size",
+   "kinds": [
+    "refused",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": "large",
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "size must be 'WIDTHxHEIGHT' (e.g. '1024x1024'), got 'large'",
+     "text": "size must be 'WIDTHxHEIGHT' (e.g. '1024x1024'), got 'large'",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_size_of_no_pixels",
+   "kinds": [
+    "refused",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": "0x1024",
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "size must have positive dimensions, got '0x1024'",
+     "text": "size must have positive dimensions, got '0x1024'",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_ratio_xai_does_not_offer",
+   "kinds": [
+    "refused",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": "1000x999",
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "size '1000x999' reduces to aspect ratio 1000:999, which xAI does not offer; supported ratios are 16:9, 19.5:9, 1:1, 1:2, 20:9, 2:1, 2:3, 3:2, 3:4, 4:3, 9:16, 9:19.5, 9:20",
+     "text": "size '1000x999' reduces to aspect ratio 1000:999, which xAI does not offer; supported ratios are 16:9, 19.5:9, 1:1, 1:2, 20:9, 2:1, 2:3, 3:2, 3:4, 4:3, 9:16, 9:19.5, 9:20",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_size_past_the_largest_tier",
+   "kinds": [
+    "refused",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": "4096x4096",
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "size '4096x4096' exceeds xAI's largest tier (2k)",
+     "text": "size '4096x4096' exceeds xAI's largest tier (2k)",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "an_edit_at_a_size",
+   "kinds": [
+    "answer",
+    "edit",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": "1024x768",
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "aspect_ratio": "4:3",
+       "resolution": "1k",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_at_a_size_written_loosely",
+   "kinds": [
+    "answer",
+    "edit",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": " 1536X1024 ",
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "aspect_ratio": "3:2",
+       "resolution": "2k",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_at_the_2k_tier",
+   "kinds": [
+    "answer",
+    "edit",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": "2048x2048",
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "aspect_ratio": "1:1",
+       "resolution": "2k",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_at_a_ratio_xai_spells_with_a_fraction",
+   "kinds": [
+    "answer",
+    "edit",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": "1300x600",
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "aspect_ratio": "19.5:9",
+       "resolution": "2k",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_at_the_fraction_in_portrait",
+   "kinds": [
+    "answer",
+    "edit",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": "600x1300",
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "aspect_ratio": "9:19.5",
+       "resolution": "2k",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_at_the_configured_resolution",
+   "kinds": [
+    "answer",
+    "edit",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "resolution": "2k"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "resolution": "2k",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_where_a_size_wins_over_the_configured_resolution",
+   "kinds": [
+    "answer",
+    "edit",
+    "size"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "resolution": "2k"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": "512x512",
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "aspect_ratio": "1:1",
+       "resolution": "1k",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "the_controls_of_another_entry",
+   "kinds": [
+    "options",
+    "refused"
+   ],
+   "call": "image_generate_with_options",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": {
+     "quality": "low"
+    },
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "XAIImageProvider does not support advanced image options",
+     "text": "XAIImageProvider does not support advanced image options",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_mask",
+   "kinds": [
+    "refused"
+   ],
+   "call": "image_generate_with_options",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": {
+     "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+     "mime_type": "image/png"
+    },
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "XAIImageProvider does not support advanced image options",
+     "text": "XAIImageProvider does not support advanced image options",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_progress_callback",
+   "kinds": [
+    "progress",
+    "refused"
+   ],
+   "call": "image_generate_with_options",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": "record"
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "XAIImageProvider does not support image progress callbacks",
+     "text": "XAIImageProvider does not support image progress callbacks",
+     "raised_from": null
+    },
+    "progress": []
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "with_options_and_none_given",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate_with_options",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_declared_type",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/webp"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/webp;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/webp",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_undeclared_jpeg",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "/9j/4CB0aGUgcmVzdCBvZiBhIGpwZWc="
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/jpeg;base64,/9j/4CB0aGUgcmVzdCBvZiBhIGpwZWc=",
+      "mime_type": "image/jpeg",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "undeclared_bytes_of_no_format",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "bm90IGFuIGltYWdlIG9mIGFueSBmb3JtYXQ="
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,bm90IGFuIGltYWdlIG9mIGFueSBmb3JtYXQ=",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_revised_prompt",
+   "kinds": [
+    "answer",
+    "generate"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png",
+         "revised_prompt": "a paper fox"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": "a paper fox",
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "no_usage_said",
+   "kinds": [
+    "answer",
+    "generate",
+    "usage"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {},
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_usage_of_its_input_alone",
+   "kinds": [
+    "answer",
+    "generate",
+    "usage"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_usage_written_as_fractions",
+   "kinds": [
+    "answer",
+    "generate",
+    "usage"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12.7,
+        "output_tokens": 4160.2
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "no_image_answered",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned 0 image(s) for a request of 1",
+     "text": "xAI returned 0 image(s) for a request of 1",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "images_answered_as_null",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": null
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned 0 image(s) for a request of 1",
+     "text": "xAI returned 0 image(s) for a request of 1",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "fewer_images_than_asked",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 2,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 2,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned 1 image(s) for a request of 2",
+     "text": "xAI returned 1 image(s) for a request of 2",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "more_images_than_asked",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned 2 image(s) for a request of 1",
+     "text": "xAI returned 2 image(s) for a request of 1",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "an_image_as_a_url",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "mime_type": "image/png",
+         "url": "https://imgen.x.ai/fox.jpg"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned image 0 without inline bytes despite the request naming b64_json; an expiring URL is not a result roomkit returns (RFC \u00a725.3)",
+     "text": "xAI returned image 0 without inline bytes despite the request naming b64_json; an expiring URL is not a result roomkit returns (RFC \u00a725.3)",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "an_image_of_no_bytes",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned image 0 without inline bytes despite the request naming b64_json; an expiring URL is not a result roomkit returns (RFC \u00a725.3)",
+     "text": "xAI returned image 0 without inline bytes despite the request naming b64_json; an expiring URL is not a result roomkit returns (RFC \u00a725.3)",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "the_second_image_without_bytes",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 2,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 2,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        },
+        {
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned image 1 without inline bytes despite the request naming b64_json; an expiring URL is not a result roomkit returns (RFC \u00a725.3)",
+     "text": "xAI returned image 1 without inline bytes despite the request naming b64_json; an expiring URL is not a result roomkit returns (RFC \u00a725.3)",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "an_answer_that_is_no_object",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": [
+       1,
+       2
+      ]
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned 0 image(s) for a request of 1",
+     "text": "xAI returned 0 image(s) for a request of 1",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "an_answer_in_html",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html><body>Service unavailable</body></html>"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xAI returned 0 image(s) for a request of 1",
+     "text": "xAI returned 0 image(s) for a request of 1",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "an_answer_that_is_no_json",
+   "kinds": [
+    "answer",
+    "failure"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "not json"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Expecting value: line 1 column 1 (char 0)",
+     "text": "xai: Expecting value: line 1 column 1 (char 0)",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": "JSONDecodeError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_json"
+   }
+  },
+  {
+   "name": "an_edit_of_one_reference",
+   "kinds": [
+    "answer",
+    "edit"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_of_two_references",
+   "kinds": [
+    "answer",
+    "edit"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     },
+     {
+      "url": "data:image/jpeg;base64,/9j/4CB0aGUgcmVzdCBvZiBhIGpwZWc=",
+      "mime_type": "image/jpeg"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "images": [
+        {
+         "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "type": "image_url"
+        },
+        {
+         "url": "data:image/jpeg;base64,/9j/4CB0aGUgcmVzdCBvZiBhIGpwZWc=",
+         "type": "image_url"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_reference_of_wrapped_base64",
+   "kinds": [
+    "answer",
+    "edit"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhE\nUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_remote_reference",
+   "kinds": [
+    "answer",
+    "edit"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "https://example.com/fox.png",
+      "mime_type": null
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "image": {
+        "url": "https://example.com/fox.png",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_with_a_configured_quality",
+   "kinds": [
+    "answer",
+    "edit",
+    "options"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "quality": "low"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "quality": "low",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_on_a_model_the_catalogue_does_not_know",
+   "kinds": [
+    "answer",
+    "edit"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "grok-imagine-image-3"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-3",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": [
+        {
+         "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+         "mime_type": "image/png"
+        }
+       ],
+       "usage": {
+        "input_tokens": 12,
+        "output_tokens": 4160,
+        "total_tokens": 4172,
+        "cost_in_usd_ticks": 700000000
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "results": [
+     {
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png",
+      "revised_prompt": null,
+      "usage": {
+       "input_tokens": 12,
+       "output_image_tokens": 4160
+      },
+      "attempt_id": null,
+      "provider_request_id": null,
+      "raw_usage": {},
+      "effective_options": {},
+      "metadata": {},
+      "width": null,
+      "height": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "references_on_a_model_that_does_not_edit",
+   "kinds": [
+    "refused"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "grok-imagine-image"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "model 'grok-imagine-image' does not take reference images; an edit silently redrawn from the prompt alone would drop them (RFC \u00a725.4)",
+     "text": "model 'grok-imagine-image' does not take reference images; an edit silently redrawn from the prompt alone would drop them (RFC \u00a725.4)",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "a_reference_that_is_no_base64",
+   "kinds": [
+    "refused"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     },
+     {
+      "url": "data:image/png;base64,not*base64",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "reference image 1: data URI payload is not valid base64",
+     "text": "reference image 1: data URI payload is not valid base64",
+     "raised_from": "ValueError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class"
+    ],
+    "message": "roomkit"
+   }
+  },
+  {
+   "name": "refused_with_400",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"Client specified an invalid argument\", \"error\": \"The prompt was refused.\"}"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 400 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "text": "xai (400): Error code: 400 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": 400,
+     "raised_from": "BadRequestError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_repr"
+   }
+  },
+  {
+   "name": "refused_with_408",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 408,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"Client specified an invalid argument\", \"error\": \"The prompt was refused.\"}"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 408 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "text": "xai (408): Error code: 408 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": true,
+     "status_code": 408,
+     "raised_from": "APIStatusError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_repr"
+   }
+  },
+  {
+   "name": "refused_with_409",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 409,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"Client specified an invalid argument\", \"error\": \"The prompt was refused.\"}"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 409 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "text": "xai (409): Error code: 409 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": true,
+     "status_code": 409,
+     "raised_from": "ConflictError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_repr"
+   }
+  },
+  {
+   "name": "refused_with_429",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"Client specified an invalid argument\", \"error\": \"The prompt was refused.\"}"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 429 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "text": "xai (429): Error code: 429 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": true,
+     "status_code": 429,
+     "raised_from": "RateLimitError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_repr"
+   }
+  },
+  {
+   "name": "refused_with_500",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"Client specified an invalid argument\", \"error\": \"The prompt was refused.\"}"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 500 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "text": "xai (500): Error code: 500 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": 500,
+     "raised_from": "InternalServerError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_repr"
+   }
+  },
+  {
+   "name": "refused_with_503",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 503,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"Client specified an invalid argument\", \"error\": \"The prompt was refused.\"}"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 503 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "text": "xai (503): Error code: 503 - {'code': 'Client specified an invalid argument', 'error': 'The prompt was refused.'}",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": true,
+     "status_code": 503,
+     "raised_from": "InternalServerError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_repr"
+   }
+  },
+  {
+   "name": "a_refusal_in_text",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 502,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "Bad gateway"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Bad gateway",
+     "text": "xai (502): Bad gateway",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": 502,
+     "raised_from": "InternalServerError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "server"
+   }
+  },
+  {
+   "name": "a_refusal_with_no_body",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 500",
+     "text": "xai (500): Error code: 500",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": 500,
+     "raised_from": "InternalServerError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "sdk"
+   }
+  },
+  {
+   "name": "a_refusal_of_a_long_body",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "text": "xai (400): xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": 400,
+     "raised_from": "BadRequestError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "server"
+   }
+  },
+  {
+   "name": "an_edit_refused",
+   "kinds": [
+    "failure",
+    "status"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "make it blue",
+    "size": null,
+    "n": 1,
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/edits",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "make it blue",
+       "n": 1,
+       "response_format": "b64_json",
+       "image": {
+        "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+        "type": "image_url"
+       }
+      }
+     },
+     "response": {
+      "status": 422,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"Client specified an invalid argument\", \"error\": \"The reference is too large.\"}"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Error code: 422 - {'code': 'Client specified an invalid argument', 'error': 'The reference is too large.'}",
+     "text": "xai (422): Error code: 422 - {'code': 'Client specified an invalid argument', 'error': 'The reference is too large.'}",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": 422,
+     "raised_from": "UnprocessableEntityError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "python_repr"
+   }
+  },
+  {
+   "name": "never_connected",
+   "kinds": [
+    "failure",
+    "transport"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Connection error.",
+     "text": "xai: Connection error.",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": true,
+     "status_code": null,
+     "raised_from": "APIConnectionError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "sdk"
+   }
+  },
+  {
+   "name": "lost_once_sent",
+   "kinds": [
+    "failure",
+    "transport"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"data\": [{\"b64_json\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\", \"mime_"
+      ],
+      "then": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Connection error.",
+     "text": "xai: Connection error.",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": "APIConnectionError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "sdk"
+   }
+  },
+  {
+   "name": "timed_out_once_sent",
+   "kinds": [
+    "failure",
+    "transport"
+   ],
+   "call": "image_generate",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "prompt": "an origami fox",
+    "size": null,
+    "n": 1,
+    "reference_images": [],
+    "options": null,
+    "mask": null,
+    "progress": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.x.ai/v1/images/generations",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 120.0,
+       "write": 120.0,
+       "pool": 120.0
+      },
+      "body": {
+       "model": "grok-imagine-image-2.0",
+       "prompt": "an origami fox",
+       "n": 1,
+       "response_format": "b64_json"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"data\": [{\"b64_json\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\", \"mime_"
+      ],
+      "then": "the read times out"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ProviderError",
+     "message": "Request timed out.",
+     "text": "xai: Request timed out.",
+     "before_request": false,
+     "context_overflow": null,
+     "provider": "xai",
+     "retryable": false,
+     "status_code": null,
+     "raised_from": "APITimeoutError"
+    }
+   },
+   "compare": {
+    "exactly": [
+     "class",
+     "status_code",
+     "retryable",
+     "provider",
+     "context_overflow",
+     "before_request"
+    ],
+    "message": "sdk"
+   }
+  }
+ ]
+}
