@@ -11,6 +11,7 @@
 //! it billed: the host decides, RFC §25.2).
 
 mod answer;
+mod common;
 mod config;
 mod openrouter;
 mod request;

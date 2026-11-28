@@ -31,6 +31,7 @@ use roomkit_providers_client::{
 use serde_json::{Map, Value, json};
 
 pub use self::config::OpenRouterImageConfig;
+use super::common;
 
 /// The name of the provider's failures.
 const PROVIDER: &str = "openrouter";
@@ -159,7 +160,7 @@ impl OpenRouterImage {
             .client
             .send(call)
             .await
-            .map_err(|failure| self.failed(&failure))?;
+            .map_err(|failure| common::failed(&self.exit, &failure))?;
         let answer: Value = serde_json::from_slice(&answer)
             .map_err(|error| self.exit.leave(&Failure::malformed(&error)))?;
         let Value::Object(payload) = answer else {
@@ -168,17 +169,6 @@ impl OpenRouterImage {
             ));
         };
         Ok(payload)
-    }
-
-    /// The client's `failure` as the provider's: a request lost in transport
-    /// is tried again only where it never left, the vendor having run
-    /// nothing (Python's `never_sent`).
-    fn failed(&self, failure: &Failure) -> ProviderError {
-        let mut error = self.exit.leave(failure);
-        if let Some(transport) = failure.transport_of() {
-            error.retryable = transport.unsent;
-        }
-        error
     }
 
     /// Generates the `n` images `options` asks of `prompt`.
@@ -353,13 +343,12 @@ fn usage_of(usage: Option<&Value>) -> Metadata {
     let Some(Value::Object(usage)) = usage else {
         return counters;
     };
-    let whole = |value: &Value| value.as_i64().or_else(|| value.as_f64().map(f64_whole));
     let counted = [
         ("prompt_tokens", "input_tokens"),
         ("completion_tokens", "output_image_tokens"),
     ];
     for (said, counter) in counted {
-        if let Some(count) = usage.get(said).and_then(whole) {
+        if let Some(count) = usage.get(said).and_then(common::count_of) {
             counters.insert(counter.to_owned(), count.into());
         }
     }
@@ -367,15 +356,6 @@ fn usage_of(usage: Option<&Value>) -> Metadata {
         counters.insert("cost".to_owned(), cost.into());
     }
     counters
-}
-
-/// A count written as a fraction, whole as Python's `int` makes it.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "Python's int() of a float truncates; a count past 64 bits saturates"
-)]
-fn f64_whole(value: f64) -> i64 {
-    value.trunc() as i64
 }
 
 impl ImageProvider for OpenRouterImage {

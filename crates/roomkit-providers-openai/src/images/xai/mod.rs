@@ -15,18 +15,18 @@ use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValu
 use roomkit::model::Metadata;
 use roomkit_ai::image::{
     GenerateOptions, ImageCatalogEntry, ImageError, ImageProvider, ImageRequestError, ImageResult,
-    PAID_GENERATION_RETRYABLE, ParseDataUriOptions, PayloadMimeTypeOptions, parse_data_uri,
-    parse_size, payload_mime_type, to_data_uri,
+    ParseDataUriOptions, PayloadMimeTypeOptions, parse_data_uri, parse_size, payload_mime_type,
+    to_data_uri,
 };
 use roomkit_ai::{AiImagePart, ProviderError, ProviderErrorOptions};
 use roomkit_core::rules::python_repr;
 use roomkit_providers_client::endpoint::{has_user_information, joined};
-use roomkit_providers_client::failure::{MESSAGE_LIMIT, own, told};
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, tried_again};
 use serde_json::{Map, Value, json};
 
 pub use self::config::XaiImageConfig;
+use super::common;
 
 /// The name of the provider's failures.
 const PROVIDER: &str = "xai";
@@ -107,7 +107,7 @@ impl XaiImage {
             timeouts: Timeouts::new(config.timeout, config.connect_timeout)?,
             max_retries: 0,
             retry: RETRY,
-            refused,
+            refused: common::sdk_refusal,
             tried_again: tried_again!("roomkit::providers::xai"),
         };
         let mut client = Client::new(settings)?;
@@ -168,20 +168,9 @@ impl XaiImage {
             .client
             .send(call)
             .await
-            .map_err(|failure| self.failed(&failure))?;
+            .map_err(|failure| common::failed(&self.exit, &failure))?;
         serde_json::from_slice(&answer)
             .map_err(|error| self.exit.leave(&Failure::malformed(&error)))
-    }
-
-    /// The client's `failure` as the provider's: a request lost in transport
-    /// is tried again only where it never left, the vendor having run
-    /// nothing (Python's `never_sent`).
-    fn failed(&self, failure: &Failure) -> ProviderError {
-        let mut error = self.exit.leave(failure);
-        if let Some(transport) = failure.transport_of() {
-            error.retryable = transport.unsent;
-        }
-        error
     }
 
     /// Generates the `n` images `options` asks of `prompt`: an edit of the
@@ -233,27 +222,6 @@ fn headers_of(config: &XaiImageConfig, url: &reqwest::Url) -> Result<HeaderMap, 
         headers.insert(AUTHORIZATION, bearer);
     }
     Ok(headers)
-}
-
-/// The failure of a request xAI refused: its status and what it answered,
-/// the body written after `Error code: <status> - ` when it is JSON, else
-/// the text alone, as Python's `status_error_text` words it. Tried again
-/// only where the vendor ran nothing (`PAID_GENERATION_RETRYABLE`).
-fn refused(status: u16, body: &[u8]) -> Failure {
-    let answered = String::from_utf8_lossy(body);
-    let text = answered.trim();
-    let said = if text.is_empty() {
-        vec![own(format!("Error code: {status}"))]
-    } else if serde_json::from_str::<Value>(text).is_ok() {
-        vec![
-            own(format!("Error code: {status} - ")),
-            told(text.to_owned(), MESSAGE_LIMIT),
-        ]
-    } else {
-        vec![told(text.to_owned(), MESSAGE_LIMIT)]
-    };
-    let retryable = PAID_GENERATION_RETRYABLE.contains(&status);
-    Failure::said(said, retryable, Some(status))
 }
 
 /// A failure of the provider's own, in its words: final.
@@ -419,26 +387,16 @@ fn usage_of(usage: Option<&Value>) -> Metadata {
     let Some(Value::Object(usage)) = usage else {
         return counters;
     };
-    let whole = |value: &Value| value.as_i64().or_else(|| value.as_f64().map(f64_whole));
     let counted = [
         ("input_tokens", "input_tokens"),
         ("output_tokens", "output_image_tokens"),
     ];
     for (said, counter) in counted {
-        if let Some(count) = usage.get(said).and_then(whole) {
+        if let Some(count) = usage.get(said).and_then(common::count_of) {
             counters.insert(counter.to_owned(), count.into());
         }
     }
     counters
-}
-
-/// A count written as a fraction, whole as Python's `int` makes it.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "Python's int() of a float truncates; a count past 64 bits saturates"
-)]
-fn f64_whole(value: f64) -> i64 {
-    value.trunc() as i64
 }
 
 /// Whether the catalogue's `entry` takes reference images: its `edit` tag.
