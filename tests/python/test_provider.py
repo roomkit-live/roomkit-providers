@@ -1169,7 +1169,9 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
                 # it hands it to Python itself.
                 asking.cancel()
                 await asyncio.wait_for(waiting, 30)
-                # It is dropped before its thread has let go of it.
+                # Two calls still count a moment: the refused stream's reading,
+                # until it is closed, and the dropped call, until its thread
+                # has let go of it.
                 deadline = loop.time() + 30
                 while _native._activity() and loop.time() < deadline:
                     await asyncio.sleep(0.001)
