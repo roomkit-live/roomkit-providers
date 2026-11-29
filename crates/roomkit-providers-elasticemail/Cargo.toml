@@ -1,0 +1,50 @@
+[package]
+name = "roomkit-providers-elasticemail"
+description = "The Elastic Email provider: a room's messages sent through Elastic Email's v2 API, held to the wire cases of RoomKit's Python provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/src", "/tests"]
+keywords = ["email", "provider", "elasticemail", "roomkit"]
+categories = ["api-bindings", "email"]
+
+[features]
+# For a replay of recorded cases outside this crate's tests, a binding's:
+# the provider's requests are sent to a local fake of its endpoint. Not for
+# a host: nothing of it shows in the documentation.
+replay = ["roomkit-providers-client/replay"]
+
+[dependencies]
+# RoomKit's core: the email provider interface the provider implements,
+# the event a room delivers and the result a send answers, and the
+# telemetry a send's measure is recorded on.
+roomkit = { workspace = true }
+roomkit-ai = { workspace = true }
+roomkit-core = { workspace = true }
+# The HTTP client the provider is built on: its request, the bounds of an
+# answer, the one exit of its failures, and what the delivery providers
+# read alike.
+roomkit-providers-client = { workspace = true }
+# The base URL a configuration names, checked as Python checks it.
+roomkit-providers-http = { workspace = true }
+# The URL and the headers of a request, as the client takes them.
+# `rustls-no-provider` makes the HTTP client take the configuration given
+# it.
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The form a request sent, read back by a test.
+url = { workspace = true }
+# The replay of the recorded cases, and the local fake of the endpoint it
+# and the other tests send to.
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "sync", "test-util"] }
+
+[lints]
+workspace = true

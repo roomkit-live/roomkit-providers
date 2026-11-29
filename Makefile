@@ -28,6 +28,7 @@ PYTHON_SOURCES := python tests/python examples benchmarks scripts/check-python.p
 	python-public-urls python-api-base-urls python-proxy-cases python-openai-config \
 	python-openai-chat-cases python-openai-image-cases python-openrouter-image-cases \
 	python-xai-image-cases python-meta-image-cases \
+	python-sendgrid-email-cases python-elasticemail-email-cases \
 	python-openai-catalogue \
 	python-anthropic-config python-anthropic-messages-cases python-anthropic-catalogue \
 	python-gemini-config python-gemini-cases python-gemini-catalogue \
@@ -304,6 +305,18 @@ python-xai-image-cases:
 # its own requests: nothing is sent to a network.
 python-meta-image-cases:
 	$(PYTHON) scripts/generate_meta_image_cases.py
+
+# Rewrites the fixture of what RoomKit's Python SendGrid provider sends and
+# reads, case by case. PYTHON needs roomkit's `httpx` extra. The script
+# answers its own requests: nothing is sent to a network.
+python-sendgrid-email-cases:
+	$(PYTHON) scripts/generate_sendgrid_email_cases.py
+
+# Rewrites the fixture of what RoomKit's Python Elastic Email provider sends
+# and reads, case by case. PYTHON needs roomkit's `httpx` extra. The script
+# answers its own requests: nothing is sent to a network.
+python-elasticemail-email-cases:
+	$(PYTHON) scripts/generate_elasticemail_email_cases.py
 
 # Rewrites the fixture of the JSON forms of RoomKit's Python `AnthropicConfig`.
 python-anthropic-config:

@@ -1,0 +1,4695 @@
+{
+ "generator": "scripts/generate_sendgrid_email_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "645f86610933be8f1c935f5f616fde869f308be3",
+ "roomkit_dirty": false,
+ "httpx_version": "0.29.0",
+ "pydantic_version": "2.14.4",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "Every SENDGRID_* variable of the environment is removed before a case runs.",
+  "config": "The keyword arguments of SendGridConfig. The key is a placeholder.",
+  "request": "What the channel hands send(event, to, from_, subject): the content of the event the room delivers (an agent's message in room-1), the recipient, and the sender and subject, null where the channel passes none.",
+  "exchanges.request": "What Python sent: the method, the whole URL, the body as JSON with its members in the order sent, and the headers the provider decides: authorization, the key replaced by <config key>, content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "a_text_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_subject",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": "Your order"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "Your order",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sender_of_the_call",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": "sales@example.com",
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "sales@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_sender_of_the_call",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": "",
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_subject",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": ""
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sender_s_name",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "from_name": "The Desk"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com",
+        "name": "The Desk"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sender_s_name_and_another_sender",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "from_name": "The Desk"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": "sales@example.com",
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "sales@example.com",
+        "name": "The Desk"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_sender_s_name",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "from_name": ""
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_recipient_with_a_display_name",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "Alice <Alice@Example.com>",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "Alice <Alice@Example.com>"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_recipient",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": ""
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_beyond_ascii",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": "\u00c9t\u00e9 \u00ab 2026 \u00bb"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "\u00c9t\u00e9 \u00ab 2026 \u00bb",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_that_looks_like_markup",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "<b>5 > 3 & \"quoted\"</b>\\u0000\t"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "<b>5 > 3 & \"quoted\"</b>\\u0000\t"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_html_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "<p>Hi</p>",
+     "format": "html"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/html",
+         "value": "<p>Hi</p>"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_markdown_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "**Hi**"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/html",
+         "value": "**Hi**"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message_and_its_plain_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "<p>Hi</p>",
+     "format": "html",
+     "plain_text": "Hi"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/html",
+         "value": "<p>Hi</p>"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_system_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "system",
+     "body": "The room was closed.",
+     "code": "closed"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "The room was closed."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_and_its_body",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code",
+     "body": "Your code is 1234."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your code is 1234."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_without_a_body",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "None"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_empty_rich_message",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": ""
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_media",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://example.com/a.png",
+     "mime_type": "image/png"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Look:"
+      },
+      {
+       "type": "text",
+       "body": "here"
+      }
+     ]
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_location",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "location",
+     "latitude": 45.5,
+     "longitude": -73.6
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_answer_without_an_id",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {},
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_id",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": ""
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_200",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "x-message-id": "m2"
+      },
+      "json": {}
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m2",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_with_a_body",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "accepted"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_that_names_its_error",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"The from address does not match a verified Sender Identity.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "The from address does not match a verified Sender Identity.",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_of_two_errors",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"The subject is required.\", \"field\": \"from\", \"help\": null}, {\"message\": \"The content is required.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "The subject is required.",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_without_errors",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": []}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_that_repeats_the_key",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"The key placeholder-not-a-key is not allowed to send.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "The key placeholder-not-a-key is not allowed to send.",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_after_a_byte_order_mark",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "\ufeff{\"errors\": [{\"message\": \"The subject is required.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "The subject is required.",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_of_nothing_said",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_error_has_no_message",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"field\": \"from\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_message_is_empty",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_message_is_no_text",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": 42, \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_message_is_null",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": null, \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_errors_are_no_list",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": \"bad\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_first_error_is_no_object",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [\"bad\"]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_that_is_a_list",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "[1]"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_that_is_no_json",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "Bad Request"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_unknown_key",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"Bad key.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "auth_error",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_forbidden_sender",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"The from address is not verified.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_403",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "too_many_requests",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"Slow down.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "rate_limit",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_payload_too_large",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 413,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"message\": \"Too large.\", \"field\": \"from\", \"help\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_413",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_server_error",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>oops</html>"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_500",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_service_unavailable",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 503,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_503",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_redirect",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 302,
+      "headers": {
+       "location": "https://elsewhere.example/send"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_302",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "refused",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "lost_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "chunks": [
+       "acc"
+      ],
+      "then": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "peer closed connection without sending complete message body",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "chunks": [
+       "acc"
+      ],
+      "then": "the read times out"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "another_endpoint",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "https://mail.example.com/v3/mail/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://mail.example.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_endpoint_ending_in_a_slash",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "https://mail.example.com/send/"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://mail.example.com/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_endpoint_with_a_query",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "https://mail.example.com/send?region=eu"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://mail.example.com/send?region=eu",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_local_endpoint",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "http://127.0.0.1:8025/v3/mail/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "http://127.0.0.1:8025/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the_configuration_s_timeouts",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "timeout": 12.5,
+    "connect_timeout": 2
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 2.0,
+       "read": 12.5,
+       "write": 12.5,
+       "pool": 12.5
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_endpoint_over_http_elsewhere",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "http://mail.example.com/v3/mail/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for SendGridConfig\nbase_url\n  Value error, API base URL must use https (plain http only to this machine), got http://mail.example.com [type=value_error, input_value='http://mail.example.com/v3/mail/send', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "an_endpoint_with_credentials",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "https://user:secret@mail.example.com/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for SendGridConfig\nbase_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@mail.example.com/send', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "an_endpoint_without_a_host",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "mail.example.com/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for SendGridConfig\nbase_url\n  Value error, API base URL must have a scheme and host [type=value_error, input_value='mail.example.com/send', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  }
+ ]
+}

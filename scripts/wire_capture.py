@@ -28,11 +28,16 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from urllib.parse import parse_qsl
 
+import httpx
 import httpx2
 import pydantic
 import roomkit
+from roomkit.models.enums import ChannelType
+from roomkit.models.event import EventContent, EventSource, RoomEvent
 from roomkit.providers.ai import AIContext, AIImagePart, AIProvider, ProviderError
+from roomkit.providers.email import EmailProvider
 from roomkit.providers.image import (
     ImageAttempt,
     ImageGenerationError,
@@ -54,6 +59,8 @@ LISTING = "list_models"
 # The calls of an image provider a case may run (RFC §25).
 IMAGE_GENERATE = "image_generate"
 IMAGE_WITH_OPTIONS = "image_generate_with_options"
+# The call of an email provider a case runs (RFC §A.2).
+EMAIL_SEND = "email_send"
 
 # How the reads of a body fail after its chunks.
 LOST = "the connection is lost"
@@ -327,12 +334,16 @@ def named_key(value: str | None, request_key: str | None = REQUEST_KEY) -> str |
 def request_form(request: Any, headers: dict[str, Any]) -> dict[str, Any]:
     """``request`` as the fixture writes it, with the ``headers`` its
     generator keeps of it. A multipart body is written as its parts, in
-    order (``multipart_form``), its content type without its boundary."""
+    order (``multipart_form``), its content type without its boundary; a
+    form, as its pairs of name and value, in order, an empty value kept."""
     content_type = request.headers.get("content-type") or ""
     if content_type.startswith("multipart/form-data"):
         if "content-type" in headers:
             headers = {**headers, "content-type": "multipart/form-data"}
         body: Any = {"multipart": multipart_form(request.content, content_type)}
+    elif content_type.startswith("application/x-www-form-urlencoded"):
+        pairs = parse_qsl(request.content.decode(), keep_blank_values=True, strict_parsing=True)
+        body = {"form": [list(pair) for pair in pairs]}
     else:
         body = json.loads(request.content) if request.content else None
     return {
@@ -510,6 +521,101 @@ async def image_outcome(provider: ImageProvider, call: str, request: dict[str, A
     if request["progress"] is not None:
         written["progress"] = told
     return written
+
+
+class Measures:
+    """The telemetry a transport channel hands its provider
+    (``provider._telemetry``), keeping each measure the provider writes: its
+    name, unit and attributes. Its value, a duration, differs at each run and
+    is left out."""
+
+    def __init__(self) -> None:
+        self.written: list[dict[str, Any]] = []
+
+    def record_metric(
+        self,
+        name: str,
+        value: float,
+        *,
+        unit: str = "",
+        attributes: dict[str, Any] | None = None,
+    ) -> None:
+        self.written.append({"name": name, "unit": unit, "attributes": attributes or {}})
+
+
+CONTENT = pydantic.TypeAdapter(EventContent)
+
+
+def email_event(content: dict[str, Any]) -> RoomEvent:
+    """The event a room delivers to an email channel: an agent's message of
+    ``content``."""
+    source = EventSource(channel_id="agent", channel_type=ChannelType.AI)
+    return RoomEvent(room_id="room-1", source=source, content=CONTENT.validate_python(content))
+
+
+async def email_outcome(provider: EmailProvider, request: dict[str, Any]) -> dict[str, Any]:
+    """What ``send`` of an email provider returns for ``request`` (its
+    content, ``to``, ``from_`` and ``subject``), or the error it raised, and
+    the measures it wrote on the telemetry it was handed."""
+    measures = Measures()
+    provider._telemetry = measures  # type: ignore[attr-defined]
+    event = email_event(request["content"])
+    written: dict[str, Any]
+    try:
+        result = await provider.send(
+            event, request["to"], from_=request["from_"], subject=request["subject"]
+        )
+        written = {"result": result.model_dump(mode="json")}
+    except Exception as failed:
+        written = {"error": error_form(failed)}
+    written["measures"] = measures.written
+    return written
+
+
+async def email_case(
+    case: Case, wire: Wire, construct: Callable[[], EmailProvider]
+) -> dict[str, Any]:
+    """One case of an email provider, as the fixture writes it: the provider
+    ``construct`` builds, its client sending through ``wire``, or the error
+    its configuration raised; then what its ``send`` gave. An error is
+    compared as ``compare`` says: no provider reproduces Python's classes,
+    and a configuration refused (``configuration``) replays as Python's
+    when it is refused in words Python's hold."""
+    compare: dict[str, Any] | None = None
+    try:
+        provider = built_on(wire, construct)
+    except Exception as failed:
+        expected: dict[str, Any] = {"error": error_form(failed), "measures": []}
+        compare = {"exactly": [], "message": "configuration"}
+    else:
+        try:
+            expected = await email_outcome(provider, case.request)
+        finally:
+            await provider.close()
+        if "error" in expected:
+            compare = {"exactly": [], "message": "python"}
+    wire.all_asked_for()
+    turn: dict[str, Any] = {"request": case.request, "exchanges": wire.exchanges}
+    turn["expected"] = expected
+    if compare is not None:
+        turn["compare"] = compare
+    return case_form(case, {}, [turn])
+
+
+def built_on(wire: Wire, construct: Callable[[], Any]) -> Any:
+    """What ``construct`` builds, every ``httpx.AsyncClient`` it makes sending
+    through ``wire``: for a provider that makes its own client and takes no
+    transport, with the rest of what it gives the client kept."""
+    made = httpx.AsyncClient
+
+    def client(*args: Any, **kwargs: Any) -> Any:
+        return made(*args, **kwargs, transport=httpx.MockTransport(wire))
+
+    httpx.AsyncClient = client  # type: ignore[misc]
+    try:
+        return construct()
+    finally:
+        httpx.AsyncClient = made  # type: ignore[misc]
 
 
 def texts_in(value: Any) -> list[str]:

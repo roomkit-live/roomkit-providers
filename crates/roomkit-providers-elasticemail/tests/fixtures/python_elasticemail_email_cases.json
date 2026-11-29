@@ -1,0 +1,4974 @@
+{
+ "generator": "scripts/generate_elasticemail_email_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "645f86610933be8f1c935f5f616fde869f308be3",
+ "roomkit_dirty": false,
+ "httpx_version": "0.29.0",
+ "pydantic_version": "2.14.4",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "Every ELASTICEMAIL_* variable of the environment is removed before a case runs.",
+  "config": "The keyword arguments of ElasticEmailConfig. The key is a placeholder; it rides the body, as apikey, written as it was sent.",
+  "request": "What the channel hands send(event, to, from_, subject): the content of the event the room delivers (an agent's message in room-1), the recipient, and the sender and subject, null where the channel passes none.",
+  "exchanges.request": "What Python sent: the method, the whole URL, the body as the pairs of its form in the order sent, an empty value kept, and the headers the provider decides: authorization, content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "a_text_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_subject",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": "Your order"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         "Your order"
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sender_of_the_call",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": "sales@example.com",
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "sales@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_sender_of_the_call",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": "",
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sender_s_name",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "from_name": "The Desk"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ],
+        [
+         "fromName",
+         "The Desk"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_sender_s_name",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "from_name": ""
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_not_transactional",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "is_transactional": false
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "false"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_recipient_with_a_display_name",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "Alice <Alice@Example.com>",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "Alice <Alice@Example.com>"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_beyond_ascii",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": "\u00c9t\u00e9 \u00ab 2026 \u00bb"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         "\u00c9t\u00e9 \u00ab 2026 \u00bb"
+        ],
+        [
+         "bodyText",
+         "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_a_form_escapes",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "a+b=c & d%20e ~*'()!;/?:@$,#[]"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": "1 + 1 = 2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         "1 + 1 = 2"
+        ],
+        [
+         "bodyText",
+         "a+b=c & d%20e ~*'()!;/?:@$,#[]"
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_html_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "<p>Hi</p>",
+     "format": "html"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         ""
+        ],
+        [
+         "bodyHtml",
+         "<p>Hi</p>"
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_markdown_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "**Hi**"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         ""
+        ],
+        [
+         "bodyHtml",
+         "**Hi**"
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_system_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "system",
+     "body": "The room was closed."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "The room was closed."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_without_a_body",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "None"
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_media",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://example.com/a.png",
+     "mime_type": "image/png"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_answer_without_data",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_without_a_transaction",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {}
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_transaction_that_is_no_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": 42,
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for ProviderResult\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_transaction_that_is_null",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": null,
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "data_that_is_null",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": null
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'NoneType' object has no attribute 'get'",
+     "text": "'NoneType' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "data_that_is_a_list",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "success_written_as_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": "false"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "success_written_as_a_number",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": 1
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_201",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_that_names_its_error",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": "Not enough credit."
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Not enough credit.",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_without_an_error",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "unknown_error",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_that_repeats_the_key",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": "Access denied for key placeholder-not-a-key."
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Access denied for key placeholder-not-a-key.",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_after_a_byte_order_mark",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "\ufeff{\"success\": true, \"data\": {\"transactionid\": \"tx-0001\", \"messageid\": \"m-1\"}}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_error_is_empty",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": ""
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_error_is_null",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": null
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_whose_error_is_no_text",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": 42
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for ProviderResult\nerror\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_answer_without_success",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {}
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "unknown_error",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_object",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {}
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "unknown_error",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_that_is_a_list",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": []
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_answer_that_is_no_json",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "OK"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)",
+     "text": "Expecting value: line 1 column 1 (char 0)",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_empty_answer",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)",
+     "text": "Expecting value: line 1 column 1 (char 0)",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_bad_request",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": "Bad request."
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_unknown_key",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": "Bad key."
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "auth_error",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_forbidden_sender",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": "Forbidden."
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_403",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "too_many_requests",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": false,
+       "error": "Slow down."
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "rate_limit",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_server_error",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>oops</html>"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_500",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_redirect",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 301,
+      "headers": {
+       "location": "https://elsewhere.example/send"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_301",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "refused",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "lost_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"success\": true, \"data\": {\"transacti"
+      ],
+      "then": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "peer closed connection without sending complete message body",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"success\": true, \"data\": {\"transacti"
+      ],
+      "then": "the read times out"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "another_endpoint",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "https://mail.example.com/v2/email/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://mail.example.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_endpoint_ending_in_a_slash",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "https://mail.example.com/send/"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://mail.example.com/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_local_endpoint",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "http://localhost:8025/v2/email/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "http://localhost:8025/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the_configuration_s_timeouts",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "timeout": 12.5,
+    "connect_timeout": 2
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 2.0,
+       "read": 12.5,
+       "write": 12.5,
+       "pool": 12.5
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Your order has shipped."
+        ],
+        [
+         "bodyHtml",
+         ""
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_endpoint_over_http_elsewhere",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "http://mail.example.com/v2/email/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for ElasticEmailConfig\nbase_url\n  Value error, API base URL must use https (plain http only to this machine), got http://mail.example.com [type=value_error, input_value='http://mail.example.com/v2/email/send', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "an_endpoint_with_credentials",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "base_url": "https://user:secret@mail.example.com/send"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for ElasticEmailConfig\nbase_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@mail.example.com/send', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  }
+ ]
+}

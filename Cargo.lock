@@ -1988,6 +1988,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-elasticemail"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "roomkit-providers-examples"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -2186,6 +2202,21 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "roomkit-providers-sendgrid"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
