@@ -19,6 +19,18 @@ nothing has been released yet.
 
 ### Added
 
+- SendGrid's and Elastic Email's email providers, in Rust and in Python:
+  `SendGrid` and `SendGridConfig` in the `roomkit-providers-sendgrid`
+  crate, `ElasticEmail` and `ElasticEmailConfig` in
+  `roomkit-providers-elasticemail`, and `roomkit_providers.email.sendgrid`
+  and `.elasticemail`, RoomKit's Python `SendGridProvider` and
+  `ElasticEmailProvider` on the core's `EmailProvider` (RFC Appendix A.2),
+  the provider of RoomKit's email channel. Each writes the
+  `roomkit.delivery.send_ms` measure where Python's does. They are held to
+  60 cases (SendGrid, 57 replayed as Python and 3 named) and 53 (Elastic
+  Email, 43 and 10) captured on RoomKit's Python providers, in Rust and
+  through the Python binding. The HTTP crate gains `validate_api_base_url`,
+  Python's check of a base URL a key rides to.
 - `OpenAI`'s image provider, in Rust: `OpenAiImage` and `OpenAiImageConfig`
   in the `roomkit-providers-openai` crate, RoomKit's Python
   `OpenAIImageProvider` on the contract's `ImageProvider` (RFC §25):

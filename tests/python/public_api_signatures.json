@@ -1,4 +1,28 @@
 {
+  "roomkit_providers.email.elasticemail.ElasticEmail": {
+    "__bases__": ["bases", "roomkit.providers.email.base.EmailProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "name": ["property"],
+    "send": ["async def", "event", "to", "from_=None", "subject=None"]
+  },
+  "roomkit_providers.email.elasticemail.ElasticEmailConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "from_email", "from_name=None", "is_transactional=True", "base_url='https://api.elasticemail.com/v2/email/send'", "timeout=30.0", "connect_timeout=5.0"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.email.sendgrid.SendGrid": {
+    "__bases__": ["bases", "roomkit.providers.email.base.EmailProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "name": ["property"],
+    "send": ["async def", "event", "to", "from_=None", "subject=None"]
+  },
+  "roomkit_providers.email.sendgrid.SendGridConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "from_email", "from_name=None", "base_url='https://api.sendgrid.com/v3/mail/send'", "timeout=30.0", "connect_timeout=5.0"],
+    "model_post_init": ["def", "context", "/"]
+  },
   "roomkit_providers.image.gemini.GeminiImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
     "__init__": ["def", "config"],

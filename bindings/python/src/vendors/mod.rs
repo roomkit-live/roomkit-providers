@@ -5,8 +5,10 @@
 //! them, in `vendor` and in `provider`.
 //!
 //! Adding a provider adds its module here, and its line in [`VENDORS`]; an
-//! image provider, its line in [`IMAGE_VENDORS`].
+//! image provider, its line in [`IMAGE_VENDORS`]; an email provider, its
+//! line in [`EMAIL_VENDORS`].
 
+use super::email_vendor::EmailEntries;
 use super::image_vendor::ImageEntries;
 use super::vendor::Entries;
 
@@ -14,6 +16,7 @@ mod anthropic;
 mod azure;
 mod cerebras;
 mod deepseek;
+mod elasticemail_email;
 mod gemini;
 mod gemini_image;
 mod kimi;
@@ -30,6 +33,7 @@ mod openrouter;
 mod openrouter_image;
 mod polargrid;
 mod qwen;
+mod sendgrid_email;
 mod vertex;
 mod vllm;
 mod xai;
@@ -65,4 +69,10 @@ pub(crate) static IMAGE_VENDORS: &[ImageEntries] = &[
     ImageEntries::of::<openrouter_image::OpenRouterImage>(),
     ImageEntries::of::<xai_image::XaiImage>(),
     ImageEntries::of::<meta_image::MetaImage>(),
+];
+
+/// The entries of every email vendor (RFC Appendix A.2).
+pub(crate) static EMAIL_VENDORS: &[EmailEntries] = &[
+    EmailEntries::of::<sendgrid_email::SendGrid>(),
+    EmailEntries::of::<elasticemail_email::ElasticEmail>(),
 ];

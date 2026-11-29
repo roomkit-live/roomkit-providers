@@ -15,6 +15,8 @@
 use pyo3::prelude::*;
 
 mod dynamic;
+mod email;
+mod email_vendor;
 mod errors;
 mod fork;
 mod image;
@@ -24,6 +26,8 @@ mod runtime;
 mod stream;
 #[cfg(feature = "testing")]
 mod testing;
+#[cfg(feature = "testing")]
+mod testing_email;
 #[cfg(feature = "testing")]
 mod testing_image;
 mod vendor;
@@ -36,6 +40,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<stream::PythonStream>()?;
     vendor::register(module)?;
     image_vendor::register(module)?;
+    email_vendor::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())

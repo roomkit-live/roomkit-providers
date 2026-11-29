@@ -1,4 +1,12 @@
 {
+  "roomkit_providers.email.elasticemail": [
+    "ElasticEmail",
+    "ElasticEmailConfig"
+  ],
+  "roomkit_providers.email.sendgrid": [
+    "SendGrid",
+    "SendGridConfig"
+  ],
   "roomkit_providers.image.gemini": [
     "GeminiImage",
     "GeminiImageConfig"

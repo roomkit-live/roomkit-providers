@@ -517,6 +517,38 @@ drawn = await images.generate_with_options("an origami fox", n=2, on_progress=to
   `ProviderError` otherwise. A paid generation is never tried again on its
   own.
 
+## Email providers
+
+`roomkit_providers.email` holds the email providers (RFC Appendix A.2), one
+module per vendor, each a RoomKit `EmailProvider` that takes RoomKit's own
+configuration of the vendor as well:
+
+```python
+from roomkit.channels import EmailChannel
+from roomkit_providers.email.sendgrid import SendGrid, SendGridConfig
+
+# from roomkit.providers.sendgrid import SendGridProvider, SendGridConfig
+provider = SendGrid(SendGridConfig(api_key=..., from_email="desk@example.com"))
+kit.register_channel(EmailChannel("email", provider=provider))
+```
+
+| Module | Provider | In place of RoomKit's |
+| --- | --- | --- |
+| `roomkit_providers.email.sendgrid` | `SendGrid`, `SendGridConfig` | `SendGridProvider` |
+| `roomkit_providers.email.elasticemail` | `ElasticEmail`, `ElasticEmailConfig` | `ElasticEmailProvider` |
+
+- **What is sent and given is RoomKit's**: the same request, the same
+  `ProviderResult`, a refusal a failed result in RoomKit's words, and the
+  same `roomkit.delivery.send_ms` measure on the telemetry the channel hands
+  the provider, a send that fails after its request included.
+- **A connection that failed** is a failed result whose error is the
+  client's words, not httpx's.
+- **A key a refusal repeats** is taken out of the result's error.
+- **An answer of success that does not read** (Elastic Email) raises a
+  `ProviderError`, where RoomKit's provider lets its reader's own exception
+  through (`ValidationError`, `AttributeError`, `JSONDecodeError`).
+- **`parse_inbound` raises `NotImplementedError`**, as RoomKit's does.
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

@@ -1099,6 +1099,7 @@ dependencies = [
  "futures-core",
  "jiff",
  "reqwest",
+ "roomkit",
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-http",
@@ -1109,6 +1110,20 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "roomkit-providers-elasticemail"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -1228,8 +1243,10 @@ dependencies = [
  "pyo3",
  "roomkit",
  "roomkit-ai",
+ "roomkit-core",
  "roomkit-providers-anthropic",
  "roomkit-providers-client",
+ "roomkit-providers-elasticemail",
  "roomkit-providers-gemini",
  "roomkit-providers-llamacpp",
  "roomkit-providers-mistral",
@@ -1237,6 +1254,7 @@ dependencies = [
  "roomkit-providers-openai",
  "roomkit-providers-polargrid",
  "roomkit-providers-python-forms",
+ "roomkit-providers-sendgrid",
  "serde",
  "serde_json",
  "tokio",
@@ -1249,6 +1267,20 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "roomkit",
  "roomkit-ai",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-sendgrid"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
  "serde",
  "serde_json",
 ]

@@ -421,7 +421,7 @@ def _multipart(body: bytes, content_type: str) -> list[dict[str, Any]] | None:
 def _body_of(seen: Seen, sent: Any) -> Any:
     """The body `seen`, as the fixture writes the one Python sent: JSON, or,
     where the fixture writes a form (``{"form": [[name, value], ...]}``), its
-    pairs decoded, in order, or a multipart body (``{"multipart": [...]}``),
+    pairs decoded, in order, an empty value kept, or a multipart body (``{"multipart": [...]}``),
     its parts read with the boundary `seen` names, in order."""
     if not seen.body:
         return None
@@ -429,7 +429,8 @@ def _body_of(seen: Seen, sent: Any) -> Any:
         parts = _multipart(seen.body, seen.headers.get("content-type", ""))
         return None if parts is None else {"multipart": parts}
     if isinstance(sent, dict) and "form" in sent:
-        return {"form": [list(pair) for pair in parse_qsl(seen.body.decode())]}
+        pairs = parse_qsl(seen.body.decode(), keep_blank_values=True)
+        return {"form": [list(pair) for pair in pairs]}
     return json.loads(seen.body)
 
 

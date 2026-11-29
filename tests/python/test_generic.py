@@ -62,7 +62,12 @@ SHARED_MODULES = {
     "python/roomkit_providers/image/__init__.py",
     "python/roomkit_providers/image/_config.py",
     "python/roomkit_providers/image/_provider.py",
+    "python/roomkit_providers/email/__init__.py",
+    "python/roomkit_providers/email/_config.py",
+    "python/roomkit_providers/email/_provider.py",
     "bindings/python/src/dynamic.rs",
+    "bindings/python/src/email.rs",
+    "bindings/python/src/email_vendor.rs",
     "bindings/python/src/errors.rs",
     "bindings/python/src/fork.rs",
     "bindings/python/src/image.rs",
@@ -73,6 +78,7 @@ SHARED_MODULES = {
     "bindings/python/src/stream.rs",
     "bindings/python/src/testing.rs",
     "bindings/python/src/testing_image.rs",
+    "bindings/python/src/testing_email.rs",
     "bindings/python/src/vendor.rs",
 }
 # The tests of the shared part, which run with no vendor.
@@ -80,6 +86,7 @@ SHARED_TESTS = {
     "tests/python/test_generic.py",
     "tests/python/test_provider.py",
     "tests/python/test_image_provider.py",
+    "tests/python/test_email_provider.py",
 }
 # The one shared file a provider adds a line to: the list of the vendors.
 VENDOR_LIST = "bindings/python/src/vendors/mod.rs"
@@ -291,29 +298,39 @@ def defined_in(node: ast.ClassDef) -> set[str]:
     return names
 
 
-def shared_class(kind: Path, module: str, name: str) -> ast.ClassDef | None:
-    """The class `name` the shared module `module` of `kind` defines, or
-    takes from another kind's, where it takes it; None where it holds no
-    such class."""
+def shared_classes(kind: Path, module: str, name: str) -> list[ast.ClassDef]:
+    """The class `name` the shared module `module` of `kind` defines, with
+    each it derives from that the module takes from another kind's, or the
+    class it takes under that name: what a vendor's class derives from.
+    Empty where the module holds no such class."""
     tree = ast.parse((kind / f"{module}.py").read_text(encoding="utf-8"))
+    # Each name the module takes from another kind's, as it holds it.
+    taken = {
+        alias.asname or alias.name: (node.module, alias.name)
+        for node in tree.body
+        if isinstance(node, ast.ImportFrom) and node.level == 2 and node.module
+        for alias in node.names
+    }
+
+    def held(local: str) -> list[ast.ClassDef]:
+        other, _, taken_from = taken[local][0].partition(".")
+        return shared_classes(PACKAGE / other, taken_from, taken[local][1])
+
     for node in tree.body:
         if isinstance(node, ast.ClassDef) and node.name == name:
-            return node
-        taken = isinstance(node, ast.ImportFrom) and node.level == 2 and node.module
-        if taken and name in {alias.name for alias in node.names}:
-            other, _, taken_from = node.module.partition(".")
-            return shared_class(PACKAGE / other, taken_from, name)
-    return None
+            bases = [base.id for base in node.bases if isinstance(base, ast.Name)]
+            return [node, *(found for base in bases if base in taken for found in held(base))]
+    return held(name) if name in taken else []
 
 
 def defined_by_the_shared_classes(kind: Path) -> dict[str, set[str]]:
     """What each shared class of `kind` defines, by the class's name: the
-    classes its shared modules hold."""
+    classes its shared modules hold, with what they derive from."""
     defined = {}
     for name, module in SHARED_CLASSES.items():
-        shared = shared_class(kind, module, name)
-        if shared is not None:
-            defined[name] = defined_in(shared)
+        shared = shared_classes(kind, module, name)
+        if shared:
+            defined[name] = set().union(*(defined_in(node) for node in shared))
     return defined
 
 
@@ -380,7 +397,9 @@ class GenericTests(unittest.TestCase):
         the vendors, and on a name written in pieces or in another case."""
         for vendor, module in sorted(package_modules().items()):
             own = [module, binding_modules()[vendor], ROOT / VENDOR_LIST]
-            self.assertEqual(len(named_in(own, {vendor})), 3, vendor)
+            # By its module's name: a vendor of another kind may write the
+            # binding's name of it, ``<vendor>_<kind>``, in the list alone.
+            self.assertEqual(len(named_in(own, {module.stem})), 3, vendor)
         # Each name a vendor goes by, its module's own among them: an image
         # vendor named in the shared part as its module is named is found.
         for vendor in sorted(vendors()):
@@ -538,7 +557,7 @@ class GenericTests(unittest.TestCase):
         for module in sorted(binding_modules().values()):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
-                self.assertRegex(text, r"impl (Image)?Vendor for")
+                self.assertRegex(text, r"impl (Image|Email)?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)
                 self.assertNotIn("catch_unwind", text)

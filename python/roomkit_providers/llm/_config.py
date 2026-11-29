@@ -37,6 +37,12 @@ def shown_url(url: str) -> str:
     return f"{read.scheme}://{host}" + ("" if port is None else f":{port}")
 
 
+# The entry of the native module that reads a vendor's configuration, by
+# the kind of provider the vendor is one of: a vendor of one kind may hold
+# the name of a vendor of another.
+_FORM_ENTRIES = {"llm": "config_form", "email": "email_config_form"}
+
+
 class Config(BaseModel):
     """A provider's configuration: a pydantic model of its members.
 
@@ -67,6 +73,11 @@ class Config(BaseModel):
     which writes it masked: ``api_key`` unless it says another. The last
     four may be left out.
 
+    A kind of provider other than language models states its own
+    configuration, which its vendors derive theirs from and which names no
+    vendor (``class Config(SharedConfig, kind="email")``): it says which
+    entries of the native module read its vendors' configurations.
+
     What every configuration then does:
 
     - ``repr`` never shows a key, which is a ``SecretStr`` or the class is
@@ -94,6 +105,9 @@ class Config(BaseModel):
     _rewritten: ClassVar[frozenset[str]] = frozenset()
     _urls: ClassVar[frozenset[str]] = frozenset({"base_url"})
     _key: ClassVar[str] = "api_key"
+    _kind: ClassVar[str] = "llm"
+    """The kind of provider the vendor is one of: a kind's own
+    configuration, which its vendors derive theirs from, says which."""
 
     def __init__(self, /, **data: Any) -> None:
         if _process.forked():
@@ -107,6 +121,7 @@ class Config(BaseModel):
         cls,
         *,
         vendor: str | None = None,
+        kind: str | None = None,
         stands_for: type[BaseModel] | None = None,
         decided: tuple[str, ...] = (),
         rewritten: tuple[str, ...] = (),
@@ -123,6 +138,7 @@ class Config(BaseModel):
         cls,
         *,
         vendor: str | None = None,
+        kind: str | None = None,
         stands_for: type[BaseModel] | None = None,
         decided: tuple[str, ...] = (),
         rewritten: tuple[str, ...] = (),
@@ -131,6 +147,14 @@ class Config(BaseModel):
         **kwargs: Any,
     ) -> None:
         super().__pydantic_init_subclass__(**kwargs)
+        if kind is not None:
+            # A kind's own configuration, which no vendor's is yet.
+            if vendor is not None:
+                raise TypeError("a kind's configuration names no vendor")
+            if kind not in _FORM_ENTRIES:
+                raise TypeError(f"the native module reads no configuration of the kind {kind!r}")
+            cls._kind = kind
+            return
         # A configuration derived from a provider's keeps that provider's key.
         named = key if vendor is not None else cls._key
         held = cls.model_fields.get(named)
@@ -183,11 +207,17 @@ class Config(BaseModel):
         if type(self)._key in asked:
             # The key is no member the reading rewrites, and is not sent.
             asked[type(self)._key] = ""
-        read = json.loads(_native.config_form(type(self)._vendor, json.dumps(asked)))
+        read = json.loads(type(self)._form(json.dumps(asked)))
         for name in sorted(rewritten):
             if getattr(self, name) != read[name]:
                 setattr(self, name, read[name])
         return self
+
+    @classmethod
+    def _form(cls, asked: str) -> str:
+        """What the vendor's own reading makes of `asked`, a configuration's
+        JSON form: read by the entries of the vendor's kind."""
+        return getattr(_native, _FORM_ENTRIES[cls._kind])(cls._vendor, asked)
 
     def _decide(self, unset: frozenset[str]) -> None:
         """Take from the native module what the vendor decides of `unset`,
@@ -199,7 +229,7 @@ class Config(BaseModel):
             # The key decides nothing, and is not sent to decide.
             asked[type(self)._key] = ""
         with failing_as_roomkit():
-            decided = json.loads(_native.config_form(type(self)._vendor, json.dumps(asked)))
+            decided = json.loads(type(self)._form(json.dumps(asked)))
         for name in sorted(unset):
             if getattr(self, name) != decided[name]:
                 setattr(self, name, decided[name])
@@ -258,6 +288,13 @@ class Veiled:
         own = self.own()
         key = getattr(own, type(own)._key, None)
         return _native.provider(self._own._vendor, own.model_dump_json(), key)
+
+    def native_email(self) -> _native._EmailProvider:
+        """The native email provider of the configuration, with the key it
+        states."""
+        own = self.own()
+        key = getattr(own, type(own)._key, None)
+        return _native.email_provider(self._own._vendor, own.model_dump_json(), key)
 
     def native_image(self) -> _native._ImageProvider:
         """The native image provider of the configuration, with the key it
