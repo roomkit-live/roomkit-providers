@@ -8,11 +8,13 @@ mod words;
 use std::net::{IpAddr, ToSocketAddrs};
 
 use self::authority::Authority;
+pub(crate) use self::authority::DELIMITER_LOOKALIKES;
 use self::host::Host;
-use self::words::{quoted, tuple};
+pub(crate) use self::words::quoted;
+use self::words::tuple;
 
 /// The names of this machine a URL may not name.
-const LOCALHOST_NAMES: [&str; 3] = ["localhost", "ip6-localhost", "ip6-loopback"];
+pub(crate) const LOCALHOST_NAMES: [&str; 3] = ["localhost", "ip6-localhost", "ip6-loopback"];
 
 /// The keyword arguments of Python's `validate_public_url`: `allowed_schemes=("http",
 /// "https")` and `resolve_dns=True`.

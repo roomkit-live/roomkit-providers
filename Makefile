@@ -25,7 +25,7 @@ PYTHON_SOURCES := python tests/python examples benchmarks scripts/check-python.p
 
 .PHONY: all fmt fmt-check clippy no-network-test test examples doc deny \
 	msrv msrv-toolchain hooks redis-test postgres-test postgres-fixture sqlite-fixture \
-	python-public-urls python-proxy-cases python-openai-config \
+	python-public-urls python-api-base-urls python-proxy-cases python-openai-config \
 	python-openai-chat-cases python-openai-image-cases python-openrouter-image-cases \
 	python-xai-image-cases python-meta-image-cases \
 	python-openai-catalogue \
@@ -254,6 +254,11 @@ api-snapshot:
 # network.
 python-public-urls:
 	$(PYTHON) scripts/generate_python_public_urls.py
+
+# Rewrites the HTTP crate's fixture of what RoomKit's Python decides of a
+# table of API base URLs: the URL taken, or the words of its refusal.
+python-api-base-urls:
+	$(PYTHON) scripts/generate_python_api_base_urls.py
 
 # Rewrites the fixture of which proxy the client of RoomKit's Python providers
 # takes for a table of environments. PYTHON needs roomkit's `openai` extra.

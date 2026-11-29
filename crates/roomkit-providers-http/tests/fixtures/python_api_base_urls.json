@@ -1,0 +1,341 @@
+{
+ "generator": "scripts/generate_python_api_base_urls.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "645f86610933be8f1c935f5f616fde869f308be3",
+ "roomkit_dirty": false,
+ "python_version": "3.13.3",
+ "cases": [
+  {
+   "url": "https://api.sendgrid.com/v3/mail/send",
+   "taken": "https://api.sendgrid.com/v3/mail/send"
+  },
+  {
+   "url": "https://sandbox.example.com",
+   "taken": "https://sandbox.example.com"
+  },
+  {
+   "url": "https://sandbox.example.com/",
+   "taken": "https://sandbox.example.com"
+  },
+  {
+   "url": "https://sandbox.example.com/v1//",
+   "taken": "https://sandbox.example.com/v1"
+  },
+  {
+   "url": "https://sandbox.example.com/send?region=eu",
+   "taken": "https://sandbox.example.com/send?region=eu"
+  },
+  {
+   "url": "https://sandbox.example.com/send#part",
+   "taken": "https://sandbox.example.com/send#part"
+  },
+  {
+   "url": "https://sandbox.example.com:8443/send",
+   "taken": "https://sandbox.example.com:8443/send"
+  },
+  {
+   "url": "HTTPS://Example.COM/Send/",
+   "taken": "HTTPS://Example.COM/Send"
+  },
+  {
+   "url": "https://ex%61mple.com",
+   "taken": "https://ex%61mple.com"
+  },
+  {
+   "url": "https://bücher.example",
+   "taken": "https://bücher.example"
+  },
+  {
+   "url": "https://xn--bcher-kva.example",
+   "taken": "https://xn--bcher-kva.example"
+  },
+  {
+   "url": "https://localhost:99999",
+   "taken": "https://localhost:99999"
+  },
+  {
+   "url": "http://127.0.0.1:8401",
+   "taken": "http://127.0.0.1:8401"
+  },
+  {
+   "url": "http://127.0.0.1:8401/",
+   "taken": "http://127.0.0.1:8401"
+  },
+  {
+   "url": "http://localhost:8401/",
+   "taken": "http://localhost:8401"
+  },
+  {
+   "url": "http://LOCALHOST:8401",
+   "taken": "http://LOCALHOST:8401"
+  },
+  {
+   "url": "http://localhost.",
+   "taken": "http://localhost."
+  },
+  {
+   "url": "http://localhost..",
+   "taken": "http://localhost.."
+  },
+  {
+   "url": "http://ip6-localhost",
+   "taken": "http://ip6-localhost"
+  },
+  {
+   "url": "http://ip6-loopback/v1",
+   "taken": "http://ip6-loopback/v1"
+  },
+  {
+   "url": "http://[::1]:8401",
+   "taken": "http://[::1]:8401"
+  },
+  {
+   "url": "http://[0:0:0:0:0:0:0:1]",
+   "taken": "http://[0:0:0:0:0:0:0:1]"
+  },
+  {
+   "url": "http://[::ffff:127.0.0.1]",
+   "taken": "http://[::ffff:127.0.0.1]"
+  },
+  {
+   "url": "http://127.1:8401",
+   "taken": "http://127.1:8401"
+  },
+  {
+   "url": "http://127.0.0.1.",
+   "taken": "http://127.0.0.1."
+  },
+  {
+   "url": "http://127.255.255.255",
+   "taken": "http://127.255.255.255"
+  },
+  {
+   "url": "http://2130706433",
+   "taken": "http://2130706433"
+  },
+  {
+   "url": "http://0x7f.1",
+   "taken": "http://0x7f.1"
+  },
+  {
+   "url": "http://0177.0.0.1",
+   "taken": "http://0177.0.0.1"
+  },
+  {
+   "url": "http://017700000001",
+   "taken": "http://017700000001"
+  },
+  {
+   "url": "http://127.0.0.1 x/",
+   "taken": "http://127.0.0.1 x"
+  },
+  {
+   "url": "http://localhost:99999",
+   "taken": "http://localhost:99999"
+  },
+  {
+   "url": "http://localhost:port",
+   "taken": "http://localhost:port"
+  },
+  {
+   "url": "http://api.example.com",
+   "refused": "API base URL must use https (plain http only to this machine), got http://api.example.com"
+  },
+  {
+   "url": "http://10.0.0.5:8401",
+   "refused": "API base URL must use https (plain http only to this machine), got http://10.0.0.5"
+  },
+  {
+   "url": "http://0",
+   "refused": "API base URL must use https (plain http only to this machine), got http://0"
+  },
+  {
+   "url": "http://0.0.0.0",
+   "refused": "API base URL must use https (plain http only to this machine), got http://0.0.0.0"
+  },
+  {
+   "url": "http://[::]",
+   "refused": "API base URL must use https (plain http only to this machine), got http://::"
+  },
+  {
+   "url": "http://[::2]",
+   "refused": "API base URL must use https (plain http only to this machine), got http://::2"
+  },
+  {
+   "url": "http://128.0.0.1",
+   "refused": "API base URL must use https (plain http only to this machine), got http://128.0.0.1"
+  },
+  {
+   "url": "http://localhost.example.com",
+   "refused": "API base URL must use https (plain http only to this machine), got http://localhost.example.com"
+  },
+  {
+   "url": "http://sub.localhost",
+   "refused": "API base URL must use https (plain http only to this machine), got http://sub.localhost"
+  },
+  {
+   "url": "http://localhost.localdomain",
+   "refused": "API base URL must use https (plain http only to this machine), got http://localhost.localdomain"
+  },
+  {
+   "url": "http://[v1.fe]/",
+   "refused": "API base URL must use https (plain http only to this machine), got http://v1.fe"
+  },
+  {
+   "url": "http://[vz.fe]/",
+   "refused": "IPvFuture address is invalid"
+  },
+  {
+   "url": "http://[1.2.3.4]/",
+   "refused": "An IPv4 address cannot be in brackets"
+  },
+  {
+   "url": "http://[::1%eth0]/",
+   "taken": "http://[::1%eth0]"
+  },
+  {
+   "url": "http://[::1%]/",
+   "refused": "'::1%' does not appear to be an IPv4 or IPv6 address"
+  },
+  {
+   "url": "http://[::1]x/",
+   "refused": "Invalid IPv6 URL"
+  },
+  {
+   "url": "http://[::1]:8401x/",
+   "taken": "http://[::1]:8401x"
+  },
+  {
+   "url": "http://a[::1]/",
+   "refused": "Invalid IPv6 URL"
+  },
+  {
+   "url": "http://0x/",
+   "refused": "API base URL must use https (plain http only to this machine), got http://0x"
+  },
+  {
+   "url": "http://08/",
+   "refused": "API base URL must use https (plain http only to this machine), got http://08"
+  },
+  {
+   "url": "http://0x7f.0.0.1x/",
+   "refused": "API base URL must use https (plain http only to this machine), got http://0x7f.0.0.1x"
+  },
+  {
+   "url": "http://1.2.3.4.5/",
+   "refused": "API base URL must use https (plain http only to this machine), got http://1.2.3.4.5"
+  },
+  {
+   "url": "http://127.0.0.1\u000bx/",
+   "taken": "http://127.0.0.1\u000bx"
+  },
+  {
+   "url": "http://127.0.0.1\u0000/",
+   "refused": "embedded null character"
+  },
+  {
+   "url": "http://4294967296/",
+   "refused": "API base URL must use https (plain http only to this machine), got http://4294967296"
+  },
+  {
+   "url": "http://127.16777216/",
+   "refused": "API base URL must use https (plain http only to this machine), got http://127.16777216"
+  },
+  {
+   "url": "https://user:pass@api.example.com",
+   "refused": "API base URL must not carry credentials"
+  },
+  {
+   "url": "https://user@api.example.com",
+   "refused": "API base URL must not carry credentials"
+  },
+  {
+   "url": "https://:pass@api.example.com",
+   "refused": "API base URL must not carry credentials"
+  },
+  {
+   "url": "https://@api.example.com",
+   "taken": "https://@api.example.com"
+  },
+  {
+   "url": "http://localhost@evil.example",
+   "refused": "API base URL must not carry credentials"
+  },
+  {
+   "url": "http://evil.example@localhost",
+   "refused": "API base URL must not carry credentials"
+  },
+  {
+   "url": "api.twilio.com",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "api.twilio.com/send",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "//api.example.com/send",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "https:api.example.com",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "https:///send",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "https://",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "ftp://127.0.0.1",
+   "refused": "API base URL must use https (plain http only to this machine), got ftp://127.0.0.1"
+  },
+  {
+   "url": "ws://localhost/",
+   "refused": "API base URL must use https (plain http only to this machine), got ws://localhost"
+  },
+  {
+   "url": "1http://localhost",
+   "refused": "API base URL must have a scheme and host"
+  },
+  {
+   "url": "http://[::1",
+   "refused": "Invalid IPv6 URL"
+  },
+  {
+   "url": "http://::1]/",
+   "refused": "Invalid IPv6 URL"
+  },
+  {
+   "url": "http://[not-an-address]/",
+   "refused": "'not-an-address' does not appear to be an IPv4 or IPv6 address"
+  },
+  {
+   "url": " https://api.example.com",
+   "taken": " https://api.example.com"
+  },
+  {
+   "url": "https://api.example.com ",
+   "taken": "https://api.example.com "
+  },
+  {
+   "url": "https://api.example.com\n/send",
+   "taken": "https://api.example.com\n/send"
+  },
+  {
+   "url": "\thttp://localhost:8401",
+   "taken": "\thttp://localhost:8401"
+  },
+  {
+   "url": "https://api.exa mple.com",
+   "taken": "https://api.exa mple.com"
+  }
+ ]
+}

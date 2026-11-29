@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 /// `str.isprintable()` refuses, a no-break space among them: such a
 /// character in a port's text or in a scheme's name is the one place these
 /// words can differ from Python's.
-pub(super) fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
     } else {
