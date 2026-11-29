@@ -1,0 +1,82 @@
+{
+ "generator": "scripts/generate_voicemeup_sms_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "config": "The keyword arguments of VoiceMeUpConfig. The auth token is a placeholder.",
+  "request": "What verify_signature is passed: payload, the body as it arrived (its text where it is UTF-8, else its bytes in base64), signature and timestamp, the headers' values as given (null for none), and, where given, the other arguments of the call.",
+  "expected": "result is what verify_signature answered; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "a_signature",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"sms_hash\": \"sms-hash-123\", \"message\": \"Hello there\"}"
+    },
+    "signature": "c2lnbmF0dXJl",
+    "timestamp": null
+   },
+   "expected": {
+    "error": {
+     "class": "NotImplementedError",
+     "message": "VoiceMeUpSMSProvider does not support webhook signature verification",
+     "text": "VoiceMeUpSMSProvider does not support webhook signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_signature_and_a_timestamp",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"sms_hash\": \"sms-hash-123\", \"message\": \"Hello there\"}"
+    },
+    "signature": "c2lnbmF0dXJl",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "error": {
+     "class": "NotImplementedError",
+     "message": "VoiceMeUpSMSProvider does not support webhook signature verification",
+     "text": "VoiceMeUpSMSProvider does not support webhook signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  }
+ ]
+}

@@ -23,7 +23,7 @@ import os
 import platform
 import subprocess
 import time
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
@@ -34,6 +34,7 @@ import httpx
 import httpx2
 import pydantic
 import roomkit
+from roomkit.models.delivery import ProviderResult
 from roomkit.models.enums import ChannelType
 from roomkit.models.event import EventContent, EventSource, RoomEvent
 from roomkit.providers.ai import AIContext, AIImagePart, AIProvider, ProviderError
@@ -44,6 +45,7 @@ from roomkit.providers.image import (
     ImageOptions,
     ImageProvider,
 )
+from roomkit.providers.sms import SMSProvider
 
 KEY = "placeholder-not-a-key"
 REQUEST_KEY = "placeholder-not-a-key-either"
@@ -61,6 +63,8 @@ IMAGE_GENERATE = "image_generate"
 IMAGE_WITH_OPTIONS = "image_generate_with_options"
 # The call of an email provider a case runs (RFC §A.2).
 EMAIL_SEND = "email_send"
+# The call of an SMS provider a case runs (RFC §A.1).
+SMS_SEND = "sms_send"
 
 # How the reads of a body fail after its chunks.
 LOST = "the connection is lost"
@@ -486,7 +490,9 @@ def image_error_form(failed: BaseException) -> dict[str, Any]:
     return form
 
 
-async def image_outcome(provider: ImageProvider, call: str, request: dict[str, Any]) -> dict[str, Any]:
+async def image_outcome(
+    provider: ImageProvider, call: str, request: dict[str, Any]
+) -> dict[str, Any]:
     """What ``call`` of an image provider returns for ``request``, or the
     error it raised, and, for a request with a ``progress`` callback, every
     attempt the callback was told of, in order (``record``), the callback
@@ -546,25 +552,28 @@ class Measures:
 CONTENT = pydantic.TypeAdapter(EventContent)
 
 
-def email_event(content: dict[str, Any]) -> RoomEvent:
-    """The event a room delivers to an email channel: an agent's message of
-    ``content``."""
+def delivered_event(content: dict[str, Any]) -> RoomEvent:
+    """The event a room delivers to a transport channel, an email or an SMS
+    channel: an agent's message of ``content``."""
     source = EventSource(channel_id="agent", channel_type=ChannelType.AI)
     return RoomEvent(room_id="room-1", source=source, content=CONTENT.validate_python(content))
 
 
-async def email_outcome(provider: EmailProvider, request: dict[str, Any]) -> dict[str, Any]:
-    """What ``send`` of an email provider returns for ``request`` (its
-    content, ``to``, ``from_`` and ``subject``), or the error it raised, and
-    the measures it wrote on the telemetry it was handed."""
+# A transport provider's send of the event a room delivers, the rest of its
+# arguments taken from the case's request.
+Send = Callable[[RoomEvent], Awaitable[ProviderResult]]
+
+
+async def send_outcome(provider: Any, send: Send, content: dict[str, Any]) -> dict[str, Any]:
+    """What ``send`` of a transport provider returns for the event of
+    ``content``, or the error it raised, and the measures it wrote on the
+    telemetry it was handed."""
     measures = Measures()
-    provider._telemetry = measures  # type: ignore[attr-defined]
-    event = email_event(request["content"])
+    provider._telemetry = measures
+    event = delivered_event(content)
     written: dict[str, Any]
     try:
-        result = await provider.send(
-            event, request["to"], from_=request["from_"], subject=request["subject"]
-        )
+        result = await send(event)
         written = {"result": result.model_dump(mode="json")}
     except Exception as failed:
         written = {"error": error_form(failed)}
@@ -572,15 +581,41 @@ async def email_outcome(provider: EmailProvider, request: dict[str, Any]) -> dic
     return written
 
 
-async def email_case(
-    case: Case, wire: Wire, construct: Callable[[], EmailProvider]
+async def email_outcome(provider: EmailProvider, request: dict[str, Any]) -> dict[str, Any]:
+    """What ``send`` of an email provider gives for ``request``: its content,
+    ``to``, ``from_`` and ``subject``."""
+
+    def send(event: RoomEvent) -> Awaitable[ProviderResult]:
+        return provider.send(
+            event, request["to"], from_=request["from_"], subject=request["subject"]
+        )
+
+    return await send_outcome(provider, send, request["content"])
+
+
+async def sms_outcome(provider: SMSProvider, request: dict[str, Any]) -> dict[str, Any]:
+    """What ``send`` of an SMS provider gives for ``request``: its content,
+    ``to`` and ``from_``."""
+
+    def send(event: RoomEvent) -> Awaitable[ProviderResult]:
+        return provider.send(event, request["to"], from_=request["from_"])
+
+    return await send_outcome(provider, send, request["content"])
+
+
+async def send_case(
+    case: Case,
+    wire: Wire,
+    construct: Callable[[], Any],
+    outcome: Callable[[Any, dict[str, Any]], Awaitable[dict[str, Any]]],
 ) -> dict[str, Any]:
-    """One case of an email provider, as the fixture writes it: the provider
-    ``construct`` builds, its client sending through ``wire``, or the error
-    its configuration raised; then what its ``send`` gave. An error is
-    compared as ``compare`` says: no provider reproduces Python's classes,
-    and a configuration refused (``configuration``) replays as Python's
-    when it is refused in words Python's hold."""
+    """One case of a transport provider, as the fixture writes it: the
+    provider ``construct`` builds, its client sending through ``wire``, or
+    the error its configuration raised; then what its send gave, as
+    ``outcome`` writes it. An error is compared as ``compare`` says: no
+    provider reproduces Python's classes, and a configuration refused
+    (``configuration``) replays as Python's when it is refused in words
+    Python's hold."""
     compare: dict[str, Any] | None = None
     try:
         provider = built_on(wire, construct)
@@ -589,7 +624,7 @@ async def email_case(
         compare = {"exactly": [], "message": "configuration"}
     else:
         try:
-            expected = await email_outcome(provider, case.request)
+            expected = await outcome(provider, case.request)
         finally:
             await provider.close()
         if "error" in expected:
@@ -600,6 +635,18 @@ async def email_case(
     if compare is not None:
         turn["compare"] = compare
     return case_form(case, {}, [turn])
+
+
+async def email_case(
+    case: Case, wire: Wire, construct: Callable[[], EmailProvider]
+) -> dict[str, Any]:
+    """One case of an email provider, as ``send_case`` writes it."""
+    return await send_case(case, wire, construct, email_outcome)
+
+
+async def sms_case(case: Case, wire: Wire, construct: Callable[[], SMSProvider]) -> dict[str, Any]:
+    """One case of an SMS provider, as ``send_case`` writes it."""
+    return await send_case(case, wire, construct, sms_outcome)
 
 
 def built_on(wire: Wire, construct: Callable[[], Any]) -> Any:

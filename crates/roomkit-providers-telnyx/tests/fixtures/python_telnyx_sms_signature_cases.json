@@ -1,0 +1,968 @@
+{
+ "generator": "scripts/generate_telnyx_sms_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_dirty": false,
+ "nacl_version": "1.6.2",
+ "pydantic_version": "2.13.5",
+ "httpx_version": "0.28.1",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "config": "The keyword arguments of TelnyxConfig, and public_key, the provider's own argument: the base64 Ed25519 public key it verifies with, null for none. The API key is a placeholder; the signing keys are made by the cases' script from fixed seeds.",
+  "request": "What verify_signature is passed: payload, the body as it arrived (its text where it is UTF-8, else its bytes in base64), signature and timestamp, the headers' values as given (null for none), and, where given, the other arguments of the call.",
+  "expected": "result is what verify_signature answered; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to.",
+  "clock": "verify_signature reads the time, stopped at the fixture's clock (1767225600 seconds since 1970) for every case.",
+  "signature": "Each signature was computed by the cases' script as Telnyx computes one: Ed25519 over the timestamp, '|' and the body, in base64. Cases named so sign with another key, another timestamp, or another body.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_timestamp_and_underscores",
+  "a_signature_and_characters_outside_base64"
+ ],
+ "cases": [
+  {
+   "name": "a_valid_signature",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "an_empty_body",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": ""
+    },
+    "signature": "sPK/0UKfWaYnFZLkCU5NVcDljRHXFlisRmZczM5TYCjJl8OyYzm7n8MwUXPQz4nKFOBzCwWRPyxYbL1jrYKNCg==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_body_that_is_no_utf8",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "base64": "//4="
+    },
+    "signature": "23Zj8336rKIbjlFchXHG4h8qnwdxeueBLNOhk4huLswDSdpKRus5HF5jsZ4gN7C5fR+9CC8OceUhyaxTozbXBQ==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_signature_of_another_key",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "XPCdd86ty+O1CC9TKiZF5kIeoEuDytGFJDfuaeBdy/ax++vvO+wS8BVO9ZztY1+cHoD41Fx3ZWMyTeAhCNtGAg==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_tampered_body",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Send money\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "another_timestamp_than_the_signed_one",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225601"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_of_the_body_alone",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "KYitSiX1m7NmiF9xwqACreQevlsitGqNFmhLD/W1sJtGxpL6P8D2mWCCQABbjH/XzT9AxAnGuwPgB+0ju2aNAQ==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_empty_signature",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_signature",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": null,
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_timestamp_300_seconds_in_the_past",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "B4ddOjRsEfqvUlTUXcJpM0idB3PHBPwSdi09urlguQcw1ICoHteZD+vmX5yZfcEW6PVmr0dlraxPMvZDFQNmCg==",
+    "timestamp": "1767225300"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_timestamp_301_seconds_in_the_past",
+   "kinds": [
+    "signature",
+    "window"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "ztEGlDQnTmUQWxNuOGR4wHY4YrBmOvO/Z3pCFN5UOwdworNcdTU/z3V1KSKDOFT86lb/6j7eZRUyl00njuebBg==",
+    "timestamp": "1767225299"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_timestamp_300_seconds_in_the_future",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "SBvaGainhCeBKpWsv4H9Ic7BRM2LqZtOfEhzG2gTqoWGpGvDOxZHI7bQNhU0Iplwj+VPuOf3bskOF+TK5+CADw==",
+    "timestamp": "1767225900"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_timestamp_301_seconds_in_the_future",
+   "kinds": [
+    "signature",
+    "window"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "1OIKFa8GRUbYnFpz01Bl08e9zQnpSmEM1ifTxpE4QcrQitvqCm6takjLPJE2kUCH0ZsJUYk8mwxHZfUl6g/cBQ==",
+    "timestamp": "1767225901"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_hour_old_timestamp",
+   "kinds": [
+    "signature",
+    "window"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "YyUBkKS/8s6Yyd1Wq5djyb0VLlA14AJcG+yctB18eyedoJKm0pAazOBwiqre0Cubm0QnO4klw41kke3L85eUDQ==",
+    "timestamp": "1767222000"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_hour_old_timestamp_and_a_wider_window",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "YyUBkKS/8s6Yyd1Wq5djyb0VLlA14AJcG+yctB18eyedoJKm0pAazOBwiqre0Cubm0QnO4klw41kke3L85eUDQ==",
+    "timestamp": "1767222000",
+    "tolerance_seconds": 7200
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_window_of_none",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600",
+    "tolerance_seconds": 0
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_window_of_none_and_a_second_old_timestamp",
+   "kinds": [
+    "signature",
+    "window"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "Wv/TwyJvPtpfnRJiDUrdAsXeu26Jjled9SNisqAd1r33I2H+Xe749fHZrAbZs60Vi9swytjaZBvqi3/P7vhVDw==",
+    "timestamp": "1767225599",
+    "tolerance_seconds": 0
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_timestamp_in_milliseconds",
+   "kinds": [
+    "signature",
+    "window"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "qXiPEVohpSY18xAPrxSpqIN/jOVS6jS4+RuhuI64SDpouMmyt0iLBBSZF18wAy+E5tN2bGRUQS5+ozKQ2oXiCg==",
+    "timestamp": "1767225600000"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_timestamp_and_spaces",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "tV+E7gDoh6aBFmHaRl6dM65zok/bbIRi8wZ8QjcCPgcOlC0a6nN90O6z3nXkgJ3/OnwLnQnO3W6YsTJS8o5kAA==",
+    "timestamp": " 1767225600 "
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_timestamp_and_a_plus_sign",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "ZtAI6RY5bVWaEBPjUwRh7EEZOnNcS3QxToWOrA1vf8an24j7E99ydUjZGOEWUKkcSQ9FzcXlQtxhRLHNbpvsDg==",
+    "timestamp": "+1767225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_timestamp_and_underscores",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "questioned": "A difference to decide: the timestamp is read by Python's int(), which takes spaces around it, a sign, underscores between digits and any Unicode digit.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "CXkwpLxFtjMDUx+LhhjQ0yJ0RobbvU/jX/Ahknt/xfTmO8DxVBLqVEIhOutjMBFD4mmIjTXXj1M8Vgjf/tmdDQ==",
+    "timestamp": "1767_225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_timestamp_of_arabic_indic_digits",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "WY+0P6p/K0F03diKOl8XdELABgK0cbvT5Nd4HDsUnKKus51Fphy2f9zYbVrWWQ7jAMiP++MUTZx1SE6jMqzSDg==",
+    "timestamp": "\u0661\u0667\u0666\u0667\u0662\u0662\u0665\u0666\u0660\u0660"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_timestamp_and_leading_zeros",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "wYsAUX2yhi6uYu0s1CAYqURkS4P7QnbIgyOcXR+lvL+NhhX8VzG/idWbegdQm/0Lg1Z9ikU+165kFYUaASTkAg==",
+    "timestamp": "001767225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_timestamp_with_a_fraction",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "ki5T5mL7pXWK0pGrCZye2ztBCLINoPZYeWq7puxOJB3xwuRGFGCxdV9rvUtXTanppzSTKfMur6j5XIp/zb3WBQ==",
+    "timestamp": "1767225600.0"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_timestamp_that_is_no_number",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "puZyfyhYGxGFmcs7LIEqjdjEF7sNrx/aVreEvIxBLhC4AIw1jv+gFamxJaud0GSPS8wKzXJzOTQs/UsXWRMZAA==",
+    "timestamp": "now"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_timestamp_in_iso_8601",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "FNcQlNm4aFKVHDC7pWVG2oKpz5w2vhhf0dPLdDsTcx/J3AOqwdTdtlwVoKdaBgxUr3FCeKmq19ARRB9Kuuv/CA==",
+    "timestamp": "2026-01-01T00:00:00Z"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_empty_timestamp",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": ""
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_timestamp",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_without_its_padding",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_and_characters_outside_base64",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "questioned": "A difference to decide: the signature is decoded by base64.b64decode, which drops every character outside the base64 alphabet before it decodes.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5v!\n *aaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_signature_in_url_safe_base64",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV-ROr6b9NSN0zG8_wBXreTsIh2CNFPR9JDHOR-YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_in_hexadecimal",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "3a82763ca94de6f69a1866d5f913abe9bf4d48dd331bcff0057ade4ec221d823453d1f490c7391f980cb10bf66b29d8ea52ec7ac00dd8f6e1f38e493ed28050c",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_truncated_signature",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgF",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_that_is_no_base64",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbRIOEj6pE="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "not a signature",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_public_key_of_another_key",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "N1oOK4JBsgCLhDMe3vYjL2UVeC6fOdjqUpPYZiygHBo="
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_public_key_that_is_no_base64",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "not a key!"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_public_key_in_hexadecimal",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "1eba9c54869752b5acd052309040da39c8c260a983942f24aa06d120e123ea91"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_truncated_public_key",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": "HrqcVIaXUrWs0FIwkEDaOcjCYKmDlC8kqgbR"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_public_key",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": null
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "public_key must be provided to TelnyxSMSProvider for signature verification",
+     "text": "public_key must be provided to TelnyxSMSProvider for signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_empty_public_key",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "public_key": ""
+   },
+   "request": {
+    "payload": {
+     "text": "{\"data\": {\"event_type\": \"message.received\", \"id\": \"b301ed3f-1490-491f-995f-6e64e69674d4\", \"occurred_at\": \"2026-01-01T00:00:00.000+00:00\", \"payload\": {\"direction\": \"inbound\", \"from\": {\"phone_number\": \"+15145559999\"}, \"id\": \"84cca175-9755-4859-b67f-4730d7f58aa3\", \"text\": \"Hello there\", \"to\": [{\"phone_number\": \"+15145551234\"}], \"type\": \"SMS\"}, \"record_type\": \"event\"}, \"meta\": {\"attempt\": 1, \"delivered_to\": \"https://hooks.example.com/sms\"}}"
+    },
+    "signature": "OoJ2PKlN5vaaGGbV+ROr6b9NSN0zG8/wBXreTsIh2CNFPR9JDHOR+YDLEL9msp2OpS7HrADdj24fOOST7SgFDA==",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "public_key must be provided to TelnyxSMSProvider for signature verification",
+     "text": "public_key must be provided to TelnyxSMSProvider for signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  }
+ ]
+}

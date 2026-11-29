@@ -1,0 +1,5574 @@
+{
+ "generator": "scripts/generate_twilio_sms_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "Every TWILIO_* variable of the environment is removed before a case runs.",
+  "config": "The keyword arguments of TwilioConfig. Every secret is a placeholder.",
+  "request": "What the channel hands send(event, to, from_): the content of the event the room delivers (an agent's message in room-1), the recipient, and the sender, null where the channel passes none.",
+  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the body as the pairs of its form in the order sent, an empty value kept, and the headers the provider decides: authorization (a bearer's key replaced by <config key>, Basic credentials written decoded, as Basic <user>:<password>, the password replaced by <config key>), content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_rich_message",
+  "a_nested_composite",
+  "a_sid_that_is_no_text",
+  "an_answer_that_is_a_list",
+  "an_answer_that_is_no_json",
+  "an_empty_answer",
+  "a_refusal_that_repeats_the_key",
+  "an_account_sid_that_is_a_path"
+ ],
+ "cases": [
+  {
+   "name": "a_text_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sender_of_the_call",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": "+15145550000"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145550000"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_sender_of_the_call",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": ""
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_sender_and_recipient",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": ""
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "",
+    "from_": ""
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         ""
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         ""
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_messaging_service",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "messaging_service_sid": "MG0123456789abcdef0123456789abcdef"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "MessagingServiceSid",
+         "MG0123456789abcdef0123456789abcdef"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_messaging_service_and_a_sender_of_the_call",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "messaging_service_sid": "MG0123456789abcdef0123456789abcdef"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": "+15145550000"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "MessagingServiceSid",
+         "MG0123456789abcdef0123456789abcdef"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_messaging_service",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "messaging_service_sid": ""
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_recipient_not_in_e164",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "514 555-9999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "514 555-9999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_beyond_ascii",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_a_form_escapes",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "a+b=c & d%20e ~*'()!;/?:@$,#[]"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "a+b=c & d%20e ~*'()!;/?:@$,#[]"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_long_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A difference to decide: a rich message's body is sent as it is, markup included, its plain_text ignored.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "<p>Hi</p>",
+     "format": "html"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "<p>Hi</p>"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message_and_its_plain_text",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "**Hi**",
+     "plain_text": "Hi"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "**Hi**"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_system_message",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "system",
+     "body": "The room was closed.",
+     "code": "closed"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "The room was closed."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_and_its_body",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code",
+     "body": "Your code is 1234."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your code is 1234."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_texts",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Hello"
+      },
+      {
+       "type": "text",
+       "body": ""
+      },
+      {
+       "type": "text",
+       "body": "there"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Hello there"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_nested_composite",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A difference to decide: the text of a composite inside a composite is sent, its picture is not: media URLs are read from the outer composite only.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Look:"
+      },
+      {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "inside"
+        },
+        {
+         "type": "media",
+         "url": "https://cdn.example.com/p/0.jpg",
+         "mime_type": "image/jpeg"
+        }
+       ]
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Look: inside"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_empty_rich_message",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": ""
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_template_without_a_body",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_location",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "location",
+     "latitude": 45.5,
+     "longitude": -73.6
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_audio_message",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "audio",
+     "url": "https://cdn.example.com/a.ogg"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_video",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "video",
+     "url": "https://cdn.example.com/v.mp4"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite_of_a_location",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "location",
+       "latitude": 45.5,
+       "longitude": -73.6
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_tool_call",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "tool_call",
+     "tool_name": "lookup",
+     "tool_id": "call-1"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "edit",
+     "target_event_id": "event-1",
+     "new_content": {
+      "type": "text",
+      "body": "Corrected."
+     }
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_picture",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_and_its_caption",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg",
+     "caption": "Here it is."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Here it is."
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "two_pictures",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "MediaUrl1",
+         "https://cdn.example.com/p/1.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_text_and_two_pictures",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Look:"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Look:"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "MediaUrl1",
+         "https://cdn.example.com/p/1.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ten_pictures",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/2.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/3.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/4.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/5.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/6.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/7.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/8.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/9.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "MediaUrl1",
+         "https://cdn.example.com/p/1.jpg"
+        ],
+        [
+         "MediaUrl2",
+         "https://cdn.example.com/p/2.jpg"
+        ],
+        [
+         "MediaUrl3",
+         "https://cdn.example.com/p/3.jpg"
+        ],
+        [
+         "MediaUrl4",
+         "https://cdn.example.com/p/4.jpg"
+        ],
+        [
+         "MediaUrl5",
+         "https://cdn.example.com/p/5.jpg"
+        ],
+        [
+         "MediaUrl6",
+         "https://cdn.example.com/p/6.jpg"
+        ],
+        [
+         "MediaUrl7",
+         "https://cdn.example.com/p/7.jpg"
+        ],
+        [
+         "MediaUrl8",
+         "https://cdn.example.com/p/8.jpg"
+        ],
+        [
+         "MediaUrl9",
+         "https://cdn.example.com/p/9.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "eleven_pictures",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "All"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/2.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/3.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/4.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/5.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/6.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/7.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/8.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/9.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/10.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "All"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "MediaUrl1",
+         "https://cdn.example.com/p/1.jpg"
+        ],
+        [
+         "MediaUrl2",
+         "https://cdn.example.com/p/2.jpg"
+        ],
+        [
+         "MediaUrl3",
+         "https://cdn.example.com/p/3.jpg"
+        ],
+        [
+         "MediaUrl4",
+         "https://cdn.example.com/p/4.jpg"
+        ],
+        [
+         "MediaUrl5",
+         "https://cdn.example.com/p/5.jpg"
+        ],
+        [
+         "MediaUrl6",
+         "https://cdn.example.com/p/6.jpg"
+        ],
+        [
+         "MediaUrl7",
+         "https://cdn.example.com/p/7.jpg"
+        ],
+        [
+         "MediaUrl8",
+         "https://cdn.example.com/p/8.jpg"
+        ],
+        [
+         "MediaUrl9",
+         "https://cdn.example.com/p/9.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "captions_of_pictures_in_a_composite",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg",
+       "caption": "one"
+      },
+      {
+       "type": "text",
+       "body": "and"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "one and"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "MediaUrl1",
+         "https://cdn.example.com/p/1.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_and_a_location",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "location",
+       "latitude": 1.0,
+       "longitude": 2.0
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_through_a_messaging_service",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "messaging_service_sid": "MG0123456789abcdef0123456789abcdef"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "MediaUrl0",
+         "https://cdn.example.com/p/0.jpg"
+        ],
+        [
+         "MessagingServiceSid",
+         "MG0123456789abcdef0123456789abcdef"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_200",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_without_a_sid",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "status": "queued"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sid_that_is_null",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": null,
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_sid",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_sid_that_is_no_text",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A possible defect: a 2xx answer whose sid is a number raises pydantic's ValidationError out of send, where every other failure is a result.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": 42,
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for ProviderResult\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_answer_that_is_a_list",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A possible defect: a 2xx answer that is a JSON list raises AttributeError out of send, after the measure is written.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": []
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_answer_that_is_no_json",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A possible defect: a 2xx answer that is no JSON raises JSONDecodeError out of send, where every other failure is a result.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/xml"
+      },
+      "text": "<Response/>"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)",
+     "text": "Expecting value: line 1 column 1 (char 0)",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_empty_answer",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A possible defect: an empty 2xx answer raises JSONDecodeError out of send.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)",
+     "text": "Expecting value: line 1 column 1 (char 0)",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_refusal_that_names_its_error",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 21211, \"message\": \"The 'To' number 514 is not a valid phone number.\", \"more_info\": \"https://www.twilio.com/docs/errors/21211\", \"status\": 400}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_21211",
+     "metadata": {
+      "message": "The 'To' number 514 is not a valid phone number."
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_code_is_text",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": \"21610\", \"message\": \"Attempt to send to unsubscribed recipient\", \"more_info\": \"https://www.twilio.com/docs/errors/21610\", \"status\": 400}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_21610",
+     "metadata": {
+      "message": "Attempt to send to unsubscribed recipient"
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_without_a_code",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"message\": \"Bad request.\", \"status\": 400}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_invalid_request",
+     "metadata": {
+      "message": "Bad request."
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_without_a_message",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 21602, \"status\": 400}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_21602",
+     "metadata": {
+      "message": ""
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_code_is_null",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": null, \"message\": null}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_None",
+     "metadata": {
+      "message": null
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_message_is_no_text",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 21211, \"message\": {\"text\": \"nested\"}}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_21211",
+     "metadata": {
+      "message": {
+       "text": "nested"
+      }
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_that_repeats_the_key",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A possible defect: a 400 refusal's message is copied into the result's metadata as Twilio wrote it, the auth token included.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 20003, \"message\": \"Authenticate with AC-placeholder-not-an-account-sid:placeholder-not-a-key failed.\", \"more_info\": \"https://www.twilio.com/docs/errors/20003\", \"status\": 400}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_20003",
+     "metadata": {
+      "message": "Authenticate with AC-placeholder-not-an-account-sid:placeholder-not-a-key failed."
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_of_nothing_said",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "twilio_invalid_request",
+     "metadata": {
+      "message": ""
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_that_is_a_list",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "[1]"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_that_is_no_json",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "Bad Request"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_unknown_account",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 20003, \"message\": \"Authenticate\", \"more_info\": \"https://www.twilio.com/docs/errors/20003\", \"status\": 401}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "auth_error",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_forbidden_sender",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 20403, \"message\": \"Permission denied\", \"more_info\": \"https://www.twilio.com/docs/errors/20403\", \"status\": 403}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_403",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_unknown_resource",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 404,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 20404, \"message\": \"The requested resource was not found\", \"more_info\": \"https://www.twilio.com/docs/errors/20404\", \"status\": 404}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_404",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "too_many_requests",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"code\": 20429, \"message\": \"Too Many Requests\", \"more_info\": \"https://www.twilio.com/docs/errors/20429\", \"status\": 429}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "rate_limit",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_server_error",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>oops</html>"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_500",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_service_unavailable",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 503,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_503",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_redirect",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 302,
+      "headers": {
+       "location": "https://elsewhere.example/send"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_302",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "refused",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "lost_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"sid\": "
+      ],
+      "then": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "peer closed connection without sending complete message body",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"sid\": "
+      ],
+      "then": "the read times out"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "another_host",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "api_base_url": "https://twilio.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://twilio.example.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_host_ending_in_a_slash",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "api_base_url": "https://twilio.example.com/base/"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://twilio.example.com/base/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_local_host",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "api_base_url": "http://127.0.0.1:8099"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "http://127.0.0.1:8099/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the_configuration_s_timeouts",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "timeout": 12.5,
+    "connect_timeout": 2
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 2.0,
+       "read": 12.5,
+       "write": 12.5,
+       "pool": 12.5
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_account_sid_that_is_a_path",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "sms_send",
+   "questioned": "A difference to decide: the account sid is written into the URL's path as it is, and httpx resolves its dot segments.",
+   "config": {
+    "account_sid": "AC1/../../other",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/other/Messages.json",
+      "headers": {
+       "authorization": "Basic AC1/../../other:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "sid": "SM0001",
+       "status": "queued",
+       "to": "+15145559999"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "SM0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TwilioSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_host_over_http_elsewhere",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "api_base_url": "http://twilio.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://twilio.example.com [type=value_error, input_value='http://twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_host_with_credentials",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "api_base_url": "https://user:secret@twilio.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_host_without_a_scheme",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "api_base_url": "twilio.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error, input_value='twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_configuration_without_a_sender",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TwilioConfig\nfrom_number\n  Field required [type=missing, input_value={'account_sid': 'AC-place...'placeholder-not-a-key'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  }
+ ]
+}

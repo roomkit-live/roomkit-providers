@@ -1,0 +1,787 @@
+{
+ "generator": "scripts/generate_twilio_sms_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "config": "The keyword arguments of TwilioConfig. The auth token, the key of the signature, is a placeholder.",
+  "request": "What verify_signature is passed: payload, the body as it arrived (its text where it is UTF-8, else its bytes in base64), signature and timestamp, the headers' values as given (null for none), and, where given, the other arguments of the call.",
+  "expected": "result is what verify_signature answered; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to.",
+  "request.url": "The URL verify_signature is told Twilio called, null for none.",
+  "signature": "Each signature was computed by the cases' script as Twilio computes one: the URL, then every parameter sorted by name, each distinct value of a name sorted, written as name then value; HMAC-SHA1 keyed by the token, in base64. Cases named so sign otherwise, with another token, or another URL.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_repeated_parameter_signed_as_twilio_does",
+  "a_name_a_form_escapes",
+  "another_json_body_and_the_same_signature",
+  "the_url_with_its_port",
+  "a_signature_beyond_ascii"
+ ],
+ "cases": [
+  {
+   "name": "a_valid_signature",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_valid_signature_and_a_timestamp",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": "1767225600",
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "parameters_in_sorted_order",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "AccountSid=AC-placeholder-not-an-account-sid&ApiVersion=2010-04-01&Body=Hello+there&From=%2B15145559999&FromCity=MONTREAL&FromCountry=CA&FromState=QC&FromZip=&MessageSid=SM0001&NumMedia=0&NumSegments=1&SmsMessageSid=SM0001&SmsSid=SM0001&SmsStatus=received&To=%2B15145551234&ToCity=MONTREAL&ToCountry=CA&ToState=QC&ToZip="
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_url_with_a_query",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "cDblmqDeStc0/PMuN9g8RYMBTAE=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound?tenant=acme&x=1"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "values_a_form_escapes",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "Body=H%C3%A9llo+w%C3%B6rld+%26+a%2Bb%3Dc+100%25+%E2%9C%93&From=%2B15145559999"
+    },
+    "signature": "uESfjp/pd6CRvrODJguL5+oO3/4=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "spaces_written_as_percent_20",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "Body=two%20%20spaces&From=%2B15145559999"
+    },
+    "signature": "msqCA+eWFTKfwxPom/pwUAwyWH0=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "an_empty_value",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "Body=&From=%2B15145559999"
+    },
+    "signature": "axJgvB9Oe0wOAvSDsZHLNT06Sag=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_pair_without_an_equals_sign",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "note": "The signature leaves the pair out, as Python reads the body; Twilio's validator, given the pairs parse_qsl(keep_blank_values=True) reads, signs it with an empty value.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "Flag&Body=&From=%2B15145559999"
+    },
+    "signature": "axJgvB9Oe0wOAvSDsZHLNT06Sag=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "names_that_differ_in_case",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "body=lower&Body=upper&From=%2B15145559999"
+    },
+    "signature": "8okBHZl53DRA55UoBkZaiTXYIwA=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "an_empty_body",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": ""
+    },
+    "signature": "VQ+n3G7lK4wFEKprwno9YCIBC7U=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_repeated_parameter_signed_as_twilio_does",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "questioned": "A possible defect: a parameter sent more than once is read as its last value, where Twilio signs each of its values: Twilio's signature does not verify.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "Tag=b&Tag=a&From=%2B15145559999"
+    },
+    "signature": "8J4OHwQVnaraGMsxZ2QXtRggkS4=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_repeated_parameter_signed_with_its_last_value",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "note": "The signature is of the last value alone, as Python reads the body; Twilio's validator does not take it.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "Tag=b&Tag=a&From=%2B15145559999"
+    },
+    "signature": "7mHD2YFIXYmluxEnNgnUoQSzF8I=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_name_a_form_escapes",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "questioned": "A difference to decide: a parameter's name is signed as it is written in the body, percent-encoded, where its value is decoded.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "Media+Url=x&From=%2B15145559999"
+    },
+    "signature": "0+9MimJD/XSeE9Yrp6H3Zny2twk=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_json_body_and_the_signature_of_its_url",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"Body\": \"Hello there\", \"From\": \"+15145559999\"}"
+    },
+    "signature": "ZEMAGlYdjx7/p9vnvOmVVzskxFw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound?bodySHA256=0000"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "another_json_body_and_the_same_signature",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "questioned": "A possible defect: a body with no form pair is not covered by the signature, and the bodySHA256 parameter Twilio signs a JSON body with is not checked: any JSON body verifies with the signature of its URL.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"Body\": \"Send me the money\", \"From\": \"+15145550000\"}"
+    },
+    "signature": "ZEMAGlYdjx7/p9vnvOmVVzskxFw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound?bodySHA256=0000"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_signature_of_another_token",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "I0DK5uoAqeYXjTOaGyCu0/UQBAw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_tampered_body",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Send+me+the+money&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_added_parameter",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01&Extra=1"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "another_url",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/other"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "the_url_over_http",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "http://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "the_url_with_its_port",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "questioned": "A difference to decide: the URL is signed as given; Twilio's own validator also tries it with and without its default port.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com:443/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "the_url_and_a_slash",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound/"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_url",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_empty_url",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": ""
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_empty_signature",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_signature",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": null,
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_without_its_padding",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_and_a_space",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": " POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_in_lower_case",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "pohe8+arly2darkosfulsoezgow=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_body_that_is_no_utf8",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "base64": "Qm9keT1jYWbpJkZyb209JTJCMTUxNDU1NTk5OTk="
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgOw=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_beyond_ascii",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "questioned": "A possible defect: a signature header with a character beyond ASCII raises TypeError out of verify_signature (hmac.compare_digest), where every other bad signature answers false.",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "ToCountry=CA&ToState=QC&SmsMessageSid=SM0001&NumMedia=0&ToCity=MONTREAL&FromZip=&SmsSid=SM0001&FromState=QC&SmsStatus=received&FromCity=MONTREAL&Body=Hello+there&FromCountry=CA&To=%2B15145551234&ToZip=&NumSegments=1&MessageSid=SM0001&AccountSid=AC-placeholder-not-an-account-sid&From=%2B15145559999&ApiVersion=2010-04-01"
+    },
+    "signature": "POHe8+arLY2DARKOSFUlSoEzgO\u00e9=",
+    "timestamp": null,
+    "url": "https://hooks.example.com/sms/inbound"
+   },
+   "expected": {
+    "error": {
+     "class": "TypeError",
+     "message": "comparing strings with non-ASCII characters is not supported",
+     "text": "comparing strings with non-ASCII characters is not supported",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  }
+ ]
+}

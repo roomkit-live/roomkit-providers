@@ -2220,6 +2220,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-sinch"
+version = "0.1.0-alpha.1"
+
+[[package]]
 name = "roomkit-providers-sqlite"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -2235,6 +2239,18 @@ dependencies = [
  "tokio",
  "tracing",
 ]
+
+[[package]]
+name = "roomkit-providers-telnyx"
+version = "0.1.0-alpha.1"
+
+[[package]]
+name = "roomkit-providers-twilio"
+version = "0.1.0-alpha.1"
+
+[[package]]
+name = "roomkit-providers-voicemeup"
+version = "0.1.0-alpha.1"
 
 [[package]]
 name = "rsqlite-vfs"

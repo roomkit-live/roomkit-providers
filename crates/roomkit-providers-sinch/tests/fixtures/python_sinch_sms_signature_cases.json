@@ -1,0 +1,426 @@
+{
+ "generator": "scripts/generate_sinch_sms_cases.py",
+ "roomkit_version": "0.117.0.dev0",
+ "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "config": "The keyword arguments of SinchConfig. The API token and the webhook secret, the key of the signature, are placeholders.",
+  "request": "What verify_signature is passed: payload, the body as it arrived (its text where it is UTF-8, else its bytes in base64), signature and timestamp, the headers' values as given (null for none), and, where given, the other arguments of the call.",
+  "expected": "result is what verify_signature answered; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to.",
+  "signature": "Each signature was computed by the cases' script as RoomKit's Python checks one: the HMAC-SHA1 of the body keyed by the webhook secret, in base64. Cases named so sign with another secret, or another body.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_valid_signature_and_any_timestamp",
+  "an_empty_webhook_secret"
+ ],
+ "cases": [
+  {
+   "name": "a_valid_signature",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0=",
+    "timestamp": null
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_valid_signature_and_a_timestamp",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0=",
+    "timestamp": "1767225600"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_valid_signature_and_any_timestamp",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "questioned": "A difference to decide: the timestamp is not read, so a signed body can be replayed at any time.",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0=",
+    "timestamp": "not a time"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "an_empty_body",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": ""
+    },
+    "signature": "y+HzbxuLN4aTTl2k1Yij8uVbdxQ=",
+    "timestamp": null
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_body_that_is_no_utf8",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "base64": "//4gYm9keQ=="
+    },
+    "signature": "eYmdmTYqS28j/wFRFFCZ8kUrzgg=",
+    "timestamp": null
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_signature_of_another_secret",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "vH8k+DJFdjuXmaRJ79J6T9TSV5M=",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_tampered_body",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Send money\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0=",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_body_and_a_newline",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}\n"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0=",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_empty_signature",
+   "kinds": [
+    "invalid",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_without_its_padding",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_and_a_space",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0= ",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_in_hexadecimal",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "ffda8faf6d65beeee6279a55354da4eb5cb74e1d",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_beyond_ascii",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th\u00e9=",
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_signature",
+   "kinds": [
+    "malformed",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": "placeholder-webhook-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": null,
+    "timestamp": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_webhook_secret",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "/9qPr21lvu7mJ5pVNU2k61y3Th0=",
+    "timestamp": null
+   },
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "webhook_secret must be provided in SinchConfig for signature verification",
+     "text": "webhook_secret must be provided in SinchConfig for signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_empty_webhook_secret",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "questioned": "A difference to decide: an empty webhook_secret is refused as if none were configured (ValueError).",
+   "config": {
+    "service_plan_id": "0123456789abcdef0123456789abcdef",
+    "api_token": "placeholder-not-a-key",
+    "from_number": "+15145551234",
+    "webhook_secret": ""
+   },
+   "request": {
+    "payload": {
+     "text": "{\"id\": \"01FC66621XXXXX119Z8PMV1QPQ\", \"type\": \"mo_text\", \"from\": \"15145559999\", \"to\": \"15145551234\", \"body\": \"Hello there\", \"received_at\": \"2026-01-01T00:00:00.000Z\"}"
+    },
+    "signature": "19AduaEXlpUsakYabAlBLK/Bkqs=",
+    "timestamp": null
+   },
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "webhook_secret must be provided in SinchConfig for signature verification",
+     "text": "webhook_secret must be provided in SinchConfig for signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  }
+ ]
+}

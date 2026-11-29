@@ -1,0 +1,15 @@
+[package]
+name = "roomkit-providers-sinch"
+description = "The Sinch SMS provider: a room's messages sent through Sinch's XMS batches API, held to the cases of RoomKit's Python provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+include = ["/LICENSE", "/src", "/tests"]
+keywords = ["sms", "provider", "sinch", "roomkit"]
+categories = ["api-bindings"]
+
+[lints]
+workspace = true
