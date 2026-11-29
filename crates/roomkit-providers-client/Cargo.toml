@@ -46,6 +46,9 @@ harness = [
 # searched for as.
 roomkit-ai = { workspace = true }
 roomkit-core = { workspace = true }
+# The telemetry of the kit whose call this is, which a delivery provider
+# records how long its send took on.
+roomkit = { workspace = true }
 # The TLS configuration the client is built with, and the bounded reader of
 # a stream's events.
 roomkit-providers-http = { workspace = true }

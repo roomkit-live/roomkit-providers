@@ -145,7 +145,10 @@ async fn a_transport_failure_says_whether_its_request_left() {
         token: None,
     };
     let lost = client.send(call(&url)).await.unwrap_err();
-    let left = crate::Transport { unsent: false };
+    let left = crate::Transport {
+        unsent: false,
+        timed_out: false,
+    };
     assert_eq!(lost.transport_of(), Some(left));
     // A port nothing listens on refuses the connection.
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -153,6 +156,73 @@ async fn a_transport_failure_says_whether_its_request_left() {
     drop(listener);
     let refused_url = reqwest::Url::parse(&format!("http://{closed}{PATH}")).unwrap();
     let refused = client.send(call(&refused_url)).await.unwrap_err();
-    let unsent = crate::Transport { unsent: true };
+    let unsent = crate::Transport {
+        unsent: true,
+        timed_out: false,
+    };
     assert_eq!(refused.transport_of(), Some(unsent));
+}
+
+// A provider that reads every status itself is handed each answer whole: a
+// refusal and a redirect too, never followed. A status the retry rule names
+// is still tried again while a try is left.
+#[tokio::test]
+async fn an_answer_of_any_status_is_handed_on_whole() {
+    let redirect = Reply::Answer {
+        status: 302,
+        headers: vec![(
+            "location".to_owned(),
+            "https://elsewhere.example/".to_owned(),
+        )],
+        body: Body::Whole(Vec::new()),
+    };
+    let replies = vec![
+        Reply::json(400, r#"{"errors": []}"#),
+        redirect,
+        Reply::json(503, "{}"),
+        Reply::json(202, "{}"),
+    ];
+    let fake = Fake::serving(replies).await;
+    let (client, waits) = keeping_its_waits(1);
+    let (url, headers) = (url_on(&fake, PATH), HeaderMap::new());
+    let call = Call {
+        url: &url,
+        headers: &headers,
+        body: Some(b"{}"),
+        token: None,
+    };
+    let refused = client.answer(call).await.unwrap();
+    assert_eq!(
+        (refused.status, refused.body.as_slice()),
+        (400, br#"{"errors": []}"#.as_slice())
+    );
+    let redirected = client.answer(call).await.unwrap();
+    assert_eq!(redirected.status, 302);
+    assert_eq!(redirected.headers["location"], "https://elsewhere.example/");
+    let retried = client.answer(call).await.unwrap();
+    assert_eq!(retried.status, 202);
+    assert_eq!(waits.lock().unwrap().len(), 1, "the 503 was tried again");
+    assert_eq!(fake.seen().len(), 4);
+}
+
+// A request whose answer does not come in time says so: a delivery
+// provider words it `timeout`, as Python's.
+#[tokio::test(start_paused = true)]
+async fn a_request_that_outlasts_its_timeout_says_it_timed_out() {
+    let fake = Fake::serving(vec![Reply::Silent]).await;
+    let timeouts = crate::Timeouts::new(Duration::from_millis(50), Duration::from_secs(5)).unwrap();
+    let client = client(timeouts, 0);
+    let (url, headers) = (url_on(&fake, PATH), HeaderMap::new());
+    let call = Call {
+        url: &url,
+        headers: &headers,
+        body: Some(b"{}"),
+        token: None,
+    };
+    let failed = client.answer(call).await.unwrap_err();
+    let timed_out = crate::Transport {
+        unsent: false,
+        timed_out: true,
+    };
+    assert_eq!(failed.transport_of(), Some(timed_out));
 }

@@ -1,0 +1,277 @@
+//! What the providers that deliver a room's messages to a vendor do alike
+//! (RFC Appendix A, a transport channel's provider): the result of a
+//! failed delivery, in the words of Python's `roomkit.providers.http_errors`,
+//! and the bodies an email takes of an event's content.
+//!
+//! Such a provider answers a refusal with a result, never an error: it
+//! reads every answer itself ([`Client::answer`](crate::Client::answer)),
+//! as Python's read what `raise_for_status` raises.
+
+use std::fmt::Write as _;
+use std::time::Instant;
+
+use roomkit::telemetry::{RecordMetricOptions, current_telemetry};
+use roomkit_core::model::{EventContent, Metadata, ProviderResult};
+use serde_json::Value;
+
+use crate::{Answered, Exit, Failure};
+
+/// What a vendor's provider reads of the JSON body of a refusal of status
+/// 400: the result's error and its data, Python's `parse_400` callback.
+/// `None` where the body states nothing it reads, for `invalid_request`.
+pub type ReadRefusal = fn(&Value) -> Option<(String, Metadata)>;
+
+/// The result of an answer whose status is no success, as Python's
+/// `handle_http_error` words an `HTTPStatusError`: `auth_error` for 401,
+/// `rate_limit` for 429, what `read_400` reads of a 400's JSON body, else
+/// `invalid_request`, and `http_<status>` for any other status, a redirect
+/// included.
+///
+/// What `read_400` reads is the server's: it is handed on without a
+/// secret `exit` knows, which Python's result would repeat.
+#[must_use]
+pub fn refused(exit: &Exit, answered: &Answered, read_400: Option<ReadRefusal>) -> ProviderResult {
+    let error = match answered.status {
+        401 => "auth_error".to_owned(),
+        429 => "rate_limit".to_owned(),
+        400 => {
+            let body = json_of(&answered.body);
+            let read = read_400.zip(body).and_then(|(read, body)| read(&body));
+            if let Some((error, mut metadata)) = read {
+                metadata
+                    .values_mut()
+                    .for_each(|value| without_secrets(exit, value));
+                return ProviderResult {
+                    error: Some(exit.out_of(&error)),
+                    metadata,
+                    ..ProviderResult::new(false)
+                };
+            }
+            "invalid_request".to_owned()
+        }
+        status => format!("http_{status}"),
+    };
+    failed(error)
+}
+
+/// The JSON document `body` holds, as Python's `json.loads` of its bytes
+/// reads it: past the byte order mark it may start with.
+#[must_use]
+pub fn json_of(body: &[u8]) -> Option<Value> {
+    serde_json::from_slice(crate::failure::past_mark(body)).ok()
+}
+
+/// `value` with every text it holds out of `exit`'s secrets.
+fn without_secrets(exit: &Exit, value: &mut Value) {
+    match value {
+        Value::String(text) => *text = exit.out_of(text),
+        Value::Array(items) => items
+            .iter_mut()
+            .for_each(|item| without_secrets(exit, item)),
+        Value::Object(members) => {
+            members
+                .values_mut()
+                .for_each(|member| without_secrets(exit, member));
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+    }
+}
+
+/// The result of a delivery whose request got no answer, as Python's
+/// `handle_http_error` words what httpx raises: `timeout` for a request that
+/// outlasted its timeout, else the failure's words, as `failure` leaves
+/// through `exit`.
+#[must_use]
+pub fn unanswered(exit: &Exit, failure: &Failure) -> ProviderResult {
+    if failure
+        .transport_of()
+        .is_some_and(|transport| transport.timed_out)
+    {
+        return failed("timeout");
+    }
+    failed(exit.leave(failure).message)
+}
+
+/// Records how long a send's request took since `started`,
+/// `roomkit.delivery.send_ms`, on the telemetry of the kit whose call this
+/// is, as Python's delivery providers write it on the telemetry their
+/// channel hands them: in milliseconds, under `provider`, the name of the
+/// provider's Python class. Nothing outside a kit's call.
+pub fn record_send_ms(provider: &str, started: Instant) {
+    let Some(telemetry) = current_telemetry() else {
+        return;
+    };
+    let milliseconds = started.elapsed().as_secs_f64() * 1000.0;
+    let options = RecordMetricOptions {
+        unit: "ms".to_owned(),
+        attributes: Metadata::from_iter([("provider".to_owned(), Value::from(provider))]),
+    };
+    telemetry.record_metric("roomkit.delivery.send_ms", milliseconds, options);
+}
+
+/// A result that says the delivery failed, and why.
+#[must_use]
+pub fn failed(error: impl Into<String>) -> ProviderResult {
+    ProviderResult {
+        error: Some(error.into()),
+        ..ProviderResult::new(false)
+    }
+}
+
+/// A form's body as httpx writes the `data` of a request: each name and
+/// value encoded as Python's `urllib.parse.quote_plus`, a letter, a digit
+/// and `_.-~` as they are, a space as `+`, any other byte of its UTF-8 as
+/// `%XX`; the pairs in order, joined by `&`.
+#[must_use]
+pub fn python_form<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+    let encoded: Vec<String> = pairs
+        .into_iter()
+        .map(|(name, value)| format!("{}={}", quote_plus(name), quote_plus(value)))
+        .collect();
+    encoded.join("&")
+}
+
+/// `text` as Python's `quote_plus` writes it.
+fn quote_plus(text: &str) -> String {
+    let mut written = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' => {
+                written.push(char::from(byte));
+            }
+            b' ' => written.push('+'),
+            other => {
+                // Writing to a `String` does not fail.
+                let _infallible = write!(written, "%{other:02X}");
+            }
+        }
+    }
+    written
+}
+
+/// The plain text and the HTML an email carries of `content`, Python's
+/// `_extract_body`: a rich text's body as HTML, whatever its format; a
+/// text's, a system message's or a template's body as plain text, a
+/// template without one written `None`, as Python's `str(None)`; nothing
+/// for any other content, which leaves the email empty.
+#[must_use]
+pub fn email_body(content: &EventContent) -> (String, String) {
+    match content {
+        EventContent::Rich(rich) => (String::new(), rich.body.clone()),
+        EventContent::Text(text) => (text.body.clone(), String::new()),
+        EventContent::System(system) => (system.body.clone(), String::new()),
+        EventContent::Template(template) => {
+            let body = template.body.as_deref().unwrap_or("None");
+            (body.to_owned(), String::new())
+        }
+        EventContent::Media(_)
+        | EventContent::Location(_)
+        | EventContent::Audio(_)
+        | EventContent::Video(_)
+        | EventContent::Composite(_)
+        | EventContent::Edit(_)
+        | EventContent::Delete(_)
+        | EventContent::ToolCall(_)
+        | _ => (String::new(), String::new()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::header::HeaderMap;
+    use serde_json::json;
+
+    use super::*;
+
+    fn answered(status: u16, body: &str) -> Answered {
+        Answered {
+            status,
+            headers: HeaderMap::new(),
+            body: body.as_bytes().to_vec(),
+        }
+    }
+
+    fn first_message(body: &Value) -> Option<(String, Metadata)> {
+        let message = body.get("message")?.as_str()?;
+        Some((message.to_owned(), Metadata::new()))
+    }
+
+    /// Python's categories, each status to its words.
+    #[test]
+    fn a_refusal_is_worded_by_its_status() {
+        let exit = crate::harness::exit("test", []);
+        let error =
+            |status, body| refused(&exit, &answered(status, body), Some(first_message)).error;
+        assert_eq!(error(401, "{}").as_deref(), Some("auth_error"));
+        assert_eq!(error(429, "").as_deref(), Some("rate_limit"));
+        assert_eq!(error(400, r#"{"message": "bad"}"#).as_deref(), Some("bad"));
+        assert_eq!(
+            error(400, r#"{"other": 1}"#).as_deref(),
+            Some("invalid_request")
+        );
+        assert_eq!(error(400, "not json").as_deref(), Some("invalid_request"));
+        assert_eq!(error(302, "").as_deref(), Some("http_302"));
+        assert_eq!(error(503, "").as_deref(), Some("http_503"));
+        let unread = refused(&exit, &answered(400, r#"{"message": "bad"}"#), None);
+        assert_eq!(unread.error.as_deref(), Some("invalid_request"));
+    }
+
+    /// A body Python's `json.loads` reads past its byte order mark.
+    #[test]
+    fn a_refusal_that_starts_with_a_byte_order_mark_is_read() {
+        let exit = crate::harness::exit("test", []);
+        let marked = answered(400, "\u{feff}{\"message\": \"bad\"}");
+        let read = refused(&exit, &marked, Some(first_message));
+        assert_eq!(read.error.as_deref(), Some("bad"));
+    }
+
+    /// The key a server repeats is not handed on, where Python's result
+    /// repeats it: as it is, among characters that show nothing, or in the
+    /// data the result carries.
+    #[test]
+    fn a_refusal_hands_on_no_key() {
+        let exit = crate::harness::exit("test", ["the-configured-key".to_owned()]);
+        let said = |body: &str| refused(&exit, &answered(400, body), Some(first_message));
+        let plain = said(r#"{"message": "bad key the-configured-key"}"#);
+        assert_eq!(plain.error.as_deref(), Some("bad key [***]"));
+        let hidden = said("{\"message\": \"bad key the-config\u{200b}ured-key\"}");
+        assert_eq!(hidden.error.as_deref(), Some("bad key [***]"));
+        let unchanged = said(r#"{"message": "two\nlines"}"#);
+        assert_eq!(unchanged.error.as_deref(), Some("two\nlines"));
+        let with_data = |body: &Value| {
+            let detail = body.get("detail")?.clone();
+            Some((
+                "refused".to_owned(),
+                Metadata::from_iter([("detail".to_owned(), detail)]),
+            ))
+        };
+        let echoed = answered(400, r#"{"detail": ["key the-configured-key"]}"#);
+        let read = refused(&exit, &echoed, Some(with_data));
+        assert_eq!(read.metadata["detail"], serde_json::json!(["key [***]"]));
+    }
+
+    /// The bytes Python's `urlencode` writes, `*` and `~` among them.
+    #[test]
+    fn a_form_is_written_as_python_writes_it() {
+        let form = python_form([("to", "a+b@x.example"), ("body", "1 * 2 ~ é&=")]);
+        assert_eq!(form, "to=a%2Bb%40x.example&body=1+%2A+2+~+%C3%A9%26%3D");
+    }
+
+    /// The bodies Python's `_extract_body` reads, and the contents it
+    /// leaves empty.
+    #[test]
+    fn an_email_takes_a_text_as_plain_and_a_rich_text_as_html() {
+        let content = |value| serde_json::from_value::<EventContent>(value).unwrap();
+        let body = |value| email_body(&content(value));
+        let text = body(json!({"type": "text", "body": "hi"}));
+        assert_eq!(text, ("hi".to_owned(), String::new()));
+        let rich = body(json!({"type": "rich", "body": "**hi**"}));
+        assert_eq!(rich, (String::new(), "**hi**".to_owned()));
+        let template = body(json!({"type": "template", "template_id": "code"}));
+        assert_eq!(template, ("None".to_owned(), String::new()));
+        let media = body(
+            json!({"type": "media", "url": "https://a.example/a.png", "mime_type": "image/png"}),
+        );
+        assert_eq!(media, (String::new(), String::new()));
+    }
+}

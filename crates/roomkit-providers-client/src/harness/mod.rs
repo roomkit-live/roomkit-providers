@@ -33,6 +33,7 @@
 )]
 
 mod compare;
+pub mod email;
 pub mod fake;
 pub mod images;
 #[cfg(test)]
@@ -59,6 +60,7 @@ use roomkit_ai::image::{ImageAttempt, ImageError, ImageResult};
 use roomkit_ai::{
     API_KEY_METADATA_KEY, AiContext, AiProvider, AiResponse, ModelInfo, ProviderError, StreamEvent,
 };
+use roomkit_core::model::ProviderResult;
 use roomkit_providers_python_forms::Form;
 use serde::Deserialize;
 use serde_json::Value;
@@ -311,6 +313,10 @@ struct Expected {
     results: Option<Vec<Value>>,
     /// Every attempt an image provider's progress callback was told of.
     progress: Option<Vec<Value>>,
+    /// An email provider's result.
+    result: Option<Value>,
+    /// The measures an email provider wrote on the telemetry it was handed.
+    measures: Option<Vec<Value>>,
     error: Option<Failure>,
 }
 
@@ -318,6 +324,8 @@ struct Expected {
 struct Failure {
     class: String,
     message: String,
+    /// The error as Python's `str` writes it.
+    text: Option<String>,
     provider: Option<String>,
     retryable: Option<bool>,
     status_code: Option<u16>,
@@ -338,10 +346,6 @@ struct Compare {
 
 /// What the call of a case gave.
 #[derive(Debug)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "one outcome a replayed case, held for a test: an answer is the large one"
-)]
 pub enum Outcome {
     /// `generate`: the response, or the failure.
     Response(Result<AiResponse, ProviderError>),
@@ -355,6 +359,10 @@ pub enum Outcome {
     /// An image provider's call: the images, or the failure, and every
     /// attempt its progress callback was told of, in order.
     Images(Result<Vec<ImageResult>, ImageError>, Vec<ImageAttempt>),
+    /// An email provider's send: its result, or the error standing for
+    /// what Python's raised, and the measures it wrote on the telemetry it
+    /// ran under, each `{name, unit, attributes}`.
+    Delivery(Result<ProviderResult, ProviderError>, Vec<Value>),
 }
 
 /// What replaying a case gave.

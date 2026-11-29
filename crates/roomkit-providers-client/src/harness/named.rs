@@ -49,6 +49,9 @@ pub enum Does {
     /// carries its key: the fake, which the case gives no answer, answers
     /// its 599.
     AsksWithoutAKey,
+    /// A delivery provider's send answers a result: whether it delivered,
+    /// and the error it names.
+    Delivers(bool, Option<&'static str>),
 }
 
 /// What the provider does of a named case: how many requests it sends, and
@@ -161,9 +164,13 @@ impl Instead {
                     | Outcome::Models(Err(error))
                     | Outcome::Events(_, Some(error))
                     | Outcome::Text(_, Some(error))
-                    | Outcome::Images(Err(ImageError::Provider(error)), _),
+                    | Outcome::Images(Err(ImageError::Provider(error)), _)
+                    | Outcome::Delivery(Err(error), _),
                 ),
             ) => failed(error, self.does),
+            (Does::Delivers(success, error), None, Some(Outcome::Delivery(Ok(result), _))) => {
+                result.success == success && result.error.as_deref() == error
+            }
             (
                 Does::FailsBefore(says),
                 None,
@@ -329,5 +336,8 @@ fn does_as_data(does: Does) -> serde_json::Value {
         }
         Does::Unread(says) => serde_json::json!({"kind": "unread", "says": says_as_data(says)}),
         Does::AsksWithoutAKey => serde_json::json!({"kind": "asks_without_a_key"}),
+        Does::Delivers(success, error) => {
+            serde_json::json!({"kind": "delivers", "success": success, "error": error})
+        }
     }
 }

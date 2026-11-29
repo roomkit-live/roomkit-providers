@@ -30,6 +30,9 @@
 //!   provider's configuration states.
 //! - [`chat`]: what the providers of a Chat Completions wire read alike:
 //!   a stream's calls folded slot by slot, a reasoning in `<think>` tags.
+//! - [`delivery`]: what the providers that deliver a room's messages to a
+//!   vendor read alike: the result of a refusal or of a request that got
+//!   no answer, and the bodies an email takes of an event.
 //!
 //! Under its `harness` feature, for the tests of a provider crate, the
 //! crate also holds the replay of a fixture of recorded cases through a
@@ -46,6 +49,7 @@ pub mod catalogue;
 pub mod chat;
 mod client;
 mod credential;
+pub mod delivery;
 pub mod endpoint;
 mod exchange;
 pub mod failure;
@@ -66,7 +70,9 @@ pub use self::client::{Client, Settings, Timeouts};
 #[cfg(feature = "replay")]
 pub use self::client::{ReplayWaits, replayed_at};
 pub use self::credential::{TokenError, TokenFuture, TokenSource};
-pub use self::exchange::{ANSWER_LIMIT, Call, Pace, USER_AGENT, Wait, configured_header, is_json};
+pub use self::exchange::{
+    ANSWER_LIMIT, Answered, Call, Pace, USER_AGENT, Wait, configured_header, is_json,
+};
 pub use self::failure::{Exit, Failure, Secrets, Transport};
 pub use self::key::request_api_key;
 pub use self::object_only::ObjectOnly;

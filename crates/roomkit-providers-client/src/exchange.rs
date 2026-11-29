@@ -174,6 +174,28 @@ fn bearer(token: &str) -> Result<Bearer, Failed> {
     Ok(Bearer::Token(bearer))
 }
 
+/// An answer read whole, whatever its status: what a provider that reads
+/// each status itself is given ([`Client::answer`]).
+#[derive(Debug)]
+pub struct Answered {
+    /// The answer's status.
+    pub status: u16,
+    /// The answer's headers.
+    pub headers: HeaderMap,
+    /// The answer's body, within the bound the client reads up to.
+    pub body: Vec<u8>,
+}
+
+/// Whether a try hands on an answer whose status is no success.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Statuses {
+    /// Only an answer of success: any other ends the request as the
+    /// provider reads a refusal, a redirect as none followed.
+    Successful,
+    /// Every answer, for the provider to read.
+    Every,
+}
+
 /// How a try ended without an answer.
 enum Failed {
     /// The request failed for good.
@@ -214,9 +236,32 @@ impl Client {
     ///
     /// As [`send`](Self::send).
     pub async fn send_headed(&self, call: Call<'_>) -> Result<(Vec<u8>, bool, HeaderMap), Failure> {
+        let Answered { headers, body, .. } = self.until_whole(call, Statuses::Successful).await?;
+        Ok((body, is_json(&headers), headers))
+    }
+
+    /// Sends `call` until a whole answer comes or no try is left, and hands
+    /// it on whatever its status, a redirect included, which is not
+    /// followed: for a provider that reads every status itself, as
+    /// Python's delivery providers read what `raise_for_status` raises. A
+    /// status the retry rule names is still tried again while a try is
+    /// left.
+    ///
+    /// # Errors
+    ///
+    /// The failure that ended the request with no answer: one that could
+    /// not be built, a connection lost or an answer that did not come in
+    /// time once no try is left, or an answer past what the client reads.
+    pub async fn answer(&self, call: Call<'_>) -> Result<Answered, Failure> {
+        self.until_whole(call, Statuses::Every).await
+    }
+
+    /// Sends `call` until a whole answer of `statuses` comes or no try is
+    /// left.
+    async fn until_whole(&self, call: Call<'_>, statuses: Statuses) -> Result<Answered, Failure> {
         let mut retries_taken = 0;
         loop {
-            match self.whole(call, retries_taken).await {
+            match self.whole(call, retries_taken, statuses).await {
                 Ok(answered) => return Ok(answered),
                 Err(failed) => self.again(failed, &mut retries_taken).await?,
             }
@@ -228,7 +273,10 @@ impl Client {
     pub(crate) async fn open(&self, call: Call<'_>) -> Result<Opened, Failure> {
         let mut retries_taken = 0;
         loop {
-            match self.head(call, retries_taken, false).await {
+            match self
+                .head(call, retries_taken, false, Statuses::Successful)
+                .await
+            {
                 Ok(opened) => return Ok(opened),
                 Err(failed) => self.again(failed, &mut retries_taken).await?,
             }
@@ -306,13 +354,25 @@ impl Client {
         &self,
         call: Call<'_>,
         retries_taken: u32,
-    ) -> Result<(Vec<u8>, bool, HeaderMap), Failed> {
-        let Opened { response, hidden } = self.head(call, retries_taken, true).await?;
-        let json = is_json(response.headers());
+        statuses: Statuses,
+    ) -> Result<Answered, Failed> {
+        let Opened { response, hidden } = self.head(call, retries_taken, true, statuses).await?;
+        let status = response.status().as_u16();
         let headers = response.headers().clone();
         match read_body(response, self.answer_limit).await {
-            Ok(body) => Ok((hidden.bytes(body), json, headers)),
+            Ok(body) => Ok(Answered {
+                status,
+                headers,
+                body: hidden.bytes(body),
+            }),
             Err(Unread::Lost(error)) => Err(self.lost(&error, retries_taken)),
+            // A refusal past what a request reads keeps its status, as
+            // `head` keeps it for a refusal it reads itself.
+            Err(Unread::TooLong) if !(200..300).contains(&status) => Ok(Answered {
+                status,
+                headers,
+                body: Vec::new(),
+            }),
             Err(Unread::TooLong) => {
                 let limit = self.answer_limit;
                 let said = format!("the provider's answer is longer than {limit} bytes");
@@ -322,15 +382,17 @@ impl Client {
     }
 
     /// One try up to the head of its answer: the answer when its status is
-    /// a success, the failure that ends the request, or the wait before
-    /// another try. The body of a refusal is read here; one lost while it
-    /// is read is tried again only for an answer asked `whole`, as Python's
-    /// client reads a refused stream outside its tries.
+    /// a success, or any answer `statuses` hands on, the failure that ends
+    /// the request, or the wait before another try. The body of a refusal
+    /// is read here; one lost while it is read is tried again only for an
+    /// answer asked `whole`, as Python's client reads a refused stream
+    /// outside its tries.
     async fn head(
         &self,
         call: Call<'_>,
         retries_taken: u32,
         whole: bool,
+        statuses: Statuses,
     ) -> Result<Opened, Failed> {
         let now = (self.pace.now)();
         // The host's source is asked before each try: a token it could not
@@ -366,6 +428,9 @@ impl Client {
         {
             let wait = self.retry.delay(retries_taken, Some(answered), now);
             return Err(Failed::Again(wait));
+        }
+        if statuses == Statuses::Every {
+            return Ok(Opened { response, hidden });
         }
         // An error body past what a request reads still keeps its status,
         // as Python's client reads the status whatever the body.

@@ -423,7 +423,8 @@ fn given_mut(
         other @ (Outcome::Response(_)
         | Outcome::Events(..)
         | Outcome::Text(..)
-        | Outcome::Models(_)) => panic!("no images: {other:?}"),
+        | Outcome::Models(_)
+        | Outcome::Delivery(..)) => panic!("no images: {other:?}"),
     }
 }
 

@@ -340,6 +340,24 @@ impl Exit {
         self.answering(request).leave(failure)
     }
 
+    /// `text`, what a server said that a provider hands on in a result
+    /// (a delivery's error, RFC Appendix A), with none of the secrets in
+    /// it, the mark in their place: unbounded, and else unchanged, as
+    /// Python's result keeps it. A secret written with characters that
+    /// show nothing among its own, or with other white space, is no less
+    /// one: the text then reads as a failure's cleaning writes it, those
+    /// characters left out and on one line, unbounded.
+    #[must_use]
+    pub fn out_of(&self, text: &str) -> String {
+        let kept = self.secrets.out_of(text);
+        let cleaned = self.secrets.clean(&kept, usize::MAX);
+        if cleaned == one_line(&shown(&kept)) {
+            kept
+        } else {
+            cleaned
+        }
+    }
+
     /// `failure` as the contract's error: the only place one is made.
     ///
     /// It takes no request, so it is for what no request brings a key to:

@@ -33,12 +33,14 @@ pub fn failure_of(replayed: &mut Replayed) -> &mut ProviderError {
         | Outcome::Models(Err(error))
         | Outcome::Events(_, Some(error))
         | Outcome::Text(_, Some(error))
-        | Outcome::Images(Err(ImageError::Provider(error)), _) => error,
+        | Outcome::Images(Err(ImageError::Provider(error)), _)
+        | Outcome::Delivery(Err(error), _) => error,
         other @ (Outcome::Response(Ok(_))
         | Outcome::Models(Ok(_))
         | Outcome::Events(_, None)
         | Outcome::Text(_, None)
-        | Outcome::Images(..)) => panic!("no provider's failure: {other:?}"),
+        | Outcome::Images(..)
+        | Outcome::Delivery(Ok(_), _)) => panic!("no provider's failure: {other:?}"),
     }
 }
 
@@ -49,7 +51,8 @@ pub fn events_of(replayed: &mut Replayed) -> &mut Vec<StreamEvent> {
         other @ (Outcome::Response(_)
         | Outcome::Text(..)
         | Outcome::Models(_)
-        | Outcome::Images(..)) => panic!("no events: {other:?}"),
+        | Outcome::Images(..)
+        | Outcome::Delivery(..)) => panic!("no events: {other:?}"),
     }
 }
 

@@ -121,6 +121,9 @@ enum Built {
 pub struct Transport {
     /// Whether the request never left: the connection could not be made.
     pub unsent: bool,
+    /// Whether no answer came in time: the connection, or a read of the
+    /// answer, outlasted its timeout.
+    pub timed_out: bool,
 }
 
 /// A failure inside a provider. It becomes the contract's error only where
@@ -362,6 +365,7 @@ impl Failure {
         if let Built::Here { transport, .. } = &mut failure.0 {
             *transport = Some(Transport {
                 unsent: error.is_connect(),
+                timed_out: error.is_timeout(),
             });
         }
         failure

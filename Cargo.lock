@@ -1972,6 +1972,7 @@ dependencies = [
  "jiff 0.2.46",
  "rcgen",
  "reqwest",
+ "roomkit",
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-http",

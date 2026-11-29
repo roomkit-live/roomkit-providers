@@ -154,3 +154,22 @@ fn the_clock_of_a_client_is_the_system_s() {
     let system = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     assert!((system.as_secs_f64() - now).abs() < 60.0, "{now}");
 }
+
+// A refusal handed on whole keeps its status past the bound, its body
+// left out, as a refusal the client reads itself keeps it: a delivery
+// provider reads the status, as Python's.
+#[tokio::test]
+async fn a_refusal_past_the_bound_keeps_its_status() {
+    let fake = Fake::serving(vec![answer(401, Body::Whole(vec![b'x'; 64]))]).await;
+    let (url, headers) = (url_on(&fake, PATH), HeaderMap::new());
+    let call = Call {
+        url: &url,
+        headers: &headers,
+        body: Some(b"{}"),
+        token: None,
+    };
+    let mut client = client(usual(), 0);
+    client.read_up_to(16, 16);
+    let refused = client.answer(call).await.unwrap();
+    assert_eq!((refused.status, refused.body.len()), (401, 0));
+}

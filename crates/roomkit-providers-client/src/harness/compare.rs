@@ -349,7 +349,9 @@ pub(super) fn differences(case: &Case, replayed: &Replayed) -> Vec<String> {
         return found;
     }
     if let Some(unbuilt) = &replayed.unbuilt {
-        found.push(format!("the provider is not built: {}", unbuilt.message));
+        if !super::email::refused_as_python(case, unbuilt) {
+            found.push(format!("the provider is not built: {}", unbuilt.message));
+        }
         return found;
     }
     requests_differ(case, replayed, &mut found);
@@ -393,6 +395,9 @@ pub(super) fn differences(case: &Case, replayed: &Replayed) -> Vec<String> {
         }
         Some(Outcome::Images(given, told)) => {
             super::images::differs(case, given, told, &mut found);
+        }
+        Some(Outcome::Delivery(given, measures)) => {
+            super::email::differs(case, given, measures, &mut found);
         }
         None => found.push("nothing was asked".to_owned()),
     }
