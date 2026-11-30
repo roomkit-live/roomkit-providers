@@ -1,22 +1,27 @@
 version: 2
 updates:
+  # The workspace and the Python binding, a workspace of its own with its
+  # own lock file, in one entry: a crate both build (a provider's) holds a
+  # requirement both lock files follow.
   - package-ecosystem: cargo
-    directory: /
+    directories:
+      - /
+      - /bindings/python
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
       deps:
         update-types: [minor, patch]
-  # The Python binding is a workspace of its own, with its own lock file.
-  - package-ecosystem: cargo
-    directory: /bindings/python
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    groups:
-      deps:
-        update-types: [minor, patch]
+      # A major version changes a requirement both lock files hold: each
+      # such dependency moves in one pull request, in both at once.
+      majors:
+        group-by: dependency-name
+    ignore:
+      # The time type of RoomKit's Rust core: its major version moves in
+      # roomkit-rs first, then here (RMK-2287).
+      - dependency-name: jiff
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
