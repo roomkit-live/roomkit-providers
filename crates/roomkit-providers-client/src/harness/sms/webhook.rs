@@ -60,7 +60,9 @@ pub struct Check {
     /// The case's name, one of a kind in its fixture.
     pub name: String,
     /// The call the case makes: `verify_signature`, `inbound` (the vendor's
-    /// parser and its reader of `WebhookMeta`), `extract_sms_meta`.
+    /// parser and its reader of `WebhookMeta`), `extract_sms_meta`,
+    /// `parse_inbound_steps` (webhooks parsed one after the other by one
+    /// provider, which joins those it keeps for later).
     pub call: String,
     questioned: Option<String>,
     /// The configuration of the provider, as its fixture writes it.
@@ -81,6 +83,85 @@ impl Check {
     pub fn received(&self) -> Received {
         serde_json::from_value(self.request.clone()).unwrap()
     }
+
+    /// What a case of `parse_inbound_steps` runs.
+    #[must_use]
+    pub fn stepped(&self) -> Stepped {
+        serde_json::from_value(self.request.clone()).unwrap()
+    }
+}
+
+/// What a case of `parse_inbound_steps` runs through one provider: what
+/// `configure_mms` is called with, then its steps, in order, nothing
+/// running between two.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stepped {
+    /// What `configure_mms` is called with; `None` for no call.
+    pub configure_mms: Option<MmsConfigured>,
+    /// The steps, in order.
+    pub steps: Vec<Step>,
+}
+
+/// What a case calls `configure_mms` with.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MmsConfigured {
+    /// How long a first part waits for the rest, in seconds.
+    pub timeout_seconds: f64,
+    /// The callback a first part whose rest did not come is handed to;
+    /// `None` for none.
+    pub on_timeout: Option<OnTimeout>,
+}
+
+/// The kind of callback a case hands `configure_mms`, each keeping the
+/// messages it is handed.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum OnTimeout {
+    /// A coroutine function: it keeps a message once awaited.
+    Async,
+    /// A function: it keeps a message before it returns.
+    Sync,
+}
+
+/// One step of a case of `parse_inbound_steps`.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Step {
+    /// A webhook parsed: it gives a message, or nothing, kept for later.
+    Parse(ParseStep),
+    /// A wait of twice the timeout, so that every timer the steps before it
+    /// started runs out first: it gives the messages the callback was
+    /// handed meanwhile.
+    Wait(WaitStep),
+}
+
+/// A webhook a step parses.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ParseStep {
+    /// The webhook's body as the application decoded it.
+    pub parse: Metadata,
+    /// The channel the message is said to come from.
+    pub channel_id: ChannelId,
+    /// Whether the webhook is parsed with the runtime running; `false` for
+    /// a step run before it runs, where no timer can start.
+    #[serde(default = "running")]
+    pub running_loop: bool,
+}
+
+/// A step that waits past the timeout.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WaitStep {
+    /// The wait, as the fixture says it: `past the timeout`.
+    pub wait: String,
+}
+
+/// A step parses with the runtime running unless it says otherwise.
+fn running() -> bool {
+    true
 }
 
 /// What a signature check is passed, as a signature case writes it.
@@ -178,6 +259,24 @@ pub fn read<E: Display>(given: Result<WebhookMeta, E>, channel_id: &ChannelId) -
         "to_inbound": parsed(meta.to_inbound(channel_id).map(Some)),
         "to_status": { "status": status },
     })
+}
+
+/// What a wait step gave, in the fixture's form: `{"handed": [...]}`, the
+/// messages the callback was handed meanwhile, in order.
+#[must_use]
+pub fn handed(messages: &[InboundMessage]) -> Value {
+    let messages: Vec<Value> = messages.iter().map(message_form).collect();
+    json!({ "handed": messages })
+}
+
+/// What the steps of a case gave, in the fixture's form: `{"steps":
+/// [...]}`, each as [`parsed`] or [`handed`] writes it.
+#[must_use]
+pub fn steps(given: Vec<Value>) -> Value {
+    Value::Object(serde_json::Map::from_iter([(
+        "steps".to_owned(),
+        Value::Array(given),
+    )]))
 }
 
 /// A message as Python's `InboundMessage.model_dump(mode="json")` writes
@@ -529,6 +628,17 @@ pub const META: [Wrong; 4] = [
     ),
     ("a failure", "meta: a failure where Python answers", |v| {
         v["meta"] = failed("no");
+    }),
+];
+
+/// For a case of `parse_inbound_steps`: a step less, and a step that gives
+/// otherwise.
+pub const STEPS: [Wrong; 2] = [
+    ("a step less", "steps is", |v| {
+        v["steps"].as_array_mut().unwrap().pop();
+    }),
+    ("a step otherwise", "steps is", |v| {
+        v["steps"][0] = json!({ "handed": [] });
     }),
 ];
 

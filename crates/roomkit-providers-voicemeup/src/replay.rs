@@ -4,6 +4,8 @@
 //! `scripts/voicemeup_sms_cases.py`): the same requests sent, the same
 //! result given.
 
+mod webhooks;
+
 use std::net::SocketAddr;
 
 use roomkit::providers::sms::{SendOptions, SmsProvider};

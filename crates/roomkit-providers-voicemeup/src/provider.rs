@@ -21,10 +21,10 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue};
-use roomkit::ChannelError;
 use roomkit::providers::sms::{SendOptions, SmsProvider};
+use roomkit::{ChannelError, RoomKitError};
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
-use roomkit_core::model::{Metadata, ProviderResult, RoomEvent};
+use roomkit_core::model::{ChannelId, InboundMessage, Metadata, ProviderResult, RoomEvent};
 use roomkit_providers_client::delivery::{self, media_urls, python_form, record_send_ms, sms_body};
 use roomkit_providers_client::failure::{own, past_mark};
 use roomkit_providers_client::retry::{Past, Rule};
@@ -32,6 +32,7 @@ use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, 
 use serde_json::{Map, Value};
 
 use crate::VoiceMeUpConfig;
+use crate::mms::{ConfigureMmsOptions, Mms};
 use crate::wrap::wrap;
 
 /// The name of the provider's failures.
@@ -53,7 +54,8 @@ const FORM: &str = "application/x-www-form-urlencoded";
 /// `_MAX_SEGMENT_LENGTH`.
 const PART: usize = 1000;
 
-/// VoiceMeUp's SMS provider: Python's `VoiceMeUpSMSProvider`.
+/// VoiceMeUp's SMS provider: Python's `VoiceMeUpSMSProvider`. Its clones
+/// share the parts of a split MMS it keeps ([`parse_inbound`](Self::parse_inbound)).
 #[derive(Clone)]
 pub struct VoiceMeUpSms {
     pub(crate) config: Arc<VoiceMeUpConfig>,
@@ -61,6 +63,7 @@ pub struct VoiceMeUpSms {
     headers: HeaderMap,
     pub(crate) client: Client,
     exit: Arc<Exit>,
+    mms: Arc<Mms>,
 }
 
 impl std::fmt::Debug for VoiceMeUpSms {
@@ -109,7 +112,51 @@ impl VoiceMeUpSms {
             headers,
             client,
             exit: Arc::new(exit),
+            mms: Arc::new(Mms::new()),
         })
+    }
+
+    /// How the provider joins the two webhooks of a split MMS: Python's
+    /// `configure_mms(*, timeout_seconds=5.0, on_timeout=None)`. It holds
+    /// for the parts to come and for the first parts still waiting.
+    pub fn configure_mms(&self, options: ConfigureMmsOptions) {
+        self.mms.configure(options);
+    }
+
+    /// The message a VoiceMeUp webhook brings, received on `channel_id`:
+    /// Python's `parse_inbound(payload, channel_id)`. `payload` is the
+    /// webhook's JSON object.
+    ///
+    /// The first part of a split MMS (an attachment whose URL ends with
+    /// `.mms.html`, or of type `text/html` whose URL holds `.mms.`) is kept
+    /// and gives `None`; the next webhook of its sender, recipient and time
+    /// of transmission gives the message of its picture with the first
+    /// part's text, and both hashes joined by a `+` as its id. A first
+    /// part whose picture does not come within the configured time
+    /// ([`configure_mms`](Self::configure_mms)) is handed, as a text alone,
+    /// to its callback. Its timer runs on the Tokio runtime this is called
+    /// on; called outside any, the part waits for its picture for ever, as
+    /// Python's does with no event loop running. Any other webhook gives
+    /// its message: from `source_number`, its content `message` and the
+    /// picture, its external id, its idempotency key and its provider's id
+    /// `sms_hash`, its raw payload the whole webhook, its metadata
+    /// `destination_number`, `direction`, `datetime_transmission` and
+    /// `has_attachment`.
+    ///
+    /// VoiceMeUp signs no webhook: check where it comes from otherwise.
+    ///
+    /// # Errors
+    ///
+    /// [`RoomKitError::Value`] for a field that holds no text where the
+    /// message holds one (`source_number`, `message`, `sms_hash`, a
+    /// picture's URL or type); a `message` Python reads as false (`null`,
+    /// `0`) is no text beside a picture, which it leaves uncaptioned.
+    pub fn parse_inbound(
+        &self,
+        payload: &Metadata,
+        channel_id: &ChannelId,
+    ) -> Result<Option<InboundMessage>, RoomKitError> {
+        self.mms.parse(payload, channel_id)
     }
 
     /// Sends the requests to `address` instead, over plain HTTP: a test's
@@ -338,7 +385,7 @@ fn object_of<'a>(value: &'a Value, what: &str) -> Result<&'a Map<String, Value>,
 
 /// Whether `value` is true as Python's truth reads a JSON value: `false`,
 /// `null`, zero and an empty text, list or object are not.
-fn truthy(value: &Value) -> bool {
+pub(crate) fn truthy(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(false) => false,
         Value::Bool(true) => true,

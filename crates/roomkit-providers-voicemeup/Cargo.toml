@@ -39,6 +39,9 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 # The wait for the second part of a split MMS, and the task that ends it.
 tokio = { workspace = true, features = ["rt", "time"] }
+# What happens to the parts of a split MMS, and the warning of a text
+# dropped once its picture did not come.
+tracing = { workspace = true }
 
 [dev-dependencies]
 # The form a request sent, read back by a test.
