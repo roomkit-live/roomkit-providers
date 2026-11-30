@@ -1166,6 +1166,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-messenger"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest",
+ "ring",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "roomkit-providers-mistral"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -1237,6 +1252,7 @@ dependencies = [
  "roomkit-providers-elasticemail",
  "roomkit-providers-gemini",
  "roomkit-providers-llamacpp",
+ "roomkit-providers-messenger",
  "roomkit-providers-mistral",
  "roomkit-providers-ollama",
  "roomkit-providers-openai",

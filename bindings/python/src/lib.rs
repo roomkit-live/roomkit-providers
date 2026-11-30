@@ -21,6 +21,8 @@ mod errors;
 mod fork;
 mod image;
 mod image_vendor;
+mod messenger;
+mod messenger_vendor;
 mod provider;
 mod rcs;
 mod rcs_vendor;
@@ -34,6 +36,8 @@ mod testing;
 mod testing_email;
 #[cfg(feature = "testing")]
 mod testing_image;
+#[cfg(feature = "testing")]
+mod testing_messenger;
 #[cfg(feature = "testing")]
 mod testing_rcs;
 #[cfg(feature = "testing")]
@@ -51,6 +55,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     email_vendor::register(module)?;
     sms_vendor::register(module)?;
     rcs_vendor::register(module)?;
+    messenger_vendor::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())

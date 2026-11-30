@@ -17,13 +17,13 @@ overrides nothing shared and changes nothing shared as it is imported:
 
 - it imports names from a short list, and no module whole: the two shared
   classes, names of `typing` and of pydantic, RoomKit's configuration of
-  the same provider, and, for an SMS or an RCS vendor, the shared makers
-  of a webhook's readers its kind has;
+  the same provider, and, for an SMS, an RCS or a Messenger vendor, the
+  shared makers of a webhook's readers its kind has;
 - its classes derive from the two shared classes alone, with the keywords
   those take: an SMS or an RCS provider's also states what it takes of its
   own (`keys=`, `verify=`, and for SMS `mms=`), each a literal;
-- beside them, an SMS or an RCS vendor's module assigns its webhook's
-  readers, each a call of a shared maker of literal arguments, the first
+- beside them, an SMS, an RCS or a Messenger vendor's module assigns its
+  webhook's readers, each a call of a shared maker of literal arguments, the first
   its vendor's name;
 - no member and no rule has a name the shared class defines;
 - a vendor's module of the binding reads no environment.
@@ -77,6 +77,9 @@ SHARED_MODULES = {
     "python/roomkit_providers/rcs/__init__.py",
     "python/roomkit_providers/rcs/_config.py",
     "python/roomkit_providers/rcs/_provider.py",
+    "python/roomkit_providers/messenger/__init__.py",
+    "python/roomkit_providers/messenger/_config.py",
+    "python/roomkit_providers/messenger/_provider.py",
     "bindings/python/src/dynamic.rs",
     "bindings/python/src/email.rs",
     "bindings/python/src/email_vendor.rs",
@@ -84,6 +87,8 @@ SHARED_MODULES = {
     "bindings/python/src/fork.rs",
     "bindings/python/src/image.rs",
     "bindings/python/src/image_vendor.rs",
+    "bindings/python/src/messenger.rs",
+    "bindings/python/src/messenger_vendor.rs",
     "bindings/python/src/lib.rs",
     "bindings/python/src/provider.rs",
     "bindings/python/src/rcs.rs",
@@ -97,6 +102,7 @@ SHARED_MODULES = {
     "bindings/python/src/testing_email.rs",
     "bindings/python/src/testing_sms.rs",
     "bindings/python/src/testing_rcs.rs",
+    "bindings/python/src/testing_messenger.rs",
     "bindings/python/src/vendor.rs",
 }
 # The tests of the shared part, which run with no vendor.
@@ -107,6 +113,7 @@ SHARED_TESTS = {
     "tests/python/test_email_provider.py",
     "tests/python/test_sms_provider.py",
     "tests/python/test_rcs_provider.py",
+    "tests/python/test_messenger_provider.py",
 }
 # The one shared file a provider adds a line to: the list of the vendors.
 VENDOR_LIST = "bindings/python/src/vendors/mod.rs"
@@ -141,7 +148,11 @@ OF_A_KIND_S_PROVIDER = set().union(*OWN_OF_A_KIND.values())
 # module that defines it: a vendor's module of a kind listed in
 # READERS_OF_A_KIND assigns what each of its kind's makes.
 SHARED_READERS = {"webhook_reader": "_provider", "webhook_meta_reader": "_provider"}
-READERS_OF_A_KIND = {"sms": set(SHARED_READERS), "rcs": {"webhook_reader"}}
+READERS_OF_A_KIND = {
+    "sms": set(SHARED_READERS),
+    "rcs": {"webhook_reader"},
+    "messenger": {"webhook_reader"},
+}
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
 # that ends as one.
@@ -647,7 +658,7 @@ class GenericTests(unittest.TestCase):
         for module in sorted(binding_modules().values()):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
-                self.assertRegex(text, r"impl (Image|Email|Sms|Rcs)?Vendor for")
+                self.assertRegex(text, r"impl (Image|Email|Sms|Rcs|Messenger)?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)
                 self.assertNotIn("catch_unwind", text)

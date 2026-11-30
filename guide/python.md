@@ -648,6 +648,40 @@ check `tolerance_seconds` and its reader `strict`.
   of success that does not read** and **a signature check** are as the SMS
   providers' (above).
 
+## Messenger provider
+
+`roomkit_providers.messenger.facebook` holds the Facebook Messenger
+provider (RFC Appendix A.5), a RoomKit `MessengerProvider` that takes
+RoomKit's own `MessengerConfig` as well, with the reader of its webhook:
+
+```python
+from roomkit.channels import MessengerChannel
+from roomkit_providers.messenger.facebook import (
+    FacebookMessenger,
+    MessengerConfig,
+    parse_messenger_webhook,
+)
+
+# from roomkit.providers.messenger import FacebookMessengerProvider, MessengerConfig
+provider = FacebookMessenger(MessengerConfig(page_access_token=..., app_secret=...))
+kit.register_channel(MessengerChannel("messenger", provider=provider))
+
+# The webhook's endpoint: its signature first, then its messages.
+if provider.verify_signature(body, request.headers["X-Hub-Signature-256"]):
+    for message in parse_messenger_webhook(payload, "messenger"):
+        await kit.process_inbound(message)
+```
+
+- **What is sent and given is RoomKit's**: the same request, a content's
+  body alone, the same `ProviderResult`, a refusal read as RoomKit's reads
+  the Graph API's error (`graph_<code>` and its message), and the same
+  `roomkit.delivery.send_ms` measure.
+- **A connection that failed**, **a token a refusal repeats** and **an
+  answer of success that does not read** are as the SMS providers'
+  (above).
+- **`verify_signature`** raises `ValueError` without an app secret, as
+  RoomKit's does.
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

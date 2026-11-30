@@ -7,10 +7,12 @@
 //! Adding a provider adds its module here, and its line in [`VENDORS`]; an
 //! image provider, its line in [`IMAGE_VENDORS`]; an email provider, its
 //! line in [`EMAIL_VENDORS`]; an SMS provider, its line in [`SMS_VENDORS`];
-//! an RCS provider, its line in [`RCS_VENDORS`].
+//! an RCS provider, its line in [`RCS_VENDORS`]; a Messenger provider, its
+//! line in [`MESSENGER_VENDORS`].
 
 use super::email_vendor::EmailEntries;
 use super::image_vendor::ImageEntries;
+use super::messenger_vendor::MessengerEntries;
 use super::rcs_vendor::RcsEntries;
 use super::sms_vendor::SmsEntries;
 use super::vendor::Entries;
@@ -20,6 +22,7 @@ mod azure;
 mod cerebras;
 mod deepseek;
 mod elasticemail_email;
+mod facebook_messenger;
 mod gemini;
 mod gemini_image;
 mod kimi;
@@ -99,3 +102,7 @@ pub(crate) static RCS_VENDORS: &[RcsEntries] = &[
     RcsEntries::of::<twilio_rcs::TwilioRcs>(),
     RcsEntries::of::<telnyx_rcs::TelnyxRcs>(),
 ];
+
+/// The entries of every Messenger vendor (RFC Appendix A.5).
+pub(crate) static MESSENGER_VENDORS: &[MessengerEntries] =
+    &[MessengerEntries::of::<facebook_messenger::FacebookMessenger>()];

@@ -585,6 +585,22 @@
     "__init__": ["def", "*", "api_key", "base_url='https://api.x.ai/v1'", "model='grok-4.7'", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.messenger.facebook.FacebookMessenger": {
+    "__bases__": ["bases", "roomkit.providers.messenger.base.MessengerProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "name": ["property"],
+    "send": ["async def", "event", "to"],
+    "verify_signature": ["def", "payload", "signature"]
+  },
+  "roomkit_providers.messenger.facebook.MessengerConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "page_access_token", "app_secret=None", "api_version='v21.0'", "timeout=30.0", "connect_timeout=5.0", "api_base_url='https://graph.facebook.com'"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.messenger.facebook.parse_messenger_webhook": {
+    "__call__": ["def", "payload", "channel_id"]
+  },
   "roomkit_providers.rcs.telnyx.TelnyxRCS": {
     "__bases__": ["bases", "roomkit.providers.rcs.base.RCSProvider"],
     "__init__": ["def", "config", "public_key=None"],

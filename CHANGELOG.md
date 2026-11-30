@@ -19,6 +19,17 @@ nothing has been released yet.
 
 ### Added
 
+- The Facebook Messenger provider, in Rust and in Python:
+  `FacebookMessenger` and `MessengerConfig` in `roomkit-providers-messenger`,
+  and `roomkit_providers.messenger.facebook` (`FacebookMessenger`,
+  `MessengerConfig`, `parse_messenger_webhook`): RoomKit's Python
+  `FacebookMessengerProvider` on the core's `MessengerProvider` (RFC
+  Appendix A.5), the provider of RoomKit's Messenger channel. It sends a
+  room's message through the Send API, reads a refusal as Python's reads
+  the Graph API's error, checks a webhook's `X-Hub-Signature-256`, and
+  reads a webhook's messages as Python's `parse_messenger_webhook` does.
+  Held to the cases captured on RoomKit's Python provider, replayed as
+  Python or named: sends 45 and 7, signatures 14, webhooks 28.
 - The RCS providers of Twilio and Telnyx, in Rust and in Python:
   `TwilioRcs`, `TelnyxRcs` and their configurations, in the Twilio and
   Telnyx crates, and `roomkit_providers.rcs.twilio` and `.telnyx`

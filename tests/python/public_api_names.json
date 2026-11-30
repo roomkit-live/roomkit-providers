@@ -103,6 +103,11 @@
     "XAI",
     "XAIConfig"
   ],
+  "roomkit_providers.messenger.facebook": [
+    "FacebookMessenger",
+    "MessengerConfig",
+    "parse_messenger_webhook"
+  ],
   "roomkit_providers.rcs.telnyx": [
     "TelnyxRCS",
     "TelnyxRCSConfig",
