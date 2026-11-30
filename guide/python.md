@@ -682,6 +682,47 @@ if provider.verify_signature(body, request.headers["X-Hub-Signature-256"]):
 - **`verify_signature`** raises `ValueError` without an app secret, as
   RoomKit's does.
 
+## Telegram provider
+
+`roomkit_providers.telegram.botapi` holds the Telegram Bot API provider
+(RFC Appendix A.13), a RoomKit `TelegramProvider` that takes RoomKit's own
+`TelegramConfig` as well, the Bot API's methods alone (`TelegramBotAPI`),
+and the readers of a webhook:
+
+```python
+from roomkit.channels import TelegramChannel
+from roomkit_providers.telegram.botapi import (
+    TelegramBot,
+    TelegramConfig,
+    mentions_bot,
+    parse_telegram_webhook,
+)
+
+# from roomkit.providers.telegram import TelegramBotProvider, TelegramConfig
+provider = TelegramBot(TelegramConfig(bot_token=..., webhook_secret=...))
+kit.register_channel(TelegramChannel("telegram", provider=provider))
+await provider.set_webhook("https://bot.example.com/telegram")
+
+# The webhook's endpoint: its secret token first, then its messages.
+if provider.verify_signature(body, request.headers["X-Telegram-Bot-Api-Secret-Token"]):
+    for message in parse_telegram_webhook(payload, "telegram"):
+        await kit.process_inbound(message)
+```
+
+- **What is sent and given is RoomKit's**: a text's Markdown rendered as
+  telegramify-markdown renders it, split under Telegram's limit, a code
+  block of 40 lines or more sent as a document; the same `ProviderResult`,
+  a refusal read as RoomKit's reads it (`telegram_<code>` and its
+  description); the same `roomkit.delivery.send_ms` measure.
+- **`rich_messages`** sends a text with entities: the Rich Message is not
+  ported yet.
+- **A file part's media type** is named from Python's own table of types,
+  never from the host's `mime.types`.
+- **`verify_signature`** raises `ValueError` without a secret, until
+  `set_webhook` registers one, as RoomKit's does.
+- **`TelegramMessageParts`**, **`TelegramUpdate`** and **`TelegramCallback`**
+  are in `roomkit_providers.telegram`.
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

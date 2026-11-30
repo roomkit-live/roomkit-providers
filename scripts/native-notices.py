@@ -2,8 +2,10 @@
 """Write or check the third-party notices bundled with the native Python package.
 
 License texts come from the locked Cargo registry sources, including license
-files nested in a package; no notice is fetched from the network. Run from any
-directory after a dependency change:
+files nested in a package, and from the notice of code a crate of the
+repository ports from another project (`LICENSE-<project>` beside the crate);
+no notice is fetched from the network. Run from any directory after a
+dependency change:
 
     python scripts/native-notices.py write
 """
@@ -163,6 +165,13 @@ def render(metadata: dict[str, Any]) -> str:
     packages = sorted(metadata["packages"], key=lambda item: (item["name"], item["version"]))
     for package in packages:
         if package["source"] is None:
+            # A crate of the repository: the notice of the code it ports.
+            source = Path(package["manifest_path"]).parent
+            for path in sorted(source.glob("LICENSE-*")):
+                parts.append(
+                    f"\n--- {key(package)}/{path.name} (code ported from it) ---\n\n"
+                    + path.read_text(encoding="utf-8")
+                )
             continue
         for name, path in notice_files(package):
             parts.append(

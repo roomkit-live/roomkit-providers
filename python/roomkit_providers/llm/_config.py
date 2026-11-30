@@ -46,6 +46,7 @@ _FORM_ENTRIES = {
     "sms": "sms_config_form",
     "rcs": "rcs_config_form",
     "messenger": "messenger_config_form",
+    "telegram": "telegram_config_form",
 }
 
 
@@ -341,6 +342,13 @@ class Veiled:
         own = self.own()
         secrets = {name: getattr(own, name) for name in secret_members(type(own))}
         return _native.messenger_provider(self._own._vendor, own.model_dump_json(), secrets)
+
+    def native_telegram(self) -> _native._TelegramProvider:
+        """The native Telegram provider of the configuration, with every
+        secret it states, by member."""
+        own = self.own()
+        secrets = {name: getattr(own, name) for name in secret_members(type(own))}
+        return _native.telegram_provider(self._own._vendor, own.model_dump_json(), secrets)
 
     def native_image(self) -> _native._ImageProvider:
         """The native image provider of the configuration, with the key it

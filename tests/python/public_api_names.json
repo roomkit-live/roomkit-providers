@@ -143,5 +143,21 @@
     "VoiceMeUpConfig",
     "VoiceMeUpSMS",
     "extract_voicemeup_meta"
+  ],
+  "roomkit_providers.telegram": [
+    "TelegramCallback",
+    "TelegramMessageParts",
+    "TelegramUpdate"
+  ],
+  "roomkit_providers.telegram.botapi": [
+    "TelegramBot",
+    "TelegramBotAPI",
+    "TelegramConfig",
+    "entity_text",
+    "mentions_bot",
+    "parse_telegram_callback",
+    "parse_telegram_message",
+    "parse_telegram_update",
+    "parse_telegram_webhook"
   ]
 }

@@ -30,6 +30,8 @@ mod runtime;
 mod sms;
 mod sms_vendor;
 mod stream;
+mod telegram;
+mod telegram_vendor;
 #[cfg(feature = "testing")]
 mod testing;
 #[cfg(feature = "testing")]
@@ -42,6 +44,8 @@ mod testing_messenger;
 mod testing_rcs;
 #[cfg(feature = "testing")]
 mod testing_sms;
+#[cfg(feature = "testing")]
+mod testing_telegram;
 mod vendor;
 mod vendors;
 
@@ -56,6 +60,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     sms_vendor::register(module)?;
     rcs_vendor::register(module)?;
     messenger_vendor::register(module)?;
+    telegram_vendor::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())

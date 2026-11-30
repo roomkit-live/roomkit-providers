@@ -720,5 +720,77 @@
   },
   "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
     "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.telegram.TelegramCallback": {
+    "__init__": ["def", "id", "data", "sender_id", "chat_id", "message_id", "message_text"]
+  },
+  "roomkit_providers.telegram.TelegramMessageParts": {
+    "__init__": ["def", "content", "metadata", "message_id", "sender_id", "entities", "reply_to_message_id", "media_group_id"]
+  },
+  "roomkit_providers.telegram.TelegramUpdate": {
+    "__init__": ["def", "message", "edited", "callback"]
+  },
+  "roomkit_providers.telegram.botapi.TelegramBot": {
+    "__bases__": ["bases", "roomkit.providers.telegram.base.TelegramProvider"],
+    "__init__": ["def", "config"],
+    "answer_callback_query": ["async def", "callback_query_id", "text=''"],
+    "close": ["async def"],
+    "delete_webhook": ["async def", "*", "drop_pending_updates=False"],
+    "download_file": ["async def", "file_path"],
+    "edit_message_reply_markup": ["async def", "chat_id", "message_id", "reply_markup"],
+    "edit_message_text": ["async def", "chat_id", "message_id", "text", "*", "reply_markup=None"],
+    "get_file": ["async def", "file_id"],
+    "get_me": ["async def"],
+    "get_updates": ["async def", "*", "limit=100", "offset=None"],
+    "leave_chat": ["async def", "chat_id"],
+    "name": ["property"],
+    "send": ["async def", "event", "to"],
+    "send_chat_action": ["async def", "chat_id", "action='typing'"],
+    "send_force_reply": ["async def", "chat_id", "text"],
+    "send_message": ["async def", "chat_id", "text"],
+    "set_webhook": ["async def", "url", "*", "secret=None", "allowed_updates=None", "drop_pending_updates=False"],
+    "verify_signature": ["def", "payload", "signature"]
+  },
+  "roomkit_providers.telegram.botapi.TelegramBotAPI": {
+    "__init__": ["def", "config"],
+    "answer_callback_query": ["async def", "callback_query_id", "text=''"],
+    "close": ["async def"],
+    "delete_webhook": ["async def", "*", "drop_pending_updates=False"],
+    "download_file": ["async def", "file_path"],
+    "edit_message_reply_markup": ["async def", "chat_id", "message_id", "reply_markup"],
+    "edit_message_text": ["async def", "chat_id", "message_id", "text", "*", "reply_markup=None"],
+    "get_file": ["async def", "file_id"],
+    "get_me": ["async def"],
+    "get_updates": ["async def", "*", "limit=100", "offset=None"],
+    "leave_chat": ["async def", "chat_id"],
+    "send_chat_action": ["async def", "chat_id", "action='typing'"],
+    "send_force_reply": ["async def", "chat_id", "text"],
+    "send_message": ["async def", "chat_id", "text"],
+    "set_webhook": ["async def", "url", "*", "secret=None", "allowed_updates=None", "drop_pending_updates=False"]
+  },
+  "roomkit_providers.telegram.botapi.TelegramConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "bot_token", "webhook_secret=None", "timeout=30.0", "connect_timeout=5.0", "rich_messages=False", "api_base_url='https://api.telegram.org'"],
+    "base_url": ["property"],
+    "file_base_url": ["property"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.telegram.botapi.entity_text": {
+    "__call__": ["def", "text", "entity"]
+  },
+  "roomkit_providers.telegram.botapi.mentions_bot": {
+    "__call__": ["def", "msg", "*", "bot_username=None", "bot_id=None"]
+  },
+  "roomkit_providers.telegram.botapi.parse_telegram_callback": {
+    "__call__": ["def", "cq"]
+  },
+  "roomkit_providers.telegram.botapi.parse_telegram_message": {
+    "__call__": ["def", "msg"]
+  },
+  "roomkit_providers.telegram.botapi.parse_telegram_update": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.telegram.botapi.parse_telegram_webhook": {
+    "__call__": ["def", "payload", "channel_id"]
   }
 }

@@ -80,6 +80,9 @@ SHARED_MODULES = {
     "python/roomkit_providers/messenger/__init__.py",
     "python/roomkit_providers/messenger/_config.py",
     "python/roomkit_providers/messenger/_provider.py",
+    "python/roomkit_providers/telegram/__init__.py",
+    "python/roomkit_providers/telegram/_config.py",
+    "python/roomkit_providers/telegram/_provider.py",
     "bindings/python/src/dynamic.rs",
     "bindings/python/src/email.rs",
     "bindings/python/src/email_vendor.rs",
@@ -103,6 +106,9 @@ SHARED_MODULES = {
     "bindings/python/src/testing_sms.rs",
     "bindings/python/src/testing_rcs.rs",
     "bindings/python/src/testing_messenger.rs",
+    "bindings/python/src/telegram.rs",
+    "bindings/python/src/telegram_vendor.rs",
+    "bindings/python/src/testing_telegram.rs",
     "bindings/python/src/vendor.rs",
 }
 # The tests of the shared part, which run with no vendor.
@@ -114,6 +120,7 @@ SHARED_TESTS = {
     "tests/python/test_sms_provider.py",
     "tests/python/test_rcs_provider.py",
     "tests/python/test_messenger_provider.py",
+    "tests/python/test_telegram_provider.py",
 }
 # The one shared file a provider adds a line to: the list of the vendors.
 VENDOR_LIST = "bindings/python/src/vendors/mod.rs"
@@ -135,7 +142,12 @@ NAMES_OF_A_CLASS = {"__name__", "__qualname__", "__module__", "__class__"}
 
 # The two classes a vendor's own derive from, each by the shared module that
 # defines it, and the keywords each takes in a class statement.
-SHARED_CLASSES = {"Config": "_config", "Provider": "_provider", "ManagedServer": "_provider"}
+SHARED_CLASSES = {
+    "Config": "_config",
+    "Provider": "_provider",
+    "ManagedServer": "_provider",
+    "Api": "_provider",
+}
 OF_A_CONFIGURATION = {"vendor", "stands_for", "decided", "rewritten", "urls", "key"}
 OF_A_PROVIDER = {"config"}
 # What a provider's class statement states beside, by its kind: the
@@ -147,11 +159,27 @@ OF_A_KIND_S_PROVIDER = set().union(*OWN_OF_A_KIND.values())
 # The shared makers of a vendor's webhook readers, each by the shared
 # module that defines it: a vendor's module of a kind listed in
 # READERS_OF_A_KIND assigns what each of its kind's makes.
-SHARED_READERS = {"webhook_reader": "_provider", "webhook_meta_reader": "_provider"}
+SHARED_READERS = {
+    "webhook_reader": "_provider",
+    "webhook_meta_reader": "_provider",
+    "message_reader": "_provider",
+    "update_reader": "_provider",
+    "callback_reader": "_provider",
+    "entity_reader": "_provider",
+    "mention_reader": "_provider",
+}
 READERS_OF_A_KIND = {
     "sms": set(SHARED_READERS),
     "rcs": {"webhook_reader"},
     "messenger": {"webhook_reader"},
+    "telegram": {
+        "webhook_reader",
+        "message_reader",
+        "update_reader",
+        "callback_reader",
+        "entity_reader",
+        "mention_reader",
+    },
 }
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
@@ -322,6 +350,9 @@ def kind_of(node: ast.ClassDef) -> str | None:
     if not managed and isinstance(base, ast.Name) and base.id == "Config":
         stated = "vendor" in keywords and keywords <= OF_A_CONFIGURATION
         return "configuration" if stated else None
+    # A Telegram vendor's class of its API alone, beside its provider.
+    if not managed and isinstance(base, ast.Name) and base.id == "Api":
+        return "provider" if keywords == OF_A_PROVIDER else None
     over = base.value if isinstance(base, ast.Subscript) else None
     if isinstance(over, ast.Name) and over.id == "Provider":
         stated = OF_A_PROVIDER <= keywords <= OF_A_PROVIDER | OF_A_KIND_S_PROVIDER
@@ -580,6 +611,12 @@ class GenericTests(unittest.TestCase):
                     for node in tree.body
                 ):
                     expected.add("_provider.ManagedServer")
+                if any(
+                    isinstance(node, ast.ClassDef)
+                    and any(isinstance(base, ast.Name) and base.id == "Api" for base in node.bases)
+                    for node in tree.body
+                ):
+                    expected.add("_provider.Api")
                 readers = {f"{SHARED_READERS[name]}.{name}" for name in makers}
                 self.assertEqual(shared - readers, expected)
                 self.assertEqual(imported_beyond_the_list(tree), [])
@@ -593,7 +630,14 @@ class GenericTests(unittest.TestCase):
             tree = ast.parse(module.read_text(encoding="utf-8"))
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
             kinds_held = sorted(str(kind_of(node)) for node in classes)
-            self.assertEqual(kinds_held, ["configuration", "provider"], vendor)
+            # A Telegram vendor states its API alone beside its provider.
+            api = any(
+                isinstance(base, ast.Name) and base.id == "Api"
+                for node in classes
+                for base in node.bases
+            )
+            expected = ["configuration", "provider", "provider"] if api else None
+            self.assertEqual(kinds_held, expected or ["configuration", "provider"], vendor)
             # What a provider of a kind states of its own, no other states.
             stated = {
                 keyword.arg
@@ -658,7 +702,7 @@ class GenericTests(unittest.TestCase):
         for module in sorted(binding_modules().values()):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
-                self.assertRegex(text, r"impl (Image|Email|Sms|Rcs|Messenger)?Vendor for")
+                self.assertRegex(text, r"impl (Image|Email|Sms|Rcs|Messenger|Telegram)?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)
                 self.assertNotIn("catch_unwind", text)

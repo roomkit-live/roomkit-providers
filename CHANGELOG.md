@@ -19,6 +19,20 @@ nothing has been released yet.
 
 ### Added
 
+- The Telegram Bot API provider, in Rust and in Python: `TelegramBot`,
+  `TelegramBotApi` and `TelegramConfig` in `roomkit-providers-telegram`,
+  and `roomkit_providers.telegram.botapi` (`TelegramBot`, `TelegramBotAPI`,
+  `TelegramConfig` and the readers of a webhook): RoomKit's Python
+  `TelegramBotProvider` on the core's `TelegramProvider` (RFC Appendix
+  A.13), the provider of RoomKit's Telegram channel. It renders a text's
+  Markdown as telegramify-markdown 1.4.0 does (ported on pulldown-cmark
+  0.13.6, its MIT notice kept), splits it under 4096 UTF-16 units, sends a
+  long code block as a document, a rich message's buttons as an inline
+  keyboard, and the Bot API's other methods; it checks a webhook's secret
+  token. Held to the cases captured on RoomKit's Python provider, replayed
+  as Python or named: renders 743, calls 89 and 2, secret tokens 9,
+  Updates 35, readers 52. The Rich Message (`rich_messages`) is sent with
+  entities until it is ported.
 - The Facebook Messenger provider, in Rust and in Python:
   `FacebookMessenger` and `MessengerConfig` in `roomkit-providers-messenger`,
   and `roomkit_providers.messenger.facebook` (`FacebookMessenger`,
