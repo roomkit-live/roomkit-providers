@@ -66,7 +66,9 @@ fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
     for (at, (seen, exchange)) in replayed.seen.iter().zip(&case.exchanges).enumerate() {
         let sent = &exchange.request;
         let url = reqwest::Url::parse(&sent.url).unwrap();
-        let target = &url[url::Position::BeforePath..];
+        // The path and the query: httpx writes a URL's fragment in what it
+        // records, and no client sends one.
+        let target = &url[url::Position::BeforePath..url::Position::AfterQuery];
         if (seen.method.as_str(), seen.target.as_str()) != (sent.method.as_str(), target) {
             found.push(format!("request {at}: {} {}", seen.method, seen.target));
         }

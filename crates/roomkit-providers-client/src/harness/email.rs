@@ -9,7 +9,7 @@
 use roomkit_core::model::{EventContent, RoomEvent};
 use serde::Deserialize;
 
-use super::delivery::{self, Kind};
+use super::delivery::{self, Given, Kind, event_of, written};
 pub use super::delivery::{MEASURES, RESULT, Sent, UNBUILT};
 use super::fake::Door;
 use super::named::Named;
@@ -48,19 +48,18 @@ struct EmailSend;
 impl<P: Delivers + Sync> Kind<P> for EmailSend {
     type Asked = Asked;
 
-    const CALL: &'static str = EMAIL_SEND;
+    const CALLS: &'static [&'static str] = &[EMAIL_SEND];
 
     fn key(case: &Case) -> String {
         case.key()
     }
 
-    fn content(asked: &Asked) -> EventContent {
-        asked.content.clone()
-    }
-
-    fn sent<'a>(provider: &'a P, event: &'a RoomEvent, asked: &'a Asked) -> Sent<'a> {
-        let (from_, subject) = (asked.from_.as_deref(), asked.subject.as_deref());
-        provider.delivered(event, &asked.to, from_, subject)
+    fn sent<'a>(provider: &'a P, asked: &'a Asked) -> Given<'a> {
+        written(async move {
+            let event = event_of(asked.content.clone());
+            let (from_, subject) = (asked.from_.as_deref(), asked.subject.as_deref());
+            provider.delivered(&event, &asked.to, from_, subject).await
+        })
     }
 }
 

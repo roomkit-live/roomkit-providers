@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use roomkit_ai::{FinishReason, ProviderError, StreamDone, StreamEvent};
 
 use roomkit_ai::image::ImageError;
+use serde_json::Value;
 
 use super::{Fixture, Outcome, Replayed, Replays, text_of};
 
@@ -169,7 +170,8 @@ impl Instead {
                 ),
             ) => failed(error, self.does),
             (Does::Delivers(success, error), None, Some(Outcome::Delivery(Ok(result), _))) => {
-                result.success == success && result.error.as_deref() == error
+                result.get("success") == Some(&Value::Bool(success))
+                    && result.get("error").and_then(Value::as_str) == error
             }
             (
                 Does::FailsBefore(says),
@@ -307,7 +309,7 @@ impl Named {
 }
 
 /// What a failure says, as the data file writes it.
-fn says_as_data(says: Says) -> serde_json::Value {
+fn says_as_data(says: Says) -> Value {
     match says {
         Says::Exactly(words) => serde_json::json!({"exactly": words}),
         Says::Holding(words) => serde_json::json!({"holding": words}),
@@ -315,7 +317,7 @@ fn says_as_data(says: Says) -> serde_json::Value {
 }
 
 /// What the provider does of a named case, as the data file writes it.
-fn does_as_data(does: Does) -> serde_json::Value {
+fn does_as_data(does: Does) -> Value {
     match does {
         Does::Unbuilt(says) => serde_json::json!({"kind": "unbuilt", "says": says}),
         Does::Fails(status_code, retryable, context_overflow, says) => serde_json::json!({
@@ -329,7 +331,7 @@ fn does_as_data(does: Does) -> serde_json::Value {
             "kind": "answers",
             "text": text,
             "finish_reason": finish_reason,
-            "usage": serde_json::from_str::<serde_json::Value>(usage).unwrap(),
+            "usage": serde_json::from_str::<Value>(usage).unwrap(),
         }),
         Does::FailsBefore(says) => {
             serde_json::json!({"kind": "fails_before", "says": says_as_data(says)})

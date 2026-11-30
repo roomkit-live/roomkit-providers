@@ -43,6 +43,7 @@ mod lent;
 pub mod named;
 mod python_float;
 pub(crate) mod python_repr;
+pub mod rcs;
 pub mod self_test;
 pub mod shape;
 pub mod sms;
@@ -62,7 +63,6 @@ use roomkit_ai::image::{ImageAttempt, ImageError, ImageResult};
 use roomkit_ai::{
     API_KEY_METADATA_KEY, AiContext, AiProvider, AiResponse, ModelInfo, ProviderError, StreamEvent,
 };
-use roomkit_core::model::ProviderResult;
 use roomkit_providers_python_forms::Form;
 use serde::Deserialize;
 use serde_json::Value;
@@ -350,6 +350,10 @@ struct Compare {
 
 /// What the call of a case gave.
 #[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "test support: one outcome is held per replayed case"
+)]
 pub enum Outcome {
     /// `generate`: the response, or the failure.
     Response(Result<AiResponse, ProviderError>),
@@ -363,11 +367,12 @@ pub enum Outcome {
     /// An image provider's call: the images, or the failure, and every
     /// attempt its progress callback was told of, in order.
     Images(Result<Vec<ImageResult>, ImageError>, Vec<ImageAttempt>),
-    /// A delivery provider's send, an email provider's or an SMS
-    /// provider's: its result, or the error standing for what Python's
-    /// raised, and the measures it wrote on the telemetry it ran under,
-    /// each `{name, unit, attributes}`.
-    Delivery(Result<ProviderResult, ProviderError>, Vec<Value>),
+    /// A delivery provider's call, an email, an SMS or an RCS provider's
+    /// send, or an RCS provider's check of a number: what it returned, as
+    /// JSON, or the error standing for what Python's raised, and the
+    /// measures it wrote on the telemetry it ran under, each `{name, unit,
+    /// attributes}`.
+    Delivery(Result<Value, ProviderError>, Vec<Value>),
 }
 
 /// What replaying a case gave.

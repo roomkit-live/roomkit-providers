@@ -1,15 +1,18 @@
 //! What the replays of the providers that deliver a room's messages share
 //! (RFC Appendix A: an email provider's, [`email`](super::email), an SMS
-//! provider's, [`sms`](super::sms)): a case's send asked of the provider,
-//! and where what it gave differs from what Python gave.
+//! provider's, [`sms`](super::sms), an RCS provider's, [`rcs`](super::rcs)):
+//! a case's call asked of the provider, and where what it gave differs from
+//! what Python gave.
 //!
-//! A case's request is what a channel hands `send`: the content of the
+//! A send case's request is what a channel hands `send`: the content of the
 //! event the room delivers and the rest of its arguments, as each kind of
-//! provider takes them. What Python gave is the `ProviderResult` its `send`
-//! returned, or the error it raised, compared as the case's `compare` says,
-//! and the measures it wrote on the telemetry its channel handed it. A
-//! configuration Python refused is replayed as Python's when the provider is
-//! not built and Python's words of the refusal hold the provider's.
+//! provider takes them. What Python gave is what its call returned, as JSON
+//! (the `ProviderResult` of a send, an RCS send's `RCSDeliveryResult`, the
+//! boolean of a check of a number), or the error it raised, compared as the
+//! case's `compare` says, and the measures it wrote on the telemetry its
+//! channel handed it. A configuration Python refused is replayed as
+//! Python's when the provider is not built and Python's words of the
+//! refusal hold the provider's.
 
 use std::future::Future;
 use std::marker::PhantomData;
@@ -21,6 +24,7 @@ use roomkit_ai::ProviderError;
 use roomkit_core::model::{
     ChannelId, ChannelType, EventContent, EventSource, ProviderResult, RoomEvent, RoomId,
 };
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
@@ -34,30 +38,40 @@ use super::{Called, Caller, Case, Fixture, Outcome, Replayed, Replays, judged, r
 pub type Sent<'a> =
     Pin<Box<dyn Future<Output = Result<ProviderResult, ProviderError>> + Send + 'a>>;
 
+/// A future of what a provider's call gave, as JSON.
+pub(super) type Given<'a> = Pin<Box<dyn Future<Output = Result<Value, ProviderError>> + Send + 'a>>;
+
 /// One kind of delivery provider, as the replay asks it: what its fixture
-/// writes of a send's request, and how the provider `P` is asked it.
+/// writes of a call's request, and how the provider `P` is asked it.
 pub(super) trait Kind<P>: Send + Sync {
-    /// What a channel hands the send, as the fixture writes it.
+    /// What the call is handed, as the fixture writes it.
     type Asked: DeserializeOwned + Send + Sync;
 
-    /// The call each case of the kind makes.
-    const CALL: &'static str;
+    /// The calls the cases of the kind make.
+    const CALLS: &'static [&'static str];
 
     /// The key of `case`'s configuration: what its fixture names
     /// `<config key>` in a request's headers.
     fn key(case: &Case) -> String;
 
-    /// The content of the event `asked` delivers.
-    fn content(asked: &Self::Asked) -> EventContent;
+    /// The provider's call of `asked`: for a send, of the event it delivers
+    /// ([`event_of`]) and the rest of its arguments.
+    fn sent<'a>(provider: &'a P, asked: &'a Self::Asked) -> Given<'a>;
+}
 
-    /// The provider's send of `event`, the rest of its arguments as
-    /// `asked` says.
-    fn sent<'a>(provider: &'a P, event: &'a RoomEvent, asked: &'a Self::Asked) -> Sent<'a>;
+/// What `sent` gives, as JSON.
+pub(super) fn written<'a, T: Serialize>(
+    sent: impl Future<Output = Result<T, ProviderError>> + Send + 'a,
+) -> Given<'a> {
+    Box::pin(async move {
+        let given = sent.await?;
+        Ok(serde_json::to_value(given).expect("a result is written as JSON"))
+    })
 }
 
 /// The event a room delivers to a transport channel, as the capture builds
 /// it: an agent's message of `content` in `room-1`.
-fn event_of(content: EventContent) -> RoomEvent {
+pub(super) fn event_of(content: EventContent) -> RoomEvent {
     let source = EventSource::new(ChannelId::new("agent").unwrap(), ChannelType::AI);
     RoomEvent::new(RoomId::new("room-1").unwrap(), source, content)
 }
@@ -68,15 +82,15 @@ struct Sends<K: Kind<P>, P>(K::Asked, PhantomData<fn(&P)>);
 impl<P: Replays + Sync, K: Kind<P>> Caller<P> for Sends<K, P> {
     fn call<'a>(&'a self, provider: &'a P, case: &'a Case, _given: &'a Mutex<usize>) -> Called<'a> {
         let asked = &self.0;
-        assert_eq!(case.call, K::CALL, "{}: an unknown call", case.name);
+        let known = K::CALLS.contains(&case.call.as_str());
+        assert!(known, "{}: an unknown call", case.name);
         Box::pin(async move {
-            let event = event_of(K::content(asked));
-            // The send runs under a telemetry of its own, as Python's runs
+            // The call runs under a telemetry of its own, as Python's runs
             // with the one its channel hands it.
             let telemetry = Arc::new(MockTelemetryProvider::default());
             let handed: Arc<dyn TelemetryProvider> =
                 Arc::<MockTelemetryProvider>::clone(&telemetry);
-            let given = with_telemetry(handed, K::sent(provider, &event, asked)).await;
+            let given = with_telemetry(handed, K::sent(provider, asked)).await;
             Outcome::Delivery(given, measures_of(&telemetry))
         })
     }
@@ -191,11 +205,11 @@ fn measures_of(telemetry: &MockTelemetryProvider) -> Vec<Value> {
     written.collect()
 }
 
-/// Where what a delivery provider's send gave differs from what Python
+/// Where what a delivery provider's call gave differs from what Python
 /// gave: its result, or its failure, and the measures it wrote.
 pub(super) fn differs(
     case: &Case,
-    given: &Result<ProviderResult, ProviderError>,
+    given: &Result<Value, ProviderError>,
     measures: &[Value],
     found: &mut Vec<String>,
 ) {
@@ -229,8 +243,8 @@ pub(super) fn differs(
     }
 }
 
-/// The result a replayed delivery case gave.
-fn result_mut(replayed: &mut Replayed) -> &mut ProviderResult {
+/// The result a replayed delivery case gave, as JSON.
+pub(super) fn result_mut(replayed: &mut Replayed) -> &mut Value {
     match replayed.outcome.as_mut() {
         Some(Outcome::Delivery(Ok(result), _)) => result,
         other => panic!("no result: {other:?}"),
@@ -272,14 +286,14 @@ fn unbuilt_mut(replayed: &mut Replayed) -> &mut ProviderError {
 /// another id.
 pub const RESULT: [Wrong; 3] = [
     ("another error", "the result", |r| {
-        result_mut(r).error = Some("another".to_owned());
+        result_mut(r)["error"] = Value::from("another");
     }),
     ("delivered otherwise", "the result", |r| {
         let result = result_mut(r);
-        result.success = !result.success;
+        result["success"] = Value::from(result["success"] != Value::Bool(true));
     }),
     ("another id", "the result", |r| {
-        result_mut(r).provider_message_id = Some("another".to_owned());
+        result_mut(r)["provider_message_id"] = Value::from("another");
     }),
 ];
 

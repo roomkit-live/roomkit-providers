@@ -1,8 +1,9 @@
 //! What the providers that deliver a room's messages to a vendor do alike
 //! (RFC Appendix A, a transport channel's provider): the result of a
 //! failed delivery, in the words of Python's `roomkit.providers.http_errors`,
-//! the bodies an email takes of an event's content, and the text and the
-//! pictures an SMS takes of it ([`sms_body`], [`media_urls`]).
+//! the bodies an email takes of an event's content, the text and the
+//! pictures an SMS or an RCS message takes of it ([`sms_body`],
+//! [`media_urls`]), and an RCS send's result ([`rcs_result`]).
 //!
 //! Such a provider answers a refusal with a result, never an error: it
 //! reads every answer itself ([`Client::answer`](crate::Client::answer)),
@@ -18,8 +19,10 @@ use serde_json::Value;
 
 use crate::{Answered, Exit, Failure};
 
+mod rcs;
 mod sms;
 
+pub use self::rcs::rcs_result;
 pub use self::sms::{media_urls, sms_body};
 
 /// What a vendor's provider reads of the JSON body of a refusal of status
