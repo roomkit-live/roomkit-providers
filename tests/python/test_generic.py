@@ -17,9 +17,14 @@ overrides nothing shared and changes nothing shared as it is imported:
 
 - it imports names from a short list, and no module whole: the two shared
   classes, names of `typing` and of pydantic, RoomKit's configuration of
-  the same provider;
+  the same provider, and, for an SMS vendor, the two shared makers of a
+  webhook's readers;
 - its classes derive from the two shared classes alone, with the keywords
-  those take;
+  those take: an SMS provider's also states what it takes of its own
+  (`keys=`, `verify=`, `mms=`), each a literal;
+- beside them, an SMS vendor's module assigns its webhook's readers, each
+  a call of a shared maker of literal arguments, the first its vendor's
+  name;
 - no member and no rule has a name the shared class defines;
 - a vendor's module of the binding reads no environment.
 
@@ -65,6 +70,9 @@ SHARED_MODULES = {
     "python/roomkit_providers/email/__init__.py",
     "python/roomkit_providers/email/_config.py",
     "python/roomkit_providers/email/_provider.py",
+    "python/roomkit_providers/sms/__init__.py",
+    "python/roomkit_providers/sms/_config.py",
+    "python/roomkit_providers/sms/_provider.py",
     "bindings/python/src/dynamic.rs",
     "bindings/python/src/email.rs",
     "bindings/python/src/email_vendor.rs",
@@ -75,10 +83,13 @@ SHARED_MODULES = {
     "bindings/python/src/lib.rs",
     "bindings/python/src/provider.rs",
     "bindings/python/src/runtime.rs",
+    "bindings/python/src/sms.rs",
+    "bindings/python/src/sms_vendor.rs",
     "bindings/python/src/stream.rs",
     "bindings/python/src/testing.rs",
     "bindings/python/src/testing_image.rs",
     "bindings/python/src/testing_email.rs",
+    "bindings/python/src/testing_sms.rs",
     "bindings/python/src/vendor.rs",
 }
 # The tests of the shared part, which run with no vendor.
@@ -87,6 +98,7 @@ SHARED_TESTS = {
     "tests/python/test_provider.py",
     "tests/python/test_image_provider.py",
     "tests/python/test_email_provider.py",
+    "tests/python/test_sms_provider.py",
 }
 # The one shared file a provider adds a line to: the list of the vendors.
 VENDOR_LIST = "bindings/python/src/vendors/mod.rs"
@@ -111,6 +123,15 @@ NAMES_OF_A_CLASS = {"__name__", "__qualname__", "__module__", "__class__"}
 SHARED_CLASSES = {"Config": "_config", "Provider": "_provider", "ManagedServer": "_provider"}
 OF_A_CONFIGURATION = {"vendor", "stands_for", "decided", "rewritten", "urls", "key"}
 OF_A_PROVIDER = {"config"}
+# What an SMS provider's class statement states beside: the arguments its
+# constructor and its signature check take of their own, and whether it
+# joins a split MMS.
+OF_AN_SMS_PROVIDER = {"keys", "verify", "mms"}
+# The kind of provider whose class statement may state those.
+SMS = "sms"
+# The shared makers of an SMS vendor's webhook readers, each by the shared
+# module that defines it: a vendor's module assigns what each makes.
+SHARED_READERS = {"webhook_reader": "_provider", "webhook_meta_reader": "_provider"}
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
 # that ends as one.
@@ -177,7 +198,7 @@ def letters(text: str) -> str:
 
 # The words of RoomKit's contract and of Python that hold a vendor's name:
 # read as the words they are, never as the name.
-WORDS_HOLDING_A_NAME = ("metadata", "metaclass")
+WORDS_HOLDING_A_NAME = ("metadata", "metaclass", "webhookmeta", "extractsmsmeta")
 
 
 def unnamed(text: str) -> str:
@@ -251,7 +272,8 @@ def imported_beyond_the_list(tree: ast.AST) -> list[str]:
         module = node.module or ""
         for alias in node.names:
             if node.level:
-                allowed = node.level == 1 and SHARED_CLASSES.get(alias.name) == module
+                shared = SHARED_CLASSES.get(alias.name) or SHARED_READERS.get(alias.name)
+                allowed = node.level == 1 and shared == module
             elif module.split(".")[0] == ROOMKIT:
                 allowed = alias.name.endswith(A_CONFIGURATION)
             else:
@@ -281,7 +303,50 @@ def kind_of(node: ast.ClassDef) -> str | None:
         return "configuration" if stated else None
     over = base.value if isinstance(base, ast.Subscript) else None
     if isinstance(over, ast.Name) and over.id == "Provider":
-        return "provider" if keywords == OF_A_PROVIDER else None
+        stated = OF_A_PROVIDER <= keywords <= OF_A_PROVIDER | OF_AN_SMS_PROVIDER
+        literal = all(
+            _is_literal(keyword.value)
+            for keyword in node.keywords
+            if keyword.arg in OF_AN_SMS_PROVIDER
+        )
+        return "provider" if stated and literal else None
+    return None
+
+
+def _is_literal(node: ast.AST) -> bool:
+    """Whether `node` is a literal: a constant, or a tuple of constants."""
+    if isinstance(node, ast.Tuple):
+        return all(isinstance(item, ast.Constant) for item in node.elts)
+    return isinstance(node, ast.Constant)
+
+
+def reads_a_webhook(node: ast.AST, vendor: str | None) -> bool:
+    """Whether `node` assigns one name what a shared maker of a webhook's
+    readers makes of literal texts, the first `vendor`: the one statement
+    an SMS vendor's module holds beside its imports and its classes."""
+    if not (isinstance(node, ast.Assign) and len(node.targets) == 1):
+        return False
+    call = node.value
+    if not (isinstance(node.targets[0], ast.Name) and isinstance(call, ast.Call)):
+        return False
+    maker = getattr(call.func, "id", None)
+    texts = [getattr(argument, "value", None) for argument in call.args]
+    return (
+        maker in SHARED_READERS
+        and not call.keywords
+        and all(isinstance(argument, ast.Constant) for argument in call.args)
+        and all(isinstance(text, str) for text in texts)
+        and texts[:1] == [vendor]
+    )
+
+
+def vendor_of(tree: ast.Module) -> str | None:
+    """The name a vendor's module states its configuration's vendor by."""
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            for keyword in node.keywords:
+                if keyword.arg == "vendor" and isinstance(keyword.value, ast.Constant):
+                    return keyword.value.value
     return None
 
 
@@ -463,6 +528,7 @@ class GenericTests(unittest.TestCase):
         for vendor, module in sorted(package_modules().items()):
             with self.subTest(vendor=vendor):
                 tree = ast.parse(module.read_text(encoding="utf-8"))
+                of_sms = module.parent.name == SMS
                 others = [
                     type(node).__name__
                     for node in tree.body
@@ -470,6 +536,7 @@ class GenericTests(unittest.TestCase):
                         isinstance(node, ast.Import | ast.ImportFrom | ast.ClassDef)
                         or _is_docstring(node)
                         or _assigns(node, "__all__")
+                        or (of_sms and reads_a_webhook(node, vendor_of(tree)))
                     )
                 ]
                 self.assertEqual(others, [])
@@ -489,7 +556,8 @@ class GenericTests(unittest.TestCase):
                     for node in tree.body
                 ):
                     expected.add("_provider.ManagedServer")
-                self.assertEqual(shared, expected)
+                readers = {f"{module}.{name}" for name, module in SHARED_READERS.items()}
+                self.assertEqual(shared - readers if of_sms else shared, expected)
                 self.assertEqual(imported_beyond_the_list(tree), [])
 
     def test_a_vendor_s_classes_hold_a_class_statement_s_worth(self) -> None:
@@ -502,6 +570,15 @@ class GenericTests(unittest.TestCase):
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
             kinds_held = sorted(str(kind_of(node)) for node in classes)
             self.assertEqual(kinds_held, ["configuration", "provider"], vendor)
+            if module.parent.name != SMS:
+                # What an SMS provider states of its own, no other states.
+                stated = {
+                    keyword.arg
+                    for node in classes
+                    if kind_of(node) == "provider"
+                    for keyword in node.keywords
+                }
+                self.assertEqual(stated, OF_A_PROVIDER, vendor)
             for node in classes:
                 with self.subTest(vendor=vendor, name=node.name):
                     body = [part for part in node.body if not _is_docstring(part)]
@@ -557,7 +634,7 @@ class GenericTests(unittest.TestCase):
         for module in sorted(binding_modules().values()):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
-                self.assertRegex(text, r"impl (Image|Email)?Vendor for")
+                self.assertRegex(text, r"impl (Image|Email|Sms)?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)
                 self.assertNotIn("catch_unwind", text)
@@ -687,6 +764,36 @@ class ChecksBiteTests(unittest.TestCase):
             with self.subTest(found=found):
                 tree = self.written(old, new)
                 self.assertEqual(taken_from_the_shared_class(tree, DEFINED), [found])
+
+    def test_a_reader_of_another_shape_is_found(self) -> None:
+        reader = 'parse_sample_webhook = webhook_reader("sample", "*", "strict=True")'
+        self.assertTrue(reads_a_webhook(ast.parse(reader).body[0], "sample"))
+        others = [
+            # Another vendor's reader, or what no shared maker makes.
+            'parse_sample_webhook = webhook_reader("other")',
+            'parse_sample_webhook = other_reader("sample")',
+            # What runs as the module is imported: a name, a keyword, no text.
+            "parse_sample_webhook = webhook_reader(SAMPLE)",
+            'parse_sample_webhook = webhook_reader("sample", strict=True)',
+            'parse_sample_webhook = webhook_reader("sample", 1)',
+            'parse_sample_webhook = other = webhook_reader("sample")',
+        ]
+        for other in others:
+            with self.subTest(other=other):
+                self.assertFalse(reads_a_webhook(ast.parse(other).body[0], "sample"))
+
+    def test_an_sms_provider_states_literals_alone(self) -> None:
+        stated = 'class S(Provider[C], config=C, keys=("public_key=None",), mms=True):\n    """."""'
+        self.assertEqual(kind_of(ast.parse(stated).body[0]), "provider")
+        others = [
+            stated.replace('("public_key=None",)', "KEYS"),
+            stated.replace('("public_key=None",)', '("public_key=None", KEY)'),
+            stated.replace("mms=True", "mms=MMS"),
+            stated.replace("mms=True", "other=True"),
+        ]
+        for other in others:
+            with self.subTest(other=other):
+                self.assertIsNone(kind_of(ast.parse(other).body[0]))
 
     def test_a_read_of_the_environment_is_found(self) -> None:
         built = "Sample::new(config, key)"

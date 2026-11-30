@@ -102,5 +102,31 @@
   "roomkit_providers.llm.xai": [
     "XAI",
     "XAIConfig"
+  ],
+  "roomkit_providers.sms": [
+    "extract_sms_meta"
+  ],
+  "roomkit_providers.sms.sinch": [
+    "SinchConfig",
+    "SinchSMS",
+    "extract_sinch_meta",
+    "parse_sinch_webhook"
+  ],
+  "roomkit_providers.sms.telnyx": [
+    "TelnyxConfig",
+    "TelnyxSMS",
+    "extract_telnyx_meta",
+    "parse_telnyx_webhook"
+  ],
+  "roomkit_providers.sms.twilio": [
+    "TwilioConfig",
+    "TwilioSMS",
+    "extract_twilio_meta",
+    "parse_twilio_webhook"
+  ],
+  "roomkit_providers.sms.voicemeup": [
+    "VoiceMeUpConfig",
+    "VoiceMeUpSMS",
+    "extract_voicemeup_meta"
   ]
 }

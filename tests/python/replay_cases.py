@@ -20,6 +20,7 @@ the cases of its own fixture.
 from __future__ import annotations
 
 import base64
+import binascii
 import copy
 import json
 import tomllib
@@ -514,6 +515,8 @@ def _headers_differ(
         given = seen.headers.get(name)
         if expected == MULTIPART and given is not None:
             given = given.partition(";")[0]
+        if _written_decoded(expected) and given is not None:
+            given = _decoded_basic(given)
         if given != expected:
             found.append(f"request {at}: {name} is {_as_rust(seen.headers.get(name))}")
     names = [name for name, _ in seen.lines]
@@ -522,6 +525,28 @@ def _headers_differ(
             found.append(f"request {at}: {name} is sent {names.count(name)} times")
         if name not in sent["headers"] and name not in (*TRANSPORT_HEADERS, "user-agent"):
             found.append(f"request {at}: {name} is sent, which Python does not send")
+
+
+# The scheme of Basic credentials, as a header writes it before them.
+BASIC = "Basic "
+
+
+def _written_decoded(value: str | None) -> bool:
+    """Whether a header's value, as a fixture records it, writes Basic
+    credentials decoded, ``Basic <user>:<password>``, as an SMS fixture does:
+    a colon, which no base64 holds, follows the scheme."""
+    return value is not None and value.startswith(BASIC) and ":" in value[len(BASIC) :]
+
+
+def _decoded_basic(value: str) -> str:
+    """Basic credentials `value` as a fixture writes them decoded; `value`
+    as it is where they do not decode."""
+    if not value.startswith(BASIC):
+        return value
+    try:
+        return BASIC + base64.b64decode(value[len(BASIC) :], validate=True).decode()
+    except (binascii.Error, UnicodeDecodeError):
+        return value
 
 
 def _waits_differ(turn: dict[str, Any], called: Called, found: list[str]) -> None:

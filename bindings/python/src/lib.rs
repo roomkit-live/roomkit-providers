@@ -23,6 +23,8 @@ mod image;
 mod image_vendor;
 mod provider;
 mod runtime;
+mod sms;
+mod sms_vendor;
 mod stream;
 #[cfg(feature = "testing")]
 mod testing;
@@ -30,6 +32,8 @@ mod testing;
 mod testing_email;
 #[cfg(feature = "testing")]
 mod testing_image;
+#[cfg(feature = "testing")]
+mod testing_sms;
 mod vendor;
 mod vendors;
 
@@ -41,6 +45,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     vendor::register(module)?;
     image_vendor::register(module)?;
     email_vendor::register(module)?;
+    sms_vendor::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())

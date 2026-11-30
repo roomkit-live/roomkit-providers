@@ -19,11 +19,16 @@ nothing has been released yet.
 
 ### Added
 
-- The SMS providers of Twilio, Sinch, Telnyx and VoiceMeUp, in Rust:
-  `TwilioSms`, `SinchSms`, `TelnyxSms` and `VoiceMeUpSms` and their
+- The SMS providers of Twilio, Sinch, Telnyx and VoiceMeUp, in Rust and in
+  Python: `TwilioSms`, `SinchSms`, `TelnyxSms` and `VoiceMeUpSms` and their
   configurations, one crate each (`roomkit-providers-twilio`, `-sinch`,
-  `-telnyx`, `-voicemeup`), RoomKit's Python SMS providers on the core's
-  `SmsProvider` (RFC Appendix A.1), the provider of RoomKit's SMS channel.
+  `-telnyx`, `-voicemeup`), and `roomkit_providers.sms.twilio`, `.sinch`,
+  `.telnyx` and `.voicemeup` (`TwilioSMS`, `SinchSMS`, `TelnyxSMS`,
+  `VoiceMeUpSMS`, their configurations, their webhook's readers) with
+  `roomkit_providers.sms.extract_sms_meta`: RoomKit's Python SMS providers
+  on the core's `SmsProvider` (RFC Appendix A.1), the provider of RoomKit's
+  SMS channel. Each Python method takes what RoomKit's provider of the
+  vendor takes; a split MMS's timer runs on the caller's event loop.
   Each sends a room's message, checks a webhook's signature where its vendor
   signs one, and reads a webhook as Python's readers do:
   `parse_twilio_webhook`, `parse_sinch_webhook`, `parse_telnyx_webhook`
@@ -38,6 +43,9 @@ nothing has been released yet.
   replayed as Python or named: sends 66 and 7 (Twilio), 56 and 6 (Sinch),
   54 and 8 (Telnyx), 65 and 11 (VoiceMeUp); signatures 29 and 2, 16 and 0,
   35 and 5, 2 and 0; webhooks 25 and 9, 25 and 11, 35 and 7, 23 and 23.
+  Through the Python binding the same sends and signatures replay so, and
+  the webhooks 31 and 3, 28 and 8, 39 and 3, 23 and 23: `extract_sms_meta`
+  is the package's, and a `WebhookMeta`'s conversions RoomKit's own.
 - SendGrid's and Elastic Email's email providers, in Rust and in Python:
   `SendGrid` and `SendGridConfig` in the `roomkit-providers-sendgrid`
   crate, `ElasticEmail` and `ElasticEmailConfig` in

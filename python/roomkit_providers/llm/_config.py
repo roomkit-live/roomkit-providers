@@ -40,7 +40,7 @@ def shown_url(url: str) -> str:
 # The entry of the native module that reads a vendor's configuration, by
 # the kind of provider the vendor is one of: a vendor of one kind may hold
 # the name of a vendor of another.
-_FORM_ENTRIES = {"llm": "config_form", "email": "email_config_form"}
+_FORM_ENTRIES = {"llm": "config_form", "email": "email_config_form", "sms": "sms_config_form"}
 
 
 class Config(BaseModel):
@@ -243,6 +243,19 @@ class Config(BaseModel):
             yield name, value
 
 
+def secret_members(config: type[BaseModel]) -> list[str]:
+    """The members of `config` that hold a secret: a ``SecretStr``, which
+    may be optional. Each crosses to the native module apart from the JSON
+    form, which writes it masked."""
+    held = config.model_fields.items()
+    return [
+        name
+        for name, member in held
+        if member.annotation is SecretStr
+        or set(get_args(member.annotation)) == {SecretStr, type(None)}
+    ]
+
+
 class Veiled:
     """A configuration held so that no frame shows it: what a traceback
     writes of a frame's locals is each one's ``repr``, and a configuration's
@@ -295,6 +308,16 @@ class Veiled:
         own = self.own()
         key = getattr(own, type(own)._key, None)
         return _native.email_provider(self._own._vendor, own.model_dump_json(), key)
+
+    def native_sms(self, options: Mapping[str, Any]) -> _native._SmsProvider:
+        """The native SMS provider of the configuration, with every secret it
+        states, by member, and what its class takes beside it,
+        ``options``."""
+        own = self.own()
+        secrets = {name: getattr(own, name) for name in secret_members(type(own))}
+        return _native.sms_provider(
+            self._own._vendor, own.model_dump_json(), secrets, json.dumps(dict(options))
+        )
 
     def native_image(self) -> _native._ImageProvider:
         """The native image provider of the configuration, with the key it

@@ -549,6 +549,62 @@ kit.register_channel(EmailChannel("email", provider=provider))
   through (`ValidationError`, `AttributeError`, `JSONDecodeError`).
 - **`parse_inbound` raises `NotImplementedError`**, as RoomKit's does.
 
+## SMS providers
+
+`roomkit_providers.sms` holds the SMS providers (RFC Appendix A.1), one
+module per vendor, each a RoomKit `SMSProvider` that takes RoomKit's own
+configuration of the vendor as well, with the readers of its webhook:
+
+```python
+from roomkit.channels import SMSChannel
+from roomkit_providers.sms.twilio import TwilioConfig, TwilioSMS, parse_twilio_webhook
+
+# from roomkit.providers.twilio import TwilioSMSProvider, TwilioConfig, parse_twilio_webhook
+provider = TwilioSMS(TwilioConfig(account_sid=..., auth_token=..., from_number="+15145551234"))
+kit.register_channel(SMSChannel("sms", provider=provider))
+
+# The webhook's endpoint: its signature first, then its message.
+if provider.verify_signature(body, signature, url=url):
+    await kit.process_inbound(parse_twilio_webhook(form, "sms"))
+```
+
+| Module | Provider and readers | In place of RoomKit's |
+| --- | --- | --- |
+| `roomkit_providers.sms.twilio` | `TwilioSMS`, `TwilioConfig`, `parse_twilio_webhook`, `extract_twilio_meta` | `TwilioSMSProvider` and its readers |
+| `roomkit_providers.sms.sinch` | `SinchSMS`, `SinchConfig`, `parse_sinch_webhook`, `extract_sinch_meta` | `SinchSMSProvider` and its readers |
+| `roomkit_providers.sms.telnyx` | `TelnyxSMS`, `TelnyxConfig`, `parse_telnyx_webhook`, `extract_telnyx_meta` | `TelnyxSMSProvider` and its readers |
+| `roomkit_providers.sms.voicemeup` | `VoiceMeUpSMS`, `VoiceMeUpConfig`, `extract_voicemeup_meta` | `VoiceMeUpSMSProvider` and its reader |
+| `roomkit_providers.sms` | `extract_sms_meta` | `roomkit.providers.sms.extract_sms_meta` |
+
+Each method takes what RoomKit's provider of the vendor takes: Twilio's
+`verify_signature` its `url`, Telnyx's constructor its `public_key` and its
+check `tolerance_seconds`, VoiceMeUp's `parse_inbound` and `configure_mms`.
+
+- **What is sent and given is RoomKit's**: the same requests, the same
+  `ProviderResult`, a refusal a failed result in RoomKit's words, and the
+  same `roomkit.delivery.send_ms` measure on the telemetry the channel hands
+  the provider, one for each part of a text VoiceMeUp sends in parts.
+- **A connection that failed** is a failed result whose error is the
+  client's words, not httpx's; **a key a refusal repeats** is taken out of
+  the result.
+- **An answer of success that does not read** raises a `ProviderError`,
+  where RoomKit's provider lets its reader's own exception through.
+- **A signature check is safe where RoomKit's leaves a way open**: Twilio's
+  checks a JSON body against the `bodySHA256` its URL names, Telnyx's reads
+  its timestamp of ASCII digits alone and its signature of canonical
+  base64 (RMK-2284).
+- **A webhook's time is held in UTC** in the `WebhookMeta` a reader gives,
+  a time of no zone read as UTC, where RoomKit's keeps it as written
+  (RMK-2286); a field the meta holds as text that is no text is refused by
+  the reader, where RoomKit's meta keeps it and its conversion refuses it.
+- **A split MMS** is joined as RoomKit's provider joins it: the first part
+  is kept, and its timer runs on the event loop running `parse_inbound`.
+  With none running, the part waits for the rest however long it takes.
+- **What a check or a reader refuses** is Python's own class:
+  `ValueError` (a webhook secret or a public key missing, a field of the
+  wrong type), `TypeError`, and `NotImplementedError` for VoiceMeUp's
+  signature check, VoiceMeUp signing no webhook.
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

@@ -1255,6 +1255,10 @@ dependencies = [
  "roomkit-providers-polargrid",
  "roomkit-providers-python-forms",
  "roomkit-providers-sendgrid",
+ "roomkit-providers-sinch",
+ "roomkit-providers-telnyx",
+ "roomkit-providers-twilio",
+ "roomkit-providers-voicemeup",
  "serde",
  "serde_json",
  "tokio",
@@ -1283,6 +1287,70 @@ dependencies = [
  "roomkit-providers-http",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-sinch"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64",
+ "reqwest",
+ "ring",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-telnyx"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64",
+ "reqwest",
+ "ring",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-twilio"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64",
+ "reqwest",
+ "ring",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-voicemeup"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

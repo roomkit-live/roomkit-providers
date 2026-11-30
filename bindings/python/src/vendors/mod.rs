@@ -6,10 +6,11 @@
 //!
 //! Adding a provider adds its module here, and its line in [`VENDORS`]; an
 //! image provider, its line in [`IMAGE_VENDORS`]; an email provider, its
-//! line in [`EMAIL_VENDORS`].
+//! line in [`EMAIL_VENDORS`]; an SMS provider, its line in [`SMS_VENDORS`].
 
 use super::email_vendor::EmailEntries;
 use super::image_vendor::ImageEntries;
+use super::sms_vendor::SmsEntries;
 use super::vendor::Entries;
 
 mod anthropic;
@@ -34,8 +35,12 @@ mod openrouter_image;
 mod polargrid;
 mod qwen;
 mod sendgrid_email;
+mod sinch_sms;
+mod telnyx_sms;
+mod twilio_sms;
 mod vertex;
 mod vllm;
+mod voicemeup_sms;
 mod xai;
 mod xai_image;
 
@@ -75,4 +80,12 @@ pub(crate) static IMAGE_VENDORS: &[ImageEntries] = &[
 pub(crate) static EMAIL_VENDORS: &[EmailEntries] = &[
     EmailEntries::of::<sendgrid_email::SendGrid>(),
     EmailEntries::of::<elasticemail_email::ElasticEmail>(),
+];
+
+/// The entries of every SMS vendor (RFC Appendix A.1).
+pub(crate) static SMS_VENDORS: &[SmsEntries] = &[
+    SmsEntries::of::<twilio_sms::TwilioSms>(),
+    SmsEntries::of::<sinch_sms::SinchSms>(),
+    SmsEntries::of::<telnyx_sms::TelnyxSms>(),
+    SmsEntries::of::<voicemeup_sms::VoiceMeUpSms>(),
 ];

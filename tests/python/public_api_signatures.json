@@ -584,5 +584,87 @@
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key", "base_url='https://api.x.ai/v1'", "model='grok-4.7'", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
     "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.sms.extract_sms_meta": {
+    "__call__": ["def", "provider", "payload"]
+  },
+  "roomkit_providers.sms.sinch.SinchConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "service_plan_id", "api_token", "from_number", "region='us'", "webhook_secret=None", "timeout=10.0", "connect_timeout=5.0", "api_base_url=None"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.sms.sinch.SinchSMS": {
+    "__bases__": ["bases", "roomkit.providers.sms.base.SMSProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "from_number": ["property"],
+    "name": ["property"],
+    "send": ["async def", "event", "to", "from_=None"],
+    "verify_signature": ["def", "payload", "signature", "timestamp=None"]
+  },
+  "roomkit_providers.sms.sinch.extract_sinch_meta": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.sms.sinch.parse_sinch_webhook": {
+    "__call__": ["def", "payload", "channel_id"]
+  },
+  "roomkit_providers.sms.telnyx.TelnyxConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "from_number", "messaging_profile_id=None", "timeout=10.0", "connect_timeout=5.0", "api_base_url='https://api.telnyx.com'"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.sms.telnyx.TelnyxSMS": {
+    "__bases__": ["bases", "roomkit.providers.sms.base.SMSProvider"],
+    "__init__": ["def", "config", "public_key=None"],
+    "close": ["async def"],
+    "from_number": ["property"],
+    "name": ["property"],
+    "send": ["async def", "event", "to", "from_=None"],
+    "verify_signature": ["def", "payload", "signature", "timestamp=None", "*", "tolerance_seconds=300"]
+  },
+  "roomkit_providers.sms.telnyx.extract_telnyx_meta": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.sms.telnyx.parse_telnyx_webhook": {
+    "__call__": ["def", "payload", "channel_id", "*", "strict=True"]
+  },
+  "roomkit_providers.sms.twilio.TwilioConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "account_sid", "auth_token", "from_number", "messaging_service_sid=None", "timeout=10.0", "connect_timeout=5.0", "api_base_url='https://api.twilio.com'"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.sms.twilio.TwilioSMS": {
+    "__bases__": ["bases", "roomkit.providers.sms.base.SMSProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "from_number": ["property"],
+    "name": ["property"],
+    "send": ["async def", "event", "to", "from_=None"],
+    "verify_signature": ["def", "payload", "signature", "timestamp=None", "url=None"]
+  },
+  "roomkit_providers.sms.twilio.extract_twilio_meta": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.sms.twilio.parse_twilio_webhook": {
+    "__call__": ["def", "payload", "channel_id"]
+  },
+  "roomkit_providers.sms.voicemeup.VoiceMeUpConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "username", "auth_token", "from_number", "environment='production'", "timeout=10.0", "connect_timeout=5.0", "api_base_url=None"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.sms.voicemeup.VoiceMeUpSMS": {
+    "__bases__": ["bases", "roomkit.providers.sms.base.SMSProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "configure_mms": ["def", "*", "timeout_seconds=5.0", "on_timeout=None"],
+    "from_number": ["property"],
+    "name": ["property"],
+    "parse_inbound": ["def", "payload", "channel_id"],
+    "send": ["async def", "event", "to", "from_=None"],
+    "verify_signature": ["def", "payload", "signature", "timestamp=None"]
+  },
+  "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
+    "__call__": ["def", "payload"]
   }
 }
