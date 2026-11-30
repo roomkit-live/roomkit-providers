@@ -257,8 +257,99 @@ def generated_cases(count: int = 400, seed: int = 2304) -> list[tuple[str, str]]
     return cases
 
 
+# What the rich path (``telegramify_rich``) reads that the cases above do
+# not: footnotes, which only it parses, HTML, images and links of every
+# form, list numbering, table alignment, and texts past one Rich Message's
+# limits (32,768 bytes, 500 blocks), which it splits.
+RICH: list[tuple[str, str]] = [
+    ("rich_footnotes", "A note[^1] and another[^n].\n\n[^1]: The note.\n[^n]: A **bold** note."),
+    ("rich_footnote_undefined", "A reference[^x] with no definition."),
+    ("rich_footnote_in_list", "- item[^a]\n\n[^a]: Said > \"so\"."),
+    ("rich_html_block", "<div>\nblock **html**\n</div>\n\nAfter"),
+    ("rich_inline_html", "a <b>b</b> <tg-spoiler>s</tg-spoiler> <TG-SPOILER> up </tg-spoiler>"),
+    ("rich_spoiler_unclosed", "open <tg-spoiler>never closed"),
+    ("rich_spoiler_stray_close", "a </tg-spoiler> b"),
+    ("rich_image_titled", '![alt *x*](https://example.com/i.png "A \\"title\\"")'),
+    ("rich_image_relative", "![alt](images/x.png)"),
+    ("rich_image_relative_no_alt", "![](images/x.png)"),
+    ("rich_image_no_url", "![alt]()"),
+    ("rich_image_code_alt", "![`code` alt\nnext](https://example.com/i.png)"),
+    ("rich_link_no_url", "[text]() after"),
+    ("rich_link_emoji", "[⭐](tg://emoji?id=5368324170671202286) star"),
+    ("rich_link_bad_emoji", "[x](tg://emoji?id=abc) and [y](tg://emoji?id=)"),
+    ("rich_link_quoted", '[x](https://example.com/?a=1&b="2"<3>)'),
+    ("rich_ordered_start", "3. three\n4. four"),
+    ("rich_ordered_zero", "0. zero\n1. one"),
+    ("rich_ordered_nested", "1. one\n   1. inner\n   2. inner\n2. two"),
+    ("rich_table_aligned", "| l | c | r | n |\n|:--|:-:|--:|---|\n| 1 | 2 | 3 | 4 |"),
+    ("rich_table_ragged", "| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |"),
+    ("rich_table_inline", "| **b** | `c` |\n|---|---|\n| [l](http://x) | ~~s~~ |"),
+    ("rich_code_math", "```math\nx^2 < y\n```"),
+    ("rich_code_lang_quoted", '```a"b<c\ncode\n```'),
+    ("rich_quote_list", "> - a\n> - b\n>\n> text"),
+    ("rich_setext", "Title\n=====\n\nSub\n---"),
+    ("rich_breaks", "line one  \nline two\\\nthree\nfour"),
+    ("rich_rules", "a\n\n***\n\nb\n\n___"),
+    ("rich_escapes", "5 < 6 & 7 > 3 \"quoted\" 'single' &amp; &copy;"),
+    ("rich_tasks", "- [x] done\n- [ ] todo\n  - [x] inner"),
+    ("rich_math_inline_escape", "$a<b$ and $$c>d$$"),
+    ("rich_display_math_block", "$$\na < b\n$$"),
+    ("rich_empty_items", "-\n- \n- x"),
+    ("rich_deep_quote", "> " * 20 + "deep"),
+    ("rich_deep_list", "\n".join("  " * depth + "- level" for depth in range(20))),
+    ("rich_definition_like", "Term\n: definition"),
+    ("rich_heading_closed", "## Closed ##\n\n#Not a heading"),
+]
+
+# Texts past a Rich Message's limits: each is split as Telegram receives it.
+# Only the rich path is captured on them (``rich_only_cases``).
+RICH_LIMITS: list[tuple[str, str]] = [
+    ("rich_limit_paragraph", " ".join(f"word{n}" for n in range(4000))),
+    ("rich_limit_formatted", " ".join(f"**b{n}** *i{n}* `c{n}`" for n in range(1500))),
+    ("rich_limit_one_word", "x" * 33000),
+    ("rich_limit_link", "[" + " ".join(f"w{n}" for n in range(6000)) + "](https://example.com)"),
+    ("rich_limit_blocks", "\n\n".join(f"p{n}" for n in range(620))),
+    ("rich_limit_code", "```python\n" + "\n".join(f"x_{n} = '<{n}>'" for n in range(2500)) + "\n```"),
+    ("rich_limit_list", "\n".join(f"- item {n} & more" for n in range(2200))),
+    ("rich_limit_ordered", "\n".join(f"{n + 7}. item {n}" for n in range(2600))),
+    ("rich_limit_quote", "\n>\n".join(f"> paragraph {n} of a long quote" for n in range(1200))),
+    ("rich_limit_table", "| a | b |\n|---|---|\n" + "\n".join(f"| {n} | v{n} |" for n in range(1800))),
+    ("rich_limit_math", "$$\n" + " + ".join(f"x_{n}" for n in range(6000)) + "\n$$"),
+    ("rich_limit_language", "```" + "l" * 33000 + "\ncode\n```"),
+]
+
+
 def all_cases() -> list[tuple[str, str]]:
-    cases = HANDWRITTEN + latex_cases() + generated_cases()
-    names = [name for name, _ in cases]
+    cases = HANDWRITTEN + latex_cases() + generated_cases() + RICH
+    names = [name for name, _ in cases + RICH_LIMITS]
     assert len(names) == len(set(names)), "case names are unique"
     return cases
+
+
+def rich_only_cases() -> list[tuple[str, str]]:
+    """The texts only the rich path is captured on: those past its limits."""
+    return RICH_LIMITS
+
+
+# Byte and block budgets far below Telegram's, which the binning and the
+# splitting of the rich path are also captured under: every way a block is
+# cut shows on texts a few lines long.
+SPLIT_LIMITS: list[tuple[int, int]] = [(16, 500), (40, 3), (64, 500), (120, 2), (300, 4)]
+
+
+# The longest text the budgets above are tried on: a longer one only
+# repeats, in many more parts, the cuts a short one shows.
+SPLIT_TEXT_LENGTH = 400
+
+
+def split_cases() -> list[tuple[str, str, int, int]]:
+    """Each text of ``HANDWRITTEN`` and ``RICH`` and one generated text in
+    eight, up to ``SPLIT_TEXT_LENGTH`` characters, under each budget of
+    ``SPLIT_LIMITS``."""
+    texts = HANDWRITTEN + RICH + generated_cases()[::8]
+    return [
+        (f"{name}@{bytes_}x{blocks}", text, bytes_, blocks)
+        for name, text in texts
+        if len(text) <= SPLIT_TEXT_LENGTH
+        for bytes_, blocks in SPLIT_LIMITS
+    ]

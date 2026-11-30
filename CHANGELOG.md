@@ -29,10 +29,12 @@ nothing has been released yet.
   0.13.6, its MIT notice kept), splits it under 4096 UTF-16 units, sends a
   long code block as a document, a rich message's buttons as an inline
   keyboard, and the Bot API's other methods; it checks a webhook's secret
-  token. Held to the cases captured on RoomKit's Python provider, replayed
-  as Python or named: renders 743, calls 89 and 2, secret tokens 9,
-  Updates 35, readers 52. The Rich Message (`rich_messages`) is sent with
-  entities until it is ported.
+  token. With `rich_messages`, a text goes first as Bot API 10.1 Rich
+  Messages, telegramify-markdown's rich path ported too. Held to the cases
+  captured on RoomKit's Python provider, replayed as Python or named:
+  renders 780 (each also as Rich Messages), 12 texts past a Rich Message's
+  limits and 825 splits under smaller budgets, calls 97 and 1, secret
+  tokens 9, Updates 35, readers 52.
 - The Facebook Messenger provider, in Rust and in Python:
   `FacebookMessenger` and `MessengerConfig` in `roomkit-providers-messenger`,
   and `roomkit_providers.messenger.facebook` (`FacebookMessenger`,

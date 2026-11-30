@@ -4,13 +4,10 @@
 //!
 //! The translation is Python's: a text's Markdown rendered as Telegram
 //! shows it and split under its limit, each long code block sent as a
-//! document (`crate::render`); a rich content's buttons as an inline
-//! keyboard; a media sent by the method its MIME type calls for; a
-//! location, a video, an audio by theirs.
-//!
-//! One difference is named: with `rich_messages`, Python first sends a
-//! text as a Bot API 10.1 Rich Message (`sendRichMessage`), and sends it
-//! with entities where that fails; this port sends it with entities.
+//! document (`crate::render`), or first as Bot API 10.1 Rich Messages
+//! where the configuration asks for `rich_messages`; a rich content's
+//! buttons as an inline keyboard; a media sent by the method its MIME type
+//! calls for; a location, a video, an audio by theirs.
 
 use std::ops::Deref;
 
@@ -159,10 +156,16 @@ impl TelegramBot {
 
     /// Python's `_send_text` and `_send_markdown`: the text rendered and
     /// sent in the messages it splits in, the result naming the first one;
-    /// the text as it stands where it renders to nothing.
+    /// the text as it stands where it renders to nothing. With
+    /// `rich_messages`, sent as Rich Messages first where that goes.
     async fn send_text(&self, to: &str, text: &str) -> ProviderResult {
         if text.is_empty() {
             return delivery::failed("empty_message");
+        }
+        if self.config.rich_messages
+            && let Some(sent) = self.send_rich_messages(to, text).await
+        {
+            return sent;
         }
         let pieces = render::telegramify(text);
         if pieces.is_empty() {
@@ -182,6 +185,33 @@ impl TelegramBot {
             provider_message_id: Some(anchor),
             ..ProviderResult::new(true)
         }
+    }
+
+    /// Python's `_send_rich_message`: the text sent as the Rich Messages it
+    /// converts to (`sendRichMessage`), the result naming the first one.
+    /// `None`, for the text to be sent with entities, where it converts to
+    /// none or fails to, or where the first send fails and nothing went
+    /// out; a later send's failure is the result, nothing sent twice.
+    async fn send_rich_messages(&self, to: &str, text: &str) -> Option<ProviderResult> {
+        let messages = render::telegramify_rich(text).ok()?;
+        if messages.is_empty() {
+            return None;
+        }
+        let mut anchor = String::new();
+        for (index, html) in messages.iter().enumerate() {
+            let payload = json!({"chat_id": to, "rich_message": {"html": html}});
+            let result = self.api_call("sendRichMessage", payload).await;
+            if !result.success {
+                return (index > 0).then_some(result);
+            }
+            if anchor.is_empty() {
+                anchor = result.provider_message_id.unwrap_or_default();
+            }
+        }
+        Some(ProviderResult {
+            provider_message_id: Some(anchor),
+            ..ProviderResult::new(true)
+        })
     }
 
     /// Python's `_send_box`: a text message with its entities, or a file

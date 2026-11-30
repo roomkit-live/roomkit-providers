@@ -10,9 +10,11 @@
 //! - [`telegramify`]: the same text as the messages it is sent in, split
 //!   under Telegram's 4096 UTF-16 code units, each code block of at least
 //!   [`CODE_BLOCK_FILE_LINES`] lines sent as a file of its own.
+//! - [`telegramify_rich`]: the same text as Bot API 10.1 Rich Messages,
+//!   each the Rich HTML of its blocks (telegramify-markdown's rich path).
 //!
-//! Both are held to what telegramify-markdown gives the same text, case by
-//! case (`tests/fixtures/python_telegram_render_cases.json`). Two
+//! All three are held to what telegramify-markdown gives the same text,
+//! case by case (`tests/fixtures/python_telegram_render_cases.json`). Two
 //! differences are named: Python's string methods are read on the Unicode
 //! database of `unicode-properties`, not Python's (a character the two
 //! versions class otherwise is read otherwise), and a formula nested past
@@ -23,11 +25,15 @@ mod files;
 mod latex;
 mod preprocess;
 mod python;
+mod rich;
 mod split;
 mod walker;
 
 use serde_json::{Map, Value, json};
 
+pub(crate) use self::rich::telegramify_rich;
+#[cfg(test)]
+pub(crate) use self::rich::{Unsplittable, binned};
 pub(crate) use self::split::telegramify;
 
 /// The Bot API's limit on a message's text, in UTF-16 code units.
@@ -125,8 +131,9 @@ pub(crate) fn convert(markdown: &str) -> (String, Vec<MessageEntity>) {
 
 /// The walk over `markdown` once prepared.
 fn walk(markdown: &str) -> walker::Walked {
-    let text = preprocess::prepared(markdown);
-    let events = preprocess::events(&text);
+    let options = preprocess::options();
+    let text = preprocess::prepared(markdown, options, true);
+    let events = preprocess::events(&text, options);
     walker::Walker::new(&text).walk(events)
 }
 

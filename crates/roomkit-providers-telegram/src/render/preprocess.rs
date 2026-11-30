@@ -23,7 +23,8 @@ use super::latex;
 use super::python::strip;
 
 /// The parser's options: pyromark's `ENABLE_TABLES`,
-/// `ENABLE_STRIKETHROUGH`, `ENABLE_TASKLISTS` and `ENABLE_MATH`.
+/// `ENABLE_STRIKETHROUGH`, `ENABLE_TASKLISTS` and `ENABLE_MATH`
+/// (telegramify-markdown's `STANDARD_OPTIONS`).
 pub(super) fn options() -> Options {
     Options::ENABLE_TABLES
         | Options::ENABLE_STRIKETHROUGH
@@ -31,19 +32,30 @@ pub(super) fn options() -> Options {
         | Options::ENABLE_MATH
 }
 
-/// The parser's events over `text`, each with its source range.
-pub(super) fn events(text: &str) -> Vec<(Event<'_>, Range<usize>)> {
-    Parser::new_ext(text, options())
-        .into_offset_iter()
-        .collect()
+/// The rich path's options: [`options`] and `ENABLE_FOOTNOTES`
+/// (telegramify-markdown's `RICH_OPTIONS`).
+pub(super) fn rich_options() -> Options {
+    options() | Options::ENABLE_FOOTNOTES
 }
 
-/// Python's `_parse` before the walk: the text the walk reads.
-pub(super) fn prepared(markdown: &str) -> String {
-    let mut text = escape_latex(markdown);
-    text = preprocess_spoilers(&text);
+/// The parser's events over `text` read with `options`, each with its
+/// source range.
+pub(super) fn events(text: &str, options: Options) -> Vec<(Event<'_>, Range<usize>)> {
+    Parser::new_ext(text, options).into_offset_iter().collect()
+}
+
+/// Python's `_parse` before the walk: the text the walk reads, its LaTeX
+/// turned into Unicode first where `latex` says so (`latex_escape`), read
+/// with `options`.
+pub(super) fn prepared(markdown: &str, options: Options, latex: bool) -> String {
+    let mut text = if latex {
+        escape_latex(markdown)
+    } else {
+        markdown.to_owned()
+    };
+    text = preprocess_spoilers(&text, options);
     loop {
-        let offsets = literal_delimiters(&text);
+        let offsets = literal_delimiters(&text, options);
         if offsets.is_empty() {
             return text;
         }
@@ -92,8 +104,8 @@ fn substitute(text: &str, open: &str, close: &str, convert: impl Fn(&str) -> Str
 
 /// Python's `_code_regions`: the byte ranges the parser reads as code, a
 /// code block's or an inline code span's.
-fn code_regions(text: &str) -> Vec<Range<usize>> {
-    let events = events(text);
+fn code_regions(text: &str, options: Options) -> Vec<Range<usize>> {
+    let events = events(text, options);
     let code = events
         .into_iter()
         .filter(|(event, _)| matches!(event, Event::Start(Tag::CodeBlock(_)) | Event::Code(_)));
@@ -102,13 +114,13 @@ fn code_regions(text: &str) -> Vec<Range<usize>> {
 
 /// Python's `_preprocess_spoilers`: each `||...||` outside code written
 /// between `<tg-spoiler>` tags.
-fn preprocess_spoilers(text: &str) -> String {
+fn preprocess_spoilers(text: &str, options: Options) -> String {
     if !text.contains("||") {
         return text.to_owned();
     }
     let mut out = String::with_capacity(text.len());
     let mut cursor = 0;
-    for region in code_regions(text) {
+    for region in code_regions(text, options) {
         out.push_str(&spoilers(&text[cursor..region.start]));
         out.push_str(&text[region.clone()]);
         cursor = region.end;
@@ -248,13 +260,13 @@ fn only_breaks(text: &str) -> bool {
     clippy::wildcard_enum_match_arm,
     reason = "every other event holds no delimiter Python reads as text"
 )]
-fn literal_delimiters(text: &str) -> Vec<usize> {
+fn literal_delimiters(text: &str, options: Options) -> Vec<usize> {
     if !text.contains('$') && !text.contains('~') {
         return Vec::new();
     }
     let source = text.as_bytes();
     let mut offsets = Vec::new();
-    for (event, range) in events(text) {
+    for (event, range) in events(text, options) {
         let literal = match event {
             Event::Start(Tag::Strikethrough) => source.get(range.start + 1) != Some(&b'~'),
             Event::InlineMath(_) => source.get(range.end).is_some_and(u8::is_ascii_digit),
@@ -291,11 +303,11 @@ mod tests {
     #[test]
     fn spoilers_outside_code_are_tagged() {
         assert_eq!(
-            preprocess_spoilers("a ||b|| c"),
+            preprocess_spoilers("a ||b|| c", options()),
             "a <tg-spoiler>b</tg-spoiler> c"
         );
-        assert_eq!(preprocess_spoilers("\\||b|| c"), "\\||b|| c");
-        assert_eq!(preprocess_spoilers("`||b||`"), "`||b||`");
+        assert_eq!(preprocess_spoilers("\\||b|| c", options()), "\\||b|| c");
+        assert_eq!(preprocess_spoilers("`||b||`", options()), "`||b||`");
     }
 
     // Python: the line breaks at a spoiler's edges stay outside its tags,
@@ -311,9 +323,9 @@ mod tests {
     #[test]
     fn a_price_is_no_math() {
         assert_eq!(
-            prepared("$10.49 (~$11.20) each"),
+            prepared("$10.49 (~$11.20) each", options(), true),
             "\\$10.49 (~\\$11.20) each"
         );
-        assert_eq!(prepared("$10 and $11"), "$10 and $11");
+        assert_eq!(prepared("$10 and $11", options(), true), "$10 and $11");
     }
 }

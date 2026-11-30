@@ -714,8 +714,9 @@ if provider.verify_signature(body, request.headers["X-Telegram-Bot-Api-Secret-To
   block of 40 lines or more sent as a document; the same `ProviderResult`,
   a refusal read as RoomKit's reads it (`telegram_<code>` and its
   description); the same `roomkit.delivery.send_ms` measure.
-- **`rich_messages`** sends a text with entities: the Rich Message is not
-  ported yet.
+- **`rich_messages`** sends a text as Bot API 10.1 Rich Messages first,
+  as telegramify-markdown's rich path writes them, and with entities where
+  the first one is refused.
 - **A file part's media type** is named from Python's own table of types,
   never from the host's `mime.types`.
 - **`verify_signature`** raises `ValueError` without a secret, until

@@ -125,13 +125,64 @@ case(
 )
 case("a_template_without_a_body", SENT, CALL, CONFIG, send({"type": "template", "template_id": "c"}))
 case("a_composite", SENT, CALL, CONFIG, send(composite(text("Hello"), text("there"))))
+# -- A text as Rich Messages (``rich_messages=True``) -----------------------------------
+
+RICH = {**CONFIG, "rich_messages": True}
+# A text past one Rich Message's 32,768 bytes: it goes in two.
+RICH_LONG = "\n\n".join(f"Paragraph {n}: " + "lorem ipsum " * 30 for n in range(100))
+
+case("rich_messages_asked", SENT, CALL, RICH, send(text("# Title\n\n**bold**")), message(9))
+case("rich_messages_in_two", SENT, CALL, RICH, send(text(RICH_LONG)), message(9), message(10))
 case(
-    "rich_messages_asked",
+    "rich_messages_the_first_refused",
     SENT,
     CALL,
-    {**CONFIG, "rich_messages": True},
+    RICH,
     send(text("# Title\n\n**bold**")),
+    refused(400, telegram_error(400, "Bad Request: method not found")),
+    message(11),
+)
+case(
+    "rich_messages_the_first_not_answered",
+    SENT,
+    CALL,
+    RICH,
+    send(text("A [link](https://example.com) and a | b")),
+    refused(502, "Bad Gateway"),
+    message(12),
+)
+case(
+    "rich_messages_the_second_refused",
+    SENT,
+    CALL,
+    RICH,
+    send(text(RICH_LONG)),
     message(9),
+    refused(429, telegram_error(429, "Too Many Requests: retry after 3")),
+)
+case(
+    "rich_messages_of_nothing",
+    SENT,
+    CALL,
+    RICH,
+    send(text("[foo]: https://example.com")),
+    message(13),
+)
+case(
+    "rich_messages_unconverted",
+    SENT,
+    CALL,
+    RICH,
+    send(text("```" + "l" * 33000 + "\ncode\n```")),
+    message(14),
+)
+case(
+    "rich_messages_of_a_rich_content",
+    SENT,
+    CALL,
+    RICH,
+    send(rich("**Pick one**", buttons=[{"text": "Yes", "callback_data": "yes"}])),
+    message(15),
 )
 case(
     "a_rich_message_and_its_buttons",

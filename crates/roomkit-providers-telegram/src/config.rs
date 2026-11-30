@@ -31,10 +31,9 @@ pub struct TelegramConfig {
     pub timeout: Duration,
     /// The longest wait for a connection.
     pub connect_timeout: Duration,
-    /// Whether a text is sent as a Bot API 10.1 Rich Message first
-    /// (`sendRichMessage`). This port sends it with entities either way, as
-    /// Python does where the Rich Message's formatter fails: the Rich
-    /// Message is not ported yet.
+    /// Whether a text is sent as Bot API 10.1 Rich Messages first
+    /// (`sendRichMessage`), and with entities where it converts to none or
+    /// the first one is refused.
     pub rich_messages: bool,
     /// The Bot API's server unless given. Another one (a self-hosted Bot
     /// API server, a local fake under test) must be HTTPS, or HTTP on this

@@ -23,16 +23,14 @@ from roomkit_providers.telegram import botapi
 from sms_replay import every_case
 from telegram_replay import TelegramReplays, every_reader, every_send, received, verified
 
-# The calls the Rust replay names: a text with rich_messages, sent with
-# entities until the Rich Message is ported (lot 14b), and the fake's
-# refused connection, which the provider names ReadError.
+# The call the Rust replay names: the fake's refused connection, which the
+# provider names ReadError.
 BOT = TelegramReplays(
     vendor="botapi",
     provider=botapi.TelegramBot,
     config=botapi.TelegramConfig,
     module=botapi,
     sends={
-        "rich_messages_asked": ["request 0: POST /", "request 0: its body"],
         "the_connection_refused": ["the result"],
     },
 )
@@ -42,7 +40,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_bot(self) -> None:
         counts, wrong = await every_send(BOT)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 89, "named": 2})
+        self.assertEqual(counts, {"as Python": 97, "named": 1})
 
 
 class EverySignatureWebhookAndReaderIsAsPython(unittest.TestCase):

@@ -578,7 +578,7 @@ impl<'s> Walker<'s> {
 
 /// Python's `_validate_telegram_emoji`: the id of a `tg://emoji?id=` URL
 /// whose id is 19 digits.
-fn telegram_emoji(url: &str) -> Option<&str> {
+pub(super) fn telegram_emoji(url: &str) -> Option<&str> {
     let id = url.strip_prefix("tg://emoji?id=")?;
     (all_digits(id) && id.chars().count() == 19).then_some(id)
 }

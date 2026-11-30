@@ -167,13 +167,6 @@ impl Telegrams for TelegramBot {
     }
 }
 
-/// Why a text with `rich_messages` is sent otherwise.
-const RICH_MESSAGES: &str = "Python sends a text as a Bot API 10.1 Rich Message first \
-     (sendRichMessage, its HTML made by telegramify-markdown's telegramify_rich) when the \
-     configuration asks for it. That path is not ported yet (lot 14b, HITL 6d59fb1c): the \
-     provider sends the text with entities, as Python does where the Rich Message's formatter \
-     fails.";
-
 /// Why a connection the fake refuses is named otherwise.
 const REFUSED_BY_THE_FAKE: &str = "Python's fake raises httpx's ConnectError, which its \
      result names. The replay's fake takes the connection and closes it unanswered: the \
@@ -185,26 +178,15 @@ const REFUSED_BY_THE_FAKE: &str = "Python's fake raises httpx's ConnectError, wh
 const NAMED: Named = Named {
     questioned_otherwise: &[],
     only_python: &[],
-    by_its_own_rule: &[
-        (
-            "rich_messages_asked",
-            RICH_MESSAGES,
-            &["request 0: POST /", "request 0: its body"],
-            Instead {
-                requests: 1,
-                does: Does::Delivers(true, None),
-            },
-        ),
-        (
-            "the_connection_refused",
-            REFUSED_BY_THE_FAKE,
-            &["the result"],
-            Instead {
-                requests: 1,
-                does: Does::Delivers(false, Some("ReadError")),
-            },
-        ),
-    ],
+    by_its_own_rule: &[(
+        "the_connection_refused",
+        REFUSED_BY_THE_FAKE,
+        &["the result"],
+        Instead {
+            requests: 1,
+            does: Does::Delivers(false, Some("ReadError")),
+        },
+    )],
 };
 
 #[tokio::test]
@@ -212,7 +194,7 @@ async fn every_call_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TelegramBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (89, 2));
+    assert_eq!((as_python, named), (97, 1));
 }
 
 // The replay compares what it says it compares: each wrong refused.

@@ -4,9 +4,10 @@
 //!   message to a Telegram chat through the Bot API, its Markdown rendered
 //!   as Telegram shows it (bold, links, code, quotes, tables as monospace
 //!   blocks), split under Telegram's limit, each long code block sent as a
-//!   document; a rich message's buttons as an inline keyboard; a media, a
-//!   location, a video or an audio by its own method. It checks the secret
-//!   token Telegram puts on a webhook.
+//!   document, or first as Bot API 10.1 Rich Messages where its
+//!   configuration asks for `rich_messages`; a rich message's buttons as an
+//!   inline keyboard; a media, a location, a video or an audio by its own
+//!   method. It checks the secret token Telegram puts on a webhook.
 //! - [`TelegramBotApi`]: Python's `TelegramBotAPI`, the Bot API's other
 //!   methods (the bot's identity, the webhook, typing, button answers,
 //!   edits, files), each answering with a `ProviderResult` read alike;

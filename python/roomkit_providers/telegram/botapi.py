@@ -61,9 +61,9 @@ class TelegramConfig(
             raises ``ValueError`` until a webhook is registered with one.
         timeout: The time, in seconds, an answer may take.
         connect_timeout: The time, in seconds, a connection may take.
-        rich_messages: Whether a text is sent as a Bot API 10.1 Rich
-            Message first; it is sent with entities either way here (the
-            Rich Message is not ported yet).
+        rich_messages: Whether a text is sent as Bot API 10.1 Rich
+            Messages first, and with entities where it converts to none or
+            the first one is refused.
         api_base_url: The Bot API's server, without its trailing slashes;
             another one (a self-hosted Bot API server, a local fake) must be
             HTTPS, or HTTP on this machine only: the token rides every
