@@ -24180,7 +24180,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
---- sha2-0.11.1/LICENSE-APACHE (MIT OR Apache-2.0) ---
+--- sha2-0.11.2/LICENSE-APACHE (MIT OR Apache-2.0) ---
 
                               Apache License
                         Version 2.0, January 2004
@@ -24384,7 +24384,7 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
---- sha2-0.11.1/LICENSE-MIT (MIT OR Apache-2.0) ---
+--- sha2-0.11.2/LICENSE-MIT (MIT OR Apache-2.0) ---
 
 Copyright (c) 2016-2026 The RustCrypto Project Developers
 Copyright (c) 2016 Artyom Pavlov
