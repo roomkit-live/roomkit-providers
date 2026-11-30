@@ -237,13 +237,8 @@ impl VoiceMeUpSms {
         if let Some(picture) = pictures.first() {
             return self.part(&text, to, from, Some(picture)).await;
         }
-        let parts = if text.chars().count() <= PART {
-            vec![text]
-        } else {
-            wrap(&text, PART)
-        };
         let mut last = None;
-        for part in &parts {
+        for part in &parts_of(text) {
             let result = self.part(part, to, from, None).await?;
             if !result.success {
                 return Ok(result);
@@ -293,6 +288,16 @@ impl VoiceMeUpSms {
             .map_err(|error| unread(&format!("VoiceMeUp's answer is no JSON: {error}")))?;
         record_send_ms(NAME, started);
         result_of(&answer, &self.exit)
+    }
+}
+
+/// The parts `text` is sent in, Python's `_split_message`: the text as it
+/// is when it fits in a part, else the parts `textwrap` cuts it into.
+fn parts_of(text: String) -> Vec<String> {
+    if text.chars().count() <= PART {
+        vec![text]
+    } else {
+        wrap(&text, PART)
     }
 }
 
@@ -410,4 +415,42 @@ fn unread(message: &str) -> ProviderError {
 /// since the provider reads every answer itself ([`Client::answer`]).
 fn refused(status: u16, _body: &[u8]) -> Failure {
     Failure::said(vec![own(format!("http_{status}"))], false, Some(status))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// A text that fits in a part is sent as it is, its new lines kept;
+    /// one character more and `textwrap` cuts it, as Python's does.
+    #[test]
+    fn a_text_of_a_part_is_sent_as_written() {
+        let fits = format!("{}\n{}", "a".repeat(500), "b".repeat(499));
+        assert_eq!(parts_of(fits.clone()), vec![fits]);
+        let over = format!("{}\n{}", "a".repeat(500), "b".repeat(500));
+        assert_eq!(parts_of(over), vec!["a".repeat(500), "b".repeat(500)]);
+    }
+
+    /// An error whose code is `null` names no error, as Python's result
+    /// does, its description the message's text, or none.
+    #[test]
+    fn an_error_of_no_code_names_none() {
+        let config = VoiceMeUpConfig::new("desk", "placeholder-not-a-key", "+15145551234");
+        let provider = VoiceMeUpSms::new(config).unwrap();
+        let error_of = |message: Value| {
+            let answer = json!({"response_details": {
+                "response_status": "error",
+                "response_messages": {"message": message},
+            }});
+            let result = result_of(&answer, &provider.exit).unwrap();
+            (result.success, result.error, result.metadata)
+        };
+        let (success, error, metadata) = error_of(json!({"code": null, "_content": "Bad number"}));
+        assert_eq!((success, error), (false, None));
+        assert_eq!(metadata["description"], json!("Bad number"));
+        let (_, error, metadata) = error_of(json!({"code": null}));
+        assert_eq!((error, &metadata["description"]), (None, &Value::Null));
+    }
 }
