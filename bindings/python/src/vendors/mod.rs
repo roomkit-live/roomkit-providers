@@ -6,10 +6,12 @@
 //!
 //! Adding a provider adds its module here, and its line in [`VENDORS`]; an
 //! image provider, its line in [`IMAGE_VENDORS`]; an email provider, its
-//! line in [`EMAIL_VENDORS`]; an SMS provider, its line in [`SMS_VENDORS`].
+//! line in [`EMAIL_VENDORS`]; an SMS provider, its line in [`SMS_VENDORS`];
+//! an RCS provider, its line in [`RCS_VENDORS`].
 
 use super::email_vendor::EmailEntries;
 use super::image_vendor::ImageEntries;
+use super::rcs_vendor::RcsEntries;
 use super::sms_vendor::SmsEntries;
 use super::vendor::Entries;
 
@@ -36,7 +38,9 @@ mod polargrid;
 mod qwen;
 mod sendgrid_email;
 mod sinch_sms;
+mod telnyx_rcs;
 mod telnyx_sms;
+mod twilio_rcs;
 mod twilio_sms;
 mod vertex;
 mod vllm;
@@ -88,4 +92,10 @@ pub(crate) static SMS_VENDORS: &[SmsEntries] = &[
     SmsEntries::of::<sinch_sms::SinchSms>(),
     SmsEntries::of::<telnyx_sms::TelnyxSms>(),
     SmsEntries::of::<voicemeup_sms::VoiceMeUpSms>(),
+];
+
+/// The entries of every RCS vendor (RFC Appendix A.7).
+pub(crate) static RCS_VENDORS: &[RcsEntries] = &[
+    RcsEntries::of::<twilio_rcs::TwilioRcs>(),
+    RcsEntries::of::<telnyx_rcs::TelnyxRcs>(),
 ];

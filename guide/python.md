@@ -605,6 +605,49 @@ check `tolerance_seconds`, VoiceMeUp's `parse_inbound` and `configure_mms`.
   wrong type), `TypeError`, and `NotImplementedError` for VoiceMeUp's
   signature check, VoiceMeUp signing no webhook.
 
+## RCS providers
+
+`roomkit_providers.rcs` holds the RCS providers (RFC Appendix A.7), one
+module per vendor, each a RoomKit `RCSProvider` that takes RoomKit's own
+configuration of the vendor as well, with the reader of its webhook:
+
+```python
+from roomkit.channels import RCSChannel
+from roomkit_providers.rcs.telnyx import TelnyxRCS, TelnyxRCSConfig, parse_telnyx_rcs_webhook
+
+# from roomkit.providers.telnyx import TelnyxRCSProvider, TelnyxRCSConfig
+provider = TelnyxRCS(TelnyxRCSConfig(api_key=..., agent_id="brand_agent"), public_key=...)
+kit.register_channel(RCSChannel("rcs", provider=provider, fallback=False))
+
+if await provider.check_capability("+15145559999"):
+    ...
+
+# The webhook's endpoint: its signature first, then its message.
+if provider.verify_signature(body, signature, timestamp):
+    await kit.process_inbound(parse_telnyx_rcs_webhook(payload, "rcs"))
+```
+
+| Module | Provider and reader | In place of RoomKit's |
+| --- | --- | --- |
+| `roomkit_providers.rcs.twilio` | `TwilioRCS`, `TwilioRCSConfig`, `parse_twilio_rcs_webhook` | `TwilioRCSProvider` and its reader |
+| `roomkit_providers.rcs.telnyx` | `TelnyxRCS`, `TelnyxRCSConfig`, `parse_telnyx_rcs_webhook` | `TelnyxRCSProvider` and its reader |
+
+Each method takes what RoomKit's provider of the vendor takes: Twilio's
+`verify_signature` its `url`, Telnyx's constructor its `public_key`, its
+check `tolerance_seconds` and its reader `strict`.
+
+- **What is sent and given is RoomKit's**: the same requests, the same
+  `RCSDeliveryResult`, its `channel_used` and `fallback` among it, a
+  refusal a failed result in RoomKit's words, and the same
+  `roomkit.delivery.send_ms` measure. `send`'s `fallback` is read as
+  RoomKit's providers read it (`if fallback:`).
+- **`check_capability`** answers as RoomKit's provider of the vendor:
+  Telnyx asks Telnyx, a refusal or no answer being false; Twilio raises
+  `NotImplementedError`, as RoomKit's does.
+- **A connection that failed**, **a key a refusal repeats**, **an answer
+  of success that does not read** and **a signature check** are as the SMS
+  providers' (above).
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

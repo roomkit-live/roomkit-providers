@@ -40,7 +40,12 @@ def shown_url(url: str) -> str:
 # The entry of the native module that reads a vendor's configuration, by
 # the kind of provider the vendor is one of: a vendor of one kind may hold
 # the name of a vendor of another.
-_FORM_ENTRIES = {"llm": "config_form", "email": "email_config_form", "sms": "sms_config_form"}
+_FORM_ENTRIES = {
+    "llm": "config_form",
+    "email": "email_config_form",
+    "sms": "sms_config_form",
+    "rcs": "rcs_config_form",
+}
 
 
 class Config(BaseModel):
@@ -316,6 +321,16 @@ class Veiled:
         own = self.own()
         secrets = {name: getattr(own, name) for name in secret_members(type(own))}
         return _native.sms_provider(
+            self._own._vendor, own.model_dump_json(), secrets, json.dumps(dict(options))
+        )
+
+    def native_rcs(self, options: Mapping[str, Any]) -> _native._RcsProvider:
+        """The native RCS provider of the configuration, with every secret it
+        states, by member, and what its class takes beside it,
+        ``options``."""
+        own = self.own()
+        secrets = {name: getattr(own, name) for name in secret_members(type(own))}
+        return _native.rcs_provider(
             self._own._vendor, own.model_dump_json(), secrets, json.dumps(dict(options))
         )
 

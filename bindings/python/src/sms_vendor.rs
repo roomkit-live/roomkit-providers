@@ -223,7 +223,7 @@ fn form_of<V: SmsVendor>(py: Python<'_>, config_json: &str) -> PyResult<String> 
 
 /// What `json` writes, refused in its reader's words alone: as a value, so
 /// that no place in the text is named.
-fn read<C: DeserializeOwned>(json: &str) -> PyResult<C> {
+pub(crate) fn read<C: DeserializeOwned>(json: &str) -> PyResult<C> {
     let refused = |error: serde_json::Error| PyValueError::new_err(error.to_string());
     let value: Value = serde_json::from_str(json).map_err(refused)?;
     serde_json::from_value(value).map_err(refused)
@@ -239,7 +239,7 @@ pub(crate) fn object(json: &str, what: &str) -> PyResult<Map<String, Value>> {
 }
 
 /// The channel `channel_id` names.
-fn channel(channel_id: &str) -> PyResult<ChannelId> {
+pub(crate) fn channel(channel_id: &str) -> PyResult<ChannelId> {
     ChannelId::new(channel_id).map_err(|error| PyValueError::new_err(error.to_string()))
 }
 
@@ -256,7 +256,7 @@ fn entries(vendor: &str) -> PyResult<&'static SmsEntries> {
 
 /// The secrets `secrets` maps by member, each opened here: a text, or what
 /// holds one and gives it when asked, or `None`.
-fn keys_of(secrets: &Bound<'_, PyDict>) -> PyResult<Keys> {
+pub(crate) fn keys_of(secrets: &Bound<'_, PyDict>) -> PyResult<Keys> {
     let mut keys = Keys::new();
     for (name, secret) in secrets.iter() {
         keys.insert(name.extract()?, key_of(&secret)?);

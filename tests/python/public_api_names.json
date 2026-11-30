@@ -103,6 +103,16 @@
     "XAI",
     "XAIConfig"
   ],
+  "roomkit_providers.rcs.telnyx": [
+    "TelnyxRCS",
+    "TelnyxRCSConfig",
+    "parse_telnyx_rcs_webhook"
+  ],
+  "roomkit_providers.rcs.twilio": [
+    "TwilioRCS",
+    "TwilioRCSConfig",
+    "parse_twilio_rcs_webhook"
+  ],
   "roomkit_providers.sms": [
     "extract_sms_meta"
   ],

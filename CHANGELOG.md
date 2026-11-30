@@ -19,6 +19,20 @@ nothing has been released yet.
 
 ### Added
 
+- The RCS providers of Twilio and Telnyx, in Rust and in Python:
+  `TwilioRcs`, `TelnyxRcs` and their configurations, in the Twilio and
+  Telnyx crates, and `roomkit_providers.rcs.twilio` and `.telnyx`
+  (`TwilioRCS`, `TelnyxRCS`, their configurations, their webhook's
+  readers): RoomKit's Python RCS providers on the core's `RcsProvider` (RFC
+  Appendix A.7), the provider of RoomKit's RCS channel. Each sends a room's
+  message over RCS, falling back to SMS unless the send says not to, and
+  answers with RoomKit's `RCSDeliveryResult`; Telnyx's checks a number's
+  capability; each checks a webhook's signature as the SMS provider of its
+  vendor does, and reads a webhook as Python's `parse_<vendor>_rcs_webhook`
+  does. Held to the cases captured on RoomKit's Python providers, replayed
+  as Python or named: sends and checks 67 and 7 (Twilio), 85 and 11
+  (Telnyx); signatures 29 and 2, 35 and 5; webhooks 33 and 37, none
+  named.
 - The SMS providers of Twilio, Sinch, Telnyx and VoiceMeUp, in Rust and in
   Python: `TwilioSms`, `SinchSms`, `TelnyxSms` and `VoiceMeUpSms` and their
   configurations, one crate each (`roomkit-providers-twilio`, `-sinch`,

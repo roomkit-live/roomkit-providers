@@ -22,7 +22,6 @@ readers are module functions made here (``webhook_reader``,
 
 from __future__ import annotations
 
-import ast
 import asyncio
 import inspect
 import json
@@ -40,6 +39,7 @@ from roomkit.providers.sms import WebhookMeta
 from roomkit.telemetry.noop import NoopTelemetryProvider
 
 from .. import _native, _process
+from .._declared import bound, building, parameters, signature, verifying
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 
@@ -50,36 +50,6 @@ _P = inspect.Parameter
 # How long the first part of a split MMS waits for the rest unless
 # configured: RoomKit's ``timeout_seconds=5.0``.
 _MMS_TIMEOUT_SECONDS = 5.0
-
-
-def _parameters(written: tuple[str, ...]) -> list[inspect.Parameter]:
-    """The parameters `written` states, each as ``inspect`` writes one:
-    ``name=default``, a literal default, and ``*`` before those that are
-    keywords alone."""
-    parameters: list[inspect.Parameter] = []
-    kind = _P.POSITIONAL_OR_KEYWORD
-    for parameter in written:
-        if parameter == "*":
-            kind = _P.KEYWORD_ONLY
-            continue
-        name, equals, default = parameter.partition("=")
-        if not equals:
-            raise TypeError(f"a parameter a class states has a default ({parameter})")
-        parameters.append(_P(name, kind, default=ast.literal_eval(default)))
-    return parameters
-
-
-def _signature(first: list[str], *rest: inspect.Parameter) -> inspect.Signature:
-    """A signature of the positional parameters `first`, then `rest`."""
-    return inspect.Signature([_P(name, _P.POSITIONAL_OR_KEYWORD) for name in first] + list(rest))
-
-
-def _bound(signature: inspect.Signature, args: Any, kwargs: Any) -> dict[str, Any]:
-    """The arguments `args` and `kwargs` give `signature`, defaults
-    included: a call it refuses raises Python's ``TypeError``."""
-    bound = signature.bind(*args, **kwargs)
-    bound.apply_defaults()
-    return dict(bound.arguments)
 
 
 def _webhook_meta_of(given: str) -> WebhookMeta:
@@ -125,9 +95,9 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
 
     _configured_by: ClassVar[type[Config]]
     """The provider's configuration, which names its vendor."""
-    _built_with: ClassVar[inspect.Signature] = _signature(["self", "config"])
+    _built_with: ClassVar[inspect.Signature] = signature(["self", "config"])
     """What the constructor takes."""
-    _verified_with: ClassVar[inspect.Signature] = _signature(
+    _verified_with: ClassVar[inspect.Signature] = signature(
         ["self", "payload", "signature"], _P("timestamp", _P.POSITIONAL_OR_KEYWORD, default=None)
     )
     """What the signature check takes."""
@@ -147,13 +117,13 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
                 raise TypeError("an SMS provider's class names its configuration (config=...)")
             return
         cls._configured_by = config
-        cls._built_with = _signature(["self", "config"], *_parameters(keys))
+        cls._built_with = signature(["self", "config"], *parameters(keys))
         timestamp = _P("timestamp", _P.POSITIONAL_OR_KEYWORD, default=None)
-        cls._verified_with = _signature(
-            ["self", "payload", "signature"], timestamp, *_parameters(verify)
+        cls._verified_with = signature(
+            ["self", "payload", "signature"], timestamp, *parameters(verify)
         )
-        cls.__init__ = _building(cls._built_with)  # type: ignore[assignment]
-        cls.verify_signature = _verifying(cls._verified_with)  # type: ignore[method-assign]
+        cls.__init__ = building(cls._built_with)  # type: ignore[assignment]
+        cls.verify_signature = verifying(cls._verified_with)  # type: ignore[method-assign]
         if mms:
             cls.configure_mms = _configure_mms  # type: ignore[attr-defined]
             cls.parse_inbound = _parse_inbound  # type: ignore[attr-defined]
@@ -225,7 +195,7 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
     ) -> bool:
         """Whether ``signature`` signs ``payload``, as the vendor checks it;
         what it raises is what RoomKit's provider of the vendor raises."""
-        return _verifying(type(self)._verified_with)(self, payload, signature, timestamp)
+        return verifying(type(self)._verified_with)(self, payload, signature, timestamp)
 
     def _measured(self, send_ms: float) -> None:
         """Writes how long one of the provider's requests took on the
@@ -269,39 +239,6 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
             await self._native.close()
 
 
-def _building(signature: inspect.Signature) -> Callable[..., None]:
-    """The constructor of a class whose constructor takes `signature`."""
-
-    def __init__(self: Provider[Any], *args: Any, **kwargs: Any) -> None:  # noqa: N807
-        """Build the provider of ``config``, the provider's own
-        configuration or RoomKit's of the same provider, with what its class
-        takes beside it. The configuration is read once, here."""
-        given = _bound(signature, (self, *args), kwargs)
-        given.pop("self")
-        config = given.pop("config")
-        self._build(config, given)
-
-    __init__.__signature__ = signature  # type: ignore[attr-defined]
-    return __init__
-
-
-def _verifying(signature: inspect.Signature) -> Callable[..., bool]:
-    """The signature check of a class whose check takes `signature`."""
-
-    def verify_signature(self: Provider[Any], *args: Any, **kwargs: Any) -> bool:
-        """Whether ``signature`` signs ``payload``, as the vendor checks it,
-        the request's timestamp and the vendor's own arguments beside them;
-        what it raises is what RoomKit's provider of the vendor raises."""
-        given = _bound(signature, (self, *args), kwargs)
-        payload, signature_given = given.pop("payload"), given.pop("signature")
-        given.pop("self")
-        _process.start()
-        return self._native.verify_signature(payload, signature_given, json.dumps(given))
-
-    verify_signature.__signature__ = signature  # type: ignore[attr-defined]
-    return verify_signature
-
-
 def _configure_mms(
     self: Provider[Any],
     *,
@@ -337,20 +274,20 @@ def webhook_reader(vendor: str, *keywords: str) -> Callable[..., InboundMessage]
     """The vendor's ``parse_<vendor>_webhook(payload, channel_id, ...)``:
     the message a webhook brings, received on ``channel_id``, the vendor's
     own keywords `keywords` written as ``inspect`` writes a parameter."""
-    signature = _signature(["payload", "channel_id"], *_parameters(keywords))
+    declared = signature(["payload", "channel_id"], *parameters(keywords))
 
     def parse(*args: Any, **kwargs: Any) -> InboundMessage:
         """The message a webhook of the vendor brings, received on
         ``channel_id``, as RoomKit's function of the same name reads it.
         Check the webhook's signature first: the endpoint is public, and a
         forged payload reads as well as the vendor's."""
-        given = _bound(signature, args, kwargs)
+        given = bound(declared, args, kwargs)
         payload, channel_id = given.pop("payload"), given.pop("channel_id")
         _process.start()
         read = _native.sms_webhook(vendor, json.dumps(payload), channel_id, json.dumps(given))
         return InboundMessage.model_validate_json(read)
 
-    parse.__signature__ = signature  # type: ignore[attr-defined]
+    parse.__signature__ = declared  # type: ignore[attr-defined]
     return parse
 
 
