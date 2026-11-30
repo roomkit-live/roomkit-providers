@@ -1,4 +1,4 @@
-//! The Twilio SMS provider of `RoomKit` Providers.
+//! The Twilio SMS and RCS providers of `RoomKit` Providers.
 //!
 //! - [`TwilioSms`]: Python's `TwilioSMSProvider`. It sends a room's message
 //!   to a phone number through Twilio's Messages API, its text and up to
@@ -13,12 +13,20 @@
 //!   webhook of Twilio's brings, and what it says, normalized as
 //!   `RoomKit`'s `WebhookMeta`, as Python's functions of the same names
 //!   read them.
+//! - [`TwilioRcs`] and [`TwilioRcsConfig`]: Python's `TwilioRCSProvider`
+//!   and `TwilioRCSConfig`. It sends a room's message over RCS through an
+//!   RCS-enabled messaging service, falling back to SMS unless the send
+//!   says not to, on the same Messages API; [`parse_twilio_rcs_webhook`]
+//!   reads the message an RCS webhook brings.
 //!
-//! The provider is held to three tables of cases captured on `RoomKit`'s
+//! Each provider is held to three tables of cases captured on `RoomKit`'s
 //! Python provider, in `tests/fixtures`: what it sends of a message and
-//! what it gives (`python_twilio_sms_cases.json`), what its signature check
-//! decides (`python_twilio_sms_signature_cases.json`), and what the webhook
-//! readers make of a payload (`python_twilio_sms_inbound_cases.json`).
+//! what it gives (`python_twilio_sms_cases.json`,
+//! `python_twilio_rcs_cases.json`), what its signature check decides
+//! (`python_twilio_sms_signature_cases.json`,
+//! `python_twilio_rcs_signature_cases.json`), and what the webhook readers
+//! make of a payload (`python_twilio_sms_inbound_cases.json`,
+//! `python_twilio_rcs_inbound_cases.json`).
 //!
 //! It is built on `roomkit-providers-client`, the HTTP client every
 //! provider of this repository shares, and on `RoomKit`'s Rust core for
@@ -29,6 +37,10 @@
 
 mod config;
 mod provider;
+mod rcs;
+mod rcs_config;
+#[cfg(test)]
+mod rcs_tests;
 #[cfg(test)]
 mod replay;
 mod signature;
@@ -38,4 +50,6 @@ mod webhook;
 
 pub use config::TwilioConfig;
 pub use provider::{TwilioSms, TwilioVerifyOptions};
-pub use webhook::{extract_twilio_meta, parse_twilio_webhook};
+pub use rcs::TwilioRcs;
+pub use rcs_config::TwilioRcsConfig;
+pub use webhook::{extract_twilio_meta, parse_twilio_rcs_webhook, parse_twilio_webhook};

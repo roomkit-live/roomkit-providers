@@ -8,7 +8,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Twilio's REST host.
-const API_BASE_URL: &str = "https://api.twilio.com";
+pub(crate) const API_BASE_URL: &str = "https://api.twilio.com";
 
 /// Twilio's account, its auth token, the sender and the endpoint: Python's
 /// `TwilioConfig`, built with [`TwilioConfig::new`] and struct update.
@@ -124,20 +124,20 @@ impl<'de> Deserialize<'de> for TwilioConfig {
     }
 }
 
-fn api_base_url() -> String {
+pub(crate) fn api_base_url() -> String {
     API_BASE_URL.to_owned()
 }
 
-fn ten_seconds() -> Duration {
+pub(crate) fn ten_seconds() -> Duration {
     Duration::from_secs(10)
 }
 
-fn five_seconds() -> Duration {
+pub(crate) fn five_seconds() -> Duration {
     Duration::from_secs(5)
 }
 
 /// Reads a base URL as Python's validator takes it: refused in its words.
-fn base_url<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+pub(crate) fn base_url<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     let written = String::deserialize(deserializer)?;
     roomkit_providers_http::validate_api_base_url(&written)
         .map(str::to_owned)
@@ -145,7 +145,7 @@ fn base_url<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Err
 }
 
 /// Reads a duration written in seconds, from zero up.
-fn seconds<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Duration, D::Error> {
+pub(crate) fn seconds<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Duration, D::Error> {
     let written = f64::deserialize(deserializer)?;
     Duration::try_from_secs_f64(written).map_err(|_| {
         D::Error::custom(format!(
@@ -156,7 +156,7 @@ fn seconds<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Duration, D::Er
 
 /// How a secret is written in a configuration's JSON form: pydantic's
 /// `SecretStr` in `model_dump(mode="json")`.
-const MASK: &str = "**********";
+pub(crate) const MASK: &str = "**********";
 
 /// The configuration as it is written: Python's `model_dump(mode="json")`,
 /// the auth token masked, durations in seconds.

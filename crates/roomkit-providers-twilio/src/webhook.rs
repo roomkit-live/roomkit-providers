@@ -52,6 +52,53 @@ pub fn parse_twilio_webhook(
     payload: &Metadata,
     channel_id: &ChannelId,
 ) -> Result<InboundMessage, RoomKitError> {
+    let extra = [
+        ("from_city", "FromCity", Value::Null),
+        ("from_state", "FromState", Value::Null),
+        ("from_country", "FromCountry", Value::Null),
+    ];
+    parsed(payload, channel_id, extra)
+}
+
+/// The message a Twilio webhook of an RCS message brings, received on
+/// `channel_id`: Python's `parse_twilio_rcs_webhook(payload, channel_id)`.
+///
+/// It is read as [`parse_twilio_webhook`] reads a message, its metadata
+/// `to`, `account_sid` and `num_media` as the form writes them, then
+/// `channel`, the channel Twilio says carried it (`rcs` where the form has
+/// none), and `messaging_service_sid` (an empty text for none). Check the
+/// webhook's signature
+/// ([`TwilioRcs::verify_signature`](crate::TwilioRcs::verify_signature))
+/// first.
+///
+/// # Errors
+///
+/// As [`parse_twilio_webhook`]'s.
+pub fn parse_twilio_rcs_webhook(
+    payload: &Metadata,
+    channel_id: &ChannelId,
+) -> Result<InboundMessage, RoomKitError> {
+    let extra = [
+        ("channel", "Channel", Value::from("rcs")),
+        (
+            "messaging_service_sid",
+            "MessagingServiceSid",
+            Value::from(""),
+        ),
+    ];
+    parsed(payload, channel_id, extra)
+}
+
+/// What Python's `parse_twilio_payload(payload, channel_id,
+/// extra_metadata=...)` reads: the message, its metadata `to`,
+/// `account_sid` and `num_media`, then each of `extra`, a key of the
+/// metadata, the field of the form it copies as written, and what it holds
+/// where the form has none.
+fn parsed<const N: usize>(
+    payload: &Metadata,
+    channel_id: &ChannelId,
+    extra: [(&str, &str, Value); N],
+) -> Result<InboundMessage, RoomKitError> {
     let media_urls = media_of(payload)?;
     let body = body_of(payload, !media_urls.is_empty())?;
     let sender = text_of(payload, "From")?;
@@ -59,26 +106,16 @@ pub fn parse_twilio_webhook(
     let meta = WebhookMeta::new(TWILIO, sender, "", body, external_id, None, payload.clone());
     let mut message = WebhookMeta { media_urls, ..meta }.to_inbound(channel_id)?;
     let as_written = |field: &str, absent: Value| payload.get(field).cloned().unwrap_or(absent);
-    message.metadata = Metadata::from_iter([
-        ("to".to_owned(), as_written("To", Value::from(""))),
-        (
-            "account_sid".to_owned(),
-            as_written("AccountSid", Value::from("")),
-        ),
-        (
-            "num_media".to_owned(),
-            as_written("NumMedia", Value::from("0")),
-        ),
-        ("from_city".to_owned(), as_written("FromCity", Value::Null)),
-        (
-            "from_state".to_owned(),
-            as_written("FromState", Value::Null),
-        ),
-        (
-            "from_country".to_owned(),
-            as_written("FromCountry", Value::Null),
-        ),
-    ]);
+    let read = [
+        ("to", "To", Value::from("")),
+        ("account_sid", "AccountSid", Value::from("")),
+        ("num_media", "NumMedia", Value::from("0")),
+    ];
+    message.metadata = read
+        .into_iter()
+        .chain(extra)
+        .map(|(key, field, absent)| (key.to_owned(), as_written(field, absent)))
+        .collect();
     Ok(message)
 }
 

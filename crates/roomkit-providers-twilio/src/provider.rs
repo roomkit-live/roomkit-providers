@@ -38,13 +38,13 @@ use crate::TwilioConfig;
 use crate::signature::verify_twilio_signature;
 
 /// The name of the provider's failures.
-const PROVIDER: &str = "twilio";
+pub(crate) const PROVIDER: &str = "twilio";
 
 /// The name `RoomKit` knows the provider by: Python's class.
 const NAME: &str = "TwilioSMSProvider";
 
 /// No answer is waited for again: the provider makes one try, as Python's.
-const RETRY: Rule = Rule {
+pub(crate) const RETRY: Rule = Rule {
     longest_asked: 0.0,
     past_it: Past::Final,
 };
@@ -53,7 +53,7 @@ const RETRY: Rule = Rule {
 const FORM: &str = "application/x-www-form-urlencoded";
 
 /// The most pictures a message sends, as Twilio takes them: the first ten.
-const MOST_PICTURES: usize = 10;
+pub(crate) const MOST_PICTURES: usize = 10;
 
 /// The keywords of [`TwilioSms::verify_signature`]: Python's
 /// `timestamp=None, url=None`.
@@ -297,7 +297,7 @@ impl TwilioSms {
 
 /// The headers every request carries: the account's Basic credentials,
 /// the body's type, and what httpx accepts by default.
-fn headers_of(basic: &str) -> Result<HeaderMap, Failure> {
+pub(crate) fn headers_of(basic: &str) -> Result<HeaderMap, Failure> {
     let mut headers = HeaderMap::new();
     let credentials = HeaderValue::from_str(basic);
     let mut credentials =
@@ -314,7 +314,7 @@ fn headers_of(basic: &str) -> Result<HeaderMap, Failure> {
 /// `str` writes it (`invalid_request` for none), and its message, whatever
 /// it is (an empty text for none), in the result's data. Nothing for a body
 /// that is no JSON object.
-fn twilio_error(body: &Value) -> Option<(String, Metadata)> {
+pub(crate) fn twilio_error(body: &Value) -> Option<(String, Metadata)> {
     let body = body.as_object()?;
     let code = body
         .get("code")
@@ -329,7 +329,7 @@ fn twilio_error(body: &Value) -> Option<(String, Metadata)> {
 
 /// The result an answer of success says, as Python reads it: the message
 /// Twilio took, under its `sid`.
-fn result_of(answer: &Value) -> Result<ProviderResult, ProviderError> {
+pub(crate) fn result_of(answer: &Value) -> Result<ProviderResult, ProviderError> {
     let Value::Object(answer) = answer else {
         return Err(unread("Twilio's answer is no JSON object"));
     };
@@ -345,7 +345,7 @@ fn result_of(answer: &Value) -> Result<ProviderResult, ProviderError> {
 }
 
 /// The error of an answer of success the provider cannot read: final.
-fn unread(message: &str) -> ProviderError {
+pub(crate) fn unread(message: &str) -> ProviderError {
     let options = ProviderErrorOptions {
         provider: PROVIDER.to_owned(),
         ..ProviderErrorOptions::default()
@@ -355,6 +355,6 @@ fn unread(message: &str) -> ProviderError {
 
 /// The failure of an answer the client reads as a refusal: never used,
 /// since the provider reads every answer itself ([`Client::answer`]).
-fn refused(status: u16, _body: &[u8]) -> Failure {
+pub(crate) fn refused(status: u16, _body: &[u8]) -> Failure {
     Failure::said(vec![own(format!("http_{status}"))], false, Some(status))
 }
