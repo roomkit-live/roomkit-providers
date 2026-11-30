@@ -1,7 +1,8 @@
 //! Markdown rendered as Telegram shows it: telegramify-markdown 1.4.0
 //! (MIT, Copyright (c) 2024 Jasmine), the formatter RoomKit's Python
 //! provider renders a message with, ported on the parser it is built on,
-//! pulldown-cmark 0.13.4 (which pyromark wraps for it).
+//! pulldown-cmark (pyromark wraps its 0.13.4 for it; this port takes the
+//! patched 0.13.6, the same events on every case).
 //!
 //! - [`convert`]: a Markdown text as one message's plain text and the
 //!   entities that format it (bold, links, code, quotes...), headings,
