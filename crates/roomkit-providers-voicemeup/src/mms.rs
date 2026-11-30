@@ -88,6 +88,18 @@ impl fmt::Debug for ConfigureMmsOptions {
     }
 }
 
+/// What a webhook parsed without a timer gives
+/// ([`VoiceMeUpSms::parse_inbound_untimed`](crate::VoiceMeUpSms::parse_inbound_untimed)).
+#[doc(hidden)]
+#[derive(Debug)]
+pub enum Untimed {
+    /// The message of the webhook, a split MMS's joined included.
+    Message(Box<InboundMessage>),
+    /// The key the first part of a split MMS is kept under, for whoever
+    /// times it.
+    Kept(String),
+}
+
 /// The first parts a provider keeps, and how it joins them.
 pub(crate) struct Mms {
     state: Mutex<State>,
@@ -130,13 +142,29 @@ impl Mms {
     }
 
     /// Python's `parse_inbound(payload, channel_id)`: `None` for a first
-    /// part, kept; the second part of a part kept with the first's text;
-    /// else the message of `payload`.
+    /// part, kept, and timed; the second part of a part kept with the
+    /// first's text; else the message of `payload`.
     pub(crate) fn parse(
         self: &Arc<Self>,
         payload: &Metadata,
         channel_id: &ChannelId,
     ) -> Result<Option<InboundMessage>, RoomKitError> {
+        match self.parse_untimed(payload, channel_id)? {
+            Untimed::Message(message) => Ok(Some(*message)),
+            Untimed::Kept(key) => {
+                self.time(key);
+                Ok(None)
+            }
+        }
+    }
+
+    /// [`parse`](Self::parse) without the timer of a first part kept: the
+    /// key it is kept under instead, for whoever times it.
+    pub(crate) fn parse_untimed(
+        &self,
+        payload: &Metadata,
+        channel_id: &ChannelId,
+    ) -> Result<Untimed, RoomKitError> {
         let key = key_of(payload);
         if is_wrapper(payload)? {
             let text = payload.get("message").cloned();
@@ -146,12 +174,12 @@ impl Mms {
                 channel_id: channel_id.clone(),
             };
             self.state().pending.insert(key.clone(), pending);
-            self.time(key);
             tracing::debug!(target: TARGET, "VoiceMeUp MMS: buffered a first part");
-            return Ok(None);
+            return Ok(Untimed::Kept(key));
         }
         let Some(pending) = self.state().pending.remove(&key) else {
-            return inbound_message(payload, channel_id).map(Some);
+            return inbound_message(payload, channel_id)
+                .map(|message| Untimed::Message(Box::new(message)));
         };
         let mut joined = payload.clone();
         let hash_of = |payload: &Metadata| {
@@ -162,7 +190,19 @@ impl Mms {
         joined.insert("message".to_owned(), pending.text);
         joined.insert("sms_hash".to_owned(), Value::from(hashes));
         tracing::debug!(target: TARGET, "VoiceMeUp MMS: joined a text and its picture");
-        inbound_message(&joined, channel_id).map(Some)
+        inbound_message(&joined, channel_id).map(|message| Untimed::Message(Box::new(message)))
+    }
+
+    /// The first part kept under `key`, taken out, as its timer hands it on:
+    /// the message of its text alone, its picture's fields left out. `None`
+    /// once it is no longer kept: its picture came, or another timer took it.
+    pub(crate) fn take_timed_out(&self, key: &str) -> Option<Result<InboundMessage, RoomKitError>> {
+        let pending = self.state().pending.remove(key)?;
+        let mut payload = pending.payload;
+        for field in ATTACHMENT_FIELDS {
+            payload.remove(field);
+        }
+        Some(inbound_message(&payload, &pending.channel_id))
     }
 
     /// Starts the timer of the first part kept under `key`, on the runtime
@@ -181,24 +221,15 @@ impl Mms {
     async fn time_out(self: Arc<Self>, key: String) {
         let seconds = self.state().options.timeout_seconds;
         tokio::time::sleep(duration_of(seconds)).await;
-        let (pending, on_timeout) = {
-            let mut state = self.state();
-            let Some(pending) = state.pending.remove(&key) else {
-                return;
-            };
-            (pending, state.options.on_timeout.clone())
-        };
-        let mut payload = pending.payload;
-        for field in ATTACHMENT_FIELDS {
-            payload.remove(field);
-        }
-        let message = match inbound_message(&payload, &pending.channel_id) {
-            Ok(message) => message,
-            Err(error) => {
+        let message = match self.take_timed_out(&key) {
+            None => return,
+            Some(Ok(message)) => message,
+            Some(Err(error)) => {
                 tracing::error!(target: TARGET, "VoiceMeUp MMS timeout: the text is no message: {error}");
                 return;
             }
         };
+        let on_timeout = self.state().options.on_timeout.clone();
         let Some(on_timeout) = on_timeout else {
             tracing::warn!(
                 target: TARGET,
@@ -251,4 +282,46 @@ fn duration_of(seconds: f64) -> Duration {
     } else {
         Duration::ZERO
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::{VoiceMeUpConfig, VoiceMeUpSms};
+
+    use super::*;
+
+    /// A first part parsed with no timer is kept under the key Python's
+    /// `_make_correlation_key` writes; once taken out, it is the message of
+    /// its text alone, and it is taken once.
+    #[test]
+    fn a_first_part_parsed_untimed_is_kept_under_python_s_key_and_taken_once() {
+        let config = VoiceMeUpConfig::new("desk", "placeholder-not-a-key", "+15145551234");
+        let provider = VoiceMeUpSms::new(config).unwrap();
+        let channel = ChannelId::new("sms-main").unwrap();
+        let wrapper: Metadata = serde_json::from_value(json!({
+            "sms_hash": "h1",
+            "source_number": "14188050723",
+            "destination_number": "14184805945",
+            "datetime_transmission": "2026-01-28 14:00:00",
+            "message": "Look at this photo!",
+            "attachment": "https://clients.voicemeup.com/file/c3efc8a3.mms.html",
+            "attachment_mime_type": "text/html",
+        }))
+        .unwrap();
+        let kept = provider.parse_inbound_untimed(&wrapper, &channel).unwrap();
+        let Untimed::Kept(key) = kept else {
+            panic!("the first part is kept: {kept:?}");
+        };
+        assert_eq!(key, "14188050723:14184805945:2026-01-28 14:00:00");
+        let message = provider.take_timed_out(&key).unwrap().unwrap();
+        assert_eq!(
+            serde_json::to_value(&message.content).unwrap(),
+            json!({"type": "text", "body": "Look at this photo!", "language": null})
+        );
+        assert!(!message.raw_payload.contains_key("attachment"));
+        assert!(!message.raw_payload.contains_key("attachment_mime_type"));
+        assert!(provider.take_timed_out(&key).is_none());
+    }
 }

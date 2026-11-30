@@ -32,7 +32,7 @@ use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, 
 use serde_json::{Map, Value};
 
 use crate::VoiceMeUpConfig;
-use crate::mms::{ConfigureMmsOptions, Mms};
+use crate::mms::{ConfigureMmsOptions, Mms, Untimed};
 use crate::wrap::wrap;
 
 /// The name of the provider's failures.
@@ -157,6 +157,34 @@ impl VoiceMeUpSms {
         channel_id: &ChannelId,
     ) -> Result<Option<InboundMessage>, RoomKitError> {
         self.mms.parse(payload, channel_id)
+    }
+
+    /// For a binding whose host times the first parts itself (Python's
+    /// event loop), never for a host of this crate:
+    /// [`parse_inbound`](Self::parse_inbound) that starts no timer, and
+    /// gives the key a first part is kept under instead
+    /// ([`take_timed_out`](Self::take_timed_out)).
+    ///
+    /// # Errors
+    ///
+    /// As [`parse_inbound`](Self::parse_inbound)'s.
+    #[doc(hidden)]
+    pub fn parse_inbound_untimed(
+        &self,
+        payload: &Metadata,
+        channel_id: &ChannelId,
+    ) -> Result<Untimed, RoomKitError> {
+        self.mms.parse_untimed(payload, channel_id)
+    }
+
+    /// For a binding whose host times the first parts itself: the first
+    /// part kept under `key`, taken out once its time has passed, as the
+    /// message of its text alone, its picture's fields left out; `None`
+    /// once it is no longer kept. What is done with it, the callback or the
+    /// warning, is the host's.
+    #[doc(hidden)]
+    pub fn take_timed_out(&self, key: &str) -> Option<Result<InboundMessage, RoomKitError>> {
+        self.mms.take_timed_out(key)
     }
 
     /// Sends the requests to `address` instead, over plain HTTP: a test's
