@@ -162,8 +162,10 @@ class MethodTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             answer, {"method": "get_updates", "arguments": {"limit": 5, "offset": None}}
         )
-        with self.assertRaises(ProviderError):
+        # A failure that is no provider's own carries the provider's label.
+        with self.assertRaises(ProviderError) as raised:
             await provider._api("raises")
+        self.assertEqual(raised.exception.provider, "scripted")
         self.assertEqual(await provider.download_file("voice/1.oga"), b"voice/1.oga")
         self.assertIsNone(await provider.download_file("missing"))
         parameters = inspect.signature(ScriptedTelegram.set_webhook).parameters

@@ -23,6 +23,7 @@ from email_replay import Measures, Replayed, _event
 from fake_endpoint import Fake
 from pydantic import BaseModel, ValidationError
 from replay_cases import ROOT, SHORT_TIMEOUTS, reply_of, set_apart
+from roomkit.models.event import LocationContent, TextContent
 from roomkit.providers.ai import ProviderError
 from roomkit_providers import _native
 from sms_replay import differences_of_a_send, failed, judged, payload_of, secrets_of
@@ -171,7 +172,13 @@ def every_reader(replays: TelegramReplays) -> list[str]:
     wrong = []
     for case in replays.fixture("reader")["cases"]:
         function = getattr(replays.module, case["call"])
-        given = form(function(**case["request"]))
+        answer = function(**case["request"])
+        given = form(answer)
         if given != case["expected"]["result"]:
             wrong.append(f"{case['name']}: python {case['expected']['result']}, given {given}")
+        # The capture writes a content as its fields: that it is RoomKit's
+        # own content, as Python's reader gives it, is told apart here.
+        content = getattr(answer, "content", None)
+        if content is not None and not isinstance(content, TextContent | LocationContent):
+            wrong.append(f"{case['name']}: the content is a {type(content).__name__}")
     return wrong
