@@ -11,9 +11,9 @@ repository, for Linux x86_64.
 
 ## Installation
 
-The package asks for `roomkit>=0.117.0.dev0,<0.118`, which no index holds
-yet: install RoomKit from its repository first, then build a wheel and
-install it:
+The package asks for `roomkit>=0.117.0.dev0,<0.119`: RoomKit 0.117, which
+PyPI holds, or its repository's main. Install RoomKit first, then build a
+wheel and install it:
 
 ```sh
 pip install "roomkit @ git+https://github.com/roomkit-live/roomkit"
