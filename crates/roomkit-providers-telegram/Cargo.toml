@@ -1,0 +1,54 @@
+[package]
+name = "roomkit-providers-telegram"
+description = "The Telegram Bot API provider: a room's messages sent through the Bot API, their Markdown rendered as Telegram shows it, held to the cases of RoomKit's Python provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+include = ["/LICENSE", "/LICENSE-telegramify-markdown", "/src", "/tests"]
+keywords = ["telegram", "provider", "markdown", "roomkit"]
+categories = ["api-bindings"]
+
+[features]
+# For a replay of recorded cases outside this crate's tests, a binding's:
+# the provider's requests are sent to a local fake of its endpoint. Not for
+# a host: nothing of it shows in the documentation.
+replay = ["roomkit-providers-client/replay"]
+
+[dependencies]
+# RoomKit's core: the Telegram provider interface the provider implements,
+# the event a room delivers, the result a send answers, the message a
+# webhook brings, and the telemetry a send's measure is recorded on.
+roomkit = { workspace = true }
+roomkit-ai = { workspace = true }
+roomkit-core = { workspace = true }
+# The HTTP client the provider is built on: its request, the bounds of an
+# answer, the one exit of its failures, and what the delivery providers
+# read alike.
+roomkit-providers-client = { workspace = true }
+# The base URL a configuration names, checked as Python checks it.
+roomkit-providers-http = { workspace = true }
+# The Markdown parser telegramify-markdown 1.4.0 renders on (through
+# pyromark 0.9.13), at the version it is built with: the rendering is held
+# to its events.
+pulldown-cmark = { version = "=0.13.4", default-features = false }
+# The URL and the headers of a request, as the client takes them.
+# `rustls-no-provider` makes the HTTP client take the configuration given
+# it.
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+# The general category of a character: Python's `str.isalnum` and
+# `str.isdecimal`, which the rendering reads.
+unicode-properties = { workspace = true }
+
+[dev-dependencies]
+# The replay of the recorded cases, and the local fake of the endpoint it
+# and the other tests send to.
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "sync", "test-util"] }
+
+[lints]
+workspace = true

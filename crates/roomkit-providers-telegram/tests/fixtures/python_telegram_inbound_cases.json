@@ -1,0 +1,2140 @@
+{
+ "generator": "scripts/generate_telegram_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "d22a8a3f169ef6c8b120a16a6f52d0eebfc2f281",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "request": "payload is the Update as the application decoded it; channel_id the channel.",
+  "parse": "messages is the list of InboundMessage parse_telegram_webhook gave, each dumped."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "a_text",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": "Hello"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "Hello",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "text": "Hello"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_text_beyond_ascii",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": "Caf\u00e9 \ud83d\ude00"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "Caf\u00e9 \ud83d\ude00",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "text": "Caf\u00e9 \ud83d\ude00"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": ""
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "text": ""
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_text_of_no_text",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": 7
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_null_text",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": null
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_photo",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "photo": [
+       {
+        "file_id": "s",
+        "width": 90
+       },
+       {
+        "file_id": "L",
+        "width": 800,
+        "file_size": 1234
+       }
+      ],
+      "caption": "Look"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "Look",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "photo": [
+          {
+           "file_id": "s",
+           "width": 90
+          },
+          {
+           "file_id": "L",
+           "width": 800,
+           "file_size": 1234
+          }
+         ],
+         "caption": "Look"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000,
+        "file_id": "L",
+        "media_type": "photo",
+        "file_size": 1234
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "an_empty_photo_list",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "photo": []
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_voice",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "voice": {
+       "file_id": "V1",
+       "duration": 3,
+       "mime_type": "audio/ogg",
+       "file_size": 999
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "voice": {
+          "file_id": "V1",
+          "duration": 3,
+          "mime_type": "audio/ogg",
+          "file_size": 999
+         }
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000,
+        "file_id": "V1",
+        "media_type": "voice",
+        "duration": 3,
+        "mime_type": "audio/ogg",
+        "file_size": 999
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "an_audio",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "audio": {
+       "file_id": "A1",
+       "duration": 120,
+       "mime_type": "audio/mpeg",
+       "file_name": "song.mp3"
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "audio": {
+          "file_id": "A1",
+          "duration": 120,
+          "mime_type": "audio/mpeg",
+          "file_name": "song.mp3"
+         }
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000,
+        "file_id": "A1",
+        "media_type": "audio",
+        "duration": 120,
+        "mime_type": "audio/mpeg",
+        "file_name": "song.mp3"
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_video_note",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "video_note": {
+       "file_id": "N1",
+       "duration": 9
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "video_note": {
+          "file_id": "N1",
+          "duration": 9
+         }
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000,
+        "file_id": "N1",
+        "media_type": "video_note",
+        "duration": 9
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_video",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "video": {
+       "file_id": "VD",
+       "mime_type": "video/mp4"
+      },
+      "caption": "clip"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "clip",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "video": {
+          "file_id": "VD",
+          "mime_type": "video/mp4"
+         },
+         "caption": "clip"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000,
+        "file_id": "VD",
+        "media_type": "video",
+        "mime_type": "video/mp4"
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_document",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "document": {
+       "file_id": "D1",
+       "file_name": "a.pdf",
+       "mime_type": "application/pdf"
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "document": {
+          "file_id": "D1",
+          "file_name": "a.pdf",
+          "mime_type": "application/pdf"
+         }
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000,
+        "file_id": "D1",
+        "media_type": "document",
+        "mime_type": "application/pdf",
+        "file_name": "a.pdf"
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_media_without_a_file_id",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "voice": {
+       "duration": 3
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_media_with_an_empty_file_id",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "document": {
+       "file_id": ""
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_media_that_is_no_object",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "voice": "V1"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_caption_of_no_text",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "voice": {
+       "file_id": "V1"
+      },
+      "caption": 5
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_media_and_a_location",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "voice": {
+       "duration": 1
+      },
+      "location": {
+       "latitude": 1,
+       "longitude": 2
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "location",
+        "latitude": 1.0,
+        "longitude": 2.0,
+        "label": null,
+        "address": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "voice": {
+          "duration": 1
+         },
+         "location": {
+          "latitude": 1,
+          "longitude": 2
+         }
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_location",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "location": {
+       "latitude": 45.5,
+       "longitude": -73.6
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "location",
+        "latitude": 45.5,
+        "longitude": -73.6,
+        "label": null,
+        "address": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "location": {
+          "latitude": 45.5,
+          "longitude": -73.6
+         }
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_location_of_integers",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "location": {
+       "latitude": 45,
+       "longitude": -73
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "location",
+        "latitude": 45.0,
+        "longitude": -73.0,
+        "label": null,
+        "address": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "location": {
+          "latitude": 45,
+          "longitude": -73
+         }
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_location_out_of_bounds",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "location": {
+       "latitude": 91,
+       "longitude": 0
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_location_of_booleans",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "location": {
+       "latitude": true,
+       "longitude": 0
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_location_of_no_object",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "location": [
+       1,
+       2
+      ]
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_sticker",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "sticker": {
+       "file_id": "S"
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "an_edited_message",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 1,
+     "edited_message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": "edit"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_callback_query",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 1,
+     "callback_query": {
+      "id": "cq",
+      "data": "x"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_message_of_no_object",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": "text"
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "no_chat",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "text": "hi",
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      }
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "no_message_id",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "text": "hi"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  },
+  {
+   "name": "a_chat_of_text_id",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": "-100777"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": "hi"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "hi",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": "-100777"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "text": "hi"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "no_sender",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "text": "hi"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "",
+       "content": {
+        "type": "text",
+        "body": "hi",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "text": "hi"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 0
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_reply_and_an_album",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": "hi",
+      "reply_to_message": {
+       "message_id": 54
+      },
+      "media_group_id": "g1"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "hi",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "text": "hi",
+         "reply_to_message": {
+          "message_id": 54
+         },
+         "media_group_id": "g1"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "entities_and_caption_entities",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": 1700000000,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": "/start",
+      "entities": [
+       {
+        "type": "bot_command",
+        "offset": 0,
+        "length": 6
+       },
+       "junk"
+      ]
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "/start",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": 1700000000,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "text": "/start",
+         "entities": [
+          {
+           "type": "bot_command",
+           "offset": 0,
+           "length": 6
+          },
+          "junk"
+         ]
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 1700000000
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_date_of_text",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "date": "today",
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "text": "hi"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "1001",
+       "content": {
+        "type": "text",
+        "body": "hi",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "date": "today",
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "from": {
+          "id": 1001,
+          "is_bot": false,
+          "first_name": "Ada",
+          "username": "ada"
+         },
+         "text": "hi"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": "today"
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "no_date",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 9001,
+     "message": {
+      "message_id": 55,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "text": "hi"
+     }
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": [
+      {
+       "channel_id": "telegram-main",
+       "sender_id": "",
+       "content": {
+        "type": "text",
+        "body": "hi",
+        "language": null
+       },
+       "event_type": "message",
+       "external_id": "-100777:55",
+       "thread_id": null,
+       "parent_event_id": null,
+       "idempotency_key": "-100777:55",
+       "raw_payload": {
+        "update_id": 9001,
+        "message": {
+         "message_id": 55,
+         "chat": {
+          "id": -100777,
+          "type": "supergroup",
+          "title": "Ops"
+         },
+         "text": "hi"
+        }
+       },
+       "provider_message_id": "55",
+       "metadata": {
+        "chat_id": "-100777",
+        "date": 0
+       },
+       "session": null,
+       "visibility": "all",
+       "addressed_to": null,
+       "response_visibility": null,
+       "chain_depth": 0,
+       "standalone": false,
+       "delivery_key": null
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "a_payload_of_no_message",
+   "kinds": [
+    "inbound"
+   ],
+   "call": "parse_telegram_webhook",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 1
+    },
+    "channel_id": "telegram-main"
+   },
+   "expected": {
+    "parse": {
+     "messages": []
+    }
+   }
+  }
+ ]
+}

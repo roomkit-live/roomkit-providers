@@ -48,6 +48,7 @@ pub mod rcs;
 pub mod self_test;
 pub mod shape;
 pub mod sms;
+pub mod telegram;
 pub mod tls;
 
 use std::collections::BTreeMap;

@@ -1,0 +1,6292 @@
+{
+ "generator": "scripts/generate_telegram_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "d22a8a3f169ef6c8b120a16a6f52d0eebfc2f281",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "Every TELEGRAM_* variable of the environment is removed before a case runs.",
+  "config": "The keyword arguments of TelegramConfig. Every secret is a placeholder.",
+  "request": "The method called (method) and its arguments: for send, the content of the event the room delivers (an agent's message in room-1) and the chat.",
+  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the JSON body as an object, or its multipart parts, and the headers the provider decides: authorization (a bearer's key replaced by <config key>, Basic credentials written decoded, as Basic <user>:<password>, the password replaced by <config key>), content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
+  "result": "What the method returned: a ProviderResult dumped as JSON; get_file's path or null (file_path); download_file's bytes as a list of integers or null (content); for set_webhook with then_verify, the result (set) and what verify_signature(b'{}', then_verify) then decided (verified), or the words of the error it raised."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "a_plain_text",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_markdown_text",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "# Title\n\n**bold** and `code`"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "\ud83d\udccc Title\n\nbold and code",
+       "entities": [
+        {
+         "type": "underline",
+         "offset": 3,
+         "length": 5
+        },
+        {
+         "type": "bold",
+         "offset": 3,
+         "length": 5
+        },
+        {
+         "type": "bold",
+         "offset": 10,
+         "length": 4
+        },
+        {
+         "type": "code",
+         "offset": 19,
+         "length": 4
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_table",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "| a | b |\n|---|---|\n| 1 | 2 |"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "a | b\n--+--\n1 | 2",
+       "entities": [
+        {
+         "type": "pre",
+         "offset": 0,
+         "length": 17
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_text_beyond_ascii",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Votre commande est partie \u2713 \ud83d\udce6 **\u00e0 bient\u00f4t**"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Votre commande est partie \u2713 \ud83d\udce6 \u00e0 bient\u00f4t",
+       "entities": [
+        {
+         "type": "bold",
+         "offset": 31,
+         "length": 9
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_long_text_in_two_messages",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "line 0 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 1 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 2 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 3 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 4 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 5 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 6 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 7 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 8 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 9 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 10 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 11 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 12 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 13 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 14 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 15 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 16 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 17 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 18 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 19 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 20 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 21 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 22 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 23 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 24 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 25 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 26 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 27 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 28 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 29 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 30 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 31 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 32 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 33 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 34 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 35 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 36 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 37 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 38 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 39 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 40 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 41 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 42 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 43 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 44 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 45 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 46 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 47 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 48 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 49 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 50 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 51 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 52 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 53 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 54 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 55 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 56 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 57 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 58 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum \nline 59 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum "
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "line 0 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 1 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 2 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 3 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 4 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 5 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 6 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 7 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 8 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 9 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 10 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 11 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 12 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 13 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 14 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 15 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 16 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 17 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 18 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 19 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 20 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 21 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 22 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 23 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 24 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 25 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 26 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 27 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 28 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 29 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 30 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 31 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 1,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "line 32 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 33 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 34 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 35 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 36 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 37 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 38 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 39 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 40 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 41 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 42 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 43 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 44 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 45 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 46 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 47 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 48 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 49 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 50 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 51 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 52 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 53 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 54 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 55 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 56 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 57 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 58 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum\nline 59 lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum lorem ipsum"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 2,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_long_code_block_as_a_document",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Here:\n\n```python\n# app.py\nstep_0 = 0\nstep_1 = 1\nstep_2 = 2\nstep_3 = 3\nstep_4 = 4\nstep_5 = 5\nstep_6 = 6\nstep_7 = 7\nstep_8 = 8\nstep_9 = 9\nstep_10 = 10\nstep_11 = 11\nstep_12 = 12\nstep_13 = 13\nstep_14 = 14\nstep_15 = 15\nstep_16 = 16\nstep_17 = 17\nstep_18 = 18\nstep_19 = 19\nstep_20 = 20\nstep_21 = 21\nstep_22 = 22\nstep_23 = 23\nstep_24 = 24\nstep_25 = 25\nstep_26 = 26\nstep_27 = 27\nstep_28 = 28\nstep_29 = 29\nstep_30 = 30\nstep_31 = 31\nstep_32 = 32\nstep_33 = 33\nstep_34 = 34\nstep_35 = 35\nstep_36 = 36\nstep_37 = 37\nstep_38 = 38\nstep_39 = 39\nstep_40 = 40\nstep_41 = 41\nstep_42 = 42\nstep_43 = 43\nstep_44 = 44\n```\n\nDone."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Here:"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 1,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendDocument",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "chat_id",
+         "text": "-100777"
+        },
+        {
+         "name": "document",
+         "filename": "app.pystep.py",
+         "content_type": "text/x-python",
+         "base64": "IyBhcHAucHkKc3RlcF8wID0gMApzdGVwXzEgPSAxCnN0ZXBfMiA9IDIKc3RlcF8zID0gMwpzdGVwXzQgPSA0CnN0ZXBfNSA9IDUKc3RlcF82ID0gNgpzdGVwXzcgPSA3CnN0ZXBfOCA9IDgKc3RlcF85ID0gOQpzdGVwXzEwID0gMTAKc3RlcF8xMSA9IDExCnN0ZXBfMTIgPSAxMgpzdGVwXzEzID0gMTMKc3RlcF8xNCA9IDE0CnN0ZXBfMTUgPSAxNQpzdGVwXzE2ID0gMTYKc3RlcF8xNyA9IDE3CnN0ZXBfMTggPSAxOApzdGVwXzE5ID0gMTkKc3RlcF8yMCA9IDIwCnN0ZXBfMjEgPSAyMQpzdGVwXzIyID0gMjIKc3RlcF8yMyA9IDIzCnN0ZXBfMjQgPSAyNApzdGVwXzI1ID0gMjUKc3RlcF8yNiA9IDI2CnN0ZXBfMjcgPSAyNwpzdGVwXzI4ID0gMjgKc3RlcF8yOSA9IDI5CnN0ZXBfMzAgPSAzMApzdGVwXzMxID0gMzEKc3RlcF8zMiA9IDMyCnN0ZXBfMzMgPSAzMwpzdGVwXzM0ID0gMzQKc3RlcF8zNSA9IDM1CnN0ZXBfMzYgPSAzNgpzdGVwXzM3ID0gMzcKc3RlcF8zOCA9IDM4CnN0ZXBfMzkgPSAzOQpzdGVwXzQwID0gNDAKc3RlcF80MSA9IDQxCnN0ZXBfNDIgPSA0MgpzdGVwXzQzID0gNDMKc3RlcF80NCA9IDQ0"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 2,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Done."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 3,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_long_code_block_of_another_language",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "```rust\nstep_0 = 0\nstep_1 = 1\nstep_2 = 2\nstep_3 = 3\nstep_4 = 4\nstep_5 = 5\nstep_6 = 6\nstep_7 = 7\nstep_8 = 8\nstep_9 = 9\nstep_10 = 10\nstep_11 = 11\nstep_12 = 12\nstep_13 = 13\nstep_14 = 14\nstep_15 = 15\nstep_16 = 16\nstep_17 = 17\nstep_18 = 18\nstep_19 = 19\nstep_20 = 20\nstep_21 = 21\nstep_22 = 22\nstep_23 = 23\nstep_24 = 24\nstep_25 = 25\nstep_26 = 26\nstep_27 = 27\nstep_28 = 28\nstep_29 = 29\nstep_30 = 30\nstep_31 = 31\nstep_32 = 32\nstep_33 = 33\nstep_34 = 34\nstep_35 = 35\nstep_36 = 36\nstep_37 = 37\nstep_38 = 38\nstep_39 = 39\nstep_40 = 40\nstep_41 = 41\nstep_42 = 42\nstep_43 = 43\nstep_44 = 44\n```"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendDocument",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "chat_id",
+         "text": "-100777"
+        },
+        {
+         "name": "document",
+         "filename": "readable.rs",
+         "content_type": "application/octet-stream",
+         "base64": "c3RlcF8wID0gMApzdGVwXzEgPSAxCnN0ZXBfMiA9IDIKc3RlcF8zID0gMwpzdGVwXzQgPSA0CnN0ZXBfNSA9IDUKc3RlcF82ID0gNgpzdGVwXzcgPSA3CnN0ZXBfOCA9IDgKc3RlcF85ID0gOQpzdGVwXzEwID0gMTAKc3RlcF8xMSA9IDExCnN0ZXBfMTIgPSAxMgpzdGVwXzEzID0gMTMKc3RlcF8xNCA9IDE0CnN0ZXBfMTUgPSAxNQpzdGVwXzE2ID0gMTYKc3RlcF8xNyA9IDE3CnN0ZXBfMTggPSAxOApzdGVwXzE5ID0gMTkKc3RlcF8yMCA9IDIwCnN0ZXBfMjEgPSAyMQpzdGVwXzIyID0gMjIKc3RlcF8yMyA9IDIzCnN0ZXBfMjQgPSAyNApzdGVwXzI1ID0gMjUKc3RlcF8yNiA9IDI2CnN0ZXBfMjcgPSAyNwpzdGVwXzI4ID0gMjgKc3RlcF8yOSA9IDI5CnN0ZXBfMzAgPSAzMApzdGVwXzMxID0gMzEKc3RlcF8zMiA9IDMyCnN0ZXBfMzMgPSAzMwpzdGVwXzM0ID0gMzQKc3RlcF8zNSA9IDM1CnN0ZXBfMzYgPSAzNgpzdGVwXzM3ID0gMzcKc3RlcF8zOCA9IDM4CnN0ZXBfMzkgPSAzOQpzdGVwXzQwID0gNDAKc3RlcF80MSA9IDQxCnN0ZXBfNDIgPSA0MgpzdGVwXzQzID0gNDMKc3RlcF80NCA9IDQ0"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 5,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "5",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the_second_message_refused",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "A\n\n```\nstep_0 = 0\nstep_1 = 1\nstep_2 = 2\nstep_3 = 3\nstep_4 = 4\nstep_5 = 5\nstep_6 = 6\nstep_7 = 7\nstep_8 = 8\nstep_9 = 9\nstep_10 = 10\nstep_11 = 11\nstep_12 = 12\nstep_13 = 13\nstep_14 = 14\nstep_15 = 15\nstep_16 = 16\nstep_17 = 17\nstep_18 = 18\nstep_19 = 19\nstep_20 = 20\nstep_21 = 21\nstep_22 = 22\nstep_23 = 23\nstep_24 = 24\nstep_25 = 25\nstep_26 = 26\nstep_27 = 27\nstep_28 = 28\nstep_29 = 29\nstep_30 = 30\nstep_31 = 31\nstep_32 = 32\nstep_33 = 33\nstep_34 = 34\nstep_35 = 35\nstep_36 = 36\nstep_37 = 37\nstep_38 = 38\nstep_39 = 39\nstep_40 = 40\nstep_41 = 41\nstep_42 = 42\nstep_43 = 43\nstep_44 = 44\n```\n\nB"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "A"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 1,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendDocument",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "chat_id",
+         "text": "-100777"
+        },
+        {
+         "name": "document",
+         "filename": "readable.txt",
+         "content_type": "text/plain",
+         "base64": "c3RlcF8wID0gMApzdGVwXzEgPSAxCnN0ZXBfMiA9IDIKc3RlcF8zID0gMwpzdGVwXzQgPSA0CnN0ZXBfNSA9IDUKc3RlcF82ID0gNgpzdGVwXzcgPSA3CnN0ZXBfOCA9IDgKc3RlcF85ID0gOQpzdGVwXzEwID0gMTAKc3RlcF8xMSA9IDExCnN0ZXBfMTIgPSAxMgpzdGVwXzEzID0gMTMKc3RlcF8xNCA9IDE0CnN0ZXBfMTUgPSAxNQpzdGVwXzE2ID0gMTYKc3RlcF8xNyA9IDE3CnN0ZXBfMTggPSAxOApzdGVwXzE5ID0gMTkKc3RlcF8yMCA9IDIwCnN0ZXBfMjEgPSAyMQpzdGVwXzIyID0gMjIKc3RlcF8yMyA9IDIzCnN0ZXBfMjQgPSAyNApzdGVwXzI1ID0gMjUKc3RlcF8yNiA9IDI2CnN0ZXBfMjcgPSAyNwpzdGVwXzI4ID0gMjgKc3RlcF8yOSA9IDI5CnN0ZXBfMzAgPSAzMApzdGVwXzMxID0gMzEKc3RlcF8zMiA9IDMyCnN0ZXBfMzMgPSAzMwpzdGVwXzM0ID0gMzQKc3RlcF8zNSA9IDM1CnN0ZXBfMzYgPSAzNgpzdGVwXzM3ID0gMzcKc3RlcF8zOCA9IDM4CnN0ZXBfMzkgPSAzOQpzdGVwXzQwID0gNDAKc3RlcF80MSA9IDQxCnN0ZXBfNDIgPSA0MgpzdGVwXzQzID0gNDMKc3RlcF80NCA9IDQ0"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: file is too big\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: file is too big"
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_text_that_renders_to_nothing",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "<div>x</div>"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "<div>x</div>"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_system_message",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "system",
+     "body": "Closed.",
+     "code": "c"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Closed."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_and_its_body",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "template",
+     "template_id": "code",
+     "body": "Your code is **1234**."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your code is 1234.",
+       "entities": [
+        {
+         "type": "bold",
+         "offset": 13,
+         "length": 4
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_without_a_body",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "template",
+     "template_id": "c"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Hello"
+      },
+      {
+       "type": "text",
+       "body": "there"
+      }
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "rich_messages_asked",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret",
+    "rich_messages": true
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "# Title\n\n**bold**"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendRichMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "rich_message": {
+        "html": "<h1>Title</h1><p><b>bold</b></p>"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 9,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "9",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message_and_its_buttons",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "rich",
+     "body": "**Pick one**",
+     "buttons": [
+      {
+       "text": "Yes",
+       "callback_data": "yes"
+      },
+      {
+       "text": "Site",
+       "url": "https://example.com"
+      },
+      {
+       "text": "Both",
+       "callback_data": "b",
+       "url": "https://example.com"
+      },
+      {
+       "text": "",
+       "callback_data": "dropped"
+      },
+      {
+       "text": "No action"
+      }
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Pick one",
+       "entities": [
+        {
+         "type": "bold",
+         "offset": 0,
+         "length": 8
+        }
+       ],
+       "reply_markup": {
+        "inline_keyboard": [
+         [
+          {
+           "text": "Yes",
+           "callback_data": "yes"
+          }
+         ],
+         [
+          {
+           "text": "Site",
+           "url": "https://example.com"
+          }
+         ],
+         [
+          {
+           "text": "Both",
+           "callback_data": "b"
+          }
+         ]
+        ]
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message_and_its_plain_text",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "rich",
+     "body": "<b>Hi</b>",
+     "plain_text": "_Hi_"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Hi",
+       "entities": [
+        {
+         "type": "italic",
+         "offset": 0,
+         "length": 2
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_rich_message",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "rich",
+     "body": ""
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_picture",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg",
+     "caption": "Look"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendPhoto",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "photo": "https://cdn.example.com/p/0.jpg",
+       "caption": "Look"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_without_caption",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.png",
+     "mime_type": "image/png"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendPhoto",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "photo": "https://cdn.example.com/p/0.png"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_document",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/d/0.pdf",
+     "mime_type": "application/pdf",
+     "caption": "Invoice"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendDocument",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "document": "https://cdn.example.com/d/0.pdf",
+       "caption": "Invoice"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_location",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "location",
+     "latitude": 45.5,
+     "longitude": -73.6
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendLocation",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "latitude": 45.5,
+       "longitude": -73.6
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_video",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "video",
+     "url": "https://cdn.example.com/v.mp4"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendVideo",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "video": "https://cdn.example.com/v.mp4"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_audio",
+   "kinds": [
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "audio",
+     "url": "https://cdn.example.com/a.ogg"
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendAudio",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "audio": "https://cdn.example.com/a.ogg"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_201",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 7
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "7",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": "7",
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_a_boolean",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": true,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_result_without_a_message_id",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "date": 1
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_result_that_is_true",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "no_result",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_that_is_a_list",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": []
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_no_json",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>proxy</html>"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "ok_false_with_its_code",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": false,
+       "error_code": 403,
+       "description": "Forbidden: bot was blocked"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_403",
+     "metadata": {
+      "description": "Forbidden: bot was blocked"
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ok_false_with_a_code_of_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": false,
+       "error_code": "403",
+       "description": "Bad Request: chat not found"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ok_false_with_a_boolean_code",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": false,
+       "error_code": true,
+       "description": "Bad Request: chat not found"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ok_false_without_words",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": false,
+       "error_code": 400
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": ""
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ok_false_with_words_of_no_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": false,
+       "error_code": 400,
+       "description": 7
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": ""
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ok_that_is_one",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": 1,
+       "result": {
+        "message_id": 1
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_refusal_of_400",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: chat not found\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: chat not found"
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_of_401",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 401, \"description\": \"Unauthorized\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_401",
+     "metadata": {
+      "description": "Unauthorized"
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_of_429",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 429, \"description\": \"Too Many Requests: retry after 3\", \"parameters\": {\"retry_after\": 3}}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_429",
+     "metadata": {
+      "description": "Too Many Requests: retry after 3"
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_without_a_code",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"description\": \"oops\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_500",
+     "metadata": {
+      "description": "oops"
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_without_words",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 502,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"error_code\": 502}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_502",
+     "metadata": {
+      "description": ""
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_with_a_null_code",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"error_code\": null}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_None",
+     "metadata": {
+      "description": ""
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_that_is_a_list",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "[1]"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_400",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_of_no_json",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 502,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "Bad gateway"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_502",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_redirect",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 302,
+      "headers": {
+       "location": "https://elsewhere.example"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_302",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "the_connection_refused",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "ConnectError",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "the_read_timed_out",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_me",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_me"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getMe",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {}
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "id": 123,
+        "is_bot": true,
+        "first_name": "Bot",
+        "username": "demo_bot"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {
+      "result": {
+       "id": 123,
+       "is_bot": true,
+       "first_name": "Bot",
+       "username": "demo_bot"
+      }
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_me_refused",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_me"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getMe",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {}
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 401, \"description\": \"Unauthorized\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_401",
+     "metadata": {
+      "description": "Unauthorized"
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_me_of_no_bot",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_me"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getMe",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {}
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "id": "123",
+        "is_bot": true,
+        "first_name": "Bot"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_me_without_is_bot",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_me"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getMe",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {}
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "id": 1,
+        "first_name": "Bot"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_updates",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_updates",
+    "limit": 100,
+    "offset": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getUpdates",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "limit": 100
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": [
+        {
+         "update_id": 1,
+         "message": {
+          "message_id": 1,
+          "text": "hi"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {
+      "result": [
+       {
+        "update_id": 1,
+        "message": {
+         "message_id": 1,
+         "text": "hi"
+        }
+       }
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_updates_from_an_offset",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_updates",
+    "limit": 5,
+    "offset": 2
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getUpdates",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "limit": 5,
+       "offset": 2
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {
+      "result": []
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_updates_of_no_list",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_updates",
+    "limit": 100,
+    "offset": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getUpdates",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "limit": 100
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {}
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_updates_without_ids",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_updates",
+    "limit": 100,
+    "offset": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getUpdates",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "limit": 100
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": [
+        {
+         "message": {}
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_webhook_with_the_config_secret",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": null,
+    "allowed_updates": null,
+    "drop_pending_updates": false,
+    "then_verify": "placeholder-not-a-secret"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook",
+       "secret_token": "placeholder-not-a-secret"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "set": {
+      "success": true,
+      "provider_message_id": "",
+      "error": null,
+      "metadata": {}
+     },
+     "verified": true
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_webhook_with_a_new_secret",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": "rotated-secret",
+    "allowed_updates": null,
+    "drop_pending_updates": false,
+    "then_verify": "rotated-secret"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook",
+       "secret_token": "rotated-secret"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "set": {
+      "success": true,
+      "provider_message_id": "",
+      "error": null,
+      "metadata": {}
+     },
+     "verified": true
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_webhook_new_secret_old_header",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": "rotated-secret",
+    "allowed_updates": null,
+    "drop_pending_updates": false,
+    "then_verify": "placeholder-not-a-secret"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook",
+       "secret_token": "rotated-secret"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "set": {
+      "success": true,
+      "provider_message_id": "",
+      "error": null,
+      "metadata": {}
+     },
+     "verified": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_webhook_refused_keeps_the_secret",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": "rotated-secret",
+    "allowed_updates": null,
+    "drop_pending_updates": false,
+    "then_verify": "placeholder-not-a-secret"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook",
+       "secret_token": "rotated-secret"
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: bad webhook\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "set": {
+      "success": false,
+      "provider_message_id": null,
+      "error": "telegram_400",
+      "metadata": {
+       "description": "Bad Request: bad webhook"
+      }
+     },
+     "verified": true
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "set_webhook_without_any_secret",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": null,
+    "allowed_updates": null,
+    "drop_pending_updates": false,
+    "then_verify": "anything"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "set": {
+      "success": true,
+      "provider_message_id": "",
+      "error": null,
+      "metadata": {}
+     },
+     "verified": {
+      "error": "webhook_secret must be configured or registered for signature verification"
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_webhook_with_an_empty_secret",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": "",
+    "allowed_updates": null,
+    "drop_pending_updates": false,
+    "then_verify": "placeholder-not-a-secret"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "set": {
+      "success": true,
+      "provider_message_id": "",
+      "error": null,
+      "metadata": {}
+     },
+     "verified": {
+      "error": "webhook_secret must be configured or registered for signature verification"
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_webhook_with_its_options",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": null,
+    "allowed_updates": [
+     "message",
+     "callback_query"
+    ],
+    "drop_pending_updates": true,
+    "then_verify": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook",
+       "secret_token": "placeholder-not-a-secret",
+       "allowed_updates": [
+        "message",
+        "callback_query"
+       ],
+       "drop_pending_updates": true
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "set_webhook_answered_with_no_true",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "set_webhook",
+    "url": "https://bot.example.com/hook",
+    "secret": null,
+    "allowed_updates": null,
+    "drop_pending_updates": false,
+    "then_verify": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/setWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "url": "https://bot.example.com/hook",
+       "secret_token": "placeholder-not-a-secret"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "ok": 1
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "delete_webhook",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "delete_webhook",
+    "drop_pending_updates": false
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {}
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "delete_webhook_dropping",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "delete_webhook",
+    "drop_pending_updates": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteWebhook",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "drop_pending_updates": true
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "leave_chat",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "leave_chat",
+    "chat_id": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/leaveChat",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "send_message_as_it_stands",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send_message",
+    "chat_id": "-100777",
+    "text": "**not bold**"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "**not bold**"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "send_force_reply",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send_force_reply",
+    "chat_id": "-100777",
+    "text": "Your name?"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your name?",
+       "reply_markup": {
+        "force_reply": true
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 77,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "77",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "send_chat_action",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send_chat_action",
+    "chat_id": "-100777",
+    "action": "typing"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendChatAction",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "action": "typing"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "send_chat_action_answered_with_a_message",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send_chat_action",
+    "chat_id": "-100777",
+    "action": "upload_photo"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendChatAction",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "action": "upload_photo"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "answer_callback_query",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "answer_callback_query",
+    "callback_query_id": "cq-1",
+    "text": ""
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/answerCallbackQuery",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "callback_query_id": "cq-1"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "answer_callback_query_with_a_toast",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "answer_callback_query",
+    "callback_query_id": "cq-1",
+    "text": "Saved"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/answerCallbackQuery",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "callback_query_id": "cq-1",
+       "text": "Saved"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "edit_message_text",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "edit_message_text",
+    "chat_id": "-100777",
+    "message_id": 42,
+    "text": "Done",
+    "reply_markup": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Done"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "edit_message_text_of_a_text_id",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "edit_message_text",
+    "chat_id": "-100777",
+    "message_id": "42",
+    "text": "Done",
+    "reply_markup": {
+     "inline_keyboard": []
+    }
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": "42",
+       "text": "Done",
+       "reply_markup": {
+        "inline_keyboard": []
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "edit_message_text_answered_true",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "edit_message_text",
+    "chat_id": "-100777",
+    "message_id": 42,
+    "text": "Done",
+    "reply_markup": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Done"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "edit_message_reply_markup",
+   "kinds": [
+    "api"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "edit_message_reply_markup",
+    "chat_id": "-100777",
+    "message_id": 42,
+    "reply_markup": {
+     "inline_keyboard": [
+      [
+       {
+        "text": "x",
+        "callback_data": "x"
+       }
+      ]
+     ]
+    }
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageReplyMarkup",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "reply_markup": {
+        "inline_keyboard": [
+         [
+          {
+           "text": "x",
+           "callback_data": "x"
+          }
+         ]
+        ]
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "get_file",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_file",
+    "file_id": "AgAD"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getFile",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "file_id": "AgAD"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "file_id": "AgAD",
+        "file_path": "voice/file_1.oga"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "file_path": "voice/file_1.oga"
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_file_without_a_path",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_file",
+    "file_id": "AgAD"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getFile",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "file_id": "AgAD"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "file_id": "AgAD"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "file_path": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_file_with_an_empty_path",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_file",
+    "file_id": "AgAD"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getFile",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "file_id": "AgAD"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "file_path": ""
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "file_path": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_file_refused",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_file",
+    "file_id": "AgAD"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getFile",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "file_id": "AgAD"
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: file is too big\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "file_path": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_file_ok_false",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_file",
+    "file_id": "AgAD"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getFile",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "file_id": "AgAD"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": false,
+       "error_code": 400,
+       "description": "Bad Request: chat not found"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "file_path": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_file_of_no_json",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_file",
+    "file_id": "AgAD"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getFile",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "file_id": "AgAD"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html/>"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "file_path": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "get_file_unanswered",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "get_file",
+    "file_id": "AgAD"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/getFile",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "file_id": "AgAD"
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "file_path": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "download_file",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "download_file",
+    "file_path": "voice/file_1.oga"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telegram.org/file/botplaceholder-not-a-key/voice/file_1.oga",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "audio/ogg"
+      },
+      "text": "OggS-bytes"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "content": [
+      79,
+      103,
+      103,
+      83,
+      45,
+      98,
+      121,
+      116,
+      101,
+      115
+     ]
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "download_file_missing",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "download_file",
+    "file_path": "x"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telegram.org/file/botplaceholder-not-a-key/x",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 404,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "Not Found"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "content": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "download_file_unanswered",
+   "kinds": [
+    "files"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "download_file",
+    "file_path": "x"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telegram.org/file/botplaceholder-not-a-key/x",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "content": null
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_server_over_plain_http",
+   "kinds": [
+    "configuration"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret",
+    "api_base_url": "http://api.example.com"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TelegramConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://api.example.com [type=value_error, input_value='http://api.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_local_server",
+   "kinds": [
+    "configuration"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret",
+    "api_base_url": "http://127.0.0.1:8081/"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "http://127.0.0.1:8081/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "no_token",
+   "kinds": [
+    "configuration"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "webhook_secret": "s"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TelegramConfig\nbot_token\n  Field required [type=missing, input_value={'webhook_secret': 's'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  }
+ ]
+}

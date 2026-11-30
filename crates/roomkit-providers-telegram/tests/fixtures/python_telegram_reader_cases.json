@@ -1,0 +1,1442 @@
+{
+ "generator": "scripts/generate_telegram_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "d22a8a3f169ef6c8b120a16a6f52d0eebfc2f281",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "request": "The function's arguments, by their names.",
+  "result": "What it returned, as JSON: a dataclass as its fields (a content dumped), None as null."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "message_a_text",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "text": "Hi",
+     "entities": [
+      {
+       "type": "bold",
+       "offset": 0,
+       "length": 2
+      }
+     ]
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "Hi",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000
+     },
+     "message_id": "55",
+     "sender_id": "1001",
+     "entities": [
+      {
+       "type": "bold",
+       "offset": 0,
+       "length": 2
+      }
+     ],
+     "reply_to_message_id": null,
+     "media_group_id": null
+    }
+   }
+  },
+  {
+   "name": "message_a_caption",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "photo": [
+      {
+       "file_id": "P"
+      }
+     ],
+     "caption": "c",
+     "caption_entities": [
+      {
+       "type": "italic",
+       "offset": 0,
+       "length": 1
+      }
+     ]
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "c",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000,
+      "file_id": "P",
+      "media_type": "photo"
+     },
+     "message_id": "55",
+     "sender_id": "1001",
+     "entities": [
+      {
+       "type": "italic",
+       "offset": 0,
+       "length": 1
+      }
+     ],
+     "reply_to_message_id": null,
+     "media_group_id": null
+    }
+   }
+  },
+  {
+   "name": "message_entities_of_no_list",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "text": "Hi",
+     "entities": {
+      "type": "bold"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "Hi",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000
+     },
+     "message_id": "55",
+     "sender_id": "1001",
+     "entities": [],
+     "reply_to_message_id": null,
+     "media_group_id": null
+    }
+   }
+  },
+  {
+   "name": "message_empty_entities_then_caption",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "text": "Hi",
+     "entities": [],
+     "caption_entities": [
+      {
+       "type": "code",
+       "offset": 0,
+       "length": 1
+      }
+     ]
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "Hi",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000
+     },
+     "message_id": "55",
+     "sender_id": "1001",
+     "entities": [
+      {
+       "type": "code",
+       "offset": 0,
+       "length": 1
+      }
+     ],
+     "reply_to_message_id": null,
+     "media_group_id": null
+    }
+   }
+  },
+  {
+   "name": "message_a_reply_of_text_id",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "text": "Hi",
+     "reply_to_message": {
+      "message_id": "54"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "Hi",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000
+     },
+     "message_id": "55",
+     "sender_id": "1001",
+     "entities": [],
+     "reply_to_message_id": "54",
+     "media_group_id": null
+    }
+   }
+  },
+  {
+   "name": "message_a_reply_of_null_id",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "text": "Hi",
+     "reply_to_message": {
+      "message_id": null
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "Hi",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000
+     },
+     "message_id": "55",
+     "sender_id": "1001",
+     "entities": [],
+     "reply_to_message_id": null,
+     "media_group_id": null
+    }
+   }
+  },
+  {
+   "name": "message_no_object",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": [
+     1
+    ]
+   },
+   "expected": {
+    "result": null
+   }
+  },
+  {
+   "name": "message_nothing_understood",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "poll": {
+      "id": "p"
+     }
+    }
+   },
+   "expected": {
+    "result": null
+   }
+  },
+  {
+   "name": "message_from_of_no_object",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": "ada",
+     "text": "x"
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "x",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000
+     },
+     "message_id": "55",
+     "sender_id": "",
+     "entities": [],
+     "reply_to_message_id": null,
+     "media_group_id": null
+    }
+   }
+  },
+  {
+   "name": "message_album_of_number",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_message",
+   "config": {},
+   "request": {
+    "msg": {
+     "message_id": 55,
+     "date": 1700000000,
+     "chat": {
+      "id": -100777,
+      "type": "supergroup",
+      "title": "Ops"
+     },
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "text": "x",
+     "media_group_id": 12
+    }
+   },
+   "expected": {
+    "result": {
+     "content": {
+      "type": "text",
+      "body": "x",
+      "language": null
+     },
+     "metadata": {
+      "chat_id": "-100777",
+      "date": 1700000000
+     },
+     "message_id": "55",
+     "sender_id": "1001",
+     "entities": [],
+     "reply_to_message_id": null,
+     "media_group_id": "12"
+    }
+   }
+  },
+  {
+   "name": "update_a_message",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_update",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 1,
+     "message": {
+      "text": "a"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "message": {
+      "text": "a"
+     },
+     "edited": false,
+     "callback": null
+    }
+   }
+  },
+  {
+   "name": "update_an_edit",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_update",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 1,
+     "edited_message": {
+      "text": "b"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "message": {
+      "text": "b"
+     },
+     "edited": true,
+     "callback": null
+    }
+   }
+  },
+  {
+   "name": "update_a_callback",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_update",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 1,
+     "callback_query": {
+      "id": "cq",
+      "data": "d",
+      "from": {
+       "id": 1001,
+       "is_bot": false,
+       "first_name": "Ada",
+       "username": "ada"
+      },
+      "message": {
+       "message_id": 3,
+       "chat": {
+        "id": -100777,
+        "type": "supergroup",
+        "title": "Ops"
+       },
+       "text": "Pick"
+      }
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "message": null,
+     "edited": false,
+     "callback": {
+      "id": "cq",
+      "data": "d",
+      "sender_id": "1001",
+      "chat_id": "-100777",
+      "message_id": 3,
+      "message_text": "Pick"
+     }
+    }
+   }
+  },
+  {
+   "name": "update_message_and_callback",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_update",
+   "config": {},
+   "request": {
+    "payload": {
+     "message": {
+      "text": "a"
+     },
+     "callback_query": {
+      "id": "x"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "message": {
+      "text": "a"
+     },
+     "edited": false,
+     "callback": null
+    }
+   }
+  },
+  {
+   "name": "update_message_of_no_object",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_update",
+   "config": {},
+   "request": {
+    "payload": {
+     "message": "a",
+     "edited_message": {
+      "text": "b"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "message": {
+      "text": "b"
+     },
+     "edited": true,
+     "callback": null
+    }
+   }
+  },
+  {
+   "name": "update_a_channel_post",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_update",
+   "config": {},
+   "request": {
+    "payload": {
+     "update_id": 1,
+     "channel_post": {
+      "text": "c"
+     }
+    }
+   },
+   "expected": {
+    "result": null
+   }
+  },
+  {
+   "name": "update_no_object",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_update",
+   "config": {},
+   "request": {
+    "payload": [
+     1
+    ]
+   },
+   "expected": {
+    "result": null
+   }
+  },
+  {
+   "name": "callback_whole",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_callback",
+   "config": {},
+   "request": {
+    "cq": {
+     "id": "cq",
+     "data": "d",
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     },
+     "message": {
+      "message_id": 3,
+      "chat": {
+       "id": -100777,
+       "type": "supergroup",
+       "title": "Ops"
+      },
+      "text": "Pick"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "id": "cq",
+     "data": "d",
+     "sender_id": "1001",
+     "chat_id": "-100777",
+     "message_id": 3,
+     "message_text": "Pick"
+    }
+   }
+  },
+  {
+   "name": "callback_inline",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_callback",
+   "config": {},
+   "request": {
+    "cq": {
+     "id": "cq",
+     "data": "d",
+     "from": {
+      "id": 1001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "username": "ada"
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "id": "cq",
+     "data": "d",
+     "sender_id": "1001",
+     "chat_id": "",
+     "message_id": null,
+     "message_text": ""
+    }
+   }
+  },
+  {
+   "name": "callback_falsy_members",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_callback",
+   "config": {},
+   "request": {
+    "cq": {
+     "id": 0,
+     "data": null,
+     "from": {
+      "id": 0
+     },
+     "message": {
+      "message_id": true,
+      "chat": {
+       "id": 0
+      },
+      "text": 5
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "id": "",
+     "data": "",
+     "sender_id": "",
+     "chat_id": "0",
+     "message_id": null,
+     "message_text": ""
+    }
+   }
+  },
+  {
+   "name": "callback_numbers",
+   "kinds": [
+    "readers"
+   ],
+   "call": "parse_telegram_callback",
+   "config": {},
+   "request": {
+    "cq": {
+     "id": 77,
+     "data": 1.5,
+     "from": {
+      "id": 9
+     },
+     "message": {
+      "message_id": 3.0,
+      "chat": {
+       "id": null
+      }
+     }
+    }
+   },
+   "expected": {
+    "result": {
+     "id": "77",
+     "data": "1.5",
+     "sender_id": "9",
+     "chat_id": "",
+     "message_id": null,
+     "message_text": ""
+    }
+   }
+  },
+  {
+   "name": "entity_text_ascii",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "hello world",
+    "entity": {
+     "offset": 6,
+     "length": 5
+    }
+   },
+   "expected": {
+    "result": "world"
+   }
+  },
+  {
+   "name": "entity_text_after_an_emoji",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "\ud83d\ude00 @demo_bot hi",
+    "entity": {
+     "offset": 3,
+     "length": 9
+    }
+   },
+   "expected": {
+    "result": "@demo_bot"
+   }
+  },
+  {
+   "name": "entity_text_half_a_pair",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "\ud83d\ude00 @demo_bot hi",
+    "entity": {
+     "offset": 1,
+     "length": 3
+    }
+   },
+   "expected": {
+    "result": "\ufffd @"
+   }
+  },
+  {
+   "name": "entity_text_past_the_end",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "abc",
+    "entity": {
+     "offset": 2,
+     "length": 10
+    }
+   },
+   "expected": {
+    "result": "c"
+   }
+  },
+  {
+   "name": "entity_text_negative",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "abc",
+    "entity": {
+     "offset": -1,
+     "length": 2
+    }
+   },
+   "expected": {
+    "result": ""
+   }
+  },
+  {
+   "name": "entity_text_booleans",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "abc",
+    "entity": {
+     "offset": true,
+     "length": 1
+    }
+   },
+   "expected": {
+    "result": ""
+   }
+  },
+  {
+   "name": "entity_text_missing",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "abc",
+    "entity": {}
+   },
+   "expected": {
+    "result": ""
+   }
+  },
+  {
+   "name": "entity_text_floats",
+   "kinds": [
+    "readers"
+   ],
+   "call": "entity_text",
+   "config": {},
+   "request": {
+    "text": "abc",
+    "entity": {
+     "offset": 0.0,
+     "length": 1
+    }
+   },
+   "expected": {
+    "result": ""
+   }
+  },
+  {
+   "name": "mentions_nothing_given",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "@demo_bot hi"
+    },
+    "bot_username": null,
+    "bot_id": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_a_reply_to_the_bot",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "yes",
+     "reply_to_message": {
+      "from": {
+       "id": 123
+      }
+     }
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_a_reply_to_someone",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "yes",
+     "reply_to_message": {
+      "from": {
+       "id": 9
+      }
+     }
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_a_reply_id_of_true",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "yes",
+     "reply_to_message": {
+      "from": {
+       "id": true
+      }
+     }
+    },
+    "bot_username": null,
+    "bot_id": 1
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_a_reply_id_of_float",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "yes",
+     "reply_to_message": {
+      "from": {
+       "id": 123.0
+      }
+     }
+    },
+    "bot_username": null,
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_a_bare_command",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "/start",
+     "entities": [
+      {
+       "type": "bot_command",
+       "offset": 0,
+       "length": 6
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_a_command_for_the_bot",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "/start@Demo_Bot",
+     "entities": [
+      {
+       "type": "bot_command",
+       "offset": 0,
+       "length": 15
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_a_command_for_another",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "/start@other_bot",
+     "entities": [
+      {
+       "type": "bot_command",
+       "offset": 0,
+       "length": 16
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_a_command_of_no_length",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "/start",
+     "entities": [
+      {
+       "type": "bot_command",
+       "offset": 0,
+       "length": 0
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_a_mention",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "hi @DEMO_BOT",
+     "entities": [
+      {
+       "type": "mention",
+       "offset": 3,
+       "length": 9
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_a_mention_of_another",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "hi @other",
+     "entities": [
+      {
+       "type": "mention",
+       "offset": 3,
+       "length": 6
+      }
+     ]
+    },
+    "bot_username": "@demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_a_text_mention",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "hi Bot",
+     "entities": [
+      {
+       "type": "text_mention",
+       "offset": 3,
+       "length": 3,
+       "user": {
+        "id": 123
+       }
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_plain_text",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "ask @demo_bot please"
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_plain_text_cased",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "ask @Demo_BOT."
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_a_longer_handle",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "ask @demo_bot_extra"
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_inside_an_address",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "mail me at x@demo_bot"
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_in_a_caption",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "caption": "pic for @demo_bot",
+     "photo": []
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_caption_entities",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "caption": "/help",
+     "caption_entities": [
+      {
+       "type": "bot_command",
+       "offset": 0,
+       "length": 5
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_username_with_at",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "@demo_bot"
+    },
+    "bot_username": "@demo_bot",
+    "bot_id": null
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_username_of_at_alone",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "/x@",
+     "entities": [
+      {
+       "type": "bot_command",
+       "offset": 0,
+       "length": 3
+      }
+     ]
+    },
+    "bot_username": "@",
+    "bot_id": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_long_s",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "hi @demo_bot\u017f"
+    },
+    "bot_username": "demo_bot",
+    "bot_id": null
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "mentions_sharp_s",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "/go@STRASSE",
+     "entities": [
+      {
+       "type": "bot_command",
+       "offset": 0,
+       "length": 11
+      }
+     ]
+    },
+    "bot_username": "stra\u00dfe",
+    "bot_id": null
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "mentions_entity_junk",
+   "kinds": [
+    "readers"
+   ],
+   "call": "mentions_bot",
+   "config": {},
+   "request": {
+    "msg": {
+     "text": "hi",
+     "entities": [
+      "x",
+      {
+       "type": 5
+      }
+     ]
+    },
+    "bot_username": "demo_bot",
+    "bot_id": 123
+   },
+   "expected": {
+    "result": false
+   }
+  }
+ ]
+}
