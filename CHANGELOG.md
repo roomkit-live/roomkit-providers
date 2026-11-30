@@ -19,6 +19,25 @@ nothing has been released yet.
 
 ### Added
 
+- The SMS providers of Twilio, Sinch, Telnyx and VoiceMeUp, in Rust:
+  `TwilioSms`, `SinchSms`, `TelnyxSms` and `VoiceMeUpSms` and their
+  configurations, one crate each (`roomkit-providers-twilio`, `-sinch`,
+  `-telnyx`, `-voicemeup`), RoomKit's Python SMS providers on the core's
+  `SmsProvider` (RFC Appendix A.1), the provider of RoomKit's SMS channel.
+  Each sends a room's message, checks a webhook's signature where its vendor
+  signs one, and reads a webhook as Python's readers do:
+  `parse_twilio_webhook`, `parse_sinch_webhook`, `parse_telnyx_webhook`
+  (strict by default), VoiceMeUp's `parse_inbound`, which joins the two
+  webhooks of a split MMS (`configure_mms`), and `extract_<vendor>_meta`.
+  Each writes the `roomkit.delivery.send_ms` measure where Python's does.
+  Twilio checks a JSON body's `bodySHA256`, and Telnyx reads its timestamp
+  of ASCII digits and its signature of canonical base64, where Python's
+  checks are more lenient (RMK-2284). A webhook's time is held in UTC, a
+  time of no zone read as UTC, until the core keeps it as written
+  (RMK-2286). Held to the cases captured on RoomKit's Python providers,
+  replayed as Python or named: sends 66 and 7 (Twilio), 56 and 6 (Sinch),
+  54 and 8 (Telnyx), 65 and 11 (VoiceMeUp); signatures 29 and 2, 16 and 0,
+  35 and 5, 2 and 0; webhooks 25 and 9, 25 and 11, 35 and 7, 23 and 23.
 - SendGrid's and Elastic Email's email providers, in Rust and in Python:
   `SendGrid` and `SendGridConfig` in the `roomkit-providers-sendgrid`
   crate, `ElasticEmail` and `ElasticEmailConfig` in

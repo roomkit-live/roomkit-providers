@@ -67,6 +67,11 @@ module of `roomkit_providers.email`: `SendGrid` and `SendGridConfig` from
 is the provider of RoomKit's `EmailChannel`; in Rust, each is the core's
 `EmailProvider`, the provider of its `email_channel`.
 
+The SMS providers (RFC Appendix A.1) are in Rust, for now: `TwilioSms`,
+`SinchSms`, `TelnyxSms` and `VoiceMeUpSms`, each the core's `SmsProvider`, the
+provider of its `sms_channel`, with its webhook's readers. Their Python
+classes come next.
+
 PolarGrid, on the chat completions of its edges, is in Python too:
 `PolarGrid` and `PolarGridConfig` from `roomkit_providers.llm.polargrid`, in
 place of RoomKit's `PolarGridAIProvider`. It takes RoomKit's own
@@ -162,7 +167,7 @@ provider.
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
-| `crates/roomkit-providers-twilio`, `crates/roomkit-providers-sinch`, `crates/roomkit-providers-telnyx`, `crates/roomkit-providers-voicemeup` | The SMS providers of Twilio, Sinch, Telnyx and VoiceMeUp, to come: for now each holds the cases captured on RoomKit's Python provider that its port is held to: what it sends and gives, what its signature check decides, and what its webhook parser and the readers of `WebhookMeta` make of a payload |
+| `crates/roomkit-providers-twilio`, `crates/roomkit-providers-sinch`, `crates/roomkit-providers-telnyx`, `crates/roomkit-providers-voicemeup` | The SMS providers of Twilio (`TwilioSms`), Sinch (`SinchSms`), Telnyx (`TelnyxSms`) and VoiceMeUp (`VoiceMeUpSms`): a room's message sent through the vendor's API, its webhook's signature checked, its webhook read (`parse_<vendor>_webhook`, VoiceMeUp's `parse_inbound`, which joins a split MMS, and `extract_<vendor>_meta`), their configurations, and the cases captured on RoomKit's Python provider that each replays: what it sends and gives, what its signature check decides, and what its webhook readers make of a payload |
 | `crates/roomkit-providers-redis` | RoomKit's turn backend across processes, on Redis (`RedisTurnBackend`): the broker and the registry of the core's distributed backend (`RedisTurnBroker`, `RedisTurnRegistry`), with the keys, the scripts and the messages of RoomKit's Python backend. Rust only. Its functional tests, its interop with RoomKit's Python and its example of two processes run on a Redis server (`make redis-test`) |
 | `bindings/python` | The native extension of the Python package (PyO3), a workspace of its own: the Rust workspace builds without a Python interpreter. One class holds any provider of the contract, and the entries Python calls are written once for every vendor (`src/vendor.rs`); `src/vendors` holds each provider's own part, its configuration and how it is built; an image provider is held and crossed by `src/image.rs`, its entries written once in `src/image_vendor.rs`; an email provider by `src/email.rs`, its entries in `src/email_vendor.rs` |
 | `bindings/python-forms` | The JSON forms of RoomKit's Python models, read into and written from the types of RoomKit's Rust core: what crosses to Python, and what a recorded case holds. The conversion and nothing else |
