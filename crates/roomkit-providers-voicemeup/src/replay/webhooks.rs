@@ -52,7 +52,7 @@ fn verified(case: &Check) -> Option<Value> {
 
 /// What the provider and the reader make of an inbound case's payload, or
 /// of a case's steps; for a case of `extract_sms_meta`, nothing: Rust has
-/// no reader by a vendor's name yet.
+/// no reader by a vendor's name: the Python package has it.
 fn received(case: &Check) -> Option<Value> {
     match case.call.as_str() {
         "inbound" => {
@@ -150,8 +150,9 @@ const NO_TEXT: &str = "Python's WebhookMeta is a dataclass that keeps any value 
 
 /// Why the cases of `extract_sms_meta` are not replayed.
 const NO_DISPATCHER: &str = "Python's extract_sms_meta reads a payload by a vendor's name, \
-     over the four SMS vendors. Rust has no such reader yet: where it lives, above the \
-     vendors' crates, is not decided.";
+     over the four SMS vendors. It lives in the Python package alone, over the vendors' \
+     readers, and is replayed there (HITL 88749f1a): in Rust, each vendor's reader is \
+     called by its name.";
 
 /// The webhook cases given otherwise than Python.
 const INBOUND_NAMED: Named = Named {

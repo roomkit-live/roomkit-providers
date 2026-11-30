@@ -5,7 +5,8 @@
 //!   pictures with their caption as an MMS, from the configuration's number
 //!   unless the send names another, and answers with the result Python's
 //!   gives: the batch's id, or why it was not sent. It checks the signature
-//!   Sinch puts on a webhook ([`SinchSms::verify_signature`]).
+//!   Sinch puts on a webhook (its
+//!   [`SmsProvider::verify_signature`](roomkit::providers::sms::SmsProvider::verify_signature)).
 //! - [`SinchConfig`]: what the provider is configured with, the
 //!   `SinchConfig` of `RoomKit`'s Python implementation: the same names, the
 //!   same defaults and the same JSON form.

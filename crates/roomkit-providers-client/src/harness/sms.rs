@@ -1,6 +1,6 @@
 //! The replay of an SMS provider's cases (RFC Appendix A.1): what a send
-//! case asks of `send`, replayed as every delivery provider's is
-//! ([`delivery`](super::delivery)), and the replay of what its webhook
+//! case asks of `send`, replayed as every delivery provider's is (the
+//! harness's own `delivery` module), and the replay of what its webhook
 //! readers make of a payload and its signature check decides
 //! ([`webhook`]).
 //!

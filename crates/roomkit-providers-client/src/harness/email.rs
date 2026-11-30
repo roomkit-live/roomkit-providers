@@ -1,6 +1,6 @@
 //! The replay of an email provider's cases (RFC Appendix A.2): what a case
-//! asks of `send`, replayed as every delivery provider's is
-//! ([`delivery`](super::delivery)).
+//! asks of `send`, replayed as every delivery provider's is (the harness's
+//! own `delivery` module).
 //!
 //! A case's request is what a channel hands `send`: the content of the
 //! event the room delivers, the recipient, and the sender and the subject,
