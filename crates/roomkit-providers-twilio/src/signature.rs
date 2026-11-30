@@ -3,6 +3,7 @@
 //! body, keyed by the account's auth token, in base64.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -55,14 +56,31 @@ pub(crate) fn verify_twilio_signature(
 }
 
 /// Whether `body` is the one the hash `url` may name for it holds, the
-/// `bodySHA256` Twilio adds to the URL of a JSON body it signs. Python's
-/// check reads no such hash: every body passes, so a JSON body, which holds
-/// no form pair, is covered by its URL's signature alone, and any JSON body
-/// verifies with the signature of its URL (questioned on RMK-2284). A
-/// decision to check the hash changes this function alone.
+/// `bodySHA256` Twilio adds to the URL of a JSON body it signs: the
+/// SHA-256 of the body, in hexadecimal, of either case. A URL that names no
+/// such hash holds any body, a form's, whose parameters the signature
+/// covers. Python's check reads no such hash, so any JSON body verifies
+/// with the signature of its URL; this one checks it (HITL 8ab11c41,
+/// RMK-2284).
 fn body_hash_holds(url: &str, body: &[u8]) -> bool {
-    let _ = (url, body);
-    true
+    let query = url.split_once('?').map_or("", |(_, query)| query);
+    let query = query.split_once('#').map_or(query, |(query, _)| query);
+    let named = query
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(name, _)| *name == "bodySHA256");
+    let Some((_, expected)) = named else {
+        return true;
+    };
+    let digest = ring::digest::digest(&ring::digest::SHA256, body);
+    let written = digest
+        .as_ref()
+        .iter()
+        .fold(String::new(), |mut written, byte| {
+            let _ = write!(written, "{byte:02x}");
+            written
+        });
+    written.eq_ignore_ascii_case(expected)
 }
 
 /// The text Twilio signs: `url`, then each parameter of `body`, sorted by

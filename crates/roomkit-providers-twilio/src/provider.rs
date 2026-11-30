@@ -161,8 +161,8 @@ impl TwilioSms {
     /// last value. Its HMAC-SHA1, keyed by the auth token, in base64, must
     /// be the signature, compared in constant time. A body that is no UTF-8
     /// verifies nothing; a JSON body, which holds no form pair, is covered
-    /// by the URL alone, whose `bodySHA256` is not checked, as Python's
-    /// check does (RMK-2284).
+    /// by the URL alone, and must be the one the URL's `bodySHA256` names,
+    /// which Python's check does not read (HITL 8ab11c41, RMK-2284).
     ///
     /// # Errors
     ///

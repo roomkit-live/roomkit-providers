@@ -118,10 +118,24 @@ const INBOUND_NAMED: Named = Named {
     ],
 };
 
-/// No signature case is decided otherwise than Python.
+/// Why a JSON body must be the one its URL's hash names.
+const BODY_HASH: &str = "Python's check reads no bodySHA256, so any JSON body verifies with \
+     the signature of its URL. The provider checks that the body is the one the URL's \
+     bodySHA256 names, as Twilio signs a JSON body (HITL 8ab11c41, RMK-2284); these cases' \
+     hash names no body.";
+
+/// The signature cases decided otherwise than Python.
 const SIGNATURES_NAMED: Named = Named {
-    questioned_otherwise: &[],
-    by_its_own_rule: &[],
+    questioned_otherwise: &[(
+        "another_json_body_and_the_same_signature",
+        BODY_HASH,
+        &["result is false"],
+    )],
+    by_its_own_rule: &[(
+        "a_json_body_and_the_signature_of_its_url",
+        BODY_HASH,
+        &["result is false"],
+    )],
     not_ported: &[],
 };
 
@@ -130,7 +144,7 @@ fn every_signature_is_decided_as_python() {
     let checks = Checks::read(SIGNATURES);
     SIGNATURES_NAMED.set_apart(&checks);
     let (as_python, named) = replayed_or_named(&checks, &SIGNATURES_NAMED, verified);
-    assert_eq!((as_python, named), (31, 0));
+    assert_eq!((as_python, named), (29, 2));
 }
 
 #[test]

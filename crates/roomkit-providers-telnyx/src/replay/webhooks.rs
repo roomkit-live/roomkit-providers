@@ -94,9 +94,15 @@ const ERROR_OF_NO_OBJECT: &str = "Python's to_status raises an AttributeError on
      that is no object. RoomKit's Rust core reads it as an error of no detail and gives the \
      status (questioned on RMK-2284).";
 
-/// Why a digit of another script is no timestamp.
-const ASCII_TIMESTAMP: &str = "Python's int() reads the digits of every script. The provider \
-     reads a timestamp of ASCII digits alone, as Telnyx writes it.";
+/// Why a timestamp is read of ASCII digits alone.
+const ASCII_TIMESTAMP: &str = "Python's int() reads white space around a timestamp, a sign, \
+     underscores between its digits and the digits of every script. The provider reads ASCII \
+     digits alone, as Telnyx writes them (HITL 8ab11c41, RMK-2284).";
+
+/// Why a signature is read as canonical base64.
+const CANONICAL_BASE64: &str = "Python's b64decode leaves out the characters outside its \
+     alphabet before decoding. The provider reads canonical base64 alone (HITL 8ab11c41, \
+     RMK-2284).";
 
 /// The webhook cases given otherwise than Python.
 const INBOUND_NAMED: Named = Named {
@@ -147,12 +153,35 @@ const INBOUND_NAMED: Named = Named {
 
 /// The signature cases decided otherwise than Python.
 const SIGNATURES_NAMED: Named = Named {
-    questioned_otherwise: &[],
-    by_its_own_rule: &[(
-        "a_timestamp_of_arabic_indic_digits",
-        ASCII_TIMESTAMP,
-        &["result is false"],
-    )],
+    questioned_otherwise: &[
+        (
+            "a_timestamp_and_underscores",
+            ASCII_TIMESTAMP,
+            &["result is false"],
+        ),
+        (
+            "a_signature_and_characters_outside_base64",
+            CANONICAL_BASE64,
+            &["result is false"],
+        ),
+    ],
+    by_its_own_rule: &[
+        (
+            "a_timestamp_of_arabic_indic_digits",
+            ASCII_TIMESTAMP,
+            &["result is false"],
+        ),
+        (
+            "a_timestamp_and_spaces",
+            ASCII_TIMESTAMP,
+            &["result is false"],
+        ),
+        (
+            "a_timestamp_and_a_plus_sign",
+            ASCII_TIMESTAMP,
+            &["result is false"],
+        ),
+    ],
     not_ported: &[],
 };
 
@@ -161,7 +190,7 @@ fn every_signature_is_decided_as_python() {
     let checks = Checks::read(SIGNATURES);
     SIGNATURES_NAMED.set_apart(&checks);
     let (as_python, named) = replayed_or_named(&checks, &SIGNATURES_NAMED, verified);
-    assert_eq!((as_python, named), (39, 1));
+    assert_eq!((as_python, named), (35, 5));
 }
 
 #[test]
