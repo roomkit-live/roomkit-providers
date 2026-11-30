@@ -40,6 +40,7 @@ pub mod images;
 #[cfg(test)]
 mod least;
 mod lent;
+pub mod messenger;
 pub mod named;
 mod python_float;
 pub(crate) mod python_repr;

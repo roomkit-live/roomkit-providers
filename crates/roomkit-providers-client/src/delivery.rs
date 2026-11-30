@@ -46,15 +46,8 @@ pub fn refused(exit: &Exit, answered: &Answered, read_400: Option<ReadRefusal>) 
         400 => {
             let body = json_of(&answered.body);
             let read = read_400.zip(body).and_then(|(read, body)| read(&body));
-            if let Some((error, mut metadata)) = read {
-                metadata
-                    .values_mut()
-                    .for_each(|value| without_secrets(exit, value));
-                return ProviderResult {
-                    error: Some(exit.out_of(&error)),
-                    metadata,
-                    ..ProviderResult::new(false)
-                };
+            if let Some((error, metadata)) = read {
+                return refused_as_said(exit, &error, metadata);
             }
             "invalid_request".to_owned()
         }
@@ -110,6 +103,22 @@ fn repr_of(value: &Value) -> String {
 #[must_use]
 pub fn json_of(body: &[u8]) -> Option<Value> {
     serde_json::from_slice(crate::failure::past_mark(body)).ok()
+}
+
+/// The failed result of a refusal its vendor's reader states: `error` and
+/// `metadata`, what the server said, handed on without a secret `exit`
+/// knows, which Python's result would repeat. For a provider that reads
+/// its vendor's refusals its own way, not as [`refused`] does.
+#[must_use]
+pub fn refused_as_said(exit: &Exit, error: &str, mut metadata: Metadata) -> ProviderResult {
+    metadata
+        .values_mut()
+        .for_each(|value| without_secrets(exit, value));
+    ProviderResult {
+        error: Some(exit.out_of(error)),
+        metadata,
+        ..ProviderResult::new(false)
+    }
 }
 
 /// `value` with every text it holds out of `exit`'s secrets.

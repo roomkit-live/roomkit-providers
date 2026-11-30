@@ -243,6 +243,18 @@ pub fn parsed<E: Display>(given: Result<Option<InboundMessage>, E>) -> Value {
     }
 }
 
+/// What a parser that gives a list of messages gave of a payload, in the
+/// fixture's form: `{"messages": [...]}`, each message as Python's
+/// `model_dump(mode="json")` writes it; or its failure.
+pub fn parsed_all<E: Display>(given: Result<Vec<InboundMessage>, E>) -> Value {
+    match given {
+        Ok(messages) => {
+            json!({ "messages": messages.iter().map(message_form).collect::<Vec<_>>() })
+        }
+        Err(error) => failed(error),
+    }
+}
+
 /// What a reader of `WebhookMeta` gave, in the fixture's form: its fields,
 /// its two properties, and what it converts to, the message it received on
 /// `channel_id` and its delivery status; or its failure.
