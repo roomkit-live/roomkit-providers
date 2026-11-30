@@ -45,6 +45,7 @@ from roomkit.providers.image import (
     ImageOptions,
     ImageProvider,
 )
+from roomkit.providers.messenger import MessengerProvider
 from roomkit.providers.rcs import RCSProvider
 from roomkit.providers.sms import SMSProvider
 
@@ -69,6 +70,8 @@ SMS_SEND = "sms_send"
 # The calls of an RCS provider a case may run (RFC §A.7).
 RCS_SEND = "rcs_send"
 RCS_CAPABILITY = "rcs_check_capability"
+# The call of a Messenger provider a case runs (RFC §A.5).
+MESSENGER_SEND = "messenger_send"
 
 # How the reads of a body fail after its chunks.
 LOST = "the connection is lost"
@@ -926,3 +929,20 @@ def write(
         f"{sdk.__name__} {version_of(sdk)}, {http.__name__} {http.__version__}, "
         f"Python {platform.python_version()}"
     )
+
+
+async def messenger_outcome(provider: MessengerProvider, request: dict[str, Any]) -> dict[str, Any]:
+    """What ``send`` of a Messenger provider gives for ``request``: its
+    content and ``to``."""
+
+    def send(event: RoomEvent) -> Awaitable[ProviderResult]:
+        return provider.send(event, request["to"])
+
+    return await send_outcome(provider, send, request["content"])
+
+
+async def messenger_case(
+    case: Case, wire: Wire, construct: Callable[[], MessengerProvider]
+) -> dict[str, Any]:
+    """One case of a Messenger provider, as ``send_case`` writes it."""
+    return await send_case(case, wire, construct, messenger_outcome)

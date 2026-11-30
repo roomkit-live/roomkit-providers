@@ -1,0 +1,344 @@
+{
+ "generator": "scripts/generate_messenger_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "0d0ba2f97184ce48de0cf4f4bcc10a270daeccd8",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "config": "The keyword arguments of MessengerConfig. The app secret, the key of the signature, is a placeholder.",
+  "request": "What verify_signature(payload, signature) is passed: payload, the body as it arrived (its text where it is UTF-8, else its bytes in base64), and signature, the X-Hub-Signature-256 header's value.",
+  "expected": "result is what verify_signature answered; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "hexadecimal_in_capitals",
+  "a_signature_beyond_ascii"
+ ],
+ "cases": [
+  {
+   "name": "a_valid_signature",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha256=9efe952ddd3052ced6f2d710785d94303395ba9d35c74222e68db37ecedd45c2"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "an_empty_body",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": ""
+    },
+    "signature": "sha256=077ae2835be0ea2a2e6700ef5d167bac0d423e20953852502e80b20cd0aacec6"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_body_that_is_no_utf8",
+   "kinds": [
+    "signature",
+    "valid"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "base64": "//4="
+    },
+    "signature": "sha256=45636d7e5a9cf67efbd88ce4d2c1c76a12961ea60a04013cb2753099e9eca0ef"
+   },
+   "expected": {
+    "result": true
+   }
+  },
+  {
+   "name": "a_tampered_body",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]} "
+    },
+    "signature": "sha256=9efe952ddd3052ced6f2d710785d94303395ba9d35c74222e68db37ecedd45c2"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "another_secret",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha256=78a5235026e5022bf433a9baac9dacb04117560923bfaa5568feb19aab42a57f"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "no_prefix",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "9efe952ddd3052ced6f2d710785d94303395ba9d35c74222e68db37ecedd45c2"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_sha1_prefix",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha1=9efe952ddd3052ced6f2d710785d94303395ba9d35c74222e68db37ecedd45c2"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "the_prefix_alone",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha256="
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "an_empty_signature",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": ""
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "hexadecimal_in_capitals",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "questioned": "A difference to decide: the digest is compared in lower case alone, as Facebook writes it.",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha256=9EFE952DDD3052CED6F2D710785D94303395BA9D35C74222E68DB37ECEDD45C2"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_prefix_in_capitals",
+   "kinds": [
+    "signature",
+    "wrong"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "SHA256=9efe952ddd3052ced6f2d710785d94303395ba9d35c74222e68db37ecedd45c2"
+   },
+   "expected": {
+    "result": false
+   }
+  },
+  {
+   "name": "a_signature_beyond_ascii",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "questioned": "A possible defect: a signature with a character beyond ASCII raises TypeError out of hmac.compare_digest, where every other bad signature is false.",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha256=\u00e9efe952ddd3052ced6f2d710785d94303395ba9d35c74222e68db37ecedd45c2"
+   },
+   "expected": {
+    "error": {
+     "class": "TypeError",
+     "message": "comparing strings with non-ASCII characters is not supported",
+     "text": "comparing strings with non-ASCII characters is not supported",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "no_app_secret",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key"
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha256=9efe952ddd3052ced6f2d710785d94303395ba9d35c74222e68db37ecedd45c2"
+   },
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "app_secret must be provided in MessengerConfig for signature verification",
+     "text": "app_secret must be provided in MessengerConfig for signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_empty_app_secret",
+   "kinds": [
+    "error",
+    "signature"
+   ],
+   "call": "verify_signature",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": ""
+   },
+   "request": {
+    "payload": {
+     "text": "{\"object\": \"page\", \"entry\": [{\"id\": \"1\", \"time\": 1, \"messaging\": [{\"message\": {\"mid\": \"m\", \"text\": \"Hi\"}}]}]}"
+    },
+    "signature": "sha256=4fcfa63ba8cb42750473ad6145039a5ce9c8543e1dd334a524cea77846d9afdc"
+   },
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "app_secret must be provided in MessengerConfig for signature verification",
+     "text": "app_secret must be provided in MessengerConfig for signature verification",
+     "raised_from": null
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  }
+ ]
+}
