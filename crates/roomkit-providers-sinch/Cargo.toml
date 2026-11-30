@@ -11,5 +11,43 @@ include = ["/LICENSE", "/src", "/tests"]
 keywords = ["sms", "provider", "sinch", "roomkit"]
 categories = ["api-bindings"]
 
+[features]
+# For a replay of recorded cases outside this crate's tests, a binding's:
+# the provider's requests are sent to a local fake of its endpoint. Not for
+# a host: nothing of it shows in the documentation.
+replay = ["roomkit-providers-client/replay"]
+
+[dependencies]
+# RoomKit's core: the SMS provider interface the provider implements, the
+# event a room delivers, the result a send answers, the message a webhook
+# brings and what it says, and the telemetry a send's measure is recorded
+# on.
+roomkit = { workspace = true }
+roomkit-ai = { workspace = true }
+roomkit-core = { workspace = true }
+# The HTTP client the provider is built on: its request, the bounds of an
+# answer, the one exit of its failures, and what the delivery providers
+# read alike.
+roomkit-providers-client = { workspace = true }
+# The base URL a configuration names, checked as Python checks it.
+roomkit-providers-http = { workspace = true }
+# The signature of a webhook, in base64.
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+# The URL and the headers of a request, as the client takes them.
+# `rustls-no-provider` makes the HTTP client take the configuration given
+# it.
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+# The HMAC-SHA1 of a webhook's signature, checked in constant time: the
+# cryptography the TLS of the client already runs on.
+ring = { version = "0.17", default-features = false }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The replay of the recorded cases, and the local fake of the endpoint it
+# and the other tests send to.
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "sync", "test-util"] }
+
 [lints]
 workspace = true

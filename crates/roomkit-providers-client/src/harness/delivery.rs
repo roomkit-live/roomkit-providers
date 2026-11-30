@@ -148,16 +148,23 @@ pub(super) async fn refuses<P: Replays + Sync, K: Kind<P>>(
 /// Whether the provider, not built, refused the configuration Python
 /// refused, in Python's words: the whole message of the `ValueError` its
 /// validator raised, as pydantic's refusal writes it between `Value error, `
-/// and the error's type; or, for a member the configuration lacks, serde's
-/// words of it (``missing field `name` ``) where pydantic's name the same
-/// member, on its line, as `Field required`.
+/// and the error's type; the whole message of pydantic's refusal of a
+/// value its `Literal` member does not name (`literal_error`); or, for a
+/// member the configuration lacks, serde's words of it
+/// (``missing field `name` ``) where pydantic's name the same member, on
+/// its line, as `Field required`.
 pub(super) fn refused_as_python(case: &Case, unbuilt: &ProviderError) -> bool {
     let compare = case.compare.as_ref();
     let configuration = compare.is_some_and(|compare| compare.message == "configuration");
     let failure = case.expected.error.as_ref();
     let text = failure.and_then(|failure| failure.text.as_deref());
     let written = format!("Value error, {} [type=value_error", unbuilt.message);
-    let said = |text: &str| text.contains(&written) || lacking_as_python(text, &unbuilt.message);
+    let literal = format!("  {} [type=literal_error", unbuilt.message);
+    let said = |text: &str| {
+        text.contains(&written)
+            || text.contains(&literal)
+            || lacking_as_python(text, &unbuilt.message)
+    };
     configuration
         && case.exchanges.is_empty()
         && !unbuilt.message.is_empty()

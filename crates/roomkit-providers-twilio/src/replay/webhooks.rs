@@ -62,7 +62,7 @@ const NO_TEXT: &str = "Python's WebhookMeta is a dataclass that keeps any value 
 /// Why the cases of `extract_sms_meta` are not replayed.
 const NO_DISPATCHER: &str = "Python's extract_sms_meta reads a payload by a vendor's name, \
      over the four SMS vendors. Rust has no such reader yet: where it lives, above the \
-     vendors' crates, is not decided, and three of the four are not ported.";
+     vendors' crates, is not decided.";
 
 /// The webhook cases given otherwise than Python.
 const INBOUND_NAMED: Named = Named {

@@ -2222,6 +2222,19 @@ dependencies = [
 [[package]]
 name = "roomkit-providers-sinch"
 version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.23.1",
+ "reqwest",
+ "ring",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "roomkit-providers-sqlite"
