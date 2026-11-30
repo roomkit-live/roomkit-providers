@@ -5,6 +5,7 @@
 //! given. Its signature check and its webhook readers are held to theirs
 //! in [`webhooks`].
 
+mod rcs;
 mod webhooks;
 
 use std::net::SocketAddr;

@@ -34,13 +34,13 @@ use crate::TelnyxConfig;
 use crate::signature::verify_telnyx_signature;
 
 /// The name of the provider's failures.
-const PROVIDER: &str = "telnyx";
+pub(crate) const PROVIDER: &str = "telnyx";
 
 /// The name `RoomKit` knows the provider by: Python's class.
 const NAME: &str = "TelnyxSMSProvider";
 
 /// No answer is waited for again: the provider makes one try, as Python's.
-const RETRY: Rule = Rule {
+pub(crate) const RETRY: Rule = Rule {
     longest_asked: 0.0,
     past_it: Past::Final,
 };
@@ -402,7 +402,7 @@ fn result_of(answer: &Value) -> Result<ProviderResult, ProviderError> {
 }
 
 /// The error of an answer of success the provider cannot read: final.
-fn unread(message: &str) -> ProviderError {
+pub(crate) fn unread(message: &str) -> ProviderError {
     let options = ProviderErrorOptions {
         provider: PROVIDER.to_owned(),
         ..ProviderErrorOptions::default()
@@ -412,6 +412,6 @@ fn unread(message: &str) -> ProviderError {
 
 /// The failure of an answer the client reads as a refusal: never used,
 /// since the provider reads every answer itself ([`Client::answer`]).
-fn refused(status: u16, _body: &[u8]) -> Failure {
+pub(crate) fn refused(status: u16, _body: &[u8]) -> Failure {
     Failure::said(vec![own(format!("http_{status}"))], false, Some(status))
 }

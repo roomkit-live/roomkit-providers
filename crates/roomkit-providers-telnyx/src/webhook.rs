@@ -18,7 +18,7 @@ use roomkit_core::model::{ChannelId, InboundMessage, Metadata, Timestamp};
 use serde_json::{Map, Value};
 
 /// The provider a webhook's meta names.
-const TELNYX: &str = "telnyx";
+pub(crate) const TELNYX: &str = "telnyx";
 
 /// The keywords of [`parse_telnyx_webhook`]: Python's `strict=True`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,7 +147,7 @@ pub fn extract_telnyx_meta(payload: &Metadata) -> Result<WebhookMeta, RoomKitErr
 /// `_is_telnyx_inbound` reads it: an event of type `message.received`
 /// whose message's direction is `inbound`, each written as Python's `str()`
 /// writes it.
-fn refused_unless_inbound(payload: &Metadata) -> Result<(), RoomKitError> {
+pub(crate) fn refused_unless_inbound(payload: &Metadata) -> Result<(), RoomKitError> {
     let empty = Map::new();
     let event = match payload.get("data") {
         None => &empty,
@@ -178,7 +178,7 @@ fn refused_unless_inbound(payload: &Metadata) -> Result<(), RoomKitError> {
 /// The pictures `message` names, as Python's readers list them: each
 /// object of `media` whose `url` Python reads as true, with its
 /// `content_type`, `None` where the object has none.
-fn media_of(
+pub(crate) fn media_of(
     message: &Map<String, Value>,
 ) -> Result<Vec<BTreeMap<String, Option<String>>>, RoomKitError> {
     let items = match message.get("media") {
@@ -226,7 +226,10 @@ fn timestamp_of(value: Option<&Value>) -> Option<Timestamp> {
 /// Python's `TextContent` and a caption refuse it, unless the message has
 /// pictures (`with_pictures`) and Python reads the value as false, which
 /// leaves them uncaptioned.
-fn body_of(message: &Map<String, Value>, with_pictures: bool) -> Result<String, RoomKitError> {
+pub(crate) fn body_of(
+    message: &Map<String, Value>,
+    with_pictures: bool,
+) -> Result<String, RoomKitError> {
     match message.get("text") {
         None => Ok(String::new()),
         Some(Value::String(text)) => Ok(text.clone()),
@@ -236,7 +239,7 @@ fn body_of(message: &Map<String, Value>, with_pictures: bool) -> Result<String, 
 }
 
 /// The object `value` holds, `at` naming where for a refusal.
-fn object_at<'a>(
+pub(crate) fn object_at<'a>(
     value: Option<&'a Value>,
     at: &str,
 ) -> Result<&'a Map<String, Value>, RoomKitError> {
@@ -257,7 +260,7 @@ fn required_text(value: Option<&Value>, field: &str) -> Result<String, RoomKitEr
 }
 
 /// The text `value` holds, an empty one where there is none.
-fn text_or_empty(value: Option<&Value>, field: &str) -> Result<String, RoomKitError> {
+pub(crate) fn text_or_empty(value: Option<&Value>, field: &str) -> Result<String, RoomKitError> {
     match value {
         None => Ok(String::new()),
         Some(Value::String(text)) => Ok(text.clone()),
@@ -266,7 +269,10 @@ fn text_or_empty(value: Option<&Value>, field: &str) -> Result<String, RoomKitEr
 }
 
 /// The text `value` holds, `None` where there is none or `null`.
-fn optional_text(value: Option<&Value>, field: &str) -> Result<Option<String>, RoomKitError> {
+pub(crate) fn optional_text(
+    value: Option<&Value>,
+    field: &str,
+) -> Result<Option<String>, RoomKitError> {
     match value {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(text)) => Ok(Some(text.clone())),
@@ -275,18 +281,18 @@ fn optional_text(value: Option<&Value>, field: &str) -> Result<Option<String>, R
 }
 
 /// The refusal of a field that holds no text where one is read.
-fn no_text(field: &str) -> RoomKitError {
+pub(crate) fn no_text(field: &str) -> RoomKitError {
     refused(&format!("Telnyx's {field} is no text"))
 }
 
 /// A refusal of the webhook, in these words.
-fn refused(said: &str) -> RoomKitError {
+pub(crate) fn refused(said: &str) -> RoomKitError {
     RoomKitError::Value(said.to_owned())
 }
 
 /// Whether `value` is true as Python's truth reads a JSON value: `false`,
 /// `null`, zero and an empty text, list or object are not.
-fn truthy(value: &Value) -> bool {
+pub(crate) fn truthy(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(false) => false,
         Value::Bool(true) => true,
