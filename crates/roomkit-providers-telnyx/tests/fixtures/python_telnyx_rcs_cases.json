@@ -1,0 +1,6113 @@
+{
+ "generator": "scripts/generate_telnyx_rcs_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "73c56289dc473610db0e0a27313861514983d025",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "Every TELNYX_* variable of the environment is removed before a case runs.",
+  "config": "The keyword arguments of TelnyxRCSConfig. Every secret is a placeholder.",
+  "request": "For a case whose call is rcs_send, what the channel hands send(event, to, fallback): the content of the event the room delivers (an agent's message in room-1), the recipient, and the fallback setting. For one whose call is rcs_check_capability, the phone_number check_capability is asked about.",
+  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the JSON body as an object, and the headers the provider decides: authorization (a bearer's key replaced by <config key>, Basic credentials written decoded, as Basic <user>:<password>, the password replaced by <config key>), content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "expected": "result is the RCSDeliveryResult send returned, dumped as JSON, or the boolean check_capability answered; error is what it raised, or what the configuration raised before any provider was built. measures are the measures the call wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_type_in_lower_case",
+  "an_id_that_is_no_text",
+  "data_that_is_null",
+  "an_answer_that_is_no_json",
+  "a_refusal_that_repeats_the_key",
+  "a_refusal_of_422",
+  "a_number_a_path_reads",
+  "capabilities_that_are_null",
+  "a_capability_answer_that_is_no_json"
+ ],
+ "cases": [
+  {
+   "name": "a_text_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_with_no_fallback",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": false
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped.",
+       "auto_detect": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_fallback_that_is_none",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped.",
+       "auto_detect": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_messaging_profile",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "messaging_profile_id": "40017a2e-1111-2222-3333-444455556666"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped.",
+       "messaging_profile_id": "40017a2e-1111-2222-3333-444455556666"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_messaging_profile",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "messaging_profile_id": ""
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_agent",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": ""
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_recipient",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_recipient_not_in_e164",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "514 555-9999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "514 555-9999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_beyond_ascii",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_long_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "<p>Hi</p>",
+     "format": "html"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "<p>Hi</p>"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message_and_its_plain_text",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "**Hi**",
+     "plain_text": "Hi"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "**Hi**"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_and_its_body",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code",
+     "body": "Your code is 1234."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your code is 1234."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_texts",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Hello"
+      },
+      {
+       "type": "text",
+       "body": ""
+      },
+      {
+       "type": "text",
+       "body": "there"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Hello there"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_nested_composite",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Look:"
+      },
+      {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "inside"
+        },
+        {
+         "type": "media",
+         "url": "https://cdn.example.com/p/0.jpg",
+         "mime_type": "image/jpeg"
+        }
+       ]
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Look: inside"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_empty_rich_message",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": ""
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_template_without_a_body",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_location",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "location",
+     "latitude": 45.5,
+     "longitude": -73.6
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_audio_message",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "audio",
+     "url": "https://cdn.example.com/a.ogg"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_video",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "video",
+     "url": "https://cdn.example.com/v.mp4"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite_of_a_location",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "location",
+       "latitude": 45.5,
+       "longitude": -73.6
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_tool_call",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "tool_call",
+     "tool_name": "lookup",
+     "tool_id": "call-1"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "edit",
+     "target_event_id": "event-1",
+     "new_content": {
+      "type": "text",
+      "body": "Corrected."
+     }
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_picture",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg"
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "media_urls": [
+        "https://cdn.example.com/p/0.jpg"
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_and_its_caption",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg",
+     "caption": "Here it is."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Here it is.",
+       "media_urls": [
+        "https://cdn.example.com/p/0.jpg"
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_text_and_two_pictures",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Look:"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Look:",
+       "media_urls": [
+        "https://cdn.example.com/p/0.jpg",
+        "https://cdn.example.com/p/1.jpg"
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "twelve_pictures",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/2.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/3.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/4.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/5.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/6.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/7.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/8.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/9.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/10.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/11.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "media_urls": [
+        "https://cdn.example.com/p/0.jpg",
+        "https://cdn.example.com/p/1.jpg",
+        "https://cdn.example.com/p/2.jpg",
+        "https://cdn.example.com/p/3.jpg",
+        "https://cdn.example.com/p/4.jpg",
+        "https://cdn.example.com/p/5.jpg",
+        "https://cdn.example.com/p/6.jpg",
+        "https://cdn.example.com/p/7.jpg",
+        "https://cdn.example.com/p/8.jpg",
+        "https://cdn.example.com/p/9.jpg",
+        "https://cdn.example.com/p/10.jpg",
+        "https://cdn.example.com/p/11.jpg"
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_with_no_fallback",
+   "kinds": [
+    "media",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "messaging_profile_id": "40017a2e-1111-2222-3333-444455556666"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg"
+    },
+    "to": "+15145559999",
+    "fallback": false
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "media_urls": [
+        "https://cdn.example.com/p/0.jpg"
+       ],
+       "messaging_profile_id": "40017a2e-1111-2222-3333-444455556666",
+       "auto_detect": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_201",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_carried_over_sms",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "SMS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "sms",
+     "fallback": true
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_carried_over_mms",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "MMS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "sms",
+     "fallback": true
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_type_in_lower_case",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "questioned": "A difference to decide: a type other than RCS, in any case, reads as carried over SMS, with a fallback.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "rcs"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "sms",
+     "fallback": true
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_type_that_is_null",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "sms",
+     "fallback": true
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "data_without_a_type",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_without_data",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {}
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_id_that_is_null",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": null,
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_id_that_is_no_text",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "rcs_send",
+   "questioned": "A possible defect: a 2xx answer whose id is a number raises pydantic's ValidationError out of send, where every other failure is a result.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": 42,
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for RCSDeliveryResult\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "data_that_is_null",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "rcs_send",
+   "questioned": "A possible defect: a 2xx answer whose data is null raises AttributeError out of send, after the measure is written.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": null
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'NoneType' object has no attribute 'get'",
+     "text": "'NoneType' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "data_that_is_a_list",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_answer_that_is_a_list",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": []
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "an_answer_that_is_no_json",
+   "kinds": [
+    "fails",
+    "send"
+   ],
+   "call": "rcs_send",
+   "questioned": "A possible defect: a 2xx answer that is no JSON raises JSONDecodeError out of send, where every other failure is a result.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>ok</html>"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)",
+     "text": "Expecting value: line 1 column 1 (char 0)",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_refusal_that_names_its_error",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"40310\", \"title\": \"Invalid 'to' address\", \"detail\": \"The 'to' address should be +E.164.\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_40310",
+     "metadata": {
+      "message": "The 'to' address should be +E.164."
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_of_two_errors",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"40305\", \"title\": \"Invalid 'to' address\", \"detail\": \"The 'to' address should be +E.164.\"}, {\"code\": \"40310\", \"title\": \"Invalid 'to' address\", \"detail\": \"The 'to' address should be +E.164.\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_40305",
+     "metadata": {
+      "message": "The 'to' address should be +E.164."
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_error_has_no_code",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"detail\": \"Something is wrong.\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_invalid_request",
+     "metadata": {
+      "message": "Something is wrong."
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_error_has_no_detail",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"10015\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_10015",
+     "metadata": {
+      "message": ""
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_code_is_a_number",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": 40310, \"title\": \"Invalid 'to' address\", \"detail\": \"The 'to' address should be +E.164.\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_40310",
+     "metadata": {
+      "message": "The 'to' address should be +E.164."
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_code_is_null",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": null, \"title\": \"Invalid 'to' address\", \"detail\": null}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_None",
+     "metadata": {
+      "message": null
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_without_errors",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": []}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_invalid_request",
+     "metadata": {
+      "message": ""
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_of_nothing_said",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_invalid_request",
+     "metadata": {
+      "message": ""
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_errors_are_no_list",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": \"bad\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_error_is_no_object",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [\"bad\"]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_that_is_a_list",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "[1]"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_that_repeats_the_key",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "questioned": "A possible defect: a 400 refusal's detail is copied into the result's metadata as Telnyx wrote it, the API key included.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"10009\", \"title\": \"Invalid 'to' address\", \"detail\": \"The key placeholder-not-a-key is not allowed.\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telnyx_10009",
+     "metadata": {
+      "message": "The key placeholder-not-a-key is not allowed."
+     },
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_that_is_no_json",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "Bad Request"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_unknown_key",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"10009\", \"title\": \"Invalid 'to' address\", \"detail\": \"Authentication failed\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "auth_error",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_forbidden_agent",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"10010\", \"title\": \"Invalid 'to' address\", \"detail\": \"Forbidden\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_403",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_of_422",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "rcs_send",
+   "questioned": "A difference to decide: Telnyx's refusals of a message's content come as 422, which reads as http_422, its error's code and detail dropped; a 400's are kept.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 422,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"40305\", \"title\": \"Invalid 'to' address\", \"detail\": \"Invalid 'from' address\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_422",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "too_many_requests",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"10011\", \"title\": \"Invalid 'to' address\", \"detail\": \"Too many requests\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "rate_limit",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_server_error",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>oops</html>"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_500",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_service_unavailable",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 503,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_503",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_redirect",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 302,
+      "headers": {
+       "location": "https://elsewhere.example/send"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_302",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "refused",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "lost_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"data\": {\""
+      ],
+      "then": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "peer closed connection without sending complete message body",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"data\": {"
+      ],
+      "then": "the read times out"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "another_host",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "api_base_url": "https://telnyx.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://telnyx.example.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_host_ending_in_a_slash",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "api_base_url": "https://telnyx.example.com/base/"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://telnyx.example.com/base/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_local_host",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "api_base_url": "http://[::1]:8099"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "http://[::1]:8099/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "the_configuration_s_timeouts",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "timeout": 12.5,
+    "connect_timeout": 2
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telnyx.com/v2/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 2.0,
+       "read": 12.5,
+       "write": 12.5,
+       "pool": 12.5
+      },
+      "body": {
+       "from": "roomkit_test_agent",
+       "to": "+15145559999",
+       "type": "RCS",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+        "record_type": "message",
+        "direction": "outbound",
+        "type": "RCS"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "40385f64-5717-4562-b3fc-2c963f66afa6",
+     "error": null,
+     "metadata": {},
+     "channel_used": "rcs",
+     "fallback": false
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelnyxRCSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_host_over_http_elsewhere",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "api_base_url": "http://telnyx.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://telnyx.example.com [type=value_error, input_value='http://telnyx.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_host_with_credentials",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "api_base_url": "https://user:secret@telnyx.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@telnyx.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_host_without_a_scheme",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "api_base_url": "telnyx.example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error, input_value='telnyx.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_configuration_without_an_agent",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "rcs_send",
+   "config": {
+    "api_key": "placeholder-not-a-key"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "fallback": true
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for TelnyxRCSConfig\nagent_id\n  Field required [type=missing, input_value={'api_key': 'placeholder-not-a-key'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_number_that_takes_rcs",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": true
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": true,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_number_that_does_not",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": false
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "capabilities_without_rcs_enabled",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "an_rcs_enabled_that_is_text",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": "false"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": true,
+    "measures": []
+   }
+  },
+  {
+   "name": "an_rcs_enabled_that_is_zero",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": 0
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "an_rcs_enabled_that_is_null",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": null
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_capability_answer_without_data",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {}
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_number_not_in_e164",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "514 555-9999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/514%20555-9999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": true
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": true,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_number_a_path_reads",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "questioned": "A difference to decide: the number is written into the URL's path as it is, and httpx resolves its dot segments and reads its query and fragment.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+1514/../../x?y#z"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/x?y#z",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": true
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": true,
+    "measures": []
+   }
+  },
+  {
+   "name": "an_empty_number",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": ""
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": true
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": true,
+    "measures": []
+   }
+  },
+  {
+   "name": "another_host_of_a_capability",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent",
+    "api_base_url": "https://telnyx.example.com/base/"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://telnyx.example.com/base/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": true
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": true,
+    "measures": []
+   }
+  },
+  {
+   "name": "an_agent_a_path_reads",
+   "kinds": [
+    "answer",
+    "capability"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "agent/../other"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/other/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": {
+        "agent_id": "roomkit_test_agent",
+        "phone_number": "+15145559999",
+        "rcs_enabled": true
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": true,
+    "measures": []
+   }
+  },
+  {
+   "name": "an_unknown_number",
+   "kinds": [
+    "capability",
+    "refusal"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 404,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"10005\", \"title\": \"Invalid 'to' address\", \"detail\": \"Resource not found\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "an_unknown_key_of_a_capability",
+   "kinds": [
+    "capability",
+    "refusal"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"errors\": [{\"code\": \"10009\", \"title\": \"Invalid 'to' address\", \"detail\": \"Authentication failed\"}]}"
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_server_error_of_a_capability",
+   "kinds": [
+    "capability",
+    "refusal"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>oops</html>"
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_redirect_of_a_capability",
+   "kinds": [
+    "capability",
+    "refusal"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 302,
+      "headers": {
+       "location": "https://elsewhere.example/c"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refused_capability",
+   "kinds": [
+    "capability",
+    "refusal"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_timed_out_capability",
+   "kinds": [
+    "capability",
+    "refusal"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "a_capability_lost_midway",
+   "kinds": [
+    "capability",
+    "refusal"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"data\": {\"rcs_"
+      ],
+      "then": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "result": false,
+    "measures": []
+   }
+  },
+  {
+   "name": "capabilities_that_are_null",
+   "kinds": [
+    "capability",
+    "fails"
+   ],
+   "call": "rcs_check_capability",
+   "questioned": "A possible defect: a 2xx answer whose data is null raises AttributeError out of check_capability, where every refusal answers false.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "data": null
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'NoneType' object has no attribute 'get'",
+     "text": "'NoneType' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_capability_answer_that_is_a_list",
+   "kinds": [
+    "capability",
+    "fails"
+   ],
+   "call": "rcs_check_capability",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": []
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_capability_answer_that_is_no_json",
+   "kinds": [
+    "capability",
+    "fails"
+   ],
+   "call": "rcs_check_capability",
+   "questioned": "A possible defect: a 2xx answer that is no JSON raises JSONDecodeError out of check_capability, where every refusal answers false.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "agent_id": "roomkit_test_agent"
+   },
+   "request": {
+    "phone_number": "+15145559999"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://api.telnyx.com/v2/messaging/rcs/capabilities/roomkit_test_agent/+15145559999",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>ok</html>"
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "JSONDecodeError",
+     "message": "Expecting value: line 1 column 1 (char 0)",
+     "text": "Expecting value: line 1 column 1 (char 0)",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  }
+ ]
+}

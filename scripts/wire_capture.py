@@ -45,6 +45,7 @@ from roomkit.providers.image import (
     ImageOptions,
     ImageProvider,
 )
+from roomkit.providers.rcs import RCSProvider
 from roomkit.providers.sms import SMSProvider
 
 KEY = "placeholder-not-a-key"
@@ -65,6 +66,9 @@ IMAGE_WITH_OPTIONS = "image_generate_with_options"
 EMAIL_SEND = "email_send"
 # The call of an SMS provider a case runs (RFC §A.1).
 SMS_SEND = "sms_send"
+# The calls of an RCS provider a case may run (RFC §A.7).
+RCS_SEND = "rcs_send"
+RCS_CAPABILITY = "rcs_check_capability"
 
 # How the reads of a body fail after its chunks.
 LOST = "the connection is lost"
@@ -647,6 +651,43 @@ async def email_case(
 async def sms_case(case: Case, wire: Wire, construct: Callable[[], SMSProvider]) -> dict[str, Any]:
     """One case of an SMS provider, as ``send_case`` writes it."""
     return await send_case(case, wire, construct, sms_outcome)
+
+
+async def rcs_outcome(provider: RCSProvider, request: dict[str, Any]) -> dict[str, Any]:
+    """What ``send`` of an RCS provider gives for ``request``: its content,
+    ``to`` and ``fallback``; the result dumped whole, ``channel_used`` and
+    ``fallback`` among it."""
+
+    def send(event: RoomEvent) -> Awaitable[ProviderResult]:
+        return provider.send(event, request["to"], fallback=request["fallback"])
+
+    return await send_outcome(provider, send, request["content"])
+
+
+async def capability_outcome(provider: RCSProvider, request: dict[str, Any]) -> dict[str, Any]:
+    """What ``check_capability`` of an RCS provider answers for the number
+    ``request`` names, or the error it raised, and the measures it wrote on
+    the telemetry it was handed."""
+    measures = Measures()
+    provider._telemetry = measures  # type: ignore[attr-defined]
+    written: dict[str, Any]
+    try:
+        answered = await provider.check_capability(request["phone_number"])
+    except Exception as failed:
+        written = {"error": error_form(failed)}
+    else:
+        if not isinstance(answered, bool):
+            raise AssertionError(f"check_capability answered {answered!r}")
+        written = {"result": answered}
+    written["measures"] = measures.written
+    return written
+
+
+async def rcs_case(case: Case, wire: Wire, construct: Callable[[], RCSProvider]) -> dict[str, Any]:
+    """One case of an RCS provider, as ``send_case`` writes it: a send, or a
+    check of a number's capability."""
+    outcomes = {RCS_SEND: rcs_outcome, RCS_CAPABILITY: capability_outcome}
+    return await send_case(case, wire, construct, outcomes[case.call])
 
 
 def built_on(wire: Wire, construct: Callable[[], Any]) -> Any:

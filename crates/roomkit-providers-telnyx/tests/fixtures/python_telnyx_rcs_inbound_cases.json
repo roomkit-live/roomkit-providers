@@ -1,0 +1,5163 @@
+{
+ "generator": "scripts/generate_telnyx_rcs_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "73c56289dc473610db0e0a27313861514983d025",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "request": "payload is the webhook's body as the application decoded it, a JSON object; channel_id is the channel the message is said to come from; the other members are the parser's other keyword arguments.",
+  "message": "message is the InboundMessage the parser gave, dumped as JSON.",
+  "error": "error is what the parser raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to.",
+  "inbound": "Each case runs parse_telnyx_rcs_webhook(payload, channel_id) (parse) and parse_telnyx_rcs_webhook(payload, channel_id, strict=False) (parse_not_strict) on the same payload.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_message_carried_over_sms",
+  "a_file_without_its_payload",
+  "a_sender_that_is_text"
+ ],
+ "cases": [
+  {
+   "name": "a_text_message",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_text",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_sender",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_sender_without_a_number",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "carrier": "Example"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "carrier": "Example"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "carrier": "Example"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_agent",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "",
+       "agent_name": "",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "",
+       "agent_name": "",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_message_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": null,
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": null,
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_message_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_time_received",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": []
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": []
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": null,
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": []
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": null,
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_type",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_message_carried_over_sms",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "questioned": "A difference to decide: the type Telnyx names is copied into the metadata, RCS or not; the message reads alike.",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "SMS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "SMS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "SMS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "SMS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "SMS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "",
+       "media": [
+        {
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "content_type": "image/jpeg"
+        }
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/picture.jpg",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/picture.jpg",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_and_its_text",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [
+        {
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "content_type": "image/jpeg"
+        }
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/picture.jpg",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": "Hello from RCS"
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/picture.jpg",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": "Hello from RCS"
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "two_pictures",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [
+        {
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "content_type": "image/jpeg"
+        },
+        {
+         "url": "https://media.telnyx.example/rcs/picture.jpg?2",
+         "content_type": "image/png"
+        }
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "Hello from RCS",
+         "language": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/picture.jpg?2",
+         "mime_type": "image/png",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        }
+       ]
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          },
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg?2",
+           "content_type": "image/png"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "Hello from RCS",
+         "language": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/picture.jpg?2",
+         "mime_type": "image/png",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        }
+       ]
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          },
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg?2",
+           "content_type": "image/png"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_without_its_type",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [
+        {
+         "url": "https://media.telnyx.example/rcs/picture.jpg"
+        }
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/picture.jpg",
+       "mime_type": "application/octet-stream",
+       "filename": null,
+       "size_bytes": null,
+       "caption": "Hello from RCS"
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/picture.jpg",
+       "mime_type": "application/octet-stream",
+       "filename": null,
+       "size_bytes": null,
+       "caption": "Hello from RCS"
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_without_its_url",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [
+        {
+         "content_type": "image/jpeg"
+        }
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_whose_url_is_empty",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [
+        {
+         "url": ""
+        }
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": ""
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": ""
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_file_the_user_sent",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "user_file": {
+        "payload": {
+         "file_uri": "https://media.telnyx.example/rcs/menu.pdf",
+         "mime_type": "application/pdf",
+         "file_size": 9
+        }
+       }
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/menu.pdf",
+       "mime_type": "application/pdf",
+       "filename": null,
+       "size_bytes": null,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "payload": {
+           "file_uri": "https://media.telnyx.example/rcs/menu.pdf",
+           "mime_type": "application/pdf",
+           "file_size": 9
+          }
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://media.telnyx.example/rcs/menu.pdf",
+       "mime_type": "application/pdf",
+       "filename": null,
+       "size_bytes": null,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "payload": {
+           "file_uri": "https://media.telnyx.example/rcs/menu.pdf",
+           "mime_type": "application/pdf",
+           "file_size": 9
+          }
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_and_a_file",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [
+        {
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "content_type": "image/jpeg"
+        }
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "user_file": {
+        "payload": {
+         "file_uri": "https://media.telnyx.example/rcs/menu.pdf",
+         "mime_type": "application/pdf"
+        }
+       }
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "Hello from RCS",
+         "language": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/menu.pdf",
+         "mime_type": "application/pdf",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        }
+       ]
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "payload": {
+           "file_uri": "https://media.telnyx.example/rcs/menu.pdf",
+           "mime_type": "application/pdf"
+          }
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "Hello from RCS",
+         "language": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/picture.jpg",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://media.telnyx.example/rcs/menu.pdf",
+         "mime_type": "application/pdf",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        }
+       ]
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [
+          {
+           "url": "https://media.telnyx.example/rcs/picture.jpg",
+           "content_type": "image/jpeg"
+          }
+         ],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "payload": {
+           "file_uri": "https://media.telnyx.example/rcs/menu.pdf",
+           "mime_type": "application/pdf"
+          }
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_file_without_its_uri",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "user_file": {
+        "payload": {
+         "mime_type": "image/png"
+        }
+       }
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "payload": {
+           "mime_type": "image/png"
+          }
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "payload": {
+           "mime_type": "image/png"
+          }
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_file_without_its_payload",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "questioned": "A difference to decide: a user_file with no payload is read as no file, its other members dropped.",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "user_file": {
+        "thumbnail": {}
+       }
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "thumbnail": {}
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "user_file": {
+          "thumbnail": {}
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_suggestion_s_response",
+   "kinds": [
+    "inbound",
+    "rich"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Yes",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "suggestion_response": {
+        "postback_data": "confirm",
+        "text": "Yes"
+       }
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Yes",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Yes",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "suggestion_response": {
+          "postback_data": "confirm",
+          "text": "Yes"
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": {
+        "postback_data": "confirm",
+        "text": "Yes"
+       },
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Yes",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Yes",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "suggestion_response": {
+          "postback_data": "confirm",
+          "text": "Yes"
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": {
+        "postback_data": "confirm",
+        "text": "Yes"
+       },
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_location",
+   "kinds": [
+    "inbound",
+    "rich"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "location": {
+        "latitude": 45.5,
+        "longitude": -73.6
+       }
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "location": {
+          "latitude": 45.5,
+          "longitude": -73.6
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": {
+        "latitude": 45.5,
+        "longitude": -73.6
+       }
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00",
+         "location": {
+          "latitude": 45.5,
+          "longitude": -73.6
+         }
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": {
+        "latitude": 45.5,
+        "longitude": -73.6
+       }
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_delivery_status",
+   "kinds": [
+    "inbound",
+    "refused"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.finalized",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "outbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "Not an inbound message (event_type=message.finalized, direction=outbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "text": "Not an inbound message (event_type=message.finalized, direction=outbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.finalized",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "outbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_message_sent",
+   "kinds": [
+    "inbound",
+    "refused"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.sent",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "outbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "Not an inbound message (event_type=message.sent, direction=outbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "text": "Not an inbound message (event_type=message.sent, direction=outbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.sent",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "outbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_outbound_message_received",
+   "kinds": [
+    "inbound",
+    "refused"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "outbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "Not an inbound message (event_type=message.received, direction=outbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "text": "Not an inbound message (event_type=message.received, direction=outbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "outbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_direction",
+   "kinds": [
+    "inbound",
+    "refused"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "Not an inbound message (event_type=message.received, direction=unknown). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "text": "Not an inbound message (event_type=message.received, direction=unknown). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received",
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_event_type",
+   "kinds": [
+    "inbound",
+    "refused"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": null,
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "Not an inbound message (event_type=None, direction=inbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "text": "Not an inbound message (event_type=None, direction=inbound). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello from RCS",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "raw_payload": {
+       "data": {
+        "event_type": null,
+        "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+        "occurred_at": "2026-01-01T00:00:00.000+00:00",
+        "payload": {
+         "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+         "record_type": "message",
+         "direction": "inbound",
+         "type": "RCS",
+         "from": {
+          "phone_number": "+15145559999",
+          "carrier": "Example Mobile"
+         },
+         "to": {
+          "agent_id": "roomkit_test_agent",
+          "agent_name": "RoomKit Test"
+         },
+         "text": "Hello from RCS",
+         "media": [],
+         "received_at": "2026-01-01T00:00:00.000+00:00"
+        },
+        "record_type": "event"
+       },
+       "meta": {
+        "attempt": 1,
+        "delivered_to": "https://example.com/webhooks"
+       }
+      },
+      "provider_message_id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+      "metadata": {
+       "agent_id": "roomkit_test_agent",
+       "agent_name": "RoomKit Test",
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_payload",
+   "kinds": [
+    "inbound",
+    "refused"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {},
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "Not an inbound message (event_type=unknown, direction=unknown). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "text": "Not an inbound message (event_type=unknown, direction=unknown). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "agent_id": "",
+       "agent_name": "",
+       "received_at": null,
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "data_without_a_payload",
+   "kinds": [
+    "inbound",
+    "refused"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "Not an inbound message (event_type=message.received, direction=unknown). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "text": "Not an inbound message (event_type=message.received, direction=unknown). Use extract_sms_meta() with meta.is_inbound to filter webhooks.",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "data": {
+        "event_type": "message.received"
+       }
+      },
+      "provider_message_id": null,
+      "metadata": {
+       "agent_id": "",
+       "agent_name": "",
+       "received_at": null,
+       "type": "RCS",
+       "suggestion_response": null,
+       "location": null
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_that_is_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [
+        null
+       ],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'NoneType' object has no attribute 'get'",
+      "text": "'NoneType' object has no attribute 'get'",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'NoneType' object has no attribute 'get'",
+      "text": "'NoneType' object has no attribute 'get'",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_file_that_is_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00",
+       "user_file": null
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'NoneType' object has no attribute 'get'",
+      "text": "'NoneType' object has no attribute 'get'",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'NoneType' object has no attribute 'get'",
+      "text": "'NoneType' object has no attribute 'get'",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "media_that_are_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": null,
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "TypeError",
+      "message": "'NoneType' object is not iterable",
+      "text": "'NoneType' object is not iterable",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "error": {
+      "class": "TypeError",
+      "message": "'NoneType' object is not iterable",
+      "text": "'NoneType' object is not iterable",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_sender_that_is_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "questioned": "A possible defect: a sender written as a text, not an object, raises AttributeError out of the parser.",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": "+15145559999",
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'str' object has no attribute 'get'",
+      "text": "'str' object has no attribute 'get'",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'str' object has no attribute 'get'",
+      "text": "'str' object has no attribute 'get'",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_text_that_is_no_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": "b0c7e8cb-6227-4c74-9f32-c7f80c30934b",
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": 42,
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for TextContent\nbody\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for TextContent\nbody\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_message_id_that_is_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": {
+      "event_type": "message.received",
+      "id": "4ee8c3a6-4995-4309-a3c6-38e3db9ea4be",
+      "occurred_at": "2026-01-01T00:00:00.000+00:00",
+      "payload": {
+       "id": 7,
+       "record_type": "message",
+       "direction": "inbound",
+       "type": "RCS",
+       "from": {
+        "phone_number": "+15145559999",
+        "carrier": "Example Mobile"
+       },
+       "to": {
+        "agent_id": "roomkit_test_agent",
+        "agent_name": "RoomKit Test"
+       },
+       "text": "Hello from RCS",
+       "media": [],
+       "received_at": "2026-01-01T00:00:00.000+00:00"
+      },
+      "record_type": "event"
+     },
+     "meta": {
+      "attempt": 1,
+      "delivered_to": "https://example.com/webhooks"
+     }
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "3 validation errors for InboundMessage\nexternal_id\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nidempotency_key\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "3 validation errors for InboundMessage\nexternal_id\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nidempotency_key\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "data_that_is_a_list",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "data": []
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'list' object has no attribute 'get'",
+      "text": "'list' object has no attribute 'get'",
+      "raised_from": null
+     }
+    },
+    "parse_not_strict": {
+     "error": {
+      "class": "AttributeError",
+      "message": "'list' object has no attribute 'get'",
+      "text": "'list' object has no attribute 'get'",
+      "raised_from": null
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,2903 @@
+{
+ "generator": "scripts/generate_twilio_rcs_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "73c56289dc473610db0e0a27313861514983d025",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "request": "payload is the webhook's body as the application decoded it, a JSON object; channel_id is the channel the message is said to come from; the other members are the parser's other keyword arguments.",
+  "message": "message is the InboundMessage the parser gave, dumped as JSON.",
+  "error": "error is what the parser raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to.",
+  "inbound": "Each case runs parse_twilio_rcs_webhook(payload, channel_id) (parse); the payloads of the SMS provider's inbound cases come first, under their names.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_status_callback",
+  "a_count_that_is_no_number"
+ ],
+ "cases": [
+  {
+   "name": "a_text_message",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_body",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_body",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_sender",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_recipient",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_message_sid",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": null,
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_message_sid",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_whatsapp_sender",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "whatsapp:+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "whatsapp:+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "whatsapp:+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_city_state_or_country",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "SmsStatus": "received",
+     "Body": "Hello there",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "SmsStatus": "received",
+       "Body": "Hello there",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "only_a_sender",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "From": "+15145559999"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "From": "+15145559999"
+      },
+      "provider_message_id": null,
+      "metadata": {
+       "to": "",
+       "account_sid": "",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_payload",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {},
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "to": "",
+       "account_sid": "",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_status_callback",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "questioned": "A difference to decide: a status callback is read as an inbound message of no text: is_inbound is true and is_status false, Twilio's meta having no direction.",
+   "config": {},
+   "request": {
+    "payload": {
+     "MessageSid": "SM0001",
+     "MessageStatus": "delivered",
+     "SmsStatus": "delivered",
+     "To": "+15145559999",
+     "From": "+15145551234",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145551234",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "MessageSid": "SM0001",
+       "MessageStatus": "delivered",
+       "SmsStatus": "delivered",
+       "To": "+15145559999",
+       "From": "+15145551234",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "ApiVersion": "2010-04-01"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145559999",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "1",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "1",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "MediaContentType0": "image/jpeg"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "1",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_and_its_text",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "1",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Look at this",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": "Look at this"
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "1",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Look at this",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "MediaContentType0": "image/jpeg"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "1",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "two_pictures_and_a_text",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "2",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Two of them",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg",
+     "MediaUrl1": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+     "MediaContentType1": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "Two of them",
+         "language": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        }
+       ]
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "2",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Two of them",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "MediaContentType0": "image/jpeg",
+       "MediaUrl1": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+       "MediaContentType1": "image/jpeg"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "2",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_picture_without_its_type",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "1",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "mime_type": "application/octet-stream",
+       "filename": null,
+       "size_bytes": null,
+       "caption": "Hello there"
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "1",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "1",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_count_beyond_its_urls",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "3",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl1": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+     "MediaContentType1": "image/png"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+       "mime_type": "image/png",
+       "filename": null,
+       "size_bytes": null,
+       "caption": "Hello there"
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "3",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl1": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+       "MediaContentType1": "image/png"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "3",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_media_url",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "1",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "",
+     "MediaContentType0": "x"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "1",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "",
+       "MediaContentType0": "x"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "1",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "twenty_one_pictures",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "21",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg",
+     "MediaUrl1": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+     "MediaContentType1": "image/jpeg",
+     "MediaUrl2": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME02",
+     "MediaContentType2": "image/jpeg",
+     "MediaUrl3": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME03",
+     "MediaContentType3": "image/jpeg",
+     "MediaUrl4": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME04",
+     "MediaContentType4": "image/jpeg",
+     "MediaUrl5": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME05",
+     "MediaContentType5": "image/jpeg",
+     "MediaUrl6": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME06",
+     "MediaContentType6": "image/jpeg",
+     "MediaUrl7": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME07",
+     "MediaContentType7": "image/jpeg",
+     "MediaUrl8": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME08",
+     "MediaContentType8": "image/jpeg",
+     "MediaUrl9": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME09",
+     "MediaContentType9": "image/jpeg",
+     "MediaUrl10": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME010",
+     "MediaContentType10": "image/jpeg",
+     "MediaUrl11": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME011",
+     "MediaContentType11": "image/jpeg",
+     "MediaUrl12": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME012",
+     "MediaContentType12": "image/jpeg",
+     "MediaUrl13": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME013",
+     "MediaContentType13": "image/jpeg",
+     "MediaUrl14": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME014",
+     "MediaContentType14": "image/jpeg",
+     "MediaUrl15": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME015",
+     "MediaContentType15": "image/jpeg",
+     "MediaUrl16": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME016",
+     "MediaContentType16": "image/jpeg",
+     "MediaUrl17": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME017",
+     "MediaContentType17": "image/jpeg",
+     "MediaUrl18": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME018",
+     "MediaContentType18": "image/jpeg",
+     "MediaUrl19": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME019",
+     "MediaContentType19": "image/jpeg",
+     "MediaUrl20": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME020",
+     "MediaContentType20": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME02",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME03",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME04",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME05",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME06",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME07",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME08",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME09",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME010",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME011",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME012",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME013",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME014",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME015",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME016",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME017",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME018",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        },
+        {
+         "type": "media",
+         "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME019",
+         "mime_type": "image/jpeg",
+         "filename": null,
+         "size_bytes": null,
+         "caption": null
+        }
+       ]
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "21",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "MediaContentType0": "image/jpeg",
+       "MediaUrl1": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME01",
+       "MediaContentType1": "image/jpeg",
+       "MediaUrl2": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME02",
+       "MediaContentType2": "image/jpeg",
+       "MediaUrl3": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME03",
+       "MediaContentType3": "image/jpeg",
+       "MediaUrl4": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME04",
+       "MediaContentType4": "image/jpeg",
+       "MediaUrl5": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME05",
+       "MediaContentType5": "image/jpeg",
+       "MediaUrl6": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME06",
+       "MediaContentType6": "image/jpeg",
+       "MediaUrl7": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME07",
+       "MediaContentType7": "image/jpeg",
+       "MediaUrl8": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME08",
+       "MediaContentType8": "image/jpeg",
+       "MediaUrl9": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME09",
+       "MediaContentType9": "image/jpeg",
+       "MediaUrl10": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME010",
+       "MediaContentType10": "image/jpeg",
+       "MediaUrl11": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME011",
+       "MediaContentType11": "image/jpeg",
+       "MediaUrl12": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME012",
+       "MediaContentType12": "image/jpeg",
+       "MediaUrl13": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME013",
+       "MediaContentType13": "image/jpeg",
+       "MediaUrl14": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME014",
+       "MediaContentType14": "image/jpeg",
+       "MediaUrl15": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME015",
+       "MediaContentType15": "image/jpeg",
+       "MediaUrl16": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME016",
+       "MediaContentType16": "image/jpeg",
+       "MediaUrl17": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME017",
+       "MediaContentType17": "image/jpeg",
+       "MediaUrl18": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME018",
+       "MediaContentType18": "image/jpeg",
+       "MediaUrl19": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME019",
+       "MediaContentType19": "image/jpeg",
+       "MediaUrl20": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME020",
+       "MediaContentType20": "image/jpeg"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "21",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "urls_and_no_count",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_count_of_spaces_and_digits",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": " 1 ",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": " 1 ",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "MediaContentType0": "image/jpeg"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": " 1 ",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_count_that_is_a_number",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": 1,
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "media",
+       "url": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "mime_type": "image/jpeg",
+       "filename": null,
+       "size_bytes": null,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": 1,
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "MediaContentType0": "image/jpeg"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": 1,
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_negative_count",
+   "kinds": [
+    "inbound",
+    "media"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "-1",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "-1",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+       "MediaContentType0": "image/jpeg"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "-1",
+       "channel": "rcs",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_count_that_is_no_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "questioned": "A possible defect: a NumMedia that is no integer raises ValueError out of the parser and the reader.",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "one",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "invalid literal for int() with base 10: 'one'",
+      "text": "invalid literal for int() with base 10: 'one'",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_count_that_is_a_decimal",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "1.0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MediaUrl0": "https://api.twilio.com/2010-04-01/Accounts/AC01/Messages/MM01/Media/ME00",
+     "MediaContentType0": "image/jpeg"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValueError",
+      "message": "invalid literal for int() with base 10: '1.0'",
+      "text": "invalid literal for int() with base 10: '1.0'",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_body_that_is_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "Body": null
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for TextContent\nbody\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_sender_that_is_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "ApiVersion": "2010-04-01",
+     "From": null
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for InboundMessage\nsender_id\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_message_sid_that_is_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": 42,
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "3 validation errors for InboundMessage\nexternal_id\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nidempotency_key\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=42, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_rcs_message",
+   "kinds": [
+    "inbound",
+    "rcs"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "Channel": "rcs",
+     "MessagingServiceSid": "MG0123456789abcdef0123456789abcdef"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "Channel": "rcs",
+       "MessagingServiceSid": "MG0123456789abcdef0123456789abcdef"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": "MG0123456789abcdef0123456789abcdef"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_rcs_message_without_its_channel",
+   "kinds": [
+    "inbound",
+    "rcs"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "MessagingServiceSid": "MG0123456789abcdef0123456789abcdef"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "MessagingServiceSid": "MG0123456789abcdef0123456789abcdef"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "rcs",
+       "messaging_service_sid": "MG0123456789abcdef0123456789abcdef"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_message_carried_over_sms",
+   "kinds": [
+    "inbound",
+    "rcs"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "Channel": "sms",
+     "MessagingServiceSid": "MG0123456789abcdef0123456789abcdef"
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "Channel": "sms",
+       "MessagingServiceSid": "MG0123456789abcdef0123456789abcdef"
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "sms",
+       "messaging_service_sid": "MG0123456789abcdef0123456789abcdef"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_channel",
+   "kinds": [
+    "inbound",
+    "rcs"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "Channel": "",
+     "MessagingServiceSid": ""
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "Channel": "",
+       "MessagingServiceSid": ""
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": "",
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_channel_that_is_no_text",
+   "kinds": [
+    "inbound",
+    "rcs"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "ToCountry": "CA",
+     "ToState": "QC",
+     "SmsMessageSid": "SM0001",
+     "NumMedia": "0",
+     "ToCity": "MONTREAL",
+     "FromZip": "",
+     "SmsSid": "SM0001",
+     "FromState": "QC",
+     "SmsStatus": "received",
+     "FromCity": "MONTREAL",
+     "Body": "Hello there",
+     "FromCountry": "CA",
+     "To": "+15145551234",
+     "ToZip": "",
+     "NumSegments": "1",
+     "MessageSid": "SM0001",
+     "AccountSid": "AC-placeholder-not-an-account-sid",
+     "From": "+15145559999",
+     "ApiVersion": "2010-04-01",
+     "Channel": 7
+    },
+    "channel_id": "rcs-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "rcs-main",
+      "sender_id": "+15145559999",
+      "content": {
+       "type": "text",
+       "body": "Hello there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "SM0001",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "SM0001",
+      "raw_payload": {
+       "ToCountry": "CA",
+       "ToState": "QC",
+       "SmsMessageSid": "SM0001",
+       "NumMedia": "0",
+       "ToCity": "MONTREAL",
+       "FromZip": "",
+       "SmsSid": "SM0001",
+       "FromState": "QC",
+       "SmsStatus": "received",
+       "FromCity": "MONTREAL",
+       "Body": "Hello there",
+       "FromCountry": "CA",
+       "To": "+15145551234",
+       "ToZip": "",
+       "NumSegments": "1",
+       "MessageSid": "SM0001",
+       "AccountSid": "AC-placeholder-not-an-account-sid",
+       "From": "+15145559999",
+       "ApiVersion": "2010-04-01",
+       "Channel": 7
+      },
+      "provider_message_id": "SM0001",
+      "metadata": {
+       "to": "+15145551234",
+       "account_sid": "AC-placeholder-not-an-account-sid",
+       "num_media": "0",
+       "channel": 7,
+       "messaging_service_sid": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  }
+ ]
+}
