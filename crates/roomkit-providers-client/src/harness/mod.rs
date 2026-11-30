@@ -33,6 +33,7 @@
 )]
 
 mod compare;
+mod delivery;
 pub mod email;
 pub mod fake;
 pub mod images;
@@ -44,6 +45,7 @@ mod python_float;
 pub(crate) mod python_repr;
 pub mod self_test;
 pub mod shape;
+pub mod sms;
 pub mod tls;
 
 use std::collections::BTreeMap;
@@ -313,9 +315,11 @@ struct Expected {
     results: Option<Vec<Value>>,
     /// Every attempt an image provider's progress callback was told of.
     progress: Option<Vec<Value>>,
-    /// An email provider's result.
+    /// A delivery provider's result: an email provider's, an SMS
+    /// provider's.
     result: Option<Value>,
-    /// The measures an email provider wrote on the telemetry it was handed.
+    /// The measures a delivery provider wrote on the telemetry it was
+    /// handed.
     measures: Option<Vec<Value>>,
     error: Option<Failure>,
 }
@@ -359,9 +363,10 @@ pub enum Outcome {
     /// An image provider's call: the images, or the failure, and every
     /// attempt its progress callback was told of, in order.
     Images(Result<Vec<ImageResult>, ImageError>, Vec<ImageAttempt>),
-    /// An email provider's send: its result, or the error standing for
-    /// what Python's raised, and the measures it wrote on the telemetry it
-    /// ran under, each `{name, unit, attributes}`.
+    /// A delivery provider's send, an email provider's or an SMS
+    /// provider's: its result, or the error standing for what Python's
+    /// raised, and the measures it wrote on the telemetry it ran under,
+    /// each `{name, unit, attributes}`.
     Delivery(Result<ProviderResult, ProviderError>, Vec<Value>),
 }
 

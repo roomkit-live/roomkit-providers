@@ -125,11 +125,26 @@ const MULTIPART: &str = "multipart/form-data";
 /// The header a client names itself in.
 const USER_AGENT: &str = "user-agent";
 
+/// The scheme of Basic credentials, as a header writes it before them.
+const BASIC: &str = "Basic ";
+
+/// Whether a header's value, as a fixture records it, writes Basic
+/// credentials decoded, `Basic <user>:<password>`, as an SMS fixture does:
+/// a colon, which no base64 holds, follows the scheme. Such a header is
+/// compared with what the provider's credentials decode to.
+fn written_decoded(value: &str) -> bool {
+    value
+        .strip_prefix(BASIC)
+        .is_some_and(|credentials| credentials.contains(':'))
+}
+
 /// Where the headers of the request `seen`, the one at `at`, differ from
 /// those Python `sent`: each recorded header as Python sent it, or absent
 /// where Python sent none, no header twice, and no other header than the
 /// transport's own. A recorded header names the key it carried, the
-/// configuration's or the request's, where `replayed` holds it.
+/// configuration's or the request's, where `replayed` holds it; one that
+/// writes Basic credentials decoded is compared decoded
+/// ([`written_decoded`]).
 ///
 /// The `User-Agent` is the one header compared otherwise. A fixture leaves
 /// out the one Python's SDK writes, so no case records it but one whose
@@ -163,7 +178,11 @@ fn headers_differ(
             Some((kind, _)) if expected.as_deref() == Some(MULTIPART) => kind.to_owned(),
             _ => given.clone(),
         };
-        let given = seen.headers.get(name).map(without_boundary);
+        let given = if expected.as_deref().is_some_and(written_decoded) {
+            seen.basic(name).map(|decoded| format!("{BASIC}{decoded}"))
+        } else {
+            seen.headers.get(name).map(without_boundary)
+        };
         if given != expected {
             found.push(format!(
                 "request {at}: {name} is {:?}",
@@ -349,7 +368,7 @@ pub(super) fn differences(case: &Case, replayed: &Replayed) -> Vec<String> {
         return found;
     }
     if let Some(unbuilt) = &replayed.unbuilt {
-        if !super::email::refused_as_python(case, unbuilt) {
+        if !super::delivery::refused_as_python(case, unbuilt) {
             found.push(format!("the provider is not built: {}", unbuilt.message));
         }
         return found;
@@ -397,7 +416,7 @@ pub(super) fn differences(case: &Case, replayed: &Replayed) -> Vec<String> {
             super::images::differs(case, given, told, &mut found);
         }
         Some(Outcome::Delivery(given, measures)) => {
-            super::email::differs(case, given, measures, &mut found);
+            super::delivery::differs(case, given, measures, &mut found);
         }
         None => found.push("nothing was asked".to_owned()),
     }

@@ -1,10 +1,41 @@
-//! The Twilio SMS provider of `RoomKit` Providers, to come: Python's
-//! `TwilioSMSProvider` ported to Rust. For now the crate holds the cases
-//! captured on `RoomKit`'s Python provider that the port is held to, in
-//! `tests/fixtures`: what it sends of a message and what it gives
-//! (`python_twilio_sms_cases.json`), what its signature check decides
-//! (`python_twilio_sms_signature_cases.json`), and what its webhook parser
-//! and the readers of `WebhookMeta` make of a payload
-//! (`python_twilio_sms_inbound_cases.json`).
+//! The Twilio SMS provider of `RoomKit` Providers.
+//!
+//! - [`TwilioSms`]: Python's `TwilioSMSProvider`. It sends a room's message
+//!   to a phone number through Twilio's Messages API, its text and up to
+//!   ten pictures, from the configuration's number or through its
+//!   messaging service, and answers with the result Python's gives: the
+//!   message's sid, or why it was not sent. It checks the signature Twilio
+//!   puts on a webhook ([`TwilioSms::verify_signature`]).
+//! - [`TwilioConfig`]: what the provider is configured with, the
+//!   `TwilioConfig` of `RoomKit`'s Python implementation: the same names,
+//!   the same defaults and the same JSON form.
+//! - [`parse_twilio_webhook`] and [`extract_twilio_meta`]: the message a
+//!   webhook of Twilio's brings, and what it says, normalized as
+//!   `RoomKit`'s `WebhookMeta`, as Python's functions of the same names
+//!   read them.
+//!
+//! The provider is held to three tables of cases captured on `RoomKit`'s
+//! Python provider, in `tests/fixtures`: what it sends of a message and
+//! what it gives (`python_twilio_sms_cases.json`), what its signature check
+//! decides (`python_twilio_sms_signature_cases.json`), and what the webhook
+//! readers make of a payload (`python_twilio_sms_inbound_cases.json`).
+//!
+//! It is built on `roomkit-providers-client`, the HTTP client every
+//! provider of this repository shares, and on `RoomKit`'s Rust core for
+//! the SMS provider interface, the event a room delivers and the result a
+//! send answers. It needs no Python.
 
 #![forbid(unsafe_code)]
+
+mod config;
+mod provider;
+#[cfg(test)]
+mod replay;
+mod signature;
+#[cfg(test)]
+mod tests;
+mod webhook;
+
+pub use config::TwilioConfig;
+pub use provider::{TwilioSms, TwilioVerifyOptions};
+pub use webhook::{extract_twilio_meta, parse_twilio_webhook};

@@ -1,7 +1,8 @@
 //! What the providers that deliver a room's messages to a vendor do alike
 //! (RFC Appendix A, a transport channel's provider): the result of a
 //! failed delivery, in the words of Python's `roomkit.providers.http_errors`,
-//! and the bodies an email takes of an event's content.
+//! the bodies an email takes of an event's content, and the text and the
+//! pictures an SMS takes of it ([`sms_body`], [`media_urls`]).
 //!
 //! Such a provider answers a refusal with a result, never an error: it
 //! reads every answer itself ([`Client::answer`](crate::Client::answer)),
@@ -11,10 +12,15 @@ use std::fmt::Write as _;
 use std::time::Instant;
 
 use roomkit::telemetry::{RecordMetricOptions, current_telemetry};
-use roomkit_core::model::{EventContent, Metadata, ProviderResult};
+use roomkit_core::model::{EventContent, Metadata, ProviderResult, python_float};
+use roomkit_core::rules::python_repr;
 use serde_json::Value;
 
 use crate::{Answered, Exit, Failure};
+
+mod sms;
+
+pub use self::sms::{media_urls, sms_body};
 
 /// What a vendor's provider reads of the JSON body of a refusal of status
 /// 400: the result's error and its data, Python's `parse_400` callback.
@@ -52,6 +58,48 @@ pub fn refused(exit: &Exit, answered: &Answered, read_400: Option<ReadRefusal>) 
         status => format!("http_{status}"),
     };
     failed(error)
+}
+
+/// `value` as Python's `str()` writes what JSON reads it as, which a
+/// vendor's reader of a refusal puts in its words (`f"twilio_{code}"`): a
+/// string as it is, `None`, `True` and `False`, an integer in its digits,
+/// a float in Python's form, a list and a dict as Python's `repr` writes
+/// them, their strings quoted.
+#[must_use]
+pub fn python_str(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) | Value::Object(_) => {
+            repr_of(value)
+        }
+    }
+}
+
+/// `value` as Python's `repr()` writes what JSON reads it as.
+fn repr_of(value: &Value) -> String {
+    match value {
+        Value::Null => "None".to_owned(),
+        Value::Bool(true) => "True".to_owned(),
+        Value::Bool(false) => "False".to_owned(),
+        Value::Number(number) => match (number.as_i64(), number.as_u64(), number.as_f64()) {
+            (Some(integer), ..) => integer.to_string(),
+            (None, Some(integer), _) => integer.to_string(),
+            (None, None, Some(float)) => python_float(float),
+            (None, None, None) => number.to_string(),
+        },
+        Value::String(text) => python_repr(text),
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(repr_of).collect();
+            format!("[{}]", items.join(", "))
+        }
+        Value::Object(members) => {
+            let members: Vec<String> = members
+                .iter()
+                .map(|(name, member)| format!("{}: {}", python_repr(name), repr_of(member)))
+                .collect();
+            format!("{{{}}}", members.join(", "))
+        }
+    }
 }
 
 /// The JSON document `body` holds, as Python's `json.loads` of its bytes
@@ -248,6 +296,20 @@ mod tests {
         let echoed = answered(400, r#"{"detail": ["key the-configured-key"]}"#);
         let read = refused(&exit, &echoed, Some(with_data));
         assert_eq!(read.metadata["detail"], serde_json::json!(["key [***]"]));
+    }
+
+    /// What Python's `f"{code}"` writes of each value JSON reads.
+    #[test]
+    fn a_value_is_written_as_python_s_str_writes_it() {
+        let said = |value: Value| python_str(&value);
+        assert_eq!(said(json!("21610")), "21610");
+        assert_eq!(said(json!(21211)), "21211");
+        assert_eq!(said(json!(null)), "None");
+        assert_eq!(said(json!(true)), "True");
+        assert_eq!(said(json!(1.0)), "1.0");
+        assert_eq!(said(json!(1e16)), "1e+16");
+        assert_eq!(said(json!([1, "a", null])), "[1, 'a', None]");
+        assert_eq!(said(json!({"k": false})), "{'k': False}");
     }
 
     /// The bytes Python's `urlencode` writes, `*` and `~` among them.
