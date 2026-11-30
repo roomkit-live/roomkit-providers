@@ -1,10 +1,42 @@
-//! The Telnyx SMS provider of `RoomKit` Providers, to come: Python's
-//! `TelnyxSMSProvider` ported to Rust. For now the crate holds the cases
-//! captured on `RoomKit`'s Python provider that the port is held to, in
-//! `tests/fixtures`: what it sends of a message and what it gives
-//! (`python_telnyx_sms_cases.json`), what its signature check decides
-//! (`python_telnyx_sms_signature_cases.json`), and what its webhook parser
-//! and the readers of `WebhookMeta` make of a payload
-//! (`python_telnyx_sms_inbound_cases.json`).
+//! The Telnyx SMS provider of `RoomKit` Providers.
+//!
+//! - [`TelnyxSms`]: Python's `TelnyxSMSProvider`. It sends a room's message
+//!   to a phone number through Telnyx's Messages API, its text and its
+//!   pictures, from the configuration's number unless the send names
+//!   another, through the configuration's messaging profile when it names
+//!   one, and answers with the result Python's gives: the message's id, or
+//!   why it was not sent. It checks the Ed25519 signature Telnyx puts on a
+//!   webhook, and that its timestamp is recent
+//!   ([`TelnyxSms::verify_signature`]).
+//! - [`TelnyxConfig`]: what the provider is configured with, the
+//!   `TelnyxConfig` of `RoomKit`'s Python implementation: the same names,
+//!   the same defaults and the same JSON form.
+//! - [`parse_telnyx_webhook`] and [`extract_telnyx_meta`]: the message a
+//!   webhook of Telnyx's brings, and what it says, normalized as `RoomKit`'s
+//!   `WebhookMeta`, as Python's functions of the same names read them.
+//!
+//! The provider is held to three tables of cases captured on `RoomKit`'s
+//! Python provider, in `tests/fixtures`: what it sends of a message and
+//! what it gives (`python_telnyx_sms_cases.json`), what its signature check
+//! decides (`python_telnyx_sms_signature_cases.json`), and what the webhook
+//! readers make of a payload (`python_telnyx_sms_inbound_cases.json`).
+//!
+//! It is built on `roomkit-providers-client`, the HTTP client every
+//! provider of this repository shares, and on `RoomKit`'s Rust core for
+//! the SMS provider interface, the event a room delivers and the result a
+//! send answers. It needs no Python.
 
 #![forbid(unsafe_code)]
+
+mod config;
+mod provider;
+#[cfg(test)]
+mod replay;
+mod signature;
+#[cfg(test)]
+mod tests;
+mod webhook;
+
+pub use config::TelnyxConfig;
+pub use provider::{TelnyxSms, TelnyxSmsOptions, TelnyxVerifyOptions};
+pub use webhook::{ParseTelnyxWebhookOptions, extract_telnyx_meta, parse_telnyx_webhook};
