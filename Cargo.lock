@@ -2293,6 +2293,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-teams"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "roomkit",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "serde_json",
+]
+
+[[package]]
 name = "roomkit-providers-telegram"
 version = "0.1.0-alpha.1"
 dependencies = [

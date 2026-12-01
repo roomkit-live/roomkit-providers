@@ -1,0 +1,27 @@
+[package]
+name = "roomkit-providers-teams"
+description = "The Microsoft Teams provider: a room's messages sent through the Bot Framework, held to the cases of RoomKit's Python provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+include = ["/LICENSE", "/src", "/tests"]
+keywords = ["teams", "provider", "bot-framework", "roomkit"]
+categories = ["api-bindings"]
+
+[dependencies]
+# RoomKit's core: the Teams provider interface the provider implements, the
+# event a room delivers, the result a send answers, and the message an
+# activity brings.
+roomkit = { workspace = true }
+roomkit-core = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The replay of the recorded cases.
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+
+[lints]
+workspace = true

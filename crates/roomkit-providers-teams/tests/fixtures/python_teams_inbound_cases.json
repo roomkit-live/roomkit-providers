@@ -1,0 +1,5742 @@
+{
+ "generator": "scripts/generate_teams_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "04034cc78db215cb877a9ce13c59d4087b0ef1ac",
+ "roomkit_dirty": false,
+ "botbuilder.core_version": "4.17.0",
+ "pydantic_version": "2.13.5",
+ "httpx_version": "0.28.1",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "request": "reader names the function called; payload is the activity as the application decoded it, a JSON value; channel_id is the channel parse_teams_webhook says the messages come from; bot_id, where given, is the bot id is_bot_added is passed.",
+  "expected": "messages is the list of InboundMessage parse_teams_webhook gave, each dumped as JSON; fields the dict parse_teams_activity gave; added what is_bot_added decided; reactions the list parse_teams_reactions gave; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "webhook_a_personal_message",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_group_message_mentioning_the_bot",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_group_message_without_the_mention",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": []
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": []
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": false,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_channel_message",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:general@thread.tacv2",
+        "conversationType": "channel"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:general@thread.tacv2",
+       "conversation_type": "channel",
+       "is_group": true,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_group_by_is_group_alone",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:g@thread.v2",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:g@thread.v2",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:g@thread.v2",
+       "conversation_type": "personal",
+       "is_group": true,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_is_group_a_truthy_text",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:g@thread.v2",
+      "isGroup": "yes"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:g@thread.v2",
+        "isGroup": "yes"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:g@thread.v2",
+       "conversation_type": "personal",
+       "is_group": "yes",
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_is_group_false_and_a_group_type",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:g",
+      "isGroup": false,
+      "conversationType": "groupChat"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:g",
+        "isGroup": false,
+        "conversationType": "groupChat"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:g",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_is_group_zero",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1",
+      "isGroup": 0
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1",
+        "isGroup": 0
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_two_mentions_stripped",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> hi <at>Bob</at>  there",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "hi there",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> hi <at>Bob</at>  there",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_mention_with_a_tag_inside",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>Room<b>Bot</b></at> hi",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "<at>Room<b>Bot</b></at> hi",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>Room<b>Bot</b></at> hi",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_personal_message_keeps_its_tags",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> hello",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "<at>RoomBot</at> hello",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> hello",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_text_with_surrounding_space",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "  padded \n",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "padded",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "  padded \n",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_text_beyond_ascii",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Bonjour \u2713 \ud83d\udce6 \u00fcn\u00efc\u00f6d\u00e9",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Bonjour \u2713 \ud83d\udce6 \u00fcn\u00efc\u00f6d\u00e9",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Bonjour \u2713 \ud83d\udce6 \u00fcn\u00efc\u00f6d\u00e9",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_text_between_file_separators",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "\u001cHello\u001f",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "\u001cHello\u001f",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_reply_in_a_thread",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ],
+     "replyToId": "1767225500000"
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": "1767225500000",
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ],
+       "replyToId": "1767225500000"
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": "1767225500000"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_an_empty_reply_to_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": ""
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "replyToId": ""
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_no_activity_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "type": "message",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": null,
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_an_empty_activity_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "type": "message",
+       "id": "",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_blank_activity_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "  ",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "  ",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "type": "message",
+       "id": "  ",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "  ",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_no_sender",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_no_conversation",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       }
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_no_recipient_in_a_group",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "28:bot-aad-1",
+          "name": "RoomBot"
+         },
+         "text": "<at>RoomBot</at>"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": false,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_mention_of_someone_else",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "29:bob"
+       }
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention",
+         "mentioned": {
+          "id": "29:bob"
+         }
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": false,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_a_mention_without_mentioned",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "mention"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": false,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_entities_of_other_types",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "clientInfo",
+       "locale": "fr-FR"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello group",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "19:group@thread.v2",
+        "conversationType": "groupChat",
+        "isGroup": true
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at> Hello group",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "entities": [
+        {
+         "type": "clientInfo",
+         "locale": "fr-FR"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "19:group@thread.v2",
+       "conversation_type": "groupChat",
+       "is_group": true,
+       "bot_mentioned": false,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_no_service_url_nor_tenant",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams"
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams"
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "",
+       "tenant_id": "",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_attachments_kept_in_the_raw_payload",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "attachments": [
+      {
+       "contentType": "image/png",
+       "contentUrl": "https://example.com/a.png"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": [
+     {
+      "channel_id": "teams-main",
+      "sender_id": "29:user-aad-1",
+      "content": {
+       "type": "text",
+       "body": "Hello from Teams",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1767225600000",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1767225600000",
+      "raw_payload": {
+       "type": "message",
+       "id": "1767225600000",
+       "timestamp": "2026-01-01T00:00:00.000Z",
+       "serviceUrl": "https://smba.trafficmanager.net/emea/",
+       "channelId": "msteams",
+       "from": {
+        "id": "29:user-aad-1",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "conversation": {
+        "id": "a:1personal",
+        "conversationType": "personal",
+        "tenantId": "t-1"
+       },
+       "recipient": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "Hello from Teams",
+       "channelData": {
+        "tenant": {
+         "id": "t-1"
+        }
+       },
+       "attachments": [
+        {
+         "contentType": "image/png",
+         "contentUrl": "https://example.com/a.png"
+        }
+       ]
+      },
+      "provider_message_id": "1767225600000",
+      "metadata": {
+       "sender_name": "Alice",
+       "conversation_id": "a:1personal",
+       "conversation_type": "personal",
+       "is_group": false,
+       "bot_mentioned": true,
+       "service_url": "https://smba.trafficmanager.net/emea/",
+       "tenant_id": "t-1",
+       "reply_to_id": ""
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "webhook_an_empty_text",
+   "kinds": [
+    "inbound",
+    "skipped"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": []
+   }
+  },
+  {
+   "name": "webhook_a_text_of_spaces",
+   "kinds": [
+    "inbound",
+    "skipped"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "   ",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": []
+   }
+  },
+  {
+   "name": "webhook_no_text",
+   "kinds": [
+    "inbound",
+    "skipped"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": []
+   }
+  },
+  {
+   "name": "webhook_a_mention_alone_in_a_group",
+   "kinds": [
+    "inbound",
+    "skipped"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at>",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": []
+   }
+  },
+  {
+   "name": "webhook_a_conversation_update",
+   "kinds": [
+    "inbound",
+    "skipped"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": []
+   }
+  },
+  {
+   "name": "webhook_no_type",
+   "kinds": [
+    "inbound",
+    "skipped"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": []
+   }
+  },
+  {
+   "name": "webhook_an_empty_payload",
+   "kinds": [
+    "inbound",
+    "skipped"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {},
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "messages": []
+   }
+  },
+  {
+   "name": "webhook_text_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "text": null
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'NoneType' object has no attribute 'strip'",
+     "text": "'NoneType' object has no attribute 'strip'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_text_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": 42,
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'int' object has no attribute 'strip'",
+     "text": "'int' object has no attribute 'strip'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_conversation_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": "a:1",
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_sender_a_list",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": [
+      "29:x"
+     ],
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_entities_a_text_in_a_group",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": "mention"
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_an_entity_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      "mention"
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_channel_data_a_list",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": [
+      "t-1"
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_tenant_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": "t-1"
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_recipient_a_text_in_a_group",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": "28:bot-aad-1",
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_an_activity_id_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": 1767225600000,
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "3 validation errors for InboundMessage\nexternal_id\n  Input should be a valid string [type=string_type, input_value=1767225600000, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nidempotency_key\n  Input should be a valid string [type=string_type, input_value=1767225600000, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=1767225600000, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_sender_id_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": 29
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for InboundMessage\nsender_id\n  Input should be a valid string [type=string_type, input_value=29, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_a_reply_to_id_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ],
+     "replyToId": 1767225500000
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for InboundMessage\nthread_id\n  Input should be a valid string [type=string_type, input_value=1767225500000, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_a_bad_mention_in_a_personal_chat",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": "28:bot"
+      }
+     ]
+    },
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "webhook_payload_a_list",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_webhook",
+    "payload": [
+     {
+      "type": "message",
+      "id": "1767225600000",
+      "timestamp": "2026-01-01T00:00:00.000Z",
+      "serviceUrl": "https://smba.trafficmanager.net/emea/",
+      "channelId": "msteams",
+      "from": {
+       "id": "29:user-aad-1",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "conversation": {
+       "id": "a:1personal",
+       "conversationType": "personal",
+       "tenantId": "t-1"
+      },
+      "recipient": {
+       "id": "28:bot-aad-1",
+       "name": "RoomBot"
+      },
+      "text": "Hello from Teams",
+      "channelData": {
+       "tenant": {
+        "id": "t-1"
+       }
+      }
+     }
+    ],
+    "channel_id": "teams-main"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "activity_a_personal_message",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    }
+   },
+   "expected": {
+    "fields": {
+     "activity_type": "message",
+     "conversation_id": "a:1personal",
+     "conversation_type": "personal",
+     "conversation_name": "",
+     "is_group": false,
+     "service_url": "https://smba.trafficmanager.net/emea/",
+     "tenant_id": "t-1",
+     "sender_id": "29:user-aad-1",
+     "sender_name": "Alice",
+     "bot_id": "28:bot-aad-1",
+     "reply_to_id": "",
+     "members_added": [],
+     "members_removed": []
+    }
+   }
+  },
+  {
+   "name": "activity_a_group_message",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:group@thread.v2",
+      "conversationType": "groupChat",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ],
+     "replyToId": "1767225500000"
+    }
+   },
+   "expected": {
+    "fields": {
+     "activity_type": "message",
+     "conversation_id": "19:group@thread.v2",
+     "conversation_type": "groupChat",
+     "conversation_name": "",
+     "is_group": true,
+     "service_url": "https://smba.trafficmanager.net/emea/",
+     "tenant_id": "t-1",
+     "sender_id": "29:user-aad-1",
+     "sender_name": "Alice",
+     "bot_id": "28:bot-aad-1",
+     "reply_to_id": "1767225500000",
+     "members_added": [],
+     "members_removed": []
+    }
+   }
+  },
+  {
+   "name": "activity_the_bot_added",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "fields": {
+     "activity_type": "conversationUpdate",
+     "conversation_id": "19:general@thread.tacv2",
+     "conversation_type": "channel",
+     "conversation_name": "",
+     "is_group": true,
+     "service_url": "https://smba.trafficmanager.net/emea/",
+     "tenant_id": "t-1",
+     "sender_id": "29:user-aad-1",
+     "sender_name": "Alice",
+     "bot_id": "28:bot-aad-1",
+     "reply_to_id": "",
+     "members_added": [
+      "28:bot-aad-1"
+     ],
+     "members_removed": []
+    }
+   }
+  },
+  {
+   "name": "activity_members_removed",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersRemoved": [
+      {
+       "id": "29:user-aad-1"
+      },
+      {
+       "name": "no id"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "fields": {
+     "activity_type": "conversationUpdate",
+     "conversation_id": "19:general@thread.tacv2",
+     "conversation_type": "channel",
+     "conversation_name": "",
+     "is_group": true,
+     "service_url": "https://smba.trafficmanager.net/emea/",
+     "tenant_id": "t-1",
+     "sender_id": "29:user-aad-1",
+     "sender_name": "Alice",
+     "bot_id": "28:bot-aad-1",
+     "reply_to_id": "",
+     "members_added": [],
+     "members_removed": [
+      "29:user-aad-1",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "name": "activity_a_named_conversation",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:g",
+      "conversationType": "groupChat",
+      "name": "Project"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "<at>RoomBot</at> Hello group",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "entities": [
+      {
+       "type": "mention",
+       "mentioned": {
+        "id": "28:bot-aad-1",
+        "name": "RoomBot"
+       },
+       "text": "<at>RoomBot</at>"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "fields": {
+     "activity_type": "message",
+     "conversation_id": "19:g",
+     "conversation_type": "groupChat",
+     "conversation_name": "Project",
+     "is_group": true,
+     "service_url": "https://smba.trafficmanager.net/emea/",
+     "tenant_id": "t-1",
+     "sender_id": "29:user-aad-1",
+     "sender_name": "Alice",
+     "bot_id": "28:bot-aad-1",
+     "reply_to_id": "",
+     "members_added": [],
+     "members_removed": []
+    }
+   }
+  },
+  {
+   "name": "activity_is_group_a_truthy_text",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1",
+      "isGroup": "yes"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    }
+   },
+   "expected": {
+    "fields": {
+     "activity_type": "message",
+     "conversation_id": "a:1",
+     "conversation_type": "personal",
+     "conversation_name": "",
+     "is_group": "yes",
+     "service_url": "https://smba.trafficmanager.net/emea/",
+     "tenant_id": "t-1",
+     "sender_id": "29:user-aad-1",
+     "sender_name": "Alice",
+     "bot_id": "28:bot-aad-1",
+     "reply_to_id": "",
+     "members_added": [],
+     "members_removed": []
+    }
+   }
+  },
+  {
+   "name": "activity_an_empty_payload",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {}
+   },
+   "expected": {
+    "fields": {
+     "activity_type": "",
+     "conversation_id": "",
+     "conversation_type": "personal",
+     "conversation_name": "",
+     "is_group": false,
+     "service_url": "",
+     "tenant_id": "",
+     "sender_id": "",
+     "sender_name": "",
+     "bot_id": "",
+     "reply_to_id": "",
+     "members_added": [],
+     "members_removed": []
+    }
+   }
+  },
+  {
+   "name": "activity_members_added_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": "28:bot"
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "activity_a_member_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      "28:bot"
+     ]
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "activity_conversation_a_list",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": [
+      "a:1"
+     ],
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'list' object has no attribute 'get'",
+     "text": "'list' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "activity_payload_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_activity",
+    "payload": "conversationUpdate"
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "added_the_bot_added",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "added": true
+   }
+  },
+  {
+   "name": "added_the_bot_among_others",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "29:user-aad-1"
+      },
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "added": true
+   }
+  },
+  {
+   "name": "added_someone_else_added",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "29:user-aad-1"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "added": false
+   }
+  },
+  {
+   "name": "added_a_message",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    }
+   },
+   "expected": {
+    "added": false
+   }
+  },
+  {
+   "name": "added_a_bot_id_given",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:other"
+      }
+     ]
+    },
+    "bot_id": "28:other"
+   },
+   "expected": {
+    "added": true
+   }
+  },
+  {
+   "name": "added_a_bot_id_given_that_is_not_added",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    },
+    "bot_id": "28:other"
+   },
+   "expected": {
+    "added": false
+   }
+  },
+  {
+   "name": "added_an_empty_bot_id_given",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    },
+    "bot_id": ""
+   },
+   "expected": {
+    "added": true
+   }
+  },
+  {
+   "name": "added_no_recipient",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "added": false
+   }
+  },
+  {
+   "name": "added_no_members_added",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    }
+   },
+   "expected": {
+    "added": false
+   }
+  },
+  {
+   "name": "added_members_added_empty",
+   "kinds": [
+    "inbound",
+    "lifecycle"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": []
+    }
+   },
+   "expected": {
+    "added": false
+   }
+  },
+  {
+   "name": "added_a_member_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      "28:bot-aad-1"
+     ]
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "added_members_added_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": 3
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "TypeError",
+     "message": "'int' object is not iterable",
+     "text": "'int' object is not iterable",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "added_recipient_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "is_bot_added",
+    "payload": {
+     "type": "conversationUpdate",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true
+     },
+     "recipient": "28:bot-aad-1",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "membersAdded": [
+      {
+       "id": "28:bot-aad-1"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "reactions_a_reaction_added",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": [
+      {
+       "type": "like"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "reactions": [
+     {
+      "action": "add",
+      "emoji": "like",
+      "sender_id": "29:user-aad-1",
+      "sender_name": "Alice",
+      "target_activity_id": "1767225500000"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reactions_a_reaction_removed",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsRemoved": [
+      {
+       "type": "heart"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "reactions": [
+     {
+      "action": "remove",
+      "emoji": "heart",
+      "sender_id": "29:user-aad-1",
+      "sender_name": "Alice",
+      "target_activity_id": "1767225500000"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reactions_added_and_removed",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": [
+      {
+       "type": "like"
+      },
+      {
+       "type": "laugh"
+      }
+     ],
+     "reactionsRemoved": [
+      {
+       "type": "heart"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "reactions": [
+     {
+      "action": "add",
+      "emoji": "like",
+      "sender_id": "29:user-aad-1",
+      "sender_name": "Alice",
+      "target_activity_id": "1767225500000"
+     },
+     {
+      "action": "add",
+      "emoji": "laugh",
+      "sender_id": "29:user-aad-1",
+      "sender_name": "Alice",
+      "target_activity_id": "1767225500000"
+     },
+     {
+      "action": "remove",
+      "emoji": "heart",
+      "sender_id": "29:user-aad-1",
+      "sender_name": "Alice",
+      "target_activity_id": "1767225500000"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reactions_a_reaction_without_type",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": [
+      {}
+     ]
+    }
+   },
+   "expected": {
+    "reactions": [
+     {
+      "action": "add",
+      "emoji": "",
+      "sender_id": "29:user-aad-1",
+      "sender_name": "Alice",
+      "target_activity_id": "1767225500000"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reactions_no_reply_to_id",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "reactionsAdded": [
+      {
+       "type": "like"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "reactions": [
+     {
+      "action": "add",
+      "emoji": "like",
+      "sender_id": "29:user-aad-1",
+      "sender_name": "Alice",
+      "target_activity_id": ""
+     }
+    ]
+   }
+  },
+  {
+   "name": "reactions_no_sender",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": [
+      {
+       "type": "like"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "reactions": [
+     {
+      "action": "add",
+      "emoji": "like",
+      "sender_id": "",
+      "sender_name": "",
+      "target_activity_id": "1767225500000"
+     }
+    ]
+   }
+  },
+  {
+   "name": "reactions_empty_lists",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": [],
+     "reactionsRemoved": []
+    }
+   },
+   "expected": {
+    "reactions": []
+   }
+  },
+  {
+   "name": "reactions_a_message",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "message",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "text": "Hello from Teams",
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     }
+    }
+   },
+   "expected": {
+    "reactions": []
+   }
+  },
+  {
+   "name": "reactions_a_reaction_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": [
+      "like"
+     ]
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "reactions_reactions_added_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": {
+      "id": "29:user-aad-1",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": 1
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "TypeError",
+     "message": "'int' object is not iterable",
+     "text": "'int' object is not iterable",
+     "raised_from": null
+    }
+   }
+  },
+  {
+   "name": "reactions_sender_a_text",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "reader": "parse_teams_reactions",
+    "payload": {
+     "type": "messageReaction",
+     "id": "1767225600000",
+     "timestamp": "2026-01-01T00:00:00.000Z",
+     "serviceUrl": "https://smba.trafficmanager.net/emea/",
+     "channelId": "msteams",
+     "from": "29:user-aad-1",
+     "conversation": {
+      "id": "a:1personal",
+      "conversationType": "personal",
+      "tenantId": "t-1"
+     },
+     "recipient": {
+      "id": "28:bot-aad-1",
+      "name": "RoomBot"
+     },
+     "channelData": {
+      "tenant": {
+       "id": "t-1"
+      }
+     },
+     "replyToId": "1767225500000",
+     "reactionsAdded": [
+      {
+       "type": "like"
+      }
+     ]
+    }
+   },
+   "expected": {
+    "error": {
+     "class": "AttributeError",
+     "message": "'str' object has no attribute 'get'",
+     "text": "'str' object has no attribute 'get'",
+     "raised_from": null
+    }
+   }
+  }
+ ]
+}

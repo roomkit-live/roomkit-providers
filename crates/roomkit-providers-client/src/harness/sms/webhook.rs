@@ -78,6 +78,13 @@ impl Check {
         serde_json::from_value(self.request.clone()).unwrap()
     }
 
+    /// What the case hands its call, as its fixture writes it: for a case
+    /// whose request no form of this module reads.
+    #[must_use]
+    pub const fn request(&self) -> &Value {
+        &self.request
+    }
+
     /// What an inbound case hands a reader.
     #[must_use]
     pub fn received(&self) -> Received {
