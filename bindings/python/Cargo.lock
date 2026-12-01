@@ -229,7 +229,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1008,7 +1008,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=ab0c2dd0b7ddf25b81d334489ae6db6f25fe21fe#ab0c2dd0b7ddf25b81d334489ae6db6f25fe21fe"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=282f0c8ade70740ec0c7e07d8c3cf8ad14dee814#282f0c8ade70740ec0c7e07d8c3cf8ad14dee814"
 dependencies = [
  "futures-core",
  "getrandom 0.4.3",
@@ -1027,7 +1027,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=ab0c2dd0b7ddf25b81d334489ae6db6f25fe21fe#ab0c2dd0b7ddf25b81d334489ae6db6f25fe21fe"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=282f0c8ade70740ec0c7e07d8c3cf8ad14dee814#282f0c8ade70740ec0c7e07d8c3cf8ad14dee814"
 dependencies = [
  "base64",
  "fancy-regex",
@@ -1067,7 +1067,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=ab0c2dd0b7ddf25b81d334489ae6db6f25fe21fe#ab0c2dd0b7ddf25b81d334489ae6db6f25fe21fe"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=282f0c8ade70740ec0c7e07d8c3cf8ad14dee814#282f0c8ade70740ec0c7e07d8c3cf8ad14dee814"
 dependencies = [
  "jiff",
  "serde",
@@ -1404,7 +1404,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1460,7 +1460,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1780,7 +1780,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2137,7 +2137,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
