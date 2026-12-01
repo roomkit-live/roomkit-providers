@@ -134,6 +134,20 @@ impl BotFrameworkTeams {
         Ok(Arc::clone(&self.store))
     }
 
+    /// The conversation `activity` is in and the reference
+    /// [`save_conversation_reference`](Self::save_conversation_reference)
+    /// keeps of it, not kept: for a binding whose store is its host's.
+    ///
+    /// # Errors
+    ///
+    /// What Python raises of an activity botbuilder cannot read.
+    #[doc(hidden)]
+    pub fn conversation_reference_of(
+        activity: &Map<String, Value>,
+    ) -> Result<Option<(String, crate::Reference)>, ChannelError> {
+        kept_of(activity)
+    }
+
     /// Keeps the conversation reference of `activity`, an activity the bot
     /// received as the request body's JSON, under its conversation's id:
     /// Python's `save_conversation_reference`, which keeps what botbuilder

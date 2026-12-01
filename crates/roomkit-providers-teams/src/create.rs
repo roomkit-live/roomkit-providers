@@ -16,6 +16,7 @@ use crate::connector::CallFailed;
 use crate::provider::BotFrameworkTeams;
 use crate::reference::raised;
 use crate::send::{connector_url, refused_words};
+use crate::store::Reference;
 
 /// The statuses the connector answers a conversation it creates with.
 const CREATED: [u16; 3] = [200, 201, 202];
@@ -51,6 +52,35 @@ impl BotFrameworkTeams {
             "tenantID": self.tenant_of(options),
         });
         let failed = format!("Failed to create personal conversation with user {user_id}");
+        let store = self.conversation_store()?;
+        let (id, reference) = self
+            .created(service_url, &parameters, false, failed)
+            .await?;
+        store.save(&id, reference).await?;
+        Ok(id)
+    }
+
+    /// The conversation [`create_personal_conversation`](Self::create_personal_conversation)
+    /// starts, and its reference, not kept: for a binding whose store is
+    /// its host's.
+    ///
+    /// # Errors
+    ///
+    /// As `create_personal_conversation`, but for a closed provider.
+    #[doc(hidden)]
+    pub async fn personal_conversation_created(
+        &self,
+        service_url: &str,
+        user_id: &str,
+        options: CreateConversationOptions,
+    ) -> Result<(String, Reference), ChannelError> {
+        let parameters = json!({
+            "isGroup": false,
+            "bot": {"id": self.config().app_id},
+            "members": [{"id": user_id}],
+            "tenantID": self.tenant_of(options),
+        });
+        let failed = format!("Failed to create personal conversation with user {user_id}");
         self.created(service_url, &parameters, false, failed).await
     }
 
@@ -75,6 +105,34 @@ impl BotFrameworkTeams {
             "tenantID": self.tenant_of(options),
         });
         let failed = format!("Failed to create conversation in channel {channel_id}");
+        let store = self.conversation_store()?;
+        let (id, reference) = self.created(service_url, &parameters, true, failed).await?;
+        store.save(&id, reference).await?;
+        Ok(id)
+    }
+
+    /// The conversation [`create_channel_conversation`](Self::create_channel_conversation)
+    /// starts, and its reference, not kept: for a binding whose store is
+    /// its host's.
+    ///
+    /// # Errors
+    ///
+    /// As `create_channel_conversation`, but for a closed provider.
+    #[doc(hidden)]
+    pub async fn channel_conversation_created(
+        &self,
+        service_url: &str,
+        channel_id: &str,
+        options: CreateConversationOptions,
+    ) -> Result<(String, Reference), ChannelError> {
+        let parameters = json!({
+            "isGroup": true,
+            "bot": {"id": self.config().app_id},
+            "activity": {"type": "message", "text": ""},
+            "channelData": {"channel": {"id": channel_id}},
+            "tenantID": self.tenant_of(options),
+        });
+        let failed = format!("Failed to create conversation in channel {channel_id}");
         self.created(service_url, &parameters, true, failed).await
     }
 
@@ -85,16 +143,15 @@ impl BotFrameworkTeams {
         given.unwrap_or_else(|| self.config().tenant_id.clone())
     }
 
-    /// The conversation `parameters` create at `service_url`, its reference
-    /// kept; `failed`, the words of a creation that gives no id.
+    /// The conversation `parameters` create at `service_url`, and its
+    /// reference; `failed`, the words of a creation that gives no id.
     async fn created(
         &self,
         service_url: &str,
         parameters: &Value,
         group: bool,
         failed: String,
-    ) -> Result<String, ChannelError> {
-        let store = self.conversation_store()?;
+    ) -> Result<(String, Reference), ChannelError> {
         let url = connector_url(service_url, "v3/conversations").map_err(CallFailed::raised)?;
         let answered = self.connector().called(&url, Some(parameters)).await;
         let answered = answered.map_err(CallFailed::raised)?;
@@ -117,7 +174,6 @@ impl BotFrameworkTeams {
         );
         reference.insert("channelId".to_owned(), Value::from("msteams"));
         reference.insert("serviceUrl".to_owned(), Value::from(service_url));
-        store.save(&id, reference).await?;
-        Ok(id)
+        Ok((id, reference))
     }
 }

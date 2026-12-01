@@ -50,18 +50,31 @@ impl BotFrameworkTeams {
                 .insert("conversation_id".to_owned(), Value::from(to));
             return Ok(result);
         };
+        Ok(self.send_to_reference(&kept, event).await)
+    }
+
+    /// Sends `event` to the conversation `reference` refers to, a reference
+    /// as the store keeps it: what [`send`](roomkit::providers::teams::TeamsProvider::send)
+    /// does once it read the store, for a binding whose store is its host's.
+    #[doc(hidden)]
+    pub async fn send_to_reference(
+        &self,
+        reference: &Map<String, Value>,
+        event: &RoomEvent,
+    ) -> ProviderResult {
+        let text = text_of(&event.content);
         // Python's `event.channel_data.thread_id`, when it is not empty.
         let thread = event.channel_data.get("thread_id").and_then(Value::as_str);
         let thread = thread.filter(|thread| !thread.is_empty());
         let started = Instant::now();
-        match self.posted(&kept, text, thread).await {
+        match self.posted(reference, text, thread).await {
             Ok(id) => {
                 record_send_ms(NAME, started);
                 let mut result = ProviderResult::new(true);
                 result.provider_message_id = id;
-                Ok(result)
+                result
             }
-            Err(CallFailed { words, .. }) => Ok(failed(words)),
+            Err(CallFailed { words, .. }) => failed(words),
         }
     }
 
