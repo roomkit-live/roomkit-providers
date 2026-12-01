@@ -103,8 +103,11 @@ impl RichWalker {
             }
             Event::InlineHtml(html) => self.on_inline_html(&html),
             Event::Html(html) => self.write_inline(&escape_text(&html)),
+            // A Rich HTML checkbox, emitted (not written inline) so that it
+            // stays the item's first child where a loose item opens a `<p>`.
             Event::TaskListMarker(checked) => {
-                self.write_inline(if checked { "\u{2705} " } else { "\u{2611} " });
+                let checked = if checked { " checked" } else { "" };
+                self.emit(&format!("<input type=\"checkbox\"{checked}/>"));
             }
             Event::FootnoteReference(label) => {
                 let href = escape_attr(&format!("#{label}"));

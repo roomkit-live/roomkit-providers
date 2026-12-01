@@ -297,7 +297,7 @@ fn escape_at(text: &str, mut offsets: Vec<usize>) -> String {
 mod tests {
     use super::*;
 
-    // Python (telegramify-markdown 1.4.0): "a ||b|| c" becomes
+    // Python (telegramify-markdown 1.4.2): "a ||b|| c" becomes
     // "a <tg-spoiler>b</tg-spoiler> c"; an escaped opening is no spoiler;
     // inside code nothing changes.
     #[test]

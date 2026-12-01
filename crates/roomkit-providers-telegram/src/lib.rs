@@ -22,7 +22,7 @@
 //!
 //! The provider is held to tables of cases captured on `RoomKit`'s Python
 //! provider, in `tests/fixtures`, and its rendering to cases captured on
-//! telegramify-markdown 1.4.0, the formatter Python's renders with (MIT,
+//! telegramify-markdown 1.4.2, the formatter Python's renders with (MIT,
 //! Copyright (c) 2024 Jasmine; its notice is
 //! `LICENSE-telegramify-markdown`), ported here on pulldown-cmark, the
 //! parser it is built on.

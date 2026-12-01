@@ -25,7 +25,7 @@ nothing has been released yet.
   `TelegramConfig` and the readers of a webhook): RoomKit's Python
   `TelegramBotProvider` on the core's `TelegramProvider` (RFC Appendix
   A.13), the provider of RoomKit's Telegram channel. It renders a text's
-  Markdown as telegramify-markdown 1.4.0 does (ported on pulldown-cmark
+  Markdown as telegramify-markdown 1.4.2 does (ported on pulldown-cmark
   0.13.6, its MIT notice kept), splits it under 4096 UTF-16 units, sends a
   long code block as a document, a rich message's buttons as an inline
   keyboard, and the Bot API's other methods; it checks a webhook's secret

@@ -28,7 +28,7 @@ mod symbol {
     pub(super) const HEADING_4: &str = "\u{1f516}";
     pub(super) const IMAGE: &str = "\u{1f5bc}";
     pub(super) const TASK_COMPLETED: &str = "\u{2705}";
-    pub(super) const TASK_UNCOMPLETED: &str = "\u{2611}";
+    pub(super) const TASK_UNCOMPLETED: &str = "\u{2610}";
     pub(super) const HORIZONTAL_RULE: &str =
         "\u{2014}\u{2014}\u{2014}\u{2014}\u{2014}\u{2014}\u{2014}\u{2014}";
     pub(super) const UNORDERED_LIST_ITEM: &str = "\u{2981}";

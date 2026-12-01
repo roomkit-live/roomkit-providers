@@ -1,4 +1,4 @@
-//! Markdown rendered as Telegram shows it: telegramify-markdown 1.4.0
+//! Markdown rendered as Telegram shows it: telegramify-markdown 1.4.2
 //! (MIT, Copyright (c) 2024 Jasmine), the formatter RoomKit's Python
 //! provider renders a message with, ported on the parser it is built on,
 //! pulldown-cmark (pyromark wraps its 0.13.4 for it; this port takes the
@@ -141,7 +141,7 @@ fn walk(markdown: &str) -> walker::Walked {
 mod tests {
     use super::*;
 
-    // Python (telegramify-markdown 1.4.0): convert("**bold** and `code`")
+    // Python (telegramify-markdown 1.4.2): convert("**bold** and `code`")
     // gives ("bold and code", [bold 0+4, code 9+4]).
     #[test]
     fn bold_and_code_are_entities() {

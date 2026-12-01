@@ -116,7 +116,7 @@ fn unescape(text: &str) -> String {
 mod tests {
     use super::*;
 
-    // Python (telegramify-markdown 1.4.0): telegramify_rich("# Title\n\n
+    // Python (telegramify-markdown 1.4.2): telegramify_rich("# Title\n\n
     // **bold**") is one message, '<h1>Title</h1><p><b>bold</b></p>'; an
     // empty text none.
     #[test]
