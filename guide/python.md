@@ -724,6 +724,54 @@ if provider.verify_signature(body, request.headers["X-Telegram-Bot-Api-Secret-To
 - **`TelegramMessageParts`**, **`TelegramUpdate`** and **`TelegramCallback`**
   are in `roomkit_providers.telegram`.
 
+## Teams provider
+
+`roomkit_providers.teams.botframework` holds the Microsoft Teams provider of
+the Bot Framework (RFC Appendix A.6), a RoomKit `TeamsProvider` that takes
+RoomKit's own `TeamsConfig` as well, with the readers of an activity. It
+needs no botbuilder: the bot's token and the connector are the native
+provider's.
+
+```python
+import asyncio
+
+from roomkit.channels import TeamsChannel
+from roomkit_providers.teams.botframework import (
+    BotFrameworkTeams,
+    TeamsConfig,
+    parse_teams_webhook,
+)
+
+# from roomkit.providers.teams import BotFrameworkTeamsProvider, TeamsConfig
+provider = BotFrameworkTeams(TeamsConfig(app_id=..., app_password=...))
+kit.register_channel(TeamsChannel("teams", provider=provider))
+
+# The messaging endpoint: its token first (it may fetch Microsoft's keys,
+# which blocks), then the conversation kept and the messages read.
+authorization = request.headers.get("Authorization", "")
+if await asyncio.to_thread(provider.verify_signature, body, authorization):
+    await provider.save_conversation_reference(payload)
+    for message in parse_teams_webhook(payload, "teams"):
+        await kit.process_inbound(message)
+```
+
+- **What is sent and given is RoomKit's**: the same activity, posted where
+  botbuilder 4.17 posts it, a thread's reply to the thread's first message,
+  the same `ProviderResult`, a refusal in msrest's words, the same
+  `roomkit.delivery.send_ms` measure; a conversation started
+  (`create_personal_conversation`, `create_channel_conversation`) and the
+  roster (`get_member`, `list_members`) as RoomKit's.
+- **The conversation store** is RoomKit's `ConversationReferenceStore`: the
+  one given as `conversation_store`, the host's own, or an in-memory one.
+  The provider reads and writes it in Python.
+- **The bot's token** is asked of Microsoft Entra as MSAL asks it, a client
+  secret or a certificate; a refusal says Entra's error and description in
+  botbuilder's words. A request waits 120 seconds at most, where MSAL
+  waits without bound.
+- **An exception of a package the provider does not use** (msrest's,
+  MSAL's) is a `RuntimeError` in the same words; a connection that failed
+  is said in the provider's own words.
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

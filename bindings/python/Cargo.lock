@@ -1271,6 +1271,7 @@ dependencies = [
  "roomkit-providers-python-forms",
  "roomkit-providers-sendgrid",
  "roomkit-providers-sinch",
+ "roomkit-providers-teams",
  "roomkit-providers-telegram",
  "roomkit-providers-telnyx",
  "roomkit-providers-twilio",
@@ -1319,6 +1320,23 @@ dependencies = [
  "roomkit-providers-http",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-teams"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64",
+ "reqwest",
+ "ring",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-auth",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

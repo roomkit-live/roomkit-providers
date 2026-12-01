@@ -144,6 +144,14 @@
     "VoiceMeUpSMS",
     "extract_voicemeup_meta"
   ],
+  "roomkit_providers.teams.botframework": [
+    "BotFrameworkTeams",
+    "TeamsConfig",
+    "is_bot_added",
+    "parse_teams_activity",
+    "parse_teams_reactions",
+    "parse_teams_webhook"
+  ],
   "roomkit_providers.telegram": [
     "TelegramCallback",
     "TelegramMessageParts",

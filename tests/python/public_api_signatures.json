@@ -721,6 +721,38 @@
   "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
     "__call__": ["def", "payload"]
   },
+  "roomkit_providers.teams.botframework.BotFrameworkTeams": {
+    "__bases__": ["bases", "roomkit.providers.teams.base.TeamsProvider"],
+    "__init__": ["def", "config", "*", "conversation_store=None"],
+    "close": ["async def"],
+    "conversation_store": ["property"],
+    "create_channel_conversation": ["async def", "service_url", "channel_id", "*", "tenant_id=None"],
+    "create_personal_conversation": ["async def", "service_url", "user_id", "*", "tenant_id=None"],
+    "get_member": ["async def", "activity", "member_id"],
+    "list_members": ["async def", "activity", "*", "max_count=None"],
+    "name": ["property"],
+    "save_conversation_reference": ["async def", "activity_dict"],
+    "send": ["async def", "event", "to"],
+    "verify_signature": ["def", "payload", "signature"]
+  },
+  "roomkit_providers.teams.botframework.TeamsConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "app_id", "app_password=None", "tenant_id='common'", "certificate_thumbprint=None", "certificate_private_key=None", "certificate_public=None"],
+    "model_post_init": ["def", "context", "/"],
+    "uses_certificate_auth": ["property"]
+  },
+  "roomkit_providers.teams.botframework.is_bot_added": {
+    "__call__": ["def", "payload", "bot_id=None"]
+  },
+  "roomkit_providers.teams.botframework.parse_teams_activity": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.teams.botframework.parse_teams_reactions": {
+    "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.teams.botframework.parse_teams_webhook": {
+    "__call__": ["def", "payload", "channel_id"]
+  },
   "roomkit_providers.telegram.TelegramCallback": {
     "__init__": ["def", "id", "data", "sender_id", "chat_id", "message_id", "message_text"]
   },

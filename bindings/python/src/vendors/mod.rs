@@ -9,19 +9,21 @@
 //! line in [`EMAIL_VENDORS`]; an SMS provider, its line in [`SMS_VENDORS`];
 //! an RCS provider, its line in [`RCS_VENDORS`]; a Messenger provider, its
 //! line in [`MESSENGER_VENDORS`]; a Telegram provider, its line in
-//! [`TELEGRAM_VENDORS`].
+//! [`TELEGRAM_VENDORS`]; a Teams provider, its line in [`TEAMS_VENDORS`].
 
 use super::email_vendor::EmailEntries;
 use super::image_vendor::ImageEntries;
 use super::messenger_vendor::MessengerEntries;
 use super::rcs_vendor::RcsEntries;
 use super::sms_vendor::SmsEntries;
+use super::teams_vendor::TeamsEntries;
 use super::telegram_vendor::TelegramEntries;
 use super::vendor::Entries;
 
 mod anthropic;
 mod azure;
 mod botapi_telegram;
+mod botframework_teams;
 mod cerebras;
 mod deepseek;
 mod elasticemail_email;
@@ -113,3 +115,7 @@ pub(crate) static MESSENGER_VENDORS: &[MessengerEntries] =
 /// The entries of every Telegram vendor (RFC Appendix A.13).
 pub(crate) static TELEGRAM_VENDORS: &[TelegramEntries] =
     &[TelegramEntries::of::<botapi_telegram::TelegramBot>()];
+
+/// The entries of every Teams vendor (RFC Appendix A.6).
+pub(crate) static TEAMS_VENDORS: &[TeamsEntries] =
+    &[TeamsEntries::of::<botframework_teams::BotFrameworkTeams>()];

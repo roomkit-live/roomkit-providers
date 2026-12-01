@@ -83,6 +83,9 @@ SHARED_MODULES = {
     "python/roomkit_providers/telegram/__init__.py",
     "python/roomkit_providers/telegram/_config.py",
     "python/roomkit_providers/telegram/_provider.py",
+    "python/roomkit_providers/teams/__init__.py",
+    "python/roomkit_providers/teams/_config.py",
+    "python/roomkit_providers/teams/_provider.py",
     "bindings/python/src/dynamic.rs",
     "bindings/python/src/email.rs",
     "bindings/python/src/email_vendor.rs",
@@ -109,6 +112,8 @@ SHARED_MODULES = {
     "bindings/python/src/telegram.rs",
     "bindings/python/src/telegram_vendor.rs",
     "bindings/python/src/testing_telegram.rs",
+    "bindings/python/src/teams.rs",
+    "bindings/python/src/teams_vendor.rs",
     "bindings/python/src/vendor.rs",
 }
 # The tests of the shared part, which run with no vendor.
@@ -167,6 +172,9 @@ SHARED_READERS = {
     "callback_reader": "_provider",
     "entity_reader": "_provider",
     "mention_reader": "_provider",
+    "activity_reader": "_provider",
+    "bot_added_reader": "_provider",
+    "reactions_reader": "_provider",
 }
 READERS_OF_A_KIND = {
     "sms": set(SHARED_READERS),
@@ -180,6 +188,7 @@ READERS_OF_A_KIND = {
         "entity_reader",
         "mention_reader",
     },
+    "teams": {"webhook_reader", "activity_reader", "bot_added_reader", "reactions_reader"},
 }
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
@@ -702,7 +711,9 @@ class GenericTests(unittest.TestCase):
         for module in sorted(binding_modules().values()):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
-                self.assertRegex(text, r"impl (Image|Email|Sms|Rcs|Messenger|Telegram)?Vendor for")
+                self.assertRegex(
+                    text, r"impl (Image|Email|Sms|Rcs|Messenger|Telegram|Teams)?Vendor for"
+                )
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)
                 self.assertNotIn("catch_unwind", text)

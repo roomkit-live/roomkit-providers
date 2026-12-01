@@ -19,8 +19,11 @@ nothing has been released yet.
 
 ### Added
 
-- The Microsoft Teams provider, in Rust: `BotFrameworkTeams` and
-  `TeamsConfig` in `roomkit-providers-teams`, RoomKit's Python
+- The Microsoft Teams provider, in Rust and in Python: `BotFrameworkTeams`
+  and `TeamsConfig` in `roomkit-providers-teams`, and
+  `roomkit_providers.teams.botframework` (`BotFrameworkTeams`, `TeamsConfig`
+  and the readers of an activity, the conversation store kept in Python,
+  the host's own or RoomKit's in-memory one), RoomKit's Python
   `BotFrameworkTeamsProvider` on the core's `TeamsProvider` (RFC Appendix
   A.6), with its store of conversations (`ConversationReferenceStore`,
   `InMemoryConversationReferenceStore`) and the readers of an activity.
@@ -38,7 +41,8 @@ nothing has been released yet.
   1024-bit key, which ring refuses), configurations 16, conversations
   kept 22, sends 23 and 8 (the fake refuses no connection; a transport's
   words are the port's; MSAL's instance discovery after a refused token
-  is not asked), creations 5, rosters 7.
+  is not asked), creations 5, rosters 7; and through the Python package,
+  calls 57 and 6, signatures 64 and 1, activities 83, configurations 16.
 - The Telegram Bot API provider, in Rust and in Python: `TelegramBot`,
   `TelegramBotApi` and `TelegramConfig` in `roomkit-providers-telegram`,
   and `roomkit_providers.telegram.botapi` (`TelegramBot`, `TelegramBotAPI`,
