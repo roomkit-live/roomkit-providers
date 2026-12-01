@@ -18,7 +18,8 @@ categories = ["api-bindings"]
 roomkit = { workspace = true }
 roomkit-core = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
+# A reference keeps its members in order, as a Python dict keeps its keys.
+serde_json = { workspace = true, features = ["preserve_order"] }
 # The AI error a provider that cannot be built fails with.
 roomkit-ai = { workspace = true }
 # The HTTP client the provider is built on: its request, its bounds, and

@@ -29,8 +29,13 @@ mod provider;
 mod python;
 #[cfg(test)]
 mod replay;
+mod store;
 mod webhook;
 
 pub use config::TeamsConfig;
 pub use provider::BotFrameworkTeams;
+pub use store::{
+    ConversationReferenceStore, InMemoryConversationReferenceStore, Reference,
+    SaveWithUserInfoOptions, StoreFuture,
+};
 pub use webhook::{is_bot_added, parse_teams_activity, parse_teams_reactions, parse_teams_webhook};
