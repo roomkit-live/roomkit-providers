@@ -1,0 +1,6996 @@
+{
+ "generator": "scripts/generate_teams_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "cc87156ae4cf512d2e6e3fe6e0e4c7aa924455b7",
+ "roomkit_dirty": false,
+ "botbuilder.core_version": "4.17.0",
+ "pydantic_version": "2.13.5",
+ "httpx_version": "0.28.1",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "config": "The keyword arguments of TeamsConfig. The app password is a placeholder; the certificate's private key is a test-only key, generated for these cases and of no bot.",
+  "request": "What the call is handed. A send: received, the activity the bot received, whose conversation reference save_conversation_reference keeps first; content, the content of the event the room delivers (an agent's message in room-1); thread_id, its channel data's thread; to, the conversation; twice, a second send of the same. A creation: its arguments. A roster read: received, and member_id or max_count.",
+  "exchanges": "Each request as urllib3 made it: the authorization, content-type and accept headers alone; a form's client_secret named <config key>; timeouts, urllib3's connect and read. Its wait, where urllib3 tried again, is the wait it computed, from its backoff or the answer's Retry-After, not taken. MSAL's clock is stopped at 2026-01-01 and the ids it and botbuilder draw are minted: an assertion's jti 00000000-0000-4000-8000-00000000000N, a continuation's activity id 00000000-0000-1000-8000-00000000000N, N counting from 1 in each case.",
+  "expected": "result is what the call returned: a send's ProviderResult, a conversation's id, a member (TeamsMember as dataclasses.asdict writes it) or the list of them; error is what it raised; measures, the measures a send wrote on the telemetry it was handed; stored, what the conversation store holds after the call (list_all())."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "a_message_to_a_channel",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_reply_in_a_thread",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": "1700000000001",
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/1700000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "1700000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_message_to_a_personal_chat",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal-chat-with-alice",
+      "conversationType": "personal",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "a:1personal-chat-with-alice"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/a%3A1personal-chat-with-alice/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "conversationType": "personal",
+        "id": "a:1personal-chat-with-alice"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "a:1personal-chat-with-alice": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "conversationType": "personal",
+       "id": "a:1personal-chat-with-alice"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "text_beyond_ascii",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Caf\u00e9 \u2713 \u65e5\u672c \ud83d\ude80 \"quoted\" \\ <b>"
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Caf\u00e9 \u2713 \u65e5\u672c \ud83d\ude80 \"quoted\" \\ <b>",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_rich_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "rich",
+     "body": "**Shipped** today",
+     "format": "markdown"
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "**Shipped** today",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "an_answer_without_an_id",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {}
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_conversation_never_seen",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:another@thread.tacv2"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "no_conversation_reference",
+     "metadata": {
+      "conversation_id": "19:another@thread.tacv2"
+     }
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_token_of_the_bot_s_tenant",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key",
+    "tenant_id": "11111111-2222-3333-4444-555555555555"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_token_by_certificate",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "certificate_thumbprint": "4957A0FC3A40B0F7F5C466D39AD66D3399FBBC6A",
+    "certificate_private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCWZ6p12mEGC8VF\nwwZW3swJpLoLB2SN0gTUu5cGxa6V3guzWeVlZrycGdQdQnkOymrcg3nNrjmXJka2\nBLbiRQRPJcsg6jEFIqwUmC/lXqZFuL93qUPGWDtAoSXUCeKSXlkRiz590Hgt4vLa\nhOZdnm0Y3DP4N881W7SlnALMB6qp6r/tQTm/8Yy0j05jbfKFr14HxXe88TFC9qlc\nNX5yVhgCm4eIUBSNxoXUQCxM4TJ1dwG3vJDwjId429xggfVJpPeN1OnpTQCvEnrl\n14azxoFu5asU1z6amMcQVCNHO9VvfCjH0/mHtTjI+H2DfZfOC1QYDbnT9pG4zF/M\nKOsdY2lPAgMBAAECggEAAb9jniny7aiOWsCo3rKJCWWmGcG0u+cgUj55w0ThwfEK\nDsPxI+v9Lg0ox0xB7teQRU6ryCWJmsWBldTZMSjfI3JLeW7vMeGUwUqBZ/dhFDdQ\n1jmbxX659YbJ0zxoKw44l7kX+UtGUjYsXzijGpxgJSVN30j6ueJ+Z1w4NhmytHW2\nwj0OwVi/F/Jou35ZF59WrAIvf7tRRbBlJm1M2ufEsVchAhVnHB2YiN6IIRwYM7r2\n7zYe/BYA7Co63YQllwZpnUMbOT4r/YwWIf8bEeYJo0f0fjELyNrRWEol7gN4w3a6\n/rK/kqPpqcLvaHI0pYmDMJGG6zGXDmLWXxNfhLN5iQKBgQDRtI7kcHjsey7spFuE\nyeR6Nz42xBayjwcPLbUs0ByRcBqNKuzGyT1adrbUfbshczbLakFj5fB99dy6YU63\nekMkyPWk7xZlTDBTRWxI3kq/ngg/uRojUkwf4ME9GEOvBsN9awiK2gHcUKTwnr92\nPP+GGIyHTWSL4NWj6/nQ6Kd8lwKBgQC3m8NP9rgvCPdEBvy3XdqXYqVW2fydoQ2+\njHrYX0ie6KAgHQomw8tYl9dWP7F5yYx4Im6A2TH4T1eJoA66+pSKGIGmA/9lMBg4\nEk2ir6COcQXWNr72rBwtHe1B5+aTWkSIl4tMmAWfeqWFXpG5cAwQiMLBqd2/QQ4u\nCZ6umpk4CQKBgQCKcHmY44thCt1qigKFAkecS1X+D6uwS23snk8p+2WwueI9aaYQ\ngY/IZfDDDRH5vjbhSQ9MJOOENEh4nn6577Pd1/Ea5l/Rld+dSYp3/JA6OdjWQJu5\nz73DmbvYWmlsZbmu1Xc5OzzZNj/9Pb/GDfTekNxNAlGrak1/vuwX90+ClwKBgG/o\nN/qc3VWNmWeU+qKoSXrLXQq6ggVxC/d/l8AZEyIHltD74hwOafntUgn3eCxKc5sl\nIUTXHGXDtg7jxxafc7lXhm2xMhByZ9CFF1x4vtsSeARACdQ+wk2dV+Y7eYWGFw9J\njlV4srSpBAltwlPLvw60zD9NUSIofIQCyPySraBBAoGAcNwijNkIQPPTkjKr1v+l\ncvmUDbLzlbC2CidrB1+oub31ANQsBlAhRrrJHSyFP+zu/Kn/O5SAlWA7aD/XDruS\nBREnsIyrG/bi8WTYjL+nqIaxRUois6OmsCMy1xPSGazfVxorPjh66dNlRADtnNUM\nSownphelJKfPcpCvzygtW1k=\n-----END PRIVATE KEY-----\n"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_assertion",
+         "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsIng1dCI6IlNWZWdfRHBBc1BmMXhHYlRtdFp0TTVuN3ZHbz0ifQ.eyJhdWQiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vZDZkNDk0MjAtZjM5Yi00ZGY3LWExZGMtZDU5YTkzNTg3MWRiL29hdXRoMi92Mi4wL3Rva2VuIiwiaXNzIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMGIwIiwic3ViIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMGIwIiwiZXhwIjoxNzY3MjI2MjAwLjAsImlhdCI6MTc2NzIyNTYwMC4wLCJqdGkiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.B3cwPhqJsx0dgwSrNQDxYhWKyl-_HlZYVJhDhLG6Y1OgqK7JTvKuWAiTcpcntZM7OXBqHQoZHIsYJQ1H1U-ZCjEVu9ae_YS59jDZz215ciRuCENeF6ogjHHMsK7BRcJECQeBH_5-7HNJDOmtyLslVEDx5Mz2W8nSikNWqYzf4L315b6Z7PW-FtI6Oru2gH_szoAq3QSe2TMMf2i4vUWvHvbIc5cvQxoRUJwHLJrEAohEvUpf88C_KRZTZNCDOfpmFtv266awdVPRcgqo5guabwKowYIOoCRF31aCClGm4IZxXesnfz9mIS4o_UZk_DcYm5iDgsKxg80Pj05ql7_r-w"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_assertion_type",
+         "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_token_by_certificate_with_its_public_certificate",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "certificate_thumbprint": "4957A0FC3A40B0F7F5C466D39AD66D3399FBBC6A",
+    "certificate_private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQCWZ6p12mEGC8VF\nwwZW3swJpLoLB2SN0gTUu5cGxa6V3guzWeVlZrycGdQdQnkOymrcg3nNrjmXJka2\nBLbiRQRPJcsg6jEFIqwUmC/lXqZFuL93qUPGWDtAoSXUCeKSXlkRiz590Hgt4vLa\nhOZdnm0Y3DP4N881W7SlnALMB6qp6r/tQTm/8Yy0j05jbfKFr14HxXe88TFC9qlc\nNX5yVhgCm4eIUBSNxoXUQCxM4TJ1dwG3vJDwjId429xggfVJpPeN1OnpTQCvEnrl\n14azxoFu5asU1z6amMcQVCNHO9VvfCjH0/mHtTjI+H2DfZfOC1QYDbnT9pG4zF/M\nKOsdY2lPAgMBAAECggEAAb9jniny7aiOWsCo3rKJCWWmGcG0u+cgUj55w0ThwfEK\nDsPxI+v9Lg0ox0xB7teQRU6ryCWJmsWBldTZMSjfI3JLeW7vMeGUwUqBZ/dhFDdQ\n1jmbxX659YbJ0zxoKw44l7kX+UtGUjYsXzijGpxgJSVN30j6ueJ+Z1w4NhmytHW2\nwj0OwVi/F/Jou35ZF59WrAIvf7tRRbBlJm1M2ufEsVchAhVnHB2YiN6IIRwYM7r2\n7zYe/BYA7Co63YQllwZpnUMbOT4r/YwWIf8bEeYJo0f0fjELyNrRWEol7gN4w3a6\n/rK/kqPpqcLvaHI0pYmDMJGG6zGXDmLWXxNfhLN5iQKBgQDRtI7kcHjsey7spFuE\nyeR6Nz42xBayjwcPLbUs0ByRcBqNKuzGyT1adrbUfbshczbLakFj5fB99dy6YU63\nekMkyPWk7xZlTDBTRWxI3kq/ngg/uRojUkwf4ME9GEOvBsN9awiK2gHcUKTwnr92\nPP+GGIyHTWSL4NWj6/nQ6Kd8lwKBgQC3m8NP9rgvCPdEBvy3XdqXYqVW2fydoQ2+\njHrYX0ie6KAgHQomw8tYl9dWP7F5yYx4Im6A2TH4T1eJoA66+pSKGIGmA/9lMBg4\nEk2ir6COcQXWNr72rBwtHe1B5+aTWkSIl4tMmAWfeqWFXpG5cAwQiMLBqd2/QQ4u\nCZ6umpk4CQKBgQCKcHmY44thCt1qigKFAkecS1X+D6uwS23snk8p+2WwueI9aaYQ\ngY/IZfDDDRH5vjbhSQ9MJOOENEh4nn6577Pd1/Ea5l/Rld+dSYp3/JA6OdjWQJu5\nz73DmbvYWmlsZbmu1Xc5OzzZNj/9Pb/GDfTekNxNAlGrak1/vuwX90+ClwKBgG/o\nN/qc3VWNmWeU+qKoSXrLXQq6ggVxC/d/l8AZEyIHltD74hwOafntUgn3eCxKc5sl\nIUTXHGXDtg7jxxafc7lXhm2xMhByZ9CFF1x4vtsSeARACdQ+wk2dV+Y7eYWGFw9J\njlV4srSpBAltwlPLvw60zD9NUSIofIQCyPySraBBAoGAcNwijNkIQPPTkjKr1v+l\ncvmUDbLzlbC2CidrB1+oub31ANQsBlAhRrrJHSyFP+zu/Kn/O5SAlWA7aD/XDruS\nBREnsIyrG/bi8WTYjL+nqIaxRUois6OmsCMy1xPSGazfVxorPjh66dNlRADtnNUM\nSownphelJKfPcpCvzygtW1k=\n-----END PRIVATE KEY-----\n",
+    "certificate_public": "-----BEGIN CERTIFICATE-----\nMIICqTCCAZGgAwIBAgIBATANBgkqhkiG9w0BAQsFADAYMRYwFAYDVQQDDA10ZXN0\nLW9ubHktYm90MB4XDTI2MDEwMTAwMDAwMFoXDTM1MTIzMDAwMDAwMFowGDEWMBQG\nA1UEAwwNdGVzdC1vbmx5LWJvdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoC\nggEBAJZnqnXaYQYLxUXDBlbezAmkugsHZI3SBNS7lwbFrpXeC7NZ5WVmvJwZ1B1C\neQ7KatyDec2uOZcmRrYEtuJFBE8lyyDqMQUirBSYL+VepkW4v3epQ8ZYO0ChJdQJ\n4pJeWRGLPn3QeC3i8tqE5l2ebRjcM/g3zzVbtKWcAswHqqnqv+1BOb/xjLSPTmNt\n8oWvXgfFd7zxMUL2qVw1fnJWGAKbh4hQFI3GhdRALEzhMnV3Abe8kPCMh3jb3GCB\n9Umk943U6elNAK8SeuXXhrPGgW7lqxTXPpqYxxBUI0c71W98KMfT+Ye1OMj4fYN9\nl84LVBgNudP2kbjMX8wo6x1jaU8CAwEAATANBgkqhkiG9w0BAQsFAAOCAQEANQd2\n8q5KRl20cUQkDUlaYl8v97KMh6g151qzg8/xEvGQK7/37n9iC/cVO5+oZ+4AkVJj\nL3KF6adJc+MzLzUsLql1SqXHzAMCjyUwEKr8j165opxDxXLkeDOENnkHX/AQtEmV\n1uibOp1/ooD0MYs8uVeCT0dgrPNQpCUtQN4oObrldzSPIMSGOy8LQegJcE2b6fgj\n+FvxWpVfukk6BL1TsxojdV8OtBBBsKVxGhdhBfW6viJoDbR+FocY8bhpyJxCQrKn\nyjuhwxNWeDFj++FikRE4kc1TLGFqsnPAxNivsgJoacg5LvtzeJQ8E3wBlVw3/FPr\nOiVxhvLlOpqIAnaqmQ==\n-----END CERTIFICATE-----\n"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_assertion",
+         "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsIng1YyI6WyJNSUlDcVRDQ0FaR2dBd0lCQWdJQkFUQU5CZ2txaGtpRzl3MEJBUXNGQURBWU1SWXdGQVlEVlFRRERBMTBaWE4wXG5MVzl1YkhrdFltOTBNQjRYRFRJMk1ERXdNVEF3TURBd01Gb1hEVE0xTVRJek1EQXdNREF3TUZvd0dERVdNQlFHXG5BMVVFQXd3TmRHVnpkQzF2Ym14NUxXSnZkRENDQVNJd0RRWUpLb1pJaHZjTkFRRUJCUUFEZ2dFUEFEQ0NBUW9DXG5nZ0VCQUpabnFuWGFZUVlMeFVYREJsYmV6QW1rdWdzSFpJM1NCTlM3bHdiRnJwWGVDN05aNVdWbXZKd1oxQjFDXG5lUTdLYXR5RGVjMnVPWmNtUnJZRXR1SkZCRThseXlEcU1RVWlyQlNZTCtWZXBrVzR2M2VwUThaWU8wQ2hKZFFKXG40cEplV1JHTFBuM1FlQzNpOHRxRTVsMmViUmpjTS9nM3p6VmJ0S1djQXN3SHFxbnF2KzFCT2IveGpMU1BUbU50XG44b1d2WGdmRmQ3enhNVUwycVZ3MWZuSldHQUtiaDRoUUZJM0doZFJBTEV6aE1uVjNBYmU4a1BDTWgzamIzR0NCXG45VW1rOTQzVTZlbE5BSzhTZXVYWGhyUEdnVzdscXhUWFBwcVl4eEJVSTBjNzFXOThLTWZUK1llMU9NajRmWU45XG5sODRMVkJnTnVkUDJrYmpNWDh3bzZ4MWphVThDQXdFQUFUQU5CZ2txaGtpRzl3MEJBUXNGQUFPQ0FRRUFOUWQyXG44cTVLUmwyMGNVUWtEVWxhWWw4djk3S01oNmcxNTFxemc4L3hFdkdRSzcvMzduOWlDL2NWTzUrb1orNEFrVkpqXG5MM0tGNmFkSmMrTXpMelVzTHFsMVNxWEh6QU1DanlVd0VLcjhqMTY1b3B4RHhYTGtlRE9FTm5rSFgvQVF0RW1WXG4xdWliT3AxL29vRDBNWXM4dVZlQ1QwZGdyUE5RcENVdFFONG9PYnJsZHpTUElNU0dPeThMUWVnSmNFMmI2ZmdqXG4rRnZ4V3BWZnVrazZCTDFUc3hvamRWOE90QkJCc0tWeEdoZGhCZlc2dmlKb0RiUitGb2NZOGJocHlKeENRcktuXG55anVod3hOV2VERmorK0Zpa1JFNGtjMVRMR0Zxc25QQXhOaXZzZ0pvYWNnNUx2dHplSlE4RTN3QmxWdzMvRlByXG5PaVZ4aHZMbE9wcUlBbmFxbVE9PSJdLCJ4NXQiOiJTVmVnX0RwQXNQZjF4R2JUbXRadE01bjd2R289In0.eyJhdWQiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vZDZkNDk0MjAtZjM5Yi00ZGY3LWExZGMtZDU5YTkzNTg3MWRiL29hdXRoMi92Mi4wL3Rva2VuIiwiaXNzIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMGIwIiwic3ViIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMGIwIiwiZXhwIjoxNzY3MjI2MjAwLjAsImlhdCI6MTc2NzIyNTYwMC4wLCJqdGkiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.S3xCyI3g5vrNXrRzHjCQWw0ql3Y4i7ZECAOrVrIQNsuOnsINSchndfQrta_9pyyx9dNa9qyIPN96IDlXoa5FBP5i9Vh3yzOMWtw6Znv-uN4_ov6DXld40vuCvwru2RLbarEXyi7YQbCSPKliuVLPdGIUnzZE2Z7JwN7MptrrvQSG9EEVWE3u74XkJpUkRimHycCpd-r5-HcIbxpTrZnjRqX_SlxmGCyv1WY22Q97kwSXnFvZ34bISlvmHHBXzcW4i2-IeJgQio1yel4EgGlxFFI2lJRkB3XBF8QeGYnBW6SG2O90LwoMdorGdwztLGE0U2yaL0WMm2ZN0XZx97kraA"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_assertion_type",
+         "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_second_message_keeps_the_token",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "twice": true,
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000002",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000002"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "entra_refuses_the_secret",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": "invalid_client",
+       "error_description": "AADSTS7000215: Invalid client secret provided.",
+       "error_codes": [
+        7000215
+       ],
+       "trace_id": "trace-1",
+       "correlation_id": "correlation-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/common/discovery/instance?api-version=1.1&authorization_endpoint=https%3A%2F%2Flogin.microsoftonline.com%2Fcommon%2Foauth2%2Fauthorize",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "tenant_discovery_endpoint": "https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration",
+       "api-version": "1.1",
+       "metadata": [
+        {
+         "preferred_network": "login.microsoftonline.com",
+         "preferred_cache": "login.windows.net",
+         "aliases": [
+          "login.microsoftonline.com",
+          "login.windows.net",
+          "login.microsoft.com",
+          "sts.windows.net"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Failed to get access token with error: invalid_client, error_description: AADSTS7000215: Invalid client secret provided.",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "entra_s_configuration_unreachable",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "connection refused"
+     },
+     "wait": {
+      "seconds": 0,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "HTTPSConnectionPool(host='login.microsoftonline.com', port=443): Max retries exceeded with url: /botframework.com/v2.0/.well-known/openid-configuration (Caused by NewConnectionError(\"HTTPSConnection(host='login.microsoftonline.com', port=443): Failed to establish a new connection: [Errno 111] Connection refused\"))",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "entra_s_configuration_refused",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 404,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": "invalid_tenant",
+       "error_description": "AADSTS90002: Tenant not found.",
+       "error_codes": [
+        7000215
+       ],
+       "trace_id": "trace-1",
+       "correlation_id": "correlation-1"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Unable to get authority configuration for https://login.microsoftonline.com/botframework.com. Authority would typically be in a format of https://login.microsoftonline.com/your_tenant or https://tenant_name.ciamlogin.com or https://tenant_name.b2clogin.com/tenant.onmicrosoft.com/policy.  Also please double check your tenant name or GUID is correct.",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "entra_s_token_endpoint_times_out",
+   "kinds": [
+    "token"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "HTTPSConnectionPool(host='login.microsoftonline.com', port=443): Read timed out. (read timeout=None)",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "the_bot_is_not_in_the_conversation",
+   "kinds": [
+    "refusal"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "BotNotInConversationRoster",
+        "message": "The bot is not part of the roster."
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "(BotNotInConversationRoster) The bot is not part of the roster.",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "the_conversation_is_gone",
+   "kinds": [
+    "refusal"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 404,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "ConversationNotFound",
+        "message": "Conversation not found."
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "(ConversationNotFound) Conversation not found.",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "the_connector_is_throttled",
+   "kinds": [
+    "refusal"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "application/json",
+       "retry-after": "2"
+      },
+      "json": {}
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Operation returned an invalid status code 'Too Many Requests'",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "the_connector_fails",
+   "kinds": [
+    "refusal"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 503,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "ServiceUnavailable",
+        "message": "Try again later."
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "(ServiceUnavailable) Try again later.",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "the_connector_is_unreachable",
+   "kinds": [
+    "refusal"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     },
+     "wait": {
+      "seconds": 0,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     },
+     "wait": {
+      "seconds": 1.6,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     },
+     "wait": {
+      "seconds": 3.2,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Error occurred in request., ConnectionError: HTTPSConnectionPool(host='smba.trafficmanager.net', port=443): Max retries exceeded with url: /amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001 (Caused by NewConnectionError(\"HTTPSConnection(host='smba.trafficmanager.net', port=443): Failed to establish a new connection: [Errno 111] Connection refused\"))",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "the_connector_is_reached_on_a_second_try",
+   "kinds": [
+    "refusal"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     },
+     "wait": {
+      "seconds": 0,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1700000000099"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1700000000099",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "BotFrameworkTeamsProvider"
+      }
+     }
+    ],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "the_connector_times_out",
+   "kinds": [
+    "refusal"
+   ],
+   "call": "teams_send",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "thread_id": null,
+    "to": "19:general@thread.tacv2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/activities/00000000-0000-1000-8000-000000000001",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "type": "message",
+       "serviceUrl": "https://smba.trafficmanager.net/amer/",
+       "channelId": "msteams",
+       "from": {
+        "id": "28:00000000-0000-0000-0000-0000000000b0",
+        "name": "Bot"
+       },
+       "conversation": {
+        "isGroup": true,
+        "conversationType": "channel",
+        "id": "19:general@thread.tacv2"
+       },
+       "recipient": {
+        "id": "29:alice",
+        "name": "Alice",
+        "aadObjectId": "aad-alice"
+       },
+       "text": "Your order has shipped.",
+       "inputHint": "acceptingInput",
+       "replyToId": "00000000-0000-1000-8000-000000000001"
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Error occurred in request., ReadTimeout: HTTPSConnectionPool(host='smba.trafficmanager.net', port=443): Read timed out. (read timeout=100)",
+     "metadata": {}
+    },
+    "measures": [],
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_personal_conversation",
+   "kinds": [
+    "creation"
+   ],
+   "call": "teams_create_personal_conversation",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "service_url": "https://smba.trafficmanager.net/amer/",
+    "user_id": "29:carol",
+    "tenant_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "isGroup": false,
+       "bot": {
+        "id": "00000000-0000-0000-0000-0000000000b0"
+       },
+       "members": [
+        {
+         "id": "29:carol"
+        }
+       ],
+       "tenantID": "common"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "a:new-conversation",
+       "activityId": "1700000000050"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": "a:new-conversation",
+    "stored": {
+     "a:new-conversation": {
+      "bot": {
+       "id": "00000000-0000-0000-0000-0000000000b0"
+      },
+      "conversation": {
+       "isGroup": false,
+       "id": "a:new-conversation"
+      },
+      "channelId": "msteams",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_personal_conversation_in_a_tenant",
+   "kinds": [
+    "creation"
+   ],
+   "call": "teams_create_personal_conversation",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key",
+    "tenant_id": "11111111-2222-3333-4444-555555555555"
+   },
+   "request": {
+    "service_url": "https://smba.trafficmanager.net/amer/",
+    "user_id": "29:carol",
+    "tenant_id": "22222222-0000-0000-0000-000000000000"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "isGroup": false,
+       "bot": {
+        "id": "00000000-0000-0000-0000-0000000000b0"
+       },
+       "members": [
+        {
+         "id": "29:carol"
+        }
+       ],
+       "tenantID": "22222222-0000-0000-0000-000000000000"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "a:new-conversation",
+       "activityId": "1700000000050"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": "a:new-conversation",
+    "stored": {
+     "a:new-conversation": {
+      "bot": {
+       "id": "00000000-0000-0000-0000-0000000000b0"
+      },
+      "conversation": {
+       "isGroup": false,
+       "id": "a:new-conversation"
+      },
+      "channelId": "msteams",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_channel_conversation",
+   "kinds": [
+    "creation"
+   ],
+   "call": "teams_create_channel_conversation",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "service_url": "https://smba.trafficmanager.net/amer/",
+    "channel_id": "19:general@thread.tacv2",
+    "tenant_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "isGroup": true,
+       "bot": {
+        "id": "00000000-0000-0000-0000-0000000000b0"
+       },
+       "activity": {
+        "type": "message",
+        "text": ""
+       },
+       "channelData": {
+        "channel": {
+         "id": "19:general@thread.tacv2"
+        }
+       },
+       "tenantID": "common"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "a:new-conversation",
+       "activityId": "1700000000050"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": "a:new-conversation",
+    "stored": {
+     "a:new-conversation": {
+      "bot": {
+       "id": "00000000-0000-0000-0000-0000000000b0"
+      },
+      "conversation": {
+       "isGroup": true,
+       "id": "a:new-conversation"
+      },
+      "channelId": "msteams",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_conversation_without_an_id",
+   "kinds": [
+    "creation"
+   ],
+   "call": "teams_create_personal_conversation",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "service_url": "https://smba.trafficmanager.net/amer/",
+    "user_id": "29:carol",
+    "tenant_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "isGroup": false,
+       "bot": {
+        "id": "00000000-0000-0000-0000-0000000000b0"
+       },
+       "members": [
+        {
+         "id": "29:carol"
+        }
+       ],
+       "tenantID": "common"
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "activityId": "1700000000050"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "RuntimeError",
+     "message": "Failed to create personal conversation with user 29:carol",
+     "text": "Failed to create personal conversation with user 29:carol",
+     "raised_from": null
+    },
+    "stored": {}
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_conversation_refused",
+   "kinds": [
+    "creation"
+   ],
+   "call": "teams_create_channel_conversation",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "service_url": "https://smba.trafficmanager.net/amer/",
+    "channel_id": "19:general@thread.tacv2",
+    "tenant_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": "application/json; charset=utf-8",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": {
+       "isGroup": true,
+       "bot": {
+        "id": "00000000-0000-0000-0000-0000000000b0"
+       },
+       "activity": {
+        "type": "message",
+        "text": ""
+       },
+       "channelData": {
+        "channel": {
+         "id": "19:general@thread.tacv2"
+        }
+       },
+       "tenantID": "common"
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "Forbidden",
+        "message": "The bot is not installed in this team."
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "error": {
+     "class": "ErrorResponseException",
+     "message": "(Forbidden) The bot is not installed in this team.",
+     "text": "(Forbidden) The bot is not installed in this team.",
+     "raised_from": null
+    },
+    "stored": {}
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_member_of_a_team",
+   "kinds": [
+    "roster"
+   ],
+   "call": "teams_get_member",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "member_id": "29:user-1"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/members/29%3Auser-1",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "29:user-1",
+       "name": "User 1",
+       "aadObjectId": "aad-1",
+       "email": "user1@example.com",
+       "userPrincipalName": "user1@example.com",
+       "tenantId": "11111111-2222-3333-4444-555555555555",
+       "userRole": "user"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "teams_user_id": "29:user-1",
+     "aad_object_id": "aad-1",
+     "name": "User 1",
+     "email": "user1@example.com",
+     "user_principal_name": "user1@example.com",
+     "role": "user"
+    },
+    "stored": {}
+   }
+  },
+  {
+   "name": "a_member_of_a_personal_chat",
+   "kinds": [
+    "roster"
+   ],
+   "call": "teams_get_member",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal-chat-with-alice",
+      "conversationType": "personal",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "member_id": "29:alice"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/a%3A1personal-chat-with-alice/members/29%3Aalice",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-1",
+       "email": "user1@example.com",
+       "userPrincipalName": "user1@example.com",
+       "tenantId": "11111111-2222-3333-4444-555555555555",
+       "userRole": "guest"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "teams_user_id": "29:alice",
+     "aad_object_id": "aad-1",
+     "name": "Alice",
+     "email": "user1@example.com",
+     "user_principal_name": "user1@example.com",
+     "role": "guest"
+    },
+    "stored": {}
+   }
+  },
+  {
+   "name": "a_member_the_roster_lacks",
+   "kinds": [
+    "roster"
+   ],
+   "call": "teams_get_member",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "member_id": "29:nobody"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ageneral%40thread.tacv2/members/29%3Anobody",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 404,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "MemberNotFoundInConversation",
+        "message": "Member not found."
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": null,
+    "stored": {}
+   }
+  },
+  {
+   "name": "every_member_page_by_page",
+   "kinds": [
+    "roster"
+   ],
+   "call": "teams_list_members",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "max_count": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "members": [
+        {
+         "id": "29:user-1",
+         "name": "User 1",
+         "aadObjectId": "aad-1",
+         "email": "user1@example.com",
+         "userPrincipalName": "user1@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        },
+        {
+         "id": "29:user-2",
+         "name": "User 2",
+         "aadObjectId": "aad-2",
+         "email": "user2@example.com",
+         "userPrincipalName": "user2@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        }
+       ],
+       "continuationToken": "page-2"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers?continuationToken=page-2",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "members": [
+        {
+         "id": "29:user-3",
+         "name": "User 3",
+         "aadObjectId": "aad-3",
+         "email": null,
+         "userPrincipalName": null,
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": null
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": [
+     {
+      "teams_user_id": "29:user-1",
+      "aad_object_id": "aad-1",
+      "name": "User 1",
+      "email": "user1@example.com",
+      "user_principal_name": "user1@example.com",
+      "role": "user"
+     },
+     {
+      "teams_user_id": "29:user-2",
+      "aad_object_id": "aad-2",
+      "name": "User 2",
+      "email": "user2@example.com",
+      "user_principal_name": "user2@example.com",
+      "role": "user"
+     },
+     {
+      "teams_user_id": "29:user-3",
+      "aad_object_id": "aad-3",
+      "name": "User 3",
+      "email": null,
+      "user_principal_name": null,
+      "role": null
+     }
+    ],
+    "stored": {}
+   }
+  },
+  {
+   "name": "the_most_members",
+   "kinds": [
+    "roster"
+   ],
+   "call": "teams_list_members",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "max_count": 3
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "members": [
+        {
+         "id": "29:user-1",
+         "name": "User 1",
+         "aadObjectId": "aad-1",
+         "email": "user1@example.com",
+         "userPrincipalName": "user1@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        },
+        {
+         "id": "29:user-2",
+         "name": "User 2",
+         "aadObjectId": "aad-2",
+         "email": "user2@example.com",
+         "userPrincipalName": "user2@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        }
+       ],
+       "continuationToken": "page-2"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers?continuationToken=page-2",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "members": [
+        {
+         "id": "29:user-3",
+         "name": "User 3",
+         "aadObjectId": "aad-3",
+         "email": "user3@example.com",
+         "userPrincipalName": "user3@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        },
+        {
+         "id": "29:user-4",
+         "name": "User 4",
+         "aadObjectId": "aad-4",
+         "email": "user4@example.com",
+         "userPrincipalName": "user4@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        }
+       ],
+       "continuationToken": "page-3"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": [
+     {
+      "teams_user_id": "29:user-1",
+      "aad_object_id": "aad-1",
+      "name": "User 1",
+      "email": "user1@example.com",
+      "user_principal_name": "user1@example.com",
+      "role": "user"
+     },
+     {
+      "teams_user_id": "29:user-2",
+      "aad_object_id": "aad-2",
+      "name": "User 2",
+      "email": "user2@example.com",
+      "user_principal_name": "user2@example.com",
+      "role": "user"
+     },
+     {
+      "teams_user_id": "29:user-3",
+      "aad_object_id": "aad-3",
+      "name": "User 3",
+      "email": "user3@example.com",
+      "user_principal_name": "user3@example.com",
+      "role": "user"
+     }
+    ],
+    "stored": {}
+   }
+  },
+  {
+   "name": "the_members_of_a_personal_chat",
+   "kinds": [
+    "roster"
+   ],
+   "call": "teams_list_members",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal-chat-with-alice",
+      "conversationType": "personal",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "max_count": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/a%3A1personal-chat-with-alice/pagedmembers",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "members": [
+        {
+         "id": "29:alice",
+         "name": "User 1",
+         "aadObjectId": "aad-1",
+         "email": "user1@example.com",
+         "userPrincipalName": "user1@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": [
+     {
+      "teams_user_id": "29:alice",
+      "aad_object_id": "aad-1",
+      "name": "User 1",
+      "email": "user1@example.com",
+      "user_principal_name": "user1@example.com",
+      "role": "user"
+     }
+    ],
+    "stored": {}
+   }
+  },
+  {
+   "name": "a_page_that_fails",
+   "kinds": [
+    "roster"
+   ],
+   "call": "teams_list_members",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    },
+    "max_count": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://login.microsoftonline.com/botframework.com/v2.0/.well-known/openid-configuration",
+      "headers": {
+       "authorization": null,
+       "content-type": null,
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+       "authorization_endpoint": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/authorize",
+       "issuer": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/v2.0",
+       "jwks_uri": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/discovery/v2.0/keys"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://login.microsoftonline.com/d6d49420-f39b-4df7-a1dc-d59a935871db/oauth2/v2.0/token",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": null,
+       "read": null
+      },
+      "body": {
+       "form": [
+        [
+         "client_id",
+         "00000000-0000-0000-0000-0000000000b0"
+        ],
+        [
+         "grant_type",
+         "client_credentials"
+        ],
+        [
+         "client_info",
+         "1"
+        ],
+        [
+         "client_secret",
+         "<config key>"
+        ],
+        [
+         "scope",
+         "https://api.botframework.com/.default"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "token_type": "Bearer",
+       "expires_in": 3599,
+       "ext_expires_in": 3599,
+       "access_token": "bot-token-1"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "members": [
+        {
+         "id": "29:user-1",
+         "name": "User 1",
+         "aadObjectId": "aad-1",
+         "email": "user1@example.com",
+         "userPrincipalName": "user1@example.com",
+         "tenantId": "11111111-2222-3333-4444-555555555555",
+         "userRole": "user"
+        }
+       ],
+       "continuationToken": "page-2"
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers?continuationToken=page-2",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "InternalServerError",
+        "message": "Something went wrong."
+       }
+      }
+     },
+     "wait": {
+      "seconds": 0,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers?continuationToken=page-2",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "InternalServerError",
+        "message": "Something went wrong."
+       }
+      }
+     },
+     "wait": {
+      "seconds": 1.6,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers?continuationToken=page-2",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "InternalServerError",
+        "message": "Something went wrong."
+       }
+      }
+     },
+     "wait": {
+      "seconds": 3.2,
+      "from": "urllib3's backoff"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://smba.trafficmanager.net/amer/v3/conversations/19%3Ateam%40thread.tacv2/pagedmembers?continuationToken=page-2",
+      "headers": {
+       "authorization": "Bearer bot-token-1",
+       "content-type": null,
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 100,
+       "read": 100
+      },
+      "body": null
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "error": {
+        "code": "InternalServerError",
+        "message": "Something went wrong."
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": [
+     {
+      "teams_user_id": "29:user-1",
+      "aad_object_id": "aad-1",
+      "name": "User 1",
+      "email": "user1@example.com",
+      "user_principal_name": "user1@example.com",
+      "role": "user"
+     }
+    ],
+    "stored": {}
+   }
+  }
+ ]
+}

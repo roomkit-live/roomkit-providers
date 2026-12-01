@@ -1,0 +1,545 @@
+"""The cases ``generate_teams_cases.py`` runs on RoomKit's Python Microsoft
+Teams provider's calls that reach Microsoft: what each asks Microsoft Entra
+for the bot's token (MSAL: the tenant's OpenID configuration, then its token
+endpoint, with a client secret or a certificate's signed assertion), what it
+asks a channel's connector (a message sent or answering a thread, a
+conversation created, the roster read), what it keeps of a conversation, and
+what it gives back, for a refusal of either too.
+
+A send's request is the activity the bot received, whose conversation
+reference it saves first, the content of the event the room delivers, the
+thread it answers, and the conversation it is sent to; a creation's, its
+arguments; a roster read's, the activity and the member or the most members.
+"""
+
+from __future__ import annotations
+
+import base64
+import datetime
+from pathlib import Path
+from typing import Any
+
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.x509.oid import NameOID
+from sms_capture import rich, text
+from wire_capture import KEY, REFUSED, TIMED_OUT, Case, Reply, answer, registrar
+
+CASES: list[Case] = []
+case = registrar(CASES)
+
+# The calls a case runs.
+SEND = "teams_send"
+CREATE_PERSONAL = "teams_create_personal_conversation"
+CREATE_CHANNEL = "teams_create_channel_conversation"
+GET_MEMBER = "teams_get_member"
+LIST_MEMBERS = "teams_list_members"
+
+LOGIN = "https://login.microsoftonline.com"
+# The tenant botframework.com is, as Entra names it in its token endpoint.
+BOTFRAMEWORK_TENANT = "d6d49420-f39b-4df7-a1dc-d59a935871db"
+TENANT = "11111111-2222-3333-4444-555555555555"
+SERVICE_URL = "https://smba.trafficmanager.net/amer/"
+APP_ID = "00000000-0000-0000-0000-0000000000b0"
+
+# The test-only key the certificate's assertion is signed with, and the
+# certificate made of it: never a key of any bot.
+TEST_KEY = (
+    Path(__file__).resolve().parent.parent
+    / "crates/roomkit-providers-teams/tests/fixtures/test-only-rsa-pkcs8.der"
+)
+
+
+def _certificate() -> tuple[str, str, str]:
+    """The test key's PEM, a certificate of it as PEM, and its SHA-1
+    thumbprint in hexadecimal: the same at every run."""
+    key = serialization.load_der_private_key(TEST_KEY.read_bytes(), password=None)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "test-only-bot")])
+    start = datetime.datetime(2026, 1, 1, tzinfo=datetime.UTC)
+    made = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())  # type: ignore[arg-type]
+        .serial_number(1)
+        .not_valid_before(start)
+        .not_valid_after(start + datetime.timedelta(days=3650))
+        .sign(key, hashes.SHA256())  # type: ignore[arg-type]
+    )
+    der = base64.b64encode(TEST_KEY.read_bytes()).decode()
+    lines = [der[at : at + 64] for at in range(0, len(der), 64)]
+    pem = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----\n"
+    public = made.public_bytes(serialization.Encoding.PEM).decode()
+    return pem, public, made.fingerprint(hashes.SHA1()).hex().upper()  # nosec B303
+
+
+PRIVATE_KEY, PUBLIC_CERTIFICATE, THUMBPRINT = _certificate()
+
+PASSWORD = {"app_id": APP_ID, "app_password": KEY}
+IN_TENANT = {**PASSWORD, "tenant_id": TENANT}
+CERTIFICATE = {
+    "app_id": APP_ID,
+    "certificate_thumbprint": THUMBPRINT,
+    "certificate_private_key": PRIVATE_KEY,
+}
+WITH_PUBLIC = {**CERTIFICATE, "certificate_public": PUBLIC_CERTIFICATE}
+
+CHANNEL = "19:general@thread.tacv2"
+TEAM = "19:team@thread.tacv2"
+PERSONAL = "a:1personal-chat-with-alice"
+
+
+def activity(conversation: dict[str, Any], **more: Any) -> dict[str, Any]:
+    """A message the bot received, as the request body holds it."""
+    return {
+        "type": "message",
+        "id": "1700000000001",
+        "timestamp": "2026-12-01T10:00:00.000Z",
+        "channelId": "msteams",
+        "serviceUrl": SERVICE_URL,
+        "from": {"id": "29:alice", "name": "Alice", "aadObjectId": "aad-alice"},
+        "conversation": conversation,
+        "recipient": {"id": "28:" + APP_ID, "name": "Bot"},
+        "locale": "fr-FR",
+        "text": "hello",
+        **more,
+    }
+
+
+IN_CHANNEL = activity(
+    {"id": CHANNEL, "conversationType": "channel", "isGroup": True, "tenantId": TENANT},
+    channelData={"team": {"id": TEAM}, "channel": {"id": CHANNEL}, "tenant": {"id": TENANT}},
+)
+IN_PERSONAL = activity(
+    {"id": PERSONAL, "conversationType": "personal", "tenantId": TENANT},
+    channelData={"tenant": {"id": TENANT}},
+)
+
+
+def message(
+    content: dict[str, Any] | None = None,
+    to: str = CHANNEL,
+    received: dict[str, Any] = IN_CHANNEL,
+    thread_id: str | None = None,
+) -> dict[str, Any]:
+    """What a send is handed: the activity whose reference is saved first,
+    then the event's content, its thread and the conversation."""
+    content = content if content is not None else text("Your order has shipped.")
+    return {"received": received, "content": content, "thread_id": thread_id, "to": to}
+
+
+# -- What Microsoft answers ------------------------------------------------------------
+
+
+def configuration(tenant: str = BOTFRAMEWORK_TENANT) -> Reply:
+    """Entra's OpenID configuration of a tenant."""
+    return answer(
+        {
+            "token_endpoint": f"{LOGIN}/{tenant}/oauth2/v2.0/token",
+            "authorization_endpoint": f"{LOGIN}/{tenant}/oauth2/v2.0/authorize",
+            "issuer": f"{LOGIN}/{tenant}/v2.0",
+            "jwks_uri": f"{LOGIN}/{tenant}/discovery/v2.0/keys",
+        }
+    )
+
+
+def token(value: str = "bot-token-1", expires_in: int = 3599) -> Reply:
+    return answer(
+        {
+            "token_type": "Bearer",
+            "expires_in": expires_in,
+            "ext_expires_in": expires_in,
+            "access_token": value,
+        }
+    )
+
+
+def entra_error(status: int, error: str, description: str) -> Reply:
+    return answer(
+        {
+            "error": error,
+            "error_description": description,
+            "error_codes": [7000215],
+            "trace_id": "trace-1",
+            "correlation_id": "correlation-1",
+        },
+        status,
+    )
+
+
+def connector_error(status: int, code: str, words: str) -> Reply:
+    return answer({"error": {"code": code, "message": words}}, status)
+
+
+TOKEN = (configuration(), token())
+# Entra's instance discovery, which MSAL asks after a refusal of the token.
+INSTANCES = answer(
+    {
+        "tenant_discovery_endpoint": f"{LOGIN}/common/v2.0/.well-known/openid-configuration",
+        "api-version": "1.1",
+        "metadata": [
+            {
+                "preferred_network": "login.microsoftonline.com",
+                "preferred_cache": "login.windows.net",
+                "aliases": [
+                    "login.microsoftonline.com",
+                    "login.windows.net",
+                    "login.microsoft.com",
+                    "sts.windows.net",
+                ],
+            }
+        ],
+    }
+)
+SENT = answer({"id": "1700000000099"})
+CREATED = answer({"id": "a:new-conversation", "activityId": "1700000000050"})
+
+
+def member(number: int, **more: Any) -> dict[str, Any]:
+    return {
+        "id": f"29:user-{number}",
+        "name": f"User {number}",
+        "aadObjectId": f"aad-{number}",
+        "email": f"user{number}@example.com",
+        "userPrincipalName": f"user{number}@example.com",
+        "tenantId": TENANT,
+        "userRole": "user",
+        **more,
+    }
+
+
+def members_page(continuation: str | None, *members: dict[str, Any]) -> Reply:
+    page: dict[str, Any] = {"members": list(members)}
+    if continuation is not None:
+        page["continuationToken"] = continuation
+    return answer(page)
+
+
+SENT_KIND = "send answer"
+TOKEN_KIND = "token"
+REFUSAL = "refusal"
+CREATION = "creation"
+ROSTER = "roster"
+
+# -- A message ------------------------------------------------------------------------
+
+case("a_message_to_a_channel", SENT_KIND, SEND, PASSWORD, message(), *TOKEN, SENT)
+case(
+    "a_reply_in_a_thread",
+    SENT_KIND,
+    SEND,
+    PASSWORD,
+    message(thread_id="1700000000001"),
+    *TOKEN,
+    SENT,
+)
+case(
+    "a_message_to_a_personal_chat",
+    SENT_KIND,
+    SEND,
+    PASSWORD,
+    message(to=PERSONAL, received=IN_PERSONAL),
+    *TOKEN,
+    SENT,
+)
+case(
+    "text_beyond_ascii",
+    SENT_KIND,
+    SEND,
+    PASSWORD,
+    message(text('Café ✓ 日本 \U0001f680 "quoted" \\ <b>')),
+    *TOKEN,
+    SENT,
+)
+case(
+    "a_rich_text",
+    SENT_KIND,
+    SEND,
+    PASSWORD,
+    message(rich("**Shipped** today", format="markdown")),
+    *TOKEN,
+    SENT,
+)
+case(
+    "an_answer_without_an_id",
+    SENT_KIND,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    answer({}),
+)
+case("an_empty_message", SENT_KIND, SEND, PASSWORD, message(text("")))
+case(
+    "a_conversation_never_seen",
+    SENT_KIND,
+    SEND,
+    PASSWORD,
+    message(to="19:another@thread.tacv2"),
+)
+
+# -- The bot's token --------------------------------------------------------------------
+
+case(
+    "a_token_of_the_bot_s_tenant",
+    TOKEN_KIND,
+    SEND,
+    IN_TENANT,
+    message(),
+    configuration(TENANT),
+    token(),
+    SENT,
+)
+case(
+    "a_token_by_certificate",
+    TOKEN_KIND,
+    SEND,
+    CERTIFICATE,
+    message(),
+    *TOKEN,
+    SENT,
+)
+case(
+    "a_token_by_certificate_with_its_public_certificate",
+    TOKEN_KIND,
+    SEND,
+    WITH_PUBLIC,
+    message(),
+    *TOKEN,
+    SENT,
+)
+case(
+    "a_second_message_keeps_the_token",
+    TOKEN_KIND,
+    SEND,
+    PASSWORD,
+    {"twice": True, **message()},
+    *TOKEN,
+    SENT,
+    SENT,
+)
+case(
+    "entra_refuses_the_secret",
+    TOKEN_KIND,
+    SEND,
+    PASSWORD,
+    message(),
+    configuration(),
+    entra_error(401, "invalid_client", "AADSTS7000215: Invalid client secret provided."),
+    INSTANCES,
+)
+case(
+    "entra_s_configuration_unreachable",
+    TOKEN_KIND,
+    SEND,
+    PASSWORD,
+    message(),
+    REFUSED,
+    REFUSED,
+)
+case(
+    "entra_s_configuration_refused",
+    TOKEN_KIND,
+    SEND,
+    PASSWORD,
+    message(),
+    entra_error(404, "invalid_tenant", "AADSTS90002: Tenant not found."),
+)
+case(
+    "entra_s_token_endpoint_times_out",
+    TOKEN_KIND,
+    SEND,
+    PASSWORD,
+    message(),
+    configuration(),
+    TIMED_OUT,
+)
+
+# -- The connector's refusals --------------------------------------------------------------
+
+case(
+    "the_bot_is_not_in_the_conversation",
+    REFUSAL,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    connector_error(403, "BotNotInConversationRoster", "The bot is not part of the roster."),
+)
+case(
+    "the_conversation_is_gone",
+    REFUSAL,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    connector_error(404, "ConversationNotFound", "Conversation not found."),
+)
+case(
+    "the_connector_is_throttled",
+    REFUSAL,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    Reply(status=429, headers={"content-type": "application/json", "retry-after": "2"}, body={}),
+)
+case(
+    "the_connector_fails",
+    REFUSAL,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    connector_error(503, "ServiceUnavailable", "Try again later."),
+)
+case(
+    "the_connector_is_unreachable",
+    REFUSAL,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    REFUSED,
+    REFUSED,
+    REFUSED,
+    REFUSED,
+)
+case(
+    "the_connector_is_reached_on_a_second_try",
+    REFUSAL,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    REFUSED,
+    SENT,
+)
+case(
+    "the_connector_times_out",
+    REFUSAL,
+    SEND,
+    PASSWORD,
+    message(),
+    *TOKEN,
+    TIMED_OUT,
+)
+
+# -- A conversation the bot starts ----------------------------------------------------------
+
+
+def personal(user_id: str = "29:carol", tenant_id: str | None = None) -> dict[str, Any]:
+    return {"service_url": SERVICE_URL, "user_id": user_id, "tenant_id": tenant_id}
+
+
+def in_channel(channel_id: str = CHANNEL, tenant_id: str | None = None) -> dict[str, Any]:
+    return {"service_url": SERVICE_URL, "channel_id": channel_id, "tenant_id": tenant_id}
+
+
+case("a_personal_conversation", CREATION, CREATE_PERSONAL, PASSWORD, personal(), *TOKEN, CREATED)
+case(
+    "a_personal_conversation_in_a_tenant",
+    CREATION,
+    CREATE_PERSONAL,
+    IN_TENANT,
+    personal(tenant_id="22222222-0000-0000-0000-000000000000"),
+    configuration(TENANT),
+    token(),
+    CREATED,
+)
+case("a_channel_conversation", CREATION, CREATE_CHANNEL, PASSWORD, in_channel(), *TOKEN, CREATED)
+case(
+    "a_conversation_without_an_id",
+    CREATION,
+    CREATE_PERSONAL,
+    PASSWORD,
+    personal(),
+    *TOKEN,
+    answer({"activityId": "1700000000050"}),
+)
+case(
+    "a_conversation_refused",
+    CREATION,
+    CREATE_CHANNEL,
+    PASSWORD,
+    in_channel(),
+    *TOKEN,
+    connector_error(403, "Forbidden", "The bot is not installed in this team."),
+)
+
+# -- The roster --------------------------------------------------------------------------------
+
+
+def roster(received: dict[str, Any] = IN_CHANNEL, **more: Any) -> dict[str, Any]:
+    return {"received": received, **more}
+
+
+case(
+    "a_member_of_a_team",
+    ROSTER,
+    GET_MEMBER,
+    PASSWORD,
+    roster(member_id="29:user-1"),
+    *TOKEN,
+    answer(member(1)),
+)
+case(
+    "a_member_of_a_personal_chat",
+    ROSTER,
+    GET_MEMBER,
+    PASSWORD,
+    roster(IN_PERSONAL, member_id="29:alice"),
+    *TOKEN,
+    answer(member(1, id="29:alice", name="Alice", userRole="guest")),
+)
+case(
+    "a_member_the_roster_lacks",
+    ROSTER,
+    GET_MEMBER,
+    PASSWORD,
+    roster(member_id="29:nobody"),
+    *TOKEN,
+    connector_error(404, "MemberNotFoundInConversation", "Member not found."),
+)
+case(
+    "every_member_page_by_page",
+    ROSTER,
+    LIST_MEMBERS,
+    PASSWORD,
+    roster(max_count=None),
+    *TOKEN,
+    members_page("page-2", member(1), member(2)),
+    members_page(None, member(3, email=None, userPrincipalName=None, userRole=None)),
+)
+case(
+    "the_most_members",
+    ROSTER,
+    LIST_MEMBERS,
+    PASSWORD,
+    roster(max_count=3),
+    *TOKEN,
+    members_page("page-2", member(1), member(2)),
+    members_page("page-3", member(3), member(4)),
+)
+case(
+    "the_members_of_a_personal_chat",
+    ROSTER,
+    LIST_MEMBERS,
+    PASSWORD,
+    roster(IN_PERSONAL, max_count=None),
+    *TOKEN,
+    members_page(None, member(1, id="29:alice")),
+)
+case(
+    "a_page_that_fails",
+    ROSTER,
+    LIST_MEMBERS,
+    PASSWORD,
+    roster(max_count=None),
+    *TOKEN,
+    members_page("page-2", member(1)),
+    connector_error(500, "InternalServerError", "Something went wrong."),
+    connector_error(500, "InternalServerError", "Something went wrong."),
+    connector_error(500, "InternalServerError", "Something went wrong."),
+    connector_error(500, "InternalServerError", "Something went wrong."),
+)
