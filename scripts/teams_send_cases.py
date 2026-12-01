@@ -356,6 +356,43 @@ case(
     TIMED_OUT,
 )
 
+
+def entra_case(name: str, *replies: Reply) -> None:
+    case(name, TOKEN_KIND, SEND, PASSWORD, message(), *replies)
+
+
+entra_case(
+    "entra_refuses_without_a_description",
+    configuration(),
+    answer({"error": "invalid_scope"}, 400),
+    INSTANCES,
+)
+entra_case("entra_answers_no_token", configuration(), answer({"token_type": "Bearer"}))
+entra_case(
+    "entra_s_token_endpoint_fails",
+    configuration(),
+    Reply(status=500, headers={"content-type": "text/html"}, text="<html>busy</html>"),
+)
+entra_case("entra_s_token_endpoint_unreachable", configuration(), REFUSED, REFUSED)
+entra_case(
+    "entra_s_configuration_fails",
+    Reply(status=503, headers={"content-type": "text/plain"}, text="busy"),
+)
+entra_case(
+    "entra_s_configuration_is_no_json",
+    Reply(status=200, headers={"content-type": "text/html"}, text="<html>sign in</html>"),
+)
+entra_case(
+    "entra_s_configuration_names_no_token_endpoint",
+    answer({"authorization_endpoint": f"{LOGIN}/x/oauth2/v2.0/authorize"}),
+)
+entra_case(
+    "a_token_without_its_lifetime",
+    configuration(),
+    answer({"token_type": "Bearer", "access_token": "bot-token-1"}),
+    SENT,
+)
+
 # -- The connector's refusals --------------------------------------------------------------
 
 case(
