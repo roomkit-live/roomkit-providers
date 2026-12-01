@@ -72,6 +72,8 @@ RCS_SEND = "rcs_send"
 RCS_CAPABILITY = "rcs_check_capability"
 # The call of a Messenger provider a case runs (RFC §A.5).
 MESSENGER_SEND = "messenger_send"
+# The send of a webhook provider, send(event, to).
+WEBHOOK_SEND = "webhook_send"
 
 # How the reads of a body fail after its chunks.
 LOST = "the connection is lost"
@@ -695,12 +697,13 @@ async def rcs_case(case: Case, wire: Wire, construct: Callable[[], RCSProvider])
 
 def built_on(wire: Wire, construct: Callable[[], Any]) -> Any:
     """What ``construct`` builds, every ``httpx.AsyncClient`` it makes sending
-    through ``wire``: for a provider that makes its own client and takes no
-    transport, with the rest of what it gives the client kept."""
+    through ``wire``, in place of any transport it gives the client (RoomKit's
+    webhook provider passes its own, ``None`` by default), with the rest of
+    what it gives the client kept."""
     made = httpx.AsyncClient
 
     def client(*args: Any, **kwargs: Any) -> Any:
-        return made(*args, **kwargs, transport=httpx.MockTransport(wire))
+        return made(*args, **{**kwargs, "transport": httpx.MockTransport(wire)})
 
     httpx.AsyncClient = client  # type: ignore[misc]
     try:

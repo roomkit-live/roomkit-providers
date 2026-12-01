@@ -1,0 +1,702 @@
+{
+ "generator": "scripts/generate_webhook_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "97edd50f349bc451566a8147b25cd7f85efa1f33",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "request": "payload is the body a caller posted, as the application decoded it, a JSON object; channel_id is the channel the message is said to come from.",
+  "parse": "message is the InboundMessage parse_http_webhook gave, dumped as JSON; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to."
+ },
+ "questioned": [],
+ "cases": [
+  {
+   "name": "a_whole_message",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hello!",
+     "external_id": "msg-456",
+     "metadata": {
+      "a": 1
+     }
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "Hello!",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "msg-456",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "msg-456",
+      "raw_payload": {
+       "sender_id": "user-123",
+       "body": "Hello!",
+       "external_id": "msg-456",
+       "metadata": {
+        "a": 1
+       }
+      },
+      "provider_message_id": "msg-456",
+      "metadata": {
+       "a": 1
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_sender_and_a_body",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hello!"
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "Hello!",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "user-123",
+       "body": "Hello!"
+      },
+      "provider_message_id": null,
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_sender_alone",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123"
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "user-123"
+      },
+      "provider_message_id": null,
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_body",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": ""
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "user-123",
+       "body": ""
+      },
+      "provider_message_id": null,
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "text_beyond_ascii",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Bonjour \u2713 \ud83d\udce6"
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "Bonjour \u2713 \ud83d\udce6",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "user-123",
+       "body": "Bonjour \u2713 \ud83d\udce6"
+      },
+      "provider_message_id": null,
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "fields_the_parser_does_not_model",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hi",
+     "channel": "crm",
+     "extra": {
+      "deep": [
+       1,
+       null
+      ]
+     }
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "Hi",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "user-123",
+       "body": "Hi",
+       "channel": "crm",
+       "extra": {
+        "deep": [
+         1,
+         null
+        ]
+       }
+      },
+      "provider_message_id": null,
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_null_external_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hi",
+     "external_id": null
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "Hi",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "user-123",
+       "body": "Hi",
+       "external_id": null
+      },
+      "provider_message_id": null,
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_external_id",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hi",
+     "external_id": ""
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "user-123",
+      "content": {
+       "type": "text",
+       "body": "Hi",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "user-123",
+       "body": "Hi",
+       "external_id": ""
+      },
+      "provider_message_id": "",
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_sender",
+   "kinds": [
+    "inbound",
+    "text"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "",
+     "body": "Hi"
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "message": {
+      "channel_id": "http-main",
+      "sender_id": "",
+      "content": {
+       "type": "text",
+       "body": "Hi",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": null,
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": null,
+      "raw_payload": {
+       "sender_id": "",
+       "body": "Hi"
+      },
+      "provider_message_id": null,
+      "metadata": {},
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    }
+   }
+  },
+  {
+   "name": "no_sender",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "body": "Hi"
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "KeyError",
+      "message": "sender_id",
+      "text": "'sender_id'",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_null_sender",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": null,
+     "body": "Hi"
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for InboundMessage\nsender_id\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_sender_that_is_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": 123,
+     "body": "Hi"
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for InboundMessage\nsender_id\n  Input should be a valid string [type=string_type, input_value=123, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_body_that_is_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": null
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for TextContent\nbody\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "a_body_that_is_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": 5
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for TextContent\nbody\n  Input should be a valid string [type=string_type, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_external_id_that_is_a_number",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hi",
+     "external_id": 456
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "3 validation errors for InboundMessage\nexternal_id\n  Input should be a valid string [type=string_type, input_value=456, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nidempotency_key\n  Input should be a valid string [type=string_type, input_value=456, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type\nprovider_message_id\n  Input should be a valid string [type=string_type, input_value=456, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "metadata_that_is_null",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hi",
+     "metadata": null
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for InboundMessage\nmetadata\n  Input should be a valid dictionary [type=dict_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.13/v/dict_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "metadata_that_is_a_list",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {
+     "sender_id": "user-123",
+     "body": "Hi",
+     "metadata": [
+      1,
+      2
+     ]
+    },
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "ValidationError",
+      "message": "",
+      "text": "1 validation error for InboundMessage\nmetadata\n  Input should be a valid dictionary [type=dict_type, input_value=[1, 2], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.13/v/dict_type",
+      "raised_from": null
+     }
+    }
+   }
+  },
+  {
+   "name": "an_empty_payload",
+   "kinds": [
+    "inbound",
+    "malformed"
+   ],
+   "call": "inbound",
+   "config": {},
+   "request": {
+    "payload": {},
+    "channel_id": "http-main"
+   },
+   "expected": {
+    "parse": {
+     "error": {
+      "class": "KeyError",
+      "message": "sender_id",
+      "text": "'sender_id'",
+      "raised_from": null
+     }
+    }
+   }
+  }
+ ]
+}

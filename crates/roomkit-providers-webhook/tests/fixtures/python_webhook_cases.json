@@ -1,0 +1,4619 @@
+{
+ "generator": "scripts/generate_webhook_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "97edd50f349bc451566a8147b25cd7f85efa1f33",
+ "roomkit_dirty": false,
+ "httpx_version": "0.28.1",
+ "pydantic_version": "2.13.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "No variable of the environment is read by the provider.",
+  "config": "The keyword arguments of HTTPProviderConfig. Every secret is a placeholder. The configuration resolves its URL's host: answers holds what the resolver gave each name, null for a name with no answer.",
+  "request": "What the channel hands send(event, to): the content and the metadata of the event the room delivers (an agent's message in room-1, from the channel agent) and the recipient.",
+  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the JSON body as an object, and the headers the provider decides: content-type, accept, x-roomkit-signature (the HMAC of the body as sent) and each header the configuration names (in lower case), each null where it was not sent, values sent twice joined by ', '. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
+  "answers": {
+   "hooks.example.com": [
+    "93.184.216.34"
+   ],
+   "inside.example": [
+    "10.0.0.5"
+   ],
+   "nowhere.example": null
+  },
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_configured_content_type_in_lower_case"
+ ],
+ "cases": [
+  {
+   "name": "a_text_message",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_recipient",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_recipient_with_spaces",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": " user 1 ",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": " user 1 ",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_beyond_ascii",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "a8ed7f57ecfb5c4b080ed5d2cb6198be5788e4c61de0fee06885b899245f2700"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Votre commande est partie \u2713 \ud83d\udce6\n\u00c0 bient\u00f4t."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "text_with_escapes",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Quote \" backslash \\ tab \t bell \u0007 delete \u007f </script>"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "42798b5a2bdbbfa62092397ce0fc7300b04bd68d8327370cc5119a415cd14d22"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Quote \" backslash \\ tab \t bell \u0007 delete \u007f </script>"
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_long_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "f9ff4319ed92c33966d75738c2882c79fedad5dc1d3cbe9e58a25a7170d10976"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "metadata_of_every_json_kind",
+   "kinds": [
+    "metadata",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {
+     "order": 7,
+     "tags": [
+      "a",
+      "b"
+     ],
+     "nested": {
+      "empty": {},
+      "none": null,
+      "yes": true,
+      "no": false
+     }
+    }
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "7d882315ecabade8e36485b234f95bb5b29b009bf46a7fc6b7441fd554a7c16a"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {
+        "order": 7,
+        "tags": [
+         "a",
+         "b"
+        ],
+        "nested": {
+         "empty": {},
+         "none": null,
+         "yes": true,
+         "no": false
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "metadata_with_numbers",
+   "kinds": [
+    "metadata",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {
+     "tenth": 0.1,
+     "big": 1e+16,
+     "small": 1e-07,
+     "whole": 2.0,
+     "negative_zero": -0.0,
+     "huge": 12345678901234567890,
+     "third": 0.3333333333333333
+    }
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "b93782c117bfc32a54594fe43c3545d59f0ccdeb7a6151ec3ca7de1294159c04"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {
+        "tenth": 0.1,
+        "big": 1e+16,
+        "small": 1e-07,
+        "whole": 2.0,
+        "negative_zero": -0.0,
+        "huge": 12345678901234567890,
+        "third": 0.3333333333333333
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "metadata_beyond_ascii",
+   "kinds": [
+    "metadata",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {
+     "cl\u00e9": "\u00e9t\u00e9",
+     "emoji": "\ud83d\udce6",
+     "line": "a\u2028b"
+    }
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "a8d00a79d3e0a56be391e092889f81b65c3ea9a67732754979d40baac12c6a82"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {
+        "cl\u00e9": "\u00e9t\u00e9",
+        "emoji": "\ud83d\udce6",
+        "line": "a\u2028b"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "metadata_in_its_order",
+   "kinds": [
+    "metadata",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {
+     "z": 1,
+     "a": 2,
+     "m": 3
+    }
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "d29110128f6e4031f3e1bf6461cc84cbab80f34262305625e5ab5b4ab5db52f4"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {
+        "z": 1,
+        "a": 2,
+        "m": 3
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "<p>Hi</p>",
+     "format": "html"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "<p>Hi</p>"
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message_and_its_plain_text",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "**Hi**",
+     "plain_text": "Hi"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "**Hi**"
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_system_message",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "system",
+     "body": "The room was closed.",
+     "code": "closed"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "The room was closed."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_template_and_its_body",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code",
+     "body": "Your code is 1234."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your code is 1234."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_template_without_a_body",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "template",
+     "template_id": "code"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_picture",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_picture_and_its_caption",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg",
+     "caption": "Look"
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite_of_texts",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Hello"
+      },
+      {
+       "type": "text",
+       "body": "there"
+      }
+     ]
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_location",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "location",
+     "latitude": 45.5,
+     "longitude": -73.6
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "no_secret_no_signature",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_secret_signs_the_body",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "6ad9e3aec216194b16043d21fea773865e3e721016b34b2f99900543e9ad1028"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_secret_beyond_ascii",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "cl\u00e9-secr\u00e8te"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "57235729c68dd5bfa6d9b42458c0706dc903b98502c2b01bed10b997cc98e765"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_secret",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": ""
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "cf7e3e0249615c29b4558a9621bf8fedc994bc069b5e18dc919db5d960bc51e9"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "configured_headers",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret",
+    "headers": {
+     "Authorization": "Bearer placeholder-not-a-key",
+     "X-Tenant": "acme"
+    }
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "6ad9e3aec216194b16043d21fea773865e3e721016b34b2f99900543e9ad1028",
+       "authorization": "Bearer placeholder-not-a-key",
+       "x-tenant": "acme"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_configured_content_type",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "headers": {
+     "Content-Type": "application/vnd.roomkit+json"
+    }
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/vnd.roomkit+json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_configured_content_type_in_lower_case",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "questioned": "A possible defect: a configured header that differs from the provider's own by its case alone is sent beside it, so the request carries two content types.",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "headers": {
+     "content-type": "text/plain"
+    }
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json, text/plain",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_configured_signature",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret",
+    "headers": {
+     "X-RoomKit-Signature": "set-by-the-config"
+    }
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "6ad9e3aec216194b16043d21fea773865e3e721016b34b2f99900543e9ad1028"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_without_a_message_id",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {}
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_null",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": null
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_a_number",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": 42
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_a_float",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": 4.5
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "4.5",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_a_large_float",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": 1e+16
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1e+16",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_beyond_64_bits",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"message_id\": 123456789012345678901234567890}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "123456789012345678901234567890",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_true",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_an_object",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": {
+        "id": "msg-0001"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_a_list",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": [
+        "m"
+       ]
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_message_id_that_is_nan",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"message_id\": NaN}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "nan",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_that_is_a_list",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": [
+       1,
+       2
+      ]
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_that_is_a_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": "ok"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_that_is_a_number",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": 7
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_that_is_no_json",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "done"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_empty_answer",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "json_said_to_be_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "{\"message_id\": \"msg-0001\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_201",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 201,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "m"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_answer_of_204",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 204,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": null,
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_bad_request",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"error\": \"bad payload\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_bad_request_that_is_no_json",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "Bad Request"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_request",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "unauthorized",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": "6ad9e3aec216194b16043d21fea773865e3e721016b34b2f99900543e9ad1028"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 401,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"error\": \"no\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "auth_error",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "forbidden",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"error\": \"no\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_403",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "not_found",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 404,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "Not Found"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_404",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "too_many_requests",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 429,
+      "headers": {
+       "content-type": "text/plain",
+       "retry-after": "30"
+      },
+      "text": "slow"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "rate_limit",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_server_error",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 500,
+      "headers": {
+       "content-type": "text/html"
+      },
+      "text": "<html>oops</html>"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_500",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "unavailable",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 503,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": "down"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_503",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_redirect",
+   "kinds": [
+    "refusal",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 302,
+      "headers": {
+       "location": "https://elsewhere.example/hook"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_302",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "refused",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "lost_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"message"
+      ],
+      "then": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "peer closed connection without sending complete message body",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "timed_out_midway",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "chunks": [
+       "{\"message"
+      ],
+      "then": "the read times out"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "the_configuration_s_timeouts",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "timeout": 12.5,
+    "connect_timeout": 2
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 2.0,
+       "read": 12.5,
+       "write": 12.5,
+       "pool": 12.5
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_url_with_a_query_and_a_port",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com:8443/in?team=a&b=%20c"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com:8443/in?team=a&b=%20c",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_url_over_plain_http",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "http://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "http://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_public_address",
+   "kinds": [
+    "config",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://93.184.216.34/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://93.184.216.34/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message_id": "msg-0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_loopback_address",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "http://127.0.0.1:8080/hook"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host '127.0.0.1' resolves to loopback address 127.0.0.1 [type=value_error, input_value='http://127.0.0.1:8080/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "localhost",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://localhost/hook"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL must not point to localhost (host='localhost') [type=value_error, input_value='https://localhost/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_name_inside_the_network",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://inside.example/hook"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host 'inside.example' resolves to private address 10.0.0.5 [type=value_error, input_value='https://inside.example/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_name_with_no_address",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://nowhere.example/hook"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host 'nowhere.example' did not resolve to any address [type=value_error, input_value='https://nowhere.example/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "another_scheme",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "ftp://hooks.example.com/hook"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL scheme must be one of ('http', 'https'), got 'ftp' [type=value_error, input_value='ftp://hooks.example.com/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "no_scheme",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "hooks.example.com/hook"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL must have a scheme and host [type=value_error, input_value='hooks.example.com/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  },
+  {
+   "name": "a_configuration_without_a_url",
+   "kinds": [
+    "config",
+    "refused"
+   ],
+   "call": "webhook_send",
+   "config": {},
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValidationError",
+     "message": "",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "configuration"
+   }
+  }
+ ]
+}
