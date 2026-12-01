@@ -229,7 +229,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1048,7 +1048,7 @@ dependencies = [
 [[package]]
 name = "roomkit-auth"
 version = "0.1.0"
-source = "git+https://github.com/roomkit-live/roomkit-auth?rev=46e6aa3810cd6a30c165ff8c124cba67385f2be3#46e6aa3810cd6a30c165ff8c124cba67385f2be3"
+source = "git+https://github.com/roomkit-live/roomkit-auth?rev=b275cb19aa8da0df181e7556df02c4745b69c236#b275cb19aa8da0df181e7556df02c4745b69c236"
 dependencies = [
  "base64",
  "reqwest",
@@ -1404,7 +1404,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1460,7 +1460,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1780,7 +1780,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2137,7 +2137,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
