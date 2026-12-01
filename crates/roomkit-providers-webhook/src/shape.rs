@@ -18,7 +18,8 @@ pub const SIGNATURE_HEADER: &str = "X-RoomKit-Signature";
 /// which a subclass overrides to send another body (a Slack or Teams
 /// rendering) or to sign another way. Each method has RoomKit's form by
 /// default, [`envelope`] and [`signed_headers`]; [`RoomKitEnvelope`] keeps
-/// both.
+/// both. A shape whose headers name no `Content-Type` is sent with
+/// `application/json` all the same, where httpx would send none.
 ///
 /// ```
 /// use roomkit_core::model::RoomEvent;

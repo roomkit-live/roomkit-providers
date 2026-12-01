@@ -2,7 +2,6 @@
 //! and the JSON form a binding reads it from.
 
 use std::fmt;
-use std::net::IpAddr;
 use std::time::Duration;
 
 use roomkit_providers_http::ValidatePublicUrlOptions;
@@ -15,8 +14,9 @@ use serde_json::Value;
 /// the headers: Python's `HTTPProviderConfig`, built with
 /// [`HttpProviderConfig::new`] and struct update.
 ///
-/// Its `Debug` never prints the secret or a header's value, and its JSON
-/// form masks the secret.
+/// Its `Debug` never prints the secret, a header's value or the URL's user
+/// information, and its JSON form masks the secret (the headers it writes
+/// as they are, as Python's dump does).
 #[derive(Clone, PartialEq, Eq)]
 pub struct HttpProviderConfig {
     /// The URL every message is posted to. It must name a public
@@ -59,10 +59,11 @@ impl HttpProviderConfig {
     /// # Errors
     ///
     /// What the JSON form refuses, in its words.
+    #[cfg(any(test, feature = "replay"))]
     #[doc(hidden)]
     pub fn read_resolved_by(
         form: &Value,
-        resolve: impl FnOnce(&str, u16) -> Vec<IpAddr>,
+        resolve: impl FnOnce(&str, u16) -> Vec<std::net::IpAddr>,
     ) -> Result<Self, String> {
         let form = Form::deserialize(form).map_err(|refused| refused.to_string())?;
         form.checked(|url| {
@@ -81,13 +82,28 @@ impl fmt::Debug for HttpProviderConfig {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let names: Vec<&str> = self.headers.iter().map(|(name, _)| name.as_str()).collect();
         f.debug_struct("HttpProviderConfig")
-            .field("webhook_url", &self.webhook_url)
+            .field("webhook_url", &shown_url(&self.webhook_url))
             .field("secret", &self.secret.as_ref().map(|_| "hidden"))
             .field("timeout", &self.timeout)
             .field("connect_timeout", &self.connect_timeout)
             .field("headers", &names)
             .finish()
     }
+}
+
+/// `url` as `Debug` shows it: its user information, which may hold a
+/// password, replaced.
+fn shown_url(url: &str) -> String {
+    let Ok(mut parsed) = reqwest::Url::parse(url) else {
+        return "<no URL>".to_owned();
+    };
+    if parsed.username().is_empty() && parsed.password().is_none() {
+        return url.to_owned();
+    }
+    // A URL with a host takes any user information.
+    let _hidden = parsed.set_username("hidden");
+    let _hidden = parsed.set_password(None);
+    parsed.to_string()
 }
 
 /// The configuration as it is read: Python's members and its defaults. A
@@ -238,6 +254,9 @@ mod tests {
         assert_eq!(written.to_string(), dumped.to_string());
         let shown = format!("{config:?}");
         assert!(!shown.contains("not-a-secret") && !shown.contains("Bearer"));
+        let credentials = HttpProviderConfig::new("https://user:pa55word@93.184.216.34/hook");
+        let shown = format!("{credentials:?}");
+        assert!(!shown.contains("pa55word") && shown.contains("hidden@93.184.216.34"));
         let read: HttpProviderConfig =
             serde_json::from_value(json!({"webhook_url": "https://93.184.216.34/hook"})).unwrap();
         assert_eq!(read, HttpProviderConfig::new("https://93.184.216.34/hook"));

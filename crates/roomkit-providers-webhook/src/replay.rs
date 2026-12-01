@@ -87,27 +87,45 @@ const fn lost(name: &'static str) -> Entry {
     )
 }
 
-/// Why an id written `NaN` names none.
-const NOT_JSON: &str = "Python's JSON reader takes NaN, which JSON has no word for, so its \
-     result names the id 'nan'. The provider reads JSON alone: an answer that holds NaN is \
-     no JSON, and names no id; the message is delivered all the same.";
+/// Why an answer that holds `NaN` names no id.
+const NOT_JSON: &str = "Python's JSON reader takes NaN, which JSON has no word for, wherever \
+     the answer holds it: its result names the message_id ('nan' when the id itself is NaN). \
+     The provider reads JSON alone: an answer that holds NaN is no JSON, and names no id; the \
+     message is delivered all the same.";
+
+/// A named case of an answer that holds `NaN`: delivered, with no id.
+const fn not_json(name: &'static str) -> Entry {
+    let does = Does::Delivers(true, None);
+    (
+        name,
+        NOT_JSON,
+        &["the result"],
+        Instead { requests: 1, does },
+    )
+}
+
+/// Why a header's value past ASCII is a failed result.
+const HEADER_PAST_ASCII: &str = "Python lets httpx's UnicodeEncodeError out of send for a \
+     configured header's value past ASCII. The provider refuses the value before any request, \
+     as a failed result in its own words.";
 
 /// The send cases answered otherwise than Python.
 const NAMED: Named = Named {
     questioned_otherwise: &[],
-    only_python: &[],
+    only_python: &[(
+        "a_configured_header_beyond_ascii",
+        HEADER_PAST_ASCII,
+        &["a "],
+        Instead {
+            requests: 0,
+            does: Does::Delivers(false, Some("the x-team header's value cannot be sent")),
+        },
+    )],
     by_its_own_rule: &[
         lost("refused"),
         lost("lost_midway"),
-        (
-            "a_message_id_that_is_nan",
-            NOT_JSON,
-            &["the result"],
-            Instead {
-                requests: 1,
-                does: Does::Delivers(true, None),
-            },
-        ),
+        not_json("a_message_id_that_is_nan"),
+        not_json("nan_elsewhere_in_the_answer"),
     ],
 };
 
@@ -116,7 +134,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<WebhookHttp>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (67, 3));
+    assert_eq!((as_python, named), (67, 5));
 }
 
 // The replay compares what it says it compares: each wrong refused.

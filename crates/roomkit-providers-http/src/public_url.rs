@@ -153,6 +153,7 @@ pub fn validate_public_url<'u>(
 /// of the system's resolver: every address of the host at the port, none
 /// when it has none. For a replay of recorded cases, which resolves from
 /// the table they were captured with.
+#[cfg(feature = "replay")]
 #[doc(hidden)]
 pub fn validate_public_url_with<'u>(
     url: &'u str,

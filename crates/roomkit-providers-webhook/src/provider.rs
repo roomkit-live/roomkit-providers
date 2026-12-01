@@ -99,6 +99,7 @@ impl<S: WebhookShape> WebhookHttp<S> {
     /// # Errors
     ///
     /// As [`WebhookHttp::new`].
+    #[cfg(any(test, feature = "replay"))]
     #[doc(hidden)]
     pub fn with_shape_resolved_by(
         config: HttpProviderConfig,
@@ -261,7 +262,8 @@ fn body_of(content: &EventContent) -> &str {
 /// sends by itself, `Accept: */*` unless the dict names one, the client
 /// sends too. Two keys of the dict that differ by their case alone are one
 /// header to HTTP: httpx sends both lines, which a reader joins as
-/// `<first>, <second>`; they are sent as that one line.
+/// `<first>, <second>`; they are sent as that one line. A value past ASCII
+/// is refused before any request, as httpx refuses to encode it.
 fn header_map(headers: &[(String, String)]) -> Result<HeaderMap, Failure> {
     let mut map = HeaderMap::new();
     for (name, value) in headers {
@@ -271,9 +273,12 @@ fn header_map(headers: &[(String, String)]) -> Result<HeaderMap, Failure> {
             Some(held) => format!("{}, {value}", held.to_str().unwrap_or_default()),
             None => value.clone(),
         };
-        let value = HeaderValue::from_str(&joined).map_err(|_| {
-            Failure::before_request(format!("the {name} header's value cannot be sent"))
-        })?;
+        let unsent =
+            || Failure::before_request(format!("the {name} header's value cannot be sent"));
+        if !joined.is_ascii() {
+            return Err(unsent());
+        }
+        let value = HeaderValue::from_str(&joined).map_err(|_| unsent())?;
         map.insert(name, value);
     }
     Ok(map)

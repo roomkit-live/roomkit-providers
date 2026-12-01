@@ -16,7 +16,10 @@ categories = ["api-bindings"]
 # For a replay of recorded cases outside this crate's tests, a binding's:
 # the provider's requests are sent to a local fake of its endpoint. Not for
 # a host: nothing of it shows in the documentation.
-replay = ["roomkit-providers-client/replay"]
+replay = [
+    "roomkit-providers-client/replay",
+    "roomkit-providers-http/replay",
+]
 
 [dependencies]
 # RoomKit's core: the webhook provider interface the provider implements,
@@ -40,13 +43,18 @@ reqwest = { workspace = true, features = ["rustls-no-provider"] }
 ring = { version = "0.17", default-features = false }
 serde = { workspace = true, features = ["derive"] }
 # `raw_value` reads an answer's `message_id` as it is written, an integer
-# past 64 bits in its digits, as Python's reader keeps it.
-serde_json = { workspace = true, features = ["raw_value"] }
+# past 64 bits in its digits, as Python's reader keeps it;
+# `float_roundtrip` reads a float as Python does, to the last bit, and
+# `preserve_order` keeps an object's members in order: the signed body is
+# written from both.
+serde_json = { workspace = true, features = ["raw_value", "float_roundtrip", "preserve_order"] }
 
 [dev-dependencies]
 # The replay of the recorded cases, and the local fake of the endpoint it
 # and the other tests send to.
 roomkit-providers-client = { workspace = true, features = ["harness"] }
+# The check of a URL from the table a fixture carries, for its replay.
+roomkit-providers-http = { workspace = true, features = ["replay"] }
 tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "sync", "test-util"] }
 
 [lints]

@@ -29,8 +29,10 @@ nothing has been released yet.
   a public destination, checked when it is built. Any answer of success is
   a delivery, its `message_id` a number as its text; `parse_http_webhook`
   reads a caller's JSON. Held to the cases captured on RoomKit's Python
-  provider, replayed as Python or named. `validate_public_url_with` (hidden)
-  takes a resolver in place of the system's, for a replay.
+  provider, replayed as Python or named. `validate_public_url_with` (hidden,
+  feature `replay`) takes a resolver in place of the system's, for a
+  replay. The client resolves the URL's name again at each send; the
+  provider has no `transport` a host pins it with (RMK-1856).
 - The Microsoft Teams provider, in Rust and in Python: `BotFrameworkTeams`
   and `TeamsConfig` in `roomkit-providers-teams`, and
   `roomkit_providers.teams.botframework` (`BotFrameworkTeams`, `TeamsConfig`

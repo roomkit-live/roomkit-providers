@@ -20,6 +20,7 @@ mod public_url;
 mod trust;
 
 pub use api_base_url::validate_api_base_url;
+#[cfg(feature = "replay")]
 #[doc(hidden)]
 pub use public_url::validate_public_url_with;
 pub use public_url::{ValidatePublicUrlOptions, validate_public_url};

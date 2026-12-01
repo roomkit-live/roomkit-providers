@@ -17,6 +17,11 @@ include = ["/LICENSE", "/LICENSE-UNICODE", "/README.md", "/src", "/tests"]
 keywords = ["llm", "ai", "provider", "http", "ssrf"]
 categories = ["web-programming::http-client"]
 
+[features]
+# For a replay of recorded cases, a provider crate's: the check of a URL
+# with a resolver given in place of the system's. Not for a host.
+replay = []
+
 [dependencies]
 rustls = { workspace = true, features = ["ring", "std", "tls12"] }
 # The certificate verifier of the system, for macOS and Windows. It is

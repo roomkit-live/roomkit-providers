@@ -228,6 +228,13 @@ case(
     taken(),
 )
 case(
+    "a_configured_header_beyond_ascii",
+    HEADERS,
+    WEBHOOK_SEND,
+    {**CONFIG, "headers": {"X-Team": "café"}},
+    message(),
+)
+case(
     "a_configured_signature",
     HEADERS,
     WEBHOOK_SEND,
@@ -276,6 +283,14 @@ case(
     CONFIG,
     message(),
     json_text('{"message_id": NaN}'),
+)
+case(
+    "nan_elsewhere_in_the_answer",
+    ANSWERS,
+    WEBHOOK_SEND,
+    CONFIG,
+    message(),
+    json_text('{"message_id": "msg-0001", "score": NaN}'),
 )
 case("an_answer_that_is_a_list", ANSWERS, WEBHOOK_SEND, CONFIG, message(), answer([1, 2]))
 case("an_answer_that_is_a_text", ANSWERS, WEBHOOK_SEND, CONFIG, message(), answer("ok"))

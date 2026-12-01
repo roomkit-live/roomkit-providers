@@ -1860,6 +1860,42 @@
    }
   },
   {
+   "name": "a_configured_header_beyond_ascii",
+   "kinds": [
+    "headers",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit",
+    "headers": {
+     "X-Team": "caf\u00e9"
+    }
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "UnicodeEncodeError",
+     "message": "ascii",
+     "text": "'ascii' codec can't encode character '\\xe9' in position 3: ordinal not in range(128)",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
    "name": "a_configured_signature",
    "kinds": [
     "headers",
@@ -2661,6 +2697,78 @@
     "result": {
      "success": true,
      "provider_message_id": "nan",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "WebhookHTTPProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "nan_elsewhere_in_the_answer",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"message_id\": \"msg-0001\", \"score\": NaN}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
      "error": null,
      "metadata": {}
     },

@@ -67,7 +67,7 @@ pub fn parse_http_webhook(
     let mut inbound = InboundMessage::new(channel_id.clone(), sender_id, TextContent::new(body));
     // A blank id names no message: Python's model reads a blank
     // idempotency key as none (RFC §13.4), its id fields as written.
-    inbound.idempotency_key = external_id.clone().filter(|id| !id.trim().is_empty());
+    inbound.idempotency_key = roomkit_core::rules::idempotency::key(external_id.clone());
     inbound.provider_message_id.clone_from(&external_id);
     inbound.external_id = external_id;
     inbound.metadata = metadata;

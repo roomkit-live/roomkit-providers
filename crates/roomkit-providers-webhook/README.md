@@ -26,6 +26,11 @@ let provider = WebhookHttp::new(config)?;
   `build_payload` and `build_headers`.
 - The URL must name a public destination: a name that resolves to this
   machine or to a private address is refused when the provider is built.
+  The client resolves the name again at each send, and may be given
+  another address (DNS rebinding); behind a proxy, the proxy resolves it.
+  Python's provider takes a `transport=` where a host pins the connection
+  to the address checked; this one has none yet (RMK-1856): give it a URL
+  whose host is an address to rule rebinding out.
 - Any answer of success is a delivery; its id is the answer's
   `message_id`, a number as its text. A refusal is a failed result in
   Python's words (`invalid_request`, `auth_error`, `rate_limit`,
