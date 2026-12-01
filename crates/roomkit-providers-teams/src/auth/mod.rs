@@ -10,11 +10,13 @@
 //! token, to the service URL a conversation reference stores.
 
 mod keys;
+mod published;
 mod token;
 
 use serde_json::{Map, Value};
 
 pub(crate) use self::keys::{Fetch, Keys};
+pub(crate) use self::published::Published;
 use self::token::Refused;
 use crate::python::{equal, strip, truthy};
 

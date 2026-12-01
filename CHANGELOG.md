@@ -19,18 +19,26 @@ nothing has been released yet.
 
 ### Added
 
-- The Microsoft Teams provider's first part, in Rust:
-  `roomkit-providers-teams`, with `TeamsConfig`, `BotFrameworkTeams` and
-  the readers of an activity (`parse_teams_webhook`,
-  `parse_teams_activity`, `is_bot_added`, `parse_teams_reactions`).
-  `BotFrameworkTeams::verify_signature` checks a Bot Framework request's
-  token as RoomKit's Python `verify_signature` does, which gives the
-  verdict of botbuilder's adapter: a channel's token names the
-  `serviceUrl` of the body. It reads the keys Microsoft publishes, kept a
-  day. Sending is still to come. Held to the cases captured on RoomKit's
-  Python provider, replayed as Python or named: activities 83,
-  signatures 64 and 1 (a 1024-bit key, which ring refuses), configurations
-  16.
+- The Microsoft Teams provider, in Rust: `BotFrameworkTeams` and
+  `TeamsConfig` in `roomkit-providers-teams`, RoomKit's Python
+  `BotFrameworkTeamsProvider` on the core's `TeamsProvider` (RFC Appendix
+  A.6), with its store of conversations (`ConversationReferenceStore`,
+  `InMemoryConversationReferenceStore`) and the readers of an activity.
+  `verify_signature` gives the verdict of botbuilder's adapter (a
+  channel's token names the body's `serviceUrl`), on the keys Microsoft
+  publishes, kept a day. `send` posts to the conversation a reference
+  keeps, a thread's reply to the thread's first message, as botbuilder
+  4.17 posts on msrest and urllib3, its tries again included;
+  `create_personal_conversation` and `create_channel_conversation` start
+  one; `get_member` and `list_members` read an activity's roster. The
+  bot's token is roomkit-auth's `MicrosoftEntra` (a client secret or a
+  certificate, as MSAL asks it), its failures in botbuilder's and MSAL's
+  words. Held to the cases captured on RoomKit's Python provider,
+  replayed as Python or named: activities 83, signatures 64 and 1 (a
+  1024-bit key, which ring refuses), configurations 16, conversations
+  kept 22, sends 23 and 8 (the fake refuses no connection; a transport's
+  words are the port's; MSAL's instance discovery after a refused token
+  is not asked), creations 5, rosters 7.
 - The Telegram Bot API provider, in Rust and in Python: `TelegramBot`,
   `TelegramBotApi` and `TelegramConfig` in `roomkit-providers-telegram`,
   and `roomkit_providers.telegram.botapi` (`TelegramBot`, `TelegramBotAPI`,

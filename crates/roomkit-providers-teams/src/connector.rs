@@ -20,15 +20,14 @@
 use std::time::Duration;
 
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
-use roomkit_auth::{EntraApplication, EntraCertificate, EntraError, MicrosoftEntra};
+use roomkit_auth::MicrosoftEntra;
 use roomkit_providers_client::failure::own;
 use roomkit_providers_client::retry::{Past, Rule};
-use roomkit_providers_client::{
-    Answered, Call, Client, Failure, Settings, Timeouts, USER_AGENT, tried_again,
-};
+use roomkit_providers_client::{Answered, Call, Client, Failure, Settings, Timeouts, tried_again};
 use serde_json::Value;
 
 use crate::TeamsConfig;
+use crate::bot_token::{entra_of, token_failed};
 
 /// How long a call waits to connect and for each read: msrest's.
 const TIMEOUT: Duration = Duration::from_secs(100);
@@ -41,13 +40,6 @@ const BACKOFF_FACTOR: f64 = 0.8;
 
 /// urllib3's longest backoff, in seconds.
 const BACKOFF_MAX: f64 = 120.0;
-
-/// The scope of the bot's token.
-const SCOPE: &str = "https://api.botframework.com/.default";
-
-/// The tenant of a bot of every tenant: botbuilder's
-/// `DEFAULT_CHANNEL_AUTH_TENANT`.
-const BOTFRAMEWORK: &str = "botframework.com";
 
 /// Each try is one request: the connector's own policy decides the next.
 const ONE_TRY: Rule = Rule {
@@ -316,83 +308,6 @@ fn headers_of(token: &str, posted: bool) -> Result<HeaderMap, CallFailed> {
         headers.insert(CONTENT_TYPE, json);
     }
     Ok(headers)
-}
-
-/// The identity of the bot `config` configures: its secret, else its
-/// certificate; the tenant botbuilder asks of.
-fn entra_of(config: &TeamsConfig) -> Result<MicrosoftEntra, EntraError> {
-    let tenant = if config.tenant_id == "common" {
-        BOTFRAMEWORK
-    } else {
-        &config.tenant_id
-    };
-    let application = EntraApplication {
-        client_id: &config.app_id,
-        tenant,
-        scope: SCOPE,
-    };
-    if let Some(secret) = &config.app_password {
-        return MicrosoftEntra::client_secret(application, secret, USER_AGENT);
-    }
-    let (Some(thumbprint), Some(private_key)) = (
-        &config.certificate_thumbprint,
-        &config.certificate_private_key,
-    ) else {
-        return Err(EntraError::Configuration);
-    };
-    let certificate = EntraCertificate {
-        thumbprint,
-        private_key,
-        public_certificate: config.certificate_public.as_deref(),
-    };
-    MicrosoftEntra::certificate(application, certificate, USER_AGENT)
-}
-
-/// A failed token in Python's words: botbuilder's for a refusal, MSAL's
-/// for an OpenID configuration that cannot be read; the port's own where
-/// no answer came.
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "the error is non-exhaustive: one Python has no words for, now or added later, \
-              says its own"
-)]
-fn token_failed(error: &EntraError, authority: &str) -> CallFailed {
-    let class = match error {
-        EntraError::Refused { .. } => "PermissionError",
-        EntraError::NoAuthorityConfiguration => "ValueError",
-        EntraError::MissingEndpoint(_) => "KeyError",
-        EntraError::Status(_) => "MsalServiceError",
-        _ => "ConnectionError",
-    };
-    CallFailed::of(class, token_words(error, authority))
-}
-
-/// The words of a failed token, as [`token_failed`] gives them.
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "the error is non-exhaustive: one Python has no words for, now or added later, \
-              says its own"
-)]
-fn token_words(error: &EntraError, authority: &str) -> String {
-    match error {
-        EntraError::Refused { error, description } => format!(
-            "Failed to get access token with error: {}, error_description: {}",
-            error.as_deref().unwrap_or("Unknown error"),
-            description
-                .as_deref()
-                .unwrap_or("Unknown error description")
-        ),
-        EntraError::NoAuthorityConfiguration => format!(
-            "Unable to get authority configuration for {authority}. Authority would typically \
-             be in a format of https://login.microsoftonline.com/your_tenant or \
-             https://tenant_name.ciamlogin.com or \
-             https://tenant_name.b2clogin.com/tenant.onmicrosoft.com/policy.  Also please \
-             double check your tenant name or GUID is correct."
-        ),
-        EntraError::MissingEndpoint(named) => format!("'{named}'"),
-        EntraError::Status(status) => format!("HTTP Error: {status}"),
-        other => other.to_string(),
-    }
 }
 
 #[cfg(test)]
