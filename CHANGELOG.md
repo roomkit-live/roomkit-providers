@@ -19,6 +19,18 @@ nothing has been released yet.
 
 ### Added
 
+- The generic HTTP webhook provider, in Rust: `WebhookHttp` and
+  `HttpProviderConfig` in `roomkit-providers-webhook`, RoomKit's Python
+  `WebhookHTTPProvider` on the core's `HttpProvider` (RFC §6.3, RMK-2326).
+  It posts RoomKit's envelope as Python's `json.dumps` writes it, signed
+  with HMAC-SHA256 in `X-RoomKit-Signature` when a secret is set; a
+  `WebhookShape` shapes another body or signs another way, as a Python
+  subclass overrides `build_payload` and `build_headers`. Its URL must name
+  a public destination, checked when it is built. Any answer of success is
+  a delivery, its `message_id` a number as its text; `parse_http_webhook`
+  reads a caller's JSON. Held to the cases captured on RoomKit's Python
+  provider, replayed as Python or named. `validate_public_url_with` (hidden)
+  takes a resolver in place of the system's, for a replay.
 - The Microsoft Teams provider, in Rust and in Python: `BotFrameworkTeams`
   and `TeamsConfig` in `roomkit-providers-teams`, and
   `roomkit_providers.teams.botframework` (`BotFrameworkTeams`, `TeamsConfig`

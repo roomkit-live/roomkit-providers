@@ -149,6 +149,19 @@ pub fn validate_public_url<'u>(
     })
 }
 
+/// [`validate_public_url`], a name's addresses given by `resolve` in place
+/// of the system's resolver: every address of the host at the port, none
+/// when it has none. For a replay of recorded cases, which resolves from
+/// the table they were captured with.
+#[doc(hidden)]
+pub fn validate_public_url_with<'u>(
+    url: &'u str,
+    options: &ValidatePublicUrlOptions<'_>,
+    resolve: impl FnOnce(&str, u16) -> Vec<IpAddr>,
+) -> Result<&'u str, String> {
+    validate(url, options, resolve)
+}
+
 /// [`validate_public_url`], a name's addresses given by `resolve`: every
 /// address of the host at the port, none when it has none.
 fn validate<'u>(

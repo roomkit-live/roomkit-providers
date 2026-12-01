@@ -1,0 +1,53 @@
+[package]
+name = "roomkit-providers-webhook"
+description = "The generic HTTP webhook provider: a room's messages posted as JSON to a configured URL, signed with HMAC-SHA256, held to the cases of RoomKit's Python provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/src", "/tests"]
+keywords = ["webhook", "http", "provider", "roomkit"]
+categories = ["api-bindings"]
+
+[features]
+# For a replay of recorded cases outside this crate's tests, a binding's:
+# the provider's requests are sent to a local fake of its endpoint. Not for
+# a host: nothing of it shows in the documentation.
+replay = ["roomkit-providers-client/replay"]
+
+[dependencies]
+# RoomKit's core: the webhook provider interface the provider implements,
+# the event a room delivers, the result a send answers, the message an
+# inbound webhook brings, and the telemetry a send's measure is recorded on.
+roomkit = { workspace = true }
+roomkit-ai = { workspace = true }
+roomkit-core = { workspace = true }
+# The HTTP client the provider is built on: its request, the bounds of an
+# answer, the one exit of its failures, and what the delivery providers
+# read alike.
+roomkit-providers-client = { workspace = true }
+# The webhook's URL, checked as Python checks it: a public destination.
+roomkit-providers-http = { workspace = true }
+# The URL and the headers of a request, as the client takes them.
+# `rustls-no-provider` makes the HTTP client take the configuration given
+# it.
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+# The HMAC-SHA256 of the body the signature header carries: the
+# cryptography the TLS of the client already runs on.
+ring = { version = "0.17", default-features = false }
+serde = { workspace = true, features = ["derive"] }
+# `raw_value` reads an answer's `message_id` as it is written, an integer
+# past 64 bits in its digits, as Python's reader keeps it.
+serde_json = { workspace = true, features = ["raw_value"] }
+
+[dev-dependencies]
+# The replay of the recorded cases, and the local fake of the endpoint it
+# and the other tests send to.
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "sync", "test-util"] }
+
+[lints]
+workspace = true
