@@ -5,18 +5,21 @@
 //! Microsoft publishes, fetched as Python fetches them, each document with
 //! a wait of 10 seconds at most, and kept a day.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::header::HeaderMap;
+use roomkit::ChannelError;
 use roomkit_ai::ProviderError;
 use roomkit_providers_client::failure::own;
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, tried_again};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use crate::TeamsConfig;
 use crate::auth::{Instant, Keys, verify_authorization};
+use crate::reference::{kept_of, raised};
+use crate::{ConversationReferenceStore, InMemoryConversationReferenceStore, TeamsConfig};
 
 /// The name of the provider's failures.
 const PROVIDER: &str = "teams";
@@ -35,10 +38,31 @@ const RETRY: Rule = Rule {
 /// reads only how long ago keys were fetched.
 static KEYS_CLOCK: LazyLock<std::time::Instant> = LazyLock::new(std::time::Instant::now);
 
+/// The keywords of [`BotFrameworkTeams::new`]: Python's
+/// `conversation_store=None`.
+#[derive(Clone, Default)]
+pub struct BotFrameworkTeamsOptions {
+    /// Where the provider keeps the conversations it can send to: an
+    /// [`InMemoryConversationReferenceStore`] unless given.
+    pub conversation_store: Option<Arc<dyn ConversationReferenceStore>>,
+}
+
+impl std::fmt::Debug for BotFrameworkTeamsOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let given = self.conversation_store.as_ref().map(|_| "given");
+        f.debug_struct("BotFrameworkTeamsOptions")
+            .field("conversation_store", &given)
+            .finish()
+    }
+}
+
 /// The Bot Framework's Teams provider: Python's `BotFrameworkTeamsProvider`.
+/// Its clones share its keys, its store and whether it is closed.
 #[derive(Clone)]
 pub struct BotFrameworkTeams {
     config: Arc<TeamsConfig>,
+    store: Arc<dyn ConversationReferenceStore>,
+    closed: Arc<AtomicBool>,
     keys: Arc<Mutex<Keys>>,
     metadata: Settings,
     /// Where a test serves Microsoft's documents, over plain HTTP.
@@ -58,16 +82,20 @@ impl std::fmt::Debug for BotFrameworkTeams {
 }
 
 impl BotFrameworkTeams {
-    /// The provider for `config`.
+    /// The provider for `config`, keeping its conversations where
+    /// `options` says.
     ///
     /// # Errors
     ///
     /// A configuration Python's validator refuses, in its words.
-    pub fn new(config: TeamsConfig) -> Result<Self, ProviderError> {
-        Self::built(config).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
+    pub fn new(
+        config: TeamsConfig,
+        options: BotFrameworkTeamsOptions,
+    ) -> Result<Self, ProviderError> {
+        Self::built(config, options).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
     }
 
-    fn built(config: TeamsConfig) -> Result<Self, Failure> {
+    fn built(config: TeamsConfig, options: BotFrameworkTeamsOptions) -> Result<Self, Failure> {
         config.validate().map_err(Failure::before_request)?;
         let metadata = Settings {
             timeouts: Timeouts::new(METADATA_TIMEOUT, METADATA_TIMEOUT)?,
@@ -78,8 +106,13 @@ impl BotFrameworkTeams {
             },
             tried_again: tried_again!("roomkit::providers::teams"),
         };
+        let store = options
+            .conversation_store
+            .unwrap_or_else(|| Arc::new(InMemoryConversationReferenceStore::new()));
         Ok(Self {
             config: Arc::new(config),
+            store,
+            closed: Arc::default(),
             keys: Arc::default(),
             metadata,
             #[cfg(test)]
@@ -87,6 +120,42 @@ impl BotFrameworkTeams {
             #[cfg(test)]
             now: None,
         })
+    }
+
+    /// Where the provider keeps the conversations it can send to: Python's
+    /// `conversation_store`.
+    ///
+    /// # Errors
+    ///
+    /// Python's `RuntimeError`, once the provider is closed.
+    pub fn conversation_store(&self) -> Result<Arc<dyn ConversationReferenceStore>, ChannelError> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err(raised(
+                "RuntimeError",
+                "BotFrameworkTeamsProvider has been closed".to_owned(),
+            ));
+        }
+        Ok(Arc::clone(&self.store))
+    }
+
+    /// Keeps the conversation reference of `activity`, an activity the bot
+    /// received as the request body's JSON, under its conversation's id:
+    /// Python's `save_conversation_reference`, which keeps what botbuilder
+    /// reads of it ([`crate::reference`]). An activity whose conversation
+    /// names no id keeps nothing.
+    ///
+    /// # Errors
+    ///
+    /// What Python raises of an activity botbuilder cannot read, or of a
+    /// closed provider; what the store fails with.
+    pub async fn save_conversation_reference(
+        &self,
+        activity: &Map<String, Value>,
+    ) -> Result<(), ChannelError> {
+        let Some((key, reference)) = kept_of(activity)? else {
+            return Ok(());
+        };
+        self.conversation_store()?.save(&key, reference).await
     }
 
     /// Whether `signature`, a request's `Authorization` header (`Bearer
@@ -241,7 +310,8 @@ mod tests {
             app_password: Some("placeholder-not-a-secret".to_owned()),
             ..TeamsConfig::new("app-1")
         };
-        let mut provider = BotFrameworkTeams::new(config).unwrap();
+        let mut provider =
+            BotFrameworkTeams::new(config, BotFrameworkTeamsOptions::default()).unwrap();
         provider.metadata_at = Some(fake.address);
         provider.now = Some(now);
         provider

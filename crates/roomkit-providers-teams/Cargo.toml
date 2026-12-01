@@ -22,6 +22,8 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true, features = ["preserve_order"] }
 # The AI error a provider that cannot be built fails with.
 roomkit-ai = { workspace = true }
+# The bot's token, asked of Microsoft Entra as MSAL asks it.
+roomkit-auth = { workspace = true, features = ["microsoft-entra"] }
 # The HTTP client the provider is built on: its request, its bounds, and
 # the one exit of its failures.
 roomkit-providers-client = { workspace = true }

@@ -27,13 +27,14 @@ mod auth;
 mod config;
 mod provider;
 mod python;
+mod reference;
 #[cfg(test)]
 mod replay;
 mod store;
 mod webhook;
 
 pub use config::TeamsConfig;
-pub use provider::BotFrameworkTeams;
+pub use provider::{BotFrameworkTeams, BotFrameworkTeamsOptions};
 pub use store::{
     ConversationReferenceStore, InMemoryConversationReferenceStore, Reference,
     SaveWithUserInfoOptions, StoreFuture,

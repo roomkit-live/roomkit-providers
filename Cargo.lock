@@ -1923,7 +1923,7 @@ dependencies = [
 [[package]]
 name = "roomkit-auth"
 version = "0.1.0"
-source = "git+https://github.com/roomkit-live/roomkit-auth?rev=46e6aa3810cd6a30c165ff8c124cba67385f2be3#46e6aa3810cd6a30c165ff8c124cba67385f2be3"
+source = "git+https://github.com/roomkit-live/roomkit-auth?rev=b275cb19aa8da0df181e7556df02c4745b69c236#b275cb19aa8da0df181e7556df02c4745b69c236"
 dependencies = [
  "base64 0.23.1",
  "reqwest",
@@ -2301,6 +2301,7 @@ dependencies = [
  "ring",
  "roomkit",
  "roomkit-ai",
+ "roomkit-auth",
  "roomkit-core",
  "roomkit-providers-client",
  "serde",
