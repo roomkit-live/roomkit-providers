@@ -46,3 +46,9 @@ pub use mms::Untimed;
 pub use mms::{ConfigureMmsOptions, OnMmsTimeout};
 pub use provider::VoiceMeUpSms;
 pub use webhook::extract_voicemeup_meta;
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

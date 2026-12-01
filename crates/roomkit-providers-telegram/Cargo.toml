@@ -7,7 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
-include = ["/LICENSE", "/LICENSE-telegramify-markdown", "/src", "/tests"]
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/LICENSE-telegramify-markdown", "/src", "/tests"]
 keywords = ["telegram", "provider", "markdown", "roomkit"]
 categories = ["api-bindings"]
 

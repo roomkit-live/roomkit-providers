@@ -54,3 +54,9 @@ pub use inbound::{
     TelegramCallback, TelegramMessageParts, TelegramUpdate, entity_text, mentions_bot,
     parse_telegram_callback, parse_telegram_message, parse_telegram_update, parse_telegram_webhook,
 };
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

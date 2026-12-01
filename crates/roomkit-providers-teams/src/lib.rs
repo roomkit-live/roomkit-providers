@@ -62,3 +62,9 @@ pub use store::{
     SaveWithUserInfoOptions, StoreFuture,
 };
 pub use webhook::{is_bot_added, parse_teams_activity, parse_teams_reactions, parse_teams_webhook};
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -53,3 +53,9 @@ pub use provider::{TwilioSms, TwilioVerifyOptions};
 pub use rcs::TwilioRcs;
 pub use rcs_config::TwilioRcsConfig;
 pub use webhook::{extract_twilio_meta, parse_twilio_rcs_webhook, parse_twilio_webhook};
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

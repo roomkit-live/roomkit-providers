@@ -37,3 +37,9 @@ mod webhook;
 pub use config::MessengerConfig;
 pub use provider::FacebookMessenger;
 pub use webhook::parse_messenger_webhook;
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

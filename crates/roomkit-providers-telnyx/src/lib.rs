@@ -59,3 +59,9 @@ pub use rcs::{TelnyxRcs, TelnyxRcsOptions};
 pub use rcs_config::TelnyxRcsConfig;
 pub use rcs_webhook::parse_telnyx_rcs_webhook;
 pub use webhook::{ParseTelnyxWebhookOptions, extract_telnyx_meta, parse_telnyx_webhook};
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -7,7 +7,8 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
-include = ["/LICENSE", "/src", "/tests"]
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/src", "/tests"]
 keywords = ["sms", "provider", "telnyx", "roomkit"]
 categories = ["api-bindings"]
 
