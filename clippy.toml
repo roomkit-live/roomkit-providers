@@ -4,7 +4,7 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-dbg-in-tests = true
 allow-print-in-tests = true
-doc-valid-idents = ["RoomKit", "PyO3", "OpenAI", "DeepSeek", "MiniMax", "OpenRouter", "LiteLLM", "PolarGrid", "SendGrid", "VoiceMeUp", ".."]
+doc-valid-idents = ["RoomKit", "PyO3", "OpenAI", "DeepSeek", "MiniMax", "OpenRouter", "LiteLLM", "PolarGrid", "SendGrid", "VoiceMeUp", "OpenID", "PyJWT", ".."]
 
 # RoomKit's own error, which the examples return as it is (rust-examples),
 # is 128 bytes: the threshold of RoomKit's Rust core.

@@ -17,11 +17,30 @@ categories = ["api-bindings"]
 # activity brings.
 roomkit = { workspace = true }
 roomkit-core = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+# The AI error a provider that cannot be built fails with.
+roomkit-ai = { workspace = true }
+# The HTTP client the provider is built on: its request, its bounds, and
+# the one exit of its failures.
+roomkit-providers-client = { workspace = true }
+# The URL and the headers of a request, as the client takes them.
+# `rustls-no-provider` makes the HTTP client take the configuration given
+# it.
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+# The runtime a key fetch runs on, on a thread of its own.
+tokio = { workspace = true, features = ["rt"] }
+# A token's segments, and a key's integers, in base64url.
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
+# The RS256 signature of a Bot Framework token, checked with the key
+# Microsoft publishes: the cryptography the TLS of the client runs on.
+ring = { version = "0.17", default-features = false }
 
 [dev-dependencies]
-# The replay of the recorded cases.
+# The replay of the recorded cases, and the local fake of Microsoft's
+# endpoints the tests fetch from.
 roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "sync"] }
 
 [lints]
 workspace = true

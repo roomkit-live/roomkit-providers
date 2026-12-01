@@ -13,9 +13,14 @@
 
 #![forbid(unsafe_code)]
 
+mod auth;
+mod config;
+mod provider;
 mod python;
 #[cfg(test)]
 mod replay;
 mod webhook;
 
+pub use config::TeamsConfig;
+pub use provider::BotFrameworkTeams;
 pub use webhook::{is_bot_added, parse_teams_activity, parse_teams_reactions, parse_teams_webhook};
