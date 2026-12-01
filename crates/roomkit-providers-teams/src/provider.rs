@@ -138,6 +138,11 @@ impl BotFrameworkTeams {
         })
     }
 
+    /// What the provider is configured with.
+    pub(crate) fn config(&self) -> &TeamsConfig {
+        &self.config
+    }
+
     /// The connector the provider calls.
     pub(crate) const fn connector(&self) -> &Connector {
         &self.connector

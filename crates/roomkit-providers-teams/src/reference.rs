@@ -94,6 +94,32 @@ fn reference_of(activity: &Map<String, Value>) -> Result<Reference, ChannelError
     Ok(reference)
 }
 
+/// What botbuilder reads of an activity to ask its roster: its service URL
+/// and its conversation's id, as msrest reads them.
+pub(crate) struct ReadActivity {
+    pub(crate) service_url: Option<String>,
+    pub(crate) conversation_id: Option<String>,
+}
+
+/// `activity` as botbuilder reads it into its `Activity`: what msrest
+/// refuses of the members a turn reads is refused in its words.
+///
+/// # Errors
+///
+/// What msrest raises of an account or a conversation that is no object,
+/// or of a `isGroup` that is no boolean.
+pub(crate) fn read_activity(activity: &Map<String, Value>) -> Result<ReadActivity, ChannelError> {
+    let reference = reference_of(activity)?;
+    let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
+    let conversation = reference
+        .get("conversation")
+        .and_then(|conversation| conversation.get("id"));
+    Ok(ReadActivity {
+        service_url: text(reference.get("serviceUrl")),
+        conversation_id: text(conversation),
+    })
+}
+
 /// A reference a store gives back, as msrest reads it into botbuilder's
 /// `ConversationReference` and writes it again: what a send continues.
 ///

@@ -28,17 +28,23 @@ mod auth;
 mod calls_replay;
 mod config;
 mod connector;
+mod create;
+mod member;
 mod provider;
 mod python;
 mod reference;
 #[cfg(test)]
 mod replay;
+mod roster;
 mod send;
 mod store;
 mod webhook;
 
 pub use config::TeamsConfig;
+pub use create::CreateConversationOptions;
+pub use member::TeamsMember;
 pub use provider::{BotFrameworkTeams, BotFrameworkTeamsOptions};
+pub use roster::ListMembersOptions;
 pub use store::{
     ConversationReferenceStore, InMemoryConversationReferenceStore, Reference,
     SaveWithUserInfoOptions, StoreFuture,

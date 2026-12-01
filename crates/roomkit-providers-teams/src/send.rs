@@ -61,7 +61,7 @@ impl BotFrameworkTeams {
                 result.provider_message_id = id;
                 Ok(result)
             }
-            Err(CallFailed(words)) => Ok(failed(words)),
+            Err(CallFailed { words, .. }) => Ok(failed(words)),
         }
     }
 
@@ -74,13 +74,14 @@ impl BotFrameworkTeams {
         text: &str,
         thread: Option<&str>,
     ) -> Result<Option<String>, CallFailed> {
-        let reference = stored_reference(kept).map_err(|error| CallFailed(error.to_string()))?;
+        let reference = stored_reference(kept)
+            .map_err(|error| CallFailed::of("DeserializationError", error.to_string()))?;
         let replied = thread.map_or_else(|| self.continuation_id(), str::to_owned);
         let conversation = reference
             .get("conversation")
             .and_then(|conversation| conversation.get("id"))
             .and_then(Value::as_str)
-            .ok_or_else(|| CallFailed("No value for given attribute".to_owned()))?;
+            .ok_or_else(|| CallFailed::of("ValueError", "No value for given attribute"))?;
         let service = reference
             .get("serviceUrl")
             .and_then(Value::as_str)
@@ -124,7 +125,10 @@ fn outgoing(reference: &Map<String, Value>, text: &str, replied: &str) -> Value 
 /// `ResourceResponse`; its refusal in msrest's words.
 fn taken_id(answered: &Answered) -> Result<Option<String>, CallFailed> {
     if !TAKEN.contains(&answered.status) {
-        return Err(CallFailed(refused_words(answered)));
+        return Err(CallFailed::of(
+            "ErrorResponseException",
+            refused_words(answered),
+        ));
     }
     let id = json_of(&answered.body)
         .and_then(|answer| answer.get("id").cloned())
@@ -160,9 +164,10 @@ pub(crate) fn refused_words(answered: &Answered) -> String {
 /// path.
 pub(crate) fn connector_url(service: &str, path: &str) -> Result<reqwest::Url, CallFailed> {
     let base = format!("{}/", service.trim_end_matches('/'));
-    let base = reqwest::Url::parse(&base).map_err(|error| CallFailed(error.to_string()))?;
+    let base = reqwest::Url::parse(&base);
+    let base = base.map_err(|error| CallFailed::of("ValueError", error.to_string()))?;
     base.join(path)
-        .map_err(|error| CallFailed(error.to_string()))
+        .map_err(|error| CallFailed::of("ValueError", error.to_string()))
 }
 
 /// `text` as msrest puts it in a path: Python's `quote(text, safe='')`.

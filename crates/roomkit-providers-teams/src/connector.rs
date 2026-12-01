@@ -55,10 +55,28 @@ const ONE_TRY: Rule = Rule {
     past_it: Past::Final,
 };
 
-/// Why a call gave no answer an operation reads, in the words a send
-/// gives back.
+/// Why a call gave no answer an operation reads: the class of what Python
+/// raises, and the words a send gives back.
 #[derive(Debug)]
-pub(crate) struct CallFailed(pub(crate) String);
+pub(crate) struct CallFailed {
+    pub(crate) class: &'static str,
+    pub(crate) words: String,
+}
+
+impl CallFailed {
+    /// A failure Python raises as an instance of `class`, in `words`.
+    pub(crate) fn of(class: &'static str, words: impl Into<String>) -> Self {
+        Self {
+            class,
+            words: words.into(),
+        }
+    }
+
+    /// The failure as the error a call that raises gives.
+    pub(crate) fn raised(self) -> roomkit::ChannelError {
+        crate::reference::raised(self.class, self.words)
+    }
+}
 
 /// The connector of every conversation, with the bot's identity.
 #[derive(Clone, Debug)]
@@ -135,8 +153,7 @@ impl Connector {
         body: Option<&Value>,
     ) -> Result<Answered, CallFailed> {
         let token = self.entra.access_token().await;
-        let token =
-            token.map_err(|error| CallFailed(token_words(&error, self.entra.authority())))?;
+        let token = token.map_err(|error| token_failed(&error, self.entra.authority()))?;
         let headers = headers_of(token.expose_secret(), body.is_some())?;
         let body = body.map(Value::to_string);
         let mut url = url.clone();
@@ -172,7 +189,7 @@ impl Connector {
             };
             let wait = tries
                 .again(&lost, get)
-                .ok_or_else(|| CallFailed(given_up(&lost)))?;
+                .ok_or_else(|| CallFailed::of("ClientRequestError", given_up(&lost)))?;
             (self.client.pace().wait)(wait).await;
         }
     }
@@ -283,14 +300,15 @@ fn moved(url: &mut reqwest::Url, fake: std::net::SocketAddr) -> Result<(), CallF
         && url.set_port(Some(fake.port())).is_ok();
     moved
         .then_some(())
-        .ok_or_else(|| CallFailed("the URL is not moved to the fake".to_owned()))
+        .ok_or_else(|| CallFailed::of("ValueError", "the URL is not moved to the fake"))
 }
 
 /// The headers of a call carrying `token`, and a JSON body when `posted`.
 fn headers_of(token: &str, posted: bool) -> Result<HeaderMap, CallFailed> {
     let mut headers = HeaderMap::new();
-    let bearer = HeaderValue::from_str(&format!("Bearer {token}"))
-        .map_err(|_| CallFailed("the bot's token is no header value".to_owned()))?;
+    let mut bearer = HeaderValue::from_str(&format!("Bearer {token}"))
+        .map_err(|_| CallFailed::of("ValueError", "the bot's token is no header value"))?;
+    bearer.set_sensitive(true);
     headers.insert(AUTHORIZATION, bearer);
     headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
     if posted {
@@ -333,6 +351,23 @@ fn entra_of(config: &TeamsConfig) -> Result<MicrosoftEntra, EntraError> {
 /// A failed token in Python's words: botbuilder's for a refusal, MSAL's
 /// for an OpenID configuration that cannot be read; the port's own where
 /// no answer came.
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "the error is non-exhaustive: one Python has no words for, now or added later, \
+              says its own"
+)]
+fn token_failed(error: &EntraError, authority: &str) -> CallFailed {
+    let class = match error {
+        EntraError::Refused { .. } => "PermissionError",
+        EntraError::NoAuthorityConfiguration => "ValueError",
+        EntraError::MissingEndpoint(_) => "KeyError",
+        EntraError::Status(_) => "MsalServiceError",
+        _ => "ConnectionError",
+    };
+    CallFailed::of(class, token_words(error, authority))
+}
+
+/// The words of a failed token, as [`token_failed`] gives them.
 #[expect(
     clippy::wildcard_enum_match_arm,
     reason = "the error is non-exhaustive: one Python has no words for, now or added later, \
@@ -414,7 +449,7 @@ mod tests {
             waits.lock().unwrap().clear();
             let failed = connector.called(&url, body.as_ref()).await.unwrap_err();
             assert_eq!(
-                failed.0,
+                failed.words,
                 "Error occurred in request., ConnectionError: the connection to the connector failed"
             );
             assert_eq!(*waits.lock().unwrap(), [0.0, 1.6, 3.2]);

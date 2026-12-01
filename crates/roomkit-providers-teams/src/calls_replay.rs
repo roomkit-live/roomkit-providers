@@ -16,7 +16,10 @@ use roomkit_providers_client::harness::fake::{Body, Fake, Reply, Seen};
 use roomkit_providers_client::harness::let_pass;
 use serde_json::{Map, Value, json};
 
-use crate::{BotFrameworkTeams, BotFrameworkTeamsOptions, TeamsConfig};
+use crate::{
+    BotFrameworkTeams, BotFrameworkTeamsOptions, CreateConversationOptions, ListMembersOptions,
+    TeamsConfig,
+};
 
 const CASES: &str = include_str!("../tests/fixtures/python_teams_cases.json");
 
@@ -175,7 +178,8 @@ async fn driven(
 /// The provider's `call` of `request`, as JSON: what it returned, or the
 /// error it raised.
 async fn called(provider: &BotFrameworkTeams, call: &Value, request: &Value) -> Value {
-    match call.as_str().unwrap() {
+    let call = call.as_str().unwrap();
+    match call {
         "teams_send" => {
             let received = request["received"].as_object().unwrap();
             provider
@@ -190,8 +194,53 @@ async fn called(provider: &BotFrameworkTeams, call: &Value, request: &Value) -> 
             }
             json!({"result": result})
         }
+        "teams_create_personal_conversation" | "teams_create_channel_conversation" => {
+            let service_url = request["service_url"].as_str().unwrap();
+            let options = CreateConversationOptions {
+                tenant_id: request["tenant_id"].as_str().map(str::to_owned),
+            };
+            let created = if call == "teams_create_personal_conversation" {
+                let user_id = request["user_id"].as_str().unwrap();
+                provider
+                    .create_personal_conversation(service_url, user_id, options)
+                    .await
+            } else {
+                let channel_id = request["channel_id"].as_str().unwrap();
+                provider
+                    .create_channel_conversation(service_url, channel_id, options)
+                    .await
+            };
+            match created {
+                Ok(id) => json!({"result": id}),
+                Err(error) => raised_of(&error),
+            }
+        }
+        "teams_get_member" => {
+            let received = request["received"].as_object().unwrap();
+            let member_id = request["member_id"].as_str().unwrap();
+            let member = provider.get_member(received, member_id).await.unwrap();
+            json!({"result": member})
+        }
+        "teams_list_members" => {
+            let received = request["received"].as_object().unwrap();
+            let max_count = request["max_count"]
+                .as_u64()
+                .map(|most| usize::try_from(most).unwrap());
+            let members = provider
+                .list_members(received, ListMembersOptions { max_count })
+                .await
+                .unwrap();
+            json!({"result": members})
+        }
         other => json!({"skipped": other}),
     }
+}
+
+/// What a call raised, as the fixture compares it: its class and its
+/// message.
+fn raised_of(error: &roomkit::ChannelError) -> Value {
+    let classed = error.downcast_ref::<roomkit::ClassedError>().unwrap();
+    json!({"error": {"class": classed.class(), "message": classed.error().to_string()}})
 }
 
 /// The event a room delivers for `request`: an agent's message in room-1,
@@ -307,13 +356,14 @@ fn differences(case: &Value, run: &Run) -> Vec<String> {
     found
 }
 
-#[tokio::test]
-async fn every_send_is_made_as_python_makes_it() {
+/// Replays the cases of `calls`: how many replayed as Python, and how many
+/// are named and differ.
+async fn replayed(calls: &[&str]) -> (usize, usize) {
     let fixture: Value = serde_json::from_str(CASES).unwrap();
     let (mut replayed, mut named) = (0, 0);
     let mut wrong = Vec::new();
     for case in fixture["cases"].as_array().unwrap() {
-        if case["call"] != "teams_send" {
+        if !calls.iter().any(|call| case["call"] == *call) {
             continue;
         }
         let name = case["name"].as_str().unwrap();
@@ -335,5 +385,27 @@ async fn every_send_is_made_as_python_makes_it() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
-    assert_eq!((replayed, named), (23, 8));
+    (replayed, named)
+}
+
+#[tokio::test]
+async fn every_send_is_made_as_python_makes_it() {
+    assert_eq!(replayed(&["teams_send"]).await, (23, 8));
+}
+
+#[tokio::test]
+async fn every_conversation_is_created_as_python_creates_it() {
+    let calls = [
+        "teams_create_personal_conversation",
+        "teams_create_channel_conversation",
+    ];
+    assert_eq!(replayed(&calls).await, (5, 0));
+}
+
+#[tokio::test]
+async fn every_roster_is_read_as_python_reads_it() {
+    assert_eq!(
+        replayed(&["teams_get_member", "teams_list_members"]).await,
+        (7, 0)
+    );
 }
