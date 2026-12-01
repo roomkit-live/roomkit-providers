@@ -188,3 +188,9 @@ impl AiProvider for LlamaCpp {
         self.server.close().await;
     }
 }
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

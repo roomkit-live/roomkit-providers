@@ -65,3 +65,9 @@ mod verifications;
 pub use self::error::SqliteSchemaError;
 pub use self::options::{SearchEventsOptions, SqliteStoreOptions};
 pub use self::store::SqliteStore;
+
+/// The README's example, compiled with the crate's documentation tests:
+/// what it says of the crate's names stays true.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
