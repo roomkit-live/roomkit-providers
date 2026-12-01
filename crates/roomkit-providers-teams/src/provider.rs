@@ -186,6 +186,50 @@ impl BotFrameworkTeams {
     }
 }
 
+#[cfg(feature = "replay")]
+impl BotFrameworkTeams {
+    /// The provider a replay of recorded cases drives: Microsoft's endpoints
+    /// served by `fake`, a loopback address, over plain HTTP; the clock at
+    /// `clock`, seconds since 1970; the ids it draws minted as the capture
+    /// minted them; the waits kept, which it gives back.
+    ///
+    /// # Errors
+    ///
+    /// A `fake` that is no loopback address.
+    #[doc(hidden)]
+    pub fn replaying(
+        mut self,
+        fake: std::net::SocketAddr,
+        clock: f64,
+    ) -> Result<(Self, roomkit_providers_client::ReplayWaits), ProviderError> {
+        let replayed = self.connector.replaying(fake, clock, minted(4));
+        let Some((connector, waits)) = replayed else {
+            let failure = Failure::before_request("a replay's fake is a loopback address");
+            return Err(Exit::unbuilt(PROVIDER, &failure));
+        };
+        self.connector = connector;
+        self.ids = minted(1);
+        self.published.metadata_at = Some(fake);
+        self.published.now = Some(clock);
+        Ok((self, waits))
+    }
+}
+
+/// Ids minted as the capture mints them: `00000000-0000-{version}000-8000-`
+/// and a count from 1, version 1 for a continuation's, 4 for an
+/// assertion's.
+#[cfg(any(test, feature = "replay"))]
+pub(crate) fn minted(version: u8) -> Ids {
+    let count = std::sync::Mutex::new(0_u64);
+    Arc::new(move || {
+        let mut count = count
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *count += 1;
+        format!("00000000-0000-{version}000-8000-{count:012}")
+    })
+}
+
 #[cfg(test)]
 impl BotFrameworkTeams {
     /// The provider as a test drives it: Microsoft's endpoints served by

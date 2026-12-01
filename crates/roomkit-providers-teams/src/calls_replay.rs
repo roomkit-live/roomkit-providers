@@ -16,6 +16,7 @@ use roomkit_providers_client::harness::fake::{Body, Fake, Reply, Seen};
 use roomkit_providers_client::harness::let_pass;
 use serde_json::{Map, Value, json};
 
+use crate::provider::minted;
 use crate::{
     BotFrameworkTeams, BotFrameworkTeamsOptions, CreateConversationOptions, ListMembersOptions,
     TeamsConfig,
@@ -70,16 +71,6 @@ const NAMED: [(&str, &str); 8] = [
         "no instance discovery after the refusal",
     ),
 ];
-
-/// The minted ids of a case: `00000000-0000-{version}000-8000-` and a count.
-fn minted(version: u8) -> Arc<dyn Fn() -> String + Send + Sync> {
-    let count = Arc::new(Mutex::new(0_u64));
-    Arc::new(move || {
-        let mut count = count.lock().unwrap();
-        *count += 1;
-        format!("00000000-0000-{version}000-8000-{count:012}")
-    })
-}
 
 /// What a case's answer is, as the fake gives it.
 fn reply_of(answered: &Value) -> Reply {

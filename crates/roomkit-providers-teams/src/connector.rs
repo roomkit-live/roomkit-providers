@@ -108,6 +108,22 @@ impl Connector {
     /// request of the bot's token sent to `fake`, over plain HTTP, each to
     /// its path; the clock, the waits and the minted ids `pace` and `ids`
     /// give.
+    /// The connector a replay of recorded cases drives: as
+    /// [`faked`](Self::faked), its clock `clock` and its waits kept, which
+    /// it gives back.
+    #[cfg(feature = "replay")]
+    pub(crate) fn replaying(
+        mut self,
+        fake: std::net::SocketAddr,
+        clock: f64,
+        ids: std::sync::Arc<dyn Fn() -> String + Send + Sync>,
+    ) -> Option<(Self, roomkit_providers_client::ReplayWaits)> {
+        let waits = self.client.replaying(clock);
+        Some((self.pointed(fake, ids)?, waits))
+    }
+
+    /// The connector as a test drives it: its clock and its waits `pace`'s,
+    /// every call and every request of the bot's token sent to `fake`.
     #[cfg(test)]
     pub(crate) fn faked(
         mut self,
@@ -115,11 +131,25 @@ impl Connector {
         pace: roomkit_providers_client::Pace,
         ids: std::sync::Arc<dyn Fn() -> String + Send + Sync>,
     ) -> Option<Self> {
+        self.client.set_pace(pace);
+        self.pointed(fake, ids)
+    }
+
+    /// Every call and every request of the bot's token sent to `fake`, over
+    /// plain HTTP, each to its path, through no proxy; the token's requests
+    /// on the client's clock and waits; the ids of its assertions drawn
+    /// from `ids`.
+    #[cfg(any(test, feature = "replay"))]
+    fn pointed(
+        mut self,
+        fake: std::net::SocketAddr,
+        ids: std::sync::Arc<dyn Fn() -> String + Send + Sync>,
+    ) -> Option<Self> {
         let mut probe = reqwest::Url::parse("https://login.microsoftonline.com/").ok()?;
         if !self.client.pointed_at([&mut probe], fake) {
             return None;
         }
-        self.client.set_pace(pace.clone());
+        let pace = self.client.pace();
         let auth_pace = roomkit_auth::Pace {
             now: pace.now,
             wait: std::sync::Arc::new(move |wait| (pace.wait)(wait)),

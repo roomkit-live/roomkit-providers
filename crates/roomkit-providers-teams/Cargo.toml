@@ -11,6 +11,13 @@ include = ["/LICENSE", "/src", "/tests"]
 keywords = ["teams", "provider", "bot-framework", "roomkit"]
 categories = ["api-bindings"]
 
+[features]
+# For a replay of recorded cases outside this crate's tests, a binding's:
+# Microsoft's endpoints are a local fake, the clock is set, the ids drawn
+# are minted and the waits are kept instead of taken. Not for a host:
+# nothing of it shows in the documentation.
+replay = ["roomkit-providers-client/replay"]
+
 [dependencies]
 # RoomKit's core: the Teams provider interface the provider implements, the
 # event a room delivers, the result a send answers, and the message an

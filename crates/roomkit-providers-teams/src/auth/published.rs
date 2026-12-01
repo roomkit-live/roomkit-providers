@@ -36,10 +36,10 @@ pub(crate) struct Published {
     keys: Arc<Mutex<Keys>>,
     metadata: Settings,
     /// Where a test serves Microsoft's documents, over plain HTTP.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "replay"))]
     pub(crate) metadata_at: Option<std::net::SocketAddr>,
     /// The instant a test reads tokens against, in seconds since the epoch.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "replay"))]
     pub(crate) now: Option<f64>,
 }
 
@@ -58,9 +58,9 @@ impl Published {
         Ok(Self {
             keys: Arc::default(),
             metadata,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "replay"))]
             metadata_at: None,
-            #[cfg(test)]
+            #[cfg(any(test, feature = "replay"))]
             now: None,
         })
     }
@@ -70,9 +70,9 @@ impl Published {
     /// `verify_signature` decides.
     pub(crate) fn verified(&self, payload: &[u8], signature: &str, app_id: &str) -> bool {
         let mut keys = self.kept().clone();
-        #[cfg(test)]
+        #[cfg(any(test, feature = "replay"))]
         let now = self.now.unwrap_or_else(system_now);
-        #[cfg(not(test))]
+        #[cfg(not(any(test, feature = "replay")))]
         let now = system_now();
         let mut fetch = |url: &str| self.fetched(url);
         let mut at = Instant {
@@ -97,9 +97,9 @@ impl Published {
     fn fetched(&self, url: &str) -> Result<Value, String> {
         let settings = self.metadata;
         let url = url.to_owned();
-        #[cfg(test)]
+        #[cfg(any(test, feature = "replay"))]
         let fake = self.metadata_at;
-        #[cfg(not(test))]
+        #[cfg(not(any(test, feature = "replay")))]
         let fake = None;
         std::thread::spawn(move || {
             let runtime = tokio::runtime::Builder::new_current_thread()
@@ -146,7 +146,7 @@ async fn fetch(
     serde_json::from_slice(&body).map_err(|error| error.to_string())
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "replay"))]
 fn moved(
     client: &mut Client,
     url: &mut reqwest::Url,
@@ -159,7 +159,7 @@ fn moved(
     }
 }
 
-#[cfg(not(test))]
+#[cfg(not(any(test, feature = "replay")))]
 fn moved(_: &mut Client, _: &mut reqwest::Url, _: std::net::SocketAddr) -> Result<(), String> {
     Err("no fake outside a test".to_owned())
 }
