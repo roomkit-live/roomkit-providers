@@ -94,6 +94,40 @@ fn reference_of(activity: &Map<String, Value>) -> Result<Reference, ChannelError
     Ok(reference)
 }
 
+/// A reference a store gives back, as msrest reads it into botbuilder's
+/// `ConversationReference` and writes it again: what a send continues.
+///
+/// # Errors
+///
+/// What msrest raises of an account that is no object or a `isGroup` that
+/// is no boolean.
+pub(crate) fn stored_reference(kept: &Map<String, Value>) -> Result<Reference, ChannelError> {
+    let user = account(kept.get("user"))?;
+    let bot = account(kept.get("bot"))?;
+    let conversation = conversation(kept.get("conversation"))?;
+    let text = |name: &str| {
+        kept.get(name)
+            .filter(|value| !value.is_null())
+            .map(python_str)
+    };
+    let mut reference = Map::new();
+    let members = [
+        ("activityId", text("activityId").map(Value::String)),
+        ("user", user.map(Value::Object)),
+        ("bot", bot.map(Value::Object)),
+        ("conversation", conversation.map(Value::Object)),
+        ("channelId", text("channelId").map(Value::String)),
+        ("locale", text("locale").map(Value::String)),
+        ("serviceUrl", text("serviceUrl").map(Value::String)),
+    ];
+    for (name, value) in members {
+        if let Some(value) = value {
+            reference.insert(name.to_owned(), value);
+        }
+    }
+    Ok(reference)
+}
+
 /// An account (`from`, `recipient`) as msrest reads and writes it.
 fn account(value: Option<&Value>) -> Result<Option<Map<String, Value>>, ChannelError> {
     let Some(members) = object_of(value)? else {

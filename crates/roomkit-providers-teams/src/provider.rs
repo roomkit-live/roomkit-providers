@@ -11,18 +11,28 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::header::HeaderMap;
 use roomkit::ChannelError;
+use roomkit::providers::teams::TeamsProvider;
 use roomkit_ai::ProviderError;
+use roomkit_core::model::{ProviderResult, RoomEvent};
 use roomkit_providers_client::failure::own;
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, tried_again};
 use serde_json::{Map, Value};
 
 use crate::auth::{Instant, Keys, verify_authorization};
+use crate::connector::Connector;
 use crate::reference::{kept_of, raised};
 use crate::{ConversationReferenceStore, InMemoryConversationReferenceStore, TeamsConfig};
 
 /// The name of the provider's failures.
 const PROVIDER: &str = "teams";
+
+/// The name `RoomKit` knows the provider by: Python's class.
+pub(crate) const NAME: &str = "BotFrameworkTeamsProvider";
+
+/// What draws the id of the activity botbuilder continues a conversation
+/// on.
+pub(crate) type Ids = Arc<dyn Fn() -> String + Send + Sync>;
 
 /// The longest wait for an OpenID configuration or a JWKS: Python's
 /// `_METADATA_TIMEOUT`.
@@ -63,6 +73,9 @@ pub struct BotFrameworkTeams {
     config: Arc<TeamsConfig>,
     store: Arc<dyn ConversationReferenceStore>,
     closed: Arc<AtomicBool>,
+    connector: Connector,
+    /// The ids of the activities botbuilder continues conversations on.
+    ids: Ids,
     keys: Arc<Mutex<Keys>>,
     metadata: Settings,
     /// Where a test serves Microsoft's documents, over plain HTTP.
@@ -109,10 +122,13 @@ impl BotFrameworkTeams {
         let store = options
             .conversation_store
             .unwrap_or_else(|| Arc::new(InMemoryConversationReferenceStore::new()));
+        let connector = Connector::of(&config)?;
         Ok(Self {
             config: Arc::new(config),
             store,
             closed: Arc::default(),
+            connector,
+            ids: Arc::new(drawn_id),
             keys: Arc::default(),
             metadata,
             #[cfg(test)]
@@ -120,6 +136,16 @@ impl BotFrameworkTeams {
             #[cfg(test)]
             now: None,
         })
+    }
+
+    /// The connector the provider calls.
+    pub(crate) const fn connector(&self) -> &Connector {
+        &self.connector
+    }
+
+    /// The id of an activity botbuilder continues a conversation on.
+    pub(crate) fn continuation_id(&self) -> String {
+        (self.ids)()
     }
 
     /// Where the provider keeps the conversations it can send to: Python's
@@ -214,6 +240,70 @@ impl BotFrameworkTeams {
         .join()
         .map_err(|_| "the fetch's thread panicked".to_owned())?
     }
+}
+
+#[cfg(test)]
+impl BotFrameworkTeams {
+    /// The provider as a test drives it: Microsoft's endpoints served by
+    /// `fake`, over plain HTTP; the clock and the waits `pace` gives; the
+    /// ids of its assertions drawn from `assertion_ids`, those of its
+    /// continuations from `continuation_ids`.
+    pub(crate) fn faked(
+        mut self,
+        fake: std::net::SocketAddr,
+        pace: roomkit_providers_client::Pace,
+        assertion_ids: Ids,
+        continuation_ids: Ids,
+    ) -> Self {
+        self.connector = self.connector.faked(fake, pace, assertion_ids).unwrap();
+        self.ids = continuation_ids;
+        self
+    }
+}
+
+impl TeamsProvider for BotFrameworkTeams {
+    fn name(&self) -> &str {
+        NAME
+    }
+
+    fn send<'a>(
+        &'a self,
+        event: &'a RoomEvent,
+        to: &'a str,
+    ) -> impl Future<Output = Result<ProviderResult, ChannelError>> + Send + 'a {
+        self.sent(event, to)
+    }
+
+    fn verify_signature(&self, payload: &[u8], signature: &str) -> Result<bool, ChannelError> {
+        Ok(Self::verify_signature(self, payload, signature))
+    }
+
+    /// Python's `close`, which lets the provider's store go: what reads it
+    /// after fails.
+    fn close(&self) -> impl Future<Output = ()> + Send {
+        self.closed.store(true, Ordering::Release);
+        std::future::ready(())
+    }
+}
+
+/// A random id, as Python's `uuid.uuid4()` writes one.
+fn drawn_id() -> String {
+    use ring::rand::{SecureRandom, SystemRandom};
+    use std::fmt::Write as _;
+    let mut bytes = [0_u8; 16];
+    // A failure of the system's random source leaves zeros, still an id.
+    let _drawn = SystemRandom::new().fill(&mut bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let mut written = String::with_capacity(36);
+    for (at, byte) in bytes.iter().enumerate() {
+        if matches!(at, 4 | 6 | 8 | 10) {
+            written.push('-');
+        }
+        // Writing to a `String` does not fail.
+        let _infallible = write!(written, "{byte:02x}");
+    }
+    written
 }
 
 /// The instant tokens are read against, in seconds since the epoch.

@@ -43,7 +43,9 @@ ring = { version = "0.17", default-features = false }
 # The replay of the recorded cases, and the local fake of Microsoft's
 # endpoints the tests fetch from.
 roomkit-providers-client = { workspace = true, features = ["harness"] }
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "sync", "time", "test-util"] }
+# A token form, read back as the capture writes it.
+url = { workspace = true }
 
 [lints]
 workspace = true

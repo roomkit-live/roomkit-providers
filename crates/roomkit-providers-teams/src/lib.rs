@@ -24,12 +24,16 @@
 #![forbid(unsafe_code)]
 
 mod auth;
+#[cfg(test)]
+mod calls_replay;
 mod config;
+mod connector;
 mod provider;
 mod python;
 mod reference;
 #[cfg(test)]
 mod replay;
+mod send;
 mod store;
 mod webhook;
 
