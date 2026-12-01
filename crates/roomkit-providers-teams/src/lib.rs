@@ -1,12 +1,22 @@
 //! The Microsoft Teams provider of `RoomKit` Providers.
 //!
+//! - [`BotFrameworkTeams`]: Python's `BotFrameworkTeamsProvider`. It checks
+//!   the token on a Bot Framework request (`verify_signature`) as
+//!   botbuilder's adapter does, against the keys Microsoft publishes, kept
+//!   a day. Sending a room's message is still to come.
+//! - [`TeamsConfig`]: what the provider is configured with, Python's
+//!   `TeamsConfig`: the bot's app id, a client secret or a certificate, the
+//!   tenant.
 //! - [`parse_teams_webhook`], [`parse_teams_activity`], [`is_bot_added`]
 //!   and [`parse_teams_reactions`]: what a Bot Framework activity brings,
 //!   as Python's functions of the same names read it.
 //!
-//! The readers are held to a table of cases captured on `RoomKit`'s
-//! Python provider, in `tests/fixtures`: what each makes of an activity
-//! (`python_teams_inbound_cases.json`).
+//! Each is held to a table of cases captured on `RoomKit`'s Python
+//! provider, in `tests/fixtures`: what each reader makes of an activity
+//! (`python_teams_inbound_cases.json`), what the check decides of a
+//! request and which documents it fetches
+//! (`python_teams_signature_cases.json`), what the configuration keeps or
+//! refuses (`python_teams_config_cases.json`).
 //!
 //! It is built on `RoomKit`'s Rust core for the message an activity
 //! brings. It needs no Python.

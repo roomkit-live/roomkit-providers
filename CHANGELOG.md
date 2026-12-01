@@ -19,6 +19,18 @@ nothing has been released yet.
 
 ### Added
 
+- The Microsoft Teams provider's first part, in Rust:
+  `roomkit-providers-teams`, with `TeamsConfig`, `BotFrameworkTeams` and
+  the readers of an activity (`parse_teams_webhook`,
+  `parse_teams_activity`, `is_bot_added`, `parse_teams_reactions`).
+  `BotFrameworkTeams::verify_signature` checks a Bot Framework request's
+  token as RoomKit's Python `verify_signature` does, which gives the
+  verdict of botbuilder's adapter: a channel's token names the
+  `serviceUrl` of the body. It reads the keys Microsoft publishes, kept a
+  day. Sending is still to come. Held to the cases captured on RoomKit's
+  Python provider, replayed as Python or named: activities 83,
+  signatures 64 and 1 (a 1024-bit key, which ring refuses), configurations
+  16.
 - The Telegram Bot API provider, in Rust and in Python: `TelegramBot`,
   `TelegramBotApi` and `TelegramConfig` in `roomkit-providers-telegram`,
   and `roomkit_providers.telegram.botapi` (`TelegramBot`, `TelegramBotAPI`,
