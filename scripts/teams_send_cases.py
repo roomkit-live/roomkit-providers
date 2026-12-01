@@ -34,6 +34,7 @@ CREATE_PERSONAL = "teams_create_personal_conversation"
 CREATE_CHANNEL = "teams_create_channel_conversation"
 GET_MEMBER = "teams_get_member"
 LIST_MEMBERS = "teams_list_members"
+SAVE_REFERENCE = "teams_save_conversation_reference"
 
 LOGIN = "https://login.microsoftonline.com"
 # The tenant botframework.com is, as Entra names it in its token endpoint.
@@ -542,4 +543,159 @@ case(
     connector_error(500, "InternalServerError", "Something went wrong."),
     connector_error(500, "InternalServerError", "Something went wrong."),
     connector_error(500, "InternalServerError", "Something went wrong."),
+)
+
+# -- A conversation's reference kept --------------------------------------------------------
+
+
+def kept(received: Any) -> dict[str, Any]:
+    return {"received": received}
+
+
+def changed(base: dict[str, Any], **members: Any) -> dict[str, Any]:
+    """``base`` with ``members`` set, a member set to ``DROPPED`` removed."""
+    written = {**base, **members}
+    return {name: value for name, value in written.items() if value is not DROPPED}
+
+
+DROPPED = object()
+SAVED = "reference"
+CONVERSATION = IN_CHANNEL["conversation"]
+
+case("a_channel_message_kept", SAVED, SAVE_REFERENCE, PASSWORD, kept(IN_CHANNEL))
+case("a_personal_message_kept", SAVED, SAVE_REFERENCE, PASSWORD, kept(IN_PERSONAL))
+case(
+    "a_conversation_update_keeps_no_activity_id",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(changed(IN_CHANNEL, type="conversationUpdate")),
+)
+for channel in ("webchat", "directline", "emulator"):
+    case(
+        f"a_{channel}_message_kept",
+        SAVED,
+        SAVE_REFERENCE,
+        PASSWORD,
+        kept(changed(IN_CHANNEL, channelId=channel)),
+    )
+case(
+    "members_botbuilder_does_not_know",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(
+        changed(
+            IN_CHANNEL,
+            **{
+                "from": {**IN_CHANNEL["from"], "role": "user", "userRole": "guest", "x": 1},
+                "conversation": {**CONVERSATION, "tenantID": TENANT, "extra": [1]},
+                "recipient": {"id": "28:bot", "properties": {"a": [1, {"b": None}]}},
+                "replyToId": "1700000000000",
+            },
+        )
+    ),
+)
+case(
+    "members_that_are_null",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(
+        changed(
+            IN_CHANNEL,
+            locale=None,
+            **{
+                "from": {"id": "29:alice", "name": None},
+                "conversation": {**CONVERSATION, "name": None},
+            },
+        )
+    ),
+)
+case(
+    "members_that_are_absent",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(
+        changed(
+            IN_CHANNEL,
+            id=DROPPED,
+            locale=DROPPED,
+            serviceUrl=DROPPED,
+            recipient=DROPPED,
+            **{"from": DROPPED},
+        )
+    ),
+)
+case(
+    "values_that_are_no_text",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(
+        changed(
+            IN_CHANNEL,
+            id=1700000000001,
+            locale=True,
+            **{
+                "from": {"id": 29, "name": 1.5, "aadObjectId": False},
+                "conversation": {
+                    **CONVERSATION,
+                    "conversationType": ["channel"],
+                    "tenantID": {"a": 1},
+                },
+            },
+        )
+    ),
+)
+for flag in ("true", "False", "1", 0, "yes", None):
+    case(
+        f"is_group_written_{flag}".lower(),
+        SAVED,
+        SAVE_REFERENCE,
+        PASSWORD,
+        kept(changed(IN_CHANNEL, conversation={**CONVERSATION, "isGroup": flag})),
+    )
+case(
+    "a_received_conversation_without_an_id",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(changed(IN_CHANNEL, conversation={"conversationType": "channel"})),
+)
+case(
+    "a_conversation_with_an_empty_id",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(changed(IN_CHANNEL, conversation={"id": ""})),
+)
+case(
+    "no_conversation",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(changed(IN_CHANNEL, conversation=DROPPED)),
+)
+case(
+    "a_conversation_id_that_is_a_number",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(changed(IN_CHANNEL, conversation={"id": 42})),
+)
+case(
+    "a_sender_that_is_no_object",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(changed(IN_CHANNEL, **{"from": "29:alice"})),
+)
+case(
+    "a_conversation_that_is_no_object",
+    SAVED,
+    SAVE_REFERENCE,
+    PASSWORD,
+    kept(changed(IN_CHANNEL, conversation="19:general@thread.tacv2")),
 )

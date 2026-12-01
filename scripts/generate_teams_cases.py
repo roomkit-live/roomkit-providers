@@ -297,6 +297,9 @@ async def teams_call(
         if request.get("twice"):
             result = await provider.send(event, request["to"])
         return result.model_dump(mode="json")
+    if call == teams_send_cases.SAVE_REFERENCE:
+        await provider.save_conversation_reference(request["received"])
+        return None
     if call == teams_send_cases.CREATE_PERSONAL:
         return await provider.create_personal_conversation(
             request["service_url"], request["user_id"], tenant_id=request["tenant_id"]

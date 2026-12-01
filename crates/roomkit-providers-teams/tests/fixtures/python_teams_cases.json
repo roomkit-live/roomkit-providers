@@ -6991,6 +6991,1500 @@
     ],
     "stored": {}
    }
+  },
+  {
+   "name": "a_channel_message_kept",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_personal_message_kept",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "a:1personal-chat-with-alice",
+      "conversationType": "personal",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "a:1personal-chat-with-alice": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "conversationType": "personal",
+       "id": "a:1personal-chat-with-alice"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_conversation_update_keeps_no_activity_id",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "conversationUpdate",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_webchat_message_kept",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "webchat",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "webchat",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_directline_message_kept",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "directline",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "directline",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_emulator_message_kept",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "emulator",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "emulator",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "members_botbuilder_does_not_know",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice",
+      "role": "user",
+      "userRole": "guest",
+      "x": 1
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555",
+      "tenantID": "11111111-2222-3333-4444-555555555555",
+      "extra": [
+       1
+      ]
+     },
+     "recipient": {
+      "id": "28:bot",
+      "properties": {
+       "a": [
+        1,
+        {
+         "b": null
+        }
+       ]
+      }
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     },
+     "replyToId": "1700000000000"
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice",
+       "role": "user"
+      },
+      "bot": {
+       "id": "28:bot",
+       "properties": {
+        "a": [
+         1,
+         {
+          "b": null
+         }
+        ]
+       }
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2",
+       "tenantID": "11111111-2222-3333-4444-555555555555"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "members_that_are_null",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": null
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555",
+      "name": null
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": null,
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "members_that_are_absent",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams"
+     }
+    }
+   }
+  },
+  {
+   "name": "values_that_are_no_text",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": 1700000000001,
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": 29,
+      "name": 1.5,
+      "aadObjectId": false
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": [
+       "channel"
+      ],
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555",
+      "tenantID": {
+       "a": 1
+      }
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": true,
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29",
+       "name": "1.5",
+       "aadObjectId": "False"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "['channel']",
+       "id": "19:general@thread.tacv2",
+       "tenantID": "{'a': 1}"
+      },
+      "channelId": "msteams",
+      "locale": "True",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "is_group_written_true",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": "true",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "is_group_written_false",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": "False",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": false,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "is_group_written_1",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": "1",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": true,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "is_group_written_0",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": 0,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "isGroup": false,
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "is_group_written_yes",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": "yes",
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "DeserializationError",
+     "message": "Unable to deserialize response data. Data: yes, bool, TypeError: Invalid boolean value: yes",
+     "text": "('Unable to deserialize response data. Data: yes, bool, TypeError: Invalid boolean value: yes', TypeError('Invalid boolean value: yes'))",
+     "raised_from": null
+    },
+    "stored": {}
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "is_group_written_none",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": null,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "19:general@thread.tacv2": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "conversationType": "channel",
+       "id": "19:general@thread.tacv2"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_received_conversation_without_an_id",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "conversationType": "channel"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {}
+   }
+  },
+  {
+   "name": "a_conversation_with_an_empty_id",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": ""
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {}
+   }
+  },
+  {
+   "name": "no_conversation",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {}
+   }
+  },
+  {
+   "name": "a_conversation_id_that_is_a_number",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": {
+      "id": 42
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "result": null,
+    "stored": {
+     "42": {
+      "activityId": "1700000000001",
+      "user": {
+       "id": "29:alice",
+       "name": "Alice",
+       "aadObjectId": "aad-alice"
+      },
+      "bot": {
+       "id": "28:00000000-0000-0000-0000-0000000000b0",
+       "name": "Bot"
+      },
+      "conversation": {
+       "id": "42"
+      },
+      "channelId": "msteams",
+      "locale": "fr-FR",
+      "serviceUrl": "https://smba.trafficmanager.net/amer/"
+     }
+    }
+   }
+  },
+  {
+   "name": "a_sender_that_is_no_object",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": "29:alice",
+     "conversation": {
+      "id": "19:general@thread.tacv2",
+      "conversationType": "channel",
+      "isGroup": true,
+      "tenantId": "11111111-2222-3333-4444-555555555555"
+     },
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "DeserializationError",
+     "message": "Unable to deserialize to object: type, AttributeError: 'str' object has no attribute 'get'",
+     "text": "(\"Unable to deserialize to object: type, AttributeError: 'str' object has no attribute 'get'\", AttributeError(\"'str' object has no attribute 'get'\"))",
+     "raised_from": null
+    },
+    "stored": {}
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_conversation_that_is_no_object",
+   "kinds": [
+    "reference"
+   ],
+   "call": "teams_save_conversation_reference",
+   "config": {
+    "app_id": "00000000-0000-0000-0000-0000000000b0",
+    "app_password": "placeholder-not-a-key"
+   },
+   "request": {
+    "received": {
+     "type": "message",
+     "id": "1700000000001",
+     "timestamp": "2026-12-01T10:00:00.000Z",
+     "channelId": "msteams",
+     "serviceUrl": "https://smba.trafficmanager.net/amer/",
+     "from": {
+      "id": "29:alice",
+      "name": "Alice",
+      "aadObjectId": "aad-alice"
+     },
+     "conversation": "19:general@thread.tacv2",
+     "recipient": {
+      "id": "28:00000000-0000-0000-0000-0000000000b0",
+      "name": "Bot"
+     },
+     "locale": "fr-FR",
+     "text": "hello",
+     "channelData": {
+      "team": {
+       "id": "19:team@thread.tacv2"
+      },
+      "channel": {
+       "id": "19:general@thread.tacv2"
+      },
+      "tenant": {
+       "id": "11111111-2222-3333-4444-555555555555"
+      }
+     }
+    }
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "DeserializationError",
+     "message": "Unable to deserialize to object: type, AttributeError: 'str' object has no attribute 'get'",
+     "text": "(\"Unable to deserialize to object: type, AttributeError: 'str' object has no attribute 'get'\", AttributeError(\"'str' object has no attribute 'get'\"))",
+     "raised_from": null
+    },
+    "stored": {}
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
   }
  ]
 }
