@@ -11,7 +11,7 @@
 //! and the reader of a message by the vendor's name.
 
 use std::future::Future;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::pin::Pin;
 use std::time::Duration;
 
@@ -22,28 +22,33 @@ use pyo3::types::PyDict;
 use roomkit::ChannelError;
 use roomkit::providers::discord::DiscordProvider;
 use roomkit_ai::ProviderError;
-use roomkit_core::model::{ChannelId, InboundMessage};
+use roomkit_core::model::{ChannelId, InboundMessage, ProviderResult, RoomEvent};
 use roomkit_providers_client::ReplayWaits;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::discord::{PythonDiscordBot, PythonDiscordGateway};
-use super::errors::{Failure, guarded};
+use super::discord::{_discord_replaying, PythonDiscordBot, PythonDiscordGateway};
+use super::errors::guarded;
 use super::provider::written;
 use super::sms::raised;
 use super::sms_vendor::{Keys, channel, keys_of, read};
-use super::vendor::PythonReplayWaits;
 use super::vendors;
 
 /// A gateway's events, each in the JSON form the package reads: `{"kind":
 /// "message", "message": ...}` for a message read, `{"kind": "reaction",
 /// "reaction": ...}` for a reaction, `{"kind": "unparsed", "message": ...,
-/// "bot_user_id": ...}` for a message handed to the host's own parser.
+/// "bot_user_id": ...}` for a message handed to the host's own parser, and
+/// `{"kind": "refused", "message_id": ..., "reason": ...}` for a message
+/// `RoomKit`'s default parser raises of, which the package logs.
 pub(crate) type Events = Pin<Box<dyn Stream<Item = Value> + Send>>;
 
-/// A future of a vendor's gateway.
+/// A future of a vendor's gateway or bot.
 pub(crate) type Waiting<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// What a send gave: its result, and the warning `RoomKit`'s provider logs
+/// of it, if any, which the package logs.
+pub(crate) type Warned = (ProviderResult, Option<String>);
 
 /// A Discord vendor's own part: what its module of `vendors` writes.
 pub(crate) trait DiscordVendor: 'static {
@@ -81,17 +86,17 @@ pub(crate) trait DiscordVendor: 'static {
     /// A bot that cannot be built.
     fn bot(gateway: &Self::Gateway) -> Result<Self::Provider, ProviderError>;
 
-    /// `gateway` and the bot beside it, as a replay of recorded cases
-    /// drives them: the gateway connecting to `gateway_url`, a loopback
-    /// WebSocket fake; the bot's requests sent to `fake`, a loopback
-    /// address, each answered within `read`; its clock at `clock`; its
-    /// waits kept, which it gives back.
+    /// A gateway built as `gateway` was, and the bot beside it, as a replay
+    /// of recorded cases drives them: the gateway connecting to
+    /// `gateway_url`, a loopback WebSocket fake; the bot's requests sent to
+    /// `fake`, a loopback address, each answered within `read`; its clock
+    /// at `clock`; its waits kept, which it gives back.
     ///
     /// # Errors
     ///
     /// A fake that is no loopback address.
     fn replaying(
-        gateway: Self::Gateway,
+        gateway: &Self::Gateway,
         gateway_url: &str,
         fake: SocketAddr,
         clock: f64,
@@ -123,6 +128,14 @@ pub(crate) trait DiscordVendor: 'static {
     /// connecting.
     fn connected(gateway: &Self::Gateway) -> Waiting<'_, bool>;
 
+    /// `bot`'s send of `event` to `to`, with the warning `RoomKit`'s
+    /// provider logs of it.
+    fn send<'a>(
+        bot: &'a Self::Provider,
+        event: &'a RoomEvent,
+        to: &'a str,
+    ) -> Waiting<'a, Result<Warned, ChannelError>>;
+
     /// Python's `parse_discord_message(message, channel_id, *, bot_user_id,
     /// ignore_bots)`, `message` the JSON form of the attributes it reads.
     ///
@@ -137,19 +150,6 @@ pub(crate) trait DiscordVendor: 'static {
     ) -> Result<Option<InboundMessage>, ChannelError>;
 }
 
-/// What a replay drives: the gateway, the bot beside it, and the bot's
-/// waits.
-type Replayed = (PythonDiscordGateway, PythonDiscordBot, PythonReplayWaits);
-
-/// Where a replay sends: the fake gateway's URL, the fake REST API's
-/// address, the clock, and how long a request is answered within.
-struct Fakes<'a> {
-    gateway_url: &'a str,
-    fake: SocketAddr,
-    clock: f64,
-    read: Duration,
-}
-
 /// The reader of a message, as [`DiscordVendor::read`].
 type Reader =
     fn(&Value, &ChannelId, Option<&str>, bool) -> Result<Option<InboundMessage>, ChannelError>;
@@ -160,7 +160,6 @@ pub(crate) struct DiscordEntries {
     name: &'static str,
     label: &'static str,
     gateway: fn(Python<'_>, &str, &Keys, &str, bool) -> PyResult<PythonDiscordGateway>,
-    replaying: fn(Python<'_>, &str, &Keys, &str, bool, &Fakes<'_>) -> PyResult<Replayed>,
     form: fn(Python<'_>, &str) -> PyResult<String>,
     read: Reader,
 }
@@ -172,7 +171,6 @@ impl DiscordEntries {
             name: V::NAME,
             label: V::LABEL,
             gateway: gateway_of::<V>,
-            replaying: replaying_of::<V>,
             form: form_of::<V>,
             read: V::read,
         }
@@ -208,35 +206,6 @@ fn gateway_of<V: DiscordVendor>(
     Ok(PythonDiscordGateway::holding::<V>(gateway))
 }
 
-/// The gateway [`built`] builds and the bot beside it, as a replay drives
-/// them at `fakes`.
-fn replaying_of<V: DiscordVendor>(
-    py: Python<'_>,
-    config_json: &str,
-    keys: &Keys,
-    channel_id: &str,
-    own_parser: bool,
-    fakes: &Fakes<'_>,
-) -> PyResult<Replayed> {
-    let gateway = built::<V>(config_json, keys, channel_id, own_parser)?;
-    let replayed = V::replaying(
-        gateway,
-        fakes.gateway_url,
-        fakes.fake,
-        fakes.clock,
-        fakes.read,
-    );
-    let (gateway, bot, waits) = replayed.map_err(|error| Failure::from(error).raised(py))?;
-    if bot.name() != V::RECORDED_AS {
-        return Err(Failure::misnamed(V::LABEL).raised(py));
-    }
-    Ok((
-        PythonDiscordGateway::holding::<V>(gateway),
-        PythonDiscordBot::of::<V>(bot),
-        PythonReplayWaits::of(waits),
-    ))
-}
-
 /// The configuration `config_json` writes, read and written back: the
 /// secrets written masked.
 fn form_of<V: DiscordVendor>(py: Python<'_>, config_json: &str) -> PyResult<String> {
@@ -269,47 +238,6 @@ fn discord_gateway(
     guarded(py, entries.label, || {
         let keys = keys_of(secrets)?;
         (entries.gateway)(py, config_json, &keys, channel_id, own_parser)
-    })
-}
-
-/// For the replay of the recorded cases, never for a host: the gateway
-/// [`discord_gateway`] builds, connecting to `gateway_url`, a loopback
-/// WebSocket fake, and the bot beside it, sending to `host:port`, a
-/// loopback address, over plain HTTP, each request answered within
-/// `read_timeout` seconds, its clock at `clock`; with the bot's waits.
-#[pyfunction]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a private entry of the replay, whose arguments are the fakes"
-)]
-fn _discord_replaying(
-    py: Python<'_>,
-    vendor: &str,
-    config_json: &str,
-    secrets: &Bound<'_, PyDict>,
-    channel_id: &str,
-    own_parser: bool,
-    gateway_url: &str,
-    host: &str,
-    port: u16,
-    clock: f64,
-    read_timeout: f64,
-) -> PyResult<Replayed> {
-    let entries = entries(vendor)?;
-    let host: IpAddr = host
-        .parse()
-        .map_err(|_| PyValueError::new_err("a replay's fake is named by its IP address"))?;
-    let read = Duration::try_from_secs_f64(read_timeout)
-        .map_err(|_| PyValueError::new_err("a replay's timeout is a duration"))?;
-    guarded(py, entries.label, || {
-        let fakes = Fakes {
-            gateway_url,
-            fake: SocketAddr::new(host, port),
-            clock,
-            read,
-        };
-        let keys = keys_of(secrets)?;
-        (entries.replaying)(py, config_json, &keys, channel_id, own_parser, &fakes)
     })
 }
 

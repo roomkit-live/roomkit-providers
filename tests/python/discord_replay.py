@@ -58,11 +58,9 @@ from roomkit.models.event import ChannelData, EventContent, EventSource, RoomEve
 from roomkit.providers.ai import ProviderError
 from roomkit_providers import _native
 from roomkit_providers.discord import bot
-from sms_replay import judged, secrets_of
+from sms_replay import judged
 
 FIXTURES = ROOT / "crates/roomkit-providers-discord/tests/fixtures"
-# The vendor, as the native module names it among Discord vendors.
-VENDOR = "bot"
 # The timeout of a request, in seconds, where a case sets none apart:
 # discord.py's session total.
 READ_TIMEOUT = 300.0
@@ -128,31 +126,6 @@ def event_of(content: dict[str, Any], thread_id: str | None) -> RoomEvent:
     )
 
 
-def replaying(
-    config: bot.DiscordConfig,
-    gateway_url: str,
-    rest_port: int,
-    *,
-    channel_id: str = "discord",
-    own_parser: bool = False,
-    read_timeout: float = READ_TIMEOUT,
-) -> tuple[Any, Any, Any]:
-    """The native gateway, bot and waits a replay drives: the gateway
-    connecting to `gateway_url`, the bot's requests sent to `rest_port`."""
-    return _native._discord_replaying(
-        VENDOR,
-        config.model_dump_json(),
-        secrets_of(config),
-        channel_id,
-        own_parser,
-        gateway_url,
-        "127.0.0.1",
-        rest_port,
-        CLOCK,
-        read_timeout,
-    )
-
-
 def driven(
     config: bot.DiscordConfig,
     gateway_url: str,
@@ -163,18 +136,13 @@ def driven(
 ) -> tuple[bot.DiscordGateway, bot.DiscordBot, Any]:
     """The package's gateway and bot of `config`, as a replay drives them:
     the gateway connecting to `gateway_url`, the bot's requests sent to
-    `rest_port`; with the bot's waits."""
+    `rest_port`; with the bot's waits. The native gateway is built as the
+    package's gateway built its own, from its configuration, channel and
+    parser: the replay drives what a host's gateway is."""
     gateway = bot.DiscordGateway(config, **arguments)
     provider = bot.DiscordBot(gateway)
-    own_parser = arguments.get("parser") is not None
-    channel_id = arguments.get("channel_id", "discord")
-    gateway._native, provider._native, waits = replaying(
-        config,
-        gateway_url,
-        rest_port,
-        channel_id=channel_id,
-        own_parser=own_parser,
-        read_timeout=read_timeout,
+    gateway._native, provider._native, waits = _native._discord_replaying(
+        gateway._native, gateway_url, "127.0.0.1", rest_port, CLOCK, read_timeout
     )
     return gateway, provider, waits
 

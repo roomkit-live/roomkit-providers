@@ -12,31 +12,35 @@
 //! JSON and the recipient go in; the result comes back as JSON, or as the
 //! exception the send raised in its place, with how long each request it
 //! measured took (`roomkit.delivery.send_ms`, read on a telemetry of the
-//! call's own) and the provider the measure names. A reaction crosses the
-//! same way, its result `null`.
+//! call's own) and the provider the measure names, and the warning
+//! `RoomKit`'s provider logs of a send Discord refused, which Python logs.
+//! A reaction crosses the same way, its result `null`, with no warning.
 
 use std::future::Future;
 use std::marker::PhantomData;
+use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
-use pyo3::exceptions::PyRuntimeError;
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 use roomkit::ChannelError;
 use roomkit::providers::discord::DiscordProvider;
 use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider, with_telemetry};
 use roomkit_ai::ProviderError;
-use roomkit_core::model::{ProviderResult, RoomEvent};
+use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::items::{Yielder, items, next};
 
-use super::discord_vendor::{DiscordVendor, Events};
+use super::discord_vendor::{DiscordVendor, Events, Warned};
 use super::errors::{Failure, guarded};
 use super::fork::{self, Kept};
 use super::provider::written;
 use super::runtime;
 use super::sms::raised;
 use super::stream::{Feed, PythonStream};
+use super::vendor::PythonReplayWaits;
 
 /// The measure a send writes of its request.
 const SEND_MS: &str = "roomkit.delivery.send_ms";
@@ -45,11 +49,13 @@ const SEND_MS: &str = "roomkit.delivery.send_ms";
 const PROVIDER: &str = "provider";
 
 /// What a send or a reaction gave, as it crosses: the result as JSON or the
-/// error raised in its place, and each measure of a request the provider
-/// took, in milliseconds, with the provider it names, in order.
+/// error raised in its place, each measure of a request the provider took,
+/// in milliseconds, with the provider it names, in order, and the warning
+/// `RoomKit`'s provider logs of it, if any.
 struct Sent {
     given: Result<String, ChannelError>,
     send_ms: Vec<(f64, String)>,
+    warning: Option<String>,
     label: String,
 }
 
@@ -58,9 +64,9 @@ impl<'py> IntoPyObject<'py> for Sent {
     type Output = Bound<'py, PyTuple>;
     type Error = PyErr;
 
-    /// `(result_json, send_ms)`, the result being the exception itself
-    /// where the call failed, Python's class where the error has one:
-    /// Python raises it once the measures are written.
+    /// `(result_json, send_ms, warning)`, the result being the exception
+    /// itself where the call failed, Python's class where the error has
+    /// one: Python raises it once the measures are written.
     fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
         let given = match self.given {
             Ok(json) => json.into_pyobject(py)?.into_any(),
@@ -69,7 +75,7 @@ impl<'py> IntoPyObject<'py> for Sent {
                 .into_bound(py)
                 .into_any(),
         };
-        (given, self.send_ms).into_pyobject(py)
+        (given, self.send_ms, self.warning).into_pyobject(py)
     }
 }
 
@@ -84,7 +90,7 @@ trait HeldBot: Send + Sync {
         &'a self,
         event: &'a RoomEvent,
         to: &'a str,
-    ) -> Boxed<'a, Result<ProviderResult, ChannelError>>;
+    ) -> Boxed<'a, Result<Warned, ChannelError>>;
 
     fn dyn_send_reaction<'a>(
         &'a self,
@@ -96,17 +102,23 @@ trait HeldBot: Send + Sync {
     fn dyn_close(&self) -> Boxed<'_, ()>;
 }
 
-impl<P: DiscordProvider> HeldBot for P {
+/// The bot of the Discord vendor `V`, as the class holds it.
+struct BotOf<V: DiscordVendor> {
+    bot: V::Provider,
+    vendor: PhantomData<fn() -> V>,
+}
+
+impl<V: DiscordVendor> HeldBot for BotOf<V> {
     fn dyn_name(&self) -> &str {
-        self.name()
+        self.bot.name()
     }
 
     fn dyn_send<'a>(
         &'a self,
         event: &'a RoomEvent,
         to: &'a str,
-    ) -> Boxed<'a, Result<ProviderResult, ChannelError>> {
-        Box::pin(self.send(event, to))
+    ) -> Boxed<'a, Result<Warned, ChannelError>> {
+        V::send(&self.bot, event, to)
     }
 
     fn dyn_send_reaction<'a>(
@@ -115,12 +127,25 @@ impl<P: DiscordProvider> HeldBot for P {
         message_id: &'a str,
         emoji: &'a str,
     ) -> Boxed<'a, Result<(), ChannelError>> {
-        Box::pin(self.send_reaction(channel_id, message_id, emoji))
+        Box::pin(self.bot.send_reaction(channel_id, message_id, emoji))
     }
 
     fn dyn_close(&self) -> Boxed<'_, ()> {
-        Box::pin(self.close())
+        Box::pin(self.bot.close())
     }
+}
+
+/// What a replay drives: the gateway, the bot beside it, and the bot's
+/// waits.
+type Replayed = (PythonDiscordGateway, PythonDiscordBot, PythonReplayWaits);
+
+/// Where a replay sends: the fake gateway's URL, the fake REST API's
+/// address, the clock, and how long a request is answered within.
+struct Fakes<'a> {
+    gateway_url: &'a str,
+    fake: SocketAddr,
+    clock: f64,
+    read: Duration,
 }
 
 /// A Discord gateway as the class holds it, whatever its vendor.
@@ -138,6 +163,8 @@ trait HeldGateway: Send + Sync {
     fn dyn_connected(&self) -> Boxed<'_, bool>;
 
     fn dyn_bot(&self) -> Result<Arc<dyn HeldBot>, ProviderError>;
+
+    fn dyn_replaying(&self, fakes: &Fakes<'_>) -> Result<Replayed, Failure>;
 }
 
 /// The gateway of the Discord vendor `V`, as the class holds it.
@@ -173,8 +200,25 @@ impl<V: DiscordVendor> HeldGateway for Holding<V> {
 
     fn dyn_bot(&self) -> Result<Arc<dyn HeldBot>, ProviderError> {
         let bot = V::bot(&self.gateway)?;
-        let held: Arc<dyn HeldBot> = Arc::new(bot);
+        let held: Arc<dyn HeldBot> = Arc::new(BotOf::<V> {
+            bot,
+            vendor: PhantomData,
+        });
         Ok(held)
+    }
+
+    fn dyn_replaying(&self, fakes: &Fakes<'_>) -> Result<Replayed, Failure> {
+        let (gateway_url, fake, clock, read) =
+            (fakes.gateway_url, fakes.fake, fakes.clock, fakes.read);
+        let (gateway, bot, waits) = V::replaying(&self.gateway, gateway_url, fake, clock, read)?;
+        if bot.name() != V::RECORDED_AS {
+            return Err(Failure::misnamed(V::LABEL));
+        }
+        Ok((
+            PythonDiscordGateway::holding::<V>(gateway),
+            PythonDiscordBot::of::<V>(bot),
+            PythonReplayWaits::of(waits),
+        ))
     }
 }
 
@@ -335,7 +379,11 @@ impl PythonDiscordBot {
     }
 
     /// `bot`, the Discord vendor `V`'s, as Python holds it.
-    pub(crate) fn of<V: DiscordVendor>(bot: V::Provider) -> Self {
+    fn of<V: DiscordVendor>(bot: V::Provider) -> Self {
+        let bot = BotOf::<V> {
+            bot,
+            vendor: PhantomData,
+        };
         Self::holding(Arc::new(bot), V::LABEL)
     }
 
@@ -348,7 +396,7 @@ impl PythonDiscordBot {
     /// of its own, whose measures of a request cross with what it gave.
     fn measured<'py, F>(&self, py: Python<'py>, call: F) -> PyResult<Bound<'py, PyAny>>
     where
-        F: Future<Output = Result<String, ChannelError>> + Send + 'static,
+        F: Future<Output = Result<(String, Option<String>), ChannelError>> + Send + 'static,
     {
         let label = self.label.clone();
         let for_error = label.clone();
@@ -365,13 +413,51 @@ impl PythonDiscordBot {
                     (value, named.unwrap_or_default().to_owned())
                 })
                 .collect();
+            let (given, warning) = match given {
+                Ok((json, warning)) => (Ok(json), warning),
+                Err(error) => (Err(error), None),
+            };
             Ok(Sent {
                 given,
                 send_ms,
+                warning,
                 label: for_error,
             })
         })
     }
+}
+
+/// For the replay of the recorded cases, never for a host: a gateway as
+/// `gateway`, the gateway a host built, was built, connecting to
+/// `gateway_url`, a loopback WebSocket fake, and the bot beside it, sending
+/// to `host:port`, a loopback address, over plain HTTP, each request
+/// answered within `read_timeout` seconds, its clock at `clock`; with the
+/// bot's waits.
+#[pyfunction]
+pub(crate) fn _discord_replaying(
+    py: Python<'_>,
+    gateway: &PythonDiscordGateway,
+    gateway_url: &str,
+    host: &str,
+    port: u16,
+    clock: f64,
+    read_timeout: f64,
+) -> PyResult<Replayed> {
+    let host: IpAddr = host
+        .parse()
+        .map_err(|_| PyValueError::new_err("a replay's fake is named by its IP address"))?;
+    let read = Duration::try_from_secs_f64(read_timeout)
+        .map_err(|_| PyValueError::new_err("a replay's timeout is a duration"))?;
+    guarded(py, &gateway.label, || {
+        let fakes = Fakes {
+            gateway_url,
+            fake: SocketAddr::new(host, port),
+            clock,
+            read,
+        };
+        let replayed = gateway.held()?.dyn_replaying(&fakes);
+        replayed.map_err(|failure| failure.raised(py))
+    })
 }
 
 /// A result as JSON, or the provider's failure where it does not write.
@@ -413,8 +499,8 @@ impl PythonDiscordBot {
                 Failure::refused(&said, &self.label).raised(py)
             })?;
             self.measured(py, async move {
-                let sent = bot.dyn_send(&event, &to).await?;
-                result_json(&sent)
+                let (sent, warning) = bot.dyn_send(&event, &to).await?;
+                Ok((result_json(&sent)?, warning))
             })
         })
     }
@@ -435,7 +521,7 @@ impl PythonDiscordBot {
             self.measured(py, async move {
                 bot.dyn_send_reaction(&channel_id, &message_id, &emoji)
                     .await?;
-                Ok("null".to_owned())
+                Ok(("null".to_owned(), None))
             })
         })
     }

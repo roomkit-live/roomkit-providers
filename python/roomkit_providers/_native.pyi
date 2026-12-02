@@ -341,10 +341,10 @@ class _DiscordBot:
     def label(self) -> str: ...
     def send(
         self, event_json: str, to: str
-    ) -> Awaitable[tuple[str | BaseException, list[tuple[float, str]]]]: ...
+    ) -> Awaitable[tuple[str | BaseException, list[tuple[float, str]], str | None]]: ...
     def send_reaction(
         self, channel_id: str, message_id: str, emoji: str
-    ) -> Awaitable[tuple[str | BaseException, list[tuple[float, str]]]]: ...
+    ) -> Awaitable[tuple[str | BaseException, list[tuple[float, str]], str | None]]: ...
     def close(self) -> Awaitable[None]: ...
 
 class _DiscordGateway:
@@ -371,11 +371,7 @@ def discord_gateway(
     own_parser: bool,
 ) -> _DiscordGateway: ...
 def _discord_replaying(
-    vendor: str,
-    config_json: str,
-    secrets: Mapping[str, str | SecretStr | None],
-    channel_id: str,
-    own_parser: bool,
+    gateway: _DiscordGateway,
     gateway_url: str,
     host: str,
     port: int,

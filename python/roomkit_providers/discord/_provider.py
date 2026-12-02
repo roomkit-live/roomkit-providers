@@ -8,8 +8,10 @@ here, once, for every Discord vendor the native module holds.
   reads the native gateway's events as a stream, as RoomKit's source reads
   discord.py's: each in a task of its own, as discord.py dispatches each
   event; a message emitted, a reaction handed to ``on_event``, an exception
-  of either logged and the reading going on. It is connected once the
-  native gateway is; Discord closing it for good raises RoomKit's
+  of either logged and the reading going on. A message whose first
+  attachment RoomKit's ``MediaContent`` refuses, which RoomKit's default
+  parser raises of, is logged as an error, and left out. It is connected
+  once the native gateway is; Discord closing it for good raises RoomKit's
   ``ProviderError``, its status ``ERROR``.
 - The provider is a RoomKit ``DiscordProvider`` over the gateway's bot: the
   event crosses as JSON with the recipient; the result comes back as
@@ -17,7 +19,8 @@ here, once, for every Discord vendor the native module holds.
   place of a result as RoomKit's ``ProviderError``, or Python's
   ``ValueError`` where RoomKit's raises one. How long the request took is
   written on the telemetry RoomKit's channel hands the provider
-  (``roomkit.delivery.send_ms``), as RoomKit's own provider writes it.
+  (``roomkit.delivery.send_ms``), as RoomKit's own provider writes it; a
+  send Discord refused is logged as the warning RoomKit's provider logs.
 
 A host's own parser is handed a ``DiscordMessage`` (``_message``). A
 vendor's readers are module functions made here (``message_reader``,
@@ -179,6 +182,9 @@ class Gateway[C: BaseModel](BaseSourceProvider):
             work = self._parsed(item, emit)
         elif kind == "reaction" and self._on_event is not None:
             work = self._reacted(item["reaction"])
+        elif kind == "refused":
+            self._refused(item)
+            return
         else:
             return
         task = asyncio.create_task(work)
@@ -196,6 +202,16 @@ class Gateway[C: BaseModel](BaseSourceProvider):
                 "Ignoring exception in a Discord event",
                 exc_info=(type(error), error, error.__traceback__),
             )
+
+    def _refused(self, item: dict[str, Any]) -> None:
+        """Logs a message RoomKit's default parser raises of, as discord.py
+        logs the exception of its ``on_message``: its first attachment,
+        which RoomKit's ``MediaContent`` refuses."""
+        logger.error(
+            "Ignoring a Discord message whose first attachment RoomKit refuses: message %s: %s",
+            item["message_id"],
+            item["reason"],
+        )
 
     async def _emitted(self, read: dict[str, Any], emit: EmitCallback) -> None:
         """Emits the message the native gateway read."""
@@ -279,16 +295,19 @@ class Provider[S](RoomKitDiscordProvider):
         await self._called(self._native.send_reaction(str(channel_id), str(message_id), emoji))
 
     async def _called(
-        self, call: Awaitable[tuple[str | BaseException, list[tuple[float, str]]]]
+        self, call: Awaitable[tuple[str | BaseException, list[tuple[float, str]], str | None]]
     ) -> str:
-        """What `call` gave, as JSON, once the measures it took are
-        written; what it raised in its place, raised."""
+        """What `call` gave, as JSON, once the measures it took are written
+        and the warning RoomKit's provider logs of it logged; what it raised
+        in its place, raised."""
         with failing_as_roomkit():
-            given, send_ms = await call
+            given, send_ms, warning = await call
             # A provider may measure its request and fail after it: the
             # measure is written first, as RoomKit's own providers write it.
             for measured, provider in send_ms:
                 self._measured(measured, provider)
+            if warning is not None:
+                logger.warning("%s", warning)
             if isinstance(given, BaseException):
                 raise given
         return given
