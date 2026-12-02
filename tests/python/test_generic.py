@@ -91,6 +91,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/http/_provider.py",
     "python/roomkit_providers/discord/__init__.py",
     "python/roomkit_providers/discord/_config.py",
+    "python/roomkit_providers/discord/_message.py",
     "python/roomkit_providers/discord/_provider.py",
     "bindings/python/src/discord.rs",
     "bindings/python/src/discord_vendor.rs",

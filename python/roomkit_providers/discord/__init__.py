@@ -20,7 +20,7 @@ parser reads.
 
 from __future__ import annotations
 
-from ._provider import (
+from ._message import (
     DiscordMessage,
     MessageAttachment,
     MessageAuthor,
