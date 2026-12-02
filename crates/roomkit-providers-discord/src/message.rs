@@ -195,9 +195,29 @@ fn author_name(data: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    use roomkit_core::model::ChannelId;
     use serde_json::json;
 
-    use super::emoji_text;
+    use super::{Reader, emoji_text};
+    use crate::state::Cache;
+
+    // discord.py's `parse_ready` adds each guild READY lists: a message of
+    // one, before its `GUILD_CREATE`, is of that guild (its channel not
+    // known yet, so of no name).
+    #[test]
+    fn a_message_of_a_guild_ready_announced_names_it() {
+        let mut cache = Cache::default();
+        cache.ready(&json!({"user": {"id": "1"}, "guilds": [{"id": "100", "unavailable": true}]}));
+        let reader = Reader {
+            channel_id: ChannelId::new("discord").unwrap(),
+            ignore_bots: true,
+        };
+        let data = json!({"id": "900", "guild_id": "100", "channel_id": "111", "content": "hi",
+                          "author": {"id": "7", "username": "ann"}, "attachments": []});
+        let message = reader.message(&data, &cache).unwrap();
+        assert_eq!(message.metadata["guild_id"], "100");
+        assert_eq!(message.metadata["channel_name"], "");
+    }
 
     // discord.py's `str(PartialEmoji)` of each.
     #[test]

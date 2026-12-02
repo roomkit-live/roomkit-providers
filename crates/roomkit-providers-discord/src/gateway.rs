@@ -353,26 +353,6 @@ impl Connection {
                 }
                 None
             }
-            "GUILD_DELETE" => {
-                cache.guild_deleted(data);
-                None
-            }
-            "CHANNEL_CREATE" | "CHANNEL_UPDATE" => {
-                cache.channel_set(data);
-                None
-            }
-            "THREAD_CREATE" | "THREAD_UPDATE" => {
-                cache.thread_set(data);
-                None
-            }
-            "CHANNEL_DELETE" | "THREAD_DELETE" => {
-                cache.channel_deleted(data);
-                None
-            }
-            "THREAD_LIST_SYNC" => {
-                cache.threads_synced(data);
-                None
-            }
             "MESSAGE_CREATE" => self.reader.message(data, &cache).map(DiscordEvent::Message),
             "MESSAGE_REACTION_ADD" => {
                 Some(DiscordEvent::Reaction(reaction(ReactionAction::Add, data)))
@@ -381,7 +361,10 @@ impl Connection {
                 ReactionAction::Remove,
                 data,
             ))),
-            _ => None,
+            _ => {
+                cache.changed(event, data);
+                None
+            }
         };
         if let Some(event) = handed {
             // A host that dropped the events reads none of them.

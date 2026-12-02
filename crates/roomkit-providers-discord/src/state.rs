@@ -52,7 +52,7 @@ pub(crate) struct Channel {
 pub(crate) struct Cache {
     /// The bot's own user, as READY names it.
     pub(crate) bot_user_id: Option<String>,
-    /// The guilds that arrived.
+    /// The guilds known: those READY announced, then those that arrived.
     guilds: HashSet<String>,
     /// The channels and threads of those guilds, by id.
     channels: HashMap<String, Channel>,
@@ -62,8 +62,10 @@ pub(crate) struct Cache {
 
 impl Cache {
     /// READY: everything known before is forgotten, as discord.py clears
-    /// its state; the bot's user and the guilds to wait for are its.
-    /// Whether no guild is to be waited for.
+    /// its state; the bot's user and the guilds to wait for are its. Those
+    /// guilds are known from then on, unavailable until they arrive, as
+    /// discord.py adds each READY lists. Whether no guild is to be waited
+    /// for.
     pub(crate) fn ready(&mut self, data: &Value) -> bool {
         *self = Self::default();
         self.bot_user_id = id_of(member(member(data, "user"), "id"));
@@ -71,6 +73,7 @@ impl Cache {
         self.pending = guilds
             .filter_map(|guild| id_of(member(guild, "id")))
             .collect();
+        self.guilds.clone_from(&self.pending);
         self.pending.is_empty()
     }
 
@@ -97,9 +100,26 @@ impl Cache {
         self.pending.remove(&id)
     }
 
+    /// A dispatch `event` of the guilds, their channels or their threads,
+    /// whose payload is `data`, as discord.py's connection state reads it.
+    /// Any other event changes nothing.
+    pub(crate) fn changed(&mut self, event: &str, data: &Value) {
+        match event {
+            "GUILD_DELETE" => self.guild_deleted(data),
+            "CHANNEL_CREATE" => self.channel_created(data),
+            "CHANNEL_UPDATE" => self.channel_updated(data),
+            "CHANNEL_DELETE" => self.channel_deleted(data),
+            "THREAD_CREATE" => self.thread_created(data),
+            "THREAD_UPDATE" => self.thread_updated(data),
+            "THREAD_DELETE" => self.thread_deleted(data),
+            "THREAD_LIST_SYNC" => self.threads_synced(data),
+            _ => {}
+        }
+    }
+
     /// `GUILD_DELETE`: the guild and its channels forgotten, unless it is
     /// only unavailable, which discord.py keeps.
-    pub(crate) fn guild_deleted(&mut self, data: &Value) {
+    fn guild_deleted(&mut self, data: &Value) {
         let Some(id) = id_of(member(data, "id")) else {
             return;
         };
@@ -111,9 +131,9 @@ impl Cache {
         self.channels.retain(|_, channel| channel.guild_id != id);
     }
 
-    /// `CHANNEL_CREATE`, `CHANNEL_UPDATE`: a channel of a guild that arrived,
-    /// of a type discord.py keeps.
-    pub(crate) fn channel_set(&mut self, data: &Value) {
+    /// `CHANNEL_CREATE`: a channel of a guild known, of a type discord.py
+    /// keeps.
+    fn channel_created(&mut self, data: &Value) {
         if let Some(guild_id) = self.guild_of(data)
             && is_guild_channel(data)
         {
@@ -121,23 +141,65 @@ impl Cache {
         }
     }
 
-    /// `THREAD_CREATE`, `THREAD_UPDATE`: a thread of a guild that arrived.
-    pub(crate) fn thread_set(&mut self, data: &Value) {
+    /// `CHANNEL_UPDATE`: a channel known, as it is now. One not known is
+    /// discarded, as discord.py discards it.
+    fn channel_updated(&mut self, data: &Value) {
+        if let Some(guild_id) = self.guild_of(data)
+            && self.known(data, false).is_some()
+        {
+            self.keep(data, &guild_id, false);
+        }
+    }
+
+    /// `CHANNEL_DELETE`: a channel known forgotten, and its threads with it
+    /// (discord.py's `_remove_threads_by_channel`).
+    fn channel_deleted(&mut self, data: &Value) {
+        if self.guild_of(data).is_none() {
+            return;
+        }
+        let Some(id) = self.known(data, false) else {
+            return;
+        };
+        self.channels.remove(&id);
+        let parent = Some(id);
+        self.channels
+            .retain(|_, channel| !(channel.thread && channel.parent_id == parent));
+    }
+
+    /// `THREAD_CREATE`: a thread of a guild known.
+    fn thread_created(&mut self, data: &Value) {
         if let Some(guild_id) = self.guild_of(data) {
             self.keep(data, &guild_id, true);
         }
     }
 
-    /// `CHANNEL_DELETE`, `THREAD_DELETE`: the channel forgotten.
-    pub(crate) fn channel_deleted(&mut self, data: &Value) {
-        if let Some(id) = id_of(member(data, "id")) {
+    /// `THREAD_UPDATE`: a thread known, as it is now, forgotten once it is
+    /// archived; one not known kept unless it is archived (discord.py's).
+    fn thread_updated(&mut self, data: &Value) {
+        let Some(guild_id) = self.guild_of(data) else {
+            return;
+        };
+        let archived = member(member(data, "thread_metadata"), "archived") == true;
+        match (self.known(data, true), archived) {
+            (Some(id), true) => drop(self.channels.remove(&id)),
+            (None, true) => {}
+            (Some(_) | None, false) => self.keep(data, &guild_id, true),
+        }
+    }
+
+    /// `THREAD_DELETE`: a thread known forgotten.
+    fn thread_deleted(&mut self, data: &Value) {
+        if self.guild_of(data).is_none() {
+            return;
+        }
+        if let Some(id) = self.known(data, true) {
             self.channels.remove(&id);
         }
     }
 
     /// `THREAD_LIST_SYNC`: the threads of the channels it names (of the
     /// whole guild where it names none) replaced by those it lists.
-    pub(crate) fn threads_synced(&mut self, data: &Value) {
+    fn threads_synced(&mut self, data: &Value) {
         let Some(guild_id) = self.guild_of(data) else {
             return;
         };
@@ -170,14 +232,23 @@ impl Cache {
         self.channels.get(id)
     }
 
-    /// Whether the guild `id` arrived.
+    /// Whether the guild `id` is known: announced by READY, or arrived.
     pub(crate) fn has_guild(&self, id: &str) -> bool {
         self.guilds.contains(id)
     }
 
-    /// The guild `data` names, where it arrived.
+    /// The guild `data` names, where it is known.
     fn guild_of(&self, data: &Value) -> Option<String> {
         id_of(member(data, "guild_id")).filter(|id| self.guilds.contains(id))
+    }
+
+    /// The id of `data`, where it is a channel known (`thread` false) or a
+    /// thread known (`thread` true): discord.py looks the one up in its
+    /// guild's channels, the other in its guild's threads.
+    fn known(&self, data: &Value, thread: bool) -> Option<String> {
+        let id = id_of(member(data, "id"))?;
+        let channel = self.channels.get(&id)?;
+        (channel.thread == thread).then_some(id)
     }
 
     /// Keeps `data`, a channel or a thread of the guild `guild_id`.
@@ -248,11 +319,11 @@ impl Shared {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::Cache;
 
-    fn guild() -> serde_json::Value {
+    fn guild() -> Value {
         json!({"id": "100", "channels": [
             {"id": "110", "type": 4, "name": "Text"},
             {"id": "111", "type": 0, "name": "general", "parent_id": "110"},
@@ -260,12 +331,18 @@ mod tests {
         ], "threads": [{"id": "120", "type": 11, "name": "help", "parent_id": "111"}]})
     }
 
-    #[test]
-    fn the_channels_of_the_guilds_are_kept_as_discord_py_keeps_them() {
+    /// A cache after READY announced the guild `100`, and its arrival.
+    fn arrived() -> Cache {
         let mut cache = Cache::default();
         let ready = json!({"user": {"id": "1"}, "guilds": [{"id": "100", "unavailable": true}]});
         assert!(!cache.ready(&ready));
         assert!(cache.guild_created(&guild()));
+        cache
+    }
+
+    #[test]
+    fn the_channels_of_the_guilds_are_kept_as_discord_py_keeps_them() {
+        let mut cache = arrived();
         assert_eq!(cache.bot_user_id.as_deref(), Some("1"));
         assert_eq!(
             cache.channel("111").map(|c| c.name.as_str()),
@@ -275,8 +352,10 @@ mod tests {
             cache.channel("119").is_none(),
             "a type discord.py does not keep"
         );
-        cache.thread_set(&json!({"id": "121", "guild_id": "100", "type": 11, "parent_id": "112"}));
-        cache.threads_synced(&json!({"guild_id": "100", "channel_ids": ["111"], "threads": []}));
+        let thread = json!({"id": "121", "guild_id": "100", "type": 11, "parent_id": "112"});
+        cache.changed("THREAD_CREATE", &thread);
+        let synced = json!({"guild_id": "100", "channel_ids": ["111"], "threads": []});
+        cache.changed("THREAD_LIST_SYNC", &synced);
         assert!(
             cache.channel("120").is_none(),
             "a thread of a synced channel"
@@ -285,14 +364,81 @@ mod tests {
             cache.channel("121").is_some(),
             "a thread of another channel"
         );
-        cache.channel_set(&json!({"id": "150", "guild_id": "999", "type": 0, "name": "x"}));
+        let elsewhere = json!({"id": "150", "guild_id": "999", "type": 0, "name": "x"});
+        cache.changed("CHANNEL_CREATE", &elsewhere);
         assert!(
             cache.channel("150").is_none(),
-            "a channel of a guild not arrived"
+            "a channel of a guild not known"
         );
-        cache.guild_deleted(&json!({"id": "100", "unavailable": true}));
+        cache.changed("GUILD_DELETE", &json!({"id": "100", "unavailable": true}));
         assert!(cache.has_guild("100"), "an unavailable guild is kept");
-        cache.guild_deleted(&json!({"id": "100"}));
+        cache.changed("GUILD_DELETE", &json!({"id": "100"}));
         assert!(cache.channel("111").is_none() && !cache.has_guild("100"));
+    }
+
+    // discord.py's `parse_guild_create` returns at once for a guild still
+    // unavailable: nothing of it is kept, and it is still awaited.
+    #[test]
+    fn an_unavailable_guild_create_changes_nothing() {
+        let mut cache = Cache::default();
+        cache.ready(&json!({"user": {"id": "1"}, "guilds": [{"id": "100", "unavailable": true}]}));
+        let mut unavailable = guild();
+        unavailable["unavailable"] = Value::Bool(true);
+        assert!(!cache.guild_created(&unavailable), "not an arrival");
+        assert!(cache.waiting(), "the guild is still awaited");
+        assert!(cache.channel("111").is_none(), "none of its channels kept");
+    }
+
+    // discord.py's `parse_channel_delete`: the channel forgotten, and its
+    // threads with it (`_remove_threads_by_channel`).
+    #[test]
+    fn a_deleted_channel_takes_its_threads_with_it() {
+        let mut cache = arrived();
+        cache.changed(
+            "CHANNEL_DELETE",
+            &json!({"id": "111", "guild_id": "100", "type": 0}),
+        );
+        assert!(cache.channel("111").is_none(), "the channel forgotten");
+        assert!(cache.channel("120").is_none(), "its thread forgotten");
+        assert!(cache.channel("110").is_some(), "another channel kept");
+    }
+
+    // discord.py's `parse_channel_update` discards a channel it does not
+    // know, and updates one it knows.
+    #[test]
+    fn an_update_of_an_unknown_channel_is_discarded() {
+        let mut cache = arrived();
+        let unknown = json!({"id": "150", "guild_id": "100", "type": 0, "name": "new"});
+        cache.changed("CHANNEL_UPDATE", &unknown);
+        assert!(cache.channel("150").is_none(), "an unknown channel added");
+        let renamed = json!({"id": "111", "guild_id": "100", "type": 0, "name": "renamed"});
+        cache.changed("CHANNEL_UPDATE", &renamed);
+        let name = cache.channel("111").map(|channel| channel.name.as_str());
+        assert_eq!(name, Some("renamed"));
+    }
+
+    // discord.py's `parse_thread_update`: a thread known is forgotten once
+    // archived; one not known is kept unless it is archived.
+    #[test]
+    fn an_archived_thread_is_forgotten_and_never_kept() {
+        let mut cache = arrived();
+        let archived = |id: &str| {
+            json!({"id": id, "guild_id": "100", "type": 11, "parent_id": "111",
+                   "thread_metadata": {"archived": true}})
+        };
+        cache.changed("THREAD_UPDATE", &archived("120"));
+        assert!(cache.channel("120").is_none(), "an archived thread kept");
+        cache.changed("THREAD_UPDATE", &archived("122"));
+        assert!(
+            cache.channel("122").is_none(),
+            "an unknown archived thread added"
+        );
+        let open = json!({"id": "123", "guild_id": "100", "type": 11, "parent_id": "111",
+                          "thread_metadata": {"archived": false}});
+        cache.changed("THREAD_UPDATE", &open);
+        assert!(
+            cache.channel("123").is_some(),
+            "an unknown open thread kept"
+        );
     }
 }
