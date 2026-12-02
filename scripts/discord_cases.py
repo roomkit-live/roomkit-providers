@@ -726,6 +726,33 @@ case(
     half({"message": "Reaction added.", "code": 0}, LOST),
 )
 
+# A reaction in a channel that takes no message (no discord.abc.Messageable)
+# is dropped once the channel is found, as one in a channel the bot cannot
+# find: no message is read, no reaction put.
+case("a_reaction_in_a_category", REACTION, CALL, CONFIG, reaction(channel_id=CATEGORY))
+case("a_reaction_in_a_forum", REACTION, CALL, EVERY_KIND_CONFIG, reaction(channel_id=FORUM))
+case(
+    "a_reaction_in_a_media_channel",
+    REACTION,
+    CALL,
+    EVERY_KIND_CONFIG,
+    reaction(channel_id=MEDIA),
+)
+NOT_MESSAGEABLE = [
+    ("category", channel(UNCACHED, 4, "Archive")),
+    ("forum", channel(UNCACHED, 15, "questions", CATEGORY)),
+    ("media_channel", channel(UNCACHED, 16, "gallery", CATEGORY)),
+]
+for kind, uncached in NOT_MESSAGEABLE:
+    case(
+        f"a_reaction_in_a_{kind}_not_in_the_cache",
+        REACTION,
+        CALL,
+        CONFIG,
+        reaction(channel_id=UNCACHED),
+        found(uncached),
+    )
+
 TIMED_OUT_NOTE = (
     "The fake reads the request and never answers. discord.py's session waits 300 s "
     "in all (aiohttp's default, which its timeouts say); the case shortens that to "
