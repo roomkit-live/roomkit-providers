@@ -1276,6 +1276,7 @@ dependencies = [
  "roomkit-providers-telnyx",
  "roomkit-providers-twilio",
  "roomkit-providers-voicemeup",
+ "roomkit-providers-webhook",
  "serde",
  "serde_json",
  "tokio",
@@ -1401,6 +1402,21 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "roomkit-providers-webhook"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest",
+ "ring",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

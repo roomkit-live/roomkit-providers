@@ -9,9 +9,11 @@
 //! line in [`EMAIL_VENDORS`]; an SMS provider, its line in [`SMS_VENDORS`];
 //! an RCS provider, its line in [`RCS_VENDORS`]; a Messenger provider, its
 //! line in [`MESSENGER_VENDORS`]; a Telegram provider, its line in
-//! [`TELEGRAM_VENDORS`]; a Teams provider, its line in [`TEAMS_VENDORS`].
+//! [`TELEGRAM_VENDORS`]; a Teams provider, its line in [`TEAMS_VENDORS`];
+//! an HTTP webhook provider, its line in [`HTTP_VENDORS`].
 
 use super::email_vendor::EmailEntries;
+use super::http_vendor::HttpEntries;
 use super::image_vendor::ImageEntries;
 use super::messenger_vendor::MessengerEntries;
 use super::rcs_vendor::RcsEntries;
@@ -53,6 +55,7 @@ mod twilio_sms;
 mod vertex;
 mod vllm;
 mod voicemeup_sms;
+mod webhook_http;
 mod xai;
 mod xai_image;
 
@@ -119,3 +122,6 @@ pub(crate) static TELEGRAM_VENDORS: &[TelegramEntries] =
 /// The entries of every Teams vendor (RFC Appendix A.6).
 pub(crate) static TEAMS_VENDORS: &[TeamsEntries] =
     &[TeamsEntries::of::<botframework_teams::BotFrameworkTeams>()];
+
+/// The entries of every HTTP webhook vendor.
+pub(crate) static HTTP_VENDORS: &[HttpEntries] = &[HttpEntries::of::<webhook_http::WebhookHttp>()];

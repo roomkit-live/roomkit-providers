@@ -19,6 +19,15 @@ nothing has been released yet.
 
 ### Added
 
+- The generic HTTP webhook provider in Python: `roomkit_providers.http.webhook`
+  (`WebhookHTTP`, `HTTPProviderConfig`, `parse_http_webhook`), RoomKit's
+  `WebhookHTTPProvider` over the Rust provider, which takes RoomKit's own
+  configuration as well (RMK-2326). The body and the headers are built in
+  Python, by `build_payload` and `build_headers`, which a subclass overrides
+  as it does RoomKit's; the native provider posts them and reads the answer.
+  The configuration refuses a URL that names no public destination when it
+  is built, in the words of RoomKit's. The recorded cases replay through the
+  package as through the Rust provider: sends 67 and 5 named, webhooks 18.
 - The generic HTTP webhook provider, in Rust: `WebhookHttp` and
   `HttpProviderConfig` in `roomkit-providers-webhook`, RoomKit's Python
   `WebhookHTTPProvider` on the core's `HttpProvider` (RFC §6.3, RMK-2326).

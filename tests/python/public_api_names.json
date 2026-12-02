@@ -7,6 +7,11 @@
     "SendGrid",
     "SendGridConfig"
   ],
+  "roomkit_providers.http.webhook": [
+    "HTTPProviderConfig",
+    "WebhookHTTP",
+    "parse_http_webhook"
+  ],
   "roomkit_providers.image.gemini": [
     "GeminiImage",
     "GeminiImageConfig"

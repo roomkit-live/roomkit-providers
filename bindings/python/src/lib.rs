@@ -19,6 +19,8 @@ mod email;
 mod email_vendor;
 mod errors;
 mod fork;
+mod http;
+mod http_vendor;
 mod image;
 mod image_vendor;
 mod messenger;
@@ -64,6 +66,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     messenger_vendor::register(module)?;
     telegram_vendor::register(module)?;
     teams_vendor::register(module)?;
+    http_vendor::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())

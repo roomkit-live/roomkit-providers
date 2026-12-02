@@ -23,6 +23,24 @@
     "__init__": ["def", "*", "api_key", "from_email", "from_name=None", "base_url='https://api.sendgrid.com/v3/mail/send'", "timeout=30.0", "connect_timeout=5.0"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.http.webhook.HTTPProviderConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "webhook_url", "secret=None", "timeout=30.0", "connect_timeout=5.0", "headers=<factory>"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.http.webhook.WebhookHTTP": {
+    "__bases__": ["bases", "roomkit.providers.http.base.HTTPProvider"],
+    "__init__": ["def", "config"],
+    "build_headers": ["def", "body"],
+    "build_payload": ["def", "event", "to", "text"],
+    "close": ["async def"],
+    "config": ["property"],
+    "name": ["property"],
+    "send": ["async def", "event", "to"]
+  },
+  "roomkit_providers.http.webhook.parse_http_webhook": {
+    "__call__": ["def", "payload", "channel_id"]
+  },
   "roomkit_providers.image.gemini.GeminiImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
     "__init__": ["def", "config"],

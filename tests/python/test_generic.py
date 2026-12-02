@@ -86,11 +86,16 @@ SHARED_MODULES = {
     "python/roomkit_providers/teams/__init__.py",
     "python/roomkit_providers/teams/_config.py",
     "python/roomkit_providers/teams/_provider.py",
+    "python/roomkit_providers/http/__init__.py",
+    "python/roomkit_providers/http/_config.py",
+    "python/roomkit_providers/http/_provider.py",
     "bindings/python/src/dynamic.rs",
     "bindings/python/src/email.rs",
     "bindings/python/src/email_vendor.rs",
     "bindings/python/src/errors.rs",
     "bindings/python/src/fork.rs",
+    "bindings/python/src/http.rs",
+    "bindings/python/src/http_vendor.rs",
     "bindings/python/src/image.rs",
     "bindings/python/src/image_vendor.rs",
     "bindings/python/src/messenger.rs",
@@ -189,6 +194,7 @@ READERS_OF_A_KIND = {
         "mention_reader",
     },
     "teams": {"webhook_reader", "activity_reader", "bot_added_reader", "reactions_reader"},
+    "http": {"webhook_reader"},
 }
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
@@ -230,10 +236,18 @@ def binding_modules() -> dict[str, Path]:
     return {module.stem: module for module in modules if module.stem != "mod"}
 
 
+# The vendors' modules named by a word of RoomKit's contract, which the
+# shared part holds as the contract's word: such a vendor is searched by the
+# binding's name of it alone, ``<vendor>_<kind>``.
+WORDS_OF_THE_CONTRACT = {"webhook"}
+
+
 def names_of(package: dict[str, Path], binding: dict[str, Path]) -> set[str]:
     """Every vendor's name as the shared part must not hold it: as the
-    binding names it, and as its module of the package does."""
-    return set(package) | set(binding) | {module.stem for module in package.values()}
+    binding names it, and as its module of the package does, unless that is
+    a word of the contract."""
+    stems = {module.stem for module in package.values()} - WORDS_OF_THE_CONTRACT
+    return set(package) | set(binding) | stems
 
 
 def vendors() -> set[str]:
@@ -712,7 +726,7 @@ class GenericTests(unittest.TestCase):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
                 self.assertRegex(
-                    text, r"impl (Image|Email|Sms|Rcs|Messenger|Telegram|Teams)?Vendor for"
+                    text, r"impl (Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http)?Vendor for"
                 )
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)

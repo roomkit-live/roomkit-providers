@@ -48,6 +48,7 @@ _FORM_ENTRIES = {
     "messenger": "messenger_config_form",
     "telegram": "telegram_config_form",
     "teams": "teams_config_form",
+    "http": "http_config_form",
 }
 
 
@@ -357,6 +358,13 @@ class Veiled:
         own = self.own()
         secrets = {name: getattr(own, name) for name in secret_members(type(own))}
         return _native.teams_provider(self._own._vendor, own.model_dump_json(), secrets)
+
+    def native_http(self) -> _native._HTTPProvider:
+        """The native HTTP webhook provider of the configuration, with every
+        secret it states, by member."""
+        own = self.own()
+        secrets = {name: getattr(own, name) for name in secret_members(type(own))}
+        return _native.http_provider(self._own._vendor, own.model_dump_json(), secrets)
 
     def native_image(self) -> _native._ImageProvider:
         """The native image provider of the configuration, with the key it

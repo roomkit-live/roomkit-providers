@@ -53,6 +53,7 @@ roomkit-providers-voicemeup = { version = "0.1.0-alpha.1", path = "../../crates/
 roomkit-providers-messenger = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-messenger", features = ["replay"] }
 roomkit-providers-telegram = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-telegram", features = ["replay"] }
 roomkit-providers-teams = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-teams", features = ["replay"] }
+roomkit-providers-webhook = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-webhook", features = ["replay"] }
 # The waits of a provider a replay drives, which every vendor's replay seam
 # gives: named here once, for all of them.
 roomkit-providers-client = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-client", features = ["replay"] }

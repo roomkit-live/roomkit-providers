@@ -772,6 +772,54 @@ if await asyncio.to_thread(provider.verify_signature, body, authorization):
   MSAL's) is a `RuntimeError` in the same words; a connection that failed
   is said in the provider's own words.
 
+## HTTP webhook provider
+
+`roomkit_providers.http.webhook` holds RoomKit's generic webhook provider, a
+RoomKit `HTTPProvider` that takes RoomKit's own `HTTPProviderConfig` as
+well, with the reader of what a caller posts to an application's endpoint:
+
+```python
+from roomkit.channels import HTTPChannel
+from roomkit_providers.http.webhook import (
+    HTTPProviderConfig,
+    WebhookHTTP,
+    parse_http_webhook,
+)
+
+# from roomkit.providers.http import WebhookHTTPProvider, HTTPProviderConfig
+config = HTTPProviderConfig(webhook_url="https://hooks.example.com/roomkit", secret=...)
+provider = WebhookHTTP(config)
+kit.register_channel(HTTPChannel("webhook", provider=provider))
+
+# The application's endpoint: who posts to it checked first, then its
+# message.
+await kit.process_inbound(parse_http_webhook(payload, "webhook"))
+```
+
+- **What is sent and given is RoomKit's**: the same envelope, written by
+  Python's `json.dumps`, the same `X-RoomKit-Signature`, the same
+  `ProviderResult`, a refusal in RoomKit's words (`invalid_request`,
+  `auth_error`, `rate_limit`, `http_<status>`), and the same
+  `roomkit.delivery.send_ms` measure.
+- **A subclass** overrides `build_payload` and `build_headers`, and reads
+  its settings through `config`, as it does RoomKit's: both run in Python,
+  and the native provider posts what they build.
+- **The URL** must name a public destination: the configuration refuses one
+  that does not when it is built, in the words of RoomKit's. There is no
+  `transport` parameter, as for the other providers: RoomKit's provider
+  takes one a host pins the connection with, to the address checked. The
+  client resolves the name again at each send (RMK-1856); a URL whose host
+  is an address rules rebinding out.
+- **A connection that failed** is a failed result whose error is the
+  client's words, not httpx's, as the SMS providers' (above).
+- **A configured header's value past ASCII** is a failed result, no request
+  sent, where RoomKit's provider lets httpx's `UnicodeEncodeError` out of
+  `send`.
+- **An answer that holds `NaN`**, which is no JSON, names no id; the message
+  is delivered all the same, where RoomKit's reader takes `NaN`.
+- **What `parse_http_webhook` refuses** raises `ValueError`, where RoomKit's
+  raises `KeyError` for a payload with no `sender_id`.
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

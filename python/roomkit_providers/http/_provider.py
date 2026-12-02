@@ -1,0 +1,197 @@
+"""A RoomKit HTTP webhook provider over any HTTP provider the native module
+holds, and the reader of a vendor's webhook.
+
+What RoomKit asks of an HTTP provider is translated here, once, for every
+HTTP provider the native module holds. A send builds what it posts as
+RoomKit's provider builds it: the body, the JSON ``build_payload`` makes of
+the event, written by Python's JSON writer, and the headers ``build_headers``
+makes of that body. A subclass overrides either to send another shape or to
+sign another way, as it overrides RoomKit's. The native provider posts both
+and reads the answer: every outcome is RoomKit's ``ProviderResult``, a
+refusal among them. How long the request took is written on the telemetry
+RoomKit's channel hands the provider (``roomkit.delivery.send_ms``), as
+RoomKit's own provider writes it.
+
+A vendor's Python provider takes its configuration alone; its webhook
+reader is a module function made here (``webhook_reader``), which gives the
+message a webhook brings.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+from collections.abc import Callable
+from contextlib import suppress
+from typing import Any, ClassVar
+
+from pydantic import BaseModel
+from roomkit.models.delivery import InboundMessage, ProviderResult
+from roomkit.models.event import RoomEvent
+from roomkit.providers.http import HTTPProvider as RoomKitHTTPProvider
+from roomkit.providers.utils import extract_event_text
+from roomkit.telemetry.noop import NoopTelemetryProvider
+
+from .. import _native, _process
+from ..llm._failure import failing_as_roomkit
+from ._config import Config, Veiled
+
+# The header a body's signature is sent in, when a secret is set.
+SIGNATURE_HEADER = "X-RoomKit-Signature"
+
+
+class Provider[C: BaseModel](RoomKitHTTPProvider):
+    """A RoomKit HTTP provider over an HTTP provider the native module
+    holds.
+
+    Its name comes from the native provider, read once, when it is built. A
+    vendor's class is one statement, which names its configuration::
+
+        class Vendor(Provider[VendorConfig | RoomKitVendorConfig], config=VendorConfig):
+            ...
+
+    A host's subclass of a vendor's class shapes what it sends by
+    overriding ``build_payload`` and ``build_headers``, and reads its
+    settings through ``config``.
+    """
+
+    _configured_by: ClassVar[type[Config]]
+    """The provider's configuration, which names its vendor."""
+
+    def __init_subclass__(cls, *, config: type[Config] | None = None, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if config is None:
+            if not hasattr(cls, "_configured_by"):
+                raise TypeError("an HTTP provider's class names its configuration (config=...)")
+            return
+        cls._configured_by = config
+
+    def __init__(self, config: C) -> None:
+        """Build the provider of ``config``, the provider's own configuration
+        or RoomKit's of the same provider. The configuration is read once,
+        here."""
+        # From here on no frame holds the configuration as it shows itself.
+        veiled = Veiled(config, type(self)._configured_by)
+        if not veiled.taken():
+            raise TypeError(
+                "config must be the provider's own configuration, or RoomKit's of the same "
+                "provider: one derived from either belongs to another provider"
+            )
+        _process.enter()
+        with failing_as_roomkit():
+            native = veiled.native_http()
+        self._config = veiled.held()
+        self._hold(native)
+
+    def _hold(self, native: _native._HTTPProvider) -> None:
+        """Hold `native`, and the name it gives itself."""
+        self._native = native
+        self._name = native.name
+
+    @property
+    def name(self) -> str:
+        """The name RoomKit records the provider under: its own class's in
+        RoomKit, which it takes the place of."""
+        return self._name
+
+    @property
+    def config(self) -> C:
+        """The provider's configuration, as it was given: the URL, the
+        secret, the headers."""
+        return self._config
+
+    async def send(self, event: RoomEvent, to: str) -> ProviderResult:
+        """Post ``event`` for the recipient ``to``, the one the channel's
+        binding names, to the webhook: the body ``build_payload`` makes of
+        it, with the headers ``build_headers`` makes of the body. An event
+        with no text to send posts nothing: its result says
+        ``empty_message``. Every outcome is a result, an answer of success
+        whatever its body says."""
+        text = extract_event_text(event)
+        if not text:
+            return ProviderResult(success=False, error="empty_message")
+        body = json.dumps(self.build_payload(event, to, text))
+        headers = self.build_headers(body)
+        _process.start()
+        with failing_as_roomkit():
+            given, send_ms = await self._native.post(body, list(headers.items()))
+            # The measure is written first, as RoomKit's own providers write
+            # it.
+            for measured in send_ms:
+                self._measured(measured)
+            if isinstance(given, BaseException):
+                raise given
+        return ProviderResult.model_validate_json(given)
+
+    def build_payload(self, event: RoomEvent, to: str, text: str) -> dict[str, Any]:
+        """The JSON body sent for *event* to *to*, *text* its extracted text.
+
+        RoomKit's envelope by default: recipient, channel, room, the text as
+        content, and the event's metadata. Override it to send another shape.
+        """
+        return {
+            "recipient_id": to,
+            "channel_id": event.source.channel_id,
+            "room_id": event.room_id,
+            "content": {"type": "text", "body": text},
+            "metadata": event.metadata or {},
+        }
+
+    def build_headers(self, body: str) -> dict[str, str]:
+        """The request headers for *body*, the serialized payload.
+
+        ``Content-Type``, the configured headers, and an
+        ``X-RoomKit-Signature`` (HMAC-SHA256 of *body*) when a secret is set.
+        Override it to sign another way.
+        """
+        headers: dict[str, str] = {
+            "Content-Type": "application/json",
+            **self._config.headers,
+        }
+        if self._config.secret is not None:
+            signature = hmac.new(
+                self._config.secret.get_secret_value().encode(),
+                body.encode(),
+                hashlib.sha256,
+            ).hexdigest()
+            headers[SIGNATURE_HEADER] = signature
+        return headers
+
+    def _measured(self, send_ms: float) -> None:
+        """Writes how long the provider's request took on the telemetry
+        RoomKit's channel handed the provider."""
+        telemetry = getattr(self, "_telemetry", None) or NoopTelemetryProvider()
+        telemetry.record_metric(
+            "roomkit.delivery.send_ms",
+            send_ms,
+            unit="ms",
+            attributes={"provider": self._name},
+        )
+
+    async def close(self) -> None:
+        """Release what the provider holds. It never raises: where nothing
+        can be released any more, in a forked child or once the interpreter
+        is exiting, it does nothing."""
+        if _process.forked():
+            return
+        _process.start()
+        with suppress(RuntimeError):
+            await self._native.close()
+
+
+def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], InboundMessage]:
+    """The vendor's ``parse_http_webhook(payload, channel_id)``: the message
+    a webhook brings, received on ``channel_id``."""
+
+    def parse(payload: dict[str, Any], channel_id: str) -> InboundMessage:
+        """The message a caller posts to an application's webhook endpoint,
+        received on ``channel_id``, as RoomKit's function of the same name
+        reads it: from ``sender_id``, of the text ``body``. The endpoint is
+        the application's: check who posts to it before reading what is
+        posted."""
+        _process.start()
+        read = _native.http_webhook(vendor, json.dumps(payload), channel_id)
+        return InboundMessage.model_validate_json(read)
+
+    return parse
