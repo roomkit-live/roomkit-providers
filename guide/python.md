@@ -801,15 +801,18 @@ await kit.process_inbound(parse_http_webhook(payload, "webhook"))
   `ProviderResult`, a refusal in RoomKit's words (`invalid_request`,
   `auth_error`, `rate_limit`, `http_<status>`), and the same
   `roomkit.delivery.send_ms` measure.
-- **A subclass** overrides `build_payload` and `build_headers`, and reads
-  its settings through `config`, as it does RoomKit's: both run in Python,
-  and the native provider posts what they build.
+- **A subclass** overrides `build_payload` and `build_headers`, reads its
+  settings through `config`, and is named by its class, as RoomKit's: both
+  methods run in Python, and the native provider posts what they build.
 - **The URL** must name a public destination: the configuration refuses one
   that does not when it is built, in the words of RoomKit's. There is no
   `transport` parameter, as for the other providers: RoomKit's provider
   takes one a host pins the connection with, to the address checked. The
   client resolves the name again at each send (RMK-1856); a URL whose host
   is an address rules rebinding out.
+- **A timeout below zero, infinite or not a number** is refused: by this
+  module's configuration when it is built, by RoomKit's when the provider is
+  built (a `ValueError`), where RoomKit's provider takes it.
 - **A connection that failed** is a failed result whose error is the
   client's words, not httpx's, as the SMS providers' (above).
 - **A configured header's value past ASCII** is a failed result, no request
@@ -818,7 +821,8 @@ await kit.process_inbound(parse_http_webhook(payload, "webhook"))
 - **An answer that holds `NaN`**, which is no JSON, names no id; the message
   is delivered all the same, where RoomKit's reader takes `NaN`.
 - **What `parse_http_webhook` refuses** raises `ValueError`, where RoomKit's
-  raises `KeyError` for a payload with no `sender_id`.
+  raises `KeyError` for a payload with no `sender_id`. It refuses an empty
+  `channel_id` and a payload that holds `NaN`, which RoomKit's reads.
 
 ## What is private
 

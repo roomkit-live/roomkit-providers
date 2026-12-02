@@ -74,8 +74,9 @@ class WebhookHTTP(
 
     ``config`` is this module's ``HTTPProviderConfig``, or RoomKit's own,
     for a host that moves from RoomKit's ``WebhookHTTPProvider``. It is read
-    once, when the provider is built: its URL's name is resolved again then,
-    and at each send, as RoomKit's provider resolves it at each send.
+    once, when the provider is built, where its URL is checked again; the
+    URL's name is resolved again at each send, as RoomKit's provider
+    resolves it at each send.
     """
 
 

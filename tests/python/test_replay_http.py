@@ -84,6 +84,14 @@ class EitherConfigurationTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValidationError) as raised:
             webhook.HTTPProviderConfig(webhook_url="http://127.0.0.1:8080/hook")
         self.assertIn("webhook_url rejected: URL host '127.0.0.1'", str(raised.exception))
+        # A name is resolved by the system's resolver, outside a replay: one
+        # that resolves to nothing (a reserved name) is refused too.
+        with self.assertRaises(ValidationError) as raised:
+            webhook.HTTPProviderConfig(webhook_url="https://nowhere.invalid/hook")
+        self.assertIn(
+            "webhook_url rejected: URL host 'nowhere.invalid' did not resolve to any address",
+            str(raised.exception),
+        )
         shown = repr(
             webhook.HTTPProviderConfig(
                 webhook_url=f"{PUBLIC_URL}/placeholder-path-token",
@@ -93,6 +101,14 @@ class EitherConfigurationTests(unittest.IsolatedAsyncioTestCase):
         )
         for hidden in ("placeholder-secret", "placeholder-token", "placeholder-path-token"):
             self.assertNotIn(hidden, shown)
+
+    def test_a_configuration_derived_from_either_is_refused(self) -> None:
+        # A class derived from a configuration belongs to another provider.
+        class Derived(RoomKitHTTPProviderConfig):
+            pass
+
+        with self.assertRaises(TypeError):
+            webhook.WebhookHTTP(Derived(webhook_url=PUBLIC_URL))
 
 
 class Shaped(webhook.WebhookHTTP):
@@ -121,10 +137,27 @@ class SubclassTests(unittest.IsolatedAsyncioTestCase):
             await fake.served()
             (seen,) = fake.seen
         self.assertEqual((result.success, result.provider_message_id), (True, "7"))
+        # Named by its class, as RoomKit names a subclass of its provider.
+        self.assertEqual(provider.name, "Shaped")
         body = json.dumps({"text": "user-1: Héllo", "room": "room-1"})
         self.assertEqual(seen.body, body.encode())
         self.assertEqual(seen.headers["x-signed"], str(len(body)))
         self.assertNotIn("x-roomkit-signature", seen.headers)
+
+
+class LifetimeTests(unittest.IsolatedAsyncioTestCase):
+    # Once closed, the provider refuses a send in the words of RoomKit's,
+    # whose closed client refuses the request, and posts nothing.
+    async def test_a_send_after_close_raises_as_roomkit_s(self) -> None:
+        async with Fake() as fake:
+            with replaying(WEBHOOK, fake.port):
+                provider = webhook.WebhookHTTP(webhook.HTTPProviderConfig(webhook_url=PUBLIC_URL))
+            await provider.close()
+            event = event_of({"content": {"type": "text", "body": "Hi"}, "metadata": {}})
+            with self.assertRaisesRegex(RuntimeError, "the client has been closed"):
+                await provider.send(event, "user-1")
+            await provider.close()
+            self.assertEqual(fake.seen, [])
 
 
 if __name__ == "__main__":

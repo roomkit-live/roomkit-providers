@@ -39,6 +39,9 @@ from ._config import Config, Veiled
 
 # The header a body's signature is sent in, when a secret is set.
 SIGNATURE_HEADER = "X-RoomKit-Signature"
+# What a send after `close` raises: the words of RoomKit's provider, whose
+# closed client refuses the request.
+CLOSED = "Cannot send a request, as the client has been closed."
 
 
 class Provider[C: BaseModel](RoomKitHTTPProvider):
@@ -59,11 +62,16 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
     _configured_by: ClassVar[type[Config]]
     """The provider's configuration, which names its vendor."""
 
+    _a_host_s: ClassVar[bool] = False
+    """Whether the class is a host's subclass of a vendor's class, which
+    RoomKit names by its class."""
+
     def __init_subclass__(cls, *, config: type[Config] | None = None, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         if config is None:
             if not hasattr(cls, "_configured_by"):
                 raise TypeError("an HTTP provider's class names its configuration (config=...)")
+            cls._a_host_s = True
             return
         cls._configured_by = config
 
@@ -82,6 +90,7 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
         with failing_as_roomkit():
             native = veiled.native_http()
         self._config = veiled.held()
+        self._closed = False
         self._hold(native)
 
     def _hold(self, native: _native._HTTPProvider) -> None:
@@ -92,7 +101,10 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
     @property
     def name(self) -> str:
         """The name RoomKit records the provider under: its own class's in
-        RoomKit, which it takes the place of."""
+        RoomKit, which it takes the place of. A host's subclass is named as
+        RoomKit names one, by its class."""
+        if type(self)._a_host_s:
+            return super().name
         return self._name
 
     @property
@@ -107,12 +119,15 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
         it, with the headers ``build_headers`` makes of the body. An event
         with no text to send posts nothing: its result says
         ``empty_message``. Every outcome is a result, an answer of success
-        whatever its body says."""
+        whatever its body says; a send once the provider is closed raises
+        ``RuntimeError``, as RoomKit's does."""
         text = extract_event_text(event)
         if not text:
             return ProviderResult(success=False, error="empty_message")
         body = json.dumps(self.build_payload(event, to, text))
         headers = self.build_headers(body)
+        if self._closed:
+            raise RuntimeError(CLOSED)
         _process.start()
         with failing_as_roomkit():
             given, send_ms = await self._native.post(body, list(headers.items()))
@@ -170,9 +185,10 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
         )
 
     async def close(self) -> None:
-        """Release what the provider holds. It never raises: where nothing
-        can be released any more, in a forked child or once the interpreter
-        is exiting, it does nothing."""
+        """Release what the provider holds: a send after it raises. It never
+        raises: where nothing can be released any more, in a forked child or
+        once the interpreter is exiting, it does nothing."""
+        self._closed = True
         if _process.forked():
             return
         _process.start()
