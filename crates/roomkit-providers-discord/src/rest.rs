@@ -16,8 +16,9 @@ use roomkit_providers_client::{
     Answered, Call, Client, Exit, Failure, Settings, Timeouts, tried_again,
 };
 use serde_json::{Map, Value};
+use tokio::time::Instant;
 
-use crate::ratelimit::{Limits, Place, seconds};
+use crate::ratelimit::{Bucket, Limits, Place, Sleep, seconds};
 
 /// The name of the provider's failures.
 pub(crate) const PROVIDER: &str = "discord";
@@ -338,24 +339,31 @@ impl Rest {
         self.limits.global_over().await;
         let taken = self
             .limits
-            .bucket(&route.key(), &route.major, self.client.now());
+            .bucket(&route.key(), &route.major, Instant::now());
         self.take_place(&taken.bucket).await;
-        let mut lease = Lease(Some(&taken.bucket));
+        let lease = Lease {
+            rest: self,
+            bucket: Some(&taken.bucket),
+        };
         let tried = self.tries(route, &url, &headers, payload, &taken).await;
-        lease.0 = None;
-        if let Some(wait) = taken.bucket.release() {
-            self.wait(wait).await;
-            taken.bucket.refilled();
+        if let Some(sleep) = lease.released() {
+            self.wait(sleep.wait).await;
+            sleep.refilled();
         }
         tried
     }
 
-    /// Waits for a place in `bucket`.
-    async fn take_place(&self, bucket: &crate::ratelimit::Bucket) {
-        while let Place::Wait(wait) = bucket.acquire(self.client.now()) {
+    /// Waits for a place in `bucket`: for a place freed, or for the time
+    /// the bucket names, then for its refill (discord.py's `acquire`).
+    async fn take_place(&self, bucket: &Arc<Bucket>) {
+        while let Place::Wait(wait, freed) = bucket.acquire(Instant::now()) {
             tokio::select! {
-                () = self.wait(wait) => bucket.waited(),
-                () = bucket.freed() => {}
+                () = self.wait(wait) => {
+                    let sleep = bucket.refreshing().await;
+                    self.wait(sleep.wait).await;
+                    sleep.refilled();
+                }
+                () = freed => {}
             }
         }
     }
@@ -419,7 +427,8 @@ impl Rest {
             self.limits.named(taken, &route.key(), &route.major, named);
         }
         if answered.headers.contains_key("x-ratelimit-remaining") && answered.status != 429 {
-            taken.bucket.update(&answered.headers, self.client.now());
+            let (now, wall) = (Instant::now(), self.client.now());
+            taken.bucket.update(&answered.headers, now, wall);
         }
     }
 
@@ -431,15 +440,41 @@ impl Rest {
     }
 }
 
-/// A request's place in its bucket, freed where the request is dropped
-/// before it ends.
-struct Lease<'a>(Option<&'a crate::ratelimit::Bucket>);
+/// A request's place in its bucket, released when the request ends, or
+/// where it is dropped before: discord.py's `__aexit__`, which runs either
+/// way.
+struct Lease<'a> {
+    rest: &'a Rest,
+    bucket: Option<&'a Arc<Bucket>>,
+}
+
+impl Lease<'_> {
+    /// The request ended: the wait before its bucket fills again, where it
+    /// left the bucket empty.
+    fn released(mut self) -> Option<Sleep> {
+        self.bucket.take().and_then(Bucket::release)
+    }
+}
 
 impl Drop for Lease<'_> {
+    /// A request dropped before it ended releases its place, and where it
+    /// leaves the bucket empty fills it again once its reset is waited: at
+    /// once for a reset of nothing, else in a task of its own.
     fn drop(&mut self) {
-        if let Some(bucket) = self.0 {
-            bucket.abandoned();
+        let Some(sleep) = self.bucket.take().and_then(Bucket::release) else {
+            return;
+        };
+        if sleep.wait.is_zero() {
+            return sleep.refilled();
         }
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            return;
+        };
+        let client = self.rest.client.clone();
+        runtime.spawn(async move {
+            client.wait(sleep.wait).await;
+            sleep.refilled();
+        });
     }
 }
 
@@ -454,6 +489,9 @@ fn unanswered(what: &'static str) -> Raised {
 fn refused(status: u16, _body: &[u8]) -> Failure {
     Failure::said(vec![own(format!("http_{status}"))], false, Some(status))
 }
+
+#[cfg(test)]
+mod limits_tests;
 
 #[cfg(test)]
 mod tests {

@@ -7,20 +7,27 @@
 //! those here wait for the bucket's reset or for a request that frees a
 //! place, whichever comes first: the requests of one caller, one at a
 //! time, wait as discord.py's do.
+//!
+//! A bucket is timed on the monotonic clock (Tokio's), as discord.py times
+//! it on its event loop's: a step of the system's clock moves no reset. A
+//! reset Discord writes as a date is read against the client's clock.
 
 use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use reqwest::header::HeaderMap;
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, OwnedMutexGuard, watch};
+use tokio::time::Instant;
 
-/// How long a bucket that no request used is kept, in seconds: discord.py's.
-const INACTIVE: f64 = 300.0;
+/// How long a bucket that no request used is kept: discord.py's.
+const INACTIVE: Duration = Duration::from_secs(300);
 
-/// The longest a request waits for a place in a bucket that names no reset,
-/// in seconds: discord.py's.
-const LONGEST_WAIT: f64 = 30.0;
+/// The longest a request waits for a place in a bucket that names no reset:
+/// discord.py's.
+const LONGEST_WAIT: Duration = Duration::from_secs(30);
 
 /// The rate limits of one bot.
 #[derive(Debug)]
@@ -61,7 +68,7 @@ impl Limits {
     /// The bucket of a request of the route `route` (its method and its
     /// path's template) whose major parameter is `major`, at `now`: those
     /// no request used for a while forgotten.
-    pub(crate) fn bucket(&self, route: &str, major: &str, now: f64) -> Taken {
+    pub(crate) fn bucket(&self, route: &str, major: &str, now: Instant) -> Taken {
         let mut buckets = self.buckets();
         buckets.by_key.retain(|_, bucket| !bucket.inactive(now));
         let hash = buckets.hashes.get(route).cloned();
@@ -125,6 +132,9 @@ pub(crate) struct Bucket {
     state: Mutex<State>,
     /// Wakes the requests waiting for a place.
     freed: Notify,
+    /// discord.py's `_sleeping` lock: held by the one request that waits for
+    /// the bucket to fill again, released however that wait ends.
+    sleeping: Arc<tokio::sync::Mutex<()>>,
 }
 
 #[derive(Debug)]
@@ -135,13 +145,11 @@ struct State {
     outgoing: i64,
     /// How long until the bucket fills again, in seconds.
     reset_after: f64,
-    /// When it fills again, by the client's clock.
-    expires: Option<f64>,
+    /// When it fills again.
+    expires: Option<Instant>,
     /// Whether Discord's headers were read once.
     dirty: bool,
-    /// Whether a request waits for the bucket to fill again.
-    sleeping: bool,
-    last_request: f64,
+    last_request: Option<Instant>,
 }
 
 impl Default for State {
@@ -153,8 +161,7 @@ impl Default for State {
             reset_after: 0.0,
             expires: None,
             dirty: false,
-            sleeping: false,
-            last_request: f64::NEG_INFINITY,
+            last_request: None,
         }
     }
 }
@@ -168,19 +175,45 @@ impl State {
     }
 }
 
+/// A place freed in a bucket, which a request told to wait awaits.
+pub(crate) type Freed<'a> = Pin<Box<dyn Future<Output = ()> + Send + 'a>>;
+
 /// What a request does to take its place in a bucket.
-pub(crate) enum Place {
+pub(crate) enum Place<'a> {
     /// It has its place.
     Taken,
-    /// It waits this long, or until a place is freed, then asks again.
-    Wait(Duration),
+    /// It waits this long, or until a place is freed (the future, which a
+    /// place freed from the moment it was told to wait completes), then
+    /// asks again.
+    Wait(Duration, Freed<'a>),
+}
+
+/// A request waiting for its bucket to fill again: discord.py's
+/// `_refresh`, under the bucket's `_sleeping` lock. Dropped before
+/// [`Sleep::refilled`], as a request cancelled during its wait, it frees
+/// the lock and fills nothing, as discord.py's `async with` does.
+pub(crate) struct Sleep {
+    /// How long it waits.
+    pub(crate) wait: Duration,
+    bucket: Arc<Bucket>,
+    _sleeping: OwnedMutexGuard<()>,
+}
+
+impl Sleep {
+    /// The wait is over: the bucket is filled again, and the requests
+    /// waiting for it are woken.
+    pub(crate) fn refilled(self) {
+        let Self { bucket, .. } = self;
+        bucket.state().reset();
+        bucket.freed.notify_waiters();
+    }
 }
 
 impl Bucket {
     /// A bucket a request is about to use at `now`.
-    fn used_at(now: f64) -> Self {
+    fn used_at(now: Instant) -> Self {
         let bucket = Self::default();
-        bucket.state().last_request = now;
+        bucket.state().last_request = Some(now);
         bucket
     }
 
@@ -188,15 +221,23 @@ impl Bucket {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn inactive(&self, now: f64) -> bool {
+    fn inactive(&self, now: Instant) -> bool {
         let state = self.state();
-        now - state.last_request >= INACTIVE && state.outgoing == 0 && !state.sleeping
+        let idle = state
+            .last_request
+            .is_none_or(|last| now.saturating_duration_since(last) >= INACTIVE);
+        idle && state.outgoing == 0 && self.sleeping.try_lock().is_ok()
     }
 
     /// A request asks for its place at `now`: discord.py's `acquire`.
-    pub(crate) fn acquire(&self, now: f64) -> Place {
+    pub(crate) fn acquire(&self, now: Instant) -> Place<'_> {
+        // Made before the state is read, so that a place freed from then on
+        // is not missed (a `Notified` is woken by `notify_waiters` from its
+        // making).
+        let mut freed = Box::pin(self.freed.notified());
+        freed.as_mut().enable();
         let mut state = self.state();
-        state.last_request = now;
+        state.last_request = Some(now);
         if state.expires.is_some_and(|expires| now > expires) {
             state.reset();
         }
@@ -205,24 +246,28 @@ impl Bucket {
             state.outgoing += 1;
             return Place::Taken;
         }
-        let wait = state.expires.map_or(LONGEST_WAIT, |expires| expires - now);
-        Place::Wait(seconds(wait))
+        let wait = state.expires.map_or(LONGEST_WAIT, |expires| {
+            expires.saturating_duration_since(now)
+        });
+        Place::Wait(wait, freed)
     }
 
-    /// A request waited for its place: the bucket is filled again.
-    pub(crate) fn waited(&self) {
-        self.state().reset();
-        self.freed.notify_waiters();
+    /// A request waited for its place and none was freed: it waits for the
+    /// bucket to fill again behind the request that may wait already, as
+    /// discord.py's `_refresh` takes the `_sleeping` lock.
+    pub(crate) async fn refreshing(self: &Arc<Self>) -> Sleep {
+        let sleeping = Arc::clone(&self.sleeping).lock_owned().await;
+        Sleep {
+            wait: seconds(self.state().reset_after),
+            bucket: Arc::clone(self),
+            _sleeping: sleeping,
+        }
     }
 
-    /// Returns once a request frees a place.
-    pub(crate) async fn freed(&self) {
-        self.freed.notified().await;
-    }
-
-    /// Reads Discord's rate-limit headers of an answer at `now`:
+    /// Reads Discord's rate-limit headers of an answer at `now`, `wall` the
+    /// client's clock, which a reset written as a date is read against:
     /// discord.py's `update`.
-    pub(crate) fn update(&self, headers: &HeaderMap, now: f64) {
+    pub(crate) fn update(&self, headers: &HeaderMap, now: Instant, wall: f64) {
         let read = |name: &str| headers.get(name).and_then(|value| value.to_str().ok());
         let int = |name: &str| read(name).and_then(|value| value.trim().parse::<i64>().ok());
         let float = |name: &str| read(name).and_then(|value| value.trim().parse::<f64>().ok());
@@ -236,43 +281,33 @@ impl Bucket {
             remaining
         };
         let reset_after = float("x-ratelimit-reset-after")
-            .or_else(|| float("x-ratelimit-reset").map(|reset| reset - now));
+            .or_else(|| float("x-ratelimit-reset").map(|reset| reset - wall));
         state.reset_after = reset_after.unwrap_or(0.0);
-        state.expires = Some(now + state.reset_after);
+        state.expires = Some(now + seconds(state.reset_after));
     }
 
-    /// A request ends: discord.py's `__aexit__`. The wait before the
-    /// bucket fills again where it ended it empty, which the request takes
-    /// before it returns, then calls [`Bucket::refilled`].
-    pub(crate) fn release(&self) -> Option<Duration> {
+    /// A request ends, answered or dropped: discord.py's `__aexit__`. Where
+    /// it leaves the bucket empty and no request waits for it already, the
+    /// wait before it fills again, which the request takes before it
+    /// returns, then calls [`Sleep::refilled`]; else the requests waiting
+    /// are woken.
+    pub(crate) fn release(self: &Arc<Self>) -> Option<Sleep> {
         let mut state = self.state();
         state.outgoing -= 1;
         let tokens = state.remaining - state.outgoing;
-        if state.sleeping {
+        let Ok(sleeping) = Arc::clone(&self.sleeping).try_lock_owned() else {
             return None;
-        }
+        };
         if tokens <= 0 {
-            state.sleeping = true;
-            return Some(seconds(state.reset_after));
+            return Some(Sleep {
+                wait: seconds(state.reset_after),
+                bucket: Arc::clone(self),
+                _sleeping: sleeping,
+            });
         }
-        drop(state);
+        drop((state, sleeping));
         self.freed.notify_waiters();
         None
-    }
-
-    /// The bucket emptied by a request filled again.
-    pub(crate) fn refilled(&self) {
-        let mut state = self.state();
-        state.reset();
-        state.sleeping = false;
-        drop(state);
-        self.freed.notify_waiters();
-    }
-
-    /// A request ended without its release, cancelled: its place is freed.
-    pub(crate) fn abandoned(&self) {
-        self.state().outgoing -= 1;
-        self.freed.notify_waiters();
     }
 }
 
@@ -283,48 +318,113 @@ pub(crate) fn seconds(wait: f64) -> Duration {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use futures_util::FutureExt as _;
     use reqwest::header::{HeaderMap, HeaderValue};
+    use tokio::time::Instant;
 
     use super::{Bucket, Limits, Place};
 
-    fn headers(remaining: &str, reset_after: &str) -> HeaderMap {
+    fn headers(limit: &str, remaining: &str, reset_after: &str) -> HeaderMap {
         let mut headers = HeaderMap::new();
-        headers.insert("x-ratelimit-limit", HeaderValue::from_static("5"));
-        headers.insert(
-            "x-ratelimit-remaining",
-            HeaderValue::from_str(remaining).unwrap(),
-        );
-        headers.insert(
-            "x-ratelimit-reset-after",
-            HeaderValue::from_str(reset_after).unwrap(),
-        );
+        let mut put = |name: &'static str, value: &str| {
+            headers.insert(name, HeaderValue::from_str(value).unwrap());
+        };
+        put("x-ratelimit-limit", limit);
+        put("x-ratelimit-remaining", remaining);
+        put("x-ratelimit-reset-after", reset_after);
         headers
+    }
+
+    fn taken(place: &Place<'_>) -> bool {
+        matches!(place, Place::Taken)
+    }
+
+    /// A bucket a request took and emptied, whose reset is `reset_after`.
+    fn emptied(reset_after: &str) -> (Arc<Bucket>, Instant) {
+        let (bucket, now) = (Arc::new(Bucket::default()), Instant::now());
+        assert!(taken(&bucket.acquire(now)));
+        bucket.update(&headers("1", "0", reset_after), now, 0.0);
+        (bucket, now)
     }
 
     // discord.py waits a bucket's reset-after where a request leaves it
     // empty, then fills it again.
     #[test]
     fn a_request_that_empties_its_bucket_waits_for_its_reset() {
-        let bucket = Bucket::default();
-        assert!(matches!(bucket.acquire(0.0), Place::Taken));
-        bucket.update(&headers("0", "1.5"), 0.0);
-        assert_eq!(bucket.release().map(|wait| wait.as_secs_f64()), Some(1.5));
-        bucket.refilled();
+        let (bucket, now) = (Arc::new(Bucket::default()), Instant::now());
+        assert!(taken(&bucket.acquire(now)));
+        bucket.update(&headers("5", "0", "1.5"), now, 0.0);
+        let sleep = bucket.release().unwrap();
+        assert_eq!(sleep.wait, Duration::from_millis(1500));
+        sleep.refilled();
         for _ in 0..5 {
-            assert!(matches!(bucket.acquire(0.0), Place::Taken));
+            assert!(taken(&bucket.acquire(now)));
         }
-        assert!(matches!(bucket.acquire(0.0), Place::Wait(_)));
+        assert!(!taken(&bucket.acquire(now)));
+    }
+
+    // A place freed between a request told to wait and its first look at
+    // the bucket wakes it: discord.py's waiter is in the queue before it
+    // waits.
+    #[test]
+    fn a_place_freed_once_a_request_is_told_to_wait_wakes_it() {
+        let (bucket, now) = (Arc::new(Bucket::default()), Instant::now());
+        assert!(taken(&bucket.acquire(now)));
+        let Place::Wait(_, freed) = bucket.acquire(now) else {
+            panic!("a second request waits for the first");
+        };
+        bucket.update(&headers("5", "4", "1"), now, 0.0);
+        assert!(bucket.release().is_none(), "places are left");
+        assert!(
+            freed.now_or_never().is_some(),
+            "the waiter missed the place"
+        );
+    }
+
+    // discord.py's waiter whose wait ends refreshes the bucket under its
+    // `_sleeping` lock: behind the request that waits for the bucket's
+    // reset, never before it.
+    #[test]
+    fn a_waiter_fills_no_bucket_while_another_request_waits_for_its_reset() {
+        let (bucket, now) = emptied("10");
+        let sleep = bucket.release().unwrap();
+        assert!(!taken(&bucket.acquire(now)));
+        let mut refreshing = Box::pin(bucket.refreshing());
+        assert!(
+            refreshing.as_mut().now_or_never().is_none(),
+            "a waiter refreshed the bucket while another request slept on it"
+        );
+        assert!(!taken(&bucket.acquire(now)), "the bucket filled early");
+        sleep.refilled();
+        let after = refreshing.now_or_never().expect("the sleeper is done");
+        assert_eq!(after.wait, Duration::ZERO, "the bucket is filled already");
+    }
+
+    // The refill of a bucket wakes the requests waiting for a place.
+    #[test]
+    fn a_refill_wakes_the_requests_waiting() {
+        let (bucket, now) = emptied("10");
+        let sleep = bucket.release().unwrap();
+        let Place::Wait(_, freed) = bucket.acquire(now) else {
+            panic!("the bucket is empty");
+        };
+        sleep.refilled();
+        assert!(freed.now_or_never().is_some(), "the refill woke no one");
+        assert!(taken(&bucket.acquire(now)));
     }
 
     #[test]
     fn a_bucket_is_found_under_the_name_discord_gives_it() {
-        let limits = Limits::new();
+        let (limits, now) = (Limits::new(), Instant::now());
         let route = "POST /channels/{channel_id}/messages";
-        let taken = limits.bucket(route, "111", 0.0);
+        let taken = limits.bucket(route, "111", now);
         limits.named(&taken, route, "111", "abc");
-        let again = limits.bucket(route, "111", 1.0);
-        assert!(std::sync::Arc::ptr_eq(&taken.bucket, &again.bucket));
-        let other = limits.bucket(route, "112", 1.0);
-        assert!(!std::sync::Arc::ptr_eq(&taken.bucket, &other.bucket));
+        let again = limits.bucket(route, "111", now);
+        assert!(Arc::ptr_eq(&taken.bucket, &again.bucket));
+        let other = limits.bucket(route, "112", now);
+        assert!(!Arc::ptr_eq(&taken.bucket, &other.bucket));
     }
 }

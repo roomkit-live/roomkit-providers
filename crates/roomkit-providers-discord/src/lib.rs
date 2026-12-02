@@ -42,6 +42,8 @@ mod ratelimit;
 mod replay;
 mod rest;
 mod state;
+#[cfg(test)]
+mod testing;
 
 pub use bot::DiscordBot;
 pub use config::DiscordConfig;
