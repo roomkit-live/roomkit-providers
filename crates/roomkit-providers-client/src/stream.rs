@@ -23,7 +23,7 @@ use serde_json::Value;
 
 use crate::client::Client;
 use crate::exchange::{Call, Hidden, Opened, is_json};
-use crate::failure::{Exit, Failure, past_mark};
+use crate::failure::{Cut, Exit, Failure, past_mark};
 
 /// What a stream of events hands next.
 pub type Item = Result<StreamEvent, ProviderError>;
@@ -62,6 +62,8 @@ pub struct Streamed {
     /// The most bytes kept of an answer in place of a stream: the
     /// client's bound of a whole answer.
     answer_limit: usize,
+    /// The bytes of the body read so far.
+    received: u64,
 }
 
 impl std::fmt::Debug for Streamed {
@@ -140,6 +142,7 @@ impl Client {
             kept,
             cut: false,
             answer_limit: self.answer_limit,
+            received: 0,
         })
     }
 }
@@ -182,7 +185,13 @@ impl Streamed {
                 return Ok(None);
             }
             let read = self.response.chunk().await;
-            let read = read.map_err(|error| Failure::transport(&error))?;
+            let read = read.map_err(|error| {
+                let cut = Cut::of(self.response.headers(), self.received);
+                Failure::body_cut(&error, cut)
+            })?;
+            if let Some(bytes) = &read {
+                self.received = self.received.saturating_add(bytes.len() as u64);
+            }
             let (ended, unread) = match &read {
                 Some(bytes) => {
                     self.keep(bytes);

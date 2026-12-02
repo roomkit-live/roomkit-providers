@@ -560,6 +560,10 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
             "the_read_timed_out": "Discord send failed: ",
             "the_channel_read_lost": "Discord channel lookup failed: Server disconnected",
             "the_channel_read_timed_out": "Discord channel lookup failed: ",
+            "the_connection_reset": "Discord send failed: [Errno 104] Connection reset by peer",
+            "the_channel_read_cut": "Discord channel lookup failed: Response payload is not "
+            "completed: <TransferEncodingError: 400, message='Not enough data to satisfy "
+            "transfer length header.'>",
         }
         async with Fake() as fake:
             for name, warning in warned.items():

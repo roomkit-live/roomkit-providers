@@ -147,6 +147,11 @@ const RAISED_VALUE_ERROR: &str = "Python's send_reaction raises a ValueError of 
      no Discord id, which no provider reproduces. The bot fails with its words, before any \
      request.";
 
+/// Why a reaction whose answer was cut is an error no provider reproduces.
+const RAISED_CUT: &str = "Python's send_reaction raises aiohttp's ClientPayloadError, which \
+     no provider reproduces. The bot fails with the shared client's words of a connection \
+     that failed, worth another try, and sends no request again, as aiohttp.";
+
 /// Why a refused connection is answered otherwise in the replay.
 const REFUSED_AS_LOST: &str = "The fake serves a refused connection as a lost one, the \
      request read and the connection closed, so that the request is kept: the bot reads a \
@@ -177,7 +182,26 @@ const fn not_an_id(said: &'static str) -> Instead {
     Instead { requests: 0, does }
 }
 
-const ONLY_PYTHON: [Entry; 9] = [
+/// The failure of a reaction whose answer was cut, after `requests`.
+const fn cut(requests: usize) -> Instead {
+    let said = "the connection to the provider failed";
+    let does = Does::Fails(None, true, None, Says::Exactly(said));
+    Instead { requests, does }
+}
+
+const ONLY_PYTHON: [Entry; 11] = [
+    (
+        "a_reaction_s_message_read_cut",
+        RAISED_CUT,
+        &["a ClientPayloadError no provider reproduces"],
+        cut(1),
+    ),
+    (
+        "a_reaction_s_answer_cut",
+        RAISED_CUT,
+        &["a ClientPayloadError no provider reproduces"],
+        cut(2),
+    ),
     (
         "a_reaction_to_an_unknown_message",
         RAISED_REFUSAL,
@@ -271,7 +295,7 @@ async fn every_call_replays_as_python() {
     let fixture = discord::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (73, 11));
+    assert_eq!((as_python, named), (77, 13));
 }
 
 // The replay compares what it says it compares: each wrong refused.
