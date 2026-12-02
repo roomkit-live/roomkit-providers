@@ -287,16 +287,27 @@ impl Session {
         hello
     }
 
-    /// The `GUILD_CREATE` of the guild `id`.
-    fn guild(&self, id: &str) -> &Value {
-        let created = self
-            .frames
-            .iter()
-            .filter(|frame| frame["t"] == "GUILD_CREATE");
-        let mut found = created.filter(|frame| frame["d"]["id"] == id);
-        found
-            .next()
-            .unwrap_or_else(|| panic!("the session sends no GUILD_CREATE of the guild {id}"))
+    /// The `GUILD_CREATE` of `guild`, a guild a case's gateway names: of
+    /// its id, in the form the case makes it known, its channels those the
+    /// case names, in order. The cases may make one guild known in more
+    /// than one form.
+    fn guild(&self, guild: &Value) -> &Value {
+        let id = &guild["id"];
+        let channels = |listed: &Value| -> Vec<Value> {
+            let listed = listed.as_array().into_iter().flatten();
+            listed.map(|channel| channel["id"].clone()).collect()
+        };
+        let named = channels(&guild["channels"]);
+        let mut found = self.frames.iter().filter(|frame| {
+            frame["t"] == "GUILD_CREATE"
+                && frame["d"]["id"] == *id
+                && channels(&frame["d"]["channels"]) == named
+        });
+        found.next().unwrap_or_else(|| {
+            panic!(
+                "the session sends no GUILD_CREATE of the guild {id} with the channels {named:?}"
+            )
+        })
     }
 }
 
@@ -343,19 +354,17 @@ impl Script {
             .iter()
             .map(|guild| guild["id"].as_str().unwrap())
             .collect();
-        let named: Vec<&str> = gateway["guilds"]
-            .as_array()
-            .unwrap()
+        let guilds = gateway["guilds"].as_array().unwrap();
+        let named: BTreeSet<&str> = guilds
             .iter()
             .map(|guild| guild["id"].as_str().unwrap())
             .collect();
         assert_eq!(
-            in_ready,
-            named.iter().copied().collect(),
+            in_ready, named,
             "the session's READY names the case's guilds"
         );
         let mut frames = vec![ready];
-        frames.extend(named.iter().map(|id| session.guild(id).clone()));
+        frames.extend(guilds.iter().map(|guild| session.guild(guild).clone()));
         Self {
             hello,
             ready: frames,

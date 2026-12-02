@@ -52,8 +52,22 @@ class Script:
         named = [guild["id"] for guild in gateway["guilds"]]
         in_ready = {guild["id"] for guild in ready["d"]["guilds"]}
         assert in_ready == set(named), "the session's READY names the case's guilds"
-        created = {frame["d"]["id"]: frame for frame in frames if frame["t"] == "GUILD_CREATE"}
-        return cls(hello, [ready, *(created[guild] for guild in named)])
+        return cls(hello, [ready, *(_created(frames, guild) for guild in gateway["guilds"])])
+
+
+def _created(frames: list[dict[str, Any]], guild: dict[str, Any]) -> dict[str, Any]:
+    """The ``GUILD_CREATE`` of `guild`, a guild a case's gateway names: of
+    its id, in the form the case makes it known, its channels those the
+    case names, in order. The cases may make one guild known in more than
+    one form."""
+    named = [channel["id"] for channel in guild["channels"]]
+    return next(
+        frame
+        for frame in frames
+        if frame["t"] == "GUILD_CREATE"
+        and frame["d"]["id"] == guild["id"]
+        and [channel["id"] for channel in frame["d"]["channels"]] == named
+    )
 
 
 class _Socket:
