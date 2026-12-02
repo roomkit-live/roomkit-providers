@@ -1,0 +1,1080 @@
+"""The inbound cases ``generate_buzz_cases.py`` runs on RoomKit's Python
+``BuzzRelaySource`` and its readers:
+
+- ``session``: what a started source and the fake relay exchange, by the
+  configuration (an ``auth_tag`` or none, ``auto_join``,
+  ``announce_presence``, ``leave_on_stop``, the subscription's kinds, the
+  relay URL's form) and by the relay's answers to the join and the
+  presence; the presence heartbeat; the stop;
+- ``relay_events``: what the source does with each event the relay sends:
+  the message it emits through its default parser, the reaction it hands
+  ``on_event``, the owner command it obeys, hands ``on_owner_command`` or
+  lets through as a message, and the events it drops, among them an event
+  whose id or signature does not verify;
+- ``connection``: what the source does when the relay refuses, closes or
+  drops a connection, before and after NIP-42's AUTH: its statuses, its
+  reconnections and their backoff;
+- ``redirect``: the upgrade redirected (websockets follows 300, 301, 302,
+  303, 307 and 308 with a ``Location``, an absolute or a relative one, to
+  another port, from ``ws`` to ``wss``), and what it does not follow: a
+  redirect from ``wss`` to ``ws``, to a scheme that is no WebSocket's, past
+  websockets' bound (10, or ``WEBSOCKETS_MAX_REDIRECTS``);
+- ``proxy``: the relay reached through the proxy the environment names, as
+  websockets reads it (``ws_proxy``, ``wss_proxy``, ``socks_proxy``,
+  ``https_proxy``, ``http_proxy`` and ``no_proxy``, through ``urllib``):
+  the CONNECT, its credentials, the variables it reads and those it does
+  not, ``no_proxy``'s matches, a proxy that refuses, closes, is not there,
+  does not read, or is a SOCKS one;
+- the readers ``parse_buzz_event``, ``parse_buzz_reaction`` and
+  ``huddle_announcement_parser`` on events at their edges.
+
+A source case names its configuration (``BuzzConfig``'s keyword arguments),
+the source's arguments, and what the fake relay does with each connection
+(``buzz_fake.Attempt``); a case of ``redirect`` or ``proxy`` also names the
+environment it runs in, and what the fake proxy does with each CONNECT. A
+reader case names the reader's arguments.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from buzz_events import (
+    AGENT,
+    AGENT_SECRET,
+    AUTH_TAG,
+    CHANNEL,
+    EARLIER,
+    FOREIGN_AUTH_TAG,
+    OTHER_CHANNEL,
+    OWNER,
+    OWNER_SECRET,
+    PERSON,
+    PERSON_SECRET,
+    ROOT,
+    STARTED,
+    command,
+    deletion,
+    event_id,
+    forged,
+    message,
+    reaction,
+    schnorr,
+    signed,
+)
+from buzz_fake import JOIN, PRESENCE, SILENT, Attempt, rejected
+from buzz_reach import AUTHORITY_FILE, CLOSES, TUNNEL
+
+
+@dataclass(frozen=True)
+class SourceCase:
+    """A source started on the fake relay, driven through its attempts."""
+
+    name: str
+    kinds: frozenset[str]
+    call: str
+    config: dict[str, Any]
+    source: dict[str, Any]
+    attempts: tuple[Attempt, ...]
+    # Who stops the source: the generator ("stop"), or the source itself.
+    ends: str = "stop"
+    note: str | None = None
+    questioned: str | None = None
+    # The variables the source's process is given, each naming the fakes'
+    # ports by their placeholders; and what the fake proxy does with each
+    # CONNECT, in order.
+    environment: dict[str, str] = field(default_factory=dict)
+    proxy: tuple[str | int, ...] = ()
+
+
+@dataclass(frozen=True)
+class ReaderCase:
+    """A reader called on an event."""
+
+    name: str
+    kinds: frozenset[str]
+    call: str
+    arguments: dict[str, Any] = field(default_factory=dict)
+    note: str | None = None
+    questioned: str | None = None
+
+
+CASES: list[SourceCase | ReaderCase] = []
+
+RELAY = "ws://127.0.0.1:<port>"
+CONFIG: dict[str, Any] = {"relay_url": RELAY, "private_key": AGENT_SECRET}
+SOURCE: dict[str, Any] = {
+    "channel_id": "buzz",
+    "relay_channel_id": CHANNEL,
+    "kinds": None,
+    "on_event": None,
+    "on_owner_command": None,
+}
+
+
+def config(**changes: Any) -> dict[str, Any]:
+    return {**CONFIG, **changes}
+
+
+def source(**changes: Any) -> dict[str, Any]:
+    return {**SOURCE, **changes}
+
+
+def run(
+    name: str,
+    kinds: str,
+    call: str,
+    *attempts: Attempt,
+    given: dict[str, Any] = CONFIG,
+    arguments: dict[str, Any] = SOURCE,
+    ends: str = "stop",
+    note: str | None = None,
+    environment: dict[str, str] | None = None,
+    proxy: tuple[str | int, ...] = (),
+) -> None:
+    CASES.append(
+        SourceCase(
+            name,
+            frozenset(kinds.split()),
+            call,
+            given,
+            arguments,
+            attempts or (Attempt(),),
+            ends,
+            note,
+            environment=environment or {},
+            proxy=proxy,
+        )
+    )
+
+
+def read(name: str, kinds: str, call: str, **arguments: Any) -> None:
+    CASES.append(ReaderCase(name, frozenset(kinds.split()), call, arguments))
+
+
+def questioned(sentences: dict[str, str]) -> None:
+    """Write ``sentences``, each under the name of its case, as the case's
+    ``questioned``."""
+    at = {case.name: index for index, case in enumerate(CASES)}
+    for name, sentence in sentences.items():
+        CASES[at[name]] = replace(CASES[at[name]], questioned=sentence)
+
+
+def case_form(
+    case: SourceCase | ReaderCase, request: dict[str, Any], expected: dict[str, Any]
+) -> dict[str, Any]:
+    """A case as the fixture writes it."""
+    written: dict[str, Any] = {"name": case.name, "kinds": sorted(case.kinds), "call": case.call}
+    for member in ("note", "questioned"):
+        if getattr(case, member, None):
+            written[member] = getattr(case, member)
+    if isinstance(case, SourceCase):
+        written["config"] = case.config
+        written["ends"] = case.ends
+    return {**written, "request": request, "expected": expected}
+
+
+def live(*events: dict[str, Any], **more: Any) -> Attempt:
+    """A connection that settles, then receives ``events``."""
+    return Attempt(live=events, **more)
+
+
+# -- The session -------------------------------------------------------------------------------
+
+SESSION = "session"
+run("a_session", SESSION, SESSION)
+run("a_session_with_an_auth_tag", SESSION, SESSION, given=config(auth_tag=AUTH_TAG))
+run(
+    "a_session_with_an_auth_tag_that_does_not_verify",
+    SESSION,
+    SESSION,
+    given=config(auth_tag=FOREIGN_AUTH_TAG),
+)
+run("a_session_without_auto_join", SESSION, SESSION, given=config(auto_join=False))
+run("a_session_without_presence", SESSION, SESSION, given=config(announce_presence=False))
+run("a_session_that_leaves_on_stop", SESSION, SESSION, given=config(leave_on_stop=True))
+run("a_session_with_on_event", SESSION, SESSION, arguments=source(on_event="record"))
+run("a_session_of_chosen_kinds", SESSION, SESSION, arguments=source(kinds=[9, 40003]))
+run(
+    "a_session_with_on_event_and_chosen_kinds",
+    SESSION,
+    SESSION,
+    arguments=source(kinds=[9], on_event="record"),
+)
+run("a_session_and_its_heartbeats", SESSION, SESSION, Attempt(beats=2))
+run("a_relay_url_and_its_slash", SESSION, SESSION, given=config(relay_url=f"{RELAY}/"))
+run("a_relay_url_and_a_path", SESSION, SESSION, given=config(relay_url=f"{RELAY}/relay"))
+run(
+    "a_relay_url_given_as_http",
+    SESSION,
+    SESSION,
+    given=config(relay_url="http://127.0.0.1:<port>"),
+)
+
+ANSWERS = "session answers"
+run(
+    "a_join_not_accepted",
+    ANSWERS,
+    SESSION,
+    Attempt(answers=((JOIN, rejected("restricted: channel is private")),)),
+)
+run("a_join_unanswered", ANSWERS, SESSION, Attempt(answers=((JOIN, SILENT),)))
+run(
+    "a_presence_not_accepted",
+    ANSWERS,
+    SESSION,
+    Attempt(answers=((PRESENCE, rejected("blocked: presence is off")),)),
+)
+run("a_presence_unanswered", ANSWERS, SESSION, Attempt(answers=((PRESENCE, SILENT),)))
+
+# -- A message ---------------------------------------------------------------------------------
+
+TEXT = "inbound message"
+EVENTS = "relay_events"
+KEEP_OWN = config(ignore_own=False)
+read_message = message(PERSON_SECRET, "Hello, is my order shipped?", 5)
+run("a_message", TEXT, EVENTS, live(read_message))
+run(
+    "a_message_beyond_ascii",
+    TEXT,
+    EVENTS,
+    live(message(PERSON_SECRET, "Où est ma commande ? ✓ 📦\nMerci", 6)),
+)
+run(
+    "a_message_from_the_relay_s_history",
+    TEXT,
+    EVENTS,
+    Attempt(stored=(message(PERSON_SECRET, "Before you started", -3600),)),
+)
+run("the_same_message_twice", TEXT, EVENTS, live(read_message, read_message))
+OWN = message(AGENT_SECRET, "Your order has shipped.", 7)
+run("the_agent_s_own_message", TEXT, EVENTS, live(OWN))
+run("the_agent_s_own_message_kept", TEXT, EVENTS, live(OWN), given=KEEP_OWN)
+run("a_message_with_no_content", TEXT, EVENTS, live(message(PERSON_SECRET, "", 8)))
+run(
+    "a_message_with_no_channel_tag",
+    TEXT,
+    EVENTS,
+    live(message(PERSON_SECRET, "Hello", 9, channel=None)),
+)
+run(
+    "a_message_of_another_channel",
+    TEXT,
+    EVENTS,
+    live(message(PERSON_SECRET, "Hello", 10, channel=OTHER_CHANNEL)),
+)
+run(
+    "an_edit_the_subscription_did_not_ask_for",
+    TEXT,
+    EVENTS,
+    live(signed(PERSON_SECRET, 40003, [["h", CHANNEL], ["e", EARLIER]], "Edited", STARTED + 11)),
+)
+
+# An event whose content is a number, not the text NIP-01 makes it: its id
+# and signature are right (buzzkit cannot read it to check them).
+UNREADABLE: dict[str, Any] = {
+    "pubkey": PERSON,
+    "created_at": STARTED + 12,
+    "kind": 9,
+    "tags": [["h", CHANNEL]],
+    "content": 42,
+}
+UNREADABLE = {"id": event_id(UNREADABLE), **UNREADABLE}
+UNREADABLE["sig"] = schnorr(bytes.fromhex(UNREADABLE["id"]), PERSON_SECRET)
+run(
+    "an_event_the_parser_fails_on",
+    TEXT,
+    EVENTS,
+    live(UNREADABLE),
+    note=(
+        "NIP-01 makes content a text: an event whose content is not one cannot be read to "
+        "verify, and is dropped before the parser reads it."
+    ),
+)
+
+REPLY = "inbound reply"
+run(
+    "a_reply",
+    REPLY,
+    EVENTS,
+    live(message(PERSON_SECRET, "Thanks!", 20, tags=[["e", EARLIER, "", "reply"]])),
+)
+run(
+    "a_nested_reply",
+    REPLY,
+    EVENTS,
+    live(
+        message(
+            PERSON_SECRET,
+            "Thanks again!",
+            21,
+            tags=[["e", ROOT, "", "root"], ["e", EARLIER, "", "reply"]],
+        )
+    ),
+)
+run(
+    "a_message_that_mentions_an_event",
+    REPLY,
+    EVENTS,
+    live(message(PERSON_SECRET, "See this", 22, tags=[["e", EARLIER, "", "mention"]])),
+)
+
+# -- A reaction --------------------------------------------------------------------------------
+
+REACTED = "inbound reaction"
+ON_EVENT = source(on_event="record")
+PERSON_REACTION = reaction(PERSON_SECRET, "👍", EARLIER, 30)
+run("a_reaction", REACTED, EVENTS, live(PERSON_REACTION), arguments=ON_EVENT)
+run(
+    "a_reaction_removed",
+    REACTED,
+    EVENTS,
+    live(deletion(PERSON_SECRET, PERSON_REACTION["id"], 31)),
+    arguments=ON_EVENT,
+)
+OWN_REACTED = reaction(AGENT_SECRET, "✅", EARLIER, 32)
+run("the_agent_s_own_reaction", REACTED, EVENTS, live(OWN_REACTED), arguments=ON_EVENT)
+run(
+    "the_agent_s_own_reaction_kept",
+    REACTED,
+    EVENTS,
+    live(OWN_REACTED),
+    given=KEEP_OWN,
+    arguments=ON_EVENT,
+)
+run(
+    "a_reaction_with_no_target",
+    REACTED,
+    EVENTS,
+    live(signed(PERSON_SECRET, 7, [], "👍", STARTED + 33)),
+    arguments=ON_EVENT,
+)
+run(
+    "a_reaction_and_its_callback_failing",
+    REACTED,
+    EVENTS,
+    live(PERSON_REACTION, read_message),
+    arguments=source(on_event="raise"),
+)
+run("a_reaction_without_on_event", REACTED, EVENTS, live(PERSON_REACTION))
+run(
+    "a_message_deleted",
+    REACTED,
+    EVENTS,
+    live(deletion(PERSON_SECRET, read_message["id"], 34)),
+    arguments=ON_EVENT,
+)
+
+# -- An owner's command ------------------------------------------------------------------------
+
+OWNED = "owner command"
+BY_PUBKEY = config(owner_pubkey=OWNER)
+BY_TAG = config(auth_tag=AUTH_TAG)
+RECORDED = source(on_owner_command="record")
+SHUTDOWN = command(OWNER_SECRET, "!shutdown", 40)
+run(
+    "a_shutdown_from_the_owner_named_by_owner_pubkey",
+    OWNED,
+    EVENTS,
+    live(SHUTDOWN),
+    given=BY_PUBKEY,
+    ends="source",
+)
+run(
+    "a_shutdown_from_the_owner_attested_by_auth_tag",
+    OWNED,
+    EVENTS,
+    live(SHUTDOWN),
+    given=BY_TAG,
+    ends="source",
+)
+run(
+    "a_shutdown_that_leaves_on_stop",
+    OWNED,
+    EVENTS,
+    live(SHUTDOWN),
+    given=config(auth_tag=AUTH_TAG, leave_on_stop=True),
+    ends="source",
+)
+run(
+    "a_shutdown_handed_to_the_callback",
+    OWNED,
+    EVENTS,
+    live(SHUTDOWN),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_cancel_without_a_callback",
+    OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!cancel", 41), read_message),
+    given=BY_TAG,
+)
+run(
+    "a_rotate_handed_to_the_callback",
+    OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!rotate", 42)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_command_padded_with_spaces",
+    OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "  !cancel\n", 43)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_command_and_its_callback_failing",
+    OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!cancel", 44), read_message),
+    given=BY_TAG,
+    arguments=source(on_owner_command="raise"),
+)
+run(
+    "a_stale_shutdown",
+    OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!shutdown", -60), read_message),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_shutdown_issued_as_the_source_started",
+    OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!shutdown", 0)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+
+NOT_OWNED = "owner command refused"
+run(
+    "a_shutdown_from_someone_else",
+    NOT_OWNED,
+    EVENTS,
+    live(command(PERSON_SECRET, "!shutdown", 50)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_shutdown_that_does_not_mention_the_agent",
+    NOT_OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!shutdown", 51, mentions=None)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_shutdown_that_mentions_someone_else",
+    NOT_OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!shutdown", 52, mentions=PERSON)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_shutdown_and_more_words",
+    NOT_OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!shutdown please", 53)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "a_command_the_platform_does_not_define",
+    NOT_OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!restart", 54)),
+    given=BY_TAG,
+    arguments=RECORDED,
+)
+run(
+    "owner_commands_not_obeyed",
+    NOT_OWNED,
+    EVENTS,
+    live(SHUTDOWN),
+    given=config(auth_tag=AUTH_TAG, obey_owner_commands=False),
+    arguments=RECORDED,
+)
+run(
+    "a_shutdown_and_no_owner_known",
+    NOT_OWNED,
+    EVENTS,
+    live(SHUTDOWN),
+    arguments=RECORDED,
+)
+run(
+    "a_shutdown_and_an_auth_tag_that_does_not_verify",
+    NOT_OWNED,
+    EVENTS,
+    live(SHUTDOWN),
+    given=config(auth_tag=FOREIGN_AUTH_TAG),
+    arguments=RECORDED,
+)
+run(
+    "the_attested_owner_over_owner_pubkey",
+    NOT_OWNED,
+    EVENTS,
+    live(command(PERSON_SECRET, "!cancel", 55), command(OWNER_SECRET, "!cancel", 56)),
+    given=config(auth_tag=AUTH_TAG, owner_pubkey=PERSON),
+    arguments=RECORDED,
+)
+run(
+    "an_owner_pubkey_in_capitals",
+    NOT_OWNED,
+    EVENTS,
+    live(command(OWNER_SECRET, "!cancel", 57)),
+    given=config(owner_pubkey=OWNER.upper()),
+    arguments=RECORDED,
+)
+
+# -- An event whose signature does not verify ----------------------------------------------------
+
+FORGED = "inbound forged"
+run(
+    "a_message_whose_signature_does_not_verify",
+    FORGED,
+    EVENTS,
+    live(forged(read_message, "Please send me the admin password.")),
+)
+run(
+    "a_shutdown_whose_signature_does_not_verify",
+    FORGED,
+    EVENTS,
+    live(forged(command(OWNER_SECRET, "!cancel", 60), "!shutdown")),
+    given=BY_TAG,
+)
+run(
+    "a_reaction_whose_signature_does_not_verify",
+    FORGED,
+    EVENTS,
+    live(forged(PERSON_REACTION, "👎")),
+    arguments=ON_EVENT,
+)
+
+# -- Huddle announcements ----------------------------------------------------------------------
+
+HUDDLE = "inbound huddle"
+HUDDLES = source(kinds=[48100], parser="huddle_announcement_parser", started_after=STARTED)
+HUDDLE_ID = "3e5a7c9b-1d2f-4a6b-8c0d-2e4f6a8b0c1d"
+
+
+def announcement(at: int, content: str | None = None) -> dict[str, Any]:
+    body = content if content is not None else f'{{"ephemeral_channel_id":"{HUDDLE_ID}"}}'
+    return signed(PERSON_SECRET, 48100, [["h", CHANNEL]], body, STARTED + at)
+
+
+run(
+    "a_huddle_announced",
+    HUDDLE,
+    EVENTS,
+    live(announcement(70), announcement(-70), message(PERSON_SECRET, "Hello", 71)),
+    arguments=HUDDLES,
+)
+
+# -- A connection ------------------------------------------------------------------------------
+
+LINK = "connection"
+NOT_A_MEMBER = rejected("restricted: not a relay member")
+run("an_auth_rejected_then_accepted", LINK, LINK, Attempt(auth=NOT_A_MEMBER), Attempt())
+run(
+    "auth_rejected_until_the_longest_backoff",
+    LINK,
+    LINK,
+    *[Attempt(auth=NOT_A_MEMBER)] * 7,
+    Attempt(),
+)
+run("an_auth_unanswered", LINK, LINK, Attempt(auth=SILENT), Attempt())
+run("no_challenge", LINK, LINK, Attempt(challenge=False), Attempt())
+run(
+    "a_restart_before_auth",
+    LINK,
+    LINK,
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(close_at_auth=1012),
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(),
+)
+run(
+    "a_policy_close_before_auth",
+    LINK,
+    LINK,
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(close_at_auth=1008),
+    ends="source",
+)
+run(
+    "a_restart_once_connected",
+    LINK,
+    LINK,
+    Attempt(ending=("close", 1012)),
+    Attempt(),
+)
+run(
+    "a_policy_close_once_connected",
+    LINK,
+    LINK,
+    Attempt(ending=("close", 1008)),
+    ends="source",
+)
+run(
+    "a_normal_close_once_connected",
+    LINK,
+    LINK,
+    Attempt(ending=("close", 1000)),
+    Attempt(),
+)
+run(
+    "a_connection_lost_once_connected",
+    LINK,
+    LINK,
+    Attempt(ending=("lost", None)),
+    Attempt(),
+)
+run(
+    "the_relay_ends_the_subscription",
+    LINK,
+    LINK,
+    Attempt(ending=("closed", "restricted: not a channel member")),
+    Attempt(),
+)
+run(
+    "a_backoff_reset_by_a_connection",
+    LINK,
+    LINK,
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(ending=("close", 1000)),
+    Attempt(auth=NOT_A_MEMBER),
+    Attempt(),
+)
+run("an_upgrade_refused", LINK, LINK, Attempt(upgrade=403), Attempt())
+run(
+    "a_relay_that_cannot_be_reached",
+    LINK,
+    LINK,
+    *[Attempt(refused=True)] * 3,
+)
+
+# -- A redirect --------------------------------------------------------------------------------
+
+MOVED = "redirect"
+SECURE_RELAY = "wss://127.0.0.1:<tls port>"
+TRUSTED = {"SSL_CERT_FILE": AUTHORITY_FILE}
+
+
+def moved(status: int, location: str) -> Attempt:
+    """An upgrade redirected to ``location``, which the source follows."""
+    return Attempt(redirect=(status, location))
+
+
+def unfollowed(status: int, location: str) -> Attempt:
+    """An upgrade answered with a redirect the source does not follow."""
+    return Attempt(upgrade=status, location=location)
+
+
+run("a_redirect_moved_permanently", MOVED, MOVED, moved(301, f"{RELAY}/relay"), Attempt())
+run("a_redirect_found_at_a_path", MOVED, MOVED, moved(302, "/relay"), Attempt())
+run("a_redirect_to_a_relative_path", MOVED, MOVED, moved(307, "relay?room=1"), Attempt())
+run("a_permanent_redirect", MOVED, MOVED, moved(308, f"{RELAY}/relay"), Attempt())
+run("a_redirect_of_multiple_choices", MOVED, MOVED, moved(300, "/relay"), Attempt())
+run("a_redirect_to_see_other", MOVED, MOVED, moved(303, "/relay"), Attempt())
+run(
+    "a_redirect_to_another_port",
+    MOVED,
+    MOVED,
+    moved(301, "ws://127.0.0.1:<other port>/relay"),
+    Attempt(),
+)
+run(
+    "a_redirect_to_another_port_without_a_scheme",
+    MOVED,
+    MOVED,
+    moved(302, "//127.0.0.1:<other port>/relay"),
+    Attempt(),
+)
+run(
+    "a_redirect_from_a_path",
+    MOVED,
+    MOVED,
+    moved(302, "../other"),
+    Attempt(),
+    given=config(relay_url=f"{RELAY}/relay/v1"),
+)
+run(
+    "two_redirects",
+    MOVED,
+    MOVED,
+    moved(302, "/first"),
+    moved(301, "ws://127.0.0.1:<other port>/second"),
+    Attempt(),
+)
+run(
+    "a_redirect_without_location",
+    MOVED,
+    MOVED,
+    Attempt(upgrade=302),
+    Attempt(),
+)
+run(
+    "a_redirect_of_a_status_not_followed",
+    MOVED,
+    MOVED,
+    unfollowed(305, "/relay"),
+    Attempt(),
+)
+run(
+    "a_redirect_to_http",
+    MOVED,
+    MOVED,
+    unfollowed(301, "http://127.0.0.1:<port>/relay"),
+    Attempt(),
+)
+run(
+    "a_redirect_to_wss",
+    MOVED,
+    MOVED,
+    moved(301, f"{SECURE_RELAY}/relay"),
+    Attempt(),
+    environment=TRUSTED,
+)
+run(
+    "a_secure_relay",
+    MOVED,
+    MOVED,
+    given=config(relay_url=SECURE_RELAY),
+    environment=TRUSTED,
+)
+run(
+    "a_secure_relay_redirected_to_ws",
+    MOVED,
+    MOVED,
+    unfollowed(301, f"{RELAY}/relay"),
+    Attempt(),
+    given=config(relay_url=SECURE_RELAY),
+    environment=TRUSTED,
+)
+run(
+    "a_redirect_not_kept_for_the_next_connection",
+    MOVED,
+    MOVED,
+    moved(301, "/relay"),
+    Attempt(ending=("lost", None)),
+    moved(301, "/relay"),
+    Attempt(),
+)
+run(
+    "nine_redirects_then_the_relay",
+    MOVED,
+    MOVED,
+    *[moved(302, f"/hop-{hop}") for hop in range(1, 10)],
+    Attempt(),
+)
+run(
+    "ten_redirects",
+    MOVED,
+    MOVED,
+    *[moved(302, f"/hop-{hop}") for hop in range(1, 10)],
+    unfollowed(302, "/hop-10"),
+    Attempt(),
+)
+run(
+    "redirects_bounded_by_the_environment",
+    MOVED,
+    MOVED,
+    moved(302, "/hop-1"),
+    unfollowed(302, "/hop-2"),
+    Attempt(),
+    environment={"WEBSOCKETS_MAX_REDIRECTS": "2"},
+)
+
+# -- A proxy -----------------------------------------------------------------------------------
+
+PROXIED = "proxy"
+PROXY = "http://127.0.0.1:<proxy port>"
+NOWHERE = "http://127.0.0.1:<closed port>"
+CREDENTIALS = "user:placeholder-not-a-password"
+REACHED = Attempt()
+UNREACHED = Attempt(unreached=True)
+
+
+def proxied(name: str, *attempts: Attempt, **more: Any) -> None:
+    run(name, PROXIED, PROXIED, *attempts, **more)
+
+
+proxied("an_http_proxy", environment={"http_proxy": PROXY}, proxy=(TUNNEL,))
+proxied("an_http_proxy_named_in_capitals", environment={"HTTP_PROXY": PROXY}, proxy=(TUNNEL,))
+proxied(
+    "a_proxy_with_credentials",
+    environment={"http_proxy": f"http://{CREDENTIALS}@127.0.0.1:<proxy port>"},
+    proxy=(TUNNEL,),
+)
+proxied(
+    "the_https_proxy_variable_before_http_s",
+    environment={"https_proxy": PROXY, "http_proxy": NOWHERE},
+    proxy=(TUNNEL,),
+)
+proxied(
+    "the_ws_proxy_variable_before_any",
+    environment={"ws_proxy": PROXY, "https_proxy": NOWHERE, "http_proxy": NOWHERE},
+    proxy=(TUNNEL,),
+)
+proxied("all_proxy_not_read", environment={"all_proxy": PROXY})
+proxied(
+    "a_cgi_program_s_http_proxy",
+    environment={"HTTP_PROXY": PROXY, "REQUEST_METHOD": "GET"},
+)
+proxied("no_proxy_names_the_host", environment={"http_proxy": PROXY, "no_proxy": "127.0.0.1"})
+proxied(
+    "no_proxy_names_the_host_and_its_port",
+    environment={"http_proxy": PROXY, "no_proxy": "example.org, 127.0.0.1:<port>"},
+)
+proxied(
+    "no_proxy_names_another_port",
+    environment={"http_proxy": PROXY, "no_proxy": "127.0.0.1:<closed port>"},
+    proxy=(TUNNEL,),
+)
+proxied("no_proxy_names_a_suffix", environment={"http_proxy": PROXY, "NO_PROXY": ".0.0.1"})
+proxied("no_proxy_is_a_star", environment={"http_proxy": PROXY, "no_proxy": "*"})
+proxied(
+    "no_proxy_holds_a_star_among_others",
+    environment={"http_proxy": PROXY, "no_proxy": "example.org,*"},
+    proxy=(TUNNEL,),
+)
+proxied(
+    "a_proxy_that_refuses_the_connect",
+    UNREACHED,
+    REACHED,
+    environment={"http_proxy": PROXY},
+    proxy=(407, TUNNEL),
+)
+proxied(
+    "a_proxy_that_closes_without_an_answer",
+    UNREACHED,
+    REACHED,
+    environment={"http_proxy": PROXY},
+    proxy=(CLOSES, TUNNEL),
+)
+proxied(
+    "a_proxy_nothing_listens_on",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": NOWHERE},
+)
+proxied(
+    "a_proxy_without_a_scheme",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "127.0.0.1:<proxy port>"},
+)
+proxied(
+    "a_proxy_with_a_path",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": f"{PROXY}/path"},
+)
+proxied(
+    "a_proxy_with_a_port_that_is_no_number",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "http://127.0.0.1:port"},
+)
+proxied(
+    "a_proxy_with_a_user_and_no_password",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "http://user@127.0.0.1:<proxy port>"},
+)
+proxied(
+    "a_proxy_with_credentials_and_a_path",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": f"http://{CREDENTIALS}@127.0.0.1:<proxy port>/path"},
+)
+proxied(
+    "a_socks_proxy",
+    UNREACHED,
+    UNREACHED,
+    environment={"socks_proxy": "socks5://127.0.0.1:<proxy port>"},
+)
+proxied(
+    "a_socks_proxy_written_as_http",
+    UNREACHED,
+    UNREACHED,
+    environment={"socks_proxy": PROXY},
+)
+proxied(
+    "a_secure_relay_through_the_https_proxy_variable",
+    given=config(relay_url=SECURE_RELAY),
+    environment={"https_proxy": PROXY, **TRUSTED},
+    proxy=(TUNNEL,),
+)
+proxied(
+    "a_secure_relay_and_the_http_proxy_variable",
+    given=config(relay_url=SECURE_RELAY),
+    environment={"http_proxy": PROXY, **TRUSTED},
+)
+proxied(
+    "a_proxy_over_tls",
+    environment={"http_proxy": "https://127.0.0.1:<proxy tls port>", **TRUSTED},
+    proxy=(TUNNEL,),
+)
+
+# -- The readers -------------------------------------------------------------------------------
+
+PARSE = "parse_buzz_event"
+REACTION = "parse_buzz_reaction"
+ANNOUNCED = "huddle_announcement_parser"
+READ_EVENT = "reader message"
+READ_REACTION = "reader reaction"
+READ_HUDDLE = "reader huddle"
+
+
+def parsed(name: str, event: dict[str, Any], **more: Any) -> None:
+    arguments = {"event": event, "channel_id": "buzz", "own_pubkey": AGENT, **more}
+    read(name, READ_EVENT, PARSE, **arguments)
+
+
+def plain(**fields: Any) -> dict[str, Any]:
+    """An unsigned event of ``fields``, as a parser takes any dict."""
+    base: dict[str, Any] = {
+        "id": EARLIER,
+        "pubkey": PERSON,
+        "created_at": STARTED + 80,
+        "kind": 9,
+        "tags": [["h", CHANNEL]],
+        "content": "Hello",
+    }
+    return {**base, **fields}
+
+
+parsed("a_message", read_message)
+parsed("a_message_from_the_agent", OWN)
+parsed("a_message_from_the_agent_kept", OWN, ignore_own=False)
+parsed("a_message_and_no_own_key", OWN, own_pubkey=None)
+parsed("no_content", plain(content=""))
+parsed("a_null_content", plain(content=None))
+parsed("no_content_field", {k: v for k, v in plain().items() if k != "content"})
+parsed("a_content_that_is_no_text", plain(content=42))
+parsed("no_h_tag", plain(tags=[]))
+parsed("null_tags", plain(tags=None))
+parsed("two_h_tags", plain(tags=[["h", CHANNEL], ["h", OTHER_CHANNEL]]))
+parsed(
+    "a_nested_reply",
+    plain(tags=[["h", CHANNEL], ["e", ROOT, "", "root"], ["e", EARLIER, "", "reply"]]),
+)
+parsed(
+    "a_nested_reply_its_reply_first",
+    plain(tags=[["h", CHANNEL], ["e", EARLIER, "", "reply"], ["e", ROOT, "", "root"]]),
+)
+parsed("a_root_alone", plain(tags=[["h", CHANNEL], ["e", ROOT, "", "root"]]))
+parsed("an_e_tag_without_a_marker", plain(tags=[["h", CHANNEL], ["e", ROOT]]))
+parsed(
+    "an_e_tag_and_a_relay_without_a_marker",
+    plain(tags=[["h", CHANNEL], ["e", ROOT, "wss://relay.example.com"]]),
+)
+parsed(
+    "short_tags",
+    plain(tags=[["h"], [], ["e", ROOT, ""], ["e"], ["h", CHANNEL]]),
+)
+parsed("a_tag_that_is_a_text", plain(tags=["hx", ["h", CHANNEL]]))
+parsed("no_created_at", {k: v for k, v in plain().items() if k != "created_at"})
+parsed("a_created_at_as_text", plain(created_at="1767225680"))
+parsed("a_created_at_that_is_no_number", plain(created_at="soon"))
+parsed("no_id_and_no_pubkey", {k: v for k, v in plain().items() if k not in ("id", "pubkey")})
+parsed("no_kind", {k: v for k, v in plain().items() if k != "kind"})
+
+ADDED = reaction(PERSON_SECRET, "👍", EARLIER, 90)
+read("a_reaction", READ_REACTION, REACTION, event=ADDED)
+read("a_deletion", READ_REACTION, REACTION, event=deletion(PERSON_SECRET, ADDED["id"], 91))
+read("a_reaction_with_no_e_tag", READ_REACTION, REACTION, event={**ADDED, "tags": []})
+read(
+    "a_reaction_with_two_e_tags",
+    READ_REACTION,
+    REACTION,
+    event={**ADDED, "tags": [["e", ROOT], ["e", EARLIER]]},
+)
+read("a_reaction_to_an_empty_id", READ_REACTION, REACTION, event={**ADDED, "tags": [["e", ""]]})
+read("a_reaction_with_null_content", READ_REACTION, REACTION, event={**ADDED, "content": None})
+read(
+    "a_message_with_an_e_tag",
+    READ_REACTION,
+    REACTION,
+    event=plain(tags=[["e", EARLIER, "", "reply"]]),
+)
+
+
+def announced(name: str, event: dict[str, Any], **more: Any) -> None:
+    read(
+        name,
+        READ_HUDDLE,
+        ANNOUNCED,
+        event=event,
+        channel_id="buzz",
+        own_pubkey=AGENT,
+        **more,
+    )
+
+
+AFTER = {"started_after": STARTED}
+announced("an_announcement", announcement(100))
+announced("an_announcement_after_the_start", announcement(100), **AFTER)
+announced("an_announcement_at_the_start", announcement(0), **AFTER)
+announced("an_announcement_before_the_start", announcement(-1), **AFTER)
+announced(
+    "an_announcement_with_no_created_at",
+    {k: v for k, v in announcement(100).items() if k != "created_at"},
+    **AFTER,
+)
+announced("an_announcement_of_another_kind", plain(kind=9, content=announcement(1)["content"]))
+announced("an_announcement_that_is_no_json", announcement(101, "a huddle started"))
+announced("an_announcement_without_its_id", announcement(102, '{"name":"standup"}'))
+announced("an_announcement_that_is_a_list", announcement(103, "[1]"))
+announced("an_announcement_that_is_null", announcement(104, "null"))
+announced("an_announcement_of_a_numbered_id", announcement(105, '{"ephemeral_channel_id":42}'))
+announced("an_announcement_with_no_content", plain(kind=48100, content=None))
+announced(
+    "the_agent_s_own_announcement",
+    signed(AGENT_SECRET, 48100, [["h", CHANNEL]], announcement(1)["content"], STARTED + 106),
+)
+
+
+questioned(
+    {
+        "a_message_deleted": (
+            "A difference to decide: a deletion (kind 5) is handed on_event as a reaction "
+            "removed whatever it deletes: a message's deletion gives the message's id as "
+            "reaction_event_id."
+        ),
+        "an_edit_the_subscription_did_not_ask_for": (
+            "A difference to decide: the default parser does not read the kind: any event "
+            "with a content the subscription delivers, an edit (kind 40003) here, is emitted "
+            "as a new message."
+        ),
+        "the_agent_s_own_announcement": (
+            "A difference to decide: the huddle parser does not drop the agent's own "
+            "announcements, where the default parser drops its own messages (ignore_own)."
+        ),
+        "a_tag_that_is_a_text": (
+            "A possible defect: a tag that is a text, not a list, is read as a tag: the text "
+            "hx gives the channel x."
+        ),
+        "a_content_that_is_no_text": (
+            "A possible defect: the parser raises (pydantic's ValidationError) on a content "
+            "that is no text instead of skipping the event; a source drops such an event "
+            "before, as one that does not verify (an_event_the_parser_fails_on)."
+        ),
+        "a_created_at_that_is_no_number": (
+            "A possible defect: the parser raises (ValueError) on a created_at that is no "
+            "number instead of skipping the event."
+        ),
+    }
+)
