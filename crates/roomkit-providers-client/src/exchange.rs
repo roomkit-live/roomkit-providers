@@ -78,7 +78,9 @@ pub struct Call<'a> {
     /// information: the Basic credentials are the request's, as with
     /// Python's client.
     pub headers: &'a HeaderMap,
-    /// The body of a `POST`, a JSON document; `None` for a `GET`.
+    /// The body of a `POST`, a JSON document; `None` for a `GET`. A call
+    /// sent with another method ([`Client::answer_as`]) carries its body,
+    /// when it has one, the same way.
     pub body: Option<&'a [u8]>,
     /// The host's source of the bearer token the request carries, asked
     /// before each of its tries: the token is the try's `Authorization`,
@@ -236,7 +238,8 @@ impl Client {
     ///
     /// As [`send`](Self::send).
     pub async fn send_headed(&self, call: Call<'_>) -> Result<(Vec<u8>, bool, HeaderMap), Failure> {
-        let Answered { headers, body, .. } = self.until_whole(call, Statuses::Successful).await?;
+        let answered = self.until_whole(call, None, Statuses::Successful).await?;
+        let Answered { headers, body, .. } = answered;
         Ok((body, is_json(&headers), headers))
     }
 
@@ -253,15 +256,44 @@ impl Client {
     /// not be built, a connection lost or an answer that did not come in
     /// time once no try is left, or an answer past what the client reads.
     pub async fn answer(&self, call: Call<'_>) -> Result<Answered, Failure> {
-        self.until_whole(call, Statuses::Every).await
+        self.until_whole(call, None, Statuses::Every).await
     }
 
-    /// Sends `call` until a whole answer of `statuses` comes or no try is
-    /// left.
-    async fn until_whole(&self, call: Call<'_>, statuses: Statuses) -> Result<Answered, Failure> {
+    /// As [`answer`](Self::answer), each try sent with `method` rather
+    /// than the one the call's body names (`POST` for a body, `GET` for
+    /// none): for an endpoint asked otherwise, as a `PUT` whose body is
+    /// empty.
+    ///
+    /// # Errors
+    ///
+    /// As [`answer`](Self::answer).
+    pub async fn answer_as(
+        &self,
+        method: &reqwest::Method,
+        call: Call<'_>,
+    ) -> Result<Answered, Failure> {
+        self.until_whole(call, Some(method), Statuses::Every).await
+    }
+
+    /// Waits `wait` as the client waits between two tries, by its pace: for
+    /// a provider that tries again by rules of its own, through
+    /// [`answer`](Self::answer), whose waits a replay keeps as it keeps the
+    /// client's.
+    pub async fn wait(&self, wait: Duration) {
+        (self.pace.wait)(wait).await;
+    }
+
+    /// Sends `call`, with `method` where one is named, until a whole answer
+    /// of `statuses` comes or no try is left.
+    async fn until_whole(
+        &self,
+        call: Call<'_>,
+        method: Option<&reqwest::Method>,
+        statuses: Statuses,
+    ) -> Result<Answered, Failure> {
         let mut retries_taken = 0;
         loop {
-            match self.whole(call, retries_taken, statuses).await {
+            match self.whole(call, method, retries_taken, statuses).await {
                 Ok(answered) => return Ok(answered),
                 Err(failed) => self.again(failed, &mut retries_taken).await?,
             }
@@ -274,7 +306,7 @@ impl Client {
         let mut retries_taken = 0;
         loop {
             match self
-                .head(call, retries_taken, false, Statuses::Successful)
+                .head(call, None, retries_taken, false, Statuses::Successful)
                 .await
             {
                 Ok(opened) => return Ok(opened),
@@ -316,10 +348,16 @@ impl Client {
         }
     }
 
-    /// The request of one try of `call`, with what the client writes of
-    /// its own beside the call's headers, and `bearer`, the token of the
-    /// host's source for this try, as its `Authorization`.
-    fn request(&self, call: Call<'_>, bearer: Option<Bearer>) -> reqwest::RequestBuilder {
+    /// The request of one try of `call`, sent with `method` where one is
+    /// named, with what the client writes of its own beside the call's
+    /// headers, and `bearer`, the token of the host's source for this try,
+    /// as its `Authorization`.
+    fn request(
+        &self,
+        call: Call<'_>,
+        method: Option<&reqwest::Method>,
+        bearer: Option<Bearer>,
+    ) -> reqwest::RequestBuilder {
         let mut headers = call.headers.clone();
         match bearer {
             Some(Bearer::Token(bearer)) => drop(headers.insert(AUTHORIZATION, bearer)),
@@ -338,13 +376,19 @@ impl Client {
         if has_user_information(call.url) {
             headers.remove(AUTHORIZATION);
         }
+        let method = match (method, call.body) {
+            (Some(method), _) => method.clone(),
+            (None, Some(_)) => reqwest::Method::POST,
+            (None, None) => reqwest::Method::GET,
+        };
+        let request = self.http.request(method, call.url.clone());
         let request = match call.body {
             Some(body) => {
                 let kind = headers.entry(CONTENT_TYPE);
                 kind.or_insert(HeaderValue::from_static(JSON));
-                self.http.post(call.url.clone()).body(body.to_vec())
+                request.body(body.to_vec())
             }
-            None => self.http.get(call.url.clone()),
+            None => request,
         };
         request.headers(headers)
     }
@@ -353,10 +397,12 @@ impl Client {
     async fn whole(
         &self,
         call: Call<'_>,
+        method: Option<&reqwest::Method>,
         retries_taken: u32,
         statuses: Statuses,
     ) -> Result<Answered, Failed> {
-        let Opened { response, hidden } = self.head(call, retries_taken, true, statuses).await?;
+        let opened = self.head(call, method, retries_taken, true, statuses);
+        let Opened { response, hidden } = opened.await?;
         let status = response.status().as_u16();
         let headers = response.headers().clone();
         match read_body(response, self.answer_limit).await {
@@ -390,6 +436,7 @@ impl Client {
     async fn head(
         &self,
         call: Call<'_>,
+        method: Option<&reqwest::Method>,
         retries_taken: u32,
         whole: bool,
         statuses: Statuses,
@@ -406,7 +453,7 @@ impl Client {
         };
         let hidden = Hidden::of(token.as_deref());
         let bearer = token.as_deref().map(bearer).transpose()?;
-        let response = match self.request(call, bearer).send().await {
+        let response = match self.request(call, method, bearer).send().await {
             Ok(response) => response,
             // A request that could not be built never left: it fails the
             // same however many times it is tried, so it is final.
