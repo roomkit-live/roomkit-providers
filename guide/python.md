@@ -11,8 +11,8 @@ repository, for Linux x86_64.
 
 ## Installation
 
-The package asks for `roomkit>=0.117.0.dev0,<0.119`: RoomKit 0.117, which
-PyPI holds, or its repository's main. Install RoomKit first, then build a
+The package asks for `roomkit>=0.117.0.dev0,<0.120`: RoomKit 0.117 or 0.118,
+which PyPI holds, or its repository's main. Install RoomKit first, then build a
 wheel and install it:
 
 ```sh
@@ -25,7 +25,7 @@ The build needs the Rust toolchain of `rust-toolchain.toml` and
 [uv](https://docs.astral.sh/uv/), which runs maturin. The wheel is built for
 the stable ABI: one wheel serves CPython 3.12 and every later version.
 
-The package is tested against RoomKit 0.117.0.dev0, the development version
+The package is tested against RoomKit 0.119.0.dev0, the development version
 of RoomKit's repository, and against no other.
 
 ## In a RoomKit agent
