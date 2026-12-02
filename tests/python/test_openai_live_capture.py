@@ -1,12 +1,15 @@
 """Offline regressions for comparison with a sanitized vendor capture."""
 
+import runpy
 import unittest
+from pathlib import Path
 
-from compare_openai_live_capture import compare
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts/compare_openai_live_capture.py"
+compare = runpy.run_path(str(SCRIPT))["compare"]
 
 
 class ClientMessageTest(unittest.TestCase):
-    def test_omitted_client_identifiers(self):
+    def test_omitted_client_identifiers(self) -> None:
         examples = [
             (
                 "hosted",
