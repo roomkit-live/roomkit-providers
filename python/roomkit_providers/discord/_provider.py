@@ -134,6 +134,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         RoomKit's ``ProviderError``, the running one left as it is."""
         _process.start()
         native = self._native
+        loop = asyncio.get_running_loop()
         mine = object()
         events = await self._started(mine)
         watching = asyncio.create_task(self._connected())
@@ -152,8 +153,12 @@ class Gateway[C: BaseModel](BaseSourceProvider):
                 self._set_status(SourceStatus.ERROR, str(exc))
             raise
         finally:
-            watching.cancel()
-            await self._released(mine)
+            # A start abandoned with its event loop is closed by the
+            # collector, its loop closed or no longer running: it cancels
+            # and waits on nothing, and leaves the connection to a stop.
+            if _running_loop() is loop:
+                watching.cancel()
+                await self._released(mine)
 
     async def _started(self, mine: object) -> _native._Stream:
         """The native gateway started, for the start `mine`: its stream of
@@ -395,6 +400,14 @@ class Provider[S](RoomKitDiscordProvider):
             await self._native.close()
         except RuntimeError:
             return
+
+
+def _running_loop() -> asyncio.AbstractEventLoop | None:
+    """The event loop running in this thread, if one is."""
+    try:
+        return asyncio.get_running_loop()
+    except RuntimeError:
+        return None
 
 
 def message_reader(vendor: str) -> Callable[..., InboundMessage | None]:

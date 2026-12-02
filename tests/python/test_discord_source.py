@@ -399,6 +399,39 @@ class LoopTests(unittest.TestCase):
             thread.join(DEADLINE)
             serving.close()
 
+    # A start abandoned with its event loop, the loop closed or no longer
+    # running while the start waits for the gateway, closes without an
+    # error of its own, as the collector closes it at the interpreter's
+    # exit; a stop on another loop closes the connection.
+    def test_a_start_abandoned_with_its_loop_closes_quietly(self) -> None:
+        for closed in (True, False):
+            with self.subTest(closed=closed):
+                with socket.socket() as unused:
+                    unused.bind(("127.0.0.1", 0))
+                    port = unused.getsockname()[1]
+                config = bot.DiscordConfig(bot_token=TOKEN)
+                gateway, _, _ = driven(config, f"ws://127.0.0.1:{port}", port)
+
+                async def owned(gateway: bot.DiscordGateway = gateway) -> None:
+                    # The start holds the turn until its native start
+                    # returned, then waits for the gateway's events.
+                    async with gateway._turn():
+                        pass
+
+                loop = asyncio.new_event_loop()
+                start = loop.create_task(gateway.start(Arrivals().emit))
+                loop.run_until_complete(owned())
+                self.assertIsNotNone(gateway._running)
+                # Abandoned on purpose: their destruction pending is no news.
+                for task in asyncio.all_tasks(loop):
+                    task._log_destroy_pending = False
+                if closed:
+                    loop.close()
+                start.get_coro().close()
+                loop.close()
+                asyncio.run(gateway.stop())
+                self.assertEqual(gateway._native.status, "stopped")
+
 
 def run(script: str) -> subprocess.CompletedProcess[str]:
     """`script` run in a new interpreter, after a send of the bot: the
