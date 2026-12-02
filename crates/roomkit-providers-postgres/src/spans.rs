@@ -179,6 +179,9 @@ fn class_of(error: &StoreError) -> &'static str {
         StoreError::IdempotencyKeyTaken { .. } => "IdempotencyKeyTakenError",
         StoreError::EventIndexTaken { .. } => "EventIndexTakenError",
         StoreError::Value(_) => "ValueError",
+        // A store that keeps no voice delivery reservations: Python's base
+        // class raises `NotImplementedError` (roomkit-rs classes it so).
+        StoreError::VoiceDeliveryUnsupported => "NotImplementedError",
         StoreError::Unavailable(cause) => failure_class(&**cause),
         _ => "RuntimeError",
     }
@@ -234,6 +237,14 @@ mod tests {
     use roomkit::telemetry::MockTelemetryProvider;
 
     use super::*;
+
+    /// A voice delivery reservation the store does not keep is Python's
+    /// `NotImplementedError`, its base class's: the span names that class.
+    #[test]
+    fn an_unsupported_voice_delivery_is_python_s_not_implemented_error() {
+        let class = class_of(&StoreError::VoiceDeliveryUnsupported);
+        assert_eq!(class, "NotImplementedError");
+    }
 
     /// Python: `PostgresStore._query_span` ends its span on any `Exception`, with
     /// `error` (RMK-1399): a panic of a store operation is the defect Rust has
