@@ -19,6 +19,9 @@ nothing has been released yet.
 
 ### Added
 
+- GPT-Live can delegate reasoning to an application backend. Text appends use the
+  model’s 450-token limit for both hosted and application reasoning.
+
 - A WebSocket voice transport connects browser microphones to a realtime channel.
   The `gpt_live` Rust example supports hosted OpenAI calls and offline echo (RMK-2355).
 
