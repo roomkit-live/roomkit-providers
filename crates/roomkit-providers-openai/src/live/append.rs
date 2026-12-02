@@ -12,25 +12,23 @@ fn python_space(ch: char) -> bool {
     ch.is_whitespace() || matches!(ch, '\u{1c}'..='\u{1f}')
 }
 
-pub(super) async fn append(connection: &Connection, kind: &str, text: &str) -> Result<()> {
-    send(connection, kind, None, text).await
+pub(super) enum Context<'a> {
+    Injection,
+    Instructions,
+    Delegation(&'a str),
 }
 
-pub(super) async fn output(
+pub(super) async fn send(
     connection: &Connection,
     kind: &str,
-    delegation_id: &str,
+    context: Context<'_>,
     text: &str,
 ) -> Result<()> {
-    send(connection, kind, Some(delegation_id), text).await
-}
-
-async fn send(
-    connection: &Connection,
-    kind: &str,
-    delegation_id: Option<&str>,
-    text: &str,
-) -> Result<()> {
+    let (delegation_id, framed) = match context {
+        Context::Injection => (None, true),
+        Context::Instructions => (None, false),
+        Context::Delegation(id) => (Some(id), false),
+    };
     let text = text.trim_matches(python_space);
     if text.is_empty() {
         return Ok(());
@@ -41,7 +39,6 @@ async fn send(
             .send(json!({"type":kind,"delegation_id":delegation_id,"content":text}))
             .await;
     }
-    let framed = delegation_id.is_none();
     let text = text.to_owned();
     // Loading the embedded vocabulary and encoding long text must leave the audio loop available.
     let pieces = tokio::task::spawn_blocking(move || chunks(&text, framed)).await??;

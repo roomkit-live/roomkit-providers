@@ -48,7 +48,7 @@ async fn appends_and_tool_updates_keep_the_connection_and_voice_changes_reseed_i
         assert_eq!(r.status, InjectionStatus::Sent);
     }
     let update = ReconfigureOptions {
-        system_prompt: Some("new prompt".into()),
+        system_prompt: Some("word ".repeat(451)),
         tools: Some(vec![json!({"name":"changed"})]),
         ..Default::default()
     };
@@ -89,11 +89,17 @@ async fn expect_reconfigure(listener: tokio::net::TcpListener) {
             "session.instructions.append",
             "Say this to the user now, as your next words, then listen: “Hello”",
         ),
-        ("session.instructions.append", "new prompt"),
     ] {
         assert_eq!(
             read(&mut socket).await,
             json!({"type":kind,"delegation_id":null,"content":content})
+        );
+    }
+    // Python uses plain token chunks for a new prompt, with a null delegation ID.
+    for content in ["word ".repeat(449), "word word".into()] {
+        assert_eq!(
+            read(&mut socket).await,
+            json!({"type":"session.instructions.append","delegation_id":null,"content":content})
         );
     }
     let update = read(&mut socket).await;
@@ -106,7 +112,7 @@ async fn expect_reconfigure(listener: tokio::net::TcpListener) {
     close(&mut socket).await;
     let (mut new, restart) = accept(&listener).await;
     let updated = restart.get("session").unwrap();
-    assert_eq!(updated["instructions"], "new prompt");
+    assert_eq!(updated["instructions"], "word ".repeat(451));
     assert_eq!(updated["audio"]["output"]["voice"], "cedar");
     assert_eq!(
         updated["audio"]["format"],

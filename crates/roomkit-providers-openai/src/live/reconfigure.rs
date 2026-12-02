@@ -48,9 +48,10 @@ impl OpenAILiveProvider {
             return self.open(s, &next).await;
         }
         if next.system_prompt != saved.system_prompt {
-            append(
+            append::send(
                 &c,
                 "session.instructions.append",
+                append::Context::Instructions,
                 next.system_prompt.as_deref().unwrap_or_default(),
             )
             .await?;

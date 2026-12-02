@@ -1,6 +1,5 @@
 //! Full-duplex GPT-Live sessions with hosted or application reasoning.
 mod append;
-use append::append;
 mod audio;
 mod callbacks;
 mod calls;
@@ -237,7 +236,10 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
                 (_, true) => ("session.thinking.append", text),
                 (_, false) => ("session.commentary.append", text),
             };
-            let status = if append(&c, kind, content).await.is_ok() {
+            let status = if append::send(&c, kind, append::Context::Injection, content)
+                .await
+                .is_ok()
+            {
                 InjectionStatus::Sent
             } else {
                 InjectionStatus::Unknown
@@ -262,7 +264,7 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
                 } else {
                     "session.thinking.append"
                 };
-                append::output(&c, kind, delegation_id, text).await?;
+                append::send(&c, kind, append::Context::Delegation(delegation_id), text).await?;
             }
             Ok(())
         })
