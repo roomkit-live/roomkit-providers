@@ -79,7 +79,9 @@ impl Draft {
 
     /// A media: a `data:` URI uploaded as a file, its caption as the text;
     /// any other URL in the text, after the caption, which Discord embeds
-    /// itself. A `data:` URI that does not decode is sent as a URL is.
+    /// itself. A `data:` URI that does not decode is sent as a URL is, as
+    /// Python's `_media_kwargs` sends it: a send refuses one before
+    /// ([`undecodable`]).
     fn media(media: &MediaContent) -> Self {
         let caption = media
             .caption
@@ -149,6 +151,23 @@ fn text_of(content: &EventContent) -> &str {
     }
 }
 
+/// Whether `content` is a media whose `data:` URI does not decode, which a
+/// send refuses with `invalid_media` before any request (Python's
+/// `_undecodable_media`).
+pub(crate) fn undecodable(content: &EventContent) -> bool {
+    let EventContent::Media(media) = content else {
+        return false;
+    };
+    let uri = media.url.strip_prefix("data:");
+    uri.is_some_and(|uri| python_b64decode(payload_of(uri)).is_none())
+}
+
+/// The payload of a `data:` URI past `data:`, `uri`: what follows its first
+/// comma, nothing where it has none (Python's `uri.partition(",")`).
+fn payload_of(uri: &str) -> &str {
+    uri.split_once(',').map_or("", |(_, payload)| payload)
+}
+
 /// The file a `data:` URI decodes to: its bytes, under the media's file
 /// name, else `attachment.<subtype>` of the URI's media type (`bin` for a
 /// type with no subtype). `None` for a URL that is no `data:` URI, and for
@@ -156,8 +175,8 @@ fn text_of(content: &EventContent) -> &str {
 /// `_decode_data_uri`).
 fn file_of(media: &MediaContent) -> Option<File> {
     let uri = media.url.strip_prefix("data:")?;
-    let (header, payload) = uri.split_once(',').unwrap_or((uri, ""));
-    let data = python_b64decode(payload)?;
+    let header = uri.split_once(',').map_or(uri, |(header, _)| header);
+    let data = python_b64decode(payload_of(uri))?;
     let named = media.filename.as_deref().filter(|name| !name.is_empty());
     let filename = named.map_or_else(|| default_filename(header), str::to_owned);
     Some(File { filename, data })
@@ -230,7 +249,9 @@ fn sextet(sign: u8) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
-    use super::{default_filename, python_b64decode};
+    use roomkit_core::model::{EventContent, MediaContent, TextContent};
+
+    use super::{default_filename, python_b64decode, undecodable};
 
     // What Python's `base64.b64decode` gives of each, or `None` where it
     // raises `binascii.Error`.
@@ -251,6 +272,26 @@ mod tests {
             assert_eq!(python_b64decode(text).as_deref(), bytes, "{text:?}");
         }
         assert_eq!(python_b64decode("\u{e9}"), None);
+    }
+
+    // Python's `_undecodable_media`: a media whose `data:` URI's payload
+    // `base64.b64decode` refuses; a URI of no comma holds an empty payload,
+    // which decodes.
+    #[test]
+    fn a_data_uri_that_does_not_decode_is_told_apart() {
+        let media = |url: &str| EventContent::Media(MediaContent::new(url, "image/png").unwrap());
+        for (url, refused) in [
+            ("data:image/png;base64,abc", true),
+            ("data:image/png;base64,aGk=\u{e9}", true),
+            ("data:image/png;base64,aGk=", false),
+            ("data:image/png;base64", false),
+            ("https://cdn.example.com/abc", false),
+        ] {
+            assert_eq!(undecodable(&media(url)), refused, "{url}");
+        }
+        assert!(!undecodable(&EventContent::Text(TextContent::new(
+            "data:,abc"
+        ))));
     }
 
     #[test]

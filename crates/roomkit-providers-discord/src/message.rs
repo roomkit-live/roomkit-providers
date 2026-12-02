@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use crate::DiscordEvent;
 use crate::json::{id_of, member};
+use crate::numbers::python_int;
 use crate::state::Cache;
 
 /// The media type of an attachment Discord names none of.
@@ -39,7 +40,8 @@ pub struct DiscordReaction {
     /// The emoji as Discord writes it in a message: a Unicode emoji as it
     /// is, a custom one `<:name:id>`, an animated one `<a:name:id>`.
     pub emoji: String,
-    /// The user who reacted, the bot itself among them.
+    /// The user who reacted: never the bot itself, whose reactions the
+    /// gateway drops.
     pub user_id: String,
     /// The message reacted to.
     pub message_id: String,
@@ -47,9 +49,25 @@ pub struct DiscordReaction {
     pub channel_id: String,
 }
 
+/// What the gateway hands on of a `MESSAGE_REACTION_ADD` or
+/// `MESSAGE_REACTION_REMOVE` dispatch, `data`: its reaction, unless the
+/// bot made it, as `cache` names the bot. Python's source drops the bot's
+/// own reactions, as its default parser drops the bot's own messages,
+/// comparing the ids as integers.
+pub(crate) fn handed_reaction(
+    action: ReactionAction,
+    data: &Value,
+    cache: &Cache,
+) -> Option<DiscordEvent> {
+    let reaction = reaction(action, data);
+    let bot = cache.bot_user_id.as_deref().and_then(python_int);
+    let own = bot.is_some_and(|bot| python_int(&reaction.user_id) == Some(bot));
+    (!own).then_some(DiscordEvent::Reaction(reaction))
+}
+
 /// The reaction a `MESSAGE_REACTION_ADD` or `MESSAGE_REACTION_REMOVE`
 /// dispatch, `data`, carries.
-pub(crate) fn reaction(action: ReactionAction, data: &Value) -> DiscordReaction {
+fn reaction(action: ReactionAction, data: &Value) -> DiscordReaction {
     let id = |name: &str| id_of(&data[name]).unwrap_or_default();
     DiscordReaction {
         action,

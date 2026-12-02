@@ -32,6 +32,17 @@ pub enum GatewayStatus {
 /// media channel.
 const GUILD_CHANNELS: [u64; 7] = [0, 2, 4, 5, 13, 15, 16];
 
+/// The types of channel discord.py makes no `discord.abc.Messageable` of: a
+/// category (its `CategoryChannel`), a forum and a media channel (its
+/// `ForumChannel`). A message is sent to none of them.
+const NOT_MESSAGEABLE: [u64; 3] = [4, 15, 16];
+
+/// Whether a channel of type `kind` takes a message, as discord.py's class
+/// of it is a `Messageable`.
+pub(crate) fn takes_messages(kind: Option<u64>) -> bool {
+    !kind.is_some_and(|kind| NOT_MESSAGEABLE.contains(&kind))
+}
+
 /// A guild channel or a thread the gateway made known.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Channel {
@@ -45,6 +56,16 @@ pub(crate) struct Channel {
     parent_id: Option<String>,
     /// Whether it is a thread.
     thread: bool,
+    /// Its type, as Discord numbers it.
+    kind: Option<u64>,
+}
+
+impl Channel {
+    /// Whether it takes a message: a thread does, as any channel but a
+    /// category, a forum and a media channel.
+    pub(crate) fn takes_messages(&self) -> bool {
+        self.thread || takes_messages(self.kind)
+    }
 }
 
 /// What the gateway made known.
@@ -263,6 +284,7 @@ impl Cache {
             name,
             parent_id: id_of(member(data, "parent_id")),
             thread,
+            kind: member(data, "type").as_u64(),
         };
         self.channels.insert(id, channel);
     }
@@ -422,6 +444,34 @@ mod tests {
         assert!(cache.has_guild("100"), "an unavailable guild is kept");
         cache.changed("GUILD_DELETE", &json!({"id": "100"}));
         assert!(cache.channel("111").is_none() && !cache.has_guild("100"));
+    }
+
+    // discord.py's classes of a category, a forum and a media channel are
+    // no `Messageable`: the cache keeps them, as channels that take no
+    // message; every other channel and thread takes one.
+    #[test]
+    fn a_category_a_forum_and_a_media_channel_take_no_message() {
+        let mut cache = Cache::default();
+        cache.ready(&json!({"user": {"id": "1"}, "guilds": [{"id": "100", "unavailable": true}]}));
+        let channels: Vec<Value> = [0, 2, 4, 5, 13, 15, 16]
+            .iter()
+            .map(|kind| json!({"id": format!("{}", 200 + kind), "type": kind, "name": "c"}))
+            .collect();
+        let threads = json!([{"id": "300", "type": 11, "name": "t", "parent_id": "200"}]);
+        cache.guild_created(&json!({"id": "100", "channels": channels, "threads": threads}));
+        let taking = |id: &str| cache.channel(id).map(super::Channel::takes_messages);
+        for (id, takes) in [
+            ("200", true),
+            ("202", true),
+            ("204", false),
+            ("205", true),
+            ("213", true),
+            ("215", false),
+            ("216", false),
+            ("300", true),
+        ] {
+            assert_eq!(taking(id), Some(takes), "{id}");
+        }
     }
 
     // discord.py's `parse_guild_create` returns at once for a guild still

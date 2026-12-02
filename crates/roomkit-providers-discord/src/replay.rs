@@ -142,14 +142,27 @@ const RAISED_REFUSAL: &str = "Python's send_reaction raises discord.py's excepti
      no provider reproduces. The bot fails with Discord's status and discord.py's words of \
      the refusal.";
 
-/// Why a channel of no id is an error no provider reproduces.
-const RAISED_VALUE_ERROR: &str = "Python's send_reaction raises the ValueError of int(), \
-     which no provider reproduces. The bot fails with its words, before any request.";
+/// Why an id that is no Discord id is an error no provider reproduces.
+const RAISED_VALUE_ERROR: &str = "Python's send_reaction raises a ValueError of an id that is \
+     no Discord id, which no provider reproduces. The bot fails with its words, before any \
+     request.";
 
-/// Why a request that got no answer is an error no provider reproduces.
-const RAISED_TRANSPORT: &str = "Python's send raises aiohttp's exception, which no provider \
-     reproduces; whether it should answer a result instead is questioned. The bot fails as \
-     well, with the shared client's words, worth another try.";
+/// Why a refused connection is answered otherwise in the replay.
+const REFUSED_AS_LOST: &str = "The fake serves a refused connection as a lost one, the \
+     request read and the connection closed, so that the request is kept: the bot reads a \
+     server that disconnected, as Python reads the fake's lost connection (the_connection_lost). \
+     A connection that cannot be made is said in the client's words, where aiohttp's name the \
+     address and the system's reason, which the client does not tell (the crate's test \
+     a_send_that_got_no_answer_warns_in_python_s_words).";
+
+/// Why a refused connection of a lookup is answered otherwise in the
+/// replay.
+const REFUSED_LOOKUP_AS_LOST: &str = "The fake serves a refused connection as a lost one, the \
+     request read and the connection closed, so that the request is kept: the bot sends the \
+     lookup, a GET, once more, as aiohttp sends again an idempotent request whose connection \
+     was lost (the_channel_read_lost), and the fake, past the case's answers, answers it 599. \
+     A connection that cannot be made is not sent again, and is said in the client's words \
+     (the crate's test a_send_that_got_no_answer_warns_in_python_s_words).";
 
 /// The failure of a refusal Discord answered `status` with.
 const fn refusal(requests: usize, status: u16, said: &'static str) -> Instead {
@@ -157,13 +170,14 @@ const fn refusal(requests: usize, status: u16, said: &'static str) -> Instead {
     Instead { requests, does }
 }
 
-/// The failure of a request that got no answer.
-const fn unanswered(said: &'static str) -> Instead {
-    let does = Does::Fails(None, true, None, Says::Exactly(said));
-    Instead { requests: 1, does }
+/// The `ValueError` of an id that is no Discord id, `said`, before any
+/// request.
+const fn not_an_id(said: &'static str) -> Instead {
+    let does = Does::Fails(None, false, None, Says::Exactly(said));
+    Instead { requests: 0, does }
 }
 
-const ONLY_PYTHON: [Entry; 8] = [
+const ONLY_PYTHON: [Entry; 9] = [
     (
         "a_reaction_to_an_unknown_message",
         RAISED_REFUSAL,
@@ -196,33 +210,52 @@ const ONLY_PYTHON: [Entry; 8] = [
         "a_reaction_in_a_channel_of_no_id",
         RAISED_VALUE_ERROR,
         &["a ValueError no provider reproduces"],
+        not_an_id("not a Discord id: 'general'"),
+    ),
+    (
+        "a_reaction_in_a_channel_of_a_signed_id",
+        RAISED_VALUE_ERROR,
+        &["a ValueError no provider reproduces"],
+        not_an_id("not a Discord id: '+1300000000000000111'"),
+    ),
+    (
+        "a_reaction_to_a_message_of_no_id",
+        RAISED_VALUE_ERROR,
+        &["a ValueError no provider reproduces"],
+        not_an_id("not a Discord id: 'abc'"),
+    ),
+    (
+        "a_reaction_to_a_message_id_past_64_bits",
+        RAISED_VALUE_ERROR,
+        &["a ValueError no provider reproduces"],
+        not_an_id("not a Discord id: '18446744073709551616'"),
+    ),
+    (
+        "a_reaction_of_no_id_with_no_source_started",
+        RAISED_VALUE_ERROR,
+        &["a ValueError no provider reproduces"],
+        not_an_id("not a Discord id: 'general'"),
+    ),
+];
+
+const BY_ITS_OWN_RULE: [Entry; 2] = [
+    (
+        "the_connection_refused",
+        REFUSED_AS_LOST,
+        &["the result"],
         Instead {
-            requests: 0,
-            does: Does::Fails(
-                None,
-                false,
-                None,
-                Says::Exactly("invalid literal for int() with base 10: 'general'"),
-            ),
+            requests: 1,
+            does: Does::Delivers(false, Some("Server disconnected")),
         },
     ),
     (
-        "the_connection_refused",
-        RAISED_TRANSPORT,
-        &["a ClientConnectorError no provider reproduces"],
-        unanswered("the connection to the provider failed"),
-    ),
-    (
-        "the_read_timed_out",
-        RAISED_TRANSPORT,
-        &["a TimeoutError no provider reproduces"],
-        unanswered("Request timed out."),
-    ),
-    (
-        "the_connection_lost",
-        RAISED_TRANSPORT,
-        &["a ServerDisconnectedError no provider reproduces"],
-        unanswered("the connection to the provider failed"),
+        "the_channel_read_refused",
+        REFUSED_LOOKUP_AS_LOST,
+        &["2 requests sent, where Python sent 1", "the result"],
+        Instead {
+            requests: 2,
+            does: Does::Delivers(false, Some("599  (error code: 0)")),
+        },
     ),
 ];
 
@@ -230,7 +263,7 @@ const ONLY_PYTHON: [Entry; 8] = [
 const NAMED: Named = Named {
     questioned_otherwise: &[],
     only_python: &ONLY_PYTHON,
-    by_its_own_rule: &[],
+    by_its_own_rule: &BY_ITS_OWN_RULE,
 };
 
 #[tokio::test]
@@ -238,7 +271,7 @@ async fn every_call_replays_as_python() {
     let fixture = discord::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (53, 8));
+    assert_eq!((as_python, named), (73, 11));
 }
 
 // The replay compares what it says it compares: each wrong refused.
@@ -329,7 +362,7 @@ async fn every_dispatch_is_read_as_python() {
     let given = read_by_the_gateway(&checks, false).await;
     let found = |check: &Check| given.get(&check.name).cloned();
     let (as_python, named) = webhook::replayed_or_named(&checks, &INBOUND_NAMED, found);
-    assert_eq!((as_python, named), (25, 0));
+    assert_eq!((as_python, named), (26, 0));
 }
 
 // A gateway that hands its messages to the host's own parser hands each
@@ -342,7 +375,7 @@ async fn every_dispatch_handed_unparsed_reads_as_python() {
     let given = read_by_the_gateway(&checks, true).await;
     let found = |check: &Check| given.get(&check.name).cloned();
     let (as_python, named) = webhook::replayed_or_named(&checks, &INBOUND_NAMED, found);
-    assert_eq!((as_python, named), (25, 0));
+    assert_eq!((as_python, named), (26, 0));
 }
 
 /// What a gateway handed on of each case's dispatch: the cases of one
