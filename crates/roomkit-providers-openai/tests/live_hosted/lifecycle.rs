@@ -119,7 +119,11 @@ async fn callback_can_end_the_call_and_outstanding_calls_are_abandoned() {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     provider.on_tool_call(Arc::new(move |s, _, _, _| {
         let provider = weak.upgrade().unwrap();
-        Box::pin(async move { provider.disconnect(&s).await })
+        Box::pin(async move {
+            provider.disconnect(&s).await?;
+            assert_eq!(s.state(), VoiceSessionState::Ended);
+            Ok(())
+        })
     }));
     provider.on_tool_call_cancelled(Arc::new(move |_, ids| {
         tx.send(ids).unwrap();
@@ -195,11 +199,12 @@ async fn two_callbacks_can_both_close_the_provider_without_joining_each_other() 
     let weak = Arc::downgrade(&provider);
     let gate = Arc::new(tokio::sync::Barrier::new(2));
     let (done, mut finished) = tokio::sync::mpsc::unbounded_channel();
-    provider.on_speech_start(Arc::new(move |_| {
+    provider.on_speech_start(Arc::new(move |session| {
         let (provider, gate, done) = (weak.upgrade().unwrap(), Arc::clone(&gate), done.clone());
         Box::pin(async move {
             gate.wait().await;
             provider.close().await?;
+            assert_eq!(session.state(), VoiceSessionState::Ended);
             done.send(())?;
             Ok(())
         })

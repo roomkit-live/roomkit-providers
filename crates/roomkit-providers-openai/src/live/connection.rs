@@ -41,6 +41,7 @@ pub(super) struct Connection {
     pub(super) ready: AtomicBool,
     writer: AsyncMutex<Option<SplitSink<Socket, Message>>>,
     ended: Mutex<bool>,
+    orderly: AtomicBool,
     write_failure: Mutex<Option<String>>,
     finished: watch::Sender<bool>,
     delivered: watch::Sender<bool>,
@@ -63,6 +64,7 @@ impl Connection {
             ready: false.into(),
             writer: AsyncMutex::new(None),
             ended: Mutex::new(false),
+            orderly: AtomicBool::new(false),
             write_failure: Mutex::default(),
             finished: watch::channel(false).0,
             delivered: watch::channel(false).0,
@@ -126,7 +128,10 @@ impl Connection {
             &self.delivered
         };
         let mut done = signal.subscribe();
-        let _done = done.wait_for(|v| *v).await;
+        drop(done.wait_for(|v| *v).await);
+        if reentrant && self.orderly.load(Ordering::Acquire) {
+            self.end_once();
+        }
     }
     /// A callback that replaces its own connection can start again before the
     /// old worker drains. Only one transition may end the old generation.
@@ -192,6 +197,7 @@ impl Connection {
         if !ids.is_empty() {
             let _sent = events.push(Event::Cancelled(ids));
         }
+        self.orderly.store(terminal.is_none(), Ordering::Release);
         let _queued = events.push(Event::Ended(terminal));
         drop(events);
         self.finished.send_replace(true);
