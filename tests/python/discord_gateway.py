@@ -6,8 +6,8 @@ harness's ``GatewayFake`` serves them (``harness::discord`` of
 To each connection it sends HELLO; on IDENTIFY, where the case's gateway is
 ready, READY and a ``GUILD_CREATE`` of each of its guilds; it acknowledges
 each heartbeat, answers RESUME with RESUMED, and sends each frame a test
-dispatches. It can hold READY until a test sends it, and close a
-connection with a code of Discord's. The
+dispatches. It can hold READY until a test sends it, leave a client's
+close unanswered, and close a connection with a code of Discord's. The
 WebSocket protocol is written here, on asyncio's streams: the tests install
 no WebSocket library.
 """
@@ -137,12 +137,20 @@ class _Socket:
 class GatewayFake:
     """A fake of Discord's gateway on a loopback port of its own, serving
     `session`'s frames as the case's `gateway` names them: READY held, where
-    `ready_held`, until the test sends it (``send_ready``)."""
+    `ready_held`, until the test sends it (``send_ready``); a client's close
+    never answered, where `close_unanswered`, the connection served until
+    the client ends it."""
 
     def __init__(
-        self, session: dict[str, Any], gateway: dict[str, Any], *, ready_held: bool = False
+        self,
+        session: dict[str, Any],
+        gateway: dict[str, Any],
+        *,
+        ready_held: bool = False,
+        close_unanswered: bool = False,
     ) -> None:
         self.script = Script.of(session, gateway)
+        self._close_unanswered = close_unanswered
         self.identifies: list[dict[str, Any]] = []
         self.port = 0
         self._server: asyncio.Server | None = None
@@ -188,6 +196,12 @@ class GatewayFake:
         """Sends READY, held until now, to the client that identified."""
         self._ready.set()
 
+    async def ended(self) -> None:
+        """Returns once every connection ended."""
+        async with asyncio.timeout(DEADLINE):
+            while self._serving:
+                await asyncio.wait(set(self._serving))
+
     async def dispatch(self, frame: dict[str, Any]) -> None:
         """Sends `frame`, a dispatch, to the client connected."""
         await asyncio.wait_for(self._connected.wait(), DEADLINE)
@@ -216,6 +230,8 @@ class GatewayFake:
             await socket.send_json(self.script.hello)
             while (received := await socket.receive()) is not None:
                 opcode, payload = received
+                if opcode == CLOSE and self._close_unanswered:
+                    continue
                 if opcode == CLOSE:
                     code = payload[:2] if len(payload) >= 2 else struct.pack("!H", 1000)
                     await socket.close(struct.unpack("!H", code)[0])

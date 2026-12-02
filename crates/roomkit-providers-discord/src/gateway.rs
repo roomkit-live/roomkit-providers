@@ -127,12 +127,19 @@ pub struct DiscordGateway {
     url: Option<String>,
 }
 
-/// A started gateway's connection.
+/// A started gateway's connection. Dropped, it ends the connection: a stop
+/// cut while it waits for Discord leaves none behind.
 #[derive(Debug)]
 struct Running {
     /// Asks the connection to stop.
     stop: Arc<Notify>,
     task: JoinHandle<()>,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
 }
 
 impl DiscordGateway {
@@ -285,7 +292,8 @@ impl DiscordGateway {
 
     /// Closes the connection to the gateway: Python's `stop()`. On a
     /// connection open, it waits for Discord to answer the close, at most 5
-    /// seconds; with none, it ends at once.
+    /// seconds; with none, it ends at once. No frame read once it is asked
+    /// is handed on, and a stop cut ends the connection without waiting.
     pub async fn stop(&self) {
         let running = self
             .running
@@ -378,6 +386,11 @@ impl Connection {
                 }
             };
             match received {
+                // Closing, a frame that is not the echo ends the connection:
+                // read after the close, or the HELLO of a connection twilight
+                // opened again once Discord dropped the closing one, before
+                // it identifies.
+                Some(Ok(Message::Text(_))) if closing => break,
                 Some(Ok(Message::Text(text))) => self.dispatched(&text),
                 Some(Ok(Message::Close(frame))) => {
                     if closing {

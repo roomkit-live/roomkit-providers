@@ -365,7 +365,8 @@ impl Script {
 
 /// A local fake of Discord's gateway, serving the frames of a fixture's
 /// session to each connection, over plain WebSocket. It echoes a close at
-/// once, or once a test lets it through ([`hold_echoes`](Self::hold_echoes)).
+/// once, once a test lets it through ([`hold_echoes`](Self::hold_echoes)),
+/// or never, the connection dropped ([`drop_on_close`](Self::drop_on_close)).
 /// It stops when it is dropped.
 #[derive(Debug)]
 pub struct GatewayFake {
@@ -377,17 +378,21 @@ pub struct GatewayFake {
     beaten: watch::Receiver<u64>,
     /// How many closes were taken.
     closed: watch::Receiver<usize>,
+    /// How many dispatches were written.
+    writes: watch::Receiver<usize>,
     echoes: Echoes,
     dispatches: mpsc::UnboundedSender<Value>,
     server: JoinHandle<()>,
 }
 
-/// The echo of a client's close, sent at once, or held until a test lets
-/// it through: the socket sends it on its next read.
+/// The echo of a client's close: sent at once, held until a test lets it
+/// through, the socket sending it on its next read, or never sent, the
+/// connection dropped.
 #[derive(Clone, Debug, Default)]
 struct Echoes {
     held: Arc<AtomicBool>,
     let_through: Arc<Notify>,
+    dropped: Arc<AtomicBool>,
 }
 
 impl GatewayFake {
@@ -410,6 +415,7 @@ impl GatewayFake {
         let (identify, identified) = watch::channel(0);
         let (beat, beaten) = watch::channel(0);
         let (close, closed) = watch::channel(0);
+        let (write, writes) = watch::channel(0);
         let echoes = Echoes::default();
         let (dispatches, to_dispatch) = mpsc::unbounded_channel();
         let serving = Serving {
@@ -418,6 +424,7 @@ impl GatewayFake {
             identify: Arc::new(identify),
             beat: Arc::new(beat),
             close: Arc::new(close),
+            write: Arc::new(write),
             echoes: echoes.clone(),
             dispatched: Arc::new(tokio::sync::Mutex::new(to_dispatch)),
         };
@@ -432,6 +439,7 @@ impl GatewayFake {
             identified,
             beaten,
             closed,
+            writes,
             echoes,
             dispatches,
             server,
@@ -466,6 +474,12 @@ impl GatewayFake {
         self.echoes.held.store(true, Ordering::SeqCst);
     }
 
+    /// Drops each connection whose client sends a close from now on, the
+    /// close never echoed: a connection Discord ends with no answer.
+    pub fn drop_on_close(&self) {
+        self.echoes.dropped.store(true, Ordering::SeqCst);
+    }
+
     /// Lets the echo of one close held through.
     pub fn echo(&self) {
         self.echoes.let_through.notify_one();
@@ -478,6 +492,20 @@ impl GatewayFake {
         tokio::time::timeout(PATIENCE, taken)
             .await
             .expect("the client closes")
+            .unwrap();
+    }
+
+    /// Sends `frame`, a dispatch, as [`dispatched`](Self::dispatched) does,
+    /// on the connection that takes the dispatches, the next one where none
+    /// does; returns once it was written, read or not.
+    pub async fn written(&self, frame: Value) {
+        let before = *self.writes.borrow();
+        self.dispatches.send(frame).unwrap();
+        let mut writes = self.writes.clone();
+        let written = writes.wait_for(|writes| *writes > before);
+        tokio::time::timeout(PATIENCE, written)
+            .await
+            .expect("the fake writes the dispatch")
             .unwrap();
     }
 
@@ -510,6 +538,7 @@ struct Serving {
     identify: Arc<watch::Sender<usize>>,
     beat: Arc<watch::Sender<u64>>,
     close: Arc<watch::Sender<usize>>,
+    write: Arc<watch::Sender<usize>>,
     echoes: Echoes,
     /// The dispatches to send, taken by one connection at a time.
     dispatched: Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<Value>>>,
@@ -544,8 +573,11 @@ impl Serving {
                 received = socket.next() => {
                     let Some(Ok(message)) = received else { break };
                     if let Message::Close(frame) = &message {
-                        self.closed(frame.as_ref().map(|frame| u16::from(frame.code))).await;
-                        continue;
+                        let code = frame.as_ref().map(|frame| u16::from(frame.code));
+                        if self.closed(code).await {
+                            continue;
+                        }
+                        break;
                     }
                     let Message::Text(text) = message else { continue };
                     let Ok(sent) = serde_json::from_str::<Value>(text.as_str()) else {
@@ -558,19 +590,25 @@ impl Serving {
                     last = last.max(frame["s"].as_u64().unwrap_or_default());
                     send(&mut socket, &frame).await;
                     send(&mut socket, &json!({"op": 1, "d": null})).await;
+                    self.write.send_modify(|written| *written += 1);
                 }
             }
         }
     }
 
     /// Takes a close the client sent, of `code`: kept, then, where echoes
-    /// are held, waits until the test lets its echo through.
-    async fn closed(&self, code: Option<u16>) {
+    /// are held, waits until the test lets its echo through. Whether the
+    /// connection is served on, to send the echo: not where closes drop it.
+    async fn closed(&self, code: Option<u16>) -> bool {
         self.seen.lock().unwrap().closes.push(code.unwrap_or(1005));
         self.close.send_modify(|taken| *taken += 1);
+        if self.echoes.dropped.load(Ordering::SeqCst) {
+            return false;
+        }
         if self.echoes.held.load(Ordering::SeqCst) {
             self.echoes.let_through.notified().await;
         }
+        true
     }
 
     /// Answers `sent`, what the client sent: IDENTIFY with the session's

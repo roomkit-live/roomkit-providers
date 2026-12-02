@@ -271,21 +271,26 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(running, DEADLINE)
             self.assertEqual(held.status, "stopped")
 
-    # A kit closed with no grace cuts the source's stop and its start: the
-    # gateway's connection is closed all the same.
-    async def test_a_kit_closed_with_no_grace_closes_the_connection(self) -> None:
+    # A kit closed with a grace that cuts the source's stop and its start:
+    # the gateway's connection is closed all the same, cut before the stop
+    # began, or while it waits for Discord to answer its close.
+    async def test_a_kit_closed_cutting_the_stop_closes_the_connection(self) -> None:
         inbound = fixture("inbound")
         made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
-        async with Fake() as rest, GatewayFake(inbound["session"], made_known) as fake:
-            built = bot.DiscordConfig(bot_token=TOKEN)
-            gateway, provider, _ = driven(built, fake.url, rest.port)
-            kit = RoomKit(close_grace=0)
-            kit.register_channel(DiscordChannel("discord", provider=provider))
-            await kit.attach_source("discord", gateway, auto_restart=False)
-            await fake.identified()
-            self.assertTrue(await asyncio.wait_for(gateway._native.connected(), DEADLINE))
-            await kit.close()
-            self.assertEqual(gateway._native.status, "stopped")
+        for grace, unanswered in [(0, False), (0.05, True)]:
+            with self.subTest(grace=grace):
+                served = GatewayFake(inbound["session"], made_known, close_unanswered=unanswered)
+                async with Fake() as rest, served as fake:
+                    built = bot.DiscordConfig(bot_token=TOKEN)
+                    gateway, provider, _ = driven(built, fake.url, rest.port)
+                    kit = RoomKit(close_grace=grace)
+                    kit.register_channel(DiscordChannel("discord", provider=provider))
+                    await kit.attach_source("discord", gateway, auto_restart=False)
+                    await fake.identified()
+                    self.assertTrue(await asyncio.wait_for(gateway._native.connected(), DEADLINE))
+                    await kit.close()
+                    self.assertEqual(gateway._native.status, "stopped")
+                    await fake.ended()
 
     # A stop while Discord cannot be reached returns at once: the gateway's
     # connection is refused, and it has none open to close.
