@@ -47,14 +47,14 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_bot(self) -> None:
         counts, wrong = await every_send()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 54, "named": 7})
+        self.assertEqual(counts, {"as Python": 78, "named": 6})
 
 
 class EveryDispatchIsReadAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_the_default_parser(self) -> None:
         counts, wrong = await every_dispatch()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 25})
+        self.assertEqual(counts, {"as Python": 26})
 
     # A host's parser is handed the package's message: the package's
     # default parser reads it as RoomKit's reads discord.py's, and so does
@@ -73,7 +73,7 @@ class EveryDispatchIsReadAsPython(unittest.IsolatedAsyncioTestCase):
 
         counts, wrong = await every_dispatch(parser_of)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 25})
+        self.assertEqual(counts, {"as Python": 26})
         # Every message the gateway read, the bot's own among them.
         self.assertEqual(len(handed), 18)
         self.assertTrue(all(isinstance(message, DiscordMessage) for message, _ in handed))
@@ -88,7 +88,7 @@ class EveryDispatchIsReadAsPython(unittest.IsolatedAsyncioTestCase):
             )
         )
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 25})
+        self.assertEqual(counts, {"as Python": 26})
 
     # What a host's parser gives is emitted, whatever it reads.
     async def test_what_a_host_s_parser_gives_is_emitted(self) -> None:

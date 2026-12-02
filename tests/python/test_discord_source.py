@@ -544,9 +544,11 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(refused["d"]["id"], said)
         self.assertIn("URL must be a link", said)
 
-    # A send Discord refuses is logged as RoomKit's provider logs it: a
-    # warning, of the channel's lookup or of the send, in discord.py's
-    # words. A send refused before any request logs nothing.
+    # A send Discord refuses, or that gets no answer, is logged as RoomKit's
+    # provider logs it: a warning, of the channel's lookup or of the send,
+    # in discord.py's or aiohttp's words, which a timeout has none of. A
+    # send refused before any request, or of a channel that takes no
+    # message, logs nothing.
     async def test_a_refused_send_is_logged_as_roomkit_logs_it(self) -> None:
         sends = fixture()
         warned = {
@@ -554,13 +556,18 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
             "Missing Permissions",
             "a_channel_read_unavailable": "Discord channel lookup failed: 503 Service "
             "Unavailable (error code: 0): upstream connect error",
+            "the_connection_lost": "Discord send failed: Server disconnected",
+            "the_read_timed_out": "Discord send failed: ",
+            "the_channel_read_lost": "Discord channel lookup failed: Server disconnected",
+            "the_channel_read_timed_out": "Discord channel lookup failed: ",
         }
         async with Fake() as fake:
             for name, warning in warned.items():
                 with self.subTest(name), self.assertLogs(LOGGER, "WARNING") as logged:
                     await replay_send(case_named(sends, name), sends["session"], fake)
                 self.assertEqual([record.getMessage() for record in logged.records], [warning])
-            for name in ("an_unknown_channel", "a_source_never_started"):
+            quiet = ("an_unknown_channel", "a_source_never_started", "a_category")
+            for name in (*quiet, "a_data_uri_that_does_not_decode"):
                 with self.subTest(name), self.assertNoLogs(LOGGER, "WARNING"):
                     await replay_send(case_named(sends, name), sends["session"], fake)
 
