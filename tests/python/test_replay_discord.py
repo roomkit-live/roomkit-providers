@@ -177,7 +177,8 @@ class ReaderTests(unittest.TestCase):
 
     # An object that carries discord.py's attributes is read as RoomKit's
     # function reads it, where RoomKit reads a value of any type: a size
-    # pydantic reads as an integer, a reference that names no message.
+    # pydantic reads as an integer, a reference that names no message, or
+    # one whose id is a text of zeros.
     def test_a_duck_message_is_read_as_roomkit_reads_it(self) -> None:
         def duck(size: Any, reference: Any) -> SimpleNamespace:
             return SimpleNamespace(
@@ -198,6 +199,9 @@ class ReaderTests(unittest.TestCase):
             (True, SimpleNamespace(message_id=None)),
             ("4", SimpleNamespace(message_id=0)),
             (None, MessageReference(message_id=9)),
+            # A text answers its message, zeros as any other.
+            (None, SimpleNamespace(message_id="0")),
+            (None, SimpleNamespace(message_id="00")),
         ):
             message = duck(size, reference)
             with self.subTest(size=size, reference=reference):

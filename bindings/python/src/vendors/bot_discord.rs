@@ -226,11 +226,16 @@ impl DiscordVendor for DiscordBot {
                 "the message does not read: {error}"
             )))
         })?;
-        Ok(parse_discord_message(
-            &message,
-            channel_id,
-            bot_user_id,
-            ignore_bots,
-        ))
+        // The reference crosses as Python's `str(ref_id) if ref_id else
+        // None` reads the object's own: a text of zeros answers its message
+        // there, where a gateway's id of 0, an integer to discord.py, does
+        // not. It is taken as it crosses.
+        let reference = message.reference.as_ref();
+        let answered = reference.and_then(|reference| reference.message_id.clone());
+        let read = parse_discord_message(&message, channel_id, bot_user_id, ignore_bots);
+        Ok(read.map(|mut read| {
+            read.thread_id = answered.filter(|id| !id.is_empty());
+            read
+        }))
     }
 }
