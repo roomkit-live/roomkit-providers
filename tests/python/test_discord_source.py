@@ -12,9 +12,10 @@ import unittest
 from typing import Any
 
 from discord_gateway import DEADLINE, GatewayFake
-from discord_replay import driven, fixture, replay_send, started
+from discord_replay import driven, event_of, fixture, replay_send, started
 from fake_endpoint import Fake
 from roomkit.models.delivery import InboundMessage
+from roomkit.providers.ai import ProviderError
 from roomkit_providers.discord import bot
 
 TOKEN = "placeholder-not-a-key"
@@ -91,6 +92,21 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
             for name in ("an_unknown_channel", "a_source_never_started"):
                 with self.subTest(name), self.assertNoLogs(LOGGER, "WARNING"):
                     await replay_send(case_named(sends, name), sends["session"], fake)
+
+
+class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    # An event the native bot refuses before it sends (an index or a chain
+    # depth past 64 bits) raises RoomKit's ProviderError, as every failure
+    # of the bot does: never the package's own exception.
+    async def test_an_event_the_bot_refuses_raises_roomkit_s_error(self) -> None:
+        provider = bot.DiscordBot(bot.DiscordGateway(bot.DiscordConfig(bot_token=TOKEN)))
+        event = event_of({"type": "text", "body": "Hello"}, None)
+        for past in ({"index": 2**64}, {"chain_depth": 2**64}):
+            with self.subTest(past), self.assertRaises(ProviderError) as raised:
+                await provider.send(event.model_copy(update=past), "1")
+            self.assertIs(type(raised.exception), ProviderError)
+            self.assertIn("the event does not read", str(raised.exception))
+        await provider.close()
 
 
 if __name__ == "__main__":

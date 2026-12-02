@@ -54,6 +54,11 @@ logger = logging.getLogger("roomkit_providers.discord")
 # What a reaction is handed to, sync or async: RoomKit's source's.
 DiscordEventCallback = Callable[[dict[str, str]], Awaitable[None] | None]
 
+# What the native bot's send or reaction gives: the result as JSON or the
+# exception raised in its place, each measure of a request with the
+# provider it names, and the warning RoomKit's provider logs of it.
+Sent = tuple[str | BaseException, list[tuple[float, str]], str | None]
+
 # What a gateway that closed for good says, where Discord said nothing.
 CLOSED = "Discord closed the gateway's connection"
 
@@ -285,23 +290,25 @@ class Provider[S](RoomKitDiscordProvider):
         """Send ``event`` to the Discord channel ``to``: what the vendor
         makes of that is its own, as RoomKit's provider makes it."""
         _process.start()
-        given = await self._called(self._native.send(event.model_dump_json(), str(to)))
+        given = await self._called(lambda: self._native.send(event.model_dump_json(), str(to)))
         return ProviderResult.model_validate_json(given)
 
     async def send_reaction(self, channel_id: str, message_id: str, emoji: str) -> None:
         """Add the reaction ``emoji`` to the message ``message_id`` of the
         channel ``channel_id``, as RoomKit's provider adds one."""
         _process.start()
-        await self._called(self._native.send_reaction(str(channel_id), str(message_id), emoji))
+        await self._called(
+            lambda: self._native.send_reaction(str(channel_id), str(message_id), emoji)
+        )
 
-    async def _called(
-        self, call: Awaitable[tuple[str | BaseException, list[tuple[float, str]], str | None]]
-    ) -> str:
-        """What `call` gave, as JSON, once the measures it took are written
-        and the warning RoomKit's provider logs of it logged; what it raised
-        in its place, raised."""
+    async def _called(self, call: Callable[[], Awaitable[Sent]]) -> str:
+        """What `call`, the native bot's call, gave, as JSON, once the
+        measures it took are written and the warning RoomKit's provider
+        logs of it logged; what it raised in its place, raised. The call is
+        made here: what the native bot refuses before it sends is RoomKit's
+        error too."""
         with failing_as_roomkit():
-            given, send_ms, warning = await call
+            given, send_ms, warning = await call()
             # A provider may measure its request and fail after it: the
             # measure is written first, as RoomKit's own providers write it.
             for measured, provider in send_ms:
