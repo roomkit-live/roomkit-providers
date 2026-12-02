@@ -848,9 +848,9 @@ await kit.attach_source("discord", gateway)
   its rate limits and tries, the same `ProviderResult`, a refusal in
   discord.py's words, a request that got no answer in aiohttp's (`Server
   disconnected`, `[Errno 104] Connection reset by peer` on Linux,
-  `Response payload is not completed: ...` for a body cut after its head,
-  `TimeoutError`),
-  but for a connection that cannot be made (below), the same
+  `Response payload is not completed: ...` for a body cut after its head
+  by a close, `TimeoutError`), but for a connection that cannot be made
+  and a body cut by a reset (below), the same
   `roomkit.delivery.send_ms` measure, and the same warning of a send
   Discord refused or that got no answer (`Discord send failed: ...`,
   `Discord channel lookup failed: ...`), logged on
@@ -900,6 +900,13 @@ await kit.attach_source("discord", gateway)
   `send_reaction`, a request that got no answer raises
   RoomKit's `ProviderError` in the client's words, where RoomKit's lets
   aiohttp's exception out.
+- **A body cut after its head by a reset** fails in the client's words as
+  well (`the connection to the provider failed`), where RoomKit's carry
+  aiohttp's, the cut's and the reset's joined (`Response payload is not
+  completed: <ContentLengthError: ...>. ConnectionResetError(104,
+  'Connection reset by peer')`): a difference of words kept, as for a
+  connection that cannot be made. The requests sent are the same; neither
+  sends the request again.
 - **Discord closing the gateway for good** ends `start` in an exception,
   the source in `ERROR` with `str()` of it, as RoomKit's; the exception
   differs. RoomKit's source logs in over REST first: a bad token raises

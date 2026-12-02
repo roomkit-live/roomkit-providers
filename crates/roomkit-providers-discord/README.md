@@ -41,8 +41,10 @@ while let Some(event) = events.next().await {
   a file, a rich message as an embed, a reply with its reference. A
   request that got no answer is a failed send, as Python's, in aiohttp's
   words where the client tells the failure apart (a connection lost or
-  reset, a body cut after its head, a timeout), in the client's for a
-  connection that cannot be made.
+  reset, a body cut after its head by a close, a timeout). Two are said in
+  the client's words, differences of words kept (the requests sent are
+  the same): a connection that cannot be made, and a body cut after its
+  head by a reset, of which aiohttp joins the cut's words to the reset's.
 
 The crate's tests replay the cases captured on RoomKit's Python provider
 and source (`tests/fixtures`, written by `scripts/generate_discord_cases.py`)

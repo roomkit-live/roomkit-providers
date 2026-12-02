@@ -197,7 +197,9 @@ impl Unanswered {
     /// the address it connected to and the system's reason, which the
     /// client does not tell: it is said in the client's words, `own`, as a
     /// request that could not be written is, and a body cut by an error of
-    /// the system, whose words aiohttp joins to the cut's.
+    /// the system (a reset), whose words aiohttp joins to the cut's. Those
+    /// are differences of words kept, the error's text being diagnostic and
+    /// no contract (HITL 1e431160): the requests sent are the same.
     fn of(failure: Failure, url: &reqwest::Url, own: String) -> Self {
         let (said, class) = aiohttp_words(failure.transport_of(), url, own);
         Self {
@@ -245,6 +247,8 @@ fn aiohttp_words(
     }
     match (cut, os_error) {
         (Some(cut), None) => (payload_words(cut).unwrap_or(own), "ClientPayloadError"),
+        // aiohttp joins the system's words to the cut's: a difference of
+        // words kept, as for a connection that cannot be made.
         (Some(_), Some(_)) => (own, "ClientPayloadError"),
         (None, Some(code)) => (os_words(code), "ClientOSError"),
         (None, None) => ("Server disconnected".to_owned(), "ServerDisconnectedError"),
@@ -678,7 +682,8 @@ mod tests {
     // What aiohttp raises of a request that got no answer, by what the
     // client tells of it: a session's timeout, a connection's
     // (`Connection timeout to host {url}`, aiohttp's client), a connection
-    // lost; one that could not be made in the client's words.
+    // lost; one that could not be made, and a body cut by a reset, in the
+    // client's words.
     #[test]
     fn a_request_that_got_no_answer_is_worded_as_aiohttp_words_it() {
         let url = reqwest::Url::parse("https://discord.com/api/v10/channels/1/messages").unwrap();
