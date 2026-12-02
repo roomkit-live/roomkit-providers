@@ -35,19 +35,19 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 type Connections = Mutex<HashMap<String, Arc<Connection>>>;
 
 /// One independent WebSocket per voice session, speaking the GPT-Live protocol.
-pub struct OpenAiLiveProvider {
+pub struct OpenAILiveProvider {
     config: Arc<OpenAiLiveConfig>,
     connections: Arc<Connections>,
     callbacks: Arc<Callbacks>,
 }
-impl std::fmt::Debug for OpenAiLiveProvider {
+impl std::fmt::Debug for OpenAILiveProvider {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OpenAiLiveProvider")
+        f.debug_struct("OpenAILiveProvider")
             .field("config", &self.config)
             .finish_non_exhaustive()
     }
 }
-impl OpenAiLiveProvider {
+impl OpenAILiveProvider {
     /// Construct a provider without opening a network connection.
     ///
     /// # Errors
@@ -150,14 +150,14 @@ impl Drop for Opening {
         }
     }
 }
-impl Drop for OpenAiLiveProvider {
+impl Drop for OpenAILiveProvider {
     fn drop(&mut self) {
         for c in lock(&self.connections).values() {
             c.request_close();
         }
     }
 }
-impl RealtimeVoiceProvider for OpenAiLiveProvider {
+impl RealtimeVoiceProvider for OpenAILiveProvider {
     fn name(&self) -> &'static str {
         "OpenAILiveProvider"
     }

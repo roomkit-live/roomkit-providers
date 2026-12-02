@@ -1,5 +1,5 @@
 //! Interactive peer for timing, restart, and connection loss tests.
-use super::{HostedReasoning, OpenAiLiveConfig, OpenAiLiveProvider};
+use super::{HostedReasoning, OpenAILiveProvider, OpenAiLiveConfig};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -13,13 +13,13 @@ use tokio_tungstenite::{
 };
 
 pub(super) type Socket = WebSocketStream<TcpStream>;
-pub(super) async fn setup(gap: Duration, close: Duration) -> (TcpListener, OpenAiLiveProvider) {
+pub(super) async fn setup(gap: Duration, close: Duration) -> (TcpListener, OpenAILiveProvider) {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let mut config = OpenAiLiveConfig::hosted("offline", HostedReasoning::new("backend"));
     config.base_url = format!("ws://{}", listener.local_addr().unwrap());
     config.turn_gap = gap;
     config.close_timeout = close;
-    (listener, OpenAiLiveProvider::new(config).unwrap())
+    (listener, OpenAILiveProvider::new(config).unwrap())
 }
 #[expect(
     clippy::result_large_err,

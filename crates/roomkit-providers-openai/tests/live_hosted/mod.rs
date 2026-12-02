@@ -7,7 +7,7 @@
 
 use roomkit::voice::{VoiceSession, VoiceSessionOptions, VoiceSessionState};
 use roomkit_providers_client::harness::websocket::{Frame, WebSocketPeer};
-use roomkit_providers_openai::live::{HostedReasoning, OpenAiLiveConfig, OpenAiLiveProvider};
+use roomkit_providers_openai::live::{HostedReasoning, OpenAILiveProvider, OpenAiLiveConfig};
 use roomkit_realtime::{ConnectOptions, RealtimeVoiceProvider};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -56,12 +56,12 @@ fn options() -> ConnectOptions {
     }
 }
 
-fn provider(url: &str) -> OpenAiLiveProvider {
+fn provider(url: &str) -> OpenAILiveProvider {
     let mut backend = HostedReasoning::new("gpt-5.6-terra");
     backend.instructions = Some("Use the lookup tool.".into());
     let mut config = OpenAiLiveConfig::hosted("offline", backend);
     url.clone_into(&mut config.base_url);
-    OpenAiLiveProvider::new(config).unwrap()
+    OpenAILiveProvider::new(config).unwrap()
 }
 
 #[tokio::test]
@@ -201,13 +201,13 @@ fn hosted_identity_timing_and_catalogs() {
     assert!(
         !provider.supports_integrator_delegation() && !provider.supports_mid_session_reconfigure()
     );
-    let models = OpenAiLiveProvider::available_models();
+    let models = OpenAILiveProvider::available_models();
     assert_eq!(
         models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
         ["gpt-live-1.1", "gpt-live-1"]
     );
     assert!(models.iter().all(|m| m.supports_vision == Some(false)));
-    let voices = OpenAiLiveProvider::available_voices();
+    let voices = OpenAILiveProvider::available_voices();
     assert_eq!(voices.len(), 23);
     assert!(
         voices
@@ -216,7 +216,7 @@ fn hosted_identity_timing_and_catalogs() {
     );
     let mut config = OpenAiLiveConfig::hosted("offline", HostedReasoning::new("r"));
     config.turn_gap = Duration::ZERO;
-    assert!(OpenAiLiveProvider::new(config).is_err());
+    assert!(OpenAILiveProvider::new(config).is_err());
 }
 
 #[tokio::test]

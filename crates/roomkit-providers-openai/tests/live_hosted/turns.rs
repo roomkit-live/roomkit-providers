@@ -97,7 +97,7 @@ async fn overlapping_turns_close_on_their_own_gaps_and_disconnect_flushes() {
     server.await.unwrap();
 }
 
-fn subscribe(provider: &super::OpenAiLiveProvider) -> tokio::sync::mpsc::UnboundedReceiver<Value> {
+fn subscribe(provider: &super::OpenAILiveProvider) -> tokio::sync::mpsc::UnboundedReceiver<Value> {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     macro_rules! boundary {
         ($register:ident, $name:literal) => {{

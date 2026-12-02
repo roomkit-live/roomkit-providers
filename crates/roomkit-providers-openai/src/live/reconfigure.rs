@@ -1,10 +1,10 @@
-use super::{OpenAiLiveProvider, Result, append, config::format_tools};
+use super::{OpenAILiveProvider, Result, append, config::format_tools};
 use roomkit::voice::VoiceSession;
 use roomkit_realtime::{ConnectOptions, ReconfigureOptions};
 use serde_json::json;
 use std::sync::Arc;
 
-impl OpenAiLiveProvider {
+impl OpenAILiveProvider {
     pub(super) async fn configure(
         &self,
         s: Arc<VoiceSession>,

@@ -1,4 +1,4 @@
-use super::OpenAiLiveProvider;
+use super::OpenAILiveProvider;
 use roomkit::voice::VoiceInfo;
 use roomkit_ai::ModelInfo;
 type VoiceRow = (
@@ -45,7 +45,7 @@ const VOICES: &[VoiceRow] = &[
     ("shida", "Shida", "ja", Some("male"), None),
     ("noeul", "Noeul", "ko", Some("female"), None),
 ];
-impl OpenAiLiveProvider {
+impl OpenAILiveProvider {
     /// Offline catalog of GPT-Live voices.
     pub fn available_voices() -> Vec<VoiceInfo> {
         VOICES

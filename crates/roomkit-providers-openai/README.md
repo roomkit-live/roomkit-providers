@@ -13,7 +13,7 @@ The OpenAI model provider of RoomKit Providers.
   `OpenAIConfig` of RoomKit's Python implementation: the same names, the same
   defaults, and the JSON it gives with `model_dump(mode="json")`, read and
   written;
-- With the optional `live` feature, `live::OpenAiLiveProvider` implements
+- With the optional `live` feature, `live::OpenAILiveProvider` implements
   `RealtimeVoiceProvider` over WebSocket. Select the reasoning model with
   `OpenAiLiveConfig::hosted(api_key, HostedReasoning::new(model))`. The live
   model defaults to `gpt-live-1.1`. Its usage reports session seconds and
