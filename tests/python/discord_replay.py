@@ -70,18 +70,23 @@ NONCE = b"<nonce>"
 NONCE_MEMBER = re.compile(rb'"nonce"\s*:\s*"(\d+)"')
 
 # The send cases the Rust replay names, with the start of each difference:
-# an exception of discord.py or of aiohttp, which no provider reproduces.
-# A channel of no id is not among them: the package raises Python's
-# ValueError, in its words.
+# an exception of discord.py, which no provider reproduces; a connection
+# refused, which the fake serves as a lost one (the request read, the
+# connection closed), so that the bot reads a server that disconnected,
+# and sends a lookup, a GET, once more, as aiohttp does of a lost
+# connection. An id that is no Discord id is not among them: the package
+# raises Python's ValueError, in its words.
 NAMED_SENDS = {
     "a_reaction_to_an_unknown_message": ["a NotFound no provider reproduces"],
     "a_reaction_in_an_unknown_channel": ["a NotFound no provider reproduces"],
     "a_reaction_of_an_unknown_emoji": ["a HTTPException no provider reproduces"],
     "a_reaction_forbidden": ["a Forbidden no provider reproduces"],
-    "the_connection_refused": ["a ClientConnectorError no provider reproduces"],
-    "the_read_timed_out": ["a TimeoutError no provider reproduces"],
-    "the_connection_lost": ["a ServerDisconnectedError no provider reproduces"],
+    "the_connection_refused": ["the result"],
+    "the_channel_read_refused": ["2 requests sent, where Python sent 1", "the result"],
 }
+
+# A connection the capture lost once the request was read, and one refused.
+LOST, REFUSED = "the connection is lost", "connection refused"
 
 # The emoji of the reaction a replay dispatches after a case's frame: once
 # ``on_event`` has it, the gateway has handled the case's frame.
@@ -188,7 +193,8 @@ async def replay_send(case: dict[str, Any], session: dict[str, Any], fake: Fake)
     made_known = case["config"]["gateway"]
     built = bot.DiscordConfig(**config)
     replayed = Replayed(key=config["bot_token"])
-    short = SHORT_TIMEOUTS.get(set_apart(case))
+    served = served_as_the_rust_replay(case)
+    short = SHORT_TIMEOUTS.get(set_apart(served))
     async with contextlib.AsyncExitStack() as stack:
         fake_gateway = None
         if made_known is not None:
@@ -201,7 +207,7 @@ async def replay_send(case: dict[str, Any], session: dict[str, Any], fake: Fake)
             running = await started(gateway, nothing_emitted, fake_gateway)
         measures = Measures()
         provider._telemetry = measures
-        fake.answer(*(reply_of(exchange["response"]) for exchange in case["exchanges"]))
+        fake.answer(*(reply_of(exchange["response"]) for exchange in served["exchanges"]))
         try:
             replayed.result = await called(provider, case["request"])
         except (ProviderError, ValueError) as error:
@@ -217,6 +223,19 @@ async def replay_send(case: dict[str, Any], session: dict[str, Any], fake: Fake)
     await fake.served()
     replayed.seen = named_nonces(list(fake.seen))
     return replayed
+
+
+def served_as_the_rust_replay(case: dict[str, Any]) -> dict[str, Any]:
+    """`case` as the fake serves it, as the Rust replay serves it: a
+    connection lost once the request was read as one refused, the request
+    read, then the connection closed, which the bot reads as a server that
+    disconnected, as aiohttp did. The shared replay serves a lost
+    connection as a silent one, which a timeout ends."""
+    case = copy.deepcopy(case)
+    for exchange in case["exchanges"]:
+        if exchange["response"].get("failure") == LOST:
+            exchange["response"]["failure"] = REFUSED
+    return case
 
 
 def named_nonces(seen: list[Seen]) -> list[Seen]:

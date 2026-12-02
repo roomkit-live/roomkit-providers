@@ -7,12 +7,12 @@ here, once, for every Discord vendor the native module holds.
 - The gateway is a RoomKit source (``BaseSourceProvider``). Started, it
   reads the native gateway's events as a stream, as RoomKit's source reads
   discord.py's: each in a task of its own, as discord.py dispatches each
-  event; a message emitted, a reaction handed to ``on_event``, an exception
-  of either logged and the reading going on. A message whose first
-  attachment RoomKit's ``MediaContent`` refuses, which RoomKit's default
-  parser raises of, is logged as an error, and left out. It is connected
-  once the native gateway is; Discord closing it for good raises RoomKit's
-  ``ProviderError``, its status ``ERROR``.
+  event; a message emitted, a reaction handed to ``on_event`` (the bot's
+  own dropped), an exception of either logged and the reading going on. A
+  message whose first attachment RoomKit's ``MediaContent`` refuses, which
+  RoomKit's default parser raises of, is logged as an error, and left
+  out. It is connected once the native gateway is; Discord closing it for
+  good raises RoomKit's ``ProviderError``, its status ``ERROR``.
 - The provider is a RoomKit ``DiscordProvider`` over the gateway's bot: the
   event crosses as JSON with the recipient; the result comes back as
   RoomKit's ``ProviderResult``, a refusal among them; an error raised in
@@ -20,7 +20,8 @@ here, once, for every Discord vendor the native module holds.
   ``ValueError`` where RoomKit's raises one. How long the request took is
   written on the telemetry RoomKit's channel hands the provider
   (``roomkit.delivery.send_ms``), as RoomKit's own provider writes it; a
-  send Discord refused is logged as the warning RoomKit's provider logs.
+  send Discord refused, or that got no answer, is logged as the warning
+  RoomKit's provider logs.
 
 A host's own parser is handed a ``DiscordMessage`` (``_message``). A
 vendor's readers are module functions made here (``message_reader``,

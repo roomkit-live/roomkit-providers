@@ -13,7 +13,8 @@
 //! exception the send raised in its place, with how long each request it
 //! measured took (`roomkit.delivery.send_ms`, read on a telemetry of the
 //! call's own) and the provider the measure names, and the warning
-//! `RoomKit`'s provider logs of a send Discord refused, which Python logs.
+//! `RoomKit`'s provider logs of a send Discord refused or that got no
+//! answer, which Python logs.
 //! A reaction crosses the same way, its result `null`, with no warning.
 
 use std::future::Future;
