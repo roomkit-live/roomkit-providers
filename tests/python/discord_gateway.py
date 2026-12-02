@@ -6,7 +6,8 @@ harness's ``GatewayFake`` serves them (``harness::discord`` of
 To each connection it sends HELLO; on IDENTIFY, where the case's gateway is
 ready, READY and a ``GUILD_CREATE`` of each of its guilds; it acknowledges
 each heartbeat, answers RESUME with RESUMED, and sends each frame a test
-dispatches. It can close a connection with a code of Discord's. The
+dispatches. It can hold READY until a test sends it, and close a
+connection with a code of Discord's. The
 WebSocket protocol is written here, on asyncio's streams: the tests install
 no WebSocket library.
 """
@@ -135,9 +136,12 @@ class _Socket:
 
 class GatewayFake:
     """A fake of Discord's gateway on a loopback port of its own, serving
-    `session`'s frames as the case's `gateway` names them."""
+    `session`'s frames as the case's `gateway` names them: READY held, where
+    `ready_held`, until the test sends it (``send_ready``)."""
 
-    def __init__(self, session: dict[str, Any], gateway: dict[str, Any]) -> None:
+    def __init__(
+        self, session: dict[str, Any], gateway: dict[str, Any], *, ready_held: bool = False
+    ) -> None:
         self.script = Script.of(session, gateway)
         self.identifies: list[dict[str, Any]] = []
         self.port = 0
@@ -145,6 +149,10 @@ class GatewayFake:
         self._socket: _Socket | None = None
         self._connected = asyncio.Event()
         self._identified = asyncio.Event()
+        self._asked = asyncio.Event()
+        self._ready = asyncio.Event()
+        if not ready_held:
+            self._ready.set()
         self._serving: set[asyncio.Task[None]] = set()
         self._last = 0
 
@@ -171,6 +179,14 @@ class GatewayFake:
     async def identified(self) -> None:
         """Returns once a client identified, and was answered."""
         await asyncio.wait_for(self._identified.wait(), DEADLINE)
+
+    async def asked(self) -> None:
+        """Returns once a client sent IDENTIFY, answered or not."""
+        await asyncio.wait_for(self._asked.wait(), DEADLINE)
+
+    def send_ready(self) -> None:
+        """Sends READY, held until now, to the client that identified."""
+        self._ready.set()
 
     async def dispatch(self, frame: dict[str, Any]) -> None:
         """Sends `frame`, a dispatch, to the client connected."""
@@ -220,6 +236,8 @@ class GatewayFake:
         op = sent.get("op")
         if op == 2:
             self.identifies.append(sent)
+            self._asked.set()
+            await self._ready.wait()
             for frame in self.script.ready:
                 self._last = max(self._last, frame.get("s") or 0)
                 await socket.send_json(frame)

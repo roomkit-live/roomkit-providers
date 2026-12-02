@@ -8,14 +8,21 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import subprocess
+import sys
+import textwrap
 import unittest
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from discord_gateway import DEADLINE, GatewayFake
 from discord_replay import driven, event_of, fixture, replay_send, started
 from fake_endpoint import Fake
 from roomkit.models.delivery import InboundMessage
+from roomkit.models.event import TextContent
 from roomkit.providers.ai import ProviderError
+from roomkit.sources.base import SourceStatus
 from roomkit_providers.discord import bot
 
 TOKEN = "placeholder-not-a-key"
@@ -40,6 +47,293 @@ class Arrivals:
     async def first(self) -> InboundMessage:
         await asyncio.wait_for(self._arrived.wait(), DEADLINE)
         return self.emitted[0]
+
+
+@asynccontextmanager
+async def gateway_on(
+    fake: GatewayFake | None = None, **arguments: Any
+) -> AsyncIterator[tuple[bot.DiscordGateway, GatewayFake]]:
+    """A gateway of the inbound cases' configuration, connecting to `fake`,
+    or to a fake of its own that makes it ready."""
+    inbound = fixture("inbound")
+    made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
+    async with Fake() as rest, fake or GatewayFake(inbound["session"], made_known) as served:
+        built = bot.DiscordConfig(bot_token=TOKEN)
+        gateway, _, _ = driven(built, served.url, rest.port, **arguments)
+        yield gateway, served
+
+
+class Statuses:
+    """Each status a gateway's source is set to from now on, as RoomKit's
+    kit hears them, awaited."""
+
+    def __init__(self, gateway: bot.DiscordGateway) -> None:
+        self.heard: list[SourceStatus] = []
+        self._changed = asyncio.Event()
+        gateway._watch_status(self._heard)
+
+    def _heard(self, status: SourceStatus) -> None:
+        self.heard.append(status)
+        self._changed.set()
+
+    async def reached(self, status: SourceStatus) -> None:
+        async with asyncio.timeout(DEADLINE):
+            while status not in self.heard:
+                self._changed.clear()
+                await self._changed.wait()
+
+
+def frame_of(name: str) -> dict[str, Any]:
+    """The dispatch of the inbound case `name`."""
+    return case_named(fixture("inbound"), name)["request"]["frame"]
+
+
+class HeldEnd:
+    """A native gateway whose first stream of events holds its end until
+    the test releases it: the start it was given to ends only then, after
+    whatever the test did meanwhile. Its wait until connected, where
+    `connected_held`, answers True once the test releases it."""
+
+    def __init__(self, native: Any, *, connected_held: bool = False) -> None:
+        self._native = native
+        self.release = asyncio.Event()
+        # Set once the first stream ended, its end held.
+        self.ended = asyncio.Event()
+        self.restarted = asyncio.Event()
+        self.connected_at = asyncio.Event()
+        if not connected_held:
+            self.connected_at.set()
+        self._starts = 0
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._native, name)
+
+    async def connected(self) -> bool:
+        if self.connected_at.is_set():
+            return await self._native.connected()
+        await self.connected_at.wait()
+        return True
+
+    async def start(self) -> Any:
+        events = await self._native.start()
+        self._starts += 1
+        if self._starts > 1:
+            self.restarted.set()
+            return events
+        return _Held(events, self)
+
+
+class _Held:
+    def __init__(self, events: Any, held: HeldEnd) -> None:
+        self._events = events
+        self._held = held
+
+    async def next(self) -> Any:
+        batch = await self._events.next()
+        if batch is None:
+            self._held.ended.set()
+            await self._held.release.wait()
+        return batch
+
+    def close(self) -> None:
+        self._events.close()
+
+
+class LifecycleTests(unittest.IsolatedAsyncioTestCase):
+    # The source is CONNECTING from its start until the gateway's READY,
+    # CONNECTED then, and STOPPED once stopped: never CONNECTED after.
+    async def test_the_source_connects_on_ready(self) -> None:
+        inbound = fixture("inbound")
+        made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
+        held = GatewayFake(inbound["session"], made_known, ready_held=True)
+        async with gateway_on(held) as (gateway, fake):
+            statuses = Statuses(gateway)
+            running = asyncio.create_task(gateway.start(Arrivals().emit))
+            await fake.asked()
+            self.assertEqual(statuses.heard, [SourceStatus.CONNECTING])
+            fake.send_ready()
+            await statuses.reached(SourceStatus.CONNECTED)
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
+            self.assertEqual(gateway.status, SourceStatus.STOPPED)
+        self.assertEqual(statuses.heard, [SourceStatus.CONNECTING, SourceStatus.CONNECTED])
+
+    # A gateway that gets connected once its source was stopped leaves the
+    # source stopped.
+    async def test_a_stopped_source_is_not_connected_after(self) -> None:
+        async with gateway_on() as (gateway, _):
+            held = HeldEnd(gateway._native, connected_held=True)
+            gateway._native = held
+            statuses = Statuses(gateway)
+            running = asyncio.create_task(gateway.start(Arrivals().emit))
+            await statuses.reached(SourceStatus.CONNECTING)
+            await gateway.stop()
+            await asyncio.wait_for(held.ended.wait(), DEADLINE)
+            # The wait until connected answers first, then the start ends.
+            held.connected_at.set()
+            held.release.set()
+            await asyncio.wait_for(running, DEADLINE)
+            self.assertEqual(gateway.status, SourceStatus.STOPPED)
+        self.assertEqual(statuses.heard, [SourceStatus.CONNECTING])
+
+    # A start while another runs is refused with RoomKit's ProviderError,
+    # and changes nothing: the running start stays connected.
+    async def test_a_second_start_is_refused_and_changes_nothing(self) -> None:
+        async with gateway_on() as (gateway, fake):
+            statuses = Statuses(gateway)
+            running = await started(gateway, Arrivals().emit, fake)
+            await statuses.reached(SourceStatus.CONNECTED)
+            with self.assertRaises(ProviderError) as raised:
+                await gateway.start(Arrivals().emit)
+            self.assertEqual(str(raised.exception), "discord: the gateway is started already")
+            self.assertEqual(gateway.status, SourceStatus.CONNECTED)
+            self.assertEqual(gateway._native.status, "connected")
+            self.assertFalse(running.done())
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
+
+    # A start stopped, then started again before the first start returned:
+    # the first start's end leaves the new connection alone.
+    async def test_a_start_after_a_stop_keeps_its_connection(self) -> None:
+        async with gateway_on() as (gateway, fake):
+            held = HeldEnd(gateway._native)
+            gateway._native = held
+            arrivals = Arrivals()
+            first = await started(gateway, arrivals.emit, fake)
+            await gateway.stop()
+            second = asyncio.create_task(gateway.start(arrivals.emit))
+            await asyncio.wait_for(held.restarted.wait(), DEADLINE)
+            self.assertTrue(await asyncio.wait_for(held.connected(), DEADLINE))
+            held.release.set()
+            await asyncio.wait_for(first, DEADLINE)
+            self.assertEqual(held.status, "connected")
+            self.assertFalse(second.done())
+            await fake.dispatch(frame_of("a_text_in_a_guild"))
+            self.assertEqual((await arrivals.first()).content.body, "Hello, is my order shipped?")
+            await gateway.stop()
+            await asyncio.wait_for(second, DEADLINE)
+
+    # A start cancelled closes the gateway's connection, as one that ends.
+    async def test_a_cancelled_start_closes_the_connection(self) -> None:
+        async with gateway_on() as (gateway, fake):
+            running = await started(gateway, Arrivals().emit, fake)
+            running.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(running, DEADLINE)
+            self.assertEqual(gateway._native.status, "stopped")
+            # The gateway can be started again.
+            statuses = Statuses(gateway)
+            running = asyncio.create_task(gateway.start(Arrivals().emit))
+            await statuses.reached(SourceStatus.CONNECTING)
+            await statuses.reached(SourceStatus.CONNECTED)
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
+
+    # Each message emitted is counted, as RoomKit's source counts it: read
+    # by the default parser, or by a host's.
+    async def test_each_message_emitted_is_counted(self) -> None:
+        def parser(message: Any, bot_user_id: int | None) -> InboundMessage:
+            body = TextContent(body=message.content)
+            return InboundMessage(channel_id="discord", sender_id="1", content=body)
+
+        for arguments in ({}, {"parser": parser}):
+            with self.subTest(parser="parser" in arguments):
+                async with gateway_on(**arguments) as (gateway, fake):
+                    arrivals = Arrivals()
+                    running = await started(gateway, arrivals.emit, fake)
+                    await fake.dispatch(frame_of("a_text_in_a_guild"))
+                    await arrivals.first()
+                    await asyncio.sleep(0)
+                    health = await gateway.healthcheck()
+                    self.assertEqual(health.messages_received, 1)
+                    self.assertIsNotNone(health.last_message_at)
+                    await gateway.stop()
+                    await asyncio.wait_for(running, DEADLINE)
+
+    # An exception of a host's parser, or of on_event, is logged as an
+    # error, as discord.py logs one, and the reading goes on.
+    async def test_an_exception_of_a_handler_is_logged(self) -> None:
+        def parser(message: Any, bot_user_id: int | None) -> InboundMessage:
+            if message.content.startswith("Hello"):
+                raise ValueError("the parser failed")
+            return InboundMessage(
+                channel_id="discord", sender_id="1", content=TextContent(body=message.content)
+            )
+
+        def on_event(event: dict[str, str]) -> None:
+            raise ValueError("on_event failed")
+
+        reaction = frame_of("a_reaction_added")
+        async with gateway_on(parser=parser, on_event=on_event) as (gateway, fake):
+            arrivals = Arrivals()
+            running = await started(gateway, arrivals.emit, fake)
+            with self.assertLogs(LOGGER, "ERROR") as logged:
+                await fake.dispatch(frame_of("a_text_in_a_guild"))
+                await fake.dispatch(reaction)
+                await fake.dispatch(frame_of("a_text_beyond_ascii"))
+                await arrivals.first()
+                await asyncio.sleep(0)
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
+        failures = [str(record.exc_info[1]) for record in logged.records if record.exc_info]
+        self.assertEqual(sorted(failures), ["on_event failed", "the parser failed"])
+        self.assertEqual(len(arrivals.emitted), 1)
+
+
+def run(script: str) -> subprocess.CompletedProcess[str]:
+    """`script` run in a new interpreter, after a send of the bot: the
+    process's first call into the native module."""
+    prelude = textwrap.dedent("""
+        import asyncio, os, warnings
+        from roomkit.models.enums import ChannelType
+        from roomkit.models.event import EventSource, RoomEvent, TextContent
+        from roomkit.sources.base import SourceStatus
+        from roomkit_providers.discord import bot
+
+        warnings.filterwarnings("ignore", category=DeprecationWarning)
+        source = EventSource(channel_id="agent", channel_type=ChannelType.AI)
+        event = RoomEvent(room_id="room-1", source=source, content=TextContent(body="Hello"))
+        gateway = bot.DiscordGateway(bot.DiscordConfig(bot_token="placeholder-not-a-key"))
+        provider = bot.DiscordBot(gateway)
+        asyncio.run(provider.send(event, "1"))
+
+        async def emit(message):
+            pass
+    """)
+    return subprocess.run(
+        [sys.executable, "-X", "faulthandler", "-I", "-c", prelude + textwrap.dedent(script)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+class ForkTests(unittest.TestCase):
+    # A child forked after its parent's first call starts no gateway and
+    # sends nothing, each refused with RuntimeError: the source's status
+    # stays as it was, its stop and the bot's close do nothing.
+    def test_a_forked_child_starts_and_sends_nothing(self) -> None:
+        result = run("""
+            pid = os.fork()
+            if pid == 0:
+                refused = 0
+                for call in (lambda: asyncio.run(gateway.start(emit)),
+                             lambda: asyncio.run(provider.send(event, "1")),
+                             lambda: bot.DiscordGateway(bot.DiscordConfig(bot_token="x"))):
+                    try:
+                        call()
+                    except RuntimeError:
+                        refused += 1
+                unchanged = gateway.status == SourceStatus.STOPPED
+                stopped = asyncio.run(gateway.stop()) is None
+                quiet = stopped and asyncio.run(provider.close()) is None
+                os._exit(0 if refused == 3 and unchanged and quiet else 7)
+            _, status = os.waitpid(pid, 0)
+            print("child:", os.waitstatus_to_exitcode(status))
+        """)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("child: 0", result.stdout)
 
 
 class LoggedTests(unittest.IsolatedAsyncioTestCase):

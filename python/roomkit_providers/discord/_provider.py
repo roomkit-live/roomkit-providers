@@ -61,6 +61,8 @@ Sent = tuple[str | BaseException, list[tuple[float, str]], str | None]
 
 # What a gateway that closed for good says, where Discord said nothing.
 CLOSED = "Discord closed the gateway's connection"
+# Why a start is refused while another runs, as the native gateway says it.
+STARTED = "the gateway is started already"
 
 
 class Gateway[C: BaseModel](BaseSourceProvider):
@@ -112,6 +114,11 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         self._on_event = on_event
         self._native = native
         self._handling: set[asyncio.Task[None]] = set()
+        # The start that owns the native gateway's connection: the one whose
+        # native start succeeded, until a stop or its own end. Starts and
+        # stops take turns on the native gateway.
+        self._running: object | None = None
+        self._turn = asyncio.Lock()
 
     @property
     def name(self) -> str:
@@ -122,36 +129,70 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         """Connect to Discord's gateway as the bot, and emit each message it
         reads until the gateway is stopped. Discord closing the connection
         for good raises RoomKit's ``ProviderError``, the status ``ERROR``
-        with its words."""
-        self._reset_stop()
-        self._set_status(SourceStatus.CONNECTING)
+        with its words. A start while another runs is refused with
+        RoomKit's ``ProviderError``, the running one left as it is."""
         _process.start()
         native = self._native
-        watching: asyncio.Task[None] | None = None
+        mine = object()
+        events = await self._started(mine)
+        watching = asyncio.create_task(self._connected())
         try:
             with failing_as_roomkit():
-                events = await native.start()
-                watching = asyncio.create_task(self._connected())
                 try:
                     while (batch := await events.next()) is not None:
                         for item in json.loads(batch):
                             self._handle(item, emit)
                 finally:
                     events.close()
-            if native.status == "error":
+            if self._running is mine and native.status == "error":
                 raise ProviderError(native.error or CLOSED, provider=native.label)
         except Exception as exc:
-            self._set_status(SourceStatus.ERROR, str(exc))
+            if self._running is mine:
+                self._set_status(SourceStatus.ERROR, str(exc))
             raise
         finally:
-            if watching is not None:
-                watching.cancel()
+            watching.cancel()
+            await self._released(mine)
+
+    async def _started(self, mine: object) -> _native._Stream:
+        """The native gateway started, for the start `mine`: its stream of
+        events. Refused while another start owns the gateway, before
+        anything of the source changes."""
+        native = self._native
+        async with self._turn:
+            if self._running is not None:
+                raise ProviderError(
+                    f"{native.label}: {STARTED}", provider=native.label, before_request=True
+                )
+            self._reset_stop()
+            self._set_status(SourceStatus.CONNECTING)
+            try:
+                with failing_as_roomkit():
+                    events = await native.start()
+            except asyncio.CancelledError:
+                await self._closed()
+                raise
+            except Exception as exc:
+                self._set_status(SourceStatus.ERROR, str(exc))
+                raise
+            self._running = mine
+            return events
+
+    async def _released(self, mine: object) -> None:
+        """Closes the native gateway's connection where the start `mine`
+        still owns it: never one a stop ended and a newer start opened."""
+        async with self._turn:
+            if self._running is not mine:
+                return
+            self._running = None
             await self._closed()
 
     async def stop(self) -> None:
         """Disconnect from Discord's gateway and stop receiving."""
-        await super().stop()
-        await self._closed()
+        async with self._turn:
+            self._running = None
+            await super().stop()
+            await self._closed()
         logger.info("Discord source stopped")
 
     async def _closed(self) -> None:
