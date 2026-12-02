@@ -196,10 +196,11 @@ async fn a_transport_failure_says_how_far_its_request_went() {
         length.transport_of(),
         Some(transport(false, Some(length_cut)))
     );
-    // A port nothing listens on refuses the connection.
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let closed = listener.local_addr().unwrap();
-    drop(listener);
+    // A port bound and not listening, held to the test's end, refuses the
+    // connection; no other test's fake takes it.
+    let unlistened = tokio::net::TcpSocket::new_v4().unwrap();
+    unlistened.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+    let closed = unlistened.local_addr().unwrap();
     let refused_url = reqwest::Url::parse(&format!("http://{closed}{PATH}")).unwrap();
     let refused = client.send(call(&refused_url)).await.unwrap_err();
     let refused = refused.transport_of().unwrap();
