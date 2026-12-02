@@ -12,7 +12,9 @@ use roomkit::{
     model::{ChannelId, ParticipantId},
 };
 use roomkit_providers_openai::live::{OpenAILiveProvider, OpenAiLiveConfig};
-use roomkit_providers_websocket::{WebSocketConnection, WebSocketRealtimeTransport};
+use roomkit_providers_websocket::{
+    MAX_INBOUND_MESSAGE_BYTES, WebSocketConnection, WebSocketRealtimeTransport,
+};
 use roomkit_realtime::{RealtimeVoiceChannel, RealtimeVoiceChannelOptions, StartSessionOptions};
 use std::{net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
@@ -99,8 +101,8 @@ async fn upgrade(
     }
     // Allow a legal base64 envelope and discard oversize frames at the transport.
     socket
-        .max_message_size(512 * 1024)
-        .max_frame_size(512 * 1024)
+        .max_message_size(MAX_INBOUND_MESSAGE_BYTES)
+        .max_frame_size(MAX_INBOUND_MESSAGE_BYTES)
         .on_upgrade(move |socket| async move {
             if let Err(error) = conversation(socket, headers, site.config).await {
                 // Provider diagnostics can include arbitrary remote text. Keep it off the page.

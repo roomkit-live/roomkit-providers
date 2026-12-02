@@ -17,11 +17,13 @@ pub enum AudioFormat {
 }
 /// Maximum bytes of PCM accepted from a participant in one message.
 pub const MAX_INBOUND_AUDIO_FRAME_BYTES: usize = 256 * 1024;
+/// Upper bound for a JSON envelope, including its base64 PCM and metadata.
+pub const MAX_INBOUND_MESSAGE_BYTES: usize = 2 * MAX_INBOUND_AUDIO_FRAME_BYTES;
 
 pub(super) fn audio(message: Message) -> Option<Bytes> {
     match message {
         Message::Binary(bytes) if bytes.len() <= MAX_INBOUND_AUDIO_FRAME_BYTES => Some(bytes),
-        Message::Text(text) => {
+        Message::Text(text) if text.len() <= MAX_INBOUND_MESSAGE_BYTES => {
             let event = serde_json::from_str::<Value>(&text).ok()?;
             if event.get("type").and_then(Value::as_str) != Some("audio") {
                 return None;
@@ -32,7 +34,11 @@ pub(super) fn audio(message: Message) -> Option<Bytes> {
             }
             decode_pcm(encoded).map(Into::into)
         }
-        Message::Binary(_) | Message::Close(_) | Message::Ping(_) | Message::Pong(_) => None,
+        Message::Binary(_)
+        | Message::Text(_)
+        | Message::Close(_)
+        | Message::Ping(_)
+        | Message::Pong(_) => None,
     }
 }
 // Python's b64decode ignores non-alphabet ASCII and stops at the first
@@ -83,6 +89,17 @@ impl AudioFormat {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn json_envelope_is_bounded_even_when_its_audio_is_short() {
+        let payload = r#"{"type":"audio","data":"YQ=="}"#;
+        let mut text = " ".repeat(MAX_INBOUND_MESSAGE_BYTES - payload.len()) + payload;
+        assert_eq!(
+            audio(Message::Text(text.clone().into())).as_deref(),
+            Some(b"a".as_slice())
+        );
+        text.push(' ');
+        assert!(audio(Message::Text(text.into())).is_none());
+    }
     #[test]
     fn json_audio_observes_python_base64_padding_and_ignored_characters() {
         for (wire, expected) in [

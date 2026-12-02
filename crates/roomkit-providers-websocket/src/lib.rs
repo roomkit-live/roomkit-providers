@@ -19,7 +19,7 @@ use std::{
     fmt,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
-pub use wire::{AudioFormat, MAX_INBOUND_AUDIO_FRAME_BYTES};
+pub use wire::{AudioFormat, MAX_INBOUND_AUDIO_FRAME_BYTES, MAX_INBOUND_MESSAGE_BYTES};
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
