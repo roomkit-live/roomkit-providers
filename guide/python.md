@@ -846,20 +846,22 @@ await kit.attach_source("discord", gateway)
 
 - **What is sent and given is RoomKit's**: the requests discord.py sends,
   its rate limits and tries, the same `ProviderResult`, a refusal in
-  discord.py's words, the same `roomkit.delivery.send_ms` measure, and the
-  same warning of a send Discord refused (`Discord send failed: ...`,
-  `Discord channel lookup failed: ...`), logged on
-  `roomkit_providers.discord`.
+  discord.py's words, a request that got no answer in aiohttp's (`Server
+  disconnected`, `TimeoutError`), the same `roomkit.delivery.send_ms`
+  measure, and the same warning of a send Discord refused or that got no
+  answer (`Discord send failed: ...`, `Discord channel lookup failed:
+  ...`), logged on `roomkit_providers.discord`. A lookup whose connection
+  was lost is sent once more, as aiohttp sends it.
 - **What the gateway emits is RoomKit's**: each message read as
   `parse_discord_message` reads it, each reaction handed to `on_event` as
-  the same dict, each event handled in a task of its own, as discord.py
-  dispatches them. An exception of a `parser` or of `on_event` is logged as
-  an error on `roomkit_providers.discord`, where discord.py logs it on
-  `discord.client`; so is a message whose first attachment RoomKit's
-  `MediaContent` refuses (an `ftp:`, `file:` or relative URL), with the
-  reason, where RoomKit's parser raises its `ValidationError`. A payload of
-  the gateway that does not read, which stops discord.py's reader, is
-  skipped and the reading goes on.
+  the same dict, the bot's own dropped, each event handled in a task of
+  its own, as discord.py dispatches them. An exception of a `parser` or of
+  `on_event` is logged as an error on `roomkit_providers.discord`, where
+  discord.py logs it on `discord.client`; so is a message whose first
+  attachment RoomKit's `MediaContent` refuses (an `ftp:`, `file:` or
+  relative URL), with the reason, where RoomKit's parser raises its
+  `ValidationError`. A payload of the gateway that does not read, which
+  stops discord.py's reader, is skipped and the reading goes on.
 - **No `client`**: the gateway holds no `discord.Client`. A `parser` is
   handed the package's `DiscordMessage` (from `roomkit_providers.discord`),
   which carries what RoomKit's parser reads of discord.py's message, its
@@ -884,7 +886,11 @@ await kit.attach_source("discord", gateway)
   missing permission) raises RoomKit's `ProviderError` with Discord's
   status and discord.py's words, where RoomKit's lets discord.py's
   `NotFound`, `Forbidden` or `HTTPException` out.
-- **A connection that failed** in `send` or `send_reaction` raises
+- **A connection that cannot be made** fails `send` in the client's words
+  (`the connection to the provider failed`), where RoomKit's result
+  carries aiohttp's (`Cannot connect to host discord.com:443 ssl:default
+  [...]`), which name the address and the system's reason the client does
+  not tell. In `send_reaction`, a request that got no answer raises
   RoomKit's `ProviderError` in the client's words, where RoomKit's lets
   aiohttp's exception out.
 - **Discord closing the gateway for good** ends `start` in an exception,

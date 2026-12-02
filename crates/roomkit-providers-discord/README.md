@@ -32,13 +32,15 @@ while let Some(event) = events.next().await {
   and connects again; it reads each dispatch as discord.py reads it, and
   keeps the guilds' channels and threads it makes known.
 - A message is read as Python's `parse_discord_message`; a reaction is the
-  dict Python's source hands `on_event`. A gateway `with_own_parser()`
-  hands each message unparsed instead, for the host's own parser (Python's
-  `parser`): a `DiscordMessage`, which `parse_discord_message` reads as
-  Python's does.
+  dict Python's source hands `on_event`, the bot's own dropped. A gateway
+  `with_own_parser()` hands each message unparsed instead, for the host's
+  own parser (Python's `parser`): a `DiscordMessage`, which
+  `parse_discord_message` reads as Python's does.
 - The bot (`DiscordProvider` of the core, named `discord`) sends on the
   shared client, with discord.py's rate limits and tries, a `data:` URI as
-  a file, a rich message as an embed, a reply with its reference.
+  a file, a rich message as an embed, a reply with its reference. A
+  request that got no answer is a failed send, as Python's, in aiohttp's
+  words where the client tells them (a connection lost, a timeout).
 
 The crate's tests replay the cases captured on RoomKit's Python provider
 and source (`tests/fixtures`, written by `scripts/generate_discord_cases.py`)
