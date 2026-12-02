@@ -4,12 +4,13 @@ use axum::{
     http::HeaderMap,
 };
 use futures_util::{
-    SinkExt, StreamExt,
+    FutureExt, SinkExt, StreamExt,
     stream::{SplitSink, SplitStream},
 };
 use roomkit::{ChannelError, voice::VoiceSession};
 use std::{
     fmt,
+    panic::{AssertUnwindSafe, catch_unwind},
     sync::{Arc, Mutex, Weak},
     time::Duration,
 };
@@ -60,7 +61,7 @@ pub(super) struct Peer {
     stop: watch::Sender<bool>,
     connection: Arc<WebSocketConnection>,
 }
-tokio::task_local! {static IN_READER: ();}
+tokio::task_local! {static READING_PEER: Weak<Peer>;}
 impl Peer {
     pub(super) fn new(
         session: Arc<VoiceSession>,
@@ -95,7 +96,10 @@ impl Peer {
     }
     pub(super) async fn stop(&self) {
         self.request_stop();
-        if IN_READER.try_with(|()| ()).is_err() {
+        if !READING_PEER
+            .try_with(|peer| std::ptr::eq(peer.as_ptr(), self))
+            .unwrap_or(false)
+        {
             self.connection.closed().await;
         }
     }
@@ -121,9 +125,9 @@ impl Peer {
                 let result = tokio::select! {
                     biased;
                     _ = closing.wait_for(|stop| *stop) => return,
-                    result = callback(Arc::clone(&self.session), audio.clone()) => result,
+                    result = AssertUnwindSafe(async { callback(Arc::clone(&self.session), audio.clone()).await }).catch_unwind() => result,
                 };
-                if result.is_err() {
+                if !matches!(result, Ok(Ok(()))) {
                     tracing::warn!("realtime WebSocket audio callback failed");
                 }
             }
@@ -134,7 +138,9 @@ impl Peer {
         reader: SplitStream<WebSocket>,
         transport: Weak<super::Inner>,
     ) {
-        IN_READER.scope((), self.read(reader, &transport)).await;
+        READING_PEER
+            .scope(Arc::downgrade(&self), self.read(reader, &transport))
+            .await;
         // Flush any automatic close reply before releasing the split halves.
         let _closed = tokio::time::timeout(Duration::from_secs(1), async {
             self.writer.lock().await.close().await
@@ -144,7 +150,9 @@ impl Peer {
             && WebSocketRealtimeTransport::remove(&inner, &self)
         {
             for callback in inner.disconnect.snapshot() {
-                callback(Arc::clone(&self.session));
+                if catch_unwind(AssertUnwindSafe(|| callback(Arc::clone(&self.session)))).is_err() {
+                    tracing::warn!("realtime WebSocket disconnect callback panicked");
+                }
             }
         }
         self.connection.release();

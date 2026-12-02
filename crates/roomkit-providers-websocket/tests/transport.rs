@@ -5,7 +5,7 @@
 )]
 use axum::{Router, extract::WebSocketUpgrade, http::HeaderMap, routing::get};
 use bytes::Bytes;
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{FutureExt, SinkExt, StreamExt};
 use roomkit::{
     ChannelError,
     model::Metadata,
@@ -27,9 +27,9 @@ use tokio_tungstenite::{
 type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
 type Admission = Result<Arc<WebSocketConnection>, ChannelError>;
 
-fn session() -> Arc<VoiceSession> {
+fn named_session(id: &str) -> Arc<VoiceSession> {
     Arc::new(VoiceSession::new(
-        "example".into(),
+        id.into(),
         "room".parse().unwrap(),
         "participant".parse().unwrap(),
         "voice".parse().unwrap(),
@@ -84,7 +84,7 @@ async fn authentication_rejection_leaves_the_session_available() {
         AudioFormat::Binary,
         Some(Arc::new(|_| Box::pin(async { Ok(None) }))),
     );
-    let session = session();
+    let session = named_session("listener");
     let (_, denied) = connect(transport.clone(), Arc::clone(&session)).await;
     assert_eq!(
         denied
@@ -128,7 +128,7 @@ async fn exchange() {
     let _remove = transport.on_client_disconnected(Arc::new(move |owner| {
         send.send(owner).unwrap();
     }));
-    let (owner, impostor) = (session(), session());
+    let (owner, impostor) = (named_session("example"), named_session("example"));
     let (mut client, admitted) = connect(transport.clone(), Arc::clone(&owner)).await;
     let handle = admitted.unwrap();
     assert_eq!(
@@ -172,4 +172,73 @@ async fn exchange() {
     assert!(audio.try_recv().is_err());
     transport.close().await.unwrap();
     assert!(closed.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn one_participants_reader_waits_for_another_participants_disconnect() {
+    let transport = WebSocketRealtimeTransport::default();
+    let other = named_session("other");
+    let (_other_socket, admission) = connect(transport.clone(), Arc::clone(&other)).await;
+    let other_connection = admission.unwrap();
+    let (client, admission) = connect(transport.clone(), named_session("caller")).await;
+    let _handle = admission.unwrap();
+    let (send, mut observations) = mpsc::unbounded_channel();
+    let disconnect = transport.clone();
+    let off = transport
+        .on_audio_received(Arc::new(move |_, _| {
+            let (disconnect, target, handle, send) = (
+                disconnect.clone(),
+                Arc::clone(&other),
+                Arc::clone(&other_connection),
+                send.clone(),
+            );
+            Box::pin(async move {
+                disconnect.disconnect(&target).await?;
+                send.send(handle.closed().now_or_never().is_some())?;
+                Ok(())
+            })
+        }))
+        .unwrap();
+    let mut client = client;
+    client
+        .send(Message::binary([0, 0].as_slice()))
+        .await
+        .unwrap();
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(3), observations.recv())
+            .await
+            .unwrap(),
+        Some(true)
+    );
+    off();
+    transport.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_panicking_observer_does_not_strand_the_socket_or_its_other_observers() {
+    let transport = WebSocketRealtimeTransport::default();
+    let _audio =
+        transport.on_audio_received(Arc::new(|_, _| std::panic::panic_any("audio observer")));
+    let (send, mut calls) = mpsc::unbounded_channel();
+    let _next = transport.on_audio_received(Arc::new(move |_, _| {
+        send.send(()).unwrap();
+        Box::pin(async { Ok(()) })
+    }));
+    let _off = transport
+        .on_client_disconnected(Arc::new(|_| std::panic::panic_any("disconnect observer")));
+    let (mut client, admission) = connect(transport.clone(), named_session("caller")).await;
+    let conn = admission.unwrap();
+    client
+        .send(Message::binary([0, 0].as_slice()))
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(3), calls.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    client.close(None).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(3), conn.closed())
+        .await
+        .unwrap();
+    transport.close().await.unwrap();
 }
