@@ -1,0 +1,3217 @@
+{
+ "generator": "scripts/generate_discord_cases.py",
+ "roomkit_version": "0.118.0.dev0",
+ "roomkit_commit": "7887138f6f0894d728511dd1d0eb07e546db82c4",
+ "roomkit_dirty": false,
+ "discord_version": "2.7.1",
+ "pydantic_version": "2.13.5",
+ "aiohttp_version": "3.14.5",
+ "python_version": "3.13.3",
+ "clock": "2026-01-01T00:00:00Z",
+ "notes": {
+  "environment": "No variable of the environment is read: neither the provider nor the code of discord.py a case runs reads one, and discord.py makes its aiohttp session without trust_env.",
+  "config": "The keyword arguments of DiscordConfig, the token a placeholder, and gateway: what the fake gateway made known before the first case, as in the send fixture. The cases of one configuration run in order on one connected source.",
+  "session": "What a started source and the fake exchange before any case, the same for every case whose gateway is ready: login, the two REST exchanges of discord.py's login, written as a case's are; url, the gateway URL discord.py connects to, as Discord's; identify, the IDENTIFY it sends, the token written <config key> and properties.os (sys.platform) <sys.platform>; intents, the flags its intents value sets; frames, every frame the fake gateway sent, in order: HELLO, READY, then a GUILD_CREATE of each guild the case's gateway names. The fake acknowledges each heartbeat (op 11), which is not written.",
+  "request": "frame is the dispatch the fake gateway sent the connected source, as sent: op 0, its sequence s, its event t and its payload d, written as Discord's documentation describes them. channel_id is the source's channel (DiscordGatewaySource's channel_id).",
+  "expected": "emitted is every InboundMessage the source emitted for the frame, through its default parser (parse_discord_message), dumped as JSON; events is every dict it handed on_event, in order. Both are empty for a frame the source drops.",
+  "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
+ },
+ "questioned": [
+  "a_forwarded_message",
+  "the_bot_s_own_reaction"
+ ],
+ "session": {
+  "login": [
+   {
+    "request": {
+     "method": "GET",
+     "url": "https://discord.com/api/v10/users/@me",
+     "headers": {
+      "authorization": "Bot <config key>",
+      "content-type": null,
+      "accept": "*/*",
+      "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+     },
+     "timeouts": {
+      "total": 300.0,
+      "sock_connect": 30.0
+     },
+     "body": null
+    },
+    "response": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "json": {
+      "id": "1300000000000000001",
+      "username": "roomkit-bot",
+      "discriminator": "0",
+      "global_name": null,
+      "avatar": null,
+      "public_flags": 0,
+      "avatar_decoration_data": null,
+      "collectibles": null,
+      "primary_guild": null,
+      "bot": true,
+      "flags": 0,
+      "banner": null,
+      "accent_color": null,
+      "bio": "",
+      "locale": "en-US",
+      "mfa_enabled": false,
+      "verified": true,
+      "email": null
+     }
+    }
+   },
+   {
+    "request": {
+     "method": "GET",
+     "url": "https://discord.com/api/v10/oauth2/applications/@me",
+     "headers": {
+      "authorization": "Bot <config key>",
+      "content-type": null,
+      "accept": "*/*",
+      "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+     },
+     "timeouts": {
+      "total": 300.0,
+      "sock_connect": 30.0
+     },
+     "body": null
+    },
+    "response": {
+     "status": 200,
+     "headers": {
+      "content-type": "application/json"
+     },
+     "json": {
+      "id": "1300000000000000001",
+      "name": "RoomKit Bot",
+      "icon": null,
+      "description": "",
+      "summary": "",
+      "type": null,
+      "is_monetized": false,
+      "is_verified": false,
+      "is_discoverable": false,
+      "bot_public": true,
+      "bot_require_code_grant": false,
+      "verify_key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "flags": 0,
+      "hook": true,
+      "redirect_uris": [],
+      "interactions_endpoint_url": null,
+      "role_connections_verification_url": null,
+      "owner": {
+       "id": "1300000000000000002",
+       "username": "owner",
+       "discriminator": "0",
+       "global_name": null,
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "team": null,
+      "approximate_guild_count": 1,
+      "bot": {
+       "id": "1300000000000000001",
+       "username": "roomkit-bot",
+       "discriminator": "0",
+       "global_name": null,
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null,
+       "bot": true
+      }
+     }
+    }
+   }
+  ],
+  "url": "wss://gateway.discord.gg/?v=10&encoding=json&compress=zlib-stream",
+  "identify": {
+   "op": 2,
+   "d": {
+    "token": "<config key>",
+    "properties": {
+     "os": "<sys.platform>",
+     "browser": "discord.py",
+     "device": "discord.py"
+    },
+    "compress": true,
+    "large_threshold": 250,
+    "intents": 53608189
+   }
+  },
+  "intents": [
+   "guilds",
+   "moderation",
+   "expressions",
+   "integrations",
+   "webhooks",
+   "invites",
+   "voice_states",
+   "guild_messages",
+   "dm_messages",
+   "guild_reactions",
+   "dm_reactions",
+   "guild_typing",
+   "dm_typing",
+   "message_content",
+   "guild_scheduled_events",
+   "auto_moderation_configuration",
+   "auto_moderation_execution",
+   "guild_polls",
+   "dm_polls"
+  ],
+  "frames": [
+   {
+    "op": 10,
+    "s": null,
+    "t": null,
+    "d": {
+     "heartbeat_interval": 41250
+    }
+   },
+   {
+    "op": 0,
+    "s": 1,
+    "t": "READY",
+    "d": {
+     "v": 10,
+     "user": {
+      "id": "1300000000000000001",
+      "username": "roomkit-bot",
+      "discriminator": "0",
+      "global_name": null,
+      "avatar": null,
+      "public_flags": 0,
+      "avatar_decoration_data": null,
+      "collectibles": null,
+      "primary_guild": null,
+      "bot": true,
+      "flags": 0,
+      "banner": null,
+      "accent_color": null,
+      "bio": "",
+      "locale": "en-US",
+      "mfa_enabled": false,
+      "verified": true,
+      "email": null
+     },
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "unavailable": true
+      }
+     ],
+     "session_id": "0123456789abcdef0123456789abcdef",
+     "session_type": "normal",
+     "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+     "application": {
+      "id": "1300000000000000001",
+      "flags": 0
+     },
+     "private_channels": [],
+     "relationships": [],
+     "presences": [],
+     "guild_join_requests": [],
+     "geo_ordered_rtc_regions": [
+      "us-east"
+     ],
+     "user_settings": {},
+     "auth": {}
+    }
+   },
+   {
+    "op": 0,
+    "s": 2,
+    "t": "GUILD_CREATE",
+    "d": {
+     "id": "1300000000000000100",
+     "name": "RoomKit",
+     "icon": null,
+     "splash": null,
+     "discovery_splash": null,
+     "banner": null,
+     "description": null,
+     "owner_id": "1300000000000000002",
+     "afk_channel_id": null,
+     "afk_timeout": 300,
+     "verification_level": 1,
+     "default_message_notifications": 1,
+     "explicit_content_filter": 2,
+     "mfa_level": 0,
+     "nsfw_level": 0,
+     "premium_tier": 0,
+     "premium_subscription_count": 0,
+     "premium_progress_bar_enabled": false,
+     "preferred_locale": "en-US",
+     "system_channel_id": null,
+     "system_channel_flags": 0,
+     "rules_channel_id": null,
+     "public_updates_channel_id": null,
+     "safety_alerts_channel_id": null,
+     "vanity_url_code": null,
+     "application_id": null,
+     "max_members": 500000,
+     "max_video_channel_users": 25,
+     "features": [],
+     "roles": [
+      {
+       "id": "1300000000000000100",
+       "name": "@everyone",
+       "color": 0,
+       "hoist": false,
+       "icon": null,
+       "unicode_emoji": null,
+       "position": 0,
+       "permissions": "2248473465835073",
+       "managed": false,
+       "mentionable": false,
+       "flags": 0
+      }
+     ],
+     "emojis": [],
+     "stickers": [],
+     "joined_at": "2026-01-01T00:00:00.000000+00:00",
+     "large": false,
+     "unavailable": false,
+     "member_count": 2,
+     "members": [
+      {
+       "user": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     ],
+     "channels": [
+      {
+       "id": "1300000000000000110",
+       "type": 4,
+       "name": "Text Channels",
+       "position": 0,
+       "flags": 0,
+       "parent_id": null,
+       "permission_overwrites": []
+      },
+      {
+       "id": "1300000000000000111",
+       "type": 0,
+       "name": "general",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false
+      },
+      {
+       "id": "1300000000000000112",
+       "type": 0,
+       "name": "support",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false
+      }
+     ],
+     "threads": [],
+     "presences": [],
+     "voice_states": [],
+     "stage_instances": [],
+     "guild_scheduled_events": [],
+     "soundboard_sounds": []
+    }
+   }
+  ]
+ },
+ "cases": [
+  {
+   "name": "a_text_in_a_guild",
+   "kinds": [
+    "inbound",
+    "message"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 3,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003002",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Hello, is my order shipped?",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003102",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "text",
+       "body": "Hello, is my order shipped?",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003002",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003002",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003002"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_member_with_a_nickname",
+   "kinds": [
+    "inbound",
+    "message"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 4,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003003",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Hello",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003103",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": "Ali",
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "text",
+       "body": "Hello",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003003",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003003",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Ali",
+       "author_bot": false,
+       "message_id": "1300000000000003003"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "an_author_with_no_display_name",
+   "kinds": [
+    "inbound",
+    "message"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 5,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003004",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000501",
+       "username": "bob",
+       "discriminator": "0",
+       "global_name": null,
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Hello",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003104",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000501",
+      "content": {
+       "type": "text",
+       "body": "Hello",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003004",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003004",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "bob",
+       "author_bot": false,
+       "message_id": "1300000000000003004"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_text_that_mentions_the_bot",
+   "kinds": [
+    "inbound",
+    "message"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 6,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003005",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "<@1300000000000000001> where is my order?",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [
+       {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true,
+        "member": {
+         "nick": null,
+         "avatar": null,
+         "banner": null,
+         "roles": [],
+         "joined_at": "2026-01-01T00:00:00.000000+00:00",
+         "premium_since": null,
+         "deaf": false,
+         "mute": false,
+         "flags": 0,
+         "pending": false,
+         "communication_disabled_until": null
+        }
+       }
+      ],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003105",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "text",
+       "body": "<@1300000000000000001> where is my order?",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003005",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003005",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003005"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_text_beyond_ascii",
+   "kinds": [
+    "inbound",
+    "message"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 7,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003006",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "O\u00f9 est ma commande ? \u2713 \ud83d\udce6",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003106",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "text",
+       "body": "O\u00f9 est ma commande ? \u2713 \ud83d\udce6",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003006",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003006",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003006"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_direct_message",
+   "kinds": [
+    "inbound",
+    "message"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 8,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003007",
+      "type": 0,
+      "channel_id": "1300000000000000160",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Hello in private",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": []
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "text",
+       "body": "Hello in private",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003007",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003007",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "",
+       "channel_id": "1300000000000000160",
+       "channel_name": "",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003007"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_channel_the_cache_does_not_hold",
+   "kinds": [
+    "inbound",
+    "message"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 9,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003008",
+      "type": 0,
+      "channel_id": "1300000000000000150",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Hello from elsewhere",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003108",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "text",
+       "body": "Hello from elsewhere",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003008",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003008",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000150",
+       "channel_name": "",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003008"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_picture_and_its_text",
+   "kinds": [
+    "attachment",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 10,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003011",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Here it is",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [
+       {
+        "id": "1300000000000004001",
+        "filename": "photo.png",
+        "size": 48213,
+        "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004001/photo.png",
+        "proxy_url": "https://media.discordapp.net/attachments/1300000000000000111/1300000000000004001/photo.png",
+        "content_type": "image/png"
+       }
+      ],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003111",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "media",
+       "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004001/photo.png",
+       "mime_type": "image/png",
+       "filename": "photo.png",
+       "size_bytes": 48213,
+       "caption": "Here it is"
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003011",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003011",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003011"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_picture_alone",
+   "kinds": [
+    "attachment",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 11,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003012",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [
+       {
+        "id": "1300000000000004001",
+        "filename": "photo.png",
+        "size": 48213,
+        "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004001/photo.png",
+        "proxy_url": "https://media.discordapp.net/attachments/1300000000000000111/1300000000000004001/photo.png",
+        "content_type": "image/png"
+       }
+      ],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003112",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "media",
+       "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004001/photo.png",
+       "mime_type": "image/png",
+       "filename": "photo.png",
+       "size_bytes": 48213,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003012",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003012",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003012"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "two_attachments",
+   "kinds": [
+    "attachment",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 12,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003013",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Both files",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [
+       {
+        "id": "1300000000000004001",
+        "filename": "photo.png",
+        "size": 48213,
+        "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004001/photo.png",
+        "proxy_url": "https://media.discordapp.net/attachments/1300000000000000111/1300000000000004001/photo.png",
+        "content_type": "image/png"
+       },
+       {
+        "id": "1300000000000004002",
+        "filename": "receipt.pdf",
+        "size": 10240,
+        "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004002/receipt.pdf",
+        "proxy_url": "https://media.discordapp.net/attachments/1300000000000000111/1300000000000004002/receipt.pdf",
+        "content_type": "application/pdf"
+       }
+      ],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003113",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "media",
+       "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004001/photo.png",
+       "mime_type": "image/png",
+       "filename": "photo.png",
+       "size_bytes": 48213,
+       "caption": "Both files"
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003013",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003013",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003013",
+       "attachment_urls": [
+        "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004001/photo.png",
+        "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004002/receipt.pdf"
+       ]
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "an_attachment_of_no_type",
+   "kinds": [
+    "attachment",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 13,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003014",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [
+       {
+        "id": "1300000000000004003",
+        "filename": "notes",
+        "size": 12,
+        "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004003/notes",
+        "proxy_url": "https://media.discordapp.net/attachments/1300000000000000111/1300000000000004003/notes"
+       }
+      ],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003114",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "media",
+       "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000004003/notes",
+       "mime_type": "application/octet-stream",
+       "filename": "notes",
+       "size_bytes": 12,
+       "caption": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003014",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003014",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003014"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_reply",
+   "kinds": [
+    "inbound",
+    "reply"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 14,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003021",
+      "type": 19,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "Thanks!",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "message_reference": {
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "message_id": "1300000000000000900",
+       "guild_id": "1300000000000000100"
+      },
+      "referenced_message": {
+       "id": "1300000000000000900",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Your order has shipped.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": [],
+       "guild_id": "1300000000000000100"
+      },
+      "nonce": "1300000000000003121",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000500",
+      "content": {
+       "type": "text",
+       "body": "Thanks!",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003021",
+      "thread_id": "1300000000000000900",
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003021",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Alice",
+       "author_bot": false,
+       "message_id": "1300000000000003021"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "a_forwarded_message",
+   "kinds": [
+    "inbound",
+    "reply"
+   ],
+   "call": "gateway_dispatch",
+   "questioned": "A difference to decide: a forwarded message, whose text Discord carries in message_snapshots, has no content of its own and is dropped as empty.",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 15,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003022",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "message_reference": {
+       "type": 1,
+       "channel_id": "1300000000000000111",
+       "message_id": "1300000000000000900",
+       "guild_id": "1300000000000000100"
+      },
+      "message_snapshots": [
+       {
+        "message": {
+         "type": 0,
+         "content": "Your order has shipped.",
+         "embeds": [],
+         "attachments": [],
+         "timestamp": "2026-01-01T00:00:00.000000+00:00",
+         "edited_timestamp": null,
+         "flags": 0,
+         "mentions": [],
+         "mention_roles": [],
+         "components": []
+        }
+       }
+      ],
+      "nonce": "1300000000000003122",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": []
+   }
+  },
+  {
+   "name": "another_bot_s_message",
+   "kinds": [
+    "dropped",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 16,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003031",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000600",
+       "username": "helper-bot",
+       "discriminator": "0",
+       "global_name": "Helper",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null,
+       "bot": true
+      },
+      "content": "I am a bot",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003131",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": []
+   }
+  },
+  {
+   "name": "the_bot_s_own_message",
+   "kinds": [
+    "dropped",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 17,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003032",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000001",
+       "username": "roomkit-bot",
+       "discriminator": "0",
+       "global_name": null,
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null,
+       "bot": true
+      },
+      "content": "Your order has shipped.",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003132",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": []
+   }
+  },
+  {
+   "name": "a_sticker_alone",
+   "kinds": [
+    "dropped",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 18,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003033",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000500",
+       "username": "alice",
+       "discriminator": "0",
+       "global_name": "Alice",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null
+      },
+      "content": "",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "sticker_items": [
+       {
+        "id": "1300000000000005001",
+        "name": "wave",
+        "format_type": 1
+       }
+      ],
+      "nonce": "1300000000000003133",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": []
+   }
+  },
+  {
+   "name": "another_bot_s_message_with_bots_kept",
+   "kinds": [
+    "dropped",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    },
+    "ignore_bots": false
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 3,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003034",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000600",
+       "username": "helper-bot",
+       "discriminator": "0",
+       "global_name": "Helper",
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null,
+       "bot": true
+      },
+      "content": "I am a bot",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003134",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [
+     {
+      "channel_id": "discord",
+      "sender_id": "1300000000000000600",
+      "content": {
+       "type": "text",
+       "body": "I am a bot",
+       "language": null
+      },
+      "event_type": "message",
+      "external_id": "1300000000000003034",
+      "thread_id": null,
+      "parent_event_id": null,
+      "idempotency_key": "1300000000000003034",
+      "raw_payload": {},
+      "provider_message_id": null,
+      "metadata": {
+       "guild_id": "1300000000000000100",
+       "channel_id": "1300000000000000111",
+       "channel_name": "general",
+       "author_name": "Helper",
+       "author_bot": true,
+       "message_id": "1300000000000003034"
+      },
+      "session": null,
+      "visibility": "all",
+      "addressed_to": null,
+      "response_visibility": null,
+      "chain_depth": 0,
+      "standalone": false,
+      "delivery_key": null
+     }
+    ],
+    "events": []
+   }
+  },
+  {
+   "name": "the_bot_s_own_message_with_bots_kept",
+   "kinds": [
+    "dropped",
+    "inbound"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    },
+    "ignore_bots": false
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 4,
+     "t": "MESSAGE_CREATE",
+     "d": {
+      "id": "1300000000000003035",
+      "type": 0,
+      "channel_id": "1300000000000000111",
+      "author": {
+       "id": "1300000000000000001",
+       "username": "roomkit-bot",
+       "discriminator": "0",
+       "global_name": null,
+       "avatar": null,
+       "public_flags": 0,
+       "avatar_decoration_data": null,
+       "collectibles": null,
+       "primary_guild": null,
+       "bot": true
+      },
+      "content": "Your order has shipped.",
+      "timestamp": "2026-01-01T00:00:00.000000+00:00",
+      "edited_timestamp": null,
+      "tts": false,
+      "mention_everyone": false,
+      "mentions": [],
+      "mention_roles": [],
+      "attachments": [],
+      "embeds": [],
+      "pinned": false,
+      "flags": 0,
+      "components": [],
+      "nonce": "1300000000000003135",
+      "guild_id": "1300000000000000100",
+      "member": {
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": []
+   }
+  },
+  {
+   "name": "a_reaction_added",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 19,
+     "t": "MESSAGE_REACTION_ADD",
+     "d": {
+      "user_id": "1300000000000000500",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "message_author_id": "1300000000000000001",
+      "emoji": {
+       "id": null,
+       "name": "\ud83d\udc4d"
+      },
+      "channel_id": "1300000000000000111",
+      "burst": false,
+      "burst_colors": [],
+      "guild_id": "1300000000000000100",
+      "member": {
+       "user": {
+        "id": "1300000000000000500",
+        "username": "alice",
+        "discriminator": "0",
+        "global_name": "Alice",
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null
+       },
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": [
+     {
+      "action": "add",
+      "emoji": "\ud83d\udc4d",
+      "user_id": "1300000000000000500",
+      "message_id": "1300000000000000900",
+      "channel_id": "1300000000000000111"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_custom_emoji_added",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 20,
+     "t": "MESSAGE_REACTION_ADD",
+     "d": {
+      "user_id": "1300000000000000500",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "message_author_id": "1300000000000000001",
+      "emoji": {
+       "id": "1300000000000000700",
+       "name": "party",
+       "animated": false
+      },
+      "channel_id": "1300000000000000111",
+      "burst": false,
+      "burst_colors": [],
+      "guild_id": "1300000000000000100",
+      "member": {
+       "user": {
+        "id": "1300000000000000500",
+        "username": "alice",
+        "discriminator": "0",
+        "global_name": "Alice",
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null
+       },
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": [
+     {
+      "action": "add",
+      "emoji": "<:party:1300000000000000700>",
+      "user_id": "1300000000000000500",
+      "message_id": "1300000000000000900",
+      "channel_id": "1300000000000000111"
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_animated_emoji_added",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 21,
+     "t": "MESSAGE_REACTION_ADD",
+     "d": {
+      "user_id": "1300000000000000500",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "message_author_id": "1300000000000000001",
+      "emoji": {
+       "id": "1300000000000000700",
+       "name": "party",
+       "animated": true
+      },
+      "channel_id": "1300000000000000111",
+      "burst": false,
+      "burst_colors": [],
+      "guild_id": "1300000000000000100",
+      "member": {
+       "user": {
+        "id": "1300000000000000500",
+        "username": "alice",
+        "discriminator": "0",
+        "global_name": "Alice",
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null
+       },
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": [
+     {
+      "action": "add",
+      "emoji": "<a:party:1300000000000000700>",
+      "user_id": "1300000000000000500",
+      "message_id": "1300000000000000900",
+      "channel_id": "1300000000000000111"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_reaction_in_a_direct_message",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 22,
+     "t": "MESSAGE_REACTION_ADD",
+     "d": {
+      "user_id": "1300000000000000500",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "message_author_id": "1300000000000000001",
+      "emoji": {
+       "id": null,
+       "name": "\ud83d\udc4d"
+      },
+      "channel_id": "1300000000000000160",
+      "burst": false,
+      "burst_colors": []
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": [
+     {
+      "action": "add",
+      "emoji": "\ud83d\udc4d",
+      "user_id": "1300000000000000500",
+      "message_id": "1300000000000000900",
+      "channel_id": "1300000000000000160"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the_bot_s_own_reaction",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "questioned": "A difference to decide: the bot's own reaction is handed on_event, where the bot's own message is dropped to avoid an echo.",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 23,
+     "t": "MESSAGE_REACTION_ADD",
+     "d": {
+      "user_id": "1300000000000000001",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "message_author_id": "1300000000000000001",
+      "emoji": {
+       "id": null,
+       "name": "\ud83d\udc4d"
+      },
+      "channel_id": "1300000000000000111",
+      "burst": false,
+      "burst_colors": [],
+      "guild_id": "1300000000000000100",
+      "member": {
+       "user": {
+        "id": "1300000000000000001",
+        "username": "alice",
+        "discriminator": "0",
+        "global_name": "Alice",
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null
+       },
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": [
+     {
+      "action": "add",
+      "emoji": "\ud83d\udc4d",
+      "user_id": "1300000000000000001",
+      "message_id": "1300000000000000900",
+      "channel_id": "1300000000000000111"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_reaction_removed",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 24,
+     "t": "MESSAGE_REACTION_REMOVE",
+     "d": {
+      "user_id": "1300000000000000500",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "emoji": {
+       "id": null,
+       "name": "\ud83d\udc4d"
+      },
+      "channel_id": "1300000000000000111",
+      "burst": false,
+      "guild_id": "1300000000000000100"
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": [
+     {
+      "action": "remove",
+      "emoji": "\ud83d\udc4d",
+      "user_id": "1300000000000000500",
+      "message_id": "1300000000000000900",
+      "channel_id": "1300000000000000111"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_deleted_emoji_removed",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 25,
+     "t": "MESSAGE_REACTION_REMOVE",
+     "d": {
+      "user_id": "1300000000000000500",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "emoji": {
+       "id": "1300000000000000700",
+       "name": null
+      },
+      "channel_id": "1300000000000000111",
+      "burst": false,
+      "guild_id": "1300000000000000100"
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": [
+     {
+      "action": "remove",
+      "emoji": "<:_:1300000000000000700>",
+      "user_id": "1300000000000000500",
+      "message_id": "1300000000000000900",
+      "channel_id": "1300000000000000111"
+     }
+    ]
+   }
+  }
+ ]
+}

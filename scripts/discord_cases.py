@@ -1,0 +1,609 @@
+"""The cases ``generate_discord_cases.py`` runs on RoomKit's Python Discord
+provider, ``DiscordBotProvider``, each a call of the provider once its
+``DiscordGatewaySource`` is connected to a fake of Discord
+(``discord_fake.py``):
+
+- ``send``: what it sends of a room's message, by its content (a text, an
+  embed of a rich message, a media's URL in the text, a ``data:`` URI as a
+  file, a reply), what it refuses before any request (an empty message, a
+  source not connected, a recipient that is no Discord id), where it finds
+  the channel (the gateway's cache, else ``GET /channels/{id}``), what it
+  gives of Discord's refusals, of discord.py's retries and waits, and of a
+  failure of the transport;
+- ``send_reaction``: the message read, then the reaction put, and what it
+  raises.
+
+A request names its method (``method``) and holds its arguments, as the
+Telegram replay's ``Asked`` reads them. A case's configuration holds the
+keyword arguments of ``DiscordConfig`` and, under ``gateway``, what the fake
+gateway made known before the call.
+"""
+
+from __future__ import annotations
+
+import base64
+from typing import Any
+
+from discord_objects import (
+    BOT,
+    CATEGORY,
+    GENERAL,
+    GUILD,
+    PERSON,
+    SUPPORT,
+    channel,
+    dm_channel,
+    message,
+    user,
+)
+from sms_capture import media, rich, text
+from wire_capture import (
+    KEY,
+    LOST,
+    REFUSED,
+    TIMED_OUT,
+    Case,
+    Reply,
+    annotate,
+    answer,
+    page,
+    registrar,
+)
+
+CASES: list[Case] = []
+case = registrar(CASES)
+
+CALL = "discord_call"
+
+# What the gateway makes known: one guild, its category and two text
+# channels in it.
+KNOWN: dict[str, Any] = {
+    "ready": True,
+    "guilds": [
+        {
+            "id": GUILD,
+            "name": "RoomKit",
+            "channels": [
+                {"id": CATEGORY, "type": 4, "name": "Text Channels"},
+                {"id": GENERAL, "type": 0, "name": "general", "parent_id": CATEGORY},
+                {"id": SUPPORT, "type": 0, "name": "support", "parent_id": CATEGORY},
+            ],
+        }
+    ],
+}
+CONFIG: dict[str, Any] = {"bot_token": KEY, "gateway": KNOWN}
+# A source never started, and one whose gateway has not sent READY.
+NOT_STARTED: dict[str, Any] = {"bot_token": KEY, "gateway": None}
+NOT_READY: dict[str, Any] = {"bot_token": KEY, "gateway": {"ready": False, "guilds": []}}
+
+# Channels the gateway did not make known: a text channel of the guild, a
+# direct message channel.
+UNCACHED = "1300000000000000150"
+DM = "1300000000000000160"
+
+# The message a send creates, and the one a reaction or a reply is to.
+SENT = "1300000000000001001"
+EARLIER = "1300000000000000900"
+EMOJI = "1300000000000000700"
+
+BOT_AUTHOR = user(BOT, "roomkit-bot", bot=True)
+PERSON_AUTHOR = user(PERSON, "alice", "Alice")
+
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+PDF = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+
+
+def data_uri(data: bytes, mime_type: str) -> str:
+    return f"data:{mime_type};base64,{base64.b64encode(data).decode('ascii')}"
+
+
+def send(
+    content: dict[str, Any] | None = None, to: Any = GENERAL, thread_id: str | None = None
+) -> dict[str, Any]:
+    """A send of a room's message: its content, the channel, and the
+    event's ``channel_data.thread_id``."""
+    content = content if content is not None else text("Your order has shipped.")
+    return {"method": "send", "content": content, "to": to, "thread_id": thread_id}
+
+
+def reaction(
+    emoji: str = "👍", channel_id: str = GENERAL, message_id: str = EARLIER
+) -> dict[str, Any]:
+    return {
+        "method": "send_reaction",
+        "channel_id": channel_id,
+        "message_id": message_id,
+        "emoji": emoji,
+    }
+
+
+def created(
+    content: str = "Your order has shipped.", channel_id: str = GENERAL, **more: Any
+) -> Reply:
+    """Discord's answer to a message it created: the message."""
+    return answer(message(SENT, channel_id, BOT_AUTHOR, content, **more))
+
+
+def refused(status: int, words: str, code: int, **more: Any) -> Reply:
+    """Discord's JSON error."""
+    return answer({"message": words, "code": code, **more}, status)
+
+
+def found(data: dict[str, Any]) -> Reply:
+    """Discord's answer to a read of an object it holds: the object."""
+    return answer(data)
+
+
+NO_CONTENT = Reply(status=204, headers={}, text="")
+SERVER_ERROR = refused(500, "500: Internal Server Error", 0)
+EARLIER_MESSAGE = found(message(EARLIER, GENERAL, PERSON_AUTHOR, "Can you confirm?"))
+
+# -- A room's message, by its content ------------------------------------------------------
+
+SENT_KIND = "send"
+case("a_text", SENT_KIND, CALL, CONFIG, send(), created())
+case(
+    "a_text_beyond_ascii",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(text("Votre commande est partie ✓ 📦 **à bientôt**")),
+    created("Votre commande est partie ✓ 📦 **à bientôt**"),
+)
+case(
+    "a_system_message",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send({"type": "system", "body": "The room was closed.", "code": "closed"}),
+    created("The room was closed."),
+)
+case(
+    "a_template_and_its_body",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send({"type": "template", "template_id": "code", "body": "Your code is 1234."}),
+    created("Your code is 1234."),
+)
+EMBED = {"type": "rich", "description": "**Pick one**"}
+case(
+    "a_rich_message",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(rich("**Pick one**")),
+    created("", embeds=[EMBED]),
+)
+case(
+    "a_rich_message_and_its_plain_text",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(rich("<b>Pick one</b>", format="html", plain_text="Pick one")),
+    created("", embeds=[{**EMBED, "description": "Pick one"}]),
+)
+PICTURE = "https://cdn.example.com/p/0.jpg"
+case("a_picture_by_its_url", SENT_KIND, CALL, CONFIG, send(media(PICTURE)), created(PICTURE))
+case(
+    "a_picture_by_its_url_and_its_caption",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(PICTURE, caption="Look")),
+    created(f"Look\n{PICTURE}"),
+)
+
+
+def uploaded(filename: str, size: int, content: str = "") -> Reply:
+    """Discord's answer to a message that carries one file."""
+    url = f"https://cdn.discordapp.com/attachments/{GENERAL}/1300000000000002001/{filename}"
+    file = {
+        "id": "1300000000000002001",
+        "filename": filename,
+        "size": size,
+        "url": url,
+        "proxy_url": url.replace("cdn.discordapp.com", "media.discordapp.net"),
+        "content_type": "application/octet-stream",
+    }
+    return created(content, attachments=[file])
+
+
+case(
+    "a_picture_as_a_data_uri",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PNG, "image/png"), "image/png")),
+    uploaded("attachment.png", len(PNG)),
+)
+case(
+    "a_data_uri_and_its_caption",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PNG, "image/png"), "image/png", caption="Look")),
+    uploaded("attachment.png", len(PNG), "Look"),
+)
+case(
+    "a_data_uri_and_its_filename",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PDF, "application/pdf"), "application/pdf", filename="receipt.pdf")),
+    uploaded("receipt.pdf", len(PDF)),
+)
+case(
+    "a_data_uri_without_a_type",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media("data:;base64," + base64.b64encode(PDF).decode(), "application/pdf")),
+    uploaded("attachment.bin", len(PDF)),
+)
+case(
+    "a_data_uri_that_does_not_decode",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media("data:image/png;base64,abc", "image/png", caption="Look")),
+    created("Look\ndata:image/png;base64,abc"),
+)
+case(
+    "a_data_uri_sent_again_after_a_server_error",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PNG, "image/png"), "image/png")),
+    SERVER_ERROR,
+    uploaded("attachment.png", len(PNG)),
+)
+REFERENCE = {"type": 0, "channel_id": GENERAL, "message_id": EARLIER, "guild_id": GUILD}
+case(
+    "a_reply",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(text("Confirmed."), thread_id=EARLIER),
+    created("Confirmed.", type=19, message_reference=REFERENCE),
+)
+
+NOTHING = "send nothing"
+case("an_empty_text", NOTHING, CALL, CONFIG, send(text("")))
+case(
+    "a_location",
+    NOTHING,
+    CALL,
+    CONFIG,
+    send({"type": "location", "latitude": 45.5, "longitude": -73.6}),
+)
+case(
+    "a_template_without_a_body",
+    NOTHING,
+    CALL,
+    CONFIG,
+    send({"type": "template", "template_id": "code"}),
+)
+UNCACHED_CHANNEL = channel(UNCACHED, 0, "announcements", CATEGORY)
+case(
+    "an_empty_text_to_a_channel_not_in_the_cache",
+    NOTHING,
+    CALL,
+    CONFIG,
+    send(text(""), to=UNCACHED),
+    found(UNCACHED_CHANNEL),
+)
+case(
+    "an_empty_rich_message",
+    NOTHING,
+    CALL,
+    CONFIG,
+    send(rich("")),
+    refused(400, "Cannot send an empty message", 50006),
+)
+
+# -- Before any request: the source, the recipient -------------------------------------------
+
+BEFORE = "send before"
+case("a_source_never_started", BEFORE, CALL, NOT_STARTED, send())
+case("a_gateway_not_ready", BEFORE, CALL, NOT_READY, send())
+NO_ID = {
+    "a_channel_name": "general",
+    "a_channel_mention": f"<#{GENERAL}>",
+    "a_negative_id": f"-{GENERAL}",
+    "an_id_and_a_sign": f"+{GENERAL}",
+    "an_id_and_spaces": f" {GENERAL} ",
+    "an_id_of_a_decimal_point": f"{GENERAL}.0",
+    "an_empty_recipient": "",
+    "digits_of_another_script": "١٣٠٠٠٠٠٠٠٠٠٠٠٠٠٠١١١",
+    "an_id_past_64_bits": str(2**64),
+}
+for name, to in NO_ID.items():
+    case(name, BEFORE, CALL, CONFIG, send(to=to))
+case("an_integer_recipient", BEFORE, CALL, CONFIG, send(to=int(GENERAL)), created())
+case(
+    "the_largest_id",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(to=str(2**64 - 1)),
+    refused(404, "Unknown Channel", 10003),
+)
+case("a_source_never_started_and_no_id", BEFORE, CALL, NOT_STARTED, send(to="general"))
+
+# -- Where the channel is found ---------------------------------------------------------------
+
+CHANNEL = "send channel"
+case(
+    "a_channel_not_in_the_cache",
+    CHANNEL,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    found(UNCACHED_CHANNEL),
+    created(channel_id=UNCACHED),
+)
+case(
+    "a_direct_message_channel",
+    CHANNEL,
+    CALL,
+    CONFIG,
+    send(to=DM),
+    found(dm_channel(DM, PERSON_AUTHOR)),
+    created(channel_id=DM),
+)
+case(
+    "an_unknown_channel",
+    CHANNEL,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    refused(404, "Unknown Channel", 10003),
+)
+case(
+    "a_channel_the_bot_cannot_read",
+    CHANNEL,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    refused(403, "Missing Access", 50001),
+)
+case(
+    "a_channel_read_failing",
+    CHANNEL,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    *(SERVER_ERROR,) * 5,
+)
+case(
+    "a_channel_read_unavailable",
+    CHANNEL,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    page("upstream connect error", 503, "text/plain"),
+)
+
+# -- What Discord answers a send ------------------------------------------------------------
+
+ANSWER = "send answer"
+case(
+    "a_send_forbidden",
+    ANSWER,
+    CALL,
+    CONFIG,
+    send(),
+    refused(403, "Missing Permissions", 50013),
+)
+LONG = "x" * 2001
+case(
+    "a_text_past_2000_characters",
+    ANSWER,
+    CALL,
+    CONFIG,
+    send(text(LONG)),
+    refused(
+        400,
+        "Invalid Form Body",
+        50035,
+        errors={
+            "content": {
+                "_errors": [
+                    {"code": "BASE_TYPE_MAX_LENGTH", "message": "Must be 2000 or fewer in length."}
+                ]
+            }
+        },
+    ),
+)
+RATE_LIMITED = {
+    "message": "You are being rate limited.",
+    "retry_after": 0.716,
+    "global": False,
+}
+LIMIT_HEADERS = {
+    "x-ratelimit-limit": "5",
+    "x-ratelimit-remaining": "0",
+    "x-ratelimit-reset": "1767225600.716",
+    "x-ratelimit-reset-after": "0.716",
+    "x-ratelimit-bucket": "8f3c2b1a0e9d7c6b5a4f3e2d1c0b9a87",
+    "x-ratelimit-scope": "user",
+}
+case(
+    "a_rate_limit_then_sent",
+    ANSWER,
+    CALL,
+    CONFIG,
+    send(),
+    answer(RATE_LIMITED, 429, via="1.1 google", **{"retry-after": "1"}, **LIMIT_HEADERS),
+    created(),
+)
+case(
+    "a_rate_limit_without_via",
+    ANSWER,
+    CALL,
+    CONFIG,
+    send(),
+    answer(RATE_LIMITED, 429, **{"retry-after": "1"}, **LIMIT_HEADERS),
+)
+case(
+    "a_bucket_emptied_by_the_send",
+    ANSWER,
+    CALL,
+    CONFIG,
+    send(),
+    Reply(
+        status=200,
+        headers={
+            "content-type": "application/json",
+            **LIMIT_HEADERS,
+            "x-ratelimit-reset": "1767225601.5",
+            "x-ratelimit-reset-after": "1.5",
+        },
+        body=message(SENT, GENERAL, BOT_AUTHOR, "Your order has shipped."),
+    ),
+)
+case("a_server_error_then_sent", ANSWER, CALL, CONFIG, send(), SERVER_ERROR, created())
+BAD_GATEWAY = page("<html><body><h1>502 Bad Gateway</h1></body></html>", 502)
+case("bad_gateways_to_the_end", ANSWER, CALL, CONFIG, send(), *(BAD_GATEWAY,) * 5)
+case(
+    "a_service_unavailable",
+    ANSWER,
+    CALL,
+    CONFIG,
+    send(),
+    refused(503, "Service Unavailable", 0),
+)
+
+# -- The transport -----------------------------------------------------------------------------
+
+TRANSPORT = "send transport"
+case("the_connection_refused", TRANSPORT, CALL, CONFIG, send(), REFUSED)
+case("the_read_timed_out", TRANSPORT, CALL, CONFIG, send(), TIMED_OUT)
+case("the_connection_lost", TRANSPORT, CALL, CONFIG, send(), Reply(failure=LOST))
+
+# -- A reaction --------------------------------------------------------------------------------
+
+REACTION = "reaction"
+case("a_reaction", REACTION, CALL, CONFIG, reaction(), EARLIER_MESSAGE, NO_CONTENT)
+case(
+    "a_reaction_of_a_custom_emoji",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(f"party:{EMOJI}"),
+    EARLIER_MESSAGE,
+    NO_CONTENT,
+)
+case(
+    "a_reaction_of_a_custom_emoji_as_written_in_a_message",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(f"<:party:{EMOJI}>"),
+    EARLIER_MESSAGE,
+    NO_CONTENT,
+)
+case(
+    "a_reaction_in_a_channel_not_in_the_cache",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(channel_id=UNCACHED),
+    found(UNCACHED_CHANNEL),
+    found(message(EARLIER, UNCACHED, PERSON_AUTHOR, "Can you confirm?")),
+    NO_CONTENT,
+)
+case("a_reaction_with_no_source_started", REACTION, CALL, NOT_STARTED, reaction())
+case(
+    "a_reaction_to_an_unknown_message",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(),
+    refused(404, "Unknown Message", 10008),
+)
+case(
+    "a_reaction_in_an_unknown_channel",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(channel_id=UNCACHED),
+    refused(404, "Unknown Channel", 10003),
+)
+case(
+    "a_reaction_of_an_unknown_emoji",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction("notanemoji"),
+    EARLIER_MESSAGE,
+    refused(400, "Unknown Emoji", 10014),
+)
+case(
+    "a_reaction_forbidden",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(),
+    EARLIER_MESSAGE,
+    refused(403, "Missing Permissions", 50013),
+)
+case("a_reaction_in_a_channel_of_no_id", REACTION, CALL, CONFIG, reaction(channel_id="general"))
+
+annotate(
+    CASES,
+    "note",
+    {
+        "the_read_timed_out": (
+            "The fake reads the request and never answers. discord.py's session waits 300 s "
+            "in all (aiohttp's default, which its timeouts say); the case shortens that to "
+            "0.2 s once the source is connected, so the wait ends at once."
+        ),
+        "the_connection_refused": (
+            "No fake listens where the request goes: the request is written as aiohttp held "
+            "it when it asked for the connection."
+        ),
+        "a_channel_read_failing": (
+            "discord.py tries a 500, 502, 504 or 524 five times, waiting 1 + 2 x the tries "
+            "already made after each, the last included, then raises."
+        ),
+        "a_rate_limit_without_via": (
+            "discord.py reads a 429 without a Via header as Cloudflare's ban, and raises it "
+            "without a wait."
+        ),
+        "a_bucket_emptied_by_the_send": (
+            "The answer says the bucket is empty: discord.py waits its reset-after before "
+            "send returns."
+        ),
+    },
+)
+annotate(
+    CASES,
+    "questioned",
+    {
+        "the_connection_refused": (
+            "A possible defect: a failure of the transport is raised from send as aiohttp's "
+            "error, where Discord's refusals are a failed result."
+        ),
+        "the_read_timed_out": (
+            "A possible defect: a failure of the transport is raised from send as aiohttp's "
+            "error, where Discord's refusals are a failed result."
+        ),
+        "the_connection_lost": (
+            "A possible defect: a failure of the transport is raised from send as aiohttp's "
+            "error, where Discord's refusals are a failed result."
+        ),
+        "a_data_uri_that_does_not_decode": (
+            "A possible defect: a data: URI that does not decode is sent as the message's "
+            "text, after its caption."
+        ),
+        "an_empty_text_to_a_channel_not_in_the_cache": (
+            "A difference to decide: the channel is looked up before the content is read, so "
+            "an empty message to a channel the cache does not hold asks Discord for the "
+            "channel first."
+        ),
+    },
+)
