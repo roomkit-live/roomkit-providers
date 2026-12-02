@@ -48,8 +48,9 @@ const CHANNEL_TYPES: [u64; 12] = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 15, 16];
 /// aiohttp's of a request that got no answer where the client tells it
 /// apart (`TimeoutError`, `Server disconnected`, `[Errno 104] Connection
 /// reset by peer`, `Response payload is not completed: ...`), the client's
-/// of a connection that cannot be made. A 429 that names no `retry_after`
-/// is an error, as Python raises its `KeyError`. A
+/// of a connection that cannot be made and of a body cut by a reset:
+/// differences of words kept, the requests sent the same. A 429 that names
+/// no `retry_after` is an error, as Python raises its `KeyError`. A
 /// `channel_data.thread_id` that is no Discord id answers no message: the
 /// message is sent on its own.
 #[derive(Clone, Debug)]
