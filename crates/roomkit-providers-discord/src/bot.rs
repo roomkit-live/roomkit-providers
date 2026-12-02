@@ -54,6 +54,31 @@ struct Target {
     id: String,
 }
 
+/// What a send gave: its result, and the warning Python's provider logs of
+/// a send Discord refused, in its words.
+pub(crate) type Warned = (ProviderResult, Option<String>);
+
+/// Where a send Discord refused failed: Python's provider logs a warning
+/// of each, in its words.
+#[derive(Clone, Copy)]
+enum Stage {
+    /// Discord was asked for the channel, which the gateway did not know.
+    Lookup,
+    /// Discord was sent the message.
+    Send,
+}
+
+impl Stage {
+    /// The warning Python's provider logs of a refusal Discord said `said`
+    /// of.
+    fn warning(self, said: &str) -> String {
+        match self {
+            Self::Lookup => format!("Discord channel lookup failed: {said}"),
+            Self::Send => format!("Discord send failed: {said}"),
+        }
+    }
+}
+
 impl DiscordBot {
     /// The bot of `gateway`'s token, which sends while `gateway` is
     /// connected.
@@ -113,25 +138,37 @@ impl DiscordBot {
         self.shared.status() == GatewayStatus::Connected
     }
 
-    /// Python's `send(event, to)`.
-    async fn sent(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
+    /// [`send`](DiscordProvider::send), with the warning Python's provider
+    /// logs of a send Discord refused, which this crate's `send` logs:
+    /// for a host that logs it itself, where Python logs it.
+    ///
+    /// # Errors
+    ///
+    /// As [`send`](DiscordProvider::send).
+    #[doc(hidden)]
+    pub async fn send_warned(&self, event: &RoomEvent, to: &str) -> Result<Warned, ChannelError> {
+        self.sent(event, to).await
+    }
+
+    /// Python's `send(event, to)`, with the warning it logs.
+    async fn sent(&self, event: &RoomEvent, to: &str) -> Result<Warned, ChannelError> {
         if !self.connected() {
-            return Ok(delivery::failed("discord_not_connected"));
+            return Ok((delivery::failed("discord_not_connected"), None));
         }
         let Some(channel_id) = snowflake(to) else {
-            return Ok(delivery::failed("invalid_recipient"));
+            return Ok((delivery::failed("invalid_recipient"), None));
         };
         let target = match self.target(&channel_id).await {
             Ok(target) => target,
             Err(Looked::Raised(Raised::Refused(refusal)))
                 if refusal.is_not_found_or_forbidden() =>
             {
-                return Ok(delivery::failed("channel_not_found"));
+                return Ok((delivery::failed("channel_not_found"), None));
             }
-            Err(looked) => return self.as_result(looked),
+            Err(looked) => return self.as_result(looked, Stage::Lookup),
         };
         let Some(draft) = Draft::of(event) else {
-            return Ok(delivery::failed("empty_message"));
+            return Ok((delivery::failed("empty_message"), None));
         };
         let reference = reference_of(event, &target)?;
         let payload = payload_of(draft.body(reference, &nonce()))?;
@@ -139,7 +176,7 @@ impl DiscordBot {
         let answered = self.rest.request(&Route::send(&target.id), &payload).await;
         let data = match answered {
             Ok(data) => data,
-            Err(raised) => return self.as_result(Looked::Raised(raised)),
+            Err(raised) => return self.as_result(Looked::Raised(raised), Stage::Send),
         };
         let id = data
             .get("id")
@@ -149,10 +186,11 @@ impl DiscordBot {
             return Err(self.raised(Looked::Unread("the message sent")));
         };
         record_send_ms(NAME, started);
-        Ok(ProviderResult {
+        let sent = ProviderResult {
             provider_message_id: Some(id),
             ..ProviderResult::new(true)
-        })
+        };
+        Ok((sent, None))
     }
 
     /// Python's `send_reaction(channel_id, message_id, emoji)`.
@@ -224,9 +262,10 @@ impl DiscordBot {
         answered.map_err(|raised| self.raised(Looked::Raised(raised)))
     }
 
-    /// A send's result of what discord.py raised: a `DiscordException` in
-    /// its words, cleaned of the token; what aiohttp raised, as an error.
-    fn as_result(&self, looked: Looked) -> Result<ProviderResult, ChannelError> {
+    /// A send's result of what discord.py raised at `stage`: a
+    /// `DiscordException` in its words, cleaned of the token, with the
+    /// warning Python logs of it; what aiohttp raised, as an error.
+    fn as_result(&self, looked: Looked, stage: Stage) -> Result<Warned, ChannelError> {
         let said = match looked {
             Looked::Raised(Raised::Refused(Refusal { said, .. })) | Looked::Invalid(said) => said,
             other @ (Looked::Raised(Raised::Unanswered(_) | Raised::Unread(_))
@@ -234,8 +273,9 @@ impl DiscordBot {
                 return Err(self.raised(other));
             }
         };
-        tracing::warn!("a Discord send failed");
-        Ok(delivery::failed(self.rest.exit.out_of(&said)))
+        let said = self.rest.exit.out_of(&said);
+        let warning = stage.warning(&said);
+        Ok((delivery::failed(said), Some(warning)))
     }
 
     /// What discord.py raised, as an error.
@@ -343,7 +383,11 @@ impl DiscordProvider for DiscordBot {
     /// Sends `event` to the Discord channel `to`: Python's `send(event,
     /// to)`. See [`DiscordBot`] for the results.
     async fn send(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
-        self.sent(event, to).await
+        let (sent, warning) = self.sent(event, to).await?;
+        if let Some(warning) = warning {
+            tracing::warn!("{warning}");
+        }
+        Ok(sent)
     }
 
     /// Adds the bot's reaction `emoji` to the message `message_id` of the
@@ -407,6 +451,40 @@ mod tests {
         let sent = DiscordProvider::send(&bot, &hello(), "123").await;
         assert!(sent.is_err(), "a result for Python's KeyError: {sent:?}");
         assert_eq!(fake.seen().len(), 2, "the 429 is not tried again");
+    }
+
+    // A send Discord refuses is a failed result in discord.py's words, and
+    // the warning Python's provider logs of it: of the channel's lookup, or
+    // of the message's send.
+    #[tokio::test]
+    async fn a_refused_send_warns_in_python_s_words() {
+        let missing = json!({"message": "Missing Permissions", "code": 50013});
+        let invalid = json!({"message": "Invalid Form Body", "code": 50035});
+        let cases = [
+            (
+                vec![
+                    answer(200, &[], &json!({"id": "123", "type": 0})),
+                    answer(403, &[], &missing),
+                ],
+                "Discord send failed: 403 Forbidden (error code: 50013): Missing Permissions",
+            ),
+            (
+                vec![answer(400, &[], &invalid)],
+                "Discord channel lookup failed: 400 Bad Request (error code: 50035): \
+                 Invalid Form Body",
+            ),
+        ];
+        for (replies, warned) in cases {
+            let fake = Fake::serving(replies).await;
+            let gateway = gateway();
+            gateway.shared().set_status(GatewayStatus::Connected);
+            let mut bot = DiscordBot::new(&gateway).unwrap();
+            bot.point_at(fake.address);
+            let (sent, warning) = bot.send_warned(&hello(), "123").await.unwrap();
+            let said = warned.split_once(": ").unwrap().1;
+            assert_eq!(sent.error.as_deref(), Some(said));
+            assert_eq!(warning.as_deref(), Some(warned));
+        }
     }
 
     // A bot built over a gateway that is dropped sends nothing more, as one
