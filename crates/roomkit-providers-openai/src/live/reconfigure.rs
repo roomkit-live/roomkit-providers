@@ -57,7 +57,9 @@ impl OpenAILiveProvider {
             saved.system_prompt.clone_from(&next.system_prompt);
         }
         let tools = format_tools(next.tools.as_deref().unwrap_or_default());
-        if tools != format_tools(saved.tools.as_deref().unwrap_or_default()) {
+        if self.config.delegation.hosted().is_some()
+            && tools != format_tools(saved.tools.as_deref().unwrap_or_default())
+        {
             c.send(json!({"type":"session.update","session":{"delegation":{"type":"responses","responses":{"tools":tools}}}})).await?;
         }
         *saved = next;

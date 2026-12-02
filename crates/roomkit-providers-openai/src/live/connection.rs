@@ -146,7 +146,7 @@ impl Connection {
     }
     pub(super) async fn serve(
         self: &Arc<Self>,
-        config: &OpenAiLiveConfig,
+        config: &OpenAiLiveConfig<super::LiveReasoning>,
         start: Value,
         callbacks: Arc<Callbacks>,
         started: oneshot::Sender<Result<()>>,
@@ -205,7 +205,11 @@ impl Connection {
         self.end_once();
         self.delivered.send_replace(true);
     }
-    async fn open(&self, config: &OpenAiLiveConfig, start: Value) -> Result<SplitStream<Socket>> {
+    async fn open(
+        &self,
+        config: &OpenAiLiveConfig<super::LiveReasoning>,
+        start: Value,
+    ) -> Result<SplitStream<Socket>> {
         let (socket, id) = handshake(config, start).await?;
         *lock(&self.session.provider_session_id) =
             Some(id.unwrap_or_else(|| self.session.id.clone()));

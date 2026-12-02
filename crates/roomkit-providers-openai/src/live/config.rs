@@ -65,22 +65,60 @@ fn nonempty(value: Option<&str>) -> Option<&str> {
     value.filter(|s| !s.is_empty())
 }
 
+/// The application supplies a reasoning backend on the realtime channel.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct IntegratorReasoning;
+
+/// Where the live model sends reasoning requests.
+#[derive(Clone, Debug)]
+pub enum LiveReasoning {
+    /// OpenAI runs a Responses model and may call the channel's tools.
+    Hosted(HostedReasoning),
+    /// The application takes each request and returns spoken or silent outputs.
+    Integrator(IntegratorReasoning),
+}
+
+impl From<HostedReasoning> for LiveReasoning {
+    fn from(hosted: HostedReasoning) -> Self {
+        Self::Hosted(hosted)
+    }
+}
+impl From<IntegratorReasoning> for LiveReasoning {
+    fn from(integrator: IntegratorReasoning) -> Self {
+        Self::Integrator(integrator)
+    }
+}
+
+impl LiveReasoning {
+    pub(super) fn hosted(&self) -> Option<&HostedReasoning> {
+        match self {
+            Self::Hosted(backend) => Some(backend),
+            Self::Integrator(_) => None,
+        }
+    }
+
+    fn wire(&self, tools: &[Value]) -> Value {
+        self.hosted()
+            .map_or_else(|| json!({"type":"client"}), |hosted| hosted.wire(tools))
+    }
+}
+
 /// Connection and turn timing for the GPT-Live WebSocket API.
 #[derive(Clone)]
-pub struct OpenAiLiveConfig {
+pub struct OpenAiLiveConfig<R = HostedReasoning> {
     pub(super) api_key: String,
     /// Complete WebSocket endpoint.
     pub base_url: String,
     /// Speech-to-speech model identifier.
     pub model: String,
     /// Backend handling reasoning and tool calls.
-    pub delegation: HostedReasoning,
+    pub delegation: R,
     /// Silence following an event before the synthesized turn ends.
     pub turn_gap: Duration,
     /// Time to wait for the service to acknowledge a session close.
     pub close_timeout: Duration,
 }
-impl fmt::Debug for OpenAiLiveConfig {
+impl<R> fmt::Debug for OpenAiLiveConfig<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("OpenAiLiveConfig")
             .field("model", &self.model)
@@ -92,6 +130,17 @@ impl fmt::Debug for OpenAiLiveConfig {
 impl OpenAiLiveConfig {
     /// Explicitly choose OpenAI-hosted reasoning.
     pub fn hosted(api_key: impl Into<String>, backend: HostedReasoning) -> Self {
+        Self::with_reasoning(api_key, backend)
+    }
+}
+impl OpenAiLiveConfig<IntegratorReasoning> {
+    /// Configure GPT-Live to use the channel's application backend.
+    pub fn integrator(api_key: impl Into<String>) -> Self {
+        Self::with_reasoning(api_key, IntegratorReasoning)
+    }
+}
+impl<R> OpenAiLiveConfig<R> {
+    fn with_reasoning(api_key: impl Into<String>, backend: R) -> Self {
         Self {
             api_key: api_key.into(),
             base_url: URL.into(),
@@ -101,6 +150,21 @@ impl OpenAiLiveConfig {
             close_timeout: Duration::from_secs(5),
         }
     }
+    pub(super) fn into_mode(self) -> OpenAiLiveConfig<LiveReasoning>
+    where
+        R: Into<LiveReasoning>,
+    {
+        OpenAiLiveConfig {
+            api_key: self.api_key,
+            base_url: self.base_url,
+            model: self.model,
+            delegation: self.delegation.into(),
+            turn_gap: self.turn_gap,
+            close_timeout: self.close_timeout,
+        }
+    }
+}
+impl OpenAiLiveConfig<LiveReasoning> {
     pub(super) fn start(&self, o: &ConnectOptions, format: Format) -> Result<Value> {
         let tools = o.tools.as_deref().unwrap_or_default();
         self.check_tools(tools)?;
@@ -136,7 +200,9 @@ impl OpenAiLiveConfig {
         Ok(json!({"type":"session.start","session":session}))
     }
     pub(super) fn check_tools(&self, tools: &[Value]) -> Result<()> {
-        if roomkit_providers_client::endpoint::is_vendor_endpoint(Some(&self.base_url), &[URL]) {
+        if self.delegation.hosted().is_some()
+            && roomkit_providers_client::endpoint::is_vendor_endpoint(Some(&self.base_url), &[URL])
+        {
             crate::names::OPENAI.check_names(
                 tools
                     .iter()
@@ -205,7 +271,7 @@ mod tests {
         backend.parallel_tool_calls = Some(false);
         backend.max_output_tokens = Some(200);
         backend.extra.insert("max_output_tokens".into(), json!(201));
-        let conf = OpenAiLiveConfig::hosted("private-key", backend);
+        let conf = OpenAiLiveConfig::hosted("private-key", backend).into_mode();
         assert!(!format!("{conf:?}").contains("private-key"));
         let mut history: Vec<_> = (0..129)
             .map(|i| json!({"role":"user","text":i.to_string()}))
@@ -254,7 +320,7 @@ mod tests {
     }
     #[test]
     fn validates_tool_names_on_the_vendor_endpoint_before_connecting() {
-        let mut config = OpenAiLiveConfig::hosted("key", HostedReasoning::new("r"));
+        let mut config = OpenAiLiveConfig::hosted("key", HostedReasoning::new("r")).into_mode();
         let invalid = [json!({"name":"space here"})];
         assert!(config.check_tools(&invalid).is_err());
         config.base_url = "ws://localhost/test".into();

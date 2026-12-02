@@ -1,4 +1,4 @@
-//! Full-duplex GPT-Live sessions with an explicitly selected hosted reasoning backend.
+//! Full-duplex GPT-Live sessions with hosted or application reasoning.
 mod append;
 use append::append;
 mod audio;
@@ -13,7 +13,7 @@ mod socket;
 
 use bytes::Bytes;
 use callbacks::Callbacks;
-pub use config::{HostedReasoning, OpenAiLiveConfig};
+pub use config::{HostedReasoning, IntegratorReasoning, LiveReasoning, OpenAiLiveConfig};
 use connection::Connection;
 use roomkit::{
     ChannelError,
@@ -38,7 +38,7 @@ type Connections = Mutex<HashMap<String, Arc<Connection>>>;
 
 /// One independent WebSocket per voice session, speaking the GPT-Live protocol.
 pub struct OpenAILiveProvider {
-    config: Arc<OpenAiLiveConfig>,
+    config: Arc<OpenAiLiveConfig<LiveReasoning>>,
     connections: Arc<Connections>,
     callbacks: Arc<Callbacks>,
 }
@@ -54,7 +54,8 @@ impl OpenAILiveProvider {
     ///
     /// # Errors
     /// A zero turn gap cannot distinguish consecutive turns.
-    pub fn new(config: OpenAiLiveConfig) -> Result<Self> {
+    pub fn new(config: OpenAiLiveConfig<impl Into<LiveReasoning>>) -> Result<Self> {
+        let config = config.into_mode();
         if config.turn_gap.is_zero() {
             return Err("turn_gap must be positive".into());
         }
@@ -114,7 +115,11 @@ impl OpenAILiveProvider {
             Arc::clone(&s),
             format,
             o.clone(),
-            self.config.delegation.model.clone(),
+            self.config
+                .delegation
+                .hosted()
+                .map(|b| b.model.clone())
+                .unwrap_or_default(),
         ));
         self.register(&c).await;
         let callbacks = Arc::clone(&self.callbacks);
@@ -169,6 +174,9 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
     }
     fn full_duplex(&self) -> bool {
         true
+    }
+    fn supports_integrator_delegation(&self) -> bool {
+        matches!(self.config.delegation, LiveReasoning::Integrator(_))
     }
     fn supports_mid_session_reconfigure(&self) -> bool {
         false
@@ -239,6 +247,25 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
     }
     fn interrupt<'a>(&'a self, _s: &'a VoiceSession) -> VoiceFuture<'a> {
         Box::pin(async { Ok(()) })
+    }
+    fn submit_delegation_output<'a>(
+        &'a self,
+        session: &'a VoiceSession,
+        delegation_id: &'a str,
+        text: &'a str,
+        spoken: bool,
+    ) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            if let Some(c) = self.connection(session) {
+                let kind = if spoken {
+                    "session.commentary.append"
+                } else {
+                    "session.thinking.append"
+                };
+                append::output(&c, kind, delegation_id, text).await?;
+            }
+            Ok(())
+        })
     }
     fn submit_tool_result<'a>(
         &'a self,

@@ -14,11 +14,15 @@ The OpenAI model provider of RoomKit Providers.
   defaults, and the JSON it gives with `model_dump(mode="json")`, read and
   written;
 - With the optional `live` feature, `live::OpenAILiveProvider` implements
-  `RealtimeVoiceProvider` over WebSocket. Select the reasoning model with
+  `RealtimeVoiceProvider` over WebSocket. For OpenAI-hosted reasoning, use
   `OpenAiLiveConfig::hosted(api_key, HostedReasoning::new(model))`. The live
-  model defaults to `gpt-live-1.1`. Its usage reports session seconds and
-  records token usage under the hosted backend model. Long appends currently
-  use a conservative UTF-8 byte bound of 450 bytes per frame.
+  model defaults to `gpt-live-1.1`. Usage reports session seconds and token
+  usage for the hosted backend model. With `OpenAiLiveConfig::integrator(api_key)`,
+  set `RealtimeVoiceChannelOptions::reasoning_backend` to
+  `Some(Arc::new(backend))`, where the backend implements `ReasoningBackend`.
+  The backend receives the transcript and application tools. OpenAI speaks its
+  spoken outputs and takes silent outputs as context. Each append carries up to
+  450 ordinary `o200k_base` tokens, measured with an embedded vocabulary.
 - `DeepSeek`, `Kimi`, `MiniMax`, `Xai`, `Cerebras`, `Qwen`, `Meta`,
   `OpenRouter` and `LiteLlm`, the providers of nine vendors that speak Chat
   Completions with rules of their own, each with its configuration (see

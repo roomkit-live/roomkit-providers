@@ -22,7 +22,7 @@ pub(super) fn normal_close() -> CloseFrame {
     }
 }
 
-async fn dial(config: &OpenAiLiveConfig) -> Result<Socket> {
+async fn dial(config: &OpenAiLiveConfig<super::LiveReasoning>) -> Result<Socket> {
     let mut request = config
         .base_url
         .as_str()
@@ -60,7 +60,7 @@ async fn dial(config: &OpenAiLiveConfig) -> Result<Socket> {
     Ok(socket)
 }
 pub(super) async fn handshake(
-    config: &OpenAiLiveConfig,
+    config: &OpenAiLiveConfig<super::LiveReasoning>,
     start: Value,
 ) -> Result<(Socket, Option<String>)> {
     let mut socket = dial(config).await?;

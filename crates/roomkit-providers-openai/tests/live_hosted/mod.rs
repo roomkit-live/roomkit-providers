@@ -186,6 +186,7 @@ async fn peer_close_is_acknowledged_and_reported_once() {
     assert_eq!(session.state(), VoiceSessionState::Ended);
 }
 
+mod integrator;
 mod lifecycle;
 mod operations;
 mod server;

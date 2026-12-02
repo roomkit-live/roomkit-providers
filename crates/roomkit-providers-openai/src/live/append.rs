@@ -1,5 +1,6 @@
-//! Bounded appends for a host without a model tokenizer. Preserve the runtime's
-//! quotation and data-block boundaries across independent instructions.
+//! GPT-Live limits each append to 450 ordinary `o200k_base` tokens. Context
+//! injected by the channel also keeps its quotation and data-block boundaries.
+mod tokens;
 use super::{Result, connection::Connection};
 use roomkit_core::rules::transcript::FENCED_TAGS;
 use serde_json::json;
@@ -7,66 +8,105 @@ use serde_json::json;
 const LIMIT: usize = 450;
 const FRAME_RESERVE: usize = 32;
 
+fn python_space(ch: char) -> bool {
+    ch.is_whitespace() || matches!(ch, '\u{1c}'..='\u{1f}')
+}
+
 pub(super) async fn append(connection: &Connection, kind: &str, text: &str) -> Result<()> {
-    for content in Pieces::new(text) {
+    send(connection, kind, None, text).await
+}
+
+pub(super) async fn output(
+    connection: &Connection,
+    kind: &str,
+    delegation_id: &str,
+    text: &str,
+) -> Result<()> {
+    send(connection, kind, Some(delegation_id), text).await
+}
+
+async fn send(
+    connection: &Connection,
+    kind: &str,
+    delegation_id: Option<&str>,
+    text: &str,
+) -> Result<()> {
+    let text = text.trim_matches(python_space);
+    if text.is_empty() {
+        return Ok(());
+    }
+    // One token holds at least one byte. Small appends need no encoding.
+    if text.len() <= LIMIT {
+        return connection
+            .send(json!({"type":kind,"delegation_id":delegation_id,"content":text}))
+            .await;
+    }
+    let framed = delegation_id.is_none();
+    let text = text.to_owned();
+    // Loading the embedded vocabulary and encoding long text must leave the audio loop available.
+    let pieces = tokio::task::spawn_blocking(move || chunks(&text, framed)).await??;
+    for content in pieces {
         connection
-            .send(json!({"type":kind,"delegation_id":null,"content":content}))
+            .send(json!({"type":kind,"delegation_id":delegation_id,"content":content}))
             .await?;
     }
     Ok(())
 }
 
-struct Pieces<'a> {
-    remaining: &'a str,
-    opening: String,
-}
-impl<'a> Pieces<'a> {
-    fn new(text: &'a str) -> Self {
-        Self {
-            remaining: text.trim(),
-            opening: String::new(),
+fn chunks(text: &str, framed: bool) -> Result<Vec<String>> {
+    let tok = tiktoken_rs::o200k_base_singleton();
+    let mut remaining = text.trim_matches(python_space);
+    let mut opening = String::new();
+    let mut pieces = Vec::new();
+    while !remaining.is_empty() {
+        if tokens::fits(remaining, &opening, tok) {
+            opening.push_str(remaining);
+            pieces.push(opening);
+            break;
         }
-    }
-}
-impl Iterator for Pieces<'_> {
-    type Item = String;
-    fn next(&mut self) -> Option<String> {
-        if self.remaining.is_empty() {
-            return None;
+        // Shorten an expensive quote lead only if the remainder needs another cut.
+        if opening.ends_with('“') && tok.count_ordinary(&opening) > LIMIT / 4 {
+            opening = "“".into();
         }
-        let mut piece = std::mem::take(&mut self.opening);
-        if piece.len() + self.remaining.len() <= LIMIT {
-            piece.push_str(std::mem::take(&mut self.remaining));
-            return Some(piece);
-        }
-        let available = LIMIT - FRAME_RESERVE - piece.len();
-        let mut end = self.remaining.floor_char_boundary(available);
-        // Keep the tag and its terminating newline together even near a cut.
-        let prefix = self.remaining.get(..end)?;
-        if let Some(pos) = prefix.rfind('<')
-            && let Some(rest) = self.remaining.get(pos..)
-            && let Some((_, length, _)) = tag_at(rest)
+        let room = if framed {
+            LIMIT - FRAME_RESERVE - tok.count_ordinary(&opening)
+        } else {
+            LIMIT
+        };
+        let mut end = tokens::cut(remaining, room, tok)?;
+        if framed
+            && let Some(pos) = remaining.split_at(end).0.rfind('<')
+            && let Some((_, length, _)) = tag_at(remaining.split_at(pos).1)
             && pos + length > end
         {
             end = pos;
         }
-        let (body, rest) = self.remaining.split_at(end);
+        let (body, rest) = remaining.split_at(end);
+        let mut piece = std::mem::take(&mut opening);
         piece.push_str(body);
-        self.remaining = rest;
-        if let Some(frame) = open_frame(&piece) {
-            let (opening, closing) = frame.edges();
-            if let Some(rest) = self
-                .remaining
-                .strip_prefix(closing.trim_start_matches('\n'))
+        remaining = rest;
+        if framed && let Some(frame) = open_frame(&piece) {
+            let (lead, closing) = frame.edges();
+            piece.truncate(piece.trim_end_matches(python_space).len());
+            remaining = remaining.trim_start_matches(python_space);
+            if let Some(after) = remaining.strip_prefix(closing.trim()) {
+                remaining = after.trim_start_matches(python_space);
+                piece.push_str(&closing);
+            } else if let Some(before) = piece.strip_suffix(lead.trim())
+                && open_frame(before).is_none()
             {
-                self.remaining = rest;
+                piece.truncate(before.trim_end_matches(python_space).len());
+                opening = lead;
             } else {
-                self.opening = opening;
+                piece.push_str(&closing);
+                opening = lead;
             }
-            piece.push_str(&closing);
         }
-        Some(piece)
+        if !piece.is_empty() {
+            pieces.push(piece);
+        }
     }
+    Ok(pieces)
 }
 
 enum Frame {
@@ -102,7 +142,7 @@ fn open_frame(piece: &str) -> Option<Frame> {
             (None, '“') => {
                 let line = piece.get(..pos)?.rsplit('\n').next().unwrap_or_default();
                 // A long lead cannot take the space needed for the quoted data.
-                let lead = if line.len() + 3 <= LIMIT / 4 {
+                let lead = if line.chars().nth(120).is_none() {
                     line
                 } else {
                     ""
@@ -128,6 +168,42 @@ fn open_frame(piece: &str) -> Option<Frame> {
 mod tests {
     use super::*;
     #[test]
+    fn plain_appends_match_python_o200k_boundaries() {
+        let cases = [
+            ("word ".repeat(450), vec![2249]),
+            ("word ".repeat(451), vec![2245, 9]),
+            (
+                format!("{}end!  \n   {}", "word ".repeat(375), "界 ".repeat(250)),
+                vec![1885, 900, 99],
+            ),
+            (
+                format!("{}\n   {}", "中 ".repeat(441), "界 ".repeat(250)),
+                vec![1765, 899, 103],
+            ),
+            ("🌬".repeat(350), vec![900, 500]),
+            ("<|endoftext|> ".repeat(180), vec![896, 896, 727]),
+        ];
+        for (text, expected_bytes) in cases {
+            let pieces = chunks(&text, false).unwrap();
+            assert_eq!(
+                pieces.iter().map(String::len).collect::<Vec<_>>(),
+                expected_bytes
+            );
+            assert_eq!(pieces.concat(), text.trim());
+            assert!(
+                pieces
+                    .iter()
+                    .all(|p| tiktoken_rs::o200k_base_singleton().count_ordinary(p) <= LIMIT)
+            );
+        }
+    }
+    #[test]
+    fn an_append_at_the_token_limit_is_spoken_once_even_with_a_quote() {
+        let text = format!("Say: “{}”", "word ".repeat(445));
+        assert!(text.len() > LIMIT);
+        assert_eq!(chunks(&text, true).unwrap(), [text]);
+    }
+    #[test]
     fn long_quoted_and_fenced_data_remain_inside_their_frames() {
         for (opening, closing) in [
             ("Say this: “", "”"),
@@ -137,10 +213,10 @@ mod tests {
                 "A trusted instruction.\n{opening}{}{closing}",
                 "DATA🌬 ".repeat(240)
             );
-            let pieces: Vec<_> = Pieces::new(&source).collect();
-            assert!(pieces.len() > 2);
+            let pieces: Vec<_> = chunks(&source, true).unwrap();
+            assert!(pieces.len() > 1);
             for p in &pieces {
-                assert!(p.len() <= LIMIT);
+                assert!(tiktoken_rs::o200k_base_singleton().count_ordinary(p.as_str()) <= LIMIT);
                 if p.contains("DATA") {
                     assert!(p.contains(opening) && p.ends_with(closing), "{p}");
                 }
@@ -159,8 +235,8 @@ mod tests {
                 "x".repeat(offset),
                 "🌬".repeat(300)
             );
-            for p in Pieces::new(&text) {
-                assert!(p.len() <= LIMIT);
+            for p in chunks(&text, true).unwrap() {
+                assert!(tiktoken_rs::o200k_base_singleton().count_ordinary(p.as_str()) <= LIMIT);
                 if p.contains('🌬') {
                     assert!(p.contains("<tool_result>\n") && p.ends_with("</tool_result>"));
                 }

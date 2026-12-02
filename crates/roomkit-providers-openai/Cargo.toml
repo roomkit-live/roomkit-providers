@@ -26,6 +26,7 @@ live = [
     "dep:roomkit-providers-http",
     "dep:roomkit-realtime",
     "dep:tokio-tungstenite",
+    "dep:tiktoken-rs",
     "tokio/macros",
     "tokio/sync",
     "tokio/time",
@@ -33,6 +34,7 @@ live = [
 ]
 
 [dependencies]
+tiktoken-rs = { workspace = true, optional = true }
 # RoomKit's core: what a provider is, the request it is given and what it
 # answers; and the JSON object a configuration's extra body is.
 roomkit = { workspace = true }
