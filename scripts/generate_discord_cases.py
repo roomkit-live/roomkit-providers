@@ -20,7 +20,8 @@ source reads, case by case, in two fixtures:
 Each fixture also records, under ``session``, what a source and the fake
 exchange before any case: the two requests of discord.py's login, the
 gateway's URL and frames, and the IDENTIFY discord.py sends (its intents
-named).
+named). A guild the cases make known in more than one form, by the channels
+it holds, has the ``GUILD_CREATE`` of each form there.
 
 What differs at each run is written so a replay compares the rest: the
 nonce discord.py draws for each message (``"<nonce>"``, after a check that
@@ -29,10 +30,6 @@ fake's port where Python's words name it (``<port>``), and the platform
 IDENTIFY names (``<sys.platform>``). discord.py's waits are recorded, not
 taken (``discord_fake.Waits``). No id is minted and no clock is read in what
 the provider gives: the objects the fake serves carry the fixture's clock.
-
-Not captured yet, a decision being pending: a ``thread_id`` that is no
-number (``int()`` raises inside ``send``), and a send to a forum or a
-category channel (whose discord.py class has no ``send``).
 
 Run it where no network is reachable, with the interpreter of a RoomKit
 checkout that has its ``discord`` extra (discord.py, aiohttp) installed::
@@ -96,7 +93,9 @@ SESSION_NOTE = (
     "IDENTIFY it sends, the token written <config key> and properties.os (sys.platform) "
     "<sys.platform>; intents, the flags its intents value sets; frames, every frame the fake "
     "gateway sent, in order: HELLO, READY, then a GUILD_CREATE of each guild the case's "
-    "gateway names. The fake acknowledges each heartbeat (op 11), which is not written."
+    "gateway names; where the cases make a guild known in more than one form (the channels "
+    "it holds), the GUILD_CREATE of each form, in the order of the first case of each. The "
+    "fake acknowledges each heartbeat (op 11), which is not written."
 )
 
 SEND_NOTES = {
@@ -106,7 +105,8 @@ SEND_NOTES = {
         "the fake gateway made known before the call. null for a source never started; ready "
         "false for a source whose gateway sent HELLO and took IDENTIFY but sent no READY; "
         "else guilds, each sent in a GUILD_CREATE: its id, name and channels, each its id, "
-        "type (0 a text channel, 4 a category), name and parent. discord.py looks a channel "
+        "type (0 a text channel, 4 a category, 14 a directory, which discord.py does not "
+        "keep, 15 a forum, 16 a media channel), name and parent. discord.py looks a channel "
         "up there before it asks Discord for it."
     ),
     "session": SESSION_NOTE,
@@ -142,10 +142,11 @@ SEND_NOTES = {
     ),
     "expected": (
         "result is what the method returned: send's ProviderResult dumped as JSON, "
-        "send_reaction's None as null; error is what it raised, the fake's port written "
-        "<port>. No port reproduces Python's classes: a replay compares that it failed, and "
-        "its words where it chooses to. measures are the measures the call wrote on the "
-        "telemetry it was handed: name, unit and attributes, the value (a duration) left out."
+        "send_reaction's None as null; error is what it raised. The fake's port is written "
+        "<port> in either. No port reproduces Python's classes: a replay compares that it "
+        "failed, and its words where it chooses to. measures are the measures the call wrote "
+        "on the telemetry it was handed: name, unit and attributes, the value (a duration) left "
+        "out."
     ),
 }
 
@@ -222,7 +223,9 @@ def session_record(session: Session) -> dict[str, Any]:
 
 class Sessions:
     """The record of the sessions of a fixture's cases: one, the same for
-    every case whose gateway is ready."""
+    every case whose gateway is ready, but the GUILD_CREATE of a guild a
+    case makes known in another form (the channels it holds), which the
+    record adds once."""
 
     def __init__(self) -> None:
         self.record: dict[str, Any] | None = None
@@ -233,8 +236,21 @@ class Sessions:
         record = session_record(session)
         if self.record is None:
             self.record = record
-        elif record != self.record:
+            return
+        if apart_from_guilds(record) != apart_from_guilds(self.record):
             raise AssertionError(f"{session.name}: a session unlike the others")
+        known = self.record["frames"]
+        known.extend(
+            frame
+            for frame in record["frames"]
+            if frame["t"] == "GUILD_CREATE" and frame not in known
+        )
+
+
+def apart_from_guilds(record: dict[str, Any]) -> dict[str, Any]:
+    """A session's record without its GUILD_CREATE frames."""
+    frames = [frame for frame in record["frames"] if frame["t"] != "GUILD_CREATE"]
+    return {**record, "frames": frames}
 
 
 # -- A send case ------------------------------------------------------------------------------
@@ -287,7 +303,10 @@ def transport_of(case: Case, client: Any, session: Session, port: int) -> Iterat
         connect = connector.connect
 
         async def refused(request: Any, *args: Any, **kwargs: Any) -> Any:
-            content = await request.body.as_bytes()
+            # A request of no body (a GET) holds its bytes, one of a body
+            # its payload.
+            body = request.body
+            content = body if isinstance(body, bytes) else await body.as_bytes()
             written = written_request(
                 request.method, request.url.raw_path_qs, request.headers, content
             )
@@ -353,8 +372,9 @@ async def send_run(case: Case, fake: Fake, sessions: Sessions) -> dict[str, Any]
         session.fill_timeouts(timeouts)
         sessions.add(session)
     session.all_asked_for()
-    if "error" in expected:
-        expected["error"] = without_ports(expected["error"], [fake.port, port])
+    for given in ("error", "result"):
+        if isinstance(expected.get(given), dict):
+            expected[given] = without_ports(expected[given], [fake.port, port])
     turn: dict[str, Any] = {"request": case.request, "exchanges": session.exchanges}
     turn["expected"] = expected
     if "error" in expected:

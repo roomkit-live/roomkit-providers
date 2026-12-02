@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_discord_cases.py",
  "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "7887138f6f0894d728511dd1d0eb07e546db82c4",
+ "roomkit_commit": "c6c36395d2556d7215be3d211e586ae3eb57ba8a",
  "roomkit_dirty": false,
  "discord_version": "2.7.1",
  "pydantic_version": "2.13.5",
@@ -11,14 +11,13 @@
  "notes": {
   "environment": "No variable of the environment is read: neither the provider nor the code of discord.py a case runs reads one, and discord.py makes its aiohttp session without trust_env.",
   "config": "The keyword arguments of DiscordConfig, the token a placeholder, and gateway: what the fake gateway made known before the first case, as in the send fixture. The cases of one configuration run in order on one connected source.",
-  "session": "What a started source and the fake exchange before any case, the same for every case whose gateway is ready: login, the two REST exchanges of discord.py's login, written as a case's are; url, the gateway URL discord.py connects to, as Discord's; identify, the IDENTIFY it sends, the token written <config key> and properties.os (sys.platform) <sys.platform>; intents, the flags its intents value sets; frames, every frame the fake gateway sent, in order: HELLO, READY, then a GUILD_CREATE of each guild the case's gateway names. The fake acknowledges each heartbeat (op 11), which is not written.",
+  "session": "What a started source and the fake exchange before any case, the same for every case whose gateway is ready: login, the two REST exchanges of discord.py's login, written as a case's are; url, the gateway URL discord.py connects to, as Discord's; identify, the IDENTIFY it sends, the token written <config key> and properties.os (sys.platform) <sys.platform>; intents, the flags its intents value sets; frames, every frame the fake gateway sent, in order: HELLO, READY, then a GUILD_CREATE of each guild the case's gateway names; where the cases make a guild known in more than one form (the channels it holds), the GUILD_CREATE of each form, in the order of the first case of each. The fake acknowledges each heartbeat (op 11), which is not written.",
   "request": "frame is the dispatch the fake gateway sent the connected source, as sent: op 0, its sequence s, its event t and its payload d, written as Discord's documentation describes them. channel_id is the source's channel (DiscordGatewaySource's channel_id).",
   "expected": "emitted is every InboundMessage the source emitted for the frame, through its default parser (parse_discord_message), dumped as JSON; events is every dict it handed on_event, in order. Both are empty for a frame the source drops.",
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
  },
  "questioned": [
-  "a_forwarded_message",
-  "the_bot_s_own_reaction"
+  "a_forwarded_message"
  ],
  "session": {
   "login": [
@@ -1983,7 +1982,7 @@
     "reply"
    ],
    "call": "gateway_dispatch",
-   "questioned": "A difference to decide: a forwarded message, whose text Discord carries in message_snapshots, has no content of its own and is dropped as empty.",
+   "questioned": "A missing feature, on card RMK-2352: a forwarded message, whose text Discord carries in message_snapshots, has no content of its own and is dropped as empty.",
    "config": {
     "bot_token": "placeholder-not-a-key",
     "gateway": {
@@ -2980,7 +2979,6 @@
     "reaction"
    ],
    "call": "gateway_dispatch",
-   "questioned": "A difference to decide: the bot's own reaction is handed on_event, where the bot's own message is dropped to avoid an echo.",
    "config": {
     "bot_token": "placeholder-not-a-key",
     "gateway": {
@@ -3060,15 +3058,7 @@
    },
    "expected": {
     "emitted": [],
-    "events": [
-     {
-      "action": "add",
-      "emoji": "\ud83d\udc4d",
-      "user_id": "1300000000000000001",
-      "message_id": "1300000000000000900",
-      "channel_id": "1300000000000000111"
-     }
-    ]
+    "events": []
    }
   },
   {
@@ -3211,6 +3201,69 @@
       "channel_id": "1300000000000000111"
      }
     ]
+   }
+  },
+  {
+   "name": "the_bot_s_own_reaction_removed",
+   "kinds": [
+    "inbound",
+    "reaction"
+   ],
+   "call": "gateway_dispatch",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "frame": {
+     "op": 0,
+     "s": 26,
+     "t": "MESSAGE_REACTION_REMOVE",
+     "d": {
+      "user_id": "1300000000000000001",
+      "type": 0,
+      "message_id": "1300000000000000900",
+      "emoji": {
+       "id": null,
+       "name": "\ud83d\udc4d"
+      },
+      "channel_id": "1300000000000000111",
+      "burst": false,
+      "guild_id": "1300000000000000100"
+     }
+    },
+    "channel_id": "discord"
+   },
+   "expected": {
+    "emitted": [],
+    "events": []
    }
   }
  ]
