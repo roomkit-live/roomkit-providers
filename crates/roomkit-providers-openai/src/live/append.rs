@@ -226,10 +226,11 @@ mod tests {
     }
     #[test]
     fn no_cut_breaks_a_tag_delimiter_or_utf8() {
-        for offset in 392..430 {
+        // Each 界 takes one token. At offsets 415..=417 the raw cut splits the opening tag.
+        for offset in 412..=419 {
             let text = format!(
                 "{}<tool_result>\n{}\n</tool_result>",
-                "x".repeat(offset),
+                "界".repeat(offset),
                 "🌬".repeat(300)
             );
             for p in chunks(&text, true).unwrap() {
