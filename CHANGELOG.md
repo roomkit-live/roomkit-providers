@@ -19,6 +19,14 @@ nothing has been released yet.
 
 ### Added
 
+- The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
+  (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
+  `default_message_parser`), RoomKit's `DiscordBotProvider` and
+  `DiscordGatewaySource` over the Rust ones, which take RoomKit's own
+  configuration as well (RMK-2347). The gateway is a RoomKit source; a
+  host's own parser is handed the package's `DiscordMessage`, where
+  RoomKit's hands discord.py's. The recorded cases replay through the
+  package: sends 54 and 7 named, dispatches 25.
 - The Discord bot provider and gateway, in Rust: `DiscordBot`, `DiscordGateway`
   and `DiscordConfig` in `roomkit-providers-discord`, RoomKit's Python
   `DiscordBotProvider` and `DiscordGatewaySource` (RMK-2347). The gateway

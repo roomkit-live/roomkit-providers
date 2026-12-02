@@ -824,6 +824,49 @@ await kit.process_inbound(parse_http_webhook(payload, "webhook"))
   raises `KeyError` for a payload with no `sender_id`. It refuses an empty
   `channel_id` and a payload that holds `NaN`, which RoomKit's reads.
 
+## Discord provider
+
+`roomkit_providers.discord.bot` holds the Discord bot and its gateway:
+`DiscordGateway`, a RoomKit source, and `DiscordBot`, a RoomKit
+`DiscordProvider` built over it, which sends while the gateway is
+connected. Both take RoomKit's own `DiscordConfig` as well. They need no
+discord.py: the gateway's connection and the REST API are the native
+provider's.
+
+```python
+from roomkit.channels import DiscordChannel
+from roomkit_providers.discord.bot import DiscordBot, DiscordConfig, DiscordGateway
+
+# from roomkit.providers.discord import DiscordBotProvider, DiscordConfig
+# from roomkit.sources import DiscordGatewaySource
+gateway = DiscordGateway(DiscordConfig(bot_token=...), "discord", on_event=on_reaction)
+kit.register_channel(DiscordChannel("discord", provider=DiscordBot(gateway)))
+await kit.attach_source("discord", gateway)
+```
+
+- **What is sent and given is RoomKit's**: the requests discord.py sends,
+  its rate limits and tries, the same `ProviderResult`, a refusal in
+  discord.py's words, and the same `roomkit.delivery.send_ms` measure.
+- **What the gateway emits is RoomKit's**: each message read as
+  `parse_discord_message` reads it, each reaction handed to `on_event` as
+  the same dict, each event handled in a task of its own and an exception
+  logged, as discord.py dispatches them.
+- **No `client`**: the gateway holds no `discord.Client`. A `parser` is
+  handed the package's `DiscordMessage` (from `roomkit_providers.discord`),
+  which carries what RoomKit's parser reads of discord.py's message, its
+  ids integers, and the bot's user id. RoomKit's `parse_discord_message`
+  reads it too.
+- **A reaction Discord refuses** (an unknown message, channel or emoji, a
+  missing permission) raises RoomKit's `ProviderError` with Discord's
+  status and discord.py's words, where RoomKit's lets discord.py's
+  `NotFound`, `Forbidden` or `HTTPException` out.
+- **A connection that failed** in `send` or `send_reaction` raises
+  RoomKit's `ProviderError` in the client's words, where RoomKit's lets
+  aiohttp's exception out.
+- **Discord closing the gateway for good** (a token it refuses) makes
+  `start` raise RoomKit's `ProviderError` with Discord's code and reason,
+  the source in `ERROR` with the same words.
+
 ## What is private
 
 A name that starts with an underscore is private, the native module

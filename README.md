@@ -124,6 +124,17 @@ RoomKit's own configuration as well, is the provider of RoomKit's
 `WebhookHttp` is the core's `HttpProvider`, the provider of its
 `http_channel`.
 
+The Discord bot provider and its gateway are in Rust and in Python:
+`DiscordBot`, `DiscordGateway` and `DiscordConfig` from
+`roomkit_providers.discord.bot`, in place of RoomKit's `DiscordBotProvider`
+and `DiscordGatewaySource`, without discord.py, beside
+`parse_discord_message` and `default_message_parser`. The gateway is a
+RoomKit source, and the bot the provider of RoomKit's `DiscordChannel`;
+each takes RoomKit's own configuration as well. No `discord.Client` is
+held: a host's own parser is handed the package's `DiscordMessage`. In
+Rust, `DiscordBot` is the core's `DiscordProvider`, the provider of its
+`discord_channel`.
+
 PolarGrid, on the chat completions of its edges, is in Python too:
 `PolarGrid` and `PolarGridConfig` from `roomkit_providers.llm.polargrid`, in
 place of RoomKit's `PolarGridAIProvider`. It takes RoomKit's own
