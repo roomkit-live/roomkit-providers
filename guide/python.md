@@ -846,16 +846,40 @@ await kit.attach_source("discord", gateway)
 
 - **What is sent and given is RoomKit's**: the requests discord.py sends,
   its rate limits and tries, the same `ProviderResult`, a refusal in
-  discord.py's words, and the same `roomkit.delivery.send_ms` measure.
+  discord.py's words, the same `roomkit.delivery.send_ms` measure, and the
+  same warning of a send Discord refused (`Discord send failed: ...`,
+  `Discord channel lookup failed: ...`), logged on
+  `roomkit_providers.discord`.
 - **What the gateway emits is RoomKit's**: each message read as
   `parse_discord_message` reads it, each reaction handed to `on_event` as
-  the same dict, each event handled in a task of its own and an exception
-  logged, as discord.py dispatches them.
+  the same dict, each event handled in a task of its own, as discord.py
+  dispatches them. An exception of a `parser` or of `on_event` is logged as
+  an error on `roomkit_providers.discord`, where discord.py logs it on
+  `discord.client`; so is a message whose first attachment RoomKit's
+  `MediaContent` refuses (an `ftp:`, `file:` or relative URL), with the
+  reason, where RoomKit's parser raises its `ValidationError`. A payload of
+  the gateway that does not read, which stops discord.py's reader, is
+  skipped and the reading goes on.
 - **No `client`**: the gateway holds no `discord.Client`. A `parser` is
   handed the package's `DiscordMessage` (from `roomkit_providers.discord`),
   which carries what RoomKit's parser reads of discord.py's message, its
   ids integers, and the bot's user id. RoomKit's `parse_discord_message`
-  reads it too.
+  reads it too. It and its author, channel and guild are equal by their
+  id, and hashed by it, as discord.py's; a direct message's channel has the
+  name `""`, where discord.py's `DMChannel` has no `name`.
+- **The readers hold a name as text**: `parse_discord_message` reads any
+  object that carries discord.py's attributes as RoomKit's does, but a name
+  (the author's, the channel's) or a later attachment's URL that is no text
+  is read as its text, and None as `""`, where RoomKit's metadata keeps the
+  value as it is.
+- **A channel id that is empty, or starts or ends with whitespace,** is
+  refused with `ValueError` when the gateway is built and by
+  `parse_discord_message`, where RoomKit's takes it there and refuses it
+  when the channel is registered: the native gateway and reader hold the
+  core's channel id, which refuses it.
+- **A second `start`** while one runs raises RoomKit's `ProviderError`
+  (`discord: the gateway is started already`) and leaves the running one
+  as it is.
 - **A reaction Discord refuses** (an unknown message, channel or emoji, a
   missing permission) raises RoomKit's `ProviderError` with Discord's
   status and discord.py's words, where RoomKit's lets discord.py's
@@ -863,9 +887,17 @@ await kit.attach_source("discord", gateway)
 - **A connection that failed** in `send` or `send_reaction` raises
   RoomKit's `ProviderError` in the client's words, where RoomKit's lets
   aiohttp's exception out.
-- **Discord closing the gateway for good** (a token it refuses) makes
-  `start` raise RoomKit's `ProviderError` with Discord's code and reason,
-  the source in `ERROR` with the same words.
+- **Discord closing the gateway for good** ends `start` in an exception,
+  the source in `ERROR` with `str()` of it, as RoomKit's; the exception
+  differs. RoomKit's source logs in over REST first: a bad token raises
+  `discord.LoginFailure("Improper token has been passed.")` there, before
+  any gateway; a gateway closed with 4004 raises
+  `discord.ConnectionClosed("Shard ID None WebSocket closed with 4004")`,
+  with 4014 `discord.PrivilegedIntentsRequired`. The package's gateway does
+  no REST login: a bad token is the gateway's 4004, and every close for
+  good raises RoomKit's `ProviderError` with Discord's code and reason
+  (`Discord closed the gateway's connection: 4004 Authentication
+  failed.`).
 
 ## What is private
 
