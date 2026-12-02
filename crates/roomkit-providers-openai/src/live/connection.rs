@@ -2,7 +2,7 @@ use super::socket::{Socket, handshake, normal_close};
 use super::{
     Result,
     audio::Format,
-    callbacks::{CALLBACK_SESSION, Callbacks, Event},
+    callbacks::{Callbacks, Event, IN_CALLBACK},
     calls::Calls,
     config::OpenAiLiveConfig,
     events::Events,
@@ -40,6 +40,8 @@ pub(super) struct Connection {
     pub(super) close: watch::Sender<bool>,
     pub(super) ready: AtomicBool,
     writer: AsyncMutex<Option<SplitSink<Socket, Message>>>,
+    ended: Mutex<bool>,
+    write_failure: Mutex<Option<String>>,
     finished: watch::Sender<bool>,
     delivered: watch::Sender<bool>,
 }
@@ -60,6 +62,8 @@ impl Connection {
             close: watch::channel(false).0,
             ready: false.into(),
             writer: AsyncMutex::new(None),
+            ended: Mutex::new(false),
+            write_failure: Mutex::default(),
             finished: watch::channel(false).0,
             delivered: watch::channel(false).0,
         }
@@ -93,6 +97,7 @@ impl Connection {
         tokio::spawn(async move {
             let result = connection.finish_output(&key, output).await;
             if result.is_err() {
+                *lock(&connection.write_failure) = Some("GPT-Live tool output failed".into());
                 connection.request_close();
             }
             result
@@ -112,10 +117,10 @@ impl Connection {
     }
     pub(super) async fn stop(&self) {
         self.request_close();
-        let signal = if CALLBACK_SESSION
-            .try_with(|id| id == &self.session.id)
-            .unwrap_or(false)
-        {
+        // Two callbacks can each close the entire provider. Neither may join
+        // another callback worker that is waiting for its own close to finish.
+        let reentrant = IN_CALLBACK.try_with(|()| ()).is_ok();
+        let signal = if reentrant {
             &self.finished
         } else {
             &self.delivered
@@ -123,17 +128,28 @@ impl Connection {
         let mut done = signal.subscribe();
         let _done = done.wait_for(|v| *v).await;
     }
+    /// A callback that replaces its own connection can start again before the
+    /// old worker drains. Only one transition may end the old generation.
+    pub(super) fn end_once(&self) -> bool {
+        let mut ended = lock(&self.ended);
+        if *ended {
+            return false;
+        }
+        let _ended = self.session.set_state(VoiceSessionState::Ended);
+        *ended = true;
+        true
+    }
     pub(super) async fn serve(
-        &self,
+        self: &Arc<Self>,
         config: &OpenAiLiveConfig,
         start: Value,
         callbacks: Arc<Callbacks>,
         started: oneshot::Sender<Result<()>>,
     ) {
         let (tx, rx) = mpsc::channel(256);
-        let session = Arc::clone(&self.session);
+        let connection = Arc::clone(self);
         let worker = tokio::spawn(async move {
-            callbacks.run(session, rx).await;
+            callbacks.run(connection, rx).await;
         });
         let mut events = Events::new(tx, config.turn_gap);
         let mut closing = self.close.subscribe();
@@ -141,36 +157,46 @@ impl Connection {
             result = timeout(IO_TIMEOUT, self.open(config, start)) => result.map_err(Into::into).and_then(|r|r),
             () = wait_close(&mut closing) => Err("GPT-Live connection cancelled".into()),
         };
-        match opening {
+        let terminal = match opening {
             Ok(stream) => {
                 self.ready.store(true, Ordering::Release);
                 let _sent = started.send(Ok(()));
                 let outcome = self
                     .receive(stream, &mut events, config.close_timeout)
                     .await;
-                events.ending();
-                if let Err(error) = outcome
-                    && !*self.close.borrow()
-                {
-                    let _sent =
-                        events.push(Event::Error("connection_closed".into(), error.to_string()));
-                }
+                lock(&self.write_failure).take().or_else(|| {
+                    if *self.close.borrow() {
+                        None
+                    } else {
+                        Some(outcome.err().map_or_else(
+                            || "GPT-Live session closed".to_owned(),
+                            |error| error.to_string(),
+                        ))
+                    }
+                })
             }
             Err(error) => {
                 let _sent = started.send(Err(error));
+                None
             }
-        }
+        };
+        events.ending();
         self.ready.store(false, Ordering::Release);
         drop(self.writer.lock().await.take());
-        let _turns = events.finish_turns(self, true);
+        if terminal.is_none() {
+            let _turns = events.finish_turns(self, true);
+        } else {
+            self.responding.store(false, Ordering::Release);
+        }
         let ids = lock(&self.calls).abandon();
         if !ids.is_empty() {
             let _sent = events.push(Event::Cancelled(ids));
         }
+        let _queued = events.push(Event::Ended(terminal));
         drop(events);
-        let _ended = self.session.set_state(VoiceSessionState::Ended);
         self.finished.send_replace(true);
         let _joined = worker.await;
+        self.end_once();
         self.delivered.send_replace(true);
     }
     async fn open(&self, config: &OpenAiLiveConfig, start: Value) -> Result<SplitStream<Socket>> {

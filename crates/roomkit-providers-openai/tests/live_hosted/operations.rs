@@ -16,7 +16,7 @@ async fn appends_and_tool_updates_keep_the_connection_and_voice_changes_reseed_i
         .await
         .unwrap();
     let empty = provider
-        .inject_text(&session, "  ", &InjectTextOptions::default())
+        .inject_text(&session, "\u{001c} ", &InjectTextOptions::default())
         .await
         .unwrap()
         .unwrap();

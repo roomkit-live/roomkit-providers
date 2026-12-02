@@ -75,7 +75,11 @@ pub(super) fn arguments(item: &Value) -> RealtimeToolArguments {
             RealtimeToolArguments::Text(text)
         };
     }
-    if cut && raw.as_str().is_none_or(|text| text.trim().is_empty()) {
+    if cut
+        && raw
+            .as_str()
+            .is_none_or(roomkit_core::rules::transcript::is_blank)
+    {
         return RealtimeToolArguments::Cut(String::new());
     }
     RealtimeToolArguments::Object(
@@ -129,6 +133,11 @@ mod completion_tests {
     #[test]
     fn only_readable_uncut_arguments_run() {
         for (args, state, expected) in [
+            (
+                json!("\u{001c}"),
+                "incomplete",
+                RealtimeToolArguments::Cut(String::new()),
+            ),
             (
                 json!("not json"),
                 "completed",

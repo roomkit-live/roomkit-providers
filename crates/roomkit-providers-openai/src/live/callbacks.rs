@@ -35,20 +35,26 @@ pub(super) enum Event {
     Tool(String, String, RealtimeToolArguments),
     Cancelled(Vec<String>),
     Error(String, String),
+    Ended(Option<String>),
 }
 
-tokio::task_local! {pub(super) static CALLBACK_SESSION: String;}
+tokio::task_local! {pub(super) static IN_CALLBACK: ();}
 impl Callbacks {
-    pub(super) async fn run(&self, session: Arc<VoiceSession>, mut events: mpsc::Receiver<Event>) {
-        CALLBACK_SESSION
-            .scope(session.id.clone(), async {
+    pub(super) async fn run(
+        &self,
+        connection: Arc<super::connection::Connection>,
+        mut events: mpsc::Receiver<Event>,
+    ) {
+        IN_CALLBACK
+            .scope((), async {
                 while let Some(event) = events.recv().await {
-                    self.fire(&session, event).await;
+                    self.fire(&connection, event).await;
                 }
             })
             .await;
     }
-    async fn fire(&self, s: &Arc<VoiceSession>, event: Event) {
+    async fn fire(&self, connection: &super::connection::Connection, event: Event) {
+        let s = &connection.session;
         macro_rules! fire {
             ($field:ident $(, $arg:expr)*) => {{
                 let callbacks = lock(&self.$field).clone();
@@ -70,12 +76,20 @@ impl Callbacks {
             Event::Delegation(id, target) => fire!(delegation, id.clone(), target),
             Event::Tool(id, name, args) => fire!(tool_call, id.clone(), name.clone(), args.clone()),
             Event::Cancelled(ids) => fire!(tool_call_cancelled, ids.clone()),
-            Event::Error(code, message) => {
-                let callbacks = lock(&self.error).clone();
-                for callback in callbacks {
-                    callback(Arc::clone(s), code.clone(), message.clone());
+            Event::Error(code, message) => self.error(s, &code, &message),
+            Event::Ended(cause) => {
+                if connection.end_once()
+                    && let Some(message) = cause
+                {
+                    self.error(s, "connection_closed", &message);
                 }
             }
+        }
+    }
+    fn error(&self, session: &Arc<VoiceSession>, code: &str, message: &str) {
+        let callbacks = lock(&self.error).clone();
+        for callback in callbacks {
+            callback(Arc::clone(session), code.into(), message.into());
         }
     }
 }

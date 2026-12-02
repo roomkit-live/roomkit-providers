@@ -145,3 +145,86 @@ async fn callback_can_end_the_call_and_outstanding_calls_are_abandoned() {
     );
     server.await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn spontaneous_close_marks_the_session_ended_only_at_the_terminal_callback() {
+    let (listener, provider) = setup(Duration::from_secs(1), Duration::from_secs(1)).await;
+    let (observations, mut received) = tokio::sync::mpsc::unbounded_channel();
+    provider.on_error(Arc::new(move |session, code, _| {
+        observations.send((code, session.state())).unwrap();
+    }));
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = accept(&listener).await;
+        started(&mut socket, "cut").await;
+        send(
+            &mut socket,
+            json!({"type":"error","error":{"code":"recoverable"}}),
+        )
+        .await;
+        send(
+            &mut socket,
+            json!({"type":"session.closed","reason":"time_limit"}),
+        )
+        .await;
+        assert!(socket.next().await.unwrap().unwrap().is_close());
+        socket.flush().await.unwrap();
+    });
+    let session = session();
+    provider
+        .connect(Arc::clone(&session), &options())
+        .await
+        .unwrap();
+    assert_eq!(
+        received.recv().await.unwrap(),
+        ("recoverable".into(), VoiceSessionState::Active)
+    );
+    assert_eq!(
+        timeout(Duration::from_secs(1), received.recv())
+            .await
+            .unwrap()
+            .unwrap(),
+        ("connection_closed".into(), VoiceSessionState::Ended)
+    );
+    server.await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_callbacks_can_both_close_the_provider_without_joining_each_other() {
+    let (listener, provider) = setup(Duration::from_secs(1), Duration::from_secs(1)).await;
+    let provider = Arc::new(provider);
+    let weak = Arc::downgrade(&provider);
+    let gate = Arc::new(tokio::sync::Barrier::new(2));
+    let (done, mut finished) = tokio::sync::mpsc::unbounded_channel();
+    provider.on_speech_start(Arc::new(move |_| {
+        let (provider, gate, done) = (weak.upgrade().unwrap(), Arc::clone(&gate), done.clone());
+        Box::pin(async move {
+            gate.wait().await;
+            provider.close().await?;
+            done.send(())?;
+            Ok(())
+        })
+    }));
+    let server = tokio::spawn(async move {
+        let (mut first, _) = accept(&listener).await;
+        started(&mut first, "one").await;
+        let (mut second, _) = accept(&listener).await;
+        started(&mut second, "two").await;
+        let event = json!({"type":"session.input_transcript.delta","delta":"hi"});
+        send(&mut first, event.clone()).await;
+        send(&mut second, event).await;
+        tokio::join!(close(&mut first), close(&mut second));
+    });
+    let first = session();
+    let mut second = session();
+    Arc::get_mut(&mut second).unwrap().id = "second".into();
+    provider.connect(first, &options()).await.unwrap();
+    provider.connect(second, &options()).await.unwrap();
+    timeout(Duration::from_secs(2), async {
+        finished.recv().await.unwrap();
+        finished.recv().await.unwrap();
+    })
+    .await
+    .unwrap();
+    server.await.unwrap();
+    provider.close().await.unwrap();
+}

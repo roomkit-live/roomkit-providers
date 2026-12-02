@@ -1,4 +1,6 @@
 //! Full-duplex GPT-Live sessions with an explicitly selected hosted reasoning backend.
+mod append;
+use append::append;
 mod audio;
 mod callbacks;
 mod calls;
@@ -92,6 +94,7 @@ impl OpenAILiveProvider {
                 }
             };
             old.stop().await;
+            old.end_once();
             let mut map = lock(&self.connections);
             if map
                 .get(&connection.session.id)
@@ -210,7 +213,7 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
             let Some(c) = self.connection(s).filter(|c| c.active()) else {
                 return Ok(Some(unsent("voice_not_connected", true)));
             };
-            if text.trim().is_empty() {
+            if roomkit_core::rules::transcript::is_blank(text) {
                 return Ok(Some(unsent("voice_empty_input", false)));
             }
             let instruction;
@@ -297,16 +300,4 @@ fn unsent(reason: &str, retryable: bool) -> VoiceInjectionResult {
         reason: Some(reason.into()),
         retryable,
     }
-}
-async fn append(c: &Connection, kind: &str, mut text: &str) -> Result<()> {
-    // A UTF-8 byte is an upper bound of one token. The integrator's tokenizer
-    // can give a tighter bound; every append here fits even without its table.
-    while !text.is_empty() {
-        let end = text.floor_char_boundary(text.len().min(450));
-        let (chunk, rest) = text.split_at(end);
-        c.send(json!({"type":kind,"delegation_id":null,"content":chunk}))
-            .await?;
-        text = rest;
-    }
-    Ok(())
 }

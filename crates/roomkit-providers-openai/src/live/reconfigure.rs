@@ -43,6 +43,7 @@ impl OpenAILiveProvider {
             super::audio::Format::new(&next)?;
             drop(saved);
             c.stop().await;
+            c.end_once();
             s.renegotiate();
             return self.open(s, &next).await;
         }
