@@ -11,6 +11,7 @@ import copy
 import subprocess
 import sys
 import textwrap
+import threading
 import unittest
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -334,6 +335,45 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         failures = [str(record.exc_info[1]) for record in logged.records if record.exc_info]
         self.assertEqual(sorted(failures), ["on_event failed", "the parser failed"])
         self.assertEqual(len(arrivals.emitted), 1)
+
+
+class LoopTests(unittest.TestCase):
+    # A gateway driven by one event loop, then by another, its start and its
+    # stop taking turns in each: the second loop's stop waits its turn as
+    # the first's did. The fakes are served by a loop of their own, which
+    # outlives both.
+    def test_a_gateway_is_driven_by_one_loop_after_another(self) -> None:
+        serving = asyncio.new_event_loop()
+        thread = threading.Thread(target=serving.run_forever, daemon=True)
+        thread.start()
+
+        def served(work: Any) -> Any:
+            return asyncio.run_coroutine_threadsafe(work, serving).result(DEADLINE)
+
+        inbound = fixture("inbound")
+        made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
+        rest, fake = Fake(), GatewayFake(inbound["session"], made_known)
+        served(rest.__aenter__())
+        served(fake.__aenter__())
+        try:
+            gateway, _, _ = driven(bot.DiscordConfig(bot_token=TOKEN), fake.url, rest.port)
+
+            async def contended() -> None:
+                running = asyncio.create_task(gateway.start(Arrivals().emit))
+                # The start takes its turn, then awaits the native start.
+                await asyncio.sleep(0)
+                await gateway.stop()
+                await asyncio.wait_for(running, DEADLINE)
+
+            for _ in range(2):
+                asyncio.run(contended())
+            self.assertEqual(gateway._native.status, "stopped")
+        finally:
+            served(fake.__aexit__(None, None, None))
+            served(rest.__aexit__(None, None, None))
+            serving.call_soon_threadsafe(serving.stop)
+            thread.join(DEADLINE)
+            serving.close()
 
 
 def run(script: str) -> subprocess.CompletedProcess[str]:

@@ -116,9 +116,10 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         self._handling: set[asyncio.Task[None]] = set()
         # The start that owns the native gateway's connection: the one whose
         # native start succeeded, until a stop closed it or the start ended.
-        # Starts and stops take turns on the native gateway.
+        # Starts and stops take turns on the native gateway, by a lock of the
+        # event loop that runs them.
         self._running: object | None = None
-        self._turn = asyncio.Lock()
+        self._turns: tuple[asyncio.AbstractEventLoop, asyncio.Lock] | None = None
 
     @property
     def name(self) -> str:
@@ -159,7 +160,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         events. Refused while another start owns the gateway, before
         anything of the source changes."""
         native = self._native
-        async with self._turn:
+        async with self._turn():
             if self._running is not None:
                 raise ProviderError(
                     f"{native.label}: {STARTED}", provider=native.label, before_request=True
@@ -181,7 +182,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
     async def _released(self, mine: object) -> None:
         """Closes the native gateway's connection where the start `mine`
         still owns it: never one a stop ended and a newer start opened."""
-        async with self._turn:
+        async with self._turn():
             if self._running is not mine:
                 return
             self._running = None
@@ -191,11 +192,19 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         """Disconnect from Discord's gateway and stop receiving. A stop cut
         before the connection is closed leaves it to the start that owns
         it, which closes it as it ends."""
-        async with self._turn:
+        async with self._turn():
             await super().stop()
             await self._closed()
             self._running = None
         logger.info("Discord source stopped")
+
+    def _turn(self) -> asyncio.Lock:
+        """The lock starts and stops take turns by, of the running event
+        loop: a gateway driven by one loop after another takes a new one."""
+        loop = asyncio.get_running_loop()
+        if self._turns is None or self._turns[0] is not loop:
+            self._turns = (loop, asyncio.Lock())
+        return self._turns[1]
 
     async def _closed(self) -> None:
         """Close the native gateway's connection. It never raises: where
