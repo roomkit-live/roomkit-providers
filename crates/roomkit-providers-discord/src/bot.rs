@@ -36,11 +36,13 @@ const CHANNEL_TYPES: [u64; 12] = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 15, 16];
 /// those the gateway made known before it asks Discord for it.
 ///
 /// A send answers a result: `discord_not_connected` before the gateway is
-/// connected, `invalid_recipient` for a recipient that is no Discord id,
-/// `empty_message` for an event that carries nothing to send,
-/// `channel_not_found` for a channel Discord does not know or does not let
-/// the bot read, discord.py's words of any other refusal. A request that got
-/// no answer is an error, as Python raises aiohttp's.
+/// connected or once it is stopped or dropped, `invalid_recipient` for a
+/// recipient that is no Discord id, `empty_message` for an event that
+/// carries nothing to send, `channel_not_found` for a channel Discord does
+/// not know or does not let the bot read, discord.py's words of any other
+/// refusal. A request that got no answer is an error, as Python raises
+/// aiohttp's; so is a 429 that names no `retry_after`, as Python raises
+/// its `KeyError`.
 #[derive(Clone, Debug)]
 pub struct DiscordBot {
     rest: Rest,
@@ -202,7 +204,8 @@ impl DiscordBot {
     fn as_result(&self, looked: Looked) -> Result<ProviderResult, ChannelError> {
         let said = match looked {
             Looked::Raised(Raised::Refused(Refusal { said, .. })) | Looked::Invalid(said) => said,
-            other @ (Looked::Raised(Raised::Unanswered(_)) | Looked::Unread(_)) => {
+            other @ (Looked::Raised(Raised::Unanswered(_) | Raised::Unread(_))
+            | Looked::Unread(_)) => {
                 return Err(self.raised(other));
             }
         };
@@ -213,7 +216,7 @@ impl DiscordBot {
     /// What discord.py raised, as an error.
     fn raised(&self, looked: Looked) -> ChannelError {
         let failure = match looked {
-            Looked::Raised(Raised::Unanswered(failure)) => failure,
+            Looked::Raised(Raised::Unanswered(failure) | Raised::Unread(failure)) => failure,
             Looked::Raised(Raised::Refused(Refusal { status, said })) => {
                 let retryable = status == 429 || status >= 500;
                 Failure::said(vec![told(said, MESSAGE_LIMIT)], retryable, Some(status))
@@ -334,5 +337,73 @@ impl DiscordProvider for DiscordBot {
         emoji: &str,
     ) -> Result<(), ChannelError> {
         self.reacted(channel_id, message_id, emoji).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use roomkit::providers::discord::DiscordProvider;
+    use roomkit_core::model::{ChannelId, EventContent, TextContent};
+    use roomkit_providers_client::harness::discord::{self, GatewayFake, Session, event};
+    use roomkit_providers_client::harness::fake::Fake;
+    use serde_json::json;
+
+    use super::DiscordBot;
+    use crate::state::GatewayStatus;
+    use crate::testing::answer;
+    use crate::{DiscordConfig, DiscordGateway};
+
+    const FIXTURE: &str = include_str!("../tests/fixtures/python_discord_cases.json");
+
+    fn gateway() -> DiscordGateway {
+        let channel = ChannelId::new("discord").unwrap();
+        DiscordGateway::new(DiscordConfig::new("token"), channel)
+    }
+
+    fn hello() -> roomkit_core::model::RoomEvent {
+        event(EventContent::Text(TextContent::new("hello")), None)
+    }
+
+    // Python's send reads `data['retry_after']` of a 429 from Discord's
+    // edge: one that names none raises `KeyError` out of send, which is no
+    // `DiscordException` the provider answers a result for.
+    #[tokio::test]
+    async fn a_429_that_names_no_retry_after_is_an_error_out_of_send() {
+        let limited = json!({"message": "You are being rate limited.", "global": false});
+        let replies = vec![
+            answer(200, &[], &json!({"id": "123", "type": 0})),
+            answer(429, &[("via", "1.1 google")], &limited),
+        ];
+        let fake = Fake::serving(replies).await;
+        let gateway = gateway();
+        gateway.shared().set_status(GatewayStatus::Connected);
+        let mut bot = DiscordBot::new(&gateway).unwrap();
+        bot.point_at(fake.address);
+        let sent = DiscordProvider::send(&bot, &hello(), "123").await;
+        assert!(sent.is_err(), "a result for Python's KeyError: {sent:?}");
+        assert_eq!(fake.seen().len(), 2, "the 429 is not tried again");
+    }
+
+    // A bot built over a gateway that is dropped sends nothing more, as one
+    // whose gateway is stopped: Python's source closes its client.
+    #[tokio::test]
+    async fn a_bot_whose_gateway_is_dropped_sends_nothing() {
+        let fixture = discord::read(FIXTURE);
+        let made_known = &fixture.case("a_text").config["gateway"];
+        let session = GatewayFake::serving(&Session::of(FIXTURE), made_known);
+        let mut gateway = gateway();
+        gateway.connect_to(session.url());
+        let _events = gateway.start().unwrap();
+        assert!(gateway.wait_until_connected().await);
+        let rest = Fake::serving(Vec::new()).await;
+        let mut bot = DiscordBot::new(&gateway).unwrap();
+        bot.point_at(rest.address);
+        drop(gateway);
+        let sent = DiscordProvider::send(&bot, &hello(), "123").await.unwrap();
+        assert_eq!(sent.error.as_deref(), Some("discord_not_connected"));
+        assert!(
+            rest.seen().is_empty(),
+            "the bot sent once its gateway was dropped"
+        );
     }
 }

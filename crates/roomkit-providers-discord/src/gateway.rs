@@ -252,7 +252,10 @@ impl DiscordGateway {
 }
 
 impl Drop for DiscordGateway {
+    /// Stops the gateway as [`stop`](DiscordGateway::stop) does, without
+    /// waiting for Discord: the bots built over it send no more.
     fn drop(&mut self) {
+        self.shared.set_status(GatewayStatus::Stopped);
         let running = self
             .running
             .get_mut()
@@ -302,7 +305,7 @@ impl Connection {
                 received = self.shard.next() => received,
                 () = sleep_until(due), if due.is_some() => {
                     self.guilds_due = None;
-                    self.shared.set_status(GatewayStatus::Connected);
+                    self.shared.advance(GatewayStatus::Connected);
                     continue;
                 }
             };
@@ -319,7 +322,7 @@ impl Connection {
                     // twilight connects no more: Discord closed for good.
                     let (code, reason) = closed_with.unwrap_or_default();
                     tracing::error!(code, %reason, "the Discord gateway closed the connection");
-                    self.shared.set_status(GatewayStatus::Error);
+                    self.shared.advance(GatewayStatus::Error);
                     break;
                 }
             }
@@ -379,7 +382,7 @@ impl Connection {
     fn guilds_awaited(&mut self, none_due: bool) {
         if none_due {
             self.guilds_due = None;
-            self.shared.set_status(GatewayStatus::Connected);
+            self.shared.advance(GatewayStatus::Connected);
         } else {
             self.guilds_due = Some(Instant::now() + GUILD_READY_TIMEOUT);
         }

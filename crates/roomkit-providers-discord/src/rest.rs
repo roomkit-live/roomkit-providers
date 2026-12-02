@@ -168,6 +168,9 @@ pub(crate) enum Raised {
     Refused(Refusal),
     /// It got no answer: what aiohttp raises.
     Unanswered(Failure),
+    /// Its answer is one discord.py cannot read: a 429 from Discord's edge
+    /// that names no `retry_after`, whose `KeyError` leaves `send`.
+    Unread(Failure),
 }
 
 /// A refusal: its status, and discord.py's words of it, `str(exc)`.
@@ -398,9 +401,12 @@ impl Rest {
                     .headers
                     .get("via")
                     .is_some_and(|via| !via.is_empty());
-                let retry_after = data.get("retry_after").and_then(Value::as_f64);
-                let (true, Some(retry_after)) = (via, retry_after) else {
+                if !via || matches!(data, Data::Text(_)) {
                     return Err(Raised::Refused(Refusal::of(status, &data)));
+                }
+                let Some(retry_after) = data.get("retry_after").and_then(Value::as_f64) else {
+                    let unread = Failure::unreadable("the retry_after of a rate limit");
+                    return Err(Raised::Unread(unread));
                 };
                 let global = data.get("global").is_some_and(truthy);
                 let hold = global.then(|| self.limits.hold_all());

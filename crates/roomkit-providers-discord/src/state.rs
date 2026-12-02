@@ -301,6 +301,19 @@ impl Shared {
         self.status.send_replace(status);
     }
 
+    /// The connection stands at `status` now, unless the gateway was
+    /// stopped meanwhile: a connection ending once its gateway is stopped
+    /// or dropped brings it back to no other status.
+    pub(crate) fn advance(&self, status: GatewayStatus) {
+        self.status.send_if_modified(|current| {
+            let moved = *current != GatewayStatus::Stopped && *current != status;
+            if moved {
+                *current = status;
+            }
+            moved
+        });
+    }
+
     /// What the gateway made known, to read or to change.
     pub(crate) fn cache(&self) -> MutexGuard<'_, Cache> {
         self.cache.lock().unwrap_or_else(PoisonError::into_inner)
@@ -321,7 +334,7 @@ impl Shared {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::Cache;
+    use super::{Cache, GatewayStatus, Shared};
 
     fn guild() -> Value {
         json!({"id": "100", "channels": [
@@ -440,5 +453,17 @@ mod tests {
             cache.channel("123").is_some(),
             "an unknown open thread kept"
         );
+    }
+
+    // A connection that reads its READY, or ends, once its gateway was
+    // stopped or dropped leaves the gateway stopped: its bots send nothing.
+    #[test]
+    fn a_connection_brings_a_stopped_gateway_back_to_no_status() {
+        let shared = Shared::new();
+        shared.advance(GatewayStatus::Connected);
+        assert_eq!(shared.status(), GatewayStatus::Stopped);
+        shared.set_status(GatewayStatus::Connecting);
+        shared.advance(GatewayStatus::Connected);
+        assert_eq!(shared.status(), GatewayStatus::Connected);
     }
 }
