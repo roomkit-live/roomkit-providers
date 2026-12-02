@@ -78,6 +78,42 @@ async fn a_request_dropped_before_its_answer_leaves_its_bucket_to_the_next() {
     assert!(taken.is_empty(), "the next request waited: {taken:?}");
 }
 
+// A request dropped while it waits to try again, its bucket left empty,
+// still fills the bucket once its reset is waited, as discord.py's
+// `__aexit__` does for a cancelled request: the next is not held for it.
+#[tokio::test]
+async fn a_request_dropped_after_emptying_its_bucket_fills_it_once_its_reset_is_waited() {
+    let emptied = [
+        ("x-ratelimit-limit", "1"),
+        ("x-ratelimit-remaining", "0"),
+        ("x-ratelimit-reset-after", "2"),
+    ];
+    let replies = vec![
+        answer(
+            500,
+            &emptied,
+            &json!({"message": "500: Internal Server Error"}),
+        ),
+        answer(200, &[], &json!({})),
+    ];
+    let fake = Fake::serving(replies).await;
+    let (rest, waits) = rest_at(&fake, true);
+    let first = read(&rest, "1");
+    waits.reached(1).await;
+    first.abort();
+    assert!(first.await.unwrap_err().is_cancelled());
+    // The dropped request's reset, waited in a task of its own: on this
+    // test's one thread, that task has filled the bucket once its wait began.
+    waits.reached(2).await;
+    let second = rest
+        .request(&Route::channel("1"), &Payload::default())
+        .await;
+    assert!(second.is_ok());
+    let taken = waits.taken();
+    assert_eq!(taken, [Duration::from_secs(1), Duration::from_secs(2)]);
+    assert_eq!(fake.seen().len(), 2);
+}
+
 // A 429 Discord says is global holds every request of the bot until its
 // `retry_after` is waited (discord.py's `_global_over`).
 #[tokio::test]
@@ -129,7 +165,11 @@ async fn a_bucket_discord_names_is_shared_by_the_routes_it_names() {
     let mut again = read(&rest, "1");
     tokio::select! {
         _ = &mut again => panic!("sent while the bucket both routes share waits for its reset"),
-        () = waits.reached(2) => {}
+        () = waits.reached(2) => {
+            // The second wait may be `again`'s own, after it was sent: only
+            // two requests seen says it waits for the shared bucket.
+            assert_eq!(fake.seen().len(), 2, "sent while the shared bucket waits");
+        }
     }
     waits.open();
     assert!(sent.await.unwrap() && again.await.unwrap());
