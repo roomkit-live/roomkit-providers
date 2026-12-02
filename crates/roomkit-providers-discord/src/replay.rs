@@ -18,8 +18,9 @@ use roomkit_core::model::ChannelId;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::Replays;
 use roomkit_providers_client::harness::discord::{
-    self, Asked, Called, Discords, GatewayFake, MEASURES, NONCE, RESULT, Session, SessionEntry,
-    dispatched, event, held_to, refuses, replayed_or_named, session_differences,
+    self, Asked, BODY_WAIT, Called, Discords, GatewayFake, MEASURES, NONCE, NONCE_SENT_AGAIN,
+    RESULT, Session, SessionEntry, dispatched, event, held_to, refuses, replayed_or_named,
+    session_differences,
 };
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says};
 use roomkit_providers_client::harness::self_test::REQUEST;
@@ -246,6 +247,9 @@ async fn the_replay_refuses_what_is_not_python_s() {
     refuses::<ReplayedBot>(&fixture, "a_text", &MEASURES).await;
     refuses::<ReplayedBot>(&fixture, "a_text", &NONCE).await;
     refuses::<ReplayedBot>(&fixture, "a_text", &REQUEST).await;
+    let sent_again = "a_server_error_then_sent";
+    refuses::<ReplayedBot>(&fixture, sent_again, &NONCE_SENT_AGAIN).await;
+    refuses::<ReplayedBot>(&fixture, "a_rate_limit_then_sent", &BODY_WAIT).await;
 }
 
 /// How the session differs from Python's, and why.
@@ -257,21 +261,23 @@ const SESSION: [SessionEntry; 7] = [
          left out, and Discord sends the same events uncompressed.",
     ),
     (
-        "the IDENTIFY's token is \"Bot <config key>\"",
+        "the IDENTIFY's token is \"Bot <config key>\", where Python's is \"<config key>\"",
         "twilight writes the token after the Bot scheme, which Discord takes as discord.py's \
          bare token.",
     ),
     (
-        "the IDENTIFY's properties",
+        "the IDENTIFY's properties is {\"browser\":\"roomkit-providers\",\
+         \"device\":\"roomkit-providers\",\"os\":\"<sys.platform>\"}, where Python's is \
+         {\"os\":\"<sys.platform>\",\"browser\":\"discord.py\",\"device\":\"discord.py\"}",
         "The client names itself roomkit-providers, where discord.py names itself; the \
          platform is the system's, as discord.py's is.",
     ),
     (
-        "the IDENTIFY's compress is false",
+        "the IDENTIFY's compress is false, where Python's is true",
         "No compression of the payloads is asked for, as none of the frames.",
     ),
     (
-        "the IDENTIFY sends capabilities 0, presence null, shard [0,1]",
+        "the IDENTIFY sends capabilities 0, presence null, shard [0,1], which Python's does not",
         "twilight writes these members, each the value Discord takes when it is left out.",
     ),
     (
@@ -282,7 +288,7 @@ const SESSION: [SessionEntry; 7] = [
          which then stands in error.",
     ),
     (
-        "ready ",
+        "ready less than 2 s after the last GUILD_CREATE, where discord.py waits 2 s past it",
         "The gateway is ready once every guild READY announced arrived; discord.py waits 2 s \
          past the last one in case another comes, which the gateway does only for a guild \
          still awaited.",

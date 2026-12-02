@@ -59,26 +59,32 @@ fn part_written(part: &multipart::Part) -> Value {
 const NONCE: &str = "<nonce>";
 
 /// Writes [`NONCE`] into `given`, a body the provider sent, wherever
-/// `expected`, the body Python sent, writes it and `given` holds a nonce
-/// in its place: the decimal digits of a number of 64 bits. A text that
+/// `expected`, the body Python sent, writes it and `given` holds the
+/// case's nonce in its place: the decimal digits of a number of 64 bits,
+/// the same in each request of the case, as a message sent again carries
+/// the nonce it was sent with (`drawn`, the first one seen). A text that
 /// holds one, as a multipart's `payload_json` part, is compared around it.
 /// Anything else is left as sent, and compared as it is.
-fn name_nonces(expected: &Value, given: &mut Value) {
+fn name_nonces(expected: &Value, given: &mut Value, drawn: &mut Option<String>) {
     match (expected, given) {
         (Value::String(expected), Value::String(given)) => {
-            if expected.contains(NONCE) && drawn_where_named(expected, given) {
+            if !expected.contains(NONCE) {
+                return;
+            }
+            let nonces = drawn_where_named(expected, given);
+            if nonces.is_some_and(|nonces| one_draw(&nonces, drawn)) {
                 given.clone_from(expected);
             }
         }
         (Value::Array(expected), Value::Array(given)) => {
             for (expected, given) in expected.iter().zip(given) {
-                name_nonces(expected, given);
+                name_nonces(expected, given, drawn);
             }
         }
         (Value::Object(expected), Value::Object(given)) => {
             for (name, expected) in expected {
                 if let Some(given) = given.get_mut(name) {
-                    name_nonces(expected, given);
+                    name_nonces(expected, given, drawn);
                 }
             }
         }
@@ -86,25 +92,31 @@ fn name_nonces(expected: &Value, given: &mut Value) {
     }
 }
 
-/// Whether `given` is `expected` with a nonce drawn where `expected` names
-/// one ([`NONCE`]): each piece between two the same, each nonce the
-/// decimal digits of a number of 64 bits, with no leading zero.
-fn drawn_where_named(expected: &str, given: &str) -> bool {
+/// Whether each of `nonces` is the one `drawn` holds, the first seen in
+/// the case, which the first of them is where none was seen yet.
+fn one_draw(nonces: &[&str], drawn: &mut Option<String>) -> bool {
+    nonces
+        .iter()
+        .all(|nonce| drawn.get_or_insert_with(|| (*nonce).to_owned()) == nonce)
+}
+
+/// The nonces drawn in `given` where `expected` names one ([`NONCE`]),
+/// where `given` is `expected` but for them: each piece between two the
+/// same, each nonce the decimal digits of a number of 64 bits, with no
+/// leading zero.
+fn drawn_where_named<'a>(expected: &str, given: &'a str) -> Option<Vec<&'a str>> {
     let mut pieces = expected.split(NONCE);
     let first = pieces.next().unwrap_or_default();
-    let Some(mut rest) = given.strip_prefix(first) else {
-        return false;
-    };
+    let mut rest = given.strip_prefix(first)?;
+    let mut nonces = Vec::new();
     for piece in pieces {
         let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
         let (drawn, after) = rest.split_at(digits);
         let number = drawn.parse::<u64>().is_ok() && !(drawn.len() > 1 && drawn.starts_with('0'));
-        match after.strip_prefix(piece) {
-            Some(after) if number => rest = after,
-            _ => return false,
-        }
+        rest = after.strip_prefix(piece).filter(|_| number)?;
+        nonces.push(drawn);
     }
-    rest.is_empty()
+    rest.is_empty().then_some(nonces)
 }
 
 /// Where the requests the provider sent differ from Python's.
@@ -116,6 +128,7 @@ fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
             case.exchanges.len()
         ));
     }
+    let mut drawn = None;
     for (at, (seen, exchange)) in replayed.seen.iter().zip(&case.exchanges).enumerate() {
         let sent = &exchange.request;
         let url = reqwest::Url::parse(&sent.url).unwrap();
@@ -127,7 +140,7 @@ fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
         }
         let mut body = read_body(seen, sent.body.as_ref());
         if let (Some(body), Some(sent)) = (body.as_mut(), sent.body.as_ref()) {
-            name_nonces(sent, body);
+            name_nonces(sent, body, &mut drawn);
         }
         let written = |body: Option<&Value>| body.map(Value::to_string);
         if written(body.as_ref()) != written(sent.body.as_ref()) {

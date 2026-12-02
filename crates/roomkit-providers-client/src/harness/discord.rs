@@ -215,6 +215,7 @@ pub async fn refuses<P: Replays + Discords + Sync>(
 
 /// A nonce that is not one Python draws: the replay compares a message's
 /// body around its nonce, which must be the digits of a number of 64 bits.
+/// For a case whose first request sends a message.
 pub const NONCE: [Wrong; 2] = [
     ("a nonce of letters", "its body", |r| {
         let body = String::from_utf8(r.seen[0].body.clone()).unwrap();
@@ -229,6 +230,25 @@ pub const NONCE: [Wrong; 2] = [
         r.seen[0].body = body.to_string().into_bytes();
     }),
 ];
+
+/// A message sent again with a nonce drawn anew, which Discord would not
+/// know for the same message (`enforce_nonce`): every request of a case
+/// carries the nonce of its first. For a case whose second request sends a
+/// message as JSON.
+pub const NONCE_SENT_AGAIN: [Wrong; 1] = [("a nonce drawn anew", "request 1: its body", |r| {
+    let body = String::from_utf8(r.seen[1].body.clone()).unwrap();
+    let mut body: Value = serde_json::from_str(&body).unwrap();
+    let drawn = body["nonce"].as_str().unwrap().parse::<u64>().unwrap();
+    body["nonce"] = Value::from(drawn.wrapping_add(1).to_string());
+    r.seen[1].body = body.to_string().into_bytes();
+})];
+
+/// A wait read from the answer's body (Discord's `retry_after`) taken
+/// short: it is compared exactly, as one read from the headers. For a case
+/// whose first wait is one.
+pub const BODY_WAIT: [Wrong; 1] = [("a retry_after taken short", "a wait of", |r| {
+    r.waits[0] *= 0.9;
+})];
 
 /// What a started source and the gateway exchange before any case, as the
 /// fixture's `session` writes Python's.
@@ -575,14 +595,13 @@ pub fn session_differences(
             asked.join(", ")
         ));
     }
-    if let Some(sent) = seen.guilds_sent {
-        let after = ready.saturating_duration_since(sent);
-        if after < Duration::from_secs(2) {
-            found.push(format!(
-                "ready {:.3} s after the last GUILD_CREATE, where discord.py waits 2 s past it",
-                after.as_secs_f64()
-            ));
-        }
+    if let Some(sent) = seen.guilds_sent
+        && ready.saturating_duration_since(sent) < Duration::from_secs(2)
+    {
+        found.push(
+            "ready less than 2 s after the last GUILD_CREATE, where discord.py waits 2 s past it"
+                .to_owned(),
+        );
     }
     found
 }
@@ -630,12 +649,12 @@ fn identify_differs(expected: &Value, given: &Value, key: &str, found: &mut Vec<
     }
 }
 
-/// A difference of the session a provider names: the words it starts
-/// with, and why the provider differs so.
+/// A difference of the session a provider names: the difference, whole,
+/// and why the provider differs so.
 pub type SessionEntry = (&'static str, &'static str);
 
 /// Fails unless `found`, the session's differences, are those `named`
-/// states, each starting with its entry's words, in order, and none other;
+/// states, each the whole of its entry's words, in order, and none other;
 /// and unless each entry says why.
 pub fn held_to(found: &[String], named: &[SessionEntry]) {
     for (_, reason) in named {
@@ -645,7 +664,7 @@ pub fn held_to(found: &[String], named: &[SessionEntry]) {
         && found
             .iter()
             .zip(named)
-            .all(|(found, (stated, _))| found.starts_with(stated));
+            .all(|(found, (stated, _))| found == stated);
     let stated: Vec<&str> = named.iter().map(|(stated, _)| *stated).collect();
     assert!(
         as_named,
@@ -660,4 +679,22 @@ pub fn held_to(found: &[String], named: &[SessionEntry]) {
 pub fn dispatched(messages: &[InboundMessage], events: &[Value]) -> Value {
     let emitted: Vec<Value> = messages.iter().map(message_form).collect();
     json!({ "emitted": emitted, "events": events })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::held_to;
+
+    // A difference named by its start only is not held: whatever follows
+    // it, an IDENTIFY member or a value, would pass unread.
+    #[test]
+    #[should_panic(expected = "otherwise than named")]
+    fn a_difference_named_by_its_start_only_is_not_held() {
+        let found = [
+            "the IDENTIFY's token is \"Bot <config key>\", where Python's is \"<config \
+                      key>\""
+                .to_owned(),
+        ];
+        held_to(&found, &[("the IDENTIFY's token is", "A reason.")]);
+    }
 }
