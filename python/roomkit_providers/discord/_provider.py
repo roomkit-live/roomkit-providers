@@ -64,6 +64,9 @@ Sent = tuple[str | BaseException, list[tuple[float, str]], str | None]
 CLOSED = "Discord closed the gateway's connection"
 # Why a start is refused while another runs, as the native gateway says it.
 STARTED = "the gateway is started already"
+# What the native bot and RoomKit's provider say of an id that is no
+# Discord id, before the id.
+NOT_AN_ID = "not a Discord id: "
 
 
 class Gateway[C: BaseModel](BaseSourceProvider):
@@ -353,11 +356,18 @@ class Provider[S](RoomKitDiscordProvider):
 
     async def send_reaction(self, channel_id: str, message_id: str, emoji: str) -> None:
         """Add the reaction ``emoji`` to the message ``message_id`` of the
-        channel ``channel_id``, as RoomKit's provider adds one."""
+        channel ``channel_id``, as RoomKit's provider adds one. An id that
+        is no Discord id raises ``ValueError`` in RoomKit's words, which
+        name the value as the caller gave it."""
         _process.start()
-        await self._called(
-            lambda: self._native.send_reaction(str(channel_id), str(message_id), emoji)
-        )
+        channel, message = str(channel_id), str(message_id)
+        try:
+            await self._called(lambda: self._native.send_reaction(channel, message, emoji))
+        except ValueError as refused:
+            reworded = _as_given(refused, (channel_id, message_id))
+            if reworded is None:
+                raise
+            raise reworded from None
 
     async def _called(self, call: Callable[[], Awaitable[Sent]]) -> str:
         """What `call`, the native bot's call, gave, as JSON, once the
@@ -401,6 +411,18 @@ class Provider[S](RoomKitDiscordProvider):
             await self._native.close()
         except RuntimeError:
             return
+
+
+def _as_given(refused: ValueError, given: tuple[object, ...]) -> ValueError | None:
+    """`refused`, the native bot's refusal of an id that is no Discord id,
+    in RoomKit's words of the caller's value among `given`, in the order
+    the bot reads them: the bot names the text it was handed, ``str()`` of
+    the value, where RoomKit names the value itself (``-5``, not ``'-5'``).
+    None for any other refusal."""
+    for value in given:
+        if str(refused) == f"{NOT_AN_ID}{str(value)!r}":
+            return ValueError(f"{NOT_AN_ID}{value!r}")
+    return None
 
 
 def _running_loop() -> asyncio.AbstractEventLoop | None:
