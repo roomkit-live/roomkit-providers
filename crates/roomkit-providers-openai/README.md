@@ -13,6 +13,12 @@ The OpenAI model provider of RoomKit Providers.
   `OpenAIConfig` of RoomKit's Python implementation: the same names, the same
   defaults, and the JSON it gives with `model_dump(mode="json")`, read and
   written;
+- With the optional `live` feature, `live::OpenAiLiveProvider` implements
+  `RealtimeVoiceProvider` over WebSocket. Select the reasoning model with
+  `OpenAiLiveConfig::hosted(api_key, HostedReasoning::new(model))`. The live
+  model defaults to `gpt-live-1.1`. Its usage reports session seconds and
+  records token usage under the hosted backend model. Long appends currently
+  use a conservative UTF-8 byte bound of 450 bytes per frame.
 - `DeepSeek`, `Kimi`, `MiniMax`, `Xai`, `Cerebras`, `Qwen`, `Meta`,
   `OpenRouter` and `LiteLlm`, the providers of nine vendors that speak Chat
   Completions with rules of their own, each with its configuration (see

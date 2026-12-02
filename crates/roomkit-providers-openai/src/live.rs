@@ -1,0 +1,312 @@
+//! Full-duplex GPT-Live sessions with an explicitly selected hosted reasoning backend.
+mod audio;
+mod callbacks;
+mod calls;
+mod catalog;
+mod config;
+mod connection;
+mod events;
+mod reconfigure;
+mod socket;
+
+use bytes::Bytes;
+use callbacks::Callbacks;
+pub use config::{HostedReasoning, OpenAiLiveConfig};
+use connection::Connection;
+use roomkit::{
+    ChannelError,
+    voice::{VoiceFuture, VoiceSession},
+};
+use roomkit_realtime::{
+    ConnectOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider, ReconfigureOptions,
+    VoiceInjectionResult,
+};
+use serde_json::json;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, MutexGuard, PoisonError, atomic::Ordering},
+};
+use tokio::sync::oneshot;
+
+type Result<T> = std::result::Result<T, ChannelError>;
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+type Connections = Mutex<HashMap<String, Arc<Connection>>>;
+
+/// One independent WebSocket per voice session, speaking the GPT-Live protocol.
+pub struct OpenAiLiveProvider {
+    config: Arc<OpenAiLiveConfig>,
+    connections: Arc<Connections>,
+    callbacks: Arc<Callbacks>,
+}
+impl std::fmt::Debug for OpenAiLiveProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OpenAiLiveProvider")
+            .field("config", &self.config)
+            .finish_non_exhaustive()
+    }
+}
+impl OpenAiLiveProvider {
+    /// Construct a provider without opening a network connection.
+    ///
+    /// # Errors
+    /// A zero turn gap cannot distinguish consecutive turns.
+    pub fn new(config: OpenAiLiveConfig) -> Result<Self> {
+        if config.turn_gap.is_zero() {
+            return Err("turn_gap must be positive".into());
+        }
+        let now = std::time::Instant::now();
+        if now.checked_add(config.turn_gap).is_none()
+            || now.checked_add(config.close_timeout).is_none()
+        {
+            return Err("GPT-Live timing exceeds the clock range".into());
+        }
+        Ok(Self {
+            config: Arc::new(config),
+            connections: Arc::default(),
+            callbacks: Arc::default(),
+        })
+    }
+    /// Whether the current assistant turn is open.
+    pub fn is_responding(&self, session_id: &str) -> bool {
+        lock(&self.connections)
+            .get(session_id)
+            .is_some_and(|c| c.responding.load(Ordering::Acquire))
+    }
+    fn connection(&self, s: &VoiceSession) -> Option<Arc<Connection>> {
+        lock(&self.connections)
+            .get(&s.id)
+            .filter(|c| std::ptr::eq(c.session.as_ref(), s))
+            .cloned()
+    }
+    async fn register(&self, connection: &Arc<Connection>) {
+        loop {
+            let old = {
+                let mut map = lock(&self.connections);
+                if let Some(old) = map.get(&connection.session.id) {
+                    Arc::clone(old)
+                } else {
+                    map.insert(connection.session.id.clone(), Arc::clone(connection));
+                    break;
+                }
+            };
+            old.stop().await;
+            let mut map = lock(&self.connections);
+            if map
+                .get(&connection.session.id)
+                .is_some_and(|current| Arc::ptr_eq(current, &old))
+            {
+                map.remove(&connection.session.id);
+            }
+            if Arc::ptr_eq(&old.session, &connection.session) {
+                connection.session.renegotiate();
+            }
+        }
+    }
+    async fn open(&self, s: Arc<VoiceSession>, o: &ConnectOptions) -> Result<()> {
+        let format = audio::Format::new(o)?;
+        let start = self.config.start(o, format)?;
+        let c = Arc::new(Connection::new(
+            Arc::clone(&s),
+            format,
+            o.clone(),
+            self.config.delegation.model.clone(),
+        ));
+        self.register(&c).await;
+        let callbacks = Arc::clone(&self.callbacks);
+        let config = Arc::clone(&self.config);
+        let map = Arc::downgrade(&self.connections);
+        let (started, ready) = oneshot::channel();
+        let running = Arc::clone(&c);
+        tokio::spawn(async move {
+            running.serve(&config, start, callbacks, started).await;
+            if let Some(map) = map.upgrade() {
+                let mut map = lock(&map);
+                if map
+                    .get(&s.id)
+                    .is_some_and(|current| Arc::ptr_eq(current, &running))
+                {
+                    map.remove(&s.id);
+                }
+            }
+        });
+        let mut guard = Opening(Some(c));
+        let result = ready.await?;
+        if result.is_err()
+            && let Some(connection) = &guard.0
+        {
+            connection.stop().await;
+        }
+        guard.0 = None;
+        result
+    }
+}
+struct Opening(Option<Arc<Connection>>);
+impl Drop for Opening {
+    fn drop(&mut self) {
+        if let Some(c) = &self.0 {
+            c.request_close();
+        }
+    }
+}
+impl Drop for OpenAiLiveProvider {
+    fn drop(&mut self) {
+        for c in lock(&self.connections).values() {
+            c.request_close();
+        }
+    }
+}
+impl RealtimeVoiceProvider for OpenAiLiveProvider {
+    fn name(&self) -> &'static str {
+        "OpenAILiveProvider"
+    }
+    fn model_name(&self) -> &str {
+        &self.config.model
+    }
+    fn full_duplex(&self) -> bool {
+        true
+    }
+    fn supports_mid_session_reconfigure(&self) -> bool {
+        false
+    }
+    fn connect<'a>(&'a self, s: Arc<VoiceSession>, o: &'a ConnectOptions) -> VoiceFuture<'a> {
+        Box::pin(self.open(s, o))
+    }
+    fn disconnect<'a>(&'a self, s: &'a VoiceSession) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            if let Some(c) = self.connection(s) {
+                c.stop().await;
+            }
+            Ok(())
+        })
+    }
+    fn close(&self) -> VoiceFuture<'_> {
+        Box::pin(async move {
+            let connections: Vec<_> = lock(&self.connections).values().cloned().collect();
+            futures_util::future::join_all(connections.iter().map(|c| c.stop())).await;
+            Ok(())
+        })
+    }
+    fn send_audio<'a>(&'a self, s: &'a VoiceSession, audio: Bytes) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            if let Some(c) = self.connection(s).filter(|c| c.active()) {
+                let encoded = c.format.encode(&audio)?;
+                if !encoded.is_empty() {
+                    c.send(json!({"type":"session.input_audio.append","audio":encoded}))
+                        .await?;
+                }
+            }
+            Ok(())
+        })
+    }
+    fn inject_text<'a>(
+        &'a self,
+        s: &'a VoiceSession,
+        text: &'a str,
+        o: &'a InjectTextOptions,
+    ) -> VoiceFuture<'a, Option<VoiceInjectionResult>> {
+        Box::pin(async move {
+            let Some(c) = self.connection(s).filter(|c| c.active()) else {
+                return Ok(Some(unsent("voice_not_connected", true)));
+            };
+            if text.trim().is_empty() {
+                return Ok(Some(unsent("voice_empty_input", false)));
+            }
+            let instruction;
+            let (kind, content) = match (o.role.as_str(), o.silent) {
+                ("assistant", false) => {
+                    instruction = format!(
+                        "Say this to the user now, as your next words, then listen: {}",
+                        roomkit_core::rules::transcript::quoted(text, 2000)
+                    );
+                    ("session.instructions.append", instruction.as_str())
+                }
+                ("system", _) => ("session.instructions.append", text),
+                (_, true) => ("session.thinking.append", text),
+                (_, false) => ("session.commentary.append", text),
+            };
+            let status = if append(&c, kind, content).await.is_ok() {
+                InjectionStatus::Sent
+            } else {
+                InjectionStatus::Unknown
+            };
+            Ok(Some(VoiceInjectionResult::new(status)))
+        })
+    }
+    fn interrupt<'a>(&'a self, _s: &'a VoiceSession) -> VoiceFuture<'a> {
+        Box::pin(async { Ok(()) })
+    }
+    fn submit_tool_result<'a>(
+        &'a self,
+        s: &'a VoiceSession,
+        id: &'a str,
+        result: &'a str,
+    ) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            if let Some(c) = self.connection(s).filter(|c| c.active()) {
+                c.result(id, result).await?;
+            }
+            Ok(())
+        })
+    }
+    fn reconfigure<'a>(
+        &'a self,
+        s: Arc<VoiceSession>,
+        o: &'a ReconfigureOptions,
+    ) -> VoiceFuture<'a> {
+        Box::pin(self.configure(s, o))
+    }
+    fn on_audio(&self, cb: roomkit_realtime::RealtimeAudioCallback) {
+        lock(&self.callbacks.audio).push(cb);
+    }
+    fn on_transcription(&self, cb: roomkit_realtime::RealtimeTranscriptionCallback) {
+        lock(&self.callbacks.transcription).push(cb);
+    }
+    fn on_speech_start(&self, cb: roomkit_realtime::RealtimeSpeechStartCallback) {
+        lock(&self.callbacks.speech_start).push(cb);
+    }
+    fn on_speech_end(&self, cb: roomkit_realtime::RealtimeSpeechEndCallback) {
+        lock(&self.callbacks.speech_end).push(cb);
+    }
+    fn on_response_start(&self, cb: roomkit_realtime::RealtimeResponseStartCallback) {
+        lock(&self.callbacks.response_start).push(cb);
+    }
+    fn on_response_end(&self, cb: roomkit_realtime::RealtimeResponseEndCallback) {
+        lock(&self.callbacks.response_end).push(cb);
+    }
+    fn on_usage(&self, cb: roomkit_realtime::RealtimeUsageCallback) {
+        lock(&self.callbacks.usage).push(cb);
+    }
+    fn on_delegation(&self, cb: roomkit_realtime::RealtimeDelegationCallback) {
+        lock(&self.callbacks.delegation).push(cb);
+    }
+    fn on_tool_call(&self, cb: roomkit_realtime::RealtimeToolCallCallback) {
+        lock(&self.callbacks.tool_call).push(cb);
+    }
+    fn on_tool_call_cancelled(&self, cb: roomkit_realtime::RealtimeToolCallCancelledCallback) {
+        lock(&self.callbacks.tool_call_cancelled).push(cb);
+    }
+    fn on_error(&self, cb: roomkit_realtime::RealtimeErrorCallback) {
+        lock(&self.callbacks.error).push(cb);
+    }
+}
+fn unsent(reason: &str, retryable: bool) -> VoiceInjectionResult {
+    VoiceInjectionResult {
+        status: InjectionStatus::NotSent,
+        reason: Some(reason.into()),
+        retryable,
+    }
+}
+async fn append(c: &Connection, kind: &str, mut text: &str) -> Result<()> {
+    // A UTF-8 byte is an upper bound of one token. The integrator's tokenizer
+    // can give a tighter bound; every append here fits even without its table.
+    while !text.is_empty() {
+        let end = text.floor_char_boundary(text.len().min(450));
+        let (chunk, rest) = text.split_at(end);
+        c.send(json!({"type":kind,"delegation_id":null,"content":chunk}))
+            .await?;
+        text = rest;
+    }
+    Ok(())
+}

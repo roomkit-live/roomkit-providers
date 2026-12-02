@@ -19,6 +19,8 @@ nothing has been released yet.
 
 ### Added
 
+- The OpenAI crate offers full-duplex GPT-Live sessions with a hosted Responses
+  backend under the optional `live` feature (RMK-2353).
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
   `default_message_parser`), RoomKit's `DiscordBotProvider` and

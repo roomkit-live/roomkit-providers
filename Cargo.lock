@@ -2183,6 +2183,8 @@ dependencies = [
 name = "roomkit-providers-openai"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "base64 0.22.1",
+ "bytes",
  "futures-util",
  "jiff 0.2.46",
  "reqwest",
@@ -2190,7 +2192,9 @@ dependencies = [
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-client",
+ "roomkit-providers-http",
  "roomkit-providers-python-forms",
+ "roomkit-realtime",
  "serde",
  "serde_json",
  "tokio",
@@ -2426,6 +2430,22 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "roomkit-realtime"
+version = "0.3.0"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=ccc39975276f5baa1df5b5f2a82bd5226b69b6c6#ccc39975276f5baa1df5b5f2a82bd5226b69b6c6"
+dependencies = [
+ "bytes",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -3161,7 +3181,10 @@ checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
 dependencies = [
  "futures-util",
  "log",
+ "rustls",
+ "rustls-pki-types",
  "tokio",
+ "tokio-rustls",
  "tungstenite 0.30.0",
 ]
 
@@ -3316,6 +3339,8 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.10.4",
+ "rustls",
+ "rustls-pki-types",
  "sha1 0.11.0",
  "thiserror",
 ]

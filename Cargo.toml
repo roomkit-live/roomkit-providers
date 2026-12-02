@@ -19,6 +19,7 @@ publish = false
 # it in `FinishReason`, which no release holds yet.
 roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "ccc39975276f5baa1df5b5f2a82bd5226b69b6c6" }
 roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "ccc39975276f5baa1df5b5f2a82bd5226b69b6c6" }
+roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "ccc39975276f5baa1df5b5f2a82bd5226b69b6c6" }
 roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "ccc39975276f5baa1df5b5f2a82bd5226b69b6c6" }
 # What the examples' agents run on beside a provider (rust-examples): the
 # MCP tools of one of them.
@@ -62,6 +63,8 @@ pretty_assertions = "1"
 # it: the SQLite library compiled in, with the JSON functions and the
 # full-text index of the Python implementation's schema.
 rusqlite = { version = "0.43", features = ["bundled"] }
+# The live voice provider encodes audio in JSON frames.
+base64 = "0.22"
 # The Postgres store (roomkit-providers-postgres), as RoomKit's Rust core
 # held it: the client, its pool, and TLS on rustls; JSONB through
 # serde_json. The client is the fork the root patch below names.

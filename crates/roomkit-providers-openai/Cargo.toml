@@ -19,6 +19,19 @@ categories = ["api-bindings"]
 # of it shows in the documentation.
 replay = ["roomkit-providers-client/replay"]
 
+# Use the same host trust settings as HTTP providers for the secure WebSocket.
+live = [
+    "dep:base64",
+    "dep:bytes",
+    "dep:roomkit-providers-http",
+    "dep:roomkit-realtime",
+    "dep:tokio-tungstenite",
+    "tokio/macros",
+    "tokio/sync",
+    "tokio/time",
+    "tokio-tungstenite/__rustls-tls",
+]
+
 [dependencies]
 # RoomKit's core: what a provider is, the request it is given and what it
 # answers; and the JSON object a configuration's extra body is.
@@ -28,6 +41,12 @@ roomkit-core = { workspace = true }
 # The HTTP client the provider is built on: its requests and their tries,
 # the bounds of an answer, and the one exit of its failures.
 roomkit-providers-client = { workspace = true }
+# Full-duplex audio, WebSocket, and the host trust store for the live API.
+base64 = { workspace = true, optional = true }
+bytes = { workspace = true, optional = true }
+roomkit-realtime = { workspace = true, optional = true }
+tokio-tungstenite = { workspace = true, optional = true }
+roomkit-providers-http = { workspace = true, optional = true }
 # The URLs and the headers of a request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.

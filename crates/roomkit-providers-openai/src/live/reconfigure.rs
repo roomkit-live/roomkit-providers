@@ -1,0 +1,65 @@
+use super::{OpenAiLiveProvider, Result, append, config::format_tools};
+use roomkit::voice::VoiceSession;
+use roomkit_realtime::{ConnectOptions, ReconfigureOptions};
+use serde_json::json;
+use std::sync::Arc;
+
+impl OpenAiLiveProvider {
+    pub(super) async fn configure(
+        &self,
+        s: Arc<VoiceSession>,
+        o: &ReconfigureOptions,
+    ) -> Result<()> {
+        let Some(c) = self.connection(&s) else {
+            s.renegotiate();
+            return self.open(s, &ConnectOptions::from(o)).await;
+        };
+        let mut saved = c.options.lock().await;
+        let mut next = saved.clone();
+        if let Some(p) = &o.system_prompt {
+            next.system_prompt = Some(p.clone());
+        }
+        if let Some(v) = &o.voice {
+            next.voice = Some(v.clone());
+        }
+        if let Some(tools) = &o.tools {
+            self.config.check_tools(tools)?;
+            next.tools = Some(tools.clone());
+        }
+        if let Some(config) = &o.provider_config {
+            next.provider_config
+                .get_or_insert_with(Default::default)
+                .extend(config.clone());
+        }
+        let codec = |options: &ConnectOptions| {
+            options
+                .provider_config
+                .as_ref()
+                .and_then(|m| m.get("codec"))
+                .cloned()
+                .unwrap_or_else(|| json!("pcm"))
+        };
+        if next.voice != saved.voice || codec(&next) != codec(&saved) {
+            super::audio::Format::new(&next)?;
+            drop(saved);
+            c.stop().await;
+            s.renegotiate();
+            return self.open(s, &next).await;
+        }
+        if next.system_prompt != saved.system_prompt {
+            append(
+                &c,
+                "session.instructions.append",
+                next.system_prompt.as_deref().unwrap_or_default(),
+            )
+            .await?;
+            saved.system_prompt.clone_from(&next.system_prompt);
+        }
+        let tools = format_tools(next.tools.as_deref().unwrap_or_default());
+        if tools != format_tools(saved.tools.as_deref().unwrap_or_default()) {
+            c.send(json!({"type":"session.update","session":{"delegation":{"type":"responses","responses":{"tools":tools}}}})).await?;
+        }
+        *saved = next;
+        Ok(())
+    }
+}

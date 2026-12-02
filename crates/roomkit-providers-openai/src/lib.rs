@@ -55,6 +55,8 @@ mod folding;
 mod images;
 mod kimi;
 mod litellm;
+#[cfg(feature = "live")]
+pub mod live;
 mod meta;
 mod minimax;
 mod models;

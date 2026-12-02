@@ -54,13 +54,21 @@ impl NameRule {
     ///
     /// A failure before any request, naming the tool and the rule.
     pub(crate) fn check(&self, tools: &[AiTool], provider: &str) -> Result<(), ProviderError> {
-        let Some(tool) = tools.iter().find(|tool| !(self.accepted)(&tool.name)) else {
+        self.check_names(tools.iter().map(|tool| tool.name.as_str()), provider)
+    }
+
+    pub(crate) fn check_names<'a>(
+        &self,
+        names: impl Iterator<Item = &'a str>,
+        provider: &str,
+    ) -> Result<(), ProviderError> {
+        let Some(name) = names.into_iter().find(|name| !(self.accepted)(name)) else {
             return Ok(());
         };
         // A tool's name holds no quote and nothing Python's `repr` escapes.
         let message = format!(
             "tool '{}': {} accepts tool names matching {}",
-            tool.name, self.vendor, self.pattern
+            name, self.vendor, self.pattern
         );
         let options = ProviderErrorOptions {
             provider: provider.to_owned(),
