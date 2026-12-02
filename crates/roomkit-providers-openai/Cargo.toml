@@ -42,6 +42,7 @@ futures-util = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
+tokio-tungstenite = { workspace = true }
 # The replay of the recorded cases, and the local fake of the endpoint it
 # and the other tests send to.
 roomkit-providers-client = { workspace = true, features = ["harness"] }

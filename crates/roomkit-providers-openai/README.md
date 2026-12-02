@@ -883,6 +883,19 @@ through the crate's `replay` feature, which is no part of the provider a
 host uses: a provider's requests are sent to a loopback address, its clock
 is set, and its waits are kept instead of taken.
 
+### GPT-Live WebSocket cases
+
+`make python-openai-live-cases PYTHON=/path/to/roomkit/.venv/bin/python`
+regenerates `tests/fixtures/python_live_cases.json` from an editable RoomKit
+checkout. The provider connects to a loopback WebSocket. The fixture records
+its revision, tokenizer, wire messages and callbacks for hosted tool calls,
+integrator delegations, startup rejection and a connection lost after startup.
+
+`cargo test -p roomkit-providers-openai --test python_live_cases` exercises
+the test peer with these recordings. To compare the two successful cases to
+sanitized vendor recordings, run `python scripts/compare_openai_live_capture.py
+hosted.json integrator.json`.
+
 ## License
 
 MIT

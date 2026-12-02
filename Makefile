@@ -26,7 +26,7 @@ PYTHON_SOURCES := python tests/python examples benchmarks scripts/check-python.p
 .PHONY: all fmt fmt-check clippy no-network-test test examples doc deny \
 	msrv msrv-toolchain hooks redis-test postgres-test postgres-fixture sqlite-fixture \
 	python-public-urls python-api-base-urls python-proxy-cases python-openai-config \
-	python-openai-chat-cases python-openai-image-cases python-openrouter-image-cases \
+	python-openai-chat-cases python-openai-image-cases python-openai-live-cases python-openrouter-image-cases \
 	python-xai-image-cases python-meta-image-cases \
 	python-sendgrid-email-cases python-elasticemail-email-cases \
 	python-twilio-sms-cases python-sinch-sms-cases python-telnyx-sms-cases \
@@ -289,6 +289,10 @@ python-openai-chat-cases:
 # answers its own requests: nothing is sent to a network.
 python-openai-image-cases:
 	$(PYTHON) scripts/generate_openai_image_cases.py
+
+# Record GPT-Live sessions from an editable RoomKit checkout on loopback.
+python-openai-live-cases:
+	$(PYTHON) scripts/generate_openai_live_cases.py
 
 # Rewrites the fixture of what RoomKit's Python OpenRouter image provider
 # sends and reads, case by case. PYTHON needs roomkit's `openrouter` extra.

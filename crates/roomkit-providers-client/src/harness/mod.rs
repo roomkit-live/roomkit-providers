@@ -51,6 +51,7 @@ pub mod sms;
 pub mod telegram;
 pub mod tls;
 pub mod webhook;
+pub mod websocket;
 
 use std::collections::BTreeMap;
 use std::fmt;

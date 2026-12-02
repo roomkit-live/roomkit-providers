@@ -1,0 +1,534 @@
+{
+  "roomkit_commit": "97edd50f349bc451566a8147b25cd7f85efa1f33",
+  "websockets_version": "16.1.1",
+  "tokenizer": "utf8-bytes",
+  "source": "loopback",
+  "cases": [
+    {
+      "name": "hosted_tool_result",
+      "frames": [
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.start",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "responses",
+                "responses": {
+                  "model": "gpt-5.6-terra",
+                  "instructions": "Use the lookup tool.",
+                  "tools": [
+                    {
+                      "type": "function",
+                      "name": "lookup",
+                      "description": "Look up the current test value.",
+                      "parameters": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.started",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "responses",
+                "responses": {
+                  "model": "gpt-5.6-terra",
+                  "instructions": "Use the lookup tool.",
+                  "tools": [
+                    {
+                      "type": "function",
+                      "name": "lookup",
+                      "description": "Look up the current test value.",
+                      "parameters": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "session-1",
+              "expires_at": 1
+            }
+          }
+        },
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.input_audio.append",
+            "audio": "AAAQAA=="
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.output_audio.delta",
+            "delta": "AAAQAA=="
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.delegation.created",
+            "delegation": {
+              "type": "delegation",
+              "id": "delegation-1",
+              "target": "responses"
+            }
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "response.event",
+            "delegation_id": "delegation-1",
+            "event": {
+              "type": "response.created"
+            }
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "response.event",
+            "delegation_id": "delegation-1",
+            "event": {
+              "type": "response.output_item.done",
+              "item": {
+                "type": "function_call",
+                "call_id": "call-1",
+                "name": "lookup",
+                "arguments": "{}",
+                "status": "completed"
+              }
+            }
+          }
+        },
+        {
+          "direction": "client",
+          "event": {
+            "type": "response.item.create",
+            "item": {
+              "type": "function_call_output",
+              "call_id": "call-1",
+              "output": "{\"value\":\"seven\"}"
+            }
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "response.event",
+            "delegation_id": "delegation-1",
+            "event": {
+              "type": "response.completed",
+              "response": {
+                "model": "gpt-5.6-terra",
+                "usage": {
+                  "input_tokens": 8,
+                  "output_tokens": 3
+                }
+              }
+            }
+          }
+        },
+        {
+          "direction": "client",
+          "event": {
+            "type": "response.create"
+          }
+        },
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.close"
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.closed",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "responses",
+                "responses": {
+                  "model": "gpt-5.6-terra",
+                  "instructions": "Use the lookup tool.",
+                  "tools": [
+                    {
+                      "type": "function",
+                      "name": "lookup",
+                      "description": "Look up the current test value.",
+                      "parameters": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    }
+                  ]
+                }
+              },
+              "id": "session-1",
+              "expires_at": 1
+            },
+            "usage": {
+              "seconds": 5
+            }
+          }
+        },
+        {
+          "direction": "client_close"
+        }
+      ],
+      "expected": {
+        "events": [
+          [
+            "audio",
+            "AAAQAA=="
+          ],
+          [
+            "delegation",
+            "delegation-1",
+            "hosted"
+          ],
+          [
+            "tool",
+            "call-1",
+            "lookup",
+            {}
+          ],
+          [
+            "usage",
+            {
+              "backend": {
+                "model": "gpt-5.6-terra",
+                "input_tokens": 8,
+                "output_tokens": 3,
+                "cached_tokens": 0,
+                "reasoning_tokens": 0
+              }
+            }
+          ],
+          [
+            "usage",
+            {
+              "backend": {
+                "model": "gpt-5.6-terra",
+                "input_tokens": 8,
+                "output_tokens": 3,
+                "cached_tokens": 0,
+                "reasoning_tokens": 0
+              },
+              "live_seconds": 5.0
+            }
+          ]
+        ],
+        "state": "ended"
+      }
+    },
+    {
+      "name": "integrator_delegation",
+      "frames": [
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.start",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "client"
+              }
+            }
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.started",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "client"
+              },
+              "id": "session-1",
+              "expires_at": 1
+            }
+          }
+        },
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.input_audio.append",
+            "audio": "AAAQAA=="
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.output_audio.delta",
+            "delta": "AAAQAA=="
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.delegation.created",
+            "delegation": {
+              "type": "delegation",
+              "id": "delegation-1",
+              "target": "client"
+            }
+          }
+        },
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.commentary.append",
+            "delegation_id": "delegation-1",
+            "content": "The value is seven."
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.commentary.appended"
+          }
+        },
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.close"
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.closed",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "client"
+              },
+              "id": "session-1",
+              "expires_at": 1
+            },
+            "usage": {
+              "seconds": 5
+            }
+          }
+        },
+        {
+          "direction": "client_close"
+        }
+      ],
+      "expected": {
+        "events": [
+          [
+            "audio",
+            "AAAQAA=="
+          ],
+          [
+            "delegation",
+            "delegation-1",
+            "integrator"
+          ],
+          [
+            "usage",
+            {
+              "live_seconds": 5.0
+            }
+          ]
+        ],
+        "state": "ended"
+      }
+    },
+    {
+      "name": "rejected_start",
+      "frames": [
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.start",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "client"
+              }
+            }
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "error",
+            "error": {
+              "type": "invalid_request_error",
+              "code": "bad_model",
+              "message": "unknown model"
+            }
+          }
+        },
+        {
+          "direction": "client_close"
+        }
+      ],
+      "expected": {
+        "events": [
+          [
+            "connect_error",
+            "GPT-Live session failed to start: bad_model: unknown model"
+          ]
+        ],
+        "state": "ended"
+      }
+    },
+    {
+      "name": "peer_closes",
+      "frames": [
+        {
+          "direction": "client",
+          "event": {
+            "type": "session.start",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "client"
+              }
+            }
+          }
+        },
+        {
+          "direction": "server",
+          "event": {
+            "type": "session.started",
+            "session": {
+              "model": "gpt-live-1.1",
+              "instructions": "Delegate lookups.",
+              "audio": {
+                "format": {
+                  "type": "audio/pcm",
+                  "rate": 16000
+                },
+                "output": {
+                  "voice": "marin"
+                }
+              },
+              "delegation": {
+                "type": "client"
+              },
+              "id": "session-1",
+              "expires_at": 1
+            }
+          }
+        },
+        {
+          "direction": "server_close",
+          "event": {
+            "code": 1011,
+            "reason": "service unavailable"
+          }
+        }
+      ],
+      "expected": {
+        "events": [
+          [
+            "error",
+            "connection_closed"
+          ]
+        ],
+        "state": "ended"
+      }
+    }
+  ]
+}
