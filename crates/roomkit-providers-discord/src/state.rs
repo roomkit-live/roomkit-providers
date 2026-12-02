@@ -304,6 +304,14 @@ impl Shared {
         self.status.send_replace(status);
     }
 
+    /// The gateway is started: connecting, what an earlier connection
+    /// ended in error with forgotten.
+    pub(crate) fn started(&self) {
+        let mut error = self.error.lock().unwrap_or_else(PoisonError::into_inner);
+        *error = None;
+        self.status.send_replace(GatewayStatus::Connecting);
+    }
+
     /// The connection stands at `status` now, unless the gateway was
     /// stopped meanwhile: a connection ending once its gateway is stopped
     /// or dropped brings it back to no other status.
@@ -317,8 +325,8 @@ impl Shared {
         });
     }
 
-    /// Why the gateway stands in error: what the last connection that
-    /// ended in error said, `None` before any did.
+    /// Why the gateway stands in error: what its last connection, since it
+    /// was last started, ended in error with; `None` where none did.
     pub(crate) fn error(&self) -> Option<String> {
         self.error
             .lock()
@@ -327,10 +335,18 @@ impl Shared {
     }
 
     /// The connection ended in error, which `said` says, unless the
-    /// gateway was stopped meanwhile.
+    /// gateway was stopped meanwhile: a stopped gateway records nothing.
     pub(crate) fn failed(&self, said: String) {
-        *self.error.lock().unwrap_or_else(PoisonError::into_inner) = Some(said);
-        self.advance(GatewayStatus::Error);
+        let mut error = self.error.lock().unwrap_or_else(PoisonError::into_inner);
+        self.status.send_if_modified(|current| {
+            if *current == GatewayStatus::Stopped {
+                return false;
+            }
+            *error = Some(said);
+            let moved = *current != GatewayStatus::Error;
+            *current = GatewayStatus::Error;
+            moved
+        });
     }
 
     /// What the gateway made known, to read or to change.
@@ -484,5 +500,30 @@ mod tests {
         shared.set_status(GatewayStatus::Connecting);
         shared.advance(GatewayStatus::Connected);
         assert_eq!(shared.status(), GatewayStatus::Connected);
+    }
+
+    // A connection that ends in error once its gateway was stopped records
+    // nothing: the gateway stays stopped, with no error.
+    #[test]
+    fn a_stopped_gateway_records_no_failure() {
+        let shared = Shared::new();
+        shared.failed("Discord closed the gateway's connection: 4004".to_owned());
+        assert_eq!(shared.status(), GatewayStatus::Stopped);
+        assert_eq!(shared.error(), None);
+    }
+
+    // A gateway started again forgets what its last connection ended in
+    // error with: connected, it reports no error.
+    #[test]
+    fn a_start_forgets_the_last_failure() {
+        let shared = Shared::new();
+        shared.started();
+        shared.failed("Discord closed the gateway's connection: 4004".to_owned());
+        assert_eq!(shared.status(), GatewayStatus::Error);
+        assert!(shared.error().is_some());
+        shared.started();
+        shared.advance(GatewayStatus::Connected);
+        assert_eq!(shared.status(), GatewayStatus::Connected);
+        assert_eq!(shared.error(), None);
     }
 }

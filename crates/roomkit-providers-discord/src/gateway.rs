@@ -210,7 +210,8 @@ impl DiscordGateway {
 
     /// Why the gateway stands in [`GatewayStatus::Error`]: the code and the
     /// reason Discord closed its last connection for good with. `None`
-    /// before any connection ended so.
+    /// where no connection ended so since the gateway was last started, and
+    /// where it was stopped before its connection ended.
     #[must_use]
     pub fn error(&self) -> Option<String> {
         self.shared.error()
@@ -253,7 +254,7 @@ impl DiscordGateway {
         let shard = self.shard();
         let (events, received) = mpsc::unbounded_channel();
         let stopping = Arc::new(AtomicBool::new(false));
-        self.shared.set_status(GatewayStatus::Connecting);
+        self.shared.started();
         let sender = shard.sender();
         let connection = Connection {
             shard,
