@@ -586,6 +586,30 @@ class ProviderTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("the event does not read", str(raised.exception))
         await provider.close()
 
+    # A reaction's id that is no Discord id raises ValueError in RoomKit's
+    # words, `not a Discord id: {value!r}`, on the value as the caller gave
+    # it: an int named as an int, a text as a text, the channel's before
+    # the message's.
+    async def test_a_reaction_s_id_is_refused_in_the_caller_s_value(self) -> None:
+        provider = bot.DiscordBot(bot.DiscordGateway(bot.DiscordConfig(bot_token=TOKEN)))
+        channel = "1300000000000000111"
+        refused = [
+            ((-5, "1"), "not a Discord id: -5"),
+            (("-5", "1"), "not a Discord id: '-5'"),
+            ((channel, -5), "not a Discord id: -5"),
+            ((channel, "-5"), "not a Discord id: '-5'"),
+            ((-5, "-5"), "not a Discord id: -5"),
+            ((2**64, "1"), "not a Discord id: 18446744073709551616"),
+            ((None, "1"), "not a Discord id: None"),
+        ]
+        for (channel_id, message_id), said in refused:
+            with self.subTest(said, channel_id=channel_id, message_id=message_id):
+                with self.assertRaises(ValueError) as raised:
+                    await provider.send_reaction(channel_id, message_id, "👍")  # type: ignore[arg-type]
+                self.assertIs(type(raised.exception), ValueError)
+                self.assertEqual(str(raised.exception), said)
+        await provider.close()
+
 
 if __name__ == "__main__":
     unittest.main()
