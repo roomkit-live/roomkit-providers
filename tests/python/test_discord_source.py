@@ -336,6 +336,30 @@ class ForkTests(unittest.TestCase):
         self.assertIn("child: 0", result.stdout)
 
 
+class ReadingTests(unittest.IsolatedAsyncioTestCase):
+    # A reply whose reference names the message 0 is handed to a host's
+    # parser with that id, as discord.py hands it; RoomKit's default parser
+    # reads it as no reply.
+    async def test_a_reference_of_0_is_handed_as_0(self) -> None:
+        reply = copy.deepcopy(frame_of("a_reply"))
+        reply["d"]["message_reference"]["message_id"] = "0"
+        handed: list[Any] = []
+
+        def parser(message: Any, bot_user_id: int | None) -> InboundMessage | None:
+            handed.append(message)
+            return bot.parse_discord_message(message, "discord", bot_user_id=bot_user_id)
+
+        arrivals = Arrivals()
+        async with gateway_on(parser=parser) as (gateway, fake):
+            running = await started(gateway, arrivals.emit, fake)
+            await fake.dispatch(reply)
+            read = await arrivals.first()
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
+        self.assertEqual(handed[0].reference.message_id, 0)
+        self.assertIsNone(read.thread_id)
+
+
 class LoggedTests(unittest.IsolatedAsyncioTestCase):
     # A message whose first attachment RoomKit's MediaContent refuses makes
     # RoomKit's default parser raise, which discord.py logs as an error: the

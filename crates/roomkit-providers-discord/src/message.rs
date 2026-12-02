@@ -190,9 +190,7 @@ impl DiscordMessage {
                 .map(MessageAttachment::read)
                 .collect(),
             reference: reference.is_object().then(|| MessageReference {
-                // discord.py reads the id as an integer: no id of 0 is one.
-                message_id: id_of(member(reference, "message_id"))
-                    .filter(|id| !id.trim_start_matches('0').is_empty()),
+                message_id: id_of(member(reference, "message_id")),
             }),
         }
     }
@@ -281,7 +279,9 @@ pub fn parse_discord_message(
     );
     let reference = message.reference.as_ref();
     let answered = reference.and_then(|reference| reference.message_id.clone());
-    read.thread_id = answered.filter(|id| !id.is_empty());
+    // Python's `str(ref_id) if ref_id else None`: discord.py reads the id
+    // as an integer, and one of 0 answers no message.
+    read.thread_id = answered.filter(|id| !id.trim_start_matches('0').is_empty());
     read.external_id = Some(message.id.clone());
     read.idempotency_key = Some(message.id.clone());
     read.metadata = metadata_of(message);
@@ -406,8 +406,9 @@ mod tests {
     }
 
     // A message is read as discord.py's `Message` holds it: the member's
-    // nickname its author's display name, a reference of no id none, and
-    // its attachments in order, each as Discord names it.
+    // nickname its author's display name, a reference's id as Discord
+    // names it, 0 among them, which answers no message, and its
+    // attachments in order, each as Discord names it.
     #[test]
     fn a_dispatch_is_read_as_discord_py_s_message() {
         let mut cache = Cache::default();
@@ -430,7 +431,7 @@ mod tests {
                         "size": 3},
                        {"url": "https://cdn/b", "content_type": "", "filename": null,
                         "size": null}],
-                   "reference": {"message_id": null}})
+                   "reference": {"message_id": "0"}})
         );
         let channel = ChannelId::new("discord").unwrap();
         let read = parse_discord_message(&message, &channel, Some("1"), true).unwrap();

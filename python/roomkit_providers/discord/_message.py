@@ -22,9 +22,22 @@ from roomkit.models.event import MediaContent
 DiscordMessageParser = Callable[[Any, int | None], InboundMessage | None]
 
 
-@dataclass(frozen=True)
+def _same_id(held: Any, other: object) -> bool:
+    """discord.py's equality of its objects that have an id: of the same
+    class, and of the same id."""
+    return isinstance(other, type(held)) and other.id == held.id
+
+
+def _id_hash(held: Any) -> int:
+    """discord.py's hash of its objects that have an id: the id's bits past
+    its timestamp's."""
+    return (held.id or 0) >> 22
+
+
+@dataclass(frozen=True, eq=False)
 class MessageAuthor:
-    """Who wrote a message: discord.py's ``message.author``."""
+    """Who wrote a message: discord.py's ``message.author``. Equal to
+    another of the same id, and hashed by it, as discord.py's user."""
 
     id: int | None
     name: str
@@ -33,21 +46,34 @@ class MessageAuthor:
     display_name: str
     bot: bool
 
+    __eq__ = _same_id
+    __hash__ = _id_hash
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, eq=False)
 class MessageChannel:
     """The channel a message was posted in: discord.py's
-    ``message.channel``. A direct message's has no name: ``""``."""
+    ``message.channel``. A direct message's has the name ``""``, where
+    discord.py's ``DMChannel`` has no ``name``. Equal to another of the same
+    id, and hashed by it, as discord.py's channel."""
 
     id: int
     name: str
 
+    __eq__ = _same_id
+    __hash__ = _id_hash
 
-@dataclass(frozen=True)
+
+@dataclass(frozen=True, eq=False)
 class MessageGuild:
-    """The guild a message was posted in: discord.py's ``message.guild``."""
+    """The guild a message was posted in: discord.py's ``message.guild``.
+    Equal to another of the same id, and hashed by it, as discord.py's
+    guild."""
 
     id: int
+
+    __eq__ = _same_id
+    __hash__ = _id_hash
 
 
 @dataclass(frozen=True)
@@ -68,11 +94,13 @@ class MessageReference:
     message_id: int | None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class DiscordMessage:
     """A Discord message as RoomKit's ``parse_discord_message`` reads it:
     the attributes of discord.py's ``Message`` it reads, each as discord.py
-    holds it, its ids integers. What a gateway's ``parser`` is handed."""
+    holds it, its ids integers. What a gateway's ``parser`` is handed.
+    Equal to another of the same id, and hashed by it, as discord.py's
+    message."""
 
     id: int
     content: str
@@ -82,6 +110,9 @@ class DiscordMessage:
     guild: MessageGuild | None
     attachments: list[MessageAttachment]
     reference: MessageReference | None
+
+    __eq__ = _same_id
+    __hash__ = _id_hash
 
 
 def id_of(text: str | None) -> int | None:
@@ -115,61 +146,78 @@ def message_of(read: dict[str, Any]) -> DiscordMessage:
     )
 
 
-def attributes_of(message: Any) -> dict[str, Any]:
+def _text(value: Any) -> str:
+    """A name or a URL as the native reader takes it: its text. Where
+    RoomKit keeps what is no text as it is, the native reader holds its
+    text; None, ``""``."""
+    return "" if value is None else str(value)
+
+
+def _other_attachment(attachment: Any) -> dict[str, Any]:
+    """An attachment past the first, as the native reader takes it: RoomKit
+    reads its URL alone."""
+    url = _text(getattr(attachment, "url", ""))
+    return {"url": url, "content_type": None, "filename": None, "size": None}
+
+
+def attributes_of(message: Any, media: MediaContent | None) -> dict[str, Any]:
     """What RoomKit's ``parse_discord_message`` reads of `message`, any
     object that carries discord.py's attributes, as the native reader takes
-    it: each read as RoomKit reads it, its ids written in their digits."""
+    it: each read as RoomKit reads it, its ids written in their digits; its
+    first attachment as `media`, RoomKit's model of it, where it has a
+    URL."""
     author = getattr(message, "author", None)
     author_id = getattr(author, "id", None)
     channel = getattr(message, "channel", None)
     guild = getattr(message, "guild", None)
     reference = getattr(message, "reference", None)
     answered = getattr(reference, "message_id", None) if reference is not None else None
-    attachments = list(getattr(message, "attachments", []) or [])
+    attachments = [_other_attachment(other) for other in getattr(message, "attachments", []) or []]
+    if media is not None:
+        attachments[0] = {
+            "url": media.url,
+            "content_type": media.mime_type,
+            "filename": media.filename,
+            "size": media.size_bytes,
+        }
     return {
         "id": str(getattr(message, "id", "")),
         "content": getattr(message, "content", "") or "",
         "author": {
             "id": None if author_id is None else str(author_id),
-            "name": getattr(author, "name", "") or "",
-            "display_name": getattr(author, "display_name", None) or "",
+            "name": _text(getattr(author, "name", "")),
+            "display_name": _text(getattr(author, "display_name", None) or ""),
             "bot": bool(getattr(author, "bot", False)),
         },
         "channel": {
             "id": str(getattr(channel, "id", "")),
-            "name": getattr(channel, "name", "") or "",
+            "name": _text(getattr(channel, "name", "") or ""),
         },
         "guild": None if guild is None else {"id": str(getattr(guild, "id", ""))},
-        "attachments": [
-            {
-                "url": getattr(attachment, "url", "") or "",
-                "content_type": getattr(attachment, "content_type", None),
-                "filename": getattr(attachment, "filename", None),
-                "size": getattr(attachment, "size", None),
-            }
-            for attachment in attachments
-        ],
+        "attachments": attachments,
         "reference": None
         if reference is None
         else {"message_id": str(answered) if answered else None},
     }
 
 
-def media_as_roomkit(message: Any) -> None:
-    """Builds the media RoomKit's parser builds of `message`'s first
-    attachment, as it builds it: what RoomKit's model refuses of it raises
-    here, where the native reader leaves the message out."""
+def media_as_roomkit(message: Any) -> MediaContent | None:
+    """The media RoomKit's parser builds of `message`'s first attachment,
+    built as it builds it, None where it has no URL: what RoomKit's model
+    refuses of it raises here, where the native reader leaves the message
+    out."""
     attachments = list(getattr(message, "attachments", []) or [])
     if not attachments:
-        return
+        return None
     first = attachments[0]
     url = getattr(first, "url", "")
-    if url:
-        text = getattr(message, "content", "") or ""
-        MediaContent(
-            url=url,
-            mime_type=getattr(first, "content_type", None) or "application/octet-stream",
-            filename=getattr(first, "filename", None),
-            size_bytes=getattr(first, "size", None),
-            caption=text or None,
-        )
+    if not url:
+        return None
+    text = getattr(message, "content", "") or ""
+    return MediaContent(
+        url=url,
+        mime_type=getattr(first, "content_type", None) or "application/octet-stream",
+        filename=getattr(first, "filename", None),
+        size_bytes=getattr(first, "size", None),
+        caption=text or None,
+    )

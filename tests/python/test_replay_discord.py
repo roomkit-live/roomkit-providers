@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import unittest
+from types import SimpleNamespace
 from typing import Any
 
 from discord_gateway import DEADLINE, GatewayFake
@@ -35,6 +36,7 @@ from roomkit_providers.discord import (
     MessageAuthor,
     MessageChannel,
     MessageGuild,
+    MessageReference,
     bot,
 )
 
@@ -144,6 +146,84 @@ class ReaderTests(unittest.TestCase):
             bot.parse_discord_message(taken, "discord"),
             roomkit_parse_discord_message(taken, "discord"),
         )
+
+    # discord.py's objects that have an id are equal by it, and hashed by
+    # it: the package's are too.
+    def test_a_message_and_its_parts_are_equal_by_id(self) -> None:
+        def message(id_: int, content: str) -> DiscordMessage:
+            return DiscordMessage(
+                id=id_,
+                content=content,
+                author=MessageAuthor(id=id_, name=content, display_name=content, bot=False),
+                channel=MessageChannel(id=id_, name=content),
+                guild=MessageGuild(id=id_),
+                attachments=[],
+                reference=None,
+            )
+
+        first, again, other = message(1 << 22, "a"), message(1 << 22, "b"), message(2 << 22, "a")
+        for part in ("author", "channel", "guild", None):
+            held = (
+                (first, again, other)
+                if part is None
+                else (getattr(first, part), getattr(again, part), getattr(other, part))
+            )
+            with self.subTest(part=part):
+                self.assertEqual(held[0], held[1])
+                self.assertNotEqual(held[0], held[2])
+                self.assertEqual(len({*held}), 2)
+                self.assertEqual(hash(held[0]), 1)
+        self.assertNotEqual(first, first.author)
+
+    # An object that carries discord.py's attributes is read as RoomKit's
+    # function reads it, where RoomKit reads a value of any type: a size
+    # pydantic reads as an integer, a reference that names no message.
+    def test_a_duck_message_is_read_as_roomkit_reads_it(self) -> None:
+        def duck(size: Any, reference: Any) -> SimpleNamespace:
+            return SimpleNamespace(
+                id=1,
+                content="caption",
+                author=SimpleNamespace(id=5, name="alice", display_name=None, bot=False),
+                channel=SimpleNamespace(id=7, name="general"),
+                guild=None,
+                attachments=[
+                    SimpleNamespace(url="https://cdn/a.png", content_type=None, size=size),
+                    SimpleNamespace(url="https://cdn/b.png", size="many"),
+                ],
+                reference=reference,
+            )
+
+        for size, reference in (
+            (3.0, None),
+            (True, SimpleNamespace(message_id=None)),
+            ("4", SimpleNamespace(message_id=0)),
+            (None, MessageReference(message_id=9)),
+        ):
+            message = duck(size, reference)
+            with self.subTest(size=size, reference=reference):
+                self.assertEqual(
+                    bot.parse_discord_message(message, "discord"),
+                    roomkit_parse_discord_message(message, "discord"),
+                )
+
+    # A name that is no text is read as its text, where RoomKit keeps it as
+    # it is: the native reader holds a name as text. None is read as "".
+    def test_a_name_that_is_no_text_is_read_as_its_text(self) -> None:
+        message = SimpleNamespace(
+            id=1,
+            content="hello",
+            author=SimpleNamespace(id=5, name=42, bot=False),
+            channel=SimpleNamespace(id=7, name=None),
+            attachments=[],
+        )
+        read = bot.parse_discord_message(message, "discord")
+        self.assertIsNotNone(read)
+        assert read is not None
+        self.assertEqual(read.metadata["author_name"], "42")
+        self.assertEqual(read.metadata["channel_name"], "")
+        roomkit = roomkit_parse_discord_message(message, "discord")
+        assert roomkit is not None
+        self.assertEqual(roomkit.metadata["author_name"], 42)
 
 
 class ConfigurationTests(unittest.IsolatedAsyncioTestCase):

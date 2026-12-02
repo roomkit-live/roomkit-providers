@@ -409,9 +409,9 @@ def message_reader(vendor: str) -> Callable[..., InboundMessage | None]:
             return None
         if ignore_bots and getattr(author, "bot", False):
             return None
-        media_as_roomkit(message)
+        media = media_as_roomkit(message)
         _process.start()
-        attributes = json.dumps(attributes_of(message))
+        attributes = json.dumps(attributes_of(message, media))
         with failing_as_roomkit():
             read = _native.discord_read(vendor, attributes, channel_id, None, ignore_bots)
         parsed = json.loads(read)
