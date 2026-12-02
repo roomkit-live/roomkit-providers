@@ -35,18 +35,23 @@ const CHANNEL_TYPES: [u64; 12] = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 15, 16];
 /// sends while the gateway is connected, and looks a channel up among
 /// those the gateway made known before it asks Discord for it.
 ///
-/// A send answers a result: `discord_not_connected` before the gateway is
-/// connected or once it is stopped or dropped, `invalid_recipient` for a
-/// recipient that is no Discord id, `invalid_media` for a `data:` URI that
-/// does not decode, `channel_not_found` for a channel Discord does not know
+/// A send answers a result. Before any request: `discord_not_connected`
+/// before the gateway is connected or once it is stopped or dropped,
+/// `invalid_recipient` for a recipient that is no Discord id,
+/// `invalid_media` for a `data:` URI that does not decode. After the
+/// lookup of a channel the gateway did not make known, before the send
+/// where it did: `channel_not_found` for a channel Discord does not know
 /// or does not let the bot read, `channel_not_messageable` for one that
 /// takes no message (a category, a forum, a media channel),
-/// `empty_message` for an event that carries nothing to send, discord.py's
-/// words of any other refusal, and aiohttp's of a request that got no
-/// answer (`TimeoutError`, `Server disconnected`), each but the refusals
-/// before any request. A 429 that names no `retry_after` is an error, as
-/// Python raises its `KeyError`. A `channel_data.thread_id` that is no
-/// Discord id answers no message: the message is sent on its own.
+/// `empty_message` for an event that carries nothing to send. Of the
+/// lookup or the send: discord.py's words of any other refusal, and
+/// aiohttp's of a request that got no answer where the client tells it
+/// apart (`TimeoutError`, `Server disconnected`, `[Errno 104] Connection
+/// reset by peer`, `Response payload is not completed: ...`), the client's
+/// of a connection that cannot be made. A 429 that names no `retry_after`
+/// is an error, as Python raises its `KeyError`. A
+/// `channel_data.thread_id` that is no Discord id answers no message: the
+/// message is sent on its own.
 #[derive(Clone, Debug)]
 pub struct DiscordBot {
     rest: Rest,

@@ -16,7 +16,7 @@ use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, Header
 use crate::client::Client;
 use crate::credential::TokenSource;
 use crate::endpoint::{has_user_information, shown_url};
-use crate::failure::{Failure, Secrets};
+use crate::failure::{Cut, Failure, Secrets};
 
 /// The most bytes of an answer read whole: a server that sends more fails
 /// the request.
@@ -210,8 +210,9 @@ enum Failed {
 enum Unread {
     /// It is past [`ANSWER_LIMIT`].
     TooLong,
-    /// The connection failed while it was read.
-    Lost(reqwest::Error),
+    /// The connection failed while it was read, once the bytes it holds
+    /// came.
+    Lost(reqwest::Error, u64),
 }
 
 impl Client {
@@ -333,9 +334,9 @@ impl Client {
         retries_taken < self.max_retries
     }
 
-    /// The failure of a try that lost its connection: another try when one
-    /// is left.
-    fn lost(&self, error: &reqwest::Error, retries_taken: u32) -> Failed {
+    /// The failure of a try that lost its connection, `failure`: another
+    /// try when one is left.
+    fn lost(&self, failure: Failure, retries_taken: u32) -> Failed {
         if self.left(retries_taken) {
             let now = (self.pace.now)();
             let wait = match self.unanswered_only {
@@ -344,7 +345,7 @@ impl Client {
             };
             Failed::Again(wait)
         } else {
-            Failed::Final(Failure::transport(error))
+            Failed::Final(failure)
         }
     }
 
@@ -411,7 +412,10 @@ impl Client {
                 headers,
                 body: hidden.bytes(body),
             }),
-            Err(Unread::Lost(error)) => Err(self.lost(&error, retries_taken)),
+            Err(Unread::Lost(error, received)) => {
+                let cut = Failure::body_cut(&error, Cut::of(&headers, received));
+                Err(self.lost(cut, retries_taken))
+            }
             // A refusal past what a request reads keeps its status, as
             // `head` keeps it for a refusal it reads itself.
             Err(Unread::TooLong) if !(200..300).contains(&status) => Ok(Answered {
@@ -461,7 +465,7 @@ impl Client {
                 let unbuilt = Failure::before_request("the request could not be built");
                 return Err(Failed::Final(unbuilt));
             }
-            Err(error) => return Err(self.lost(&error, retries_taken)),
+            Err(error) => return Err(self.lost(Failure::transport(&error), retries_taken)),
         };
         let status = response.status();
         if status.is_success() {
@@ -481,11 +485,17 @@ impl Client {
         }
         // An error body past what a request reads still keeps its status,
         // as Python's client reads the status whatever the body.
+        let head = response.headers().clone();
         let body = match read_body(response, self.answer_limit).await {
             Ok(body) => body,
             Err(Unread::TooLong) => Vec::new(),
-            Err(Unread::Lost(error)) if whole => return Err(self.lost(&error, retries_taken)),
-            Err(Unread::Lost(error)) => return Err(Failed::Final(Failure::transport(&error))),
+            Err(Unread::Lost(error, received)) => {
+                let cut = Failure::body_cut(&error, Cut::of(&head, received));
+                if whole {
+                    return Err(self.lost(cut, retries_taken));
+                }
+                return Err(Failed::Final(cut));
+            }
         };
         // A redirect is a failure: it is not followed.
         let failure = if status.is_redirection() {
@@ -513,7 +523,12 @@ async fn read_body(mut response: reqwest::Response, limit: usize) -> Result<Vec<
         return Err(Unread::TooLong);
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(Unread::Lost)? {
+    loop {
+        let read = response.chunk().await;
+        let read = read.map_err(|error| Unread::Lost(error, body.len() as u64))?;
+        let Some(chunk) = read else {
+            break;
+        };
         if body.len().saturating_add(chunk.len()) > limit {
             return Err(Unread::TooLong);
         }

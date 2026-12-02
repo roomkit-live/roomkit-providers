@@ -13,7 +13,7 @@ use roomkit_providers_client::delivery::python_str;
 use roomkit_providers_client::failure::own;
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{
-    Answered, Call, Client, Exit, Failure, Settings, Timeouts, Transport, tried_again,
+    Answered, Call, Client, Cut, Exit, Failure, Settings, Timeouts, Transport, tried_again,
 };
 use serde_json::{Map, Value};
 use tokio::time::Instant;
@@ -190,12 +190,14 @@ impl Unanswered {
     /// `failure` says, in its words where the client tells the failure
     /// apart: a request that outlasted the session's timeout, its
     /// `TimeoutError`; a connection that outlasted its own,
-    /// `ConnectionTimeoutError`; a connection lost before the answer,
-    /// `ServerDisconnectedError`. A connection that could not be made is
-    /// aiohttp's `ClientConnectorError`, whose words name the address it
-    /// connected to and the system's reason, which the client does not
-    /// tell: it is said in the client's words, `own`, as a request that
-    /// could not be written is.
+    /// `ConnectionTimeoutError`; a connection lost before the head of the
+    /// answer, `ServerDisconnectedError`, or reset, `ClientOSError`; a body
+    /// cut after the head, `ClientPayloadError`. A connection that could
+    /// not be made is aiohttp's `ClientConnectorError`, whose words name
+    /// the address it connected to and the system's reason, which the
+    /// client does not tell: it is said in the client's words, `own`, as a
+    /// request that could not be written is, and a body cut by an error of
+    /// the system, whose words aiohttp joins to the cut's.
     fn of(failure: Failure, url: &reqwest::Url, own: String) -> Self {
         let (said, class) = aiohttp_words(failure.transport_of(), url, own);
         Self {
@@ -223,39 +225,70 @@ fn aiohttp_words(
     url: &reqwest::Url,
     own: String,
 ) -> (String, &'static str) {
-    match transport {
-        Some(Transport {
-            unsent: false,
-            timed_out: true,
-        }) => (String::new(), "TimeoutError"),
-        Some(Transport {
-            unsent: true,
-            timed_out: true,
-        }) => (
-            format!("Connection timeout to host {url}"),
-            "ConnectionTimeoutError",
-        ),
-        Some(Transport {
-            unsent: false,
-            timed_out: false,
-        }) => ("Server disconnected".to_owned(), "ServerDisconnectedError"),
-        Some(Transport {
-            unsent: true,
-            timed_out: false,
-        }) => (own, "ClientConnectorError"),
-        None => (own, "ClientError"),
+    let Some(Transport {
+        unsent,
+        timed_out,
+        cut,
+        os_error,
+    }) = transport
+    else {
+        return (own, "ClientError");
+    };
+    match (unsent, timed_out) {
+        (false, true) => return (String::new(), "TimeoutError"),
+        (true, true) => {
+            let said = format!("Connection timeout to host {url}");
+            return (said, "ConnectionTimeoutError");
+        }
+        (true, false) => return (own, "ClientConnectorError"),
+        (false, false) => {}
+    }
+    match (cut, os_error) {
+        (Some(cut), None) => (payload_words(cut).unwrap_or(own), "ClientPayloadError"),
+        (Some(_), Some(_)) => (own, "ClientPayloadError"),
+        (None, Some(code)) => (os_words(code), "ClientOSError"),
+        (None, None) => ("Server disconnected".to_owned(), "ServerDisconnectedError"),
     }
 }
 
-/// Whether `failure` is a connection lost once the request was sent, which
-/// aiohttp sends again once where the request's method is idempotent: not
-/// a connection that could not be made, nor a request that timed out.
-fn lost(failure: &Failure) -> bool {
-    failure.transport_of()
-        == Some(Transport {
-            unsent: false,
-            timed_out: false,
-        })
+/// aiohttp's words of a body cut as `cut` says, its connection closed with
+/// no error: the `ClientPayloadError` of its parser's `ContentLengthError`
+/// or `TransferEncodingError`. `None` for a body its head did not frame,
+/// which a closed connection ends whole.
+fn payload_words(cut: Cut) -> Option<String> {
+    let parsed = match cut {
+        Cut::Length { received, expected } => format!(
+            "<ContentLengthError: 400, message='Not enough data to satisfy content length header \
+             (received {received} of {expected} bytes).'>"
+        ),
+        Cut::Chunked => "<TransferEncodingError: 400, message='Not enough data to satisfy \
+                         transfer length header.'>"
+            .to_owned(),
+        Cut::Unframed => return None,
+    };
+    Some(format!("Response payload is not completed: {parsed}"))
+}
+
+/// Python's words of the system's error `code`, `str()` of its `OSError`,
+/// which aiohttp's `ClientOSError` is: `[Errno 104] Connection reset by
+/// peer`. The system's text is the one Rust's I/O error writes before the
+/// number it adds.
+fn os_words(code: i32) -> String {
+    let written = std::io::Error::from_raw_os_error(code).to_string();
+    let added = format!(" (os error {code})");
+    let text = written.strip_suffix(&added).unwrap_or(&written);
+    format!("[Errno {code}] {text}")
+}
+
+/// Whether aiohttp sends a request that failed as `failure` says once
+/// more, where its method is idempotent: a connection lost, or reset, once
+/// the request was sent and before the head of its answer came. Not a
+/// connection that could not be made, nor a request that timed out, nor
+/// an answer whose body was cut, which aiohttp reads past its tries.
+fn sent_again(failure: &Failure) -> bool {
+    failure.transport_of().is_some_and(|transport| {
+        !transport.unsent && !transport.timed_out && transport.cut.is_none()
+    })
 }
 
 /// A refusal: its status, and discord.py's words of it, `str(exc)`.
@@ -533,8 +566,9 @@ impl Rest {
 
     /// What the client answered `call`, as aiohttp's session asks it: a
     /// request of an idempotent method (aiohttp's `IDEMPOTENT_METHODS`)
-    /// whose connection was lost is sent once more, at once, before
-    /// discord.py reads the failure.
+    /// whose connection was lost or reset before the head of its answer
+    /// came is sent once more, at once, before discord.py reads the
+    /// failure ([`sent_again`]).
     async fn answered(&self, method: &Method, call: Call<'_>) -> Result<Answered, Failure> {
         let idempotent = [
             Method::GET,
@@ -546,7 +580,7 @@ impl Rest {
         ]
         .contains(method);
         match self.client.answer_as(method, call).await {
-            Err(failure) if idempotent && lost(&failure) => {
+            Err(failure) if idempotent && sent_again(&failure) => {
                 self.client.answer_as(method, call).await
             }
             answered => answered,
@@ -636,7 +670,7 @@ mod limits_tests;
 
 #[cfg(test)]
 mod tests {
-    use roomkit_providers_client::Transport;
+    use roomkit_providers_client::{Cut, Transport};
     use serde_json::json;
 
     use super::{Data, Refusal, aiohttp_words, emoji_in_path};
@@ -648,9 +682,57 @@ mod tests {
     #[test]
     fn a_request_that_got_no_answer_is_worded_as_aiohttp_words_it() {
         let url = reqwest::Url::parse("https://discord.com/api/v10/channels/1/messages").unwrap();
-        let transport = |unsent, timed_out| Some(Transport { unsent, timed_out });
+        let transport = |unsent, timed_out| {
+            Some(Transport {
+                unsent,
+                timed_out,
+                cut: None,
+                os_error: None,
+            })
+        };
+        let after_head = |cut, os_error| {
+            Some(Transport {
+                unsent: false,
+                timed_out: false,
+                cut,
+                os_error,
+            })
+        };
+        let reset = Some(104);
         let own = "the connection to the provider failed";
+        let length = Cut::Length {
+            received: 10,
+            expected: 20,
+        };
         let worded = [
+            (
+                after_head(None, reset),
+                "[Errno 104] Connection reset by peer",
+                "ClientOSError",
+            ),
+            (
+                after_head(Some(Cut::Chunked), None),
+                "Response payload is not completed: <TransferEncodingError: 400, \
+                 message='Not enough data to satisfy transfer length header.'>",
+                "ClientPayloadError",
+            ),
+            (
+                after_head(Some(length), None),
+                "Response payload is not completed: <ContentLengthError: 400, \
+                 message='Not enough data to satisfy content length header (received 10 of \
+                 20 bytes).'>",
+                "ClientPayloadError",
+            ),
+            (
+                after_head(Some(Cut::Unframed), None),
+                own,
+                "ClientPayloadError",
+            ),
+            (
+                after_head(Some(Cut::Chunked), reset),
+                own,
+                "ClientPayloadError",
+            ),
             (transport(false, true), "", "TimeoutError"),
             (
                 transport(true, true),

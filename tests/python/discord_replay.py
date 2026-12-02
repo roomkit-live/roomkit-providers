@@ -44,6 +44,7 @@ from fake_endpoint import Fake, Seen
 from pydantic import TypeAdapter
 from replay_cases import (
     CLOCK,
+    REFUSED,
     ROOT,
     SHORT_TIMEOUTS,
     _requests_differ,
@@ -70,23 +71,25 @@ NONCE = b"<nonce>"
 NONCE_MEMBER = re.compile(rb'"nonce"\s*:\s*"(\d+)"')
 
 # The send cases the Rust replay names, with the start of each difference:
-# an exception of discord.py, which no provider reproduces; a connection
-# refused, which the fake serves as a lost one (the request read, the
-# connection closed), so that the bot reads a server that disconnected,
-# and sends a lookup, a GET, once more, as aiohttp does of a lost
-# connection. An id that is no Discord id is not among them: the package
-# raises Python's ValueError, in its words.
+# an exception of discord.py or of aiohttp, which no provider reproduces; a
+# connection refused, which the fake serves as a lost one (the request
+# read, the connection closed), so that the bot reads a server that
+# disconnected, and sends a lookup, a GET, once more, as aiohttp does of a
+# lost connection. An id that is no Discord id is not among them: the
+# package raises Python's ValueError, in its words.
 NAMED_SENDS = {
     "a_reaction_to_an_unknown_message": ["a NotFound no provider reproduces"],
     "a_reaction_in_an_unknown_channel": ["a NotFound no provider reproduces"],
     "a_reaction_of_an_unknown_emoji": ["a HTTPException no provider reproduces"],
     "a_reaction_forbidden": ["a Forbidden no provider reproduces"],
+    "a_reaction_s_message_read_cut": ["a ClientPayloadError no provider reproduces"],
+    "a_reaction_s_answer_cut": ["a ClientPayloadError no provider reproduces"],
     "the_connection_refused": ["the result"],
     "the_channel_read_refused": ["2 requests sent, where Python sent 1", "the result"],
 }
 
-# A connection the capture lost once the request was read, and one refused.
-LOST, REFUSED = "the connection is lost", "connection refused"
+# A connection the capture lost once the request was read.
+LOST = "the connection is lost"
 
 # The emoji of the reaction a replay dispatches after a case's frame: once
 # ``on_event`` has it, the gateway has handled the case's frame.

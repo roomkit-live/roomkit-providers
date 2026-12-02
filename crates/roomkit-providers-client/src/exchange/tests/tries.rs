@@ -1,14 +1,17 @@
 //! The tries of a request: what is tried again, after what wait, and what
 //! a body lost while it is read does to its request.
 
+use std::io::ErrorKind;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use reqwest::header::HeaderMap;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
 
 use crate::harness::fake::{Body, Ending, Fake, Reply};
 use crate::testing::{client, left, url_on, usual};
-use crate::{Call, Client, Pace};
+use crate::{Call, Client, Cut, Pace};
 
 /// The path a test asks.
 const PATH: &str = "/v1/chat/completions";
@@ -132,10 +135,13 @@ async fn the_wait_an_answer_asks_for_is_the_one_taken() {
 
 // What a failed transport was is kept for the provider: a request whose
 // connection could not be made never left; one whose answer was lost had
-// left (RFC §25.2).
+// left (RFC §25.2), and how far its answer came: a body cut after the
+// head says how its head framed it, and what came of it; an error the
+// system numbers (a reset, a refusal) carries its number.
 #[tokio::test]
-async fn a_transport_failure_says_whether_its_request_left() {
-    let fake = Fake::serving(vec![lost(200)]).await;
+async fn a_transport_failure_says_how_far_its_request_went() {
+    let reset = ErrorKind::ConnectionReset;
+    let fake = Fake::serving(vec![Reply::Refused, lost(200), Reply::Reset]).await;
     let (client, _) = keeping_its_waits(0);
     let (url, headers) = (url_on(&fake, PATH), HeaderMap::new());
     let call = |url| Call {
@@ -144,23 +150,69 @@ async fn a_transport_failure_says_whether_its_request_left() {
         body: Some(b"{}"),
         token: None,
     };
-    let lost = client.send(call(&url)).await.unwrap_err();
-    let left = crate::Transport {
-        unsent: false,
+    let transport = |unsent, cut| crate::Transport {
+        unsent,
         timed_out: false,
+        cut,
+        os_error: None,
     };
-    assert_eq!(lost.transport_of(), Some(left));
+    let disconnected = client.send(call(&url)).await.unwrap_err();
+    assert_eq!(disconnected.transport_of(), Some(transport(false, None)));
+    let chunked = client.send(call(&url)).await.unwrap_err();
+    let chunked_cut = transport(false, Some(Cut::Chunked));
+    assert_eq!(chunked.transport_of(), Some(chunked_cut));
+    let was_reset = client.send(call(&url)).await.unwrap_err().transport_of();
+    let code = was_reset.and_then(|transport| transport.os_error).unwrap();
+    assert_eq!(std::io::Error::from_raw_os_error(code).kind(), reset);
+    assert_eq!(
+        was_reset,
+        Some(crate::Transport {
+            os_error: Some(code),
+            ..transport(false, None)
+        })
+    );
+    // A body whose head declares its length, cut before it is whole.
+    let cutting = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let cut_url = reqwest::Url::parse(&format!("http://{}{PATH}", cutting.local_addr().unwrap()));
+    let served = tokio::spawn(async move {
+        let (mut socket, _) = cutting.accept().await.unwrap();
+        let mut read = vec![0; 4096];
+        let _ = socket.read(&mut read).await.unwrap();
+        let head =
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 20\r\n\r\n";
+        socket
+            .write_all(format!("{head}{{\"error\": ").as_bytes())
+            .await
+            .unwrap();
+    });
+    let cut_url = cut_url.unwrap();
+    let length = client.send(call(&cut_url)).await.unwrap_err();
+    served.await.unwrap();
+    let length_cut = Cut::Length {
+        received: 10,
+        expected: 20,
+    };
+    assert_eq!(
+        length.transport_of(),
+        Some(transport(false, Some(length_cut)))
+    );
     // A port nothing listens on refuses the connection.
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let closed = listener.local_addr().unwrap();
     drop(listener);
     let refused_url = reqwest::Url::parse(&format!("http://{closed}{PATH}")).unwrap();
     let refused = client.send(call(&refused_url)).await.unwrap_err();
-    let unsent = crate::Transport {
-        unsent: true,
-        timed_out: false,
-    };
-    assert_eq!(refused.transport_of(), Some(unsent));
+    let refused = refused.transport_of().unwrap();
+    let code = refused.os_error.unwrap();
+    let refusal = std::io::Error::from_raw_os_error(code).kind();
+    assert_eq!(refusal, ErrorKind::ConnectionRefused);
+    assert_eq!(
+        refused,
+        crate::Transport {
+            os_error: Some(code),
+            ..transport(true, None)
+        }
+    );
 }
 
 // A provider that reads every status itself is handed each answer whole: a
@@ -223,6 +275,8 @@ async fn a_request_that_outlasts_its_timeout_says_it_timed_out() {
     let timed_out = crate::Transport {
         unsent: false,
         timed_out: true,
+        cut: None,
+        os_error: None,
     };
     assert_eq!(failed.transport_of(), Some(timed_out));
 }

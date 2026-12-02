@@ -15,6 +15,7 @@
 //! [`Failure::refused`] words.
 
 use std::borrow::Cow;
+use std::error::Error;
 use std::fmt;
 
 use roomkit_ai::{ProviderError, is_context_overflow_message};
@@ -124,6 +125,74 @@ pub struct Transport {
     /// Whether no answer came in time: the connection, or a read of the
     /// answer, outlasted its timeout.
     pub timed_out: bool,
+    /// How the answer's body was cut, where its head came and the
+    /// transport failed while its body was read; `None` where it failed
+    /// before the head.
+    pub cut: Option<Cut>,
+    /// The system's number of the error that failed the transport, where
+    /// the error carries one: a connection reset by its peer
+    /// (`ECONNRESET`), one refused (`ECONNREFUSED`).
+    pub os_error: Option<i32>,
+}
+
+/// How an answer's body was cut, by what its head declared of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cut {
+    /// Its head declared its length (`content-length`): `received` of its
+    /// `expected` bytes came.
+    Length {
+        /// The bytes of the body that came.
+        received: u64,
+        /// The bytes the head declared.
+        expected: u64,
+    },
+    /// It came in chunks (`transfer-encoding: chunked`).
+    Chunked,
+    /// Its head declared neither: it ends with its connection.
+    Unframed,
+}
+
+impl Cut {
+    /// How the body of an answer whose head is `headers` was cut, once
+    /// `received` of its bytes came.
+    #[must_use]
+    pub fn of(headers: &reqwest::header::HeaderMap, received: u64) -> Self {
+        let declared = headers.get(reqwest::header::CONTENT_LENGTH);
+        let declared = declared.and_then(|value| value.to_str().ok()?.trim().parse().ok());
+        if let Some(expected) = declared {
+            return Self::Length { received, expected };
+        }
+        let chunked = headers
+            .get_all(reqwest::header::TRANSFER_ENCODING)
+            .iter()
+            .filter_map(|value| value.to_str().ok())
+            .any(|value| value.to_ascii_lowercase().contains("chunked"));
+        if chunked {
+            Self::Chunked
+        } else {
+            Self::Unframed
+        }
+    }
+}
+
+/// The system's number of the error `error` is or carries, where one does:
+/// an HTTP client hands an I/O error on inside another, which does not name
+/// it as its source.
+fn os_error_of(error: &(dyn Error + 'static)) -> Option<i32> {
+    let mut cause = Some(error);
+    while let Some(found) = cause {
+        let mut carried = Some(found);
+        while let Some(io) = carried.and_then(|error| error.downcast_ref::<std::io::Error>()) {
+            if let Some(code) = io.raw_os_error() {
+                return Some(code);
+            }
+            carried = io
+                .get_ref()
+                .map(|inner| -> &(dyn Error + 'static) { inner });
+        }
+        cause = found.source();
+    }
+    None
 }
 
 /// A failure inside a provider. It becomes the contract's error only where
@@ -347,6 +416,18 @@ impl Failure {
     /// of the error is repeated, which names the URL asked.
     #[must_use]
     pub fn transport(error: &reqwest::Error) -> Self {
+        Self::transport_cut(error, None)
+    }
+
+    /// The failure of an answer whose head came and whose body was lost
+    /// while it was read, `cut` telling how: as
+    /// [`transport`](Self::transport) says it.
+    #[must_use]
+    pub fn body_cut(error: &reqwest::Error, cut: Cut) -> Self {
+        Self::transport_cut(error, Some(cut))
+    }
+
+    fn transport_cut(error: &reqwest::Error, cut: Option<Cut>) -> Self {
         let said = if error.is_timeout() {
             "Request timed out."
         } else {
@@ -366,6 +447,8 @@ impl Failure {
             *transport = Some(Transport {
                 unsent: error.is_connect(),
                 timed_out: error.is_timeout(),
+                cut,
+                os_error: os_error_of(error),
             });
         }
         failure

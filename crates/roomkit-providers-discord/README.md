@@ -40,7 +40,9 @@ while let Some(event) = events.next().await {
   shared client, with discord.py's rate limits and tries, a `data:` URI as
   a file, a rich message as an embed, a reply with its reference. A
   request that got no answer is a failed send, as Python's, in aiohttp's
-  words where the client tells them (a connection lost, a timeout).
+  words where the client tells the failure apart (a connection lost or
+  reset, a body cut after its head, a timeout), in the client's for a
+  connection that cannot be made.
 
 The crate's tests replay the cases captured on RoomKit's Python provider
 and source (`tests/fixtures`, written by `scripts/generate_discord_cases.py`)

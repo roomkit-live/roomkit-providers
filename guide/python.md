@@ -847,11 +847,16 @@ await kit.attach_source("discord", gateway)
 - **What is sent and given is RoomKit's**: the requests discord.py sends,
   its rate limits and tries, the same `ProviderResult`, a refusal in
   discord.py's words, a request that got no answer in aiohttp's (`Server
-  disconnected`, `TimeoutError`), the same `roomkit.delivery.send_ms`
-  measure, and the same warning of a send Discord refused or that got no
-  answer (`Discord send failed: ...`, `Discord channel lookup failed:
-  ...`), logged on `roomkit_providers.discord`. A lookup whose connection
-  was lost is sent once more, as aiohttp sends it.
+  disconnected`, `[Errno 104] Connection reset by peer`, `Response payload
+  is not completed: ...` for a body cut after its head, `TimeoutError`),
+  but for a connection that cannot be made (below), the same
+  `roomkit.delivery.send_ms` measure, and the same warning of a send
+  Discord refused or that got no answer (`Discord send failed: ...`,
+  `Discord channel lookup failed: ...`), logged on
+  `roomkit_providers.discord`. A GET or a PUT (the channel's lookup, the
+  reaction's read of the message and its put) whose connection was lost
+  or reset before the head of its answer is sent once more, as aiohttp
+  sends it; one whose body was cut is not.
 - **What the gateway emits is RoomKit's**: each message read as
   `parse_discord_message` reads it, each reaction handed to `on_event` as
   the same dict, the bot's own dropped, each event handled in a task of
