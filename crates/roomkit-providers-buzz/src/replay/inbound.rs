@@ -322,11 +322,12 @@ fn pace_of(script: &Script) -> Pace {
         now: Arc::new(|| CLOCK),
         backoff: Arc::new(move |seconds| backoff.backoff(seconds)),
         heartbeat: Arc::new(move |seconds| heartbeat.heartbeat(seconds)),
-        unanswered: Arc::new(move |awaited| {
-            unanswered.unanswered(match awaited {
+        unanswered: Arc::new(move |awaited, seconds| {
+            let awaited = match awaited {
                 Awaited::Auth => Unanswered::Auth,
                 Awaited::Event(id) => Unanswered::Event(id),
-            })
+            };
+            unanswered.unanswered(awaited, seconds)
         }),
     }
 }

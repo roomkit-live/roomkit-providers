@@ -33,9 +33,9 @@ pub(crate) struct Pace {
     pub(crate) backoff: Arc<dyn Fn(f64) -> Waiting + Send + Sync>,
     /// The wait between two presence heartbeats, of these seconds.
     pub(crate) heartbeat: Arc<dyn Fn(f64) -> Waiting + Send + Sync>,
-    /// The longest wait for the answer awaited: it ends once that answer
-    /// is given up.
-    pub(crate) unanswered: Arc<dyn Fn(Awaited) -> Waiting + Send + Sync>,
+    /// The longest wait for the answer awaited, of these seconds: it ends
+    /// once that answer is given up.
+    pub(crate) unanswered: Arc<dyn Fn(Awaited, f64) -> Waiting + Send + Sync>,
 }
 
 impl Default for Pace {
@@ -53,7 +53,7 @@ impl Default for Pace {
             }),
             backoff: Arc::new(sleep),
             heartbeat: Arc::new(sleep),
-            unanswered: Arc::new(move |_| sleep(ANSWER_TIMEOUT)),
+            unanswered: Arc::new(move |_, seconds| sleep(seconds)),
         }
     }
 }

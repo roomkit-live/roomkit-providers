@@ -17,7 +17,7 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-use super::pace::{Awaited, Pace};
+use super::pace::{ANSWER_TIMEOUT, Awaited, Pace};
 use super::reach::Reach;
 use super::socket::{Socket, dial};
 use crate::agent::Agent;
@@ -138,7 +138,7 @@ impl Connection {
         });
         let authenticated = tokio::select! {
             settled = auth => settled.unwrap_or_else(|_| Err(connection.closed_before_auth())),
-            () = (pace.unanswered)(Awaited::Auth) => Err(TIMED_OUT.to_owned()),
+            () = (pace.unanswered)(Awaited::Auth, ANSWER_TIMEOUT) => Err(TIMED_OUT.to_owned()),
         };
         match authenticated {
             Ok(()) => Ok(connection),
@@ -176,7 +176,7 @@ impl Connection {
         self.send(frame).await?;
         tokio::select! {
             answer = answer => answer.map_err(|_| "the connection to the relay is closed".to_owned()),
-            () = (pace.unanswered)(Awaited::Event(id)) => Err(TIMED_OUT.to_owned()),
+            () = (pace.unanswered)(Awaited::Event(id), ANSWER_TIMEOUT) => Err(TIMED_OUT.to_owned()),
         }
     }
 

@@ -125,8 +125,8 @@ impl Script {
         })
     }
 
-    /// buzzkit's wait for `awaited`, of 20 seconds.
-    pub fn unanswered(&self, awaited: Unanswered) -> Waiting {
+    /// buzzkit's wait for `awaited`, of `seconds`.
+    pub fn unanswered(&self, awaited: Unanswered, seconds: f64) -> Waiting {
         let script = self.clone();
         Box::pin(async move {
             script
@@ -137,7 +137,7 @@ impl Script {
                 Unanswered::Auth => "buzzkit's wait for the AUTH's OK",
                 Unanswered::Event(_) => "buzzkit's wait for an event's OK",
             };
-            script.record(20.0, from);
+            script.record(seconds, from);
         })
     }
 
