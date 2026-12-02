@@ -115,8 +115,8 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         self._native = native
         self._handling: set[asyncio.Task[None]] = set()
         # The start that owns the native gateway's connection: the one whose
-        # native start succeeded, until a stop or its own end. Starts and
-        # stops take turns on the native gateway.
+        # native start succeeded, until a stop closed it or the start ended.
+        # Starts and stops take turns on the native gateway.
         self._running: object | None = None
         self._turn = asyncio.Lock()
 
@@ -188,11 +188,13 @@ class Gateway[C: BaseModel](BaseSourceProvider):
             await self._closed()
 
     async def stop(self) -> None:
-        """Disconnect from Discord's gateway and stop receiving."""
+        """Disconnect from Discord's gateway and stop receiving. A stop cut
+        before the connection is closed leaves it to the start that owns
+        it, which closes it as it ends."""
         async with self._turn:
-            self._running = None
             await super().stop()
             await self._closed()
+            self._running = None
         logger.info("Discord source stopped")
 
     async def _closed(self) -> None:

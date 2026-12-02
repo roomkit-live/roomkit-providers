@@ -19,6 +19,8 @@ from typing import Any
 from discord_gateway import DEADLINE, GatewayFake
 from discord_replay import driven, event_of, fixture, replay_send, started
 from fake_endpoint import Fake
+from roomkit import RoomKit
+from roomkit.channels import DiscordChannel
 from roomkit.models.delivery import InboundMessage
 from roomkit.models.event import TextContent
 from roomkit.providers.ai import ProviderError
@@ -92,9 +94,12 @@ class HeldEnd:
     """A native gateway whose first stream of events holds its end until
     the test releases it: the start it was given to ends only then, after
     whatever the test did meanwhile. Its wait until connected, where
-    `connected_held`, answers True once the test releases it."""
+    `connected_held`, answers True once the test releases it; its stop,
+    where `stop_held`, closes the connection once the test releases it."""
 
-    def __init__(self, native: Any, *, connected_held: bool = False) -> None:
+    def __init__(
+        self, native: Any, *, connected_held: bool = False, stop_held: bool = False
+    ) -> None:
         self._native = native
         self.release = asyncio.Event()
         # Set once the first stream ended, its end held.
@@ -103,10 +108,20 @@ class HeldEnd:
         self.connected_at = asyncio.Event()
         if not connected_held:
             self.connected_at.set()
+        # Set once a stop is asked, and once the stop may close.
+        self.stopping = asyncio.Event()
+        self.stop_at = asyncio.Event()
+        if not stop_held:
+            self.stop_at.set()
         self._starts = 0
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._native, name)
+
+    async def stop(self) -> None:
+        self.stopping.set()
+        await self.stop_at.wait()
+        await self._native.stop()
 
     async def connected(self) -> bool:
         if self.connected_at.is_set():
@@ -228,6 +243,47 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             await statuses.reached(SourceStatus.CONNECTED)
             await gateway.stop()
             await asyncio.wait_for(running, DEADLINE)
+
+    # A stop cut before it closed the connection leaves the connection to
+    # the start that owns it: a start meanwhile is refused and changes
+    # nothing, and the owning start, cut in turn, closes it.
+    async def test_a_cut_stop_leaves_the_connection_to_its_start(self) -> None:
+        async with gateway_on() as (gateway, _):
+            held = HeldEnd(gateway._native, stop_held=True)
+            gateway._native = held
+            statuses = Statuses(gateway)
+            running = asyncio.create_task(gateway.start(Arrivals().emit))
+            await statuses.reached(SourceStatus.CONNECTED)
+            stopping = asyncio.create_task(gateway.stop())
+            await asyncio.wait_for(held.stopping.wait(), DEADLINE)
+            stopping.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await stopping
+            with self.assertRaises(ProviderError):
+                await gateway.start(Arrivals().emit)
+            self.assertNotEqual(gateway.status, SourceStatus.ERROR)
+            self.assertEqual(held.status, "connected")
+            held.stop_at.set()
+            running.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await asyncio.wait_for(running, DEADLINE)
+            self.assertEqual(held.status, "stopped")
+
+    # A kit closed with no grace cuts the source's stop and its start: the
+    # gateway's connection is closed all the same.
+    async def test_a_kit_closed_with_no_grace_closes_the_connection(self) -> None:
+        inbound = fixture("inbound")
+        made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
+        async with Fake() as rest, GatewayFake(inbound["session"], made_known) as fake:
+            built = bot.DiscordConfig(bot_token=TOKEN)
+            gateway, provider, _ = driven(built, fake.url, rest.port)
+            kit = RoomKit(close_grace=0)
+            kit.register_channel(DiscordChannel("discord", provider=provider))
+            await kit.attach_source("discord", gateway, auto_restart=False)
+            await fake.identified()
+            self.assertTrue(await asyncio.wait_for(gateway._native.connected(), DEADLINE))
+            await kit.close()
+            self.assertEqual(gateway._native.status, "stopped")
 
     # Each message emitted is counted, as RoomKit's source counts it: read
     # by the default parser, or by a host's.
