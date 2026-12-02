@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_discord_cases.py",
  "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "7887138f6f0894d728511dd1d0eb07e546db82c4",
+ "roomkit_commit": "c6c36395d2556d7215be3d211e586ae3eb57ba8a",
  "roomkit_dirty": false,
  "discord_version": "2.7.1",
  "pydantic_version": "2.13.5",
@@ -10,21 +10,17 @@
  "clock": "2026-01-01T00:00:00Z",
  "notes": {
   "environment": "No variable of the environment is read: neither the provider nor the code of discord.py a case runs reads one, and discord.py makes its aiohttp session without trust_env.",
-  "config": "The keyword arguments of DiscordConfig, the token a placeholder, and gateway: what the fake gateway made known before the call. null for a source never started; ready false for a source whose gateway sent HELLO and took IDENTIFY but sent no READY; else guilds, each sent in a GUILD_CREATE: its id, name and channels, each its id, type (0 a text channel, 4 a category), name and parent. discord.py looks a channel up there before it asks Discord for it.",
-  "session": "What a started source and the fake exchange before any case, the same for every case whose gateway is ready: login, the two REST exchanges of discord.py's login, written as a case's are; url, the gateway URL discord.py connects to, as Discord's; identify, the IDENTIFY it sends, the token written <config key> and properties.os (sys.platform) <sys.platform>; intents, the flags its intents value sets; frames, every frame the fake gateway sent, in order: HELLO, READY, then a GUILD_CREATE of each guild the case's gateway names. The fake acknowledges each heartbeat (op 11), which is not written.",
+  "config": "The keyword arguments of DiscordConfig, the token a placeholder, and gateway: what the fake gateway made known before the call. null for a source never started; ready false for a source whose gateway sent HELLO and took IDENTIFY but sent no READY; else guilds, each sent in a GUILD_CREATE: its id, name and channels, each its id, type (0 a text channel, 4 a category, 14 a directory, which discord.py does not keep, 15 a forum, 16 a media channel), name and parent. discord.py looks a channel up there before it asks Discord for it.",
+  "session": "What a started source and the fake exchange before any case, the same for every case whose gateway is ready: login, the two REST exchanges of discord.py's login, written as a case's are; url, the gateway URL discord.py connects to, as Discord's; identify, the IDENTIFY it sends, the token written <config key> and properties.os (sys.platform) <sys.platform>; intents, the flags its intents value sets; frames, every frame the fake gateway sent, in order: HELLO, READY, then a GUILD_CREATE of each guild the case's gateway names; where the cases make a guild known in more than one form (the channels it holds), the GUILD_CREATE of each form, in the order of the first case of each. The fake acknowledges each heartbeat (op 11), which is not written.",
   "request": "The method called (method) and its arguments: for send, the content of the event the room delivers (an agent's message in room-1), the channel (to, as handed: a number where the binding held one), and the event's channel_data.thread_id; for send_reaction, the channel, the message and the emoji.",
   "exchanges.request": "What Python sent, request by request: the method, the whole URL under Discord's (https://discord.com/api/v10), the body as JSON, or its multipart parts, and the headers: authorization (the token replaced by <config key>), content-type (without a multipart's boundary), accept (aiohttp's) and user-agent (discord.py's, naming the versions of discord.py, Python and aiohttp), each null where it was not sent. Every nonce discord.py draws (secrets.randbits(64) as its decimal digits, checked) is written <nonce>, in a payload_json part too, whose text is otherwise as sent. timeouts holds, in seconds, the limits of the aiohttp session every request runs under (total and sock_connect: discord.py sets none of its own).",
   "exchanges.response": "What the fake answered: the status, with the reason phrase aiohttp writes for it, which discord.py's errors quote; the headers it was given; the body, json or text. failure stands for no answer: connection refused (nothing listens), timeout (the request is read and never answered), the connection is lost (the request is read, then the connection is dropped).",
   "exchanges.wait": "The wait discord.py took after the exchange, recorded and not taken: the 429's retry_after (the answer's body), 1 + 2 x the tries already made after a 500, 502, 504 or 524 (the SDK's backoff), or a bucket's reset-after when the answer's rate-limit headers say it is empty (the answer's headers). A wait of 0 s is none.",
-  "expected": "result is what the method returned: send's ProviderResult dumped as JSON, send_reaction's None as null; error is what it raised, the fake's port written <port>. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to. measures are the measures the call wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
+  "expected": "result is what the method returned: send's ProviderResult dumped as JSON, send_reaction's None as null; error is what it raised. The fake's port is written <port> in either. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to. measures are the measures the call wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
  },
  "questioned": [
-  "a_data_uri_that_does_not_decode",
-  "an_empty_text_to_a_channel_not_in_the_cache",
-  "the_connection_refused",
-  "the_read_timed_out",
-  "the_connection_lost"
+  "an_empty_text_to_a_channel_not_in_the_cache"
  ],
  "session": {
   "login": [
@@ -351,6 +347,177 @@
        "last_message_id": null,
        "rate_limit_per_user": 0,
        "nsfw": false
+      }
+     ],
+     "threads": [],
+     "presences": [],
+     "voice_states": [],
+     "stage_instances": [],
+     "guild_scheduled_events": [],
+     "soundboard_sounds": []
+    }
+   },
+   {
+    "op": 0,
+    "s": 2,
+    "t": "GUILD_CREATE",
+    "d": {
+     "id": "1300000000000000100",
+     "name": "RoomKit",
+     "icon": null,
+     "splash": null,
+     "discovery_splash": null,
+     "banner": null,
+     "description": null,
+     "owner_id": "1300000000000000002",
+     "afk_channel_id": null,
+     "afk_timeout": 300,
+     "verification_level": 1,
+     "default_message_notifications": 1,
+     "explicit_content_filter": 2,
+     "mfa_level": 0,
+     "nsfw_level": 0,
+     "premium_tier": 0,
+     "premium_subscription_count": 0,
+     "premium_progress_bar_enabled": false,
+     "preferred_locale": "en-US",
+     "system_channel_id": null,
+     "system_channel_flags": 0,
+     "rules_channel_id": null,
+     "public_updates_channel_id": null,
+     "safety_alerts_channel_id": null,
+     "vanity_url_code": null,
+     "application_id": null,
+     "max_members": 500000,
+     "max_video_channel_users": 25,
+     "features": [],
+     "roles": [
+      {
+       "id": "1300000000000000100",
+       "name": "@everyone",
+       "color": 0,
+       "hoist": false,
+       "icon": null,
+       "unicode_emoji": null,
+       "position": 0,
+       "permissions": "2248473465835073",
+       "managed": false,
+       "mentionable": false,
+       "flags": 0
+      }
+     ],
+     "emojis": [],
+     "stickers": [],
+     "joined_at": "2026-01-01T00:00:00.000000+00:00",
+     "large": false,
+     "unavailable": false,
+     "member_count": 2,
+     "members": [
+      {
+       "user": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "nick": null,
+       "avatar": null,
+       "banner": null,
+       "roles": [],
+       "joined_at": "2026-01-01T00:00:00.000000+00:00",
+       "premium_since": null,
+       "deaf": false,
+       "mute": false,
+       "flags": 0,
+       "pending": false,
+       "communication_disabled_until": null
+      }
+     ],
+     "channels": [
+      {
+       "id": "1300000000000000110",
+       "type": 4,
+       "name": "Text Channels",
+       "position": 0,
+       "flags": 0,
+       "parent_id": null,
+       "permission_overwrites": []
+      },
+      {
+       "id": "1300000000000000111",
+       "type": 0,
+       "name": "general",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false
+      },
+      {
+       "id": "1300000000000000112",
+       "type": 0,
+       "name": "support",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false
+      },
+      {
+       "id": "1300000000000000113",
+       "type": 15,
+       "name": "questions",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false,
+       "available_tags": [],
+       "default_reaction_emoji": null,
+       "default_thread_rate_limit_per_user": 0,
+       "default_sort_order": null,
+       "default_forum_layout": 0
+      },
+      {
+       "id": "1300000000000000114",
+       "type": 16,
+       "name": "gallery",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false,
+       "available_tags": [],
+       "default_reaction_emoji": null,
+       "default_thread_rate_limit_per_user": 0,
+       "default_sort_order": null
+      },
+      {
+       "id": "1300000000000000115",
+       "type": 14,
+       "name": "directory",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": []
       }
      ],
      "threads": [],
@@ -1959,7 +2126,6 @@
     "send"
    ],
    "call": "discord_call",
-   "questioned": "A possible defect: a data: URI that does not decode is sent as the message's text, after its caption.",
    "config": {
     "bot_token": "placeholder-not-a-key",
     "gateway": {
@@ -2002,82 +2168,15 @@
     "to": "1300000000000000111",
     "thread_id": null
    },
-   "exchanges": [
-    {
-     "request": {
-      "method": "POST",
-      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
-      "headers": {
-       "authorization": "Bot <config key>",
-       "content-type": "application/json",
-       "accept": "*/*",
-       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
-      },
-      "timeouts": {
-       "total": 300.0,
-       "sock_connect": 30.0
-      },
-      "body": {
-       "content": "Look\ndata:image/png;base64,abc",
-       "components": [],
-       "nonce": "<nonce>",
-       "enforce_nonce": true,
-       "tts": false
-      }
-     },
-     "response": {
-      "status": 200,
-      "headers": {
-       "content-type": "application/json"
-      },
-      "json": {
-       "id": "1300000000000001001",
-       "type": 0,
-       "channel_id": "1300000000000000111",
-       "author": {
-        "id": "1300000000000000001",
-        "username": "roomkit-bot",
-        "discriminator": "0",
-        "global_name": null,
-        "avatar": null,
-        "public_flags": 0,
-        "avatar_decoration_data": null,
-        "collectibles": null,
-        "primary_guild": null,
-        "bot": true
-       },
-       "content": "Look\ndata:image/png;base64,abc",
-       "timestamp": "2026-01-01T00:00:00.000000+00:00",
-       "edited_timestamp": null,
-       "tts": false,
-       "mention_everyone": false,
-       "mentions": [],
-       "mention_roles": [],
-       "attachments": [],
-       "embeds": [],
-       "pinned": false,
-       "flags": 0,
-       "components": []
-      }
-     }
-    }
-   ],
+   "exchanges": [],
    "expected": {
     "result": {
-     "success": true,
-     "provider_message_id": "1300000000000001001",
-     "error": null,
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
      "metadata": {}
     },
-    "measures": [
-     {
-      "name": "roomkit.delivery.send_ms",
-      "unit": "ms",
-      "attributes": {
-       "provider": "DiscordBotProvider"
-      }
-     }
-    ]
+    "measures": []
    }
   },
   {
@@ -2379,6 +2478,762 @@
         "message_id": "1300000000000000900",
         "guild_id": "1300000000000000100"
        }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_thread_id_of_letters",
+   "kinds": [
+    "no",
+    "reply",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Confirmed."
+    },
+    "to": "1300000000000000111",
+    "thread_id": "abc"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Confirmed.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Confirmed.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_thread_id_and_a_sign",
+   "kinds": [
+    "no",
+    "reply",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Confirmed."
+    },
+    "to": "1300000000000000111",
+    "thread_id": "+5"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Confirmed.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Confirmed.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_thread_id_and_a_space",
+   "kinds": [
+    "no",
+    "reply",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Confirmed."
+    },
+    "to": "1300000000000000111",
+    "thread_id": " 12"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Confirmed.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Confirmed.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_thread_id_and_an_underscore",
+   "kinds": [
+    "no",
+    "reply",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Confirmed."
+    },
+    "to": "1300000000000000111",
+    "thread_id": "1_2"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Confirmed.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Confirmed.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_thread_id_of_another_script",
+   "kinds": [
+    "no",
+    "reply",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Confirmed."
+    },
+    "to": "1300000000000000111",
+    "thread_id": "\u0661\u0662"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Confirmed.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Confirmed.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_thread_id_past_64_bits",
+   "kinds": [
+    "no",
+    "reply",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Confirmed."
+    },
+    "to": "1300000000000000111",
+    "thread_id": "18446744073709551616"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Confirmed.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Confirmed.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
       }
      }
     }
@@ -3601,6 +4456,183 @@
    }
   },
   {
+   "name": "a_data_uri_that_does_not_decode_to_a_channel_not_in_the_cache",
+   "kinds": [
+    "before",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "media",
+     "url": "data:image/png;base64,abc",
+     "mime_type": "image/png"
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_data_uri_past_ascii",
+   "kinds": [
+    "before",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "media",
+     "url": "data:image/png;base64,aGk=\u00e9",
+     "mime_type": "image/png"
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_data_uri_that_does_not_decode_and_no_id",
+   "kinds": [
+    "before",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "media",
+     "url": "data:image/png;base64,abc",
+     "mime_type": "image/png"
+    },
+    "to": "general",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_recipient",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
    "name": "a_channel_not_in_the_cache",
    "kinds": [
     "channel",
@@ -4394,6 +5426,485 @@
      "success": false,
      "provider_message_id": null,
      "error": "503 Service Unavailable (error code: 0): upstream connect error",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_category",
+   "kinds": [
+    "channel",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000110",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "channel_not_messageable",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_empty_text_to_a_category",
+   "kinds": [
+    "channel",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "1300000000000000110",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "channel_not_messageable",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_forum",
+   "kinds": [
+    "channel",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000113",
+         "type": 15,
+         "name": "questions",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000114",
+         "type": 16,
+         "name": "gallery",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000115",
+         "type": 14,
+         "name": "directory",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000113",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "channel_not_messageable",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_media_channel",
+   "kinds": [
+    "channel",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000113",
+         "type": 15,
+         "name": "questions",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000114",
+         "type": 16,
+         "name": "gallery",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000115",
+         "type": 14,
+         "name": "directory",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000114",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "channel_not_messageable",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_forum_not_in_the_cache",
+   "kinds": [
+    "channel",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000000150",
+       "type": 15,
+       "name": "questions",
+       "guild_id": "1300000000000000100",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false,
+       "available_tags": [],
+       "default_reaction_emoji": null,
+       "default_thread_rate_limit_per_user": 0,
+       "default_sort_order": null,
+       "default_forum_layout": 0
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "channel_not_messageable",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_directory_channel",
+   "kinds": [
+    "channel",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000113",
+         "type": 15,
+         "name": "questions",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000114",
+         "type": 16,
+         "name": "gallery",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000115",
+         "type": 14,
+         "name": "directory",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000115",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000115",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000000115",
+       "type": 14,
+       "name": "directory",
+       "guild_id": "1300000000000000100",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Unknown channel type 14 for channel ID 1300000000000000115.",
      "metadata": {}
     },
     "measures": []
@@ -5492,7 +7003,6 @@
    ],
    "call": "discord_call",
    "note": "No fake listens where the request goes: the request is written as aiohttp held it when it asked for the connection.",
-   "questioned": "A possible defect: a failure of the transport is raised from send as aiohttp's error, where Discord's refusals are a failed result.",
    "config": {
     "bot_token": "placeholder-not-a-key",
     "gateway": {
@@ -5562,17 +7072,13 @@
     }
    ],
    "expected": {
-    "error": {
-     "class": "ClientConnectorError",
-     "message": "ConnectionKey(host='127.0.0.1', port=<port>, is_ssl=False, ssl=True, proxy=None, proxy_auth=None, proxy_headers_hash=None, server_hostname=None)",
-     "text": "Cannot connect to host 127.0.0.1:<port> ssl:default [Connect call failed ('127.0.0.1', <port>)]",
-     "raised_from": "ConnectionRefusedError"
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Cannot connect to host 127.0.0.1:<port> ssl:default [Connect call failed ('127.0.0.1', <port>)]",
+     "metadata": {}
     },
     "measures": []
-   },
-   "compare": {
-    "exactly": [],
-    "message": "python"
    }
   },
   {
@@ -5583,7 +7089,6 @@
    ],
    "call": "discord_call",
    "note": "The fake reads the request and never answers. discord.py's session waits 300 s in all (aiohttp's default, which its timeouts say); the case shortens that to 0.2 s once the source is connected, so the wait ends at once.",
-   "questioned": "A possible defect: a failure of the transport is raised from send as aiohttp's error, where Discord's refusals are a failed result.",
    "config": {
     "bot_token": "placeholder-not-a-key",
     "gateway": {
@@ -5653,17 +7158,13 @@
     }
    ],
    "expected": {
-    "error": {
-     "class": "TimeoutError",
-     "message": "",
-     "text": "",
-     "raised_from": "CancelledError"
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "TimeoutError",
+     "metadata": {}
     },
     "measures": []
-   },
-   "compare": {
-    "exactly": [],
-    "message": "python"
    }
   },
   {
@@ -5673,7 +7174,6 @@
     "transport"
    ],
    "call": "discord_call",
-   "questioned": "A possible defect: a failure of the transport is raised from send as aiohttp's error, where Discord's refusals are a failed result.",
    "config": {
     "bot_token": "placeholder-not-a-key",
     "gateway": {
@@ -5743,17 +7243,456 @@
     }
    ],
    "expected": {
-    "error": {
-     "class": "ServerDisconnectedError",
-     "message": "Server disconnected",
-     "text": "Server disconnected",
-     "raised_from": null
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Server disconnected",
+     "metadata": {}
     },
     "measures": []
+   }
+  },
+  {
+   "name": "the_channel_read_refused",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "discord_call",
+   "note": "No fake listens where the request goes: the request is written as aiohttp held it when it asked for the connection.",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
    },
-   "compare": {
-    "exactly": [],
-    "message": "python"
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "connection refused"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Cannot connect to host 127.0.0.1:<port> ssl:default [Connect call failed ('127.0.0.1', <port>)]",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "the_channel_read_timed_out",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "discord_call",
+   "note": "The fake reads the request and never answers. discord.py's session waits 300 s in all (aiohttp's default, which its timeouts say); the case shortens that to 0.2 s once the source is connected, so the wait ends at once.",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "TimeoutError",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "the_channel_read_lost",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "discord_call",
+   "note": "aiohttp sends a request of an idempotent method (a GET, a PUT) once more when its connection is lost, before discord.py reads the failure; a connection refused or a timeout it does not send again.",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "the connection is lost"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "the connection is lost"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Server disconnected",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "the_channel_read_lost_then_found",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "discord_call",
+   "note": "aiohttp sends a request of an idempotent method (a GET, a PUT) once more when its connection is lost, before discord.py reads the failure; a connection refused or a timeout it does not send again.",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "failure": "the connection is lost"
+     }
+    },
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": null,
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": null
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000000150",
+       "type": 0,
+       "name": "announcements",
+       "guild_id": "1300000000000000100",
+       "position": 0,
+       "flags": 0,
+       "parent_id": "1300000000000000110",
+       "permission_overwrites": [],
+       "topic": null,
+       "last_message_id": null,
+       "rate_limit_per_user": 0,
+       "nsfw": false
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000150/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Your order has shipped.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000150",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Your order has shipped.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
    }
   },
   {
@@ -6800,8 +8739,213 @@
    "expected": {
     "error": {
      "class": "ValueError",
-     "message": "invalid literal for int() with base 10: 'general'",
-     "text": "invalid literal for int() with base 10: 'general'",
+     "message": "not a Discord id: 'general'",
+     "text": "not a Discord id: 'general'",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_reaction_in_a_channel_of_a_signed_id",
+   "kinds": [
+    "reaction"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send_reaction",
+    "channel_id": "+1300000000000000111",
+    "message_id": "1300000000000000900",
+    "emoji": "\ud83d\udc4d"
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "not a Discord id: '+1300000000000000111'",
+     "text": "not a Discord id: '+1300000000000000111'",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_reaction_to_a_message_of_no_id",
+   "kinds": [
+    "reaction"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send_reaction",
+    "channel_id": "1300000000000000111",
+    "message_id": "abc",
+    "emoji": "\ud83d\udc4d"
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "not a Discord id: 'abc'",
+     "text": "not a Discord id: 'abc'",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_reaction_to_a_message_id_past_64_bits",
+   "kinds": [
+    "reaction"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send_reaction",
+    "channel_id": "1300000000000000111",
+    "message_id": "18446744073709551616",
+    "emoji": "\ud83d\udc4d"
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "not a Discord id: '18446744073709551616'",
+     "text": "not a Discord id: '18446744073709551616'",
+     "raised_from": null
+    },
+    "measures": []
+   },
+   "compare": {
+    "exactly": [],
+    "message": "python"
+   }
+  },
+  {
+   "name": "a_reaction_of_no_id_with_no_source_started",
+   "kinds": [
+    "reaction"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": null
+   },
+   "request": {
+    "method": "send_reaction",
+    "channel_id": "general",
+    "message_id": "1300000000000000900",
+    "emoji": "\ud83d\udc4d"
+   },
+   "exchanges": [],
+   "expected": {
+    "error": {
+     "class": "ValueError",
+     "message": "not a Discord id: 'general'",
+     "text": "not a Discord id: 'general'",
      "raised_from": null
     },
     "measures": []

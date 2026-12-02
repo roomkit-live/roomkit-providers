@@ -5,13 +5,16 @@ provider, ``DiscordBotProvider``, each a call of the provider once its
 
 - ``send``: what it sends of a room's message, by its content (a text, an
   embed of a rich message, a media's URL in the text, a ``data:`` URI as a
-  file, a reply), what it refuses before any request (an empty message, a
-  source not connected, a recipient that is no Discord id), where it finds
-  the channel (the gateway's cache, else ``GET /channels/{id}``), what it
-  gives of Discord's refusals, of discord.py's retries and waits, and of a
-  failure of the transport;
+  file, a reply, a ``thread_id`` that is no Discord id and no reply), what
+  it refuses before any request (an empty message, a source not connected,
+  a recipient that is no Discord id, a ``data:`` URI that does not decode),
+  where it finds the channel (the gateway's cache, else
+  ``GET /channels/{id}``) and a channel that takes no message (a category,
+  a forum, a media channel), what it gives of Discord's refusals, of
+  discord.py's retries and waits, and of a request that got no answer, in
+  the channel's lookup as in the send;
 - ``send_reaction``: the message read, then the reaction put, and what it
-  raises.
+  raises, an id that is no Discord id before any request.
 
 A request names its method (``method``) and holds its arguments, as the
 Telegram replay's ``Asked`` reads them. A case's configuration holds the
@@ -27,8 +30,11 @@ from typing import Any
 from discord_objects import (
     BOT,
     CATEGORY,
+    DIRECTORY,
+    FORUM,
     GENERAL,
     GUILD,
+    MEDIA,
     PERSON,
     SUPPORT,
     channel,
@@ -72,6 +78,24 @@ KNOWN: dict[str, Any] = {
     ],
 }
 CONFIG: dict[str, Any] = {"bot_token": KEY, "gateway": KNOWN}
+# The same guild, made known with channels that take no message beside
+# its own: a forum, a media channel, and a directory, which discord.py
+# does not keep.
+EVERY_KIND: dict[str, Any] = {
+    "ready": True,
+    "guilds": [
+        {
+            **KNOWN["guilds"][0],
+            "channels": [
+                *KNOWN["guilds"][0]["channels"],
+                {"id": FORUM, "type": 15, "name": "questions", "parent_id": CATEGORY},
+                {"id": MEDIA, "type": 16, "name": "gallery", "parent_id": CATEGORY},
+                {"id": DIRECTORY, "type": 14, "name": "directory", "parent_id": CATEGORY},
+            ],
+        }
+    ],
+}
+EVERY_KIND_CONFIG: dict[str, Any] = {"bot_token": KEY, "gateway": EVERY_KIND}
 # A source never started, and one whose gateway has not sent READY.
 NOT_STARTED: dict[str, Any] = {"bot_token": KEY, "gateway": None}
 NOT_READY: dict[str, Any] = {"bot_token": KEY, "gateway": {"ready": False, "guilds": []}}
@@ -243,13 +267,13 @@ case(
     send(media("data:;base64," + base64.b64encode(PDF).decode(), "application/pdf")),
     uploaded("attachment.bin", len(PDF)),
 )
+UNDECODED = "data:image/png;base64,abc"
 case(
     "a_data_uri_that_does_not_decode",
     SENT_KIND,
     CALL,
     CONFIG,
-    send(media("data:image/png;base64,abc", "image/png", caption="Look")),
-    created("Look\ndata:image/png;base64,abc"),
+    send(media(UNDECODED, "image/png", caption="Look")),
 )
 case(
     "a_data_uri_sent_again_after_a_server_error",
@@ -269,6 +293,27 @@ case(
     send(text("Confirmed."), thread_id=EARLIER),
     created("Confirmed.", type=19, message_reference=REFERENCE),
 )
+
+# A thread_id that is no Discord id (ASCII digits within 64 bits) answers
+# no message: the message is sent on its own.
+NO_REPLY = "send no reply"
+NO_MESSAGE_ID = {
+    "a_thread_id_of_letters": "abc",
+    "a_thread_id_and_a_sign": "+5",
+    "a_thread_id_and_a_space": " 12",
+    "a_thread_id_and_an_underscore": "1_2",
+    "a_thread_id_of_another_script": "١٢",
+    "a_thread_id_past_64_bits": str(2**64),
+}
+for name, thread_id in NO_MESSAGE_ID.items():
+    case(
+        name,
+        NO_REPLY,
+        CALL,
+        CONFIG,
+        send(text("Confirmed."), thread_id=thread_id),
+        created("Confirmed."),
+    )
 
 NOTHING = "send nothing"
 case("an_empty_text", NOTHING, CALL, CONFIG, send(text("")))
@@ -332,6 +377,29 @@ case(
     refused(404, "Unknown Channel", 10003),
 )
 case("a_source_never_started_and_no_id", BEFORE, CALL, NOT_STARTED, send(to="general"))
+# A data: URI that does not decode is refused before the channel is looked
+# up, after the recipient is read.
+case(
+    "a_data_uri_that_does_not_decode_to_a_channel_not_in_the_cache",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(media(UNDECODED, "image/png"), to=UNCACHED),
+)
+case(
+    "a_data_uri_past_ascii",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(media("data:image/png;base64,aGk=é", "image/png")),
+)
+case(
+    "a_data_uri_that_does_not_decode_and_no_id",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(media(UNDECODED, "image/png"), to="general"),
+)
 
 # -- Where the channel is found ---------------------------------------------------------------
 
@@ -385,6 +453,30 @@ case(
     CONFIG,
     send(to=UNCACHED),
     page("upstream connect error", 503, "text/plain"),
+)
+
+# A channel that takes no message (no discord.abc.Messageable: a category,
+# a forum, a media channel) is refused once it is found, before the
+# content is read.
+case("a_category", CHANNEL, CALL, CONFIG, send(to=CATEGORY))
+case("an_empty_text_to_a_category", CHANNEL, CALL, CONFIG, send(text(""), to=CATEGORY))
+case("a_forum", CHANNEL, CALL, EVERY_KIND_CONFIG, send(to=FORUM))
+case("a_media_channel", CHANNEL, CALL, EVERY_KIND_CONFIG, send(to=MEDIA))
+case(
+    "a_forum_not_in_the_cache",
+    CHANNEL,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    found(channel(UNCACHED, 15, "questions", CATEGORY)),
+)
+case(
+    "a_directory_channel",
+    CHANNEL,
+    CALL,
+    EVERY_KIND_CONFIG,
+    send(to=DIRECTORY),
+    found(channel(DIRECTORY, 14, "directory", CATEGORY)),
 )
 
 # -- What Discord answers a send ------------------------------------------------------------
@@ -483,6 +575,26 @@ TRANSPORT = "send transport"
 case("the_connection_refused", TRANSPORT, CALL, CONFIG, send(), REFUSED)
 case("the_read_timed_out", TRANSPORT, CALL, CONFIG, send(), TIMED_OUT)
 case("the_connection_lost", TRANSPORT, CALL, CONFIG, send(), Reply(failure=LOST))
+case("the_channel_read_refused", TRANSPORT, CALL, CONFIG, send(to=UNCACHED), REFUSED)
+case("the_channel_read_timed_out", TRANSPORT, CALL, CONFIG, send(to=UNCACHED), TIMED_OUT)
+case(
+    "the_channel_read_lost",
+    TRANSPORT,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    *(Reply(failure=LOST),) * 2,
+)
+case(
+    "the_channel_read_lost_then_found",
+    TRANSPORT,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    Reply(failure=LOST),
+    found(UNCACHED_CHANNEL),
+    created(channel_id=UNCACHED),
+)
 
 # -- A reaction --------------------------------------------------------------------------------
 
@@ -552,20 +664,55 @@ case(
     refused(403, "Missing Permissions", 50013),
 )
 case("a_reaction_in_a_channel_of_no_id", REACTION, CALL, CONFIG, reaction(channel_id="general"))
+# An id that is no Discord id raises before any request, before the source
+# is asked whether it is connected.
+case(
+    "a_reaction_in_a_channel_of_a_signed_id",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(channel_id=f"+{GENERAL}"),
+)
+case("a_reaction_to_a_message_of_no_id", REACTION, CALL, CONFIG, reaction(message_id="abc"))
+case(
+    "a_reaction_to_a_message_id_past_64_bits",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(message_id=str(2**64)),
+)
+case(
+    "a_reaction_of_no_id_with_no_source_started",
+    REACTION,
+    CALL,
+    NOT_STARTED,
+    reaction(channel_id="general"),
+)
 
+TIMED_OUT_NOTE = (
+    "The fake reads the request and never answers. discord.py's session waits 300 s "
+    "in all (aiohttp's default, which its timeouts say); the case shortens that to "
+    "0.2 s once the source is connected, so the wait ends at once."
+)
+REFUSED_NOTE = (
+    "No fake listens where the request goes: the request is written as aiohttp held "
+    "it when it asked for the connection."
+)
+LOST_AGAIN_NOTE = (
+    "aiohttp sends a request of an idempotent method (a GET, a PUT) once more when its "
+    "connection is lost, before discord.py reads the failure; a connection refused or a "
+    "timeout it does not send again."
+)
 annotate(
     CASES,
     "note",
     {
-        "the_read_timed_out": (
-            "The fake reads the request and never answers. discord.py's session waits 300 s "
-            "in all (aiohttp's default, which its timeouts say); the case shortens that to "
-            "0.2 s once the source is connected, so the wait ends at once."
-        ),
-        "the_connection_refused": (
-            "No fake listens where the request goes: the request is written as aiohttp held "
-            "it when it asked for the connection."
-        ),
+        "the_read_timed_out": TIMED_OUT_NOTE,
+        "the_channel_read_timed_out": TIMED_OUT_NOTE,
+        "the_connection_refused": REFUSED_NOTE,
+        "the_channel_read_refused": REFUSED_NOTE,
+        "the_channel_read_lost": LOST_AGAIN_NOTE,
+        "the_channel_read_lost_then_found": LOST_AGAIN_NOTE,
         "a_channel_read_failing": (
             "discord.py tries a 500, 502, 504 or 524 five times, waiting 1 + 2 x the tries "
             "already made after each, the last included, then raises."
@@ -584,22 +731,6 @@ annotate(
     CASES,
     "questioned",
     {
-        "the_connection_refused": (
-            "A possible defect: a failure of the transport is raised from send as aiohttp's "
-            "error, where Discord's refusals are a failed result."
-        ),
-        "the_read_timed_out": (
-            "A possible defect: a failure of the transport is raised from send as aiohttp's "
-            "error, where Discord's refusals are a failed result."
-        ),
-        "the_connection_lost": (
-            "A possible defect: a failure of the transport is raised from send as aiohttp's "
-            "error, where Discord's refusals are a failed result."
-        ),
-        "a_data_uri_that_does_not_decode": (
-            "A possible defect: a data: URI that does not decode is sent as the message's "
-            "text, after its caption."
-        ),
         "an_empty_text_to_a_channel_not_in_the_cache": (
             "A difference to decide: the channel is looked up before the content is read, so "
             "an empty message to a channel the cache does not hold asks Discord for the "

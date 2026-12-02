@@ -11,13 +11,18 @@ from __future__ import annotations
 from typing import Any
 
 # The ids the objects carry: the bot (its user and its application),
-# the application's owner, a guild, its channels, a person, another bot.
+# the application's owner, a guild, its channels (those that take no
+# message among them: a forum, a media channel, a directory), a person,
+# another bot.
 BOT = "1300000000000000001"
 OWNER = "1300000000000000002"
 GUILD = "1300000000000000100"
 CATEGORY = "1300000000000000110"
 GENERAL = "1300000000000000111"
 SUPPORT = "1300000000000000112"
+FORUM = "1300000000000000113"
+MEDIA = "1300000000000000114"
+DIRECTORY = "1300000000000000115"
 PERSON = "1300000000000000500"
 OTHER_BOT = "1300000000000000600"
 
@@ -90,15 +95,27 @@ def application() -> dict[str, Any]:
 def channel(
     id: str, type: int, name: str, parent_id: str | None = None, guild_id: str | None = GUILD
 ) -> dict[str, Any]:
-    """A guild's channel: a text channel (0), or a category (4)."""
+    """A guild's channel: a text channel (0), a category (4), a directory
+    (14), a forum (15) or a media channel (16)."""
     written: dict[str, Any] = {"id": id, "type": type, "name": name}
     if guild_id is not None:
         written["guild_id"] = guild_id
     written.update({"position": 0, "flags": 0, "parent_id": parent_id, "permission_overwrites": []})
-    if type == 0:
+    if type in (0, 15, 16):
         written.update(
             {"topic": None, "last_message_id": None, "rate_limit_per_user": 0, "nsfw": False}
         )
+    if type in (15, 16):
+        written.update(
+            {
+                "available_tags": [],
+                "default_reaction_emoji": None,
+                "default_thread_rate_limit_per_user": 0,
+                "default_sort_order": None,
+            }
+        )
+    if type == 15:
+        written["default_forum_layout"] = 0
     return written
 
 

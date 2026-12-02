@@ -10,7 +10,8 @@ connected source, and what the source makes of it.
   of no text and no attachment);
 - MESSAGE_REACTION_ADD and MESSAGE_REACTION_REMOVE: the dict handed
   ``on_event``, by the emoji (a character, a custom one, an animated one, a
-  deleted one) and where the reaction was made.
+  deleted one) and where the reaction was made, and the reactions it drops
+  (the bot's own, added or removed).
 
 A request is the dispatch's event (``t``) and payload (``d``), and the
 source's channel; the fake gateway numbers the frame as it sends it.
@@ -207,9 +208,9 @@ def reaction_added(
     return dispatched("MESSAGE_REACTION_ADD", data)
 
 
-def reaction_removed(emoji: dict[str, Any]) -> dict[str, Any]:
+def reaction_removed(emoji: dict[str, Any], who: str = PERSON) -> dict[str, Any]:
     data = {
-        "user_id": PERSON,
+        "user_id": who,
         "type": 0,
         "message_id": EARLIER,
         "emoji": emoji,
@@ -227,18 +228,15 @@ read("a_reaction_in_a_direct_message", REACTED, reaction_added(UNICODE, in_guild
 read("the_bot_s_own_reaction", REACTED, reaction_added(UNICODE, BOT))
 read("a_reaction_removed", REACTED, reaction_removed(UNICODE))
 read("a_deleted_emoji_removed", REACTED, reaction_removed({"id": EMOJI, "name": None}))
+read("the_bot_s_own_reaction_removed", REACTED, reaction_removed(UNICODE, BOT))
 
 annotate(
     CASES,
     "questioned",
     {
         "a_forwarded_message": (
-            "A difference to decide: a forwarded message, whose text Discord carries in "
-            "message_snapshots, has no content of its own and is dropped as empty."
-        ),
-        "the_bot_s_own_reaction": (
-            "A difference to decide: the bot's own reaction is handed on_event, where the "
-            "bot's own message is dropped to avoid an echo."
+            "A missing feature, on card RMK-2352: a forwarded message, whose text Discord "
+            "carries in message_snapshots, has no content of its own and is dropped as empty."
         ),
     },
 )
