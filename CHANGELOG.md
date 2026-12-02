@@ -31,7 +31,7 @@ nothing has been released yet.
   configuration as well (RMK-2347). The gateway is a RoomKit source; a
   host's own parser is handed the package's `DiscordMessage`, where
   RoomKit's hands discord.py's. The recorded cases replay through the
-  package: sends 82 and 8 named, dispatches 26.
+  package: sends 88 and 8 named, dispatches 26.
 - The Discord bot provider and gateway, in Rust: `DiscordBot`, `DiscordGateway`
   and `DiscordConfig` in `roomkit-providers-discord`, RoomKit's Python
   `DiscordBotProvider` and `DiscordGatewaySource` (RMK-2347). The gateway
@@ -39,12 +39,12 @@ nothing has been released yet.
   `parse_discord_message` reads it, and each reaction; the bot implements the
   core's `DiscordProvider` over Discord's REST API, with discord.py's rate
   limits, tries and words of a refusal. Held to the cases captured on
-  RoomKit's Python provider: sends 77 and 13 named, dispatches 26. As
-  RoomKit's own since c6c36395d: a request that got no answer, a channel
+  RoomKit's Python provider: sends 83 and 13 named, dispatches 26. As
+  RoomKit's own since 047ddd9fd: a request that got no answer, a channel
   that takes no message and an undecodable `data:` URI are failed sends; a
   `thread_id` that is no Discord id answers no message; a reaction's id
-  that is none raises `not a Discord id`; the gateway drops the bot's own
-  reactions.
+  that is none raises `not a Discord id`; a reaction in a channel that
+  takes no message is dropped; the gateway drops the bot's own reactions.
 - The generic HTTP webhook provider in Python: `roomkit_providers.http.webhook`
   (`WebhookHTTP`, `HTTPProviderConfig`, `parse_http_webhook`), RoomKit's
   `WebhookHTTPProvider` over the Rust provider, which takes RoomKit's own

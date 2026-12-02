@@ -295,7 +295,7 @@ async fn every_call_replays_as_python() {
     let fixture = discord::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (77, 13));
+    assert_eq!((as_python, named), (83, 13));
 }
 
 // The replay compares what it says it compares: each wrong refused.
