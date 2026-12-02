@@ -7,7 +7,6 @@
 //! handed on.
 
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -17,10 +16,10 @@ use futures_util::StreamExt as _;
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::{ChannelId, InboundMessage};
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
-use twilight_gateway::{CloseFrame, ConfigBuilder, Message, MessageSender, Shard, ShardId};
+use twilight_gateway::{CloseFrame, ConfigBuilder, Message, Shard, ShardId, ShardState};
 use twilight_model::gateway::payload::outgoing::identify::IdentifyProperties;
 
 use crate::DiscordConfig;
@@ -40,7 +39,8 @@ const LARGE_THRESHOLD: u64 = 250;
 /// The name the gateway identifies its client by.
 const CLIENT_NAME: &str = "roomkit-providers";
 
-/// How long a stop waits for Discord to answer the close.
+/// How long a stop waits for Discord to answer the close, on a connection
+/// open to send it on.
 const CLOSE_PATIENCE: Duration = Duration::from_secs(5);
 
 /// What the gateway hands on: a message, or a reaction.
@@ -130,8 +130,8 @@ pub struct DiscordGateway {
 /// A started gateway's connection.
 #[derive(Debug)]
 struct Running {
-    sender: MessageSender,
-    stopping: Arc<AtomicBool>,
+    /// Asks the connection to stop.
+    stop: Arc<Notify>,
     task: JoinHandle<()>,
 }
 
@@ -253,20 +253,18 @@ impl DiscordGateway {
             .map_err(|_| refused("the gateway starts within a Tokio runtime"))?;
         let shard = self.shard();
         let (events, received) = mpsc::unbounded_channel();
-        let stopping = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(Notify::new());
         self.shared.started();
-        let sender = shard.sender();
         let connection = Connection {
             shard,
             shared: Arc::clone(&self.shared),
             reader: self.reader.clone(),
             events,
-            stopping: Arc::clone(&stopping),
+            stop: Arc::clone(&stop),
             guilds_due: None,
         };
         *running = Some(Running {
-            sender,
-            stopping,
+            stop,
             task: runtime.spawn(connection.run()),
         });
         Ok(DiscordEvents { received })
@@ -285,7 +283,9 @@ impl DiscordGateway {
         Shard::with_config(ShardId::ONE, config.build())
     }
 
-    /// Closes the connection to the gateway: Python's `stop()`.
+    /// Closes the connection to the gateway: Python's `stop()`. On a
+    /// connection open, it waits for Discord to answer the close, at most 5
+    /// seconds; with none, it ends at once.
     pub async fn stop(&self) {
         let running = self
             .running
@@ -293,8 +293,7 @@ impl DiscordGateway {
             .unwrap_or_else(PoisonError::into_inner)
             .take();
         if let Some(mut running) = running {
-            running.stopping.store(true, Ordering::SeqCst);
-            running.sender.close(CloseFrame::NORMAL).ok();
+            running.stop.notify_one();
             if tokio::time::timeout(CLOSE_PATIENCE, &mut running.task)
                 .await
                 .is_err()
@@ -346,7 +345,8 @@ struct Connection {
     shared: Arc<Shared>,
     reader: Reader,
     events: mpsc::UnboundedSender<DiscordEvent>,
-    stopping: Arc<AtomicBool>,
+    /// Asks the connection to stop: once, by the gateway's stop.
+    stop: Arc<Notify>,
     /// When the guilds READY announced are waited for no longer.
     guilds_due: Option<Instant>,
 }
@@ -354,9 +354,22 @@ struct Connection {
 impl Connection {
     async fn run(mut self) {
         let mut closed_with = None;
+        let mut closing = false;
         loop {
             let due = self.guilds_due;
             let received = tokio::select! {
+                // A stop asked is taken before any frame read after it.
+                biased;
+                () = self.stop.notified(), if !closing => {
+                    // The close is sent on a connection open, and its echo
+                    // ends the connection; with none open, it ends here.
+                    if !self.open() {
+                        break;
+                    }
+                    self.shard.close(CloseFrame::NORMAL);
+                    closing = true;
+                    continue;
+                }
                 received = self.shard.next() => received,
                 () = sleep_until(due), if due.is_some() => {
                     self.guilds_due = None;
@@ -367,7 +380,7 @@ impl Connection {
             match received {
                 Some(Ok(Message::Text(text))) => self.dispatched(&text),
                 Some(Ok(Message::Close(frame))) => {
-                    if self.stopping.load(Ordering::SeqCst) {
+                    if closing {
                         break;
                     }
                     closed_with = frame.map(|frame| (frame.code, frame.reason.into_owned()));
@@ -383,6 +396,17 @@ impl Connection {
                 }
             }
         }
+    }
+
+    /// Whether the shard has a connection open to send a close on: it is
+    /// identifying or identified. Disconnected, it is connecting, waiting
+    /// to connect again, or closing a connection: twilight would hold the
+    /// close until it connected again.
+    const fn open(&self) -> bool {
+        matches!(
+            self.shard.state(),
+            ShardState::Identifying | ShardState::Active | ShardState::Resuming
+        )
     }
 
     /// Reads a frame the gateway sent.
@@ -452,3 +476,6 @@ async fn sleep_until(due: Option<Instant>) {
         None => std::future::pending().await,
     }
 }
+
+#[cfg(test)]
+mod stop_tests;

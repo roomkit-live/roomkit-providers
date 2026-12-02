@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import socket
 import subprocess
 import sys
 import textwrap
@@ -284,6 +285,24 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             await fake.identified()
             self.assertTrue(await asyncio.wait_for(gateway._native.connected(), DEADLINE))
             await kit.close()
+            self.assertEqual(gateway._native.status, "stopped")
+
+    # A stop while Discord cannot be reached returns at once: the gateway's
+    # connection is refused, and it has none open to close.
+    async def test_a_stop_with_no_connection_returns_at_once(self) -> None:
+        with socket.socket() as closed:
+            closed.bind(("127.0.0.1", 0))
+            refused = f"ws://127.0.0.1:{closed.getsockname()[1]}"
+        async with Fake() as rest:
+            gateway, _, _ = driven(bot.DiscordConfig(bot_token=TOKEN), refused, rest.port)
+            statuses = Statuses(gateway)
+            running = asyncio.create_task(gateway.start(Arrivals().emit))
+            await statuses.reached(SourceStatus.CONNECTING)
+            loop = asyncio.get_running_loop()
+            asked = loop.time()
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
+            self.assertLess(loop.time() - asked, 1.0)
             self.assertEqual(gateway._native.status, "stopped")
 
     # Each message emitted is counted, as RoomKit's source counts it: read
