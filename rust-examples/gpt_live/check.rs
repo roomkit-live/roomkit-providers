@@ -1,0 +1,94 @@
+//! Two identifiable audio round trips on one WebSocket and an acknowledged upstream hangup.
+use super::{mock, server};
+use futures_util::{SinkExt, StreamExt};
+use roomkit::ChannelError;
+use serde_json::Value;
+use std::net::SocketAddr;
+use tokio::net::{TcpListener, TcpStream};
+use tokio_tungstenite::{
+    MaybeTlsStream, WebSocketStream, connect_async,
+    tungstenite::{Error, Message, client::IntoClientRequest, handshake::client::Request},
+};
+
+type Client = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+fn request(address: SocketAddr, origin: &str) -> Result<Request, ChannelError> {
+    let mut request = format!("ws://{address}/ws").into_client_request()?;
+    request.headers_mut().insert("origin", origin.parse()?);
+    Ok(request)
+}
+
+async fn refused(request: Request) -> Result<(), ChannelError> {
+    if matches!(connect_async(request).await, Err(Error::Http(response)) if response.status() == 403)
+    {
+        return Ok(());
+    }
+    Err("expected rejection before joining a voice session".into())
+}
+
+async fn started(browser: &mut Client) -> Result<(), ChannelError> {
+    while let Some(message) = browser.next().await {
+        match message? {
+            Message::Text(text)
+                if serde_json::from_str::<Value>(&text)?
+                    .get("type")
+                    .and_then(Value::as_str)
+                    == Some("session_started") =>
+            {
+                return Ok(());
+            }
+            Message::Close(_) => break,
+            Message::Text(_)
+            | Message::Binary(_)
+            | Message::Ping(_)
+            | Message::Pong(_)
+            | Message::Frame(_) => {}
+        }
+    }
+    Err("closed before session_started".into())
+}
+
+async fn exchange(browser: &mut Client, sample: i16) -> Result<(), ChannelError> {
+    // Twenty milliseconds at the browser's 16 kHz capture rate become twenty
+    // milliseconds at 24 kHz playback. Constant PCM stays identical after interpolation.
+    browser
+        .send(Message::binary(sample.to_le_bytes().repeat(320)))
+        .await?;
+    while let Some(message) = browser.next().await {
+        match message? {
+            Message::Binary(bytes) if bytes.as_ref() == sample.to_le_bytes().repeat(480) => {
+                return Ok(());
+            }
+            Message::Binary(_) => return Err("wrong 24 kHz PCM for this turn".into()),
+            Message::Close(_) => break,
+            Message::Text(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
+        }
+    }
+    Err("closed before audio reply".into())
+}
+
+pub(super) async fn two_turns() -> Result<(), ChannelError> {
+    let (upstream, config) = mock::endpoint().await?;
+    let remote = tokio::spawn(async move { mock::echo(upstream.accept().await?.0).await });
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+    let address = listener.local_addr()?;
+    let site = tokio::spawn(server::serve(listener, config, true));
+    let origin = format!("http://{address}");
+    refused(request(address, "http://foreign.invalid")?).await?;
+    let mut foreign_host = request(address, &origin)?;
+    foreign_host
+        .headers_mut()
+        .insert("host", "foreign.invalid".parse()?);
+    refused(foreign_host).await?;
+    let (mut browser, _) = connect_async(request(address, &origin)?).await?;
+    started(&mut browser).await?;
+    for sample in [4096, -8192] {
+        exchange(&mut browser, sample).await?;
+    }
+    browser.close(None).await?;
+    if remote.await?? != 2 {
+        return Err("the two turns did not share one upstream call".into());
+    }
+    site.abort();
+    Ok(())
+}

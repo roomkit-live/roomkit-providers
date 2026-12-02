@@ -19,6 +19,9 @@ nothing has been released yet.
 
 ### Added
 
+- A WebSocket voice transport connects browser microphones to a realtime channel.
+  The `gpt_live` Rust example supports hosted OpenAI calls and offline echo (RMK-2355).
+
 - The OpenAI crate offers full-duplex GPT-Live sessions with a hosted Responses
   backend under the optional `live` feature (RMK-2353).
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`

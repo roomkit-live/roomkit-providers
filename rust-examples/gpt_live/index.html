@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPT-Live voice · RoomKit</title>
+  <link rel="stylesheet" href="/voice.css">
+  <script defer src="/voice.js"></script>
+</head>
+<body>
+  <main>
+    <header><h1>GPT-Live voice</h1><p>Use a headset. Your browser will ask for microphone access.</p></header>
+    <section class="controls" aria-label="Call controls">
+      <button id="toggle" type="button">Start conversation</button>
+      <span id="status" role="status">Ready to call</span>
+    </section>
+    <section id="conversation" aria-label="Transcript" aria-live="polite"></section>
+  </main>
+</body>
+</html>

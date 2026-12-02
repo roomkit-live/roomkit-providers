@@ -273,6 +273,18 @@ provider.
 | `scripts/generate_python_outside_text.py` | Writes what RoomKit's Python `fence` and `identifier` make of a table of texts and names, which the contract's tests compare with |
 | `scripts/unicode_notice.py` | The notice of the Unicode License V3, which the scripts that read Python's Unicode data write as their crate's `LICENSE-UNICODE` |
 
+## Try a GPT-Live voice conversation
+
+With `OPENAI_API_KEY` set in the server environment, run this command from the repository root.
+
+```sh
+cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve
+```
+
+Open <http://127.0.0.1:8787/> with a headset, click **Start conversation** and allow microphone access. Ask a question, listen to the response, then ask a follow-up in the same call. **Hang up** releases the microphone and ends the session. The Rust server uses `gpt-live-1.1` with hosted reasoning on `gpt-5.6-terra`. Set `OPENAI_LIVE_MODEL` or `OPENAI_REASONING_MODEL` to select models available to your account. The API key stays on the server.
+
+Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
+
 ## Development
 
 ```sh
