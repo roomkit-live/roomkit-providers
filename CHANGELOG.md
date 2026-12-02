@@ -23,6 +23,9 @@ nothing has been released yet.
 
 - The GPT-Live example can use a local microphone and speaker through the new CPAL voice transport.
 
+- `roomkit_providers_client::proxy_variables`: the proxy variables of an
+  environment as Python's `getproxies_environment` reads them, for a
+  provider that picks its proxy by rules of its own (RMK-2360).
 - GPT-Live can delegate reasoning to an application backend. Text appends use the
   model’s 450-token limit for both hosted and application reasoning.
 

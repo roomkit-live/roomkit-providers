@@ -71,11 +71,32 @@ impl fmt::Debug for Proxies {
     }
 }
 
-/// What the environment's variables name, by the scheme each is for, as
-/// Python's `getproxies_environment` reads them: every name that ends in
-/// `_proxy` in any case, the last of them winning, then those that end in
-/// lower case, which win over the others and unset them when empty.
-fn named(variables: impl IntoIterator<Item = (String, String)>) -> HashMap<String, String> {
+/// What the proxy variables of an environment name, by the scheme each is
+/// for, as Python's `urllib.request.getproxies_environment` reads them:
+/// every name that ends in `_proxy` in any case, the scheme being what
+/// stands before it in lower case (`HTTPS_PROXY` names `https`, `NO_PROXY`
+/// names `no`), the last of them winning; then those that end in lower
+/// case, which win over the others and unset them when empty. Under
+/// `REQUEST_METHOD`, the mark of a CGI program, `http` is dropped unless a
+/// name in lower case sets it.
+///
+/// `variables` are the environment's, in its order. Python's HTTP client
+/// and Python's `websockets` both start from this reading, then each
+/// decides by rules of its own which proxy serves a URL: the client's are
+/// [`Client`](crate::Client)'s.
+///
+/// ```
+/// let variables = [
+///     ("HTTP_PROXY".to_owned(), "http://proxy.invalid:3128".to_owned()),
+///     ("no_proxy".to_owned(), "example.org".to_owned()),
+/// ];
+/// let named = roomkit_providers_client::proxy_variables(variables);
+/// assert_eq!(named["http"], "http://proxy.invalid:3128");
+/// assert_eq!(named["no"], "example.org");
+/// ```
+pub fn proxy_variables(
+    variables: impl IntoIterator<Item = (String, String)>,
+) -> HashMap<String, String> {
     let mut proxies = HashMap::new();
     let mut read = Vec::new();
     let mut cgi = false;
@@ -151,7 +172,7 @@ impl Proxies {
     pub(crate) fn read(
         variables: impl IntoIterator<Item = (String, String)>,
     ) -> Result<Self, Failure> {
-        let named = named(variables);
+        let named = proxy_variables(variables);
         let exempt = named.get("no").map(String::as_str).unwrap_or_default();
         let exempt: Vec<&str> = exempt.split(',').map(stripped).collect();
         // A star exempts everything, before any other text is read.

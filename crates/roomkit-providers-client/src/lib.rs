@@ -76,6 +76,7 @@ pub use self::exchange::{
 pub use self::failure::{Cut, Exit, Failure, Secrets, Transport};
 pub use self::key::request_api_key;
 pub use self::object_only::ObjectOnly;
+pub use self::proxy::proxy_variables;
 
 // What `tried_again!` logs with, in the crate that calls it.
 #[doc(hidden)]
