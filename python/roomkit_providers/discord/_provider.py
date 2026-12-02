@@ -360,11 +360,12 @@ class Provider[S](RoomKitDiscordProvider):
         is no Discord id raises ``ValueError`` in RoomKit's words, which
         name the value as the caller gave it."""
         _process.start()
-        channel, message = str(channel_id), str(message_id)
+        given = (channel_id, message_id)
+        channel, message = (_handed(value) for value in given)
         try:
             await self._called(lambda: self._native.send_reaction(channel, message, emoji))
         except ValueError as refused:
-            reworded = _as_given(refused, (channel_id, message_id))
+            reworded = _as_given(refused, given)
             if reworded is None:
                 raise
             raise reworded from None
@@ -413,14 +414,22 @@ class Provider[S](RoomKitDiscordProvider):
             return
 
 
+def _handed(value: object) -> str:
+    """The text the native bot is handed of an id, `value`: ``str()`` of it,
+    each lone surrogate, which no text crosses with, written ``?``. Neither
+    is in a Discord id: the bot refuses the text where RoomKit refuses the
+    value."""
+    return str(value).encode("utf-8", "replace").decode("utf-8")
+
+
 def _as_given(refused: ValueError, given: tuple[object, ...]) -> ValueError | None:
     """`refused`, the native bot's refusal of an id that is no Discord id,
     in RoomKit's words of the caller's value among `given`, in the order
-    the bot reads them: the bot names the text it was handed, ``str()`` of
-    the value, where RoomKit names the value itself (``-5``, not ``'-5'``).
-    None for any other refusal."""
+    the bot reads them: the bot names the text it was handed (`_handed`),
+    where RoomKit names the value itself (``-5``, not ``'-5'``). None for
+    any other refusal."""
     for value in given:
-        if str(refused) == f"{NOT_AN_ID}{str(value)!r}":
+        if str(refused) == f"{NOT_AN_ID}{_handed(value)!r}":
             return ValueError(f"{NOT_AN_ID}{value!r}")
     return None
 
