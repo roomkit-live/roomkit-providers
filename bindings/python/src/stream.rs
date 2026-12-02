@@ -1,4 +1,5 @@
-//! One generation's stream as Python reads it.
+//! One generation's stream as Python reads it, and any other feed of JSON
+//! items: a gateway's events.
 //!
 //! A stream is read on the bridge between two crossings, a bounded number
 //! of items ahead of what Python took: so a crossing finds what came
@@ -36,8 +37,9 @@ enum Item {
     End,
 }
 
-/// The events of one generation as JSON text, then its failure.
-type Feed = Pin<Box<dyn Stream<Item = Result<String, Failure>> + Send>>;
+/// The events of one generation as JSON text, then its failure; or the
+/// items of another feed, each as JSON text.
+pub(crate) type Feed = Pin<Box<dyn Stream<Item = Result<String, Failure>> + Send>>;
 
 /// The stream of `provider` answering the request `request_json` writes,
 /// owning both: each event as JSON. `api_key` is the credential of this one
@@ -213,8 +215,15 @@ impl PythonStream {
         api_key: Option<String>,
     ) -> PyResult<Self> {
         fork::ensure_unforked()?;
+        let feed = feed(provider, label.to_owned(), request_json, api_key);
+        Ok(Self::fed(feed, label))
+    }
+
+    /// The stream of `feed`'s items, unbegun, its failures labelled
+    /// `label`: read as a generation's stream is, a bounded number of items
+    /// ahead of Python, and closed as one is.
+    pub(crate) fn fed(feed: Feed, label: &str) -> Self {
         let label = label.to_owned();
-        let feed = feed(provider, label.clone(), request_json, api_key);
         let (sender, receiver) = mpsc::channel(BATCH_LIMIT);
         let inbox = Inbox {
             receiver,
@@ -222,14 +231,14 @@ impl PythonStream {
             ended: false,
             label: label.clone(),
         };
-        Ok(Self {
+        Self {
             reading: Kept::new(Reading {
                 unbegun: Mutex::new(Some((feed, sender))),
                 inbox: Arc::new(TaskMutex::new(inbox)),
                 closed: CancellationToken::new(),
                 label,
             }),
-        })
+        }
     }
 }
 

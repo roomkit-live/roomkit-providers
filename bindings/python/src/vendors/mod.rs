@@ -10,8 +10,10 @@
 //! an RCS provider, its line in [`RCS_VENDORS`]; a Messenger provider, its
 //! line in [`MESSENGER_VENDORS`]; a Telegram provider, its line in
 //! [`TELEGRAM_VENDORS`]; a Teams provider, its line in [`TEAMS_VENDORS`];
-//! an HTTP webhook provider, its line in [`HTTP_VENDORS`].
+//! an HTTP webhook provider, its line in [`HTTP_VENDORS`]; a Discord
+//! provider, its line in [`DISCORD_VENDORS`].
 
+use super::discord_vendor::DiscordEntries;
 use super::email_vendor::EmailEntries;
 use super::http_vendor::HttpEntries;
 use super::image_vendor::ImageEntries;
@@ -24,6 +26,7 @@ use super::vendor::Entries;
 
 mod anthropic;
 mod azure;
+mod bot_discord;
 mod botapi_telegram;
 mod botframework_teams;
 mod cerebras;
@@ -125,3 +128,7 @@ pub(crate) static TEAMS_VENDORS: &[TeamsEntries] =
 
 /// The entries of every HTTP webhook vendor.
 pub(crate) static HTTP_VENDORS: &[HttpEntries] = &[HttpEntries::of::<webhook_http::WebhookHttp>()];
+
+/// The entries of every Discord vendor.
+pub(crate) static DISCORD_VENDORS: &[DiscordEntries] =
+    &[DiscordEntries::of::<bot_discord::DiscordBot>()];

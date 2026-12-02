@@ -1,0 +1,454 @@
+//! A RoomKit Discord gateway and bot over any Discord vendor: one native
+//! class holds the gateway, one the bot, whatever their vendor.
+//!
+//! The gateway is a source: started, it gives a stream of its events, each
+//! as JSON, which Python reads as it reads a generation's stream (`stream`):
+//! a bounded number of items read ahead between two crossings, the reading
+//! stopped when the stream is closed. Its stop, and the wait until it is
+//! connected, are awaitables; where it stands, and why it stands in error,
+//! are read without waiting.
+//!
+//! A send of the bot crosses as a Telegram provider's does: the event as
+//! JSON and the recipient go in; the result comes back as JSON, or as the
+//! exception the send raised in its place, with how long each request it
+//! measured took (`roomkit.delivery.send_ms`, read on a telemetry of the
+//! call's own) and the provider the measure names. A reaction crosses the
+//! same way, its result `null`.
+
+use std::future::Future;
+use std::marker::PhantomData;
+use std::pin::Pin;
+use std::sync::Arc;
+
+use pyo3::exceptions::PyRuntimeError;
+use pyo3::prelude::*;
+use pyo3::types::PyTuple;
+use roomkit::ChannelError;
+use roomkit::providers::discord::DiscordProvider;
+use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider, with_telemetry};
+use roomkit_ai::ProviderError;
+use roomkit_core::model::{ProviderResult, RoomEvent};
+use roomkit_providers_client::items::{Yielder, items, next};
+
+use super::discord_vendor::{DiscordVendor, Events};
+use super::errors::{Failure, guarded};
+use super::fork::{self, Kept};
+use super::provider::written;
+use super::runtime;
+use super::sms::raised;
+use super::stream::{Feed, PythonStream};
+
+/// The measure a send writes of its request.
+const SEND_MS: &str = "roomkit.delivery.send_ms";
+
+/// The attribute of the measure that names the provider.
+const PROVIDER: &str = "provider";
+
+/// What a send or a reaction gave, as it crosses: the result as JSON or the
+/// error raised in its place, and each measure of a request the provider
+/// took, in milliseconds, with the provider it names, in order.
+struct Sent {
+    given: Result<String, ChannelError>,
+    send_ms: Vec<(f64, String)>,
+    label: String,
+}
+
+impl<'py> IntoPyObject<'py> for Sent {
+    type Target = PyTuple;
+    type Output = Bound<'py, PyTuple>;
+    type Error = PyErr;
+
+    /// `(result_json, send_ms)`, the result being the exception itself
+    /// where the call failed, Python's class where the error has one:
+    /// Python raises it once the measures are written.
+    fn into_pyobject(self, py: Python<'py>) -> Result<Self::Output, Self::Error> {
+        let given = match self.given {
+            Ok(json) => json.into_pyobject(py)?.into_any(),
+            Err(error) => raised(py, error, &self.label)
+                .into_value(py)
+                .into_bound(py)
+                .into_any(),
+        };
+        (given, self.send_ms).into_pyobject(py)
+    }
+}
+
+/// A boxed future of a held bot or gateway.
+type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// A Discord bot as the class holds it, whatever its vendor.
+trait HeldBot: Send + Sync {
+    fn dyn_name(&self) -> &str;
+
+    fn dyn_send<'a>(
+        &'a self,
+        event: &'a RoomEvent,
+        to: &'a str,
+    ) -> Boxed<'a, Result<ProviderResult, ChannelError>>;
+
+    fn dyn_send_reaction<'a>(
+        &'a self,
+        channel_id: &'a str,
+        message_id: &'a str,
+        emoji: &'a str,
+    ) -> Boxed<'a, Result<(), ChannelError>>;
+
+    fn dyn_close(&self) -> Boxed<'_, ()>;
+}
+
+impl<P: DiscordProvider> HeldBot for P {
+    fn dyn_name(&self) -> &str {
+        self.name()
+    }
+
+    fn dyn_send<'a>(
+        &'a self,
+        event: &'a RoomEvent,
+        to: &'a str,
+    ) -> Boxed<'a, Result<ProviderResult, ChannelError>> {
+        Box::pin(self.send(event, to))
+    }
+
+    fn dyn_send_reaction<'a>(
+        &'a self,
+        channel_id: &'a str,
+        message_id: &'a str,
+        emoji: &'a str,
+    ) -> Boxed<'a, Result<(), ChannelError>> {
+        Box::pin(self.send_reaction(channel_id, message_id, emoji))
+    }
+
+    fn dyn_close(&self) -> Boxed<'_, ()> {
+        Box::pin(self.close())
+    }
+}
+
+/// A Discord gateway as the class holds it, whatever its vendor.
+trait HeldGateway: Send + Sync {
+    fn dyn_name(&self) -> String;
+
+    fn dyn_status(&self) -> &'static str;
+
+    fn dyn_error(&self) -> Option<String>;
+
+    fn dyn_start(&self) -> Result<Events, ProviderError>;
+
+    fn dyn_stop(&self) -> Boxed<'_, ()>;
+
+    fn dyn_connected(&self) -> Boxed<'_, bool>;
+
+    fn dyn_bot(&self) -> Result<Arc<dyn HeldBot>, ProviderError>;
+}
+
+/// The gateway of the Discord vendor `V`, as the class holds it.
+struct Holding<V: DiscordVendor> {
+    gateway: V::Gateway,
+    vendor: PhantomData<fn() -> V>,
+}
+
+impl<V: DiscordVendor> HeldGateway for Holding<V> {
+    fn dyn_name(&self) -> String {
+        V::name(&self.gateway)
+    }
+
+    fn dyn_status(&self) -> &'static str {
+        V::status(&self.gateway)
+    }
+
+    fn dyn_error(&self) -> Option<String> {
+        V::error(&self.gateway)
+    }
+
+    fn dyn_start(&self) -> Result<Events, ProviderError> {
+        V::start(&self.gateway)
+    }
+
+    fn dyn_stop(&self) -> Boxed<'_, ()> {
+        V::stop(&self.gateway)
+    }
+
+    fn dyn_connected(&self) -> Boxed<'_, bool> {
+        V::connected(&self.gateway)
+    }
+
+    fn dyn_bot(&self) -> Result<Arc<dyn HeldBot>, ProviderError> {
+        let bot = V::bot(&self.gateway)?;
+        let held: Arc<dyn HeldBot> = Arc::new(bot);
+        Ok(held)
+    }
+}
+
+/// A gateway's events as the stream Python reads crosses them: each as
+/// JSON text.
+fn feed_of(mut events: Events) -> Feed {
+    Box::pin(items(
+        move |out: Yielder<Result<String, Failure>>| async move {
+            while let Some(event) = next(&mut events).await {
+                out.give(written(&event, "the event")).await;
+            }
+        },
+    ))
+}
+
+/// A Discord gateway, as Python holds it.
+#[pyclass(name = "_DiscordGateway", frozen, module = "roomkit_providers._native")]
+pub(crate) struct PythonDiscordGateway {
+    gateway: Kept<Arc<dyn HeldGateway>>,
+    name: String,
+    label: String,
+}
+
+impl std::fmt::Debug for PythonDiscordGateway {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PythonDiscordGateway")
+            .field("gateway", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PythonDiscordGateway {
+    /// `gateway`, the Discord vendor `V`'s, as Python holds it.
+    pub(crate) fn holding<V: DiscordVendor>(gateway: V::Gateway) -> Self {
+        let gateway: Arc<dyn HeldGateway> = Arc::new(Holding::<V> {
+            gateway,
+            vendor: PhantomData,
+        });
+        Self {
+            name: gateway.dyn_name(),
+            label: V::LABEL.to_owned(),
+            gateway: Kept::new(gateway),
+        }
+    }
+
+    fn held(&self) -> PyResult<&Arc<dyn HeldGateway>> {
+        let held = self.gateway.get();
+        held.ok_or_else(|| PyRuntimeError::new_err("the gateway was released"))
+    }
+}
+
+#[pymethods]
+impl PythonDiscordGateway {
+    /// The source's name: `discord:<channel_id>`.
+    #[getter]
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The label the gateway's failures carry.
+    #[getter]
+    fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Where the gateway stands: `stopped`, `connecting`, `connected` or
+    /// `error`.
+    #[getter]
+    fn status(&self) -> PyResult<&'static str> {
+        Ok(self.held()?.dyn_status())
+    }
+
+    /// Why the gateway stands in error, or None.
+    #[getter]
+    fn error(&self) -> PyResult<Option<String>> {
+        Ok(self.held()?.dyn_error())
+    }
+
+    /// The bot that sends beside the gateway, while it is connected.
+    fn bot(&self, py: Python<'_>) -> PyResult<PythonDiscordBot> {
+        guarded(py, &self.label, || {
+            fork::ensure_unforked()?;
+            let bot = self.held()?.dyn_bot();
+            let bot = bot.map_err(|error| Failure::from(error).raised(py))?;
+            Ok(PythonDiscordBot::holding(bot, &self.label))
+        })
+    }
+
+    /// Connects the gateway: an awaitable of the stream of its events, each
+    /// as JSON, which ends once the gateway stops; or of the failure of a
+    /// gateway started already.
+    fn start<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let label = self.label.clone();
+        guarded(py, &label, || {
+            fork::ensure_unforked()?;
+            let gateway = Arc::clone(self.held()?);
+            let for_stream = label.clone();
+            runtime::call(py, &label, async move {
+                // Started on the bridge's runtime, which its connection runs on.
+                let events = gateway.dyn_start().map_err(Failure::from)?;
+                Ok(PythonStream::fed(feed_of(events), &for_stream))
+            })
+        })
+    }
+
+    /// An awaitable of whether the gateway got connected: False once it
+    /// stands where it will not without a new start.
+    fn connected<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let label = self.label.clone();
+        guarded(py, &label, || {
+            fork::ensure_unforked()?;
+            let gateway = Arc::clone(self.held()?);
+            runtime::call(py, &label, async move { Ok(gateway.dyn_connected().await) })
+        })
+    }
+
+    /// Closes the gateway's connection: an awaitable, done once it is
+    /// closed. Its stream of events ends.
+    fn stop<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let label = self.label.clone();
+        guarded(py, &label, || {
+            fork::ensure_unforked()?;
+            let gateway = Arc::clone(self.held()?);
+            runtime::call(py, &label, async move {
+                gateway.dyn_stop().await;
+                Ok(())
+            })
+        })
+    }
+}
+
+/// A Discord bot, as Python holds it.
+#[pyclass(name = "_DiscordBot", frozen, module = "roomkit_providers._native")]
+pub(crate) struct PythonDiscordBot {
+    bot: Kept<Arc<dyn HeldBot>>,
+    name: String,
+    label: String,
+}
+
+impl std::fmt::Debug for PythonDiscordBot {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("PythonDiscordBot")
+            .field("bot", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
+impl PythonDiscordBot {
+    /// `bot`, as Python holds it, its failures labelled `label`.
+    fn holding(bot: Arc<dyn HeldBot>, label: &str) -> Self {
+        Self {
+            name: bot.dyn_name().to_owned(),
+            label: label.to_owned(),
+            bot: Kept::new(bot),
+        }
+    }
+
+    /// `bot`, the Discord vendor `V`'s, as Python holds it.
+    pub(crate) fn of<V: DiscordVendor>(bot: V::Provider) -> Self {
+        Self::holding(Arc::new(bot), V::LABEL)
+    }
+
+    fn held(&self) -> PyResult<&Arc<dyn HeldBot>> {
+        let held = self.bot.get();
+        held.ok_or_else(|| PyRuntimeError::new_err("the bot was released"))
+    }
+
+    /// The awaitable of `call`, a send or a reaction, run under a telemetry
+    /// of its own, whose measures of a request cross with what it gave.
+    fn measured<'py, F>(&self, py: Python<'py>, call: F) -> PyResult<Bound<'py, PyAny>>
+    where
+        F: Future<Output = Result<String, ChannelError>> + Send + 'static,
+    {
+        let label = self.label.clone();
+        let for_error = label.clone();
+        runtime::call(py, &label, async move {
+            let measures = Arc::new(MockTelemetryProvider::default());
+            let given: Arc<dyn TelemetryProvider> = Arc::<MockTelemetryProvider>::clone(&measures);
+            let given = with_telemetry(given, call).await;
+            let send_ms = measures
+                .metrics()
+                .into_iter()
+                .filter(|(name, ..)| name == SEND_MS)
+                .map(|(_, value, _, attributes)| {
+                    let named = attributes.get(PROVIDER).and_then(|named| named.as_str());
+                    (value, named.unwrap_or_default().to_owned())
+                })
+                .collect();
+            Ok(Sent {
+                given,
+                send_ms,
+                label: for_error,
+            })
+        })
+    }
+}
+
+/// A result as JSON, or the provider's failure where it does not write.
+fn result_json(result: &impl serde::Serialize) -> Result<String, ChannelError> {
+    serde_json::to_string(result).map_err(|_| {
+        let said = "the result could not be written as JSON";
+        ChannelError::from(ProviderError::from(said.to_owned()))
+    })
+}
+
+#[pymethods]
+impl PythonDiscordBot {
+    /// The name `RoomKit` records the bot under: `discord`.
+    #[getter]
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The label the bot's failures carry.
+    #[getter]
+    fn label(&self) -> &str {
+        &self.label
+    }
+
+    /// Sends the event `event_json` writes to the channel `to`: an
+    /// awaitable of the result as JSON, or of the exception the send raised
+    /// in its place, and of each measure of a request it took.
+    fn send<'py>(
+        &self,
+        py: Python<'py>,
+        event_json: &str,
+        to: String,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        guarded(py, &self.label, || {
+            fork::ensure_unforked()?;
+            let bot = Arc::clone(self.held()?);
+            let event: RoomEvent = serde_json::from_str(event_json).map_err(|error| {
+                let said = format!("the event does not read: {error}");
+                Failure::refused(&said, &self.label).raised(py)
+            })?;
+            self.measured(py, async move {
+                let sent = bot.dyn_send(&event, &to).await?;
+                result_json(&sent)
+            })
+        })
+    }
+
+    /// Adds the reaction `emoji` to the message `message_id` of the channel
+    /// `channel_id`: an awaitable of `null`, or of the exception it raised,
+    /// and of each measure of a request it took.
+    fn send_reaction<'py>(
+        &self,
+        py: Python<'py>,
+        channel_id: String,
+        message_id: String,
+        emoji: String,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        guarded(py, &self.label, || {
+            fork::ensure_unforked()?;
+            let bot = Arc::clone(self.held()?);
+            self.measured(py, async move {
+                bot.dyn_send_reaction(&channel_id, &message_id, &emoji)
+                    .await?;
+                Ok("null".to_owned())
+            })
+        })
+    }
+
+    /// Releases what the bot holds, as Rust's `close()`.
+    fn close<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let label = self.label.clone();
+        guarded(py, &label, || {
+            let bot = Arc::clone(self.held()?);
+            runtime::call(py, &label, async move {
+                bot.dyn_close().await;
+                Ok(())
+            })
+        })
+    }
+}

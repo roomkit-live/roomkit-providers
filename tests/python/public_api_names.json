@@ -1,4 +1,19 @@
 {
+  "roomkit_providers.discord": [
+    "DiscordMessage",
+    "MessageAttachment",
+    "MessageAuthor",
+    "MessageChannel",
+    "MessageGuild",
+    "MessageReference"
+  ],
+  "roomkit_providers.discord.bot": [
+    "DiscordBot",
+    "DiscordConfig",
+    "DiscordGateway",
+    "default_message_parser",
+    "parse_discord_message"
+  ],
   "roomkit_providers.email.elasticemail": [
     "ElasticEmail",
     "ElasticEmailConfig"

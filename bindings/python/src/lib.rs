@@ -14,6 +14,8 @@
 
 use pyo3::prelude::*;
 
+mod discord;
+mod discord_vendor;
 mod dynamic;
 mod email;
 mod email_vendor;
@@ -67,6 +69,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     telegram_vendor::register(module)?;
     teams_vendor::register(module)?;
     http_vendor::register(module)?;
+    discord_vendor::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())

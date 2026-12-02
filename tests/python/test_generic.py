@@ -89,6 +89,11 @@ SHARED_MODULES = {
     "python/roomkit_providers/http/__init__.py",
     "python/roomkit_providers/http/_config.py",
     "python/roomkit_providers/http/_provider.py",
+    "python/roomkit_providers/discord/__init__.py",
+    "python/roomkit_providers/discord/_config.py",
+    "python/roomkit_providers/discord/_provider.py",
+    "bindings/python/src/discord.rs",
+    "bindings/python/src/discord_vendor.rs",
     "bindings/python/src/dynamic.rs",
     "bindings/python/src/email.rs",
     "bindings/python/src/email_vendor.rs",
@@ -157,6 +162,7 @@ SHARED_CLASSES = {
     "Provider": "_provider",
     "ManagedServer": "_provider",
     "Api": "_provider",
+    "Gateway": "_provider",
 }
 OF_A_CONFIGURATION = {"vendor", "stands_for", "decided", "rewritten", "urls", "key"}
 OF_A_PROVIDER = {"config"}
@@ -180,6 +186,7 @@ SHARED_READERS = {
     "activity_reader": "_provider",
     "bot_added_reader": "_provider",
     "reactions_reader": "_provider",
+    "parser_reader": "_provider",
 }
 READERS_OF_A_KIND = {
     "sms": set(SHARED_READERS),
@@ -195,6 +202,7 @@ READERS_OF_A_KIND = {
     },
     "teams": {"webhook_reader", "activity_reader", "bot_added_reader", "reactions_reader"},
     "http": {"webhook_reader"},
+    "discord": {"message_reader", "parser_reader"},
 }
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
@@ -239,7 +247,7 @@ def binding_modules() -> dict[str, Path]:
 # The vendors' modules named by a word of RoomKit's contract, which the
 # shared part holds as the contract's word: such a vendor is searched by the
 # binding's name of it alone, ``<vendor>_<kind>``.
-WORDS_OF_THE_CONTRACT = {"webhook"}
+WORDS_OF_THE_CONTRACT = {"webhook", "bot"}
 
 
 def names_of(package: dict[str, Path], binding: dict[str, Path]) -> set[str]:
@@ -377,6 +385,9 @@ def kind_of(node: ast.ClassDef) -> str | None:
     if not managed and isinstance(base, ast.Name) and base.id == "Api":
         return "provider" if keywords == OF_A_PROVIDER else None
     over = base.value if isinstance(base, ast.Subscript) else None
+    # A Discord vendor's gateway, a source beside its provider.
+    if not managed and isinstance(over, ast.Name) and over.id == "Gateway":
+        return "provider" if keywords == OF_A_PROVIDER else None
     if isinstance(over, ast.Name) and over.id == "Provider":
         stated = OF_A_PROVIDER <= keywords <= OF_A_PROVIDER | OF_A_KIND_S_PROVIDER
         literal = all(
@@ -386,6 +397,17 @@ def kind_of(node: ast.ClassDef) -> str | None:
         )
         return "provider" if stated and literal else None
     return None
+
+
+def beside_its_provider(node: ast.ClassDef) -> bool:
+    """Whether `node` derives from the shared gateway: a Discord vendor's
+    source, which its provider is built over."""
+    return any(
+        isinstance(base, ast.Subscript)
+        and isinstance(base.value, ast.Name)
+        and base.value.id == "Gateway"
+        for base in node.bases
+    )
 
 
 def _is_literal(node: ast.AST) -> bool:
@@ -640,6 +662,11 @@ class GenericTests(unittest.TestCase):
                     for node in tree.body
                 ):
                     expected.add("_provider.Api")
+                if any(
+                    isinstance(node, ast.ClassDef) and beside_its_provider(node)
+                    for node in tree.body
+                ):
+                    expected.add("_provider.Gateway")
                 readers = {f"{SHARED_READERS[name]}.{name}" for name in makers}
                 self.assertEqual(shared - readers, expected)
                 self.assertEqual(imported_beyond_the_list(tree), [])
@@ -653,9 +680,10 @@ class GenericTests(unittest.TestCase):
             tree = ast.parse(module.read_text(encoding="utf-8"))
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
             kinds_held = sorted(str(kind_of(node)) for node in classes)
-            # A Telegram vendor states its API alone beside its provider.
+            # A Telegram vendor states its API alone beside its provider, a
+            # Discord vendor its gateway.
             api = any(
-                isinstance(base, ast.Name) and base.id == "Api"
+                (isinstance(base, ast.Name) and base.id == "Api") or beside_its_provider(node)
                 for node in classes
                 for base in node.bases
             )
@@ -726,7 +754,8 @@ class GenericTests(unittest.TestCase):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
                 self.assertRegex(
-                    text, r"impl (Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http)?Vendor for"
+                    text,
+                    r"impl (Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord)?Vendor for",
                 )
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)

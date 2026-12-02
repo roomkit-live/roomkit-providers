@@ -49,6 +49,7 @@ _FORM_ENTRIES = {
     "telegram": "telegram_config_form",
     "teams": "teams_config_form",
     "http": "http_config_form",
+    "discord": "discord_config_form",
 }
 
 
@@ -365,6 +366,16 @@ class Veiled:
         own = self.own()
         secrets = {name: getattr(own, name) for name in secret_members(type(own))}
         return _native.http_provider(self._own._vendor, own.model_dump_json(), secrets)
+
+    def native_discord(self, channel_id: str, own_parser: bool) -> _native._DiscordGateway:
+        """The native Discord gateway of the configuration, with every secret
+        it states, by member, whose messages arrive on ``channel_id``, each
+        handed unparsed where ``own_parser``."""
+        own = self.own()
+        secrets = {name: getattr(own, name) for name in secret_members(type(own))}
+        return _native.discord_gateway(
+            self._own._vendor, own.model_dump_json(), secrets, channel_id, own_parser
+        )
 
     def native_image(self) -> _native._ImageProvider:
         """The native image provider of the configuration, with the key it

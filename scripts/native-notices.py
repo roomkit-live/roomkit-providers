@@ -46,7 +46,8 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
 }
 # Published without their license files; copied from the upstream repository
 # at the release tag each crate is built from (jni-rs v0.22.4, jni-sys
-# v0.4.1-macros, rustls-platform-verifier v/0.7.1).
+# v0.4.1-macros, rustls-platform-verifier v/0.7.1), or at the commit its
+# published crate names (twilight f3bf2325, the three crates of 0.18.0).
 UPSTREAM = "bindings/python/licenses/upstream"
 UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
     "jni-0.22.4": (f"{UPSTREAM}/jni-0.22.4-APACHE.txt", f"{UPSTREAM}/jni-0.22.4-MIT.txt"),
@@ -59,6 +60,9 @@ UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
         f"{UPSTREAM}/rustls-platform-verifier-android-0.2.0-APACHE.txt",
         f"{UPSTREAM}/rustls-platform-verifier-android-0.2.0-MIT.txt",
     ),
+    "twilight-gateway-0.18.0": (f"{UPSTREAM}/twilight-0.18.0-ISC.txt",),
+    "twilight-gateway-queue-0.18.0": (f"{UPSTREAM}/twilight-0.18.0-ISC.txt",),
+    "twilight-model-0.18.0": (f"{UPSTREAM}/twilight-0.18.0-ISC.txt",),
 }
 
 
