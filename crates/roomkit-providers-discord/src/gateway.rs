@@ -24,7 +24,7 @@ use twilight_model::gateway::payload::outgoing::identify::IdentifyProperties;
 
 use crate::DiscordConfig;
 use crate::json::member;
-use crate::message::{DiscordMessage, DiscordReaction, ReactionAction, Reader, reaction};
+use crate::message::{DiscordMessage, DiscordReaction, ReactionAction, Reader, handed_reaction};
 use crate::rest::PROVIDER;
 use crate::state::{GatewayStatus, Shared};
 
@@ -56,6 +56,7 @@ pub enum DiscordEvent {
     /// source emits for the kit to process.
     Message(InboundMessage),
     /// A reaction added or removed: what Python's source hands `on_event`.
+    /// The bot's own are dropped.
     Reaction(DiscordReaction),
     /// A message handed unparsed, by a gateway that hands its messages to a
     /// host's own parser ([`DiscordGateway::with_own_parser`]): what
@@ -450,13 +451,8 @@ impl Connection {
                 None
             }
             "MESSAGE_CREATE" => self.reader.handed(data, &cache),
-            "MESSAGE_REACTION_ADD" => {
-                Some(DiscordEvent::Reaction(reaction(ReactionAction::Add, data)))
-            }
-            "MESSAGE_REACTION_REMOVE" => Some(DiscordEvent::Reaction(reaction(
-                ReactionAction::Remove,
-                data,
-            ))),
+            "MESSAGE_REACTION_ADD" => handed_reaction(ReactionAction::Add, data, &cache),
+            "MESSAGE_REACTION_REMOVE" => handed_reaction(ReactionAction::Remove, data, &cache),
             _ => {
                 cache.changed(event, data);
                 None

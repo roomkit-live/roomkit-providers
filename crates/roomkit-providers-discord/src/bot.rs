@@ -19,9 +19,9 @@ use serde_json::{Value, json};
 use crate::gateway::DiscordGateway;
 use crate::json::id_of;
 use crate::numbers::{nonce, python_int, snowflake};
-use crate::payload::{Body, Draft};
-use crate::rest::{Data, PROVIDER, Payload, Raised, Refusal, Rest, Route};
-use crate::state::{GatewayStatus, Shared};
+use crate::payload::{Body, Draft, undecodable};
+use crate::rest::{Data, PROVIDER, Payload, Raised, Refusal, Rest, Route, Unanswered};
+use crate::state::{GatewayStatus, Shared, takes_messages};
 
 /// The name `RoomKit` knows the provider by, which its measures are written
 /// under: Python's class.
@@ -37,12 +37,16 @@ const CHANNEL_TYPES: [u64; 12] = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 15, 16];
 ///
 /// A send answers a result: `discord_not_connected` before the gateway is
 /// connected or once it is stopped or dropped, `invalid_recipient` for a
-/// recipient that is no Discord id, `empty_message` for an event that
-/// carries nothing to send, `channel_not_found` for a channel Discord does
-/// not know or does not let the bot read, discord.py's words of any other
-/// refusal. A request that got no answer is an error, as Python raises
-/// aiohttp's; so is a 429 that names no `retry_after`, as Python raises
-/// its `KeyError`.
+/// recipient that is no Discord id, `invalid_media` for a `data:` URI that
+/// does not decode, `channel_not_found` for a channel Discord does not know
+/// or does not let the bot read, `channel_not_messageable` for one that
+/// takes no message (a category, a forum, a media channel),
+/// `empty_message` for an event that carries nothing to send, discord.py's
+/// words of any other refusal, and aiohttp's of a request that got no
+/// answer (`TimeoutError`, `Server disconnected`), each but the refusals
+/// before any request. A 429 that names no `retry_after` is an error, as
+/// Python raises its `KeyError`. A `channel_data.thread_id` that is no
+/// Discord id answers no message: the message is sent on its own.
 #[derive(Clone, Debug)]
 pub struct DiscordBot {
     rest: Rest,
@@ -52,14 +56,17 @@ pub struct DiscordBot {
 /// A channel a message goes to.
 struct Target {
     id: String,
+    /// Whether it takes a message: discord.py's class of it is a
+    /// `Messageable`.
+    messageable: bool,
 }
 
 /// What a send gave: its result, and the warning Python's provider logs of
-/// a send Discord refused, in its words.
+/// a send Discord refused or that got no answer, in its words.
 pub(crate) type Warned = (ProviderResult, Option<String>);
 
-/// Where a send Discord refused failed: Python's provider logs a warning
-/// of each, in its words.
+/// Where a send Discord refused, or that got no answer, failed: Python's
+/// provider logs a warning of each, in its words.
 #[derive(Clone, Copy)]
 enum Stage {
     /// Discord was asked for the channel, which the gateway did not know.
@@ -69,8 +76,9 @@ enum Stage {
 }
 
 impl Stage {
-    /// The warning Python's provider logs of a refusal Discord said `said`
-    /// of.
+    /// The warning Python's provider logs of a failure `said` says, `str()`
+    /// of what discord.py or aiohttp raised: `""` for aiohttp's
+    /// `TimeoutError`.
     fn warning(self, said: &str) -> String {
         match self {
             Self::Lookup => format!("Discord channel lookup failed: {said}"),
@@ -139,8 +147,9 @@ impl DiscordBot {
     }
 
     /// [`send`](DiscordProvider::send), with the warning Python's provider
-    /// logs of a send Discord refused, which this crate's `send` logs:
-    /// for a host that logs it itself, where Python logs it.
+    /// logs of a send Discord refused or that got no answer, which this
+    /// crate's `send` logs: for a host that logs it itself, where Python
+    /// logs it.
     ///
     /// # Errors
     ///
@@ -158,6 +167,9 @@ impl DiscordBot {
         let Some(channel_id) = snowflake(to) else {
             return Ok((delivery::failed("invalid_recipient"), None));
         };
+        if undecodable(&event.content) {
+            return Ok((delivery::failed("invalid_media"), None));
+        }
         let target = match self.target(&channel_id).await {
             Ok(target) => target,
             Err(Looked::Raised(Raised::Refused(refusal)))
@@ -167,10 +179,13 @@ impl DiscordBot {
             }
             Err(looked) => return self.as_result(looked, Stage::Lookup),
         };
+        if !target.messageable {
+            return Ok((delivery::failed("channel_not_messageable"), None));
+        }
         let Some(draft) = Draft::of(event) else {
             return Ok((delivery::failed("empty_message"), None));
         };
-        let reference = reference_of(event, &target)?;
+        let reference = reference_of(event, &target);
         let payload = payload_of(draft.body(reference, &nonce()))?;
         let started = Instant::now();
         let answered = self.rest.request(&Route::send(&target.id), &payload).await;
@@ -200,15 +215,15 @@ impl DiscordBot {
         message_id: &str,
         emoji: &str,
     ) -> Result<(), ChannelError> {
+        let channel_id = discord_id(channel_id)?;
+        let message_id = discord_id(message_id)?;
         if !self.connected() {
             return Ok(());
         }
-        let channel_id = python_int(channel_id).ok_or_else(|| not_an_int(channel_id))?;
         let target = self
             .target(&channel_id)
             .await
             .map_err(|looked| self.raised(looked))?;
-        let message_id = python_int(message_id).ok_or_else(|| not_an_int(message_id))?;
         let route = Route::message(&target.id, &message_id);
         let message = self.request(&route, &Payload::default()).await?;
         let answered_id = message
@@ -232,9 +247,12 @@ impl DiscordBot {
             .shared
             .cache()
             .channel(channel_id)
-            .map(|channel| channel.id.clone());
-        if let Some(id) = known {
-            return Ok(Target { id });
+            .map(|channel| Target {
+                id: channel.id.clone(),
+                messageable: channel.takes_messages(),
+            });
+        if let Some(target) = known {
+            return Ok(target);
         }
         let route = Route::channel(channel_id);
         let data = self.rest.request(&route, &Payload::default()).await;
@@ -252,6 +270,7 @@ impl DiscordBot {
         let id = data.get("id").and_then(id_of).and_then(|id| snowflake(&id));
         Ok(Target {
             id: id.unwrap_or_else(|| channel_id.to_owned()),
+            messageable: takes_messages(kind),
         })
     }
 
@@ -262,26 +281,35 @@ impl DiscordBot {
         answered.map_err(|raised| self.raised(Looked::Raised(raised)))
     }
 
-    /// A send's result of what discord.py raised at `stage`: a
-    /// `DiscordException` in its words, cleaned of the token, with the
-    /// warning Python logs of it; what aiohttp raised, as an error.
+    /// A send's result of what discord.py raised at `stage`, with the
+    /// warning Python logs of it: a `DiscordException` in its words,
+    /// cleaned of the token; a request that got no answer in aiohttp's,
+    /// the name of its class where it has none (Python's `_error_text`),
+    /// which the warning leaves out. What else it raised is an error.
     fn as_result(&self, looked: Looked, stage: Stage) -> Result<Warned, ChannelError> {
-        let said = match looked {
-            Looked::Raised(Raised::Refused(Refusal { said, .. })) | Looked::Invalid(said) => said,
-            other @ (Looked::Raised(Raised::Unanswered(_) | Raised::Unread(_))
-            | Looked::Unread(_)) => {
+        let (said, error) = match looked {
+            Looked::Raised(Raised::Refused(Refusal { said, .. })) | Looked::Invalid(said) => {
+                let said = self.rest.exit.out_of(&said);
+                (said.clone(), said)
+            }
+            Looked::Raised(Raised::Unanswered(unanswered)) => {
+                let error = unanswered.error().to_owned();
+                (unanswered.said, error)
+            }
+            other @ (Looked::Raised(Raised::Unread(_)) | Looked::Unread(_)) => {
                 return Err(self.raised(other));
             }
         };
-        let said = self.rest.exit.out_of(&said);
         let warning = stage.warning(&said);
-        Ok((delivery::failed(said), Some(warning)))
+        Ok((delivery::failed(error), Some(warning)))
     }
 
     /// What discord.py raised, as an error.
     fn raised(&self, looked: Looked) -> ChannelError {
         let failure = match looked {
-            Looked::Raised(Raised::Unanswered(failure) | Raised::Unread(failure)) => failure,
+            Looked::Raised(
+                Raised::Unanswered(Unanswered { failure, .. }) | Raised::Unread(failure),
+            ) => failure,
             Looked::Raised(Raised::Refused(Refusal { status, said })) => {
                 let retryable = status == 429 || status >= 500;
                 Failure::said(vec![told(said, MESSAGE_LIMIT)], retryable, Some(status))
@@ -303,48 +331,40 @@ enum Looked {
     Unread(&'static str),
 }
 
-/// Python's `ValueError` of `int(text)`.
-fn not_an_int(text: &str) -> ChannelError {
-    let said = format!(
-        "invalid literal for int() with base 10: {}",
-        python_repr(text)
-    );
-    ChannelError::from(RoomKitError::Value(said))
-}
-
-/// The message `event` answers, as discord.py writes its reference: the
-/// event's `channel_data.thread_id`, read as Python's `int` reads it, in
-/// `target`. `None` where the event names none.
+/// The Discord id `text` writes, read as the recipient is
+/// ([`snowflake`]): Python's `_discord_id`.
 ///
 /// # Errors
 ///
-/// A `thread_id` that is no integer, as Python's `int` raises it; one past
-/// 64 bits, which no Discord message has.
-fn reference_of(event: &RoomEvent, target: &Target) -> Result<Option<Value>, ChannelError> {
-    let thread_id = match event.channel_data.get("thread_id") {
-        Some(Value::String(text)) if !text.is_empty() => text.clone(),
-        Some(Value::Number(number)) => number.to_string(),
-        _ => return Ok(None),
+/// `text` is no Discord id: Python's `ValueError`, in its words.
+fn discord_id(text: &str) -> Result<String, ChannelError> {
+    snowflake(text).ok_or_else(|| {
+        let said = format!("not a Discord id: {}", python_repr(text));
+        ChannelError::from(RoomKitError::Value(said))
+    })
+}
+
+/// The message `event` answers, as discord.py writes its reference: the
+/// event's `channel_data.thread_id`, read as the recipient is
+/// ([`snowflake`]), in `target`. `None` where the event names none, or
+/// names what is no Discord id: the message is sent on its own.
+fn reference_of(event: &RoomEvent, target: &Target) -> Option<Value> {
+    let thread_id = match event.channel_data.get("thread_id")? {
+        Value::String(text) => text.clone(),
+        Value::Number(number) => number.to_string(),
+        Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => return None,
     };
-    let message_id = python_int(&thread_id).ok_or_else(|| not_an_int(&thread_id))?;
-    let message_id: Value = match (message_id.parse::<u64>(), message_id.parse::<i64>()) {
-        (Ok(id), _) => id.into(),
-        (_, Ok(id)) => id.into(),
-        _ => {
-            let said = format!("a thread_id past 64 bits: {}", python_repr(&thread_id));
-            return Err(ChannelError::from(RoomKitError::Value(said)));
-        }
-    };
+    let message_id: u64 = snowflake(&thread_id)?.parse().ok()?;
     let channel_id: Value = target
         .id
         .parse::<u64>()
         .map_or_else(|_| target.id.clone().into(), Into::into);
-    Ok(Some(json!({
+    Some(json!({
         "type": 0,
         "message_id": message_id,
         "channel_id": channel_id,
         "fail_if_not_exists": false,
-    })))
+    }))
 }
 
 /// The request of a message's body.
@@ -396,9 +416,11 @@ impl DiscordProvider for DiscordBot {
     ///
     /// # Errors
     ///
-    /// A channel or a message id that is no integer, as Python's `int`
-    /// raises it; Discord's refusal of the channel, the message or the
-    /// reaction, in discord.py's words; a request that got no answer.
+    /// A channel or a message id that is no Discord id, as Python's
+    /// `ValueError` (`not a Discord id: '…'`), before the gateway is asked
+    /// whether it is connected; Discord's refusal of the channel, the
+    /// message or the reaction, in discord.py's words; a request that got
+    /// no answer.
     async fn send_reaction(
         &self,
         channel_id: &str,
@@ -414,7 +436,7 @@ mod tests {
     use roomkit::providers::discord::DiscordProvider;
     use roomkit_core::model::{ChannelId, EventContent, TextContent};
     use roomkit_providers_client::harness::discord::{self, GatewayFake, Session, event};
-    use roomkit_providers_client::harness::fake::Fake;
+    use roomkit_providers_client::harness::fake::{Fake, Reply};
     use serde_json::json;
 
     use super::DiscordBot;
@@ -431,6 +453,16 @@ mod tests {
 
     fn hello() -> roomkit_core::model::RoomEvent {
         event(EventContent::Text(TextContent::new("hello")), None)
+    }
+
+    /// `gateway` made the text channel `id` known, in a guild READY
+    /// announced.
+    fn made_known(gateway: &DiscordGateway, id: &str) {
+        let shared = gateway.shared();
+        let mut cache = shared.cache();
+        cache.ready(&json!({"user": {"id": "1"}, "guilds": [{"id": "100", "unavailable": true}]}));
+        let channels = json!([{"id": id, "type": 0, "name": "general"}]);
+        cache.guild_created(&json!({"id": "100", "channels": channels}));
     }
 
     // Python's send reads `data['retry_after']` of a 429 from Discord's
@@ -484,6 +516,56 @@ mod tests {
             let said = warned.split_once(": ").unwrap().1;
             assert_eq!(sent.error.as_deref(), Some(said));
             assert_eq!(warning.as_deref(), Some(warned));
+        }
+    }
+
+    // A send that got no answer is a failed result in aiohttp's words, and
+    // the warning Python's provider logs of it, of the channel's lookup or
+    // of the message's send: a connection lost once the request was read
+    // (the lookup, a GET, sent once more, as aiohttp sends it), and one
+    // that cannot be made, in the client's words.
+    #[tokio::test]
+    async fn a_send_that_got_no_answer_warns_in_python_s_words() {
+        let lost = "Server disconnected";
+        let unmade = "the connection to the provider failed";
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let nowhere = closed.local_addr().unwrap();
+        drop(closed);
+        let cases = [
+            (vec![Reply::Refused], true, 1, "Discord send failed", lost),
+            (
+                vec![Reply::Refused; 2],
+                false,
+                2,
+                "Discord channel lookup failed",
+                lost,
+            ),
+            (Vec::new(), true, 0, "Discord send failed", unmade),
+            (
+                Vec::new(),
+                false,
+                0,
+                "Discord channel lookup failed",
+                unmade,
+            ),
+        ];
+        for (replies, known, asked, stage, said) in cases {
+            let fake = Fake::serving(replies.clone()).await;
+            let gateway = gateway();
+            gateway.shared().set_status(GatewayStatus::Connected);
+            if known {
+                made_known(&gateway, "123");
+            }
+            let mut bot = DiscordBot::new(&gateway).unwrap();
+            bot.point_at(if replies.is_empty() {
+                nowhere
+            } else {
+                fake.address
+            });
+            let (sent, warning) = bot.send_warned(&hello(), "123").await.unwrap();
+            assert_eq!(sent.error.as_deref(), Some(said), "{stage}");
+            assert_eq!(warning, Some(format!("{stage}: {said}")));
+            assert_eq!(fake.seen().len(), asked, "{stage}: {said}");
         }
     }
 

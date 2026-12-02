@@ -13,7 +13,7 @@ use roomkit_providers_client::delivery::python_str;
 use roomkit_providers_client::failure::own;
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{
-    Answered, Call, Client, Exit, Failure, Settings, Timeouts, tried_again,
+    Answered, Call, Client, Exit, Failure, Settings, Timeouts, Transport, tried_again,
 };
 use serde_json::{Map, Value};
 use tokio::time::Instant;
@@ -167,10 +167,95 @@ pub(crate) enum Raised {
     /// Discord refused it: `HTTPException`, and its kinds.
     Refused(Refusal),
     /// It got no answer: what aiohttp raises.
-    Unanswered(Failure),
+    Unanswered(Unanswered),
     /// Its answer is one discord.py cannot read: a 429 from Discord's edge
     /// that names no `retry_after`, whose `KeyError` leaves `send`.
     Unread(Failure),
+}
+
+/// A request that got no answer: the client's failure, and aiohttp's words
+/// of it, `str(exc)`, with the name of its class.
+#[derive(Debug)]
+pub(crate) struct Unanswered {
+    /// The client's failure, in its own words: what a reaction raises.
+    pub(crate) failure: Failure,
+    /// aiohttp's words: `""` for its `TimeoutError`, which has none.
+    pub(crate) said: String,
+    /// The name of aiohttp's class of it.
+    class: &'static str,
+}
+
+impl Unanswered {
+    /// What aiohttp raises of a request to `url` the client failed as
+    /// `failure` says, in its words where the client tells the failure
+    /// apart: a request that outlasted the session's timeout, its
+    /// `TimeoutError`; a connection that outlasted its own,
+    /// `ConnectionTimeoutError`; a connection lost before the answer,
+    /// `ServerDisconnectedError`. A connection that could not be made is
+    /// aiohttp's `ClientConnectorError`, whose words name the address it
+    /// connected to and the system's reason, which the client does not
+    /// tell: it is said in the client's words, `own`, as a request that
+    /// could not be written is.
+    fn of(failure: Failure, url: &reqwest::Url, own: String) -> Self {
+        let (said, class) = aiohttp_words(failure.transport_of(), url, own);
+        Self {
+            failure,
+            said,
+            class,
+        }
+    }
+
+    /// What a failed send says of it, Python's `_error_text`: its words, or
+    /// the name of its class where it has none.
+    pub(crate) fn error(&self) -> &str {
+        if self.said.is_empty() {
+            self.class
+        } else {
+            &self.said
+        }
+    }
+}
+
+/// aiohttp's words of a request to `url` that failed as `transport` says,
+/// and the name of its class: see [`Unanswered::of`].
+fn aiohttp_words(
+    transport: Option<Transport>,
+    url: &reqwest::Url,
+    own: String,
+) -> (String, &'static str) {
+    match transport {
+        Some(Transport {
+            unsent: false,
+            timed_out: true,
+        }) => (String::new(), "TimeoutError"),
+        Some(Transport {
+            unsent: true,
+            timed_out: true,
+        }) => (
+            format!("Connection timeout to host {url}"),
+            "ConnectionTimeoutError",
+        ),
+        Some(Transport {
+            unsent: false,
+            timed_out: false,
+        }) => ("Server disconnected".to_owned(), "ServerDisconnectedError"),
+        Some(Transport {
+            unsent: true,
+            timed_out: false,
+        }) => (own, "ClientConnectorError"),
+        None => (own, "ClientError"),
+    }
+}
+
+/// Whether `failure` is a connection lost once the request was sent, which
+/// aiohttp sends again once where the request's method is idempotent: not
+/// a connection that could not be made, nor a request that timed out.
+fn lost(failure: &Failure) -> bool {
+    failure.transport_of()
+        == Some(Transport {
+            unsent: false,
+            timed_out: false,
+        })
 }
 
 /// A refusal: its status, and discord.py's words of it, `str(exc)`.
@@ -353,10 +438,11 @@ impl Rest {
         let url = self
             .base
             .join(&route.path)
-            .map_err(|_| unanswered("its path"))?;
+            .map_err(|_| self.unwritten(&self.base, "its path"))?;
         let mut headers = self.headers.clone();
         if let Some(kind) = &payload.content_type {
-            let kind = HeaderValue::from_str(kind).map_err(|_| unanswered("its body's type"))?;
+            let kind =
+                HeaderValue::from_str(kind).map_err(|_| self.unwritten(&url, "its body's type"))?;
             headers.insert(CONTENT_TYPE, kind);
         }
         self.limits.global_over().await;
@@ -408,8 +494,8 @@ impl Rest {
                 body: payload.body.as_deref(),
                 token: None,
             };
-            let answered = self.client.answer_as(&route.method, call).await;
-            let answered = answered.map_err(Raised::Unanswered)?;
+            let answered = self.answered(&route.method, call).await;
+            let answered = answered.map_err(|failure| self.unanswered(failure, url))?;
             let data = Data::of(&answered);
             self.read_limits(route, taken, &answered);
             let status = answered.status;
@@ -443,6 +529,41 @@ impl Rest {
                 return Err(Raised::Refused(Refusal::of(status, &data)));
             }
         }
+    }
+
+    /// What the client answered `call`, as aiohttp's session asks it: a
+    /// request of an idempotent method (aiohttp's `IDEMPOTENT_METHODS`)
+    /// whose connection was lost is sent once more, at once, before
+    /// discord.py reads the failure.
+    async fn answered(&self, method: &Method, call: Call<'_>) -> Result<Answered, Failure> {
+        let idempotent = [
+            Method::GET,
+            Method::HEAD,
+            Method::OPTIONS,
+            Method::TRACE,
+            Method::PUT,
+            Method::DELETE,
+        ]
+        .contains(method);
+        match self.client.answer_as(method, call).await {
+            Err(failure) if idempotent && lost(&failure) => {
+                self.client.answer_as(method, call).await
+            }
+            answered => answered,
+        }
+    }
+
+    /// What aiohttp raises of a request to `url` the client failed as
+    /// `failure` says.
+    fn unanswered(&self, failure: Failure, url: &reqwest::Url) -> Raised {
+        let own = self.exit.leave(&failure).message;
+        Raised::Unanswered(Unanswered::of(failure, url, own))
+    }
+
+    /// The failure of a request to `url` that could not be written.
+    fn unwritten(&self, url: &reqwest::Url, what: &'static str) -> Raised {
+        let said = format!("the request could not be written: {what}");
+        self.unanswered(Failure::said(vec![own(said)], false, None), url)
     }
 
     /// Reads the rate limits an answer names: the bucket Discord names,
@@ -504,12 +625,6 @@ impl Drop for Lease<'_> {
     }
 }
 
-/// The failure of a request that could not be written.
-fn unanswered(what: &'static str) -> Raised {
-    let said = format!("the request could not be written: {what}");
-    Raised::Unanswered(Failure::said(vec![own(said)], false, None))
-}
-
 /// The failure of an answer the client reads as a refusal: never used,
 /// since the provider reads every answer itself ([`Client::answer_as`]).
 fn refused(status: u16, _body: &[u8]) -> Failure {
@@ -521,9 +636,39 @@ mod limits_tests;
 
 #[cfg(test)]
 mod tests {
+    use roomkit_providers_client::Transport;
     use serde_json::json;
 
-    use super::{Data, Refusal, emoji_in_path};
+    use super::{Data, Refusal, aiohttp_words, emoji_in_path};
+
+    // What aiohttp raises of a request that got no answer, by what the
+    // client tells of it: a session's timeout, a connection's
+    // (`Connection timeout to host {url}`, aiohttp's client), a connection
+    // lost; one that could not be made in the client's words.
+    #[test]
+    fn a_request_that_got_no_answer_is_worded_as_aiohttp_words_it() {
+        let url = reqwest::Url::parse("https://discord.com/api/v10/channels/1/messages").unwrap();
+        let transport = |unsent, timed_out| Some(Transport { unsent, timed_out });
+        let own = "the connection to the provider failed";
+        let worded = [
+            (transport(false, true), "", "TimeoutError"),
+            (
+                transport(true, true),
+                "Connection timeout to host https://discord.com/api/v10/channels/1/messages",
+                "ConnectionTimeoutError",
+            ),
+            (
+                transport(false, false),
+                "Server disconnected",
+                "ServerDisconnectedError",
+            ),
+            (transport(true, false), own, "ClientConnectorError"),
+        ];
+        for (transport, said, class) in worded {
+            let words = aiohttp_words(transport, &url, own.to_owned());
+            assert_eq!(words, (said.to_owned(), class), "{transport:?}");
+        }
+    }
 
     // What discord.py and aiohttp write of each in a reaction's path.
     #[test]
