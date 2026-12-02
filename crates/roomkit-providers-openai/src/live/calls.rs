@@ -128,7 +128,7 @@ mod completion_tests {
         assert!(!calls.sent("b"));
         assert!(calls.finished("b"));
         assert!(calls.begin_output("unknown").is_none());
-        assert!(calls.abandon().is_empty());
+        assert_eq!(calls.abandon(), Vec::<String>::new());
     }
     #[test]
     fn only_readable_uncut_arguments_run() {
@@ -156,12 +156,12 @@ mod completion_tests {
             (
                 json!("null"),
                 "completed",
-                RealtimeToolArguments::Object(Default::default()),
+                RealtimeToolArguments::Object(roomkit::model::Metadata::new()),
             ),
             (
                 json!("{}"),
                 "incomplete",
-                RealtimeToolArguments::Object(Default::default()),
+                RealtimeToolArguments::Object(roomkit::model::Metadata::new()),
             ),
         ] {
             assert_eq!(
