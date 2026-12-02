@@ -1,0 +1,63 @@
+[package]
+name = "roomkit-providers-buzz"
+description = "The Buzz provider and relay source: a room's messages posted to a Buzz relay's channel, and the channel's messages, reactions and owner commands read from the relay, held to the cases of RoomKit's Python provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/src", "/tests"]
+keywords = ["buzz", "nostr", "relay", "provider", "roomkit"]
+categories = ["api-bindings"]
+
+[dependencies]
+# RoomKit's core: the Buzz provider interface the provider implements, the
+# event a room delivers, the result a send answers, and the message the
+# relay's events are read as.
+roomkit = { workspace = true }
+roomkit-ai = { workspace = true }
+roomkit-core = { workspace = true }
+# The HTTP client the bridge's requests are sent on: its request, the bounds
+# of an answer, the one exit of its failures, and what the delivery
+# providers record alike.
+roomkit-providers-client = { workspace = true }
+# The TLS configuration of the relay's secure WebSocket: the authorities
+# the HTTP providers check a server against.
+roomkit-providers-http = { workspace = true }
+# Block's Buzz crates, at the revision buzzkit pins: the events of Buzz's
+# operations, built (buzz-sdk) and verified (buzz-core) as the relay reads
+# them. Neither does any I/O.
+buzz-core = { git = "https://github.com/block/buzz", rev = "5fdb2e53659ee29002545f1022c138fe0b8282f9" }
+buzz-sdk = { git = "https://github.com/block/buzz", rev = "5fdb2e53659ee29002545f1022c138fe0b8282f9" }
+# The Nostr events, keys and tags buzz-core and buzz-sdk are written on, at
+# the version they resolve to, so that their types are the same.
+nostr = { version = "0.44", features = ["nip44", "nip98"] }
+# The NIP-98 header: its event in base64, the SHA-256 of the body it
+# signs, and its nonce, a UUID.
+base64 = { workspace = true }
+sha2 = { workspace = true }
+uuid = { workspace = true, features = ["v4"] }
+# The relay's WebSocket, read and written as two halves.
+futures-util = { workspace = true }
+tokio-tungstenite = { workspace = true, features = ["__rustls-tls"] }
+# The URL and the headers of a bridge's request, as the client takes them.
+# `rustls-no-provider` makes the HTTP client take the configuration given
+# it.
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+# The relay's task, the channels of its events and of its answers, and the
+# waits of its timeouts, backoff and heartbeat.
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync", "time"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+# The replay of the recorded cases, the local fakes of the bridge and of the
+# relay.
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "sync", "test-util"] }
+
+[lints]
+workspace = true

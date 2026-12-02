@@ -3,12 +3,20 @@ all-features = true
 
 [advisories]
 yanked = "deny"
-# chrono, unmaintained with no safe version (RUSTSEC-2026-0543), comes only
+# chrono, unmaintained with no safe version (RUSTSEC-2026-0543), comes
 # through rmcp, the MCP SDK behind roomkit-mcp, which one example's agent
-# takes its tools from (rust-examples): no provider depends on it. Ignored
-# until rmcp leaves it, as RoomKit's Rust core ignores it.
+# takes its tools from (rust-examples), and through buzz-core, Block's
+# crate the Buzz provider verifies the relay's events with, which reads its
+# timestamps with it. Ignored until both leave it, as RoomKit's Rust core
+# ignores it.
+#
+# instant, unmaintained (RUSTSEC-2024-0384), comes through nostr 0.44, the
+# version Block's Buzz crates are written on: nostr reads the time through
+# it on WebAssembly targets, which no target of this workspace is. Ignored
+# until the Buzz crates move to a nostr that leaves it.
 ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono, through rmcp only, in the examples; no safe version; until rmcp drops it" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono, through rmcp in the examples and buzz-core in the Buzz provider; no safe version; until both drop it" },
+    { id = "RUSTSEC-2024-0384", reason = "instant, through nostr 0.44, which Block's Buzz crates pin; read on WebAssembly targets only; until they move past it" },
 ]
 
 [licenses]
@@ -56,6 +64,18 @@ exceptions = [
     # The SHA-1 of the WebSocket handshake twilight-gateway asks of its
     # WebSocket client.
     { crate = "sha1_smol", allow = ["BSD-3-Clause"] },
+    # The Nostr events of the Buzz provider (roomkit-providers-buzz), through
+    # nostr, which Block's Buzz crates are written on: the secp256k1 curve
+    # its keys and Schnorr signatures are made and checked on, and the
+    # hashes and hex they are written with.
+    { crate = "secp256k1", allow = ["CC0-1.0"] },
+    { crate = "secp256k1-sys", allow = ["CC0-1.0"] },
+    { crate = "bitcoin_hashes", allow = ["CC0-1.0"] },
+    { crate = "bitcoin-io", allow = ["CC0-1.0"] },
+    { crate = "hex-conservative@=0.2.3", allow = ["CC0-1.0"] },
+    # The clock nostr reads on WebAssembly targets, which no target of this
+    # workspace is: the lock file lists it.
+    { crate = "instant", allow = ["BSD-3-Clause"] },
     # PyO3's detection of the build's target, in the Python binding's tree
     # alone (`make python-check`): a build script's dependency.
     { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
@@ -73,6 +93,9 @@ unknown-git = "deny"
 # RoomKit's Rust core, which is not on crates.io: what a provider is comes
 # from it. RoomKit Auth, at a revision its release does not hold yet: the
 # identities of Google Cloud. The Postgres client's temporary cancellation fix
-# (rust-postgres/rust-postgres#1409), at a revision.
+# (rust-postgres/rust-postgres#1409), at a revision. Block's Buzz crates
+# (buzz-core, buzz-sdk), which are not on crates.io, at the revision buzzkit
+# pins: the events of the Buzz provider, built and verified as Block's relay
+# reads them.
 required-git-spec = "rev"
-allow-git = ["https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres"]
+allow-git = ["https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres", "https://github.com/block/buzz"]

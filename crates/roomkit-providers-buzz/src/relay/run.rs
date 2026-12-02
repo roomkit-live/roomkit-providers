@@ -1,0 +1,332 @@
+//! A started relay source's task: Python's `BuzzRelaySource.start`, its
+//! loop of connections, and what it does with each event the relay sends.
+
+use std::sync::Arc;
+
+use roomkit_core::model::ChannelId;
+use tokio::sync::{mpsc, watch};
+
+use super::connection::{Connection, Item};
+use super::pace::Pace;
+use super::reach::Reach;
+use super::state::{RelayStatus, Shared};
+use crate::agent::Agent;
+use crate::readers::BuzzParser;
+use crate::{BuzzConfig, BuzzEvent};
+
+/// The first wait before a connection is made again, in seconds.
+const INITIAL_BACKOFF: f64 = 1.0;
+
+/// The longest wait before a connection is made again.
+const MAX_BACKOFF: f64 = 30.0;
+
+/// How often the agent says it is online: buzzkit's cadence, safe on every
+/// relay.
+const PRESENCE_INTERVAL: f64 = 30.0;
+
+/// The close a relay sends when it restarts: connect again at once.
+const GRACEFUL_RESTART: u16 = 1012;
+
+/// The close Block's relay sends once the community is deleted: nothing is
+/// left to connect to.
+const COMMUNITY_DELETED: u16 = 1008;
+
+/// What a relay source reads, fixed once it is built.
+#[derive(Clone)]
+pub(crate) struct Setup {
+    pub(crate) config: BuzzConfig,
+    pub(crate) channel_id: ChannelId,
+    pub(crate) relay_channel_id: String,
+    pub(crate) kinds: Vec<u16>,
+    pub(crate) parser: BuzzParser,
+    /// Whether reactions are handed on: Python's `on_event`.
+    pub(crate) reactions: bool,
+    /// Whether the owner's commands are handed on: Python's
+    /// `on_owner_command`.
+    pub(crate) owner_commands: bool,
+    /// The owner the configuration names, read.
+    pub(crate) owner_pubkey: Option<String>,
+}
+
+impl std::fmt::Debug for Setup {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Setup")
+            .field("config", &self.config)
+            .field("channel_id", &self.channel_id)
+            .field("relay_channel_id", &self.relay_channel_id)
+            .field("kinds", &self.kinds)
+            .field("reactions", &self.reactions)
+            .field("owner_commands", &self.owner_commands)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Asks a started source to stop, and tells whether it was.
+#[derive(Clone, Debug)]
+pub(crate) struct Stop(watch::Sender<bool>);
+
+impl Stop {
+    pub(crate) fn new() -> Self {
+        Self(watch::Sender::new(false))
+    }
+
+    pub(crate) fn ask(&self) {
+        self.0.send_replace(true);
+    }
+
+    pub(crate) fn asked(&self) -> bool {
+        *self.0.borrow()
+    }
+
+    /// Returns once a stop is asked.
+    pub(crate) async fn wait(&self) {
+        let mut asked = self.0.subscribe();
+        drop(asked.wait_for(|asked| *asked).await);
+    }
+}
+
+/// How a connection's subscription ended.
+enum Ended {
+    /// A stop was asked from outside.
+    Stopped,
+    /// The owner's `!shutdown` stopped the source, its goodbye said.
+    StoppedItself,
+    /// The relay ended it, or the connection.
+    Lost,
+    /// Reading an event failed: the parser's words.
+    Failed(String),
+}
+
+/// A started source's task.
+pub(crate) struct Runner {
+    pub(crate) agent: Arc<Agent>,
+    pub(crate) setup: Arc<Setup>,
+    pub(crate) shared: Arc<Shared>,
+    pub(crate) pace: Pace,
+    pub(crate) reach: Reach,
+    pub(crate) events: mpsc::UnboundedSender<BuzzEvent>,
+    pub(crate) stop: Stop,
+}
+
+impl Runner {
+    /// The source's loop: connect, read, and connect again after a backoff
+    /// until stopped, or until the relay closes for good.
+    pub(crate) async fn run(self) {
+        self.status(RelayStatus::Connecting, None);
+        let started_at = (self.pace.now)();
+        let owner = self.owner();
+        if let Some(owner) = &owner {
+            let owner = owner.get(..8).unwrap_or_default();
+            let channel = &self.setup.channel_id;
+            tracing::info!(%channel, owner, "Buzz owner commands armed");
+        }
+        let mut backoff = INITIAL_BACKOFF;
+        while !self.stop.asked() {
+            let close_code = self
+                .connection(owner.as_deref(), started_at, &mut backoff)
+                .await;
+            if close_code == Some(COMMUNITY_DELETED) {
+                self.end_for_deleted_community();
+                return;
+            }
+            if self.stop.asked() {
+                break;
+            }
+            self.status(RelayStatus::Reconnecting, None);
+            if close_code == Some(GRACEFUL_RESTART) {
+                backoff = INITIAL_BACKOFF;
+            }
+            tokio::select! {
+                () = (self.pace.backoff)(backoff) => {}
+                () = self.stop.wait() => break,
+            }
+            backoff = (backoff * 2.0).min(MAX_BACKOFF);
+        }
+        self.shared.set_status(RelayStatus::Stopped, None);
+    }
+
+    /// Sets the status, unless a stop was asked: a stopped source says no
+    /// more until it ends.
+    fn status(&self, status: RelayStatus, error: Option<String>) {
+        if !self.stop.asked() {
+            self.shared.set_status(status, error);
+        }
+    }
+
+    /// Who may command the agent: Python's `_resolve_owner`, the owner its
+    /// attestation proves, else the one the configuration names.
+    fn owner(&self) -> Option<String> {
+        if !self.setup.config.obey_owner_commands {
+            return None;
+        }
+        let attested = self.agent.signer.attested_owner().map(str::to_owned);
+        attested.or_else(|| self.setup.owner_pubkey.clone())
+    }
+
+    /// One connection, from its opening to its close: the code it was
+    /// closed with, where the relay closed it.
+    async fn connection(
+        &self,
+        owner: Option<&str>,
+        started_at: i64,
+        backoff: &mut f64,
+    ) -> Option<u16> {
+        let connected = tokio::select! {
+            connected = Connection::connect(&self.agent, &self.pace, &self.reach) => connected,
+            () = self.stop.wait() => return None,
+        };
+        let connection = match connected {
+            Ok(connection) => connection,
+            Err(unmade) => {
+                self.failed(unmade.words, unmade.close_code);
+                return unmade.close_code;
+            }
+        };
+        self.status(RelayStatus::Connected, None);
+        *backoff = INITIAL_BACKOFF;
+        if self.setup.config.auto_join {
+            self.join(&connection).await;
+        }
+        let ended = self.subscribed(&connection, owner, started_at).await;
+        let close_code = connection.close_code();
+        match ended {
+            Ended::Stopped => self.goodbye(&connection, true).await,
+            Ended::StoppedItself => {}
+            Ended::Lost => connection.ended().await,
+            Ended::Failed(words) => {
+                self.failed(words, close_code);
+                connection.ended().await;
+            }
+        }
+        close_code
+    }
+
+    /// Subscribes to the channel and reads it, the presence heartbeat
+    /// beside, until the subscription ends.
+    async fn subscribed(
+        &self,
+        connection: &Arc<Connection>,
+        owner: Option<&str>,
+        started_at: i64,
+    ) -> Ended {
+        let subscribed = connection.subscribe(&self.setup.kinds, &self.setup.relay_channel_id);
+        if let Err(words) = subscribed.await {
+            return Ended::Failed(words);
+        }
+        let presence = self.presence(connection);
+        let ended = self.read(connection, owner, started_at).await;
+        if let Some(presence) = presence {
+            presence.abort();
+            drop(presence.await);
+        }
+        ended
+    }
+
+    /// A connection that failed: an error, unless the relay was restarting.
+    fn failed(&self, words: String, close_code: Option<u16>) {
+        let channel = &self.setup.channel_id;
+        if close_code == Some(GRACEFUL_RESTART) {
+            tracing::info!(%channel, "Buzz relay restarting (close code 1012), reconnecting");
+        } else {
+            tracing::warn!(%channel, error = %words, "Buzz source error");
+            self.status(RelayStatus::Error, Some(words));
+        }
+    }
+
+    /// Joins the channel as a bot, at best: Python's `_join_channel`.
+    async fn join(&self, connection: &Connection) {
+        let channel = &self.setup.relay_channel_id;
+        let joined = match self.agent.signer.join(channel) {
+            Ok(event) => connection.publish(&event, &self.pace).await,
+            Err(words) => Err(words),
+        };
+        match joined {
+            Err(error) => tracing::warn!(%channel, %error, "Buzz auto-join failed"),
+            Ok(answer) if !answer.accepted => {
+                let message = roomkit_providers_client::delivery::python_str(&answer.message);
+                tracing::info!(%channel, %message, "Buzz auto-join not accepted");
+            }
+            Ok(_) => {}
+        }
+    }
+
+    /// The presence heartbeat, where the configuration announces it: online
+    /// at once, then every 30 seconds.
+    fn presence(&self, connection: &Arc<Connection>) -> Option<tokio::task::JoinHandle<()>> {
+        if !self.setup.config.announce_presence {
+            return None;
+        }
+        let (connection, agent) = (Arc::clone(connection), Arc::clone(&self.agent));
+        let (pace, stop) = (self.pace.clone(), self.stop.clone());
+        Some(tokio::spawn(async move {
+            while !stop.asked() {
+                let published = match agent.signer.presence("online") {
+                    Ok(event) => connection.publish(&event, &pace).await.map(drop),
+                    Err(words) => Err(words),
+                };
+                if let Err(error) = published {
+                    if stop.asked() {
+                        return;
+                    }
+                    tracing::warn!(%error, "Buzz presence publish failed (retrying next beat)");
+                }
+                (pace.heartbeat)(PRESENCE_INTERVAL).await;
+            }
+        }))
+    }
+
+    /// Reads the subscription until it ends.
+    async fn read(&self, connection: &Connection, owner: Option<&str>, started_at: i64) -> Ended {
+        loop {
+            let item = tokio::select! {
+                biased;
+                () = self.stop.wait() => return Ended::Stopped,
+                item = connection.next() => item,
+            };
+            let Item::Event(event) = item else {
+                return Ended::Lost;
+            };
+            let handled = self.handle(event, connection, owner, started_at).await;
+            #[cfg(test)]
+            self.shared.record_handled();
+            match handled {
+                Ok(true) => {}
+                Ok(false) => return Ended::StoppedItself,
+                Err(words) => return Ended::Failed(words),
+            }
+        }
+    }
+
+    /// What a stopped source says before it closes: offline, where it
+    /// announces its presence; its leave, where it leaves on stop; the end
+    /// of its subscription, unless it stopped itself; then the close.
+    pub(super) async fn goodbye(&self, connection: &Connection, unsubscribe: bool) {
+        let config = &self.setup.config;
+        if config.announce_presence
+            && let Ok(event) = self.agent.signer.presence("offline")
+        {
+            drop(connection.publish(&event, &self.pace).await);
+        }
+        if config.leave_on_stop
+            && let Ok(event) = self.agent.signer.leave(&self.setup.relay_channel_id)
+        {
+            drop(connection.publish(&event, &self.pace).await);
+        }
+        if unsubscribe {
+            connection.unsubscribe().await;
+        }
+        connection.close().await;
+        tracing::info!(channel = %self.setup.channel_id, "Buzz source stopped");
+    }
+
+    /// The end of a source whose relay closed with 1008: the community is
+    /// deleted, and connecting again would be refused for ever.
+    fn end_for_deleted_community(&self) {
+        let channel = &self.setup.channel_id;
+        tracing::error!(%channel, "the relay closed with 1008, the community is deleted; not reconnecting");
+        self.shared.set_status(
+            RelayStatus::Error,
+            Some("community deleted (close 1008)".to_owned()),
+        );
+    }
+}

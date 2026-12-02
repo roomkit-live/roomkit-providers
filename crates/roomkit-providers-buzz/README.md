@@ -1,0 +1,48 @@
+# roomkit-providers-buzz
+
+The Buzz provider and relay source of RoomKit Providers: a room's messages
+posted to a channel of a Buzz relay (Block's chat over Nostr), and the
+channel's messages, reactions and owner commands read from the relay.
+
+```rust,no_run
+use roomkit::{BuzzChannelOptions, TransportProvider, buzz_channel};
+use roomkit_core::model::ChannelId;
+use roomkit_providers_buzz::{Buzz, BuzzConfig, BuzzEvent, BuzzRelay};
+
+# async fn run() -> Result<(), Box<dyn std::error::Error>> {
+// BUZZ_PRIVATE_KEY, BUZZ_RELAY_URL and, where set, BUZZ_AUTH_TAG.
+let config = BuzzConfig::from_env()?;
+let channel_id = ChannelId::new("buzz")?;
+let relay = BuzzRelay::new(config, channel_id.clone(), "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d")?
+    .with_reactions();
+let provider = TransportProvider::buzz(Buzz::new(&relay));
+let channel = buzz_channel(channel_id, BuzzChannelOptions { provider: Some(provider) });
+let mut events = relay.start()?;
+while let Some(event) = events.recv().await {
+    match event {
+        BuzzEvent::Message(message) => println!("{}: {:?}", message.sender_id, message.content),
+        BuzzEvent::Reaction(reaction) => println!("{reaction:?}"),
+        _ => {}
+    }
+}
+# drop(channel);
+# Ok(())
+# }
+```
+
+- `BuzzRelay` is Python's `BuzzRelaySource`: it authenticates to the relay
+  (NIP-42), joins the channel as a bot, announces the agent online every 30
+  seconds, and connects again after a backoff of 1 to 30 seconds. Every
+  event the relay hands over is dropped unless its id and signature verify.
+  It reaches the relay as Python's websockets does: through the proxy the
+  environment names (`ws_proxy`, `wss_proxy`, `socks_proxy`, `https_proxy`,
+  `http_proxy`, `no_proxy`), and following up to 10 redirects
+  (`WEBSOCKETS_MAX_REDIRECTS`). A SOCKS or an `https` proxy fails the
+  connection.
+- `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP
+  bridge (`POST /events`, NIP-98), as the source's agent.
+- The events are built, signed and verified by Block's `buzz-sdk` and
+  `buzz-core`, at the revision buzzkit pins.
+
+Both are held to the cases captured on RoomKit's Python provider and source,
+in `tests/fixtures`.

@@ -34,6 +34,13 @@ nothing has been released yet.
 
 - The OpenAI crate offers full-duplex GPT-Live sessions with a hosted Responses
   backend under the optional `live` feature (RMK-2353).
+- The Buzz provider and relay source, in Rust: `Buzz`, `BuzzRelay` and
+  `BuzzConfig` in `roomkit-providers-buzz`, RoomKit's Python `BuzzProvider`
+  and `BuzzRelaySource` (RMK-2360), with its readers of an event. The relay
+  is reached through the environment's proxy and redirects, as Python's
+  websockets reaches it. Held to the cases captured on RoomKit's Python
+  provider and source: sends 51 and 2 named, sessions and readings 163 and
+  3 named.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
   `default_message_parser`), RoomKit's `DiscordBotProvider` and

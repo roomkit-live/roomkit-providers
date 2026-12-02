@@ -1,0 +1,254 @@
+//! The relay's HTTP bridge: buzzkit's `post_event`, a signed event posted
+//! to `POST {relay}/events` with its NIP-98 authorization, on the HTTP
+//! client every provider of this repository shares.
+//!
+//! A failure is worded as Python's provider words what buzzkit raised:
+//! the words of the exception, or the name of its type where it has none.
+
+use std::time::Duration;
+
+use nostr::{Event, JsonUtil as _};
+use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
+use roomkit_providers_client::retry::{Past, Rule};
+use roomkit_providers_client::{
+    Call, Client, Cut, Exit, Failure, Settings, Timeouts, Transport, tried_again,
+};
+use serde_json::Value;
+
+use crate::events::Signer;
+
+/// The label a failure of the bridge carries.
+const PROVIDER: &str = "buzz";
+
+/// buzzkit's timeout of every phase of a request to the bridge.
+const TIMEOUT: Duration = Duration::from_secs(20);
+
+/// No request is tried again: httpx's client tries none.
+const RETRY: Rule = Rule {
+    longest_asked: 0.0,
+    past_it: Past::Final,
+};
+
+/// The relay's URL as its HTTP bridge is reached: buzzkit's `_to_http`,
+/// without a trailing `/`, `ws` for `http` and `wss` for `https`.
+pub(crate) fn to_http(relay_url: &str) -> String {
+    let url = relay_url.trim_end_matches('/');
+    if let Some(rest) = url.strip_prefix("wss://") {
+        return format!("https://{rest}");
+    }
+    if let Some(rest) = url.strip_prefix("ws://") {
+        return format!("http://{rest}");
+    }
+    url.to_owned()
+}
+
+/// The relay's URL as its WebSocket is reached: buzzkit's `_to_ws`.
+pub(crate) fn to_ws(relay_url: &str) -> String {
+    let url = relay_url.trim_end_matches('/');
+    if let Some(rest) = url.strip_prefix("https://") {
+        return format!("wss://{rest}");
+    }
+    if let Some(rest) = url.strip_prefix("http://") {
+        return format!("ws://{rest}");
+    }
+    url.to_owned()
+}
+
+/// The HTTP bridge of a relay.
+#[derive(Clone, Debug)]
+pub(crate) struct Bridge {
+    client: Client,
+    /// Where events are posted; what httpx would refuse to send to where it
+    /// is no HTTP URL, in its words.
+    events: Result<Events, String>,
+}
+
+/// `{relay}/events`, and what its failures may not repeat.
+#[derive(Clone, Debug)]
+struct Events {
+    url: reqwest::Url,
+    exit: Exit,
+}
+
+impl Bridge {
+    /// The bridge of the relay `relay_url`, whose failures repeat nothing
+    /// of `secret`.
+    ///
+    /// # Errors
+    ///
+    /// The HTTP client could not be built from the environment: a proxy
+    /// variable that does not read, a certificate file that holds none.
+    pub(crate) fn new(relay_url: &str, secret: &str) -> Result<Self, Failure> {
+        let settings = Settings {
+            timeouts: Timeouts::new(TIMEOUT, TIMEOUT)?,
+            max_retries: 0,
+            retry: RETRY,
+            // Every status is read here, as buzzkit's `_checked` reads it.
+            refused: |status, _| Failure::unbuilt(if status >= 400 { "refused" } else { "" }),
+            tried_again: tried_again!("roomkit::providers::buzz"),
+        };
+        let client = Client::new(settings)?;
+        let events = events_url(&format!("{}/events", to_http(relay_url))).map(|url| {
+            let exit = client.exit(PROVIDER, [secret.to_owned()], [], &url);
+            Events { url, exit }
+        });
+        Ok(Self { client, events })
+    }
+
+    /// The client the bridge's requests are sent on.
+    #[cfg(test)]
+    pub(crate) fn client_mut(&mut self) -> &mut Client {
+        &mut self.client
+    }
+
+    /// Sends the bridge's requests to `fake`, over plain HTTP, to the path
+    /// they had: a test's fake of the relay.
+    #[cfg(test)]
+    pub(crate) fn point_at(&mut self, fake: std::net::SocketAddr) {
+        let events = self.events.as_mut().expect("the bridge has a URL");
+        let moved = self.client.pointed_at([&mut events.url], fake);
+        assert!(moved, "the bridge is pointed at the fake");
+    }
+
+    /// Posts `event`, signed by `signer`, and reads the bridge's answer:
+    /// buzzkit's `post_event`.
+    ///
+    /// # Errors
+    ///
+    /// The words of what buzzkit raises: a refusal (`HTTP bridge error
+    /// <status> on <path>: <body>`), an answer that is no JSON, a request
+    /// that got no answer.
+    pub(crate) async fn posted(&self, signer: &Signer, event: &Event) -> Result<Value, String> {
+        let Events { url, exit } = self.events.as_ref().map_err(Clone::clone)?;
+        let body = event.as_json().into_bytes();
+        let authorization = signer.http_authorization("POST", url.as_str(), &body)?;
+        let headers = headers_of(&authorization)?;
+        let call = Call {
+            url,
+            headers: &headers,
+            body: Some(&body),
+            token: None,
+        };
+        let answered = self.client.answer(call).await;
+        let answered = answered.map_err(|failure| words_of(exit, &failure))?;
+        if answered.status >= 400 {
+            let text = String::from_utf8_lossy(&answered.body);
+            let status = answered.status;
+            return Err(format!(
+                "HTTP bridge error {status} on {}: {text}",
+                url.path()
+            ));
+        }
+        serde_json::from_slice(&answered.body).map_err(|error| undecoded(&answered.body, &error))
+    }
+}
+
+/// What Python's provider says of a request that got no answer: the words
+/// of what httpx raises, or its type's name where it has none.
+fn words_of(exit: &Exit, failure: &Failure) -> String {
+    match failure.transport_of() {
+        Some(transport) => transport_words(transport),
+        None => exit.leave(failure).message,
+    }
+}
+
+/// The URL `written` names, as httpx reads a request's: one that is no
+/// HTTP URL is refused in its words.
+fn events_url(written: &str) -> Result<reqwest::Url, String> {
+    let Ok(url) = reqwest::Url::parse(written) else {
+        return Err("Request URL is missing an 'http://' or 'https://' protocol.".to_owned());
+    };
+    match url.scheme() {
+        "http" | "https" => Ok(url),
+        scheme => Err(format!(
+            "Request URL has an unsupported protocol '{scheme}://'."
+        )),
+    }
+}
+
+/// What Python says of an answer that is no JSON: `json`'s words where
+/// its body starts with no JSON value, which a page or a word does
+/// (`Expecting value: line 1 column 1 (char 0)`); serde's of any other.
+fn undecoded(body: &[u8], error: &serde_json::Error) -> String {
+    let text = String::from_utf8_lossy(body);
+    let blank = |c: char| matches!(c, ' ' | '\t' | '\n' | '\r');
+    let at = text.chars().take_while(|c| blank(*c)).count();
+    let first = text.chars().nth(at);
+    let starts_a_value = first.is_some_and(|c| "\"{[-0123456789ntfNI".contains(c));
+    if starts_a_value {
+        return format!("the bridge's answer is no JSON: {error}");
+    }
+    // Python's line and column of the character at `at`.
+    let before: Vec<char> = text.chars().take(at).collect();
+    let line = 1 + before.iter().filter(|c| **c == '\n').count();
+    let column = before.iter().rev().take_while(|c| **c != '\n').count() + 1;
+    format!("Expecting value: line {line} column {column} (char {at})")
+}
+
+/// The headers of a post: its authorization, its body's type, and httpx's
+/// `Accept`.
+fn headers_of(authorization: &str) -> Result<HeaderMap, String> {
+    let authorization = HeaderValue::from_str(authorization).map_err(|error| error.to_string())?;
+    let mut headers = HeaderMap::new();
+    headers.insert(AUTHORIZATION, authorization);
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert(ACCEPT, HeaderValue::from_static("*/*"));
+    Ok(headers)
+}
+
+/// The words of what httpx raises for a transport that failed `transport`'s
+/// way: a connection refused, timed out, lost before the answer's head or
+/// while its body was read, or reset.
+fn transport_words(transport: Transport) -> String {
+    let words = match (transport.timed_out, transport.unsent, transport.cut) {
+        (true, true, _) => "ConnectTimeout",
+        (true, false, _) => "ReadTimeout",
+        (false, true, _) => "All connection attempts failed",
+        (false, false, Some(Cut::Length { received, expected })) => {
+            return format!(
+                "peer closed connection without sending complete message body (received \
+                 {received} bytes, expected {expected})"
+            );
+        }
+        (false, false, Some(Cut::Chunked)) => {
+            "peer closed connection without sending complete message body (incomplete chunked \
+             read)"
+        }
+        (false, false, Some(Cut::Unframed) | None) if transport.os_error.is_some() => "ReadError",
+        (false, false, Some(Cut::Unframed) | None) => {
+            "Server disconnected without sending a response."
+        }
+    };
+    words.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{to_http, to_ws, undecoded};
+
+    #[test]
+    fn an_answer_that_is_no_json_is_worded_as_python_s() {
+        let said = |body: &str| {
+            let error = serde_json::from_str::<serde_json::Value>(body).unwrap_err();
+            undecoded(body.as_bytes(), &error)
+        };
+        assert_eq!(said(""), "Expecting value: line 1 column 1 (char 0)");
+        assert_eq!(
+            said(" \n <html>"),
+            "Expecting value: line 2 column 2 (char 3)"
+        );
+        assert!(said("{\"a\"").starts_with("the bridge's answer is no JSON: "));
+    }
+
+    #[test]
+    fn the_relay_s_url_names_both_doors() {
+        assert_eq!(to_http("wss://relay.example/"), "https://relay.example");
+        assert_eq!(
+            to_http("ws://127.0.0.1:1/relay"),
+            "http://127.0.0.1:1/relay"
+        );
+        assert_eq!(to_ws("https://relay.example//"), "wss://relay.example");
+        assert_eq!(to_ws("http://127.0.0.1:1"), "ws://127.0.0.1:1");
+        assert_eq!(to_ws("wss://relay.example"), "wss://relay.example");
+    }
+}
