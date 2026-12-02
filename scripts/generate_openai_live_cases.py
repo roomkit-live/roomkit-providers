@@ -14,16 +14,20 @@ import base64
 import json
 import os
 import sys
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import websockets
 from roomkit.providers.openai.live import HostedReasoning, OpenAILiveProvider
 from roomkit.providers.openai.live_append import BYTES, tokenizer
 from roomkit.voice.base import VoiceSession, VoiceSessionState
-from websockets.asyncio.server import serve
+from websockets.asyncio.server import ServerConnection, serve
 from wire_capture import roomkit_source
+
+type Event = dict[str, Any]
 
 FIXTURE = (
     Path(__file__).resolve().parents[1]
@@ -40,48 +44,56 @@ CALL = "call-1"
 
 
 class Wire:
-    def __init__(self, socket):
+    def __init__(self, socket: ServerConnection) -> None:
         self.socket = socket
         self.frames = []
 
-    async def receive(self, event_type):
+    async def receive(self, event_type: str) -> Event:
         event = json.loads(await self.socket.recv())
         assert event["type"] == event_type, (event_type, event)
         self.frames.append({"direction": "client", "event": event})
         return event
 
-    async def send(self, event_type, **fields):
+    async def send(self, event_type: str, **fields: Any) -> None:
         event = {"type": event_type, **fields}
         await self.socket.send(json.dumps(event))
         self.frames.append({"direction": "server", "event": event})
 
-    async def client_close(self):
+    async def client_close(self) -> None:
         # recv also fails the capture if there is unexpected data before close.
         try:
             extra = await self.socket.recv()
-        except websockets.ConnectionClosedOK:
-            self.frames.append({"direction": "client_close"})
+        except websockets.ConnectionClosedOK as closed:
+            received = closed.rcvd
+            if received is None:
+                raise AssertionError("client disconnected without a close frame") from closed
+            payload = (
+                None
+                if received.code == 1005
+                else {"code": received.code, "reason": received.reason}
+            )
+            self.frames.append({"direction": "client_close", "event": payload})
         else:
             raise AssertionError(f"expected close, got {extra!r}")
 
-    async def server_close(self):
+    async def server_close(self) -> None:
         await self.socket.close(code=1011, reason="service unavailable")
         self.frames.append(
             {"direction": "server_close", "event": {"code": 1011, "reason": "service unavailable"}}
         )
 
-    async def response(self, event_type, **fields):
+    async def response(self, event_type: str, **fields: Any) -> None:
         await self.send(
             "response.event", delegation_id=DELEGATION, event={"type": event_type, **fields}
         )
 
 
 @asynccontextmanager
-async def local_endpoint():
+async def local_endpoint() -> AsyncIterator[tuple[str, asyncio.Future[Wire]]]:
     connected = asyncio.get_running_loop().create_future()
     done = asyncio.Event()
 
-    async def accept(socket):
+    async def accept(socket: ServerConnection) -> None:
         connected.set_result(Wire(socket))
         await done.wait()
 
@@ -94,7 +106,7 @@ async def local_endpoint():
 
 
 class Observed:
-    def __init__(self, provider):
+    def __init__(self, provider: OpenAILiveProvider) -> None:
         self.events = []
         self.pending = asyncio.Queue()
         provider.on_delegation(lambda _s, did, mode: self.record("delegation", did, mode))
@@ -103,16 +115,22 @@ class Observed:
         provider.on_error(lambda _s, code, _message: self.record("error", code))
         provider.on_usage(lambda _s, usage: self.record("usage", usage.copy()))
 
-    def record(self, kind, *fields):
+    def record(self, kind: str, *fields: Any) -> None:
         self.events.append([kind, *fields])
         self.pending.put_nowait(kind)
 
-    async def until(self, kind):
+    async def until(self, kind: str) -> None:
         while await self.pending.get() != kind:
             pass
 
 
-async def delegation(wire, provider, session, observed, hosted):
+async def delegation(
+    wire: Wire,
+    provider: OpenAILiveProvider,
+    session: VoiceSession,
+    observed: Observed,
+    hosted: bool,
+) -> None:
     target = "responses" if hosted else "client"
     await wire.send(
         "session.delegation.created",
@@ -147,7 +165,14 @@ async def delegation(wire, provider, session, observed, hosted):
         await wire.send("session.commentary.appended")
 
 
-async def conversation(wire, provider, session, observed, hosted, started):
+async def conversation(
+    wire: Wire,
+    provider: OpenAILiveProvider,
+    session: VoiceSession,
+    observed: Observed,
+    hosted: bool,
+    started: Event,
+) -> None:
     await provider.send_audio(session, PCM)
     sent = await wire.receive("session.input_audio.append")
     assert sent["audio"] == base64.b64encode(PCM).decode()
@@ -161,7 +186,9 @@ async def conversation(wire, provider, session, observed, hosted, started):
         await wire.client_close()
 
 
-async def start(name, provider, session, observed):
+async def start(
+    name: str, provider: OpenAILiveProvider, session: VoiceSession, observed: Observed
+) -> None:
     # Consume an expected rejection inside this task so the peer can finish
     # observing the closing handshake before the task group exits.
     try:
@@ -181,7 +208,7 @@ async def start(name, provider, session, observed):
         assert name != "rejected_start"
 
 
-async def capture(name, url, connected):
+async def capture(name: str, url: str, connected: asyncio.Future[Wire]) -> Event:
     hosted = name == "hosted_tool_result"
     backend = (
         HostedReasoning(model="gpt-5.6-terra", instructions="Use the lookup tool.")
@@ -231,7 +258,7 @@ async def capture(name, url, connected):
         await provider.close()
 
 
-async def main():
+async def main() -> None:
     commit, dirty = roomkit_source()
     if not commit or dirty:
         raise RuntimeError("use an editable checkout with clean RoomKit sources")

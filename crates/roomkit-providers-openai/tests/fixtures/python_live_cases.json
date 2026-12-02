@@ -218,7 +218,11 @@
           }
         },
         {
-          "direction": "client_close"
+          "direction": "client_close",
+          "event": {
+            "code": 1000,
+            "reason": ""
+          }
         }
       ],
       "expected": {
@@ -389,7 +393,11 @@
           }
         },
         {
-          "direction": "client_close"
+          "direction": "client_close",
+          "event": {
+            "code": 1000,
+            "reason": ""
+          }
         }
       ],
       "expected": {
@@ -450,7 +458,11 @@
           }
         },
         {
-          "direction": "client_close"
+          "direction": "client_close",
+          "event": {
+            "code": 1000,
+            "reason": ""
+          }
         }
       ],
       "expected": {

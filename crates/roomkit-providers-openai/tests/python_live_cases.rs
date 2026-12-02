@@ -2,10 +2,13 @@
 //! The client here only exercises the harness. A provider can use the same
 //! fixture to compare its own wire messages and callbacks to Python's.
 use futures_util::{SinkExt, StreamExt};
-use roomkit_providers_client::harness::websocket::{Frame, WebSocketPeer};
+use roomkit_providers_client::harness::websocket::{Close, Frame, WebSocketPeer};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio_tungstenite::{connect_async, tungstenite::Message};
+use tokio_tungstenite::{
+    connect_async,
+    tungstenite::{Message, protocol::CloseFrame},
+};
 
 #[derive(Deserialize)]
 struct Fixture {
@@ -39,16 +42,15 @@ async fn check_frames(case: &Case) -> Result<(), Box<dyn std::error::Error>> {
                     .into_text()?;
                 assert_eq!(&serde_json::from_str::<Value>(&message)?, event);
             }
-            Frame::ClientClose => {
-                socket.close(None).await?;
+            Frame::ClientClose(close) => {
+                socket.close(close.as_ref().map(CloseFrame::from)).await?;
                 assert!(matches!(socket.next().await, Some(Ok(Message::Close(_)))));
             }
-            Frame::ServerClose { code, reason } => {
+            Frame::ServerClose(wanted) => {
                 let Some(Ok(Message::Close(Some(close)))) = socket.next().await else {
                     return Err(format!("expected server close for {}", case.name).into());
                 };
-                assert_eq!(u16::from(close.code), *code);
-                assert_eq!(&*close.reason, reason);
+                assert_eq!(close, CloseFrame::from(wanted));
                 socket.flush().await?;
             }
         }
@@ -100,7 +102,7 @@ async fn an_unexpected_client_message_fails_at_its_position() {
     let peer = WebSocketPeer::serving(vec![
         Frame::Server(json!({"type":"ready"})),
         Frame::Client(json!({"type":"session.start"})),
-        Frame::ClientClose,
+        Frame::ClientClose(None),
     ])
     .await;
     let (mut socket, _) = connect_async(peer.url()).await.unwrap();
@@ -122,10 +124,30 @@ async fn an_unexpected_client_message_fails_at_its_position() {
 async fn a_premature_close_fails_a_pending_client_message() {
     let peer = WebSocketPeer::serving(vec![
         Frame::Client(json!({"type":"session.start"})),
-        Frame::ClientClose,
+        Frame::ClientClose(None),
     ])
     .await;
     let (mut socket, _) = connect_async(peer.url()).await.unwrap();
     socket.close(None).await.unwrap();
     assert!(peer.finish().await.unwrap_err().contains("frame 1"));
+}
+
+#[tokio::test]
+async fn a_wrong_close_code_or_reason_fails_the_session() {
+    for (code, reason) in [(1011, ""), (1000, "different")] {
+        let peer = WebSocketPeer::serving(vec![Frame::ClientClose(Some(Close {
+            code: 1000,
+            reason: String::new(),
+        }))])
+        .await;
+        let (mut socket, _) = connect_async(peer.url()).await.unwrap();
+        socket
+            .close(Some(CloseFrame {
+                code: code.into(),
+                reason: reason.into(),
+            }))
+            .await
+            .unwrap();
+        assert!(peer.finish().await.unwrap_err().contains("frame 1"));
+    }
 }

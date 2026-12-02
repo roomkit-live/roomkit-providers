@@ -21,14 +21,27 @@ pub enum Frame {
     /// Send this JSON value in a text message.
     Server(Value),
     /// Expect the client to initiate the closing handshake.
-    ClientClose,
+    ClientClose(Option<Close>),
     /// Initiate a closing handshake with this status and reason.
-    ServerClose {
-        /// WebSocket status code.
-        code: u16,
-        /// WebSocket reason.
-        reason: String,
-    },
+    ServerClose(Close),
+}
+
+/// The status and reason carried in a closing handshake.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Close {
+    /// WebSocket status code.
+    pub code: u16,
+    /// Peer-provided reason.
+    pub reason: String,
+}
+
+impl From<&Close> for CloseFrame {
+    fn from(close: &Close) -> Self {
+        Self {
+            code: close.code.into(),
+            reason: close.reason.as_str().into(),
+        }
+    }
 }
 
 /// A peer serving one scripted session. Dropping it cancels its listener.
@@ -111,18 +124,15 @@ async fn step(socket: &mut Socket, frame: &Frame) -> Result<(), String> {
             .send(Message::text(event.to_string()))
             .await
             .map_err(|e| e.to_string())?,
-        Frame::ClientClose => {
-            if !matches!(next(socket).await?, Message::Close(_)) {
-                return Err("expected a closing handshake".into());
+        Frame::ClientClose(close) => {
+            if next(socket).await? != Message::Close(close.as_ref().map(CloseFrame::from)) {
+                return Err("client closing handshake differs from the script".into());
             }
             socket.flush().await.map_err(|e| e.to_string())?;
         }
-        Frame::ServerClose { code, reason } => {
+        Frame::ServerClose(close) => {
             socket
-                .close(Some(CloseFrame {
-                    code: (*code).into(),
-                    reason: reason.as_str().into(),
-                }))
+                .close(Some(CloseFrame::from(close)))
                 .await
                 .map_err(|e| e.to_string())?;
             if !matches!(next(socket).await?, Message::Close(_)) {
@@ -135,7 +145,7 @@ async fn step(socket: &mut Socket, frame: &Frame) -> Result<(), String> {
 
 async fn replay(socket: &mut Socket, frames: &[Frame]) -> Result<(), String> {
     for (index, frame) in frames.iter().enumerate() {
-        let closes = matches!(frame, Frame::ClientClose | Frame::ServerClose { .. });
+        let closes = matches!(frame, Frame::ClientClose(_) | Frame::ServerClose(_));
         if closes != (index + 1 == frames.len()) {
             return Err("the script must end with one closing handshake".into());
         }
