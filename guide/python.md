@@ -847,8 +847,9 @@ await kit.attach_source("discord", gateway)
 - **What is sent and given is RoomKit's**: the requests discord.py sends,
   its rate limits and tries, the same `ProviderResult`, a refusal in
   discord.py's words, a request that got no answer in aiohttp's (`Server
-  disconnected`, `[Errno 104] Connection reset by peer`, `Response payload
-  is not completed: ...` for a body cut after its head, `TimeoutError`),
+  disconnected`, `[Errno 104] Connection reset by peer` on Linux,
+  `Response payload is not completed: ...` for a body cut after its head,
+  `TimeoutError`),
   but for a connection that cannot be made (below), the same
   `roomkit.delivery.send_ms` measure, and the same warning of a send
   Discord refused or that got no answer (`Discord send failed: ...`,
@@ -895,7 +896,8 @@ await kit.attach_source("discord", gateway)
   (`the connection to the provider failed`), where RoomKit's result
   carries aiohttp's (`Cannot connect to host discord.com:443 ssl:default
   [...]`), which name the address and the system's reason the client does
-  not tell. In `send_reaction`, a request that got no answer raises
+  not tell: a difference kept, by the maintainer's decision. In
+  `send_reaction`, a request that got no answer raises
   RoomKit's `ProviderError` in the client's words, where RoomKit's lets
   aiohttp's exception out.
 - **Discord closing the gateway for good** ends `start` in an exception,

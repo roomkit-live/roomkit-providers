@@ -31,7 +31,9 @@ import asyncio
 import contextlib
 import copy
 import dataclasses
+import errno
 import json
+import os
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -75,8 +77,10 @@ NONCE_MEMBER = re.compile(rb'"nonce"\s*:\s*"(\d+)"')
 # connection refused, which the fake serves as a lost one (the request
 # read, the connection closed), so that the bot reads a server that
 # disconnected, and sends a lookup, a GET, once more, as aiohttp does of a
-# lost connection. An id that is no Discord id is not among them: the
-# package raises Python's ValueError, in its words.
+# lost connection. A connection that cannot be made is said in the
+# client's words, not aiohttp's: a difference kept, the maintainer's
+# decision (HITL 1e431160). An id that is no Discord id is not among them:
+# the package raises Python's ValueError, in its words.
 NAMED_SENDS = {
     "a_reaction_to_an_unknown_message": ["a NotFound no provider reproduces"],
     "a_reaction_in_an_unknown_channel": ["a NotFound no provider reproduces"],
@@ -90,6 +94,11 @@ NAMED_SENDS = {
 
 # A connection the capture lost once the request was read.
 LOST = "the connection is lost"
+# Linux's words of a connection reset, which the fixture, captured there,
+# holds.
+LINUX_RESET = "[Errno 104] Connection reset by peer"
+# This host's words of a connection reset, as the package says them.
+HOST_RESET = f"[Errno {errno.ECONNRESET}] {os.strerror(errno.ECONNRESET)}"
 
 # The emoji of the reaction a replay dispatches after a case's frame: once
 # ``on_event`` has it, the gateway has handled the case's frame.
@@ -102,7 +111,14 @@ def fixture(kind: str = "") -> dict[str, Any]:
     """The fixture of `kind`: the sends, or ``inbound``."""
     suffix = f"_{kind}" if kind else ""
     path = FIXTURES / f"python_discord{suffix}_cases.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(reset_as_on(path.read_text(encoding="utf-8"), HOST_RESET))
+
+
+def reset_as_on(captured: str, host: str) -> str:
+    """The fixture text `captured` on Linux, with its words of a connection
+    reset as `host` says them: each system numbers a reset its own way (54
+    on macOS)."""
+    return captured.replace(LINUX_RESET, host)
 
 
 @dataclass

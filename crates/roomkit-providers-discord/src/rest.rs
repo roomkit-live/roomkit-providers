@@ -273,7 +273,7 @@ fn payload_words(cut: Cut) -> Option<String> {
 /// which aiohttp's `ClientOSError` is: `[Errno 104] Connection reset by
 /// peer`. The system's text is the one Rust's I/O error writes before the
 /// number it adds.
-fn os_words(code: i32) -> String {
+pub(crate) fn os_words(code: i32) -> String {
     let written = std::io::Error::from_raw_os_error(code).to_string();
     let added = format!(" (os error {code})");
     let text = written.strip_suffix(&added).unwrap_or(&written);
