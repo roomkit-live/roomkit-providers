@@ -71,6 +71,31 @@ impl DiscordBot {
         })
     }
 
+    /// The bot a replay of recorded cases drives, outside this crate's
+    /// tests: `gateway`'s, its requests sent to `fake`, a local fake of
+    /// Discord's REST API, over plain HTTP; each answered within `read`;
+    /// its clock at `clock`, seconds since 1970; its waits kept, which it
+    /// gives back.
+    ///
+    /// # Errors
+    ///
+    /// A `fake` that is no loopback address, a client that could not be
+    /// built, or a token that is no header value.
+    #[cfg(feature = "replay")]
+    #[doc(hidden)]
+    pub fn replaying(
+        gateway: &DiscordGateway,
+        fake: std::net::SocketAddr,
+        clock: f64,
+        read: std::time::Duration,
+    ) -> Result<(Self, roomkit_providers_client::ReplayWaits), ProviderError> {
+        let built = Rest::reading_for(&gateway.config().bot_token, read);
+        let replayed = built.and_then(|rest| rest.replaying(fake, clock));
+        let (rest, waits) = replayed.map_err(|failure| Exit::unbuilt(PROVIDER, &failure))?;
+        let shared = gateway.shared();
+        Ok((Self { rest, shared }, waits))
+    }
+
     /// Sends the requests to `address` instead, over plain HTTP: a test's
     /// fake of the server.
     #[cfg(test)]

@@ -32,7 +32,10 @@ while let Some(event) = events.next().await {
   and connects again; it reads each dispatch as discord.py reads it, and
   keeps the guilds' channels and threads it makes known.
 - A message is read as Python's `parse_discord_message`; a reaction is the
-  dict Python's source hands `on_event`.
+  dict Python's source hands `on_event`. A gateway `with_own_parser()`
+  hands each message unparsed instead, for the host's own parser (Python's
+  `parser`): a `DiscordMessage`, which `parse_discord_message` reads as
+  Python's does.
 - The bot (`DiscordProvider` of the core, named `discord`) sends on the
   shared client, with discord.py's rate limits and tries, a `data:` URI as
   a file, a rich message as an embed, a reply with its reference.

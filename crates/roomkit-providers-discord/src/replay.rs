@@ -27,7 +27,9 @@ use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::webhook::{self, Check, Checks};
 use serde_json::Value;
 
-use crate::{DiscordBot, DiscordConfig, DiscordEvent, DiscordEvents, DiscordGateway};
+use crate::{
+    DiscordBot, DiscordConfig, DiscordEvent, DiscordEvents, DiscordGateway, parse_discord_message,
+};
 
 const FIXTURE: &str = include_str!("../tests/fixtures/python_discord_cases.json");
 const INBOUND: &str = include_str!("../tests/fixtures/python_discord_inbound_cases.json");
@@ -324,15 +326,30 @@ const INBOUND_NAMED: webhook::Named = webhook::Named {
 async fn every_dispatch_is_read_as_python() {
     let checks = Checks::read(INBOUND);
     INBOUND_NAMED.set_apart(&checks);
-    let given = read_by_the_gateway(&checks).await;
+    let given = read_by_the_gateway(&checks, false).await;
+    let found = |check: &Check| given.get(&check.name).cloned();
+    let (as_python, named) = webhook::replayed_or_named(&checks, &INBOUND_NAMED, found);
+    assert_eq!((as_python, named), (25, 0));
+}
+
+// A gateway that hands its messages to the host's own parser hands each
+// unparsed, the bot's own among them: read by `parse_discord_message`,
+// each is the message Python's default parser emits.
+#[tokio::test]
+async fn every_dispatch_handed_unparsed_reads_as_python() {
+    let checks = Checks::read(INBOUND);
+    INBOUND_NAMED.set_apart(&checks);
+    let given = read_by_the_gateway(&checks, true).await;
     let found = |check: &Check| given.get(&check.name).cloned();
     let (as_python, named) = webhook::replayed_or_named(&checks, &INBOUND_NAMED, found);
     assert_eq!((as_python, named), (25, 0));
 }
 
 /// What a gateway handed on of each case's dispatch: the cases of one
-/// configuration in order, on one gateway connected to a fake.
-async fn read_by_the_gateway(checks: &Checks) -> HashMap<String, Value> {
+/// configuration in order, on one gateway connected to a fake. A gateway
+/// of `own_parser` hands its messages unparsed, which are read here as
+/// Python's default parser reads them.
+async fn read_by_the_gateway(checks: &Checks, own_parser: bool) -> HashMap<String, Value> {
     let session = Session::of(INBOUND);
     let mut configurations: Vec<(&Value, Vec<&Check>)> = Vec::new();
     for check in &checks.cases {
@@ -349,25 +366,61 @@ async fn read_by_the_gateway(checks: &Checks) -> HashMap<String, Value> {
         let fake = GatewayFake::serving(&session, &config["gateway"]);
         let channel = cases[0].request()["channel_id"].as_str().unwrap();
         let channel = ChannelId::new(channel).unwrap();
-        let mut gateway = DiscordGateway::new(DiscordConfig::read(config), channel);
+        let config = DiscordConfig::read(config);
+        let ignore_bots = config.ignore_bots;
+        let mut gateway = DiscordGateway::new(config, channel.clone());
+        if own_parser {
+            gateway = gateway.with_own_parser();
+        }
         gateway.connect_to(fake.url());
         let mut events = gateway.start().unwrap();
         assert!(gateway.wait_until_connected().await);
+        let parser = Parser {
+            channel,
+            ignore_bots,
+            own: own_parser,
+        };
         for case in cases {
             fake.dispatched(case.request()["frame"].clone()).await;
-            given.insert(case.name.clone(), handed(&mut events));
+            given.insert(case.name.clone(), handed(&mut events, &parser));
         }
         gateway.stop().await;
     }
     given
 }
 
-/// What the gateway handed on so far, in the fixture's form.
-fn handed(events: &mut DiscordEvents) -> Value {
+/// How a case's source reads the messages handed unparsed: Python's
+/// default parser, on its channel, with its configuration's `ignore_bots`.
+struct Parser {
+    channel: ChannelId,
+    ignore_bots: bool,
+    /// Whether the gateway hands its messages unparsed.
+    own: bool,
+}
+
+/// What the gateway handed on so far, in the fixture's form: a message
+/// handed unparsed read by `parser`.
+fn handed(events: &mut DiscordEvents, parser: &Parser) -> Value {
     let (mut messages, mut reactions) = (Vec::new(), Vec::new());
     while let Some(event) = events.try_recv() {
         match event {
-            DiscordEvent::Message(message) => messages.push(message),
+            DiscordEvent::Message(message) => {
+                assert!(!parser.own, "a message parsed, handed to an own parser");
+                messages.push(message);
+            }
+            DiscordEvent::Unparsed {
+                message,
+                bot_user_id,
+            } => {
+                assert!(parser.own, "a message unparsed, handed to no own parser");
+                let read = parse_discord_message(
+                    &message,
+                    &parser.channel,
+                    bot_user_id.as_deref(),
+                    parser.ignore_bots,
+                );
+                messages.extend(read);
+            }
             DiscordEvent::Reaction(reaction) => {
                 reactions.push(serde_json::to_value(reaction).unwrap());
             }

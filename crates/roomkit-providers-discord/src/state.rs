@@ -280,6 +280,8 @@ fn is_guild_channel(data: &Value) -> bool {
 pub(crate) struct Shared {
     status: watch::Sender<GatewayStatus>,
     cache: Mutex<Cache>,
+    /// Why the gateway stands in error, where it does.
+    error: Mutex<Option<String>>,
 }
 
 impl Shared {
@@ -288,6 +290,7 @@ impl Shared {
         Self {
             status: watch::Sender::new(GatewayStatus::Stopped),
             cache: Mutex::new(Cache::default()),
+            error: Mutex::new(None),
         }
     }
 
@@ -312,6 +315,22 @@ impl Shared {
             }
             moved
         });
+    }
+
+    /// Why the gateway stands in error: what the last connection that
+    /// ended in error said, `None` before any did.
+    pub(crate) fn error(&self) -> Option<String> {
+        self.error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The connection ended in error, which `said` says, unless the
+    /// gateway was stopped meanwhile.
+    pub(crate) fn failed(&self, said: String) {
+        *self.error.lock().unwrap_or_else(PoisonError::into_inner) = Some(said);
+        self.advance(GatewayStatus::Error);
     }
 
     /// What the gateway made known, to read or to change.

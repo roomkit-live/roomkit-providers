@@ -286,9 +286,15 @@ impl std::fmt::Debug for Rest {
 impl Rest {
     /// The API with the bot's `token`.
     pub(crate) fn new(token: &str) -> Result<Self, Failure> {
+        Self::reading_for(token, READ_TIMEOUT)
+    }
+
+    /// The API with the bot's `token`, each request answered within `read`
+    /// (discord.py's session total, 300 seconds).
+    pub(crate) fn reading_for(token: &str, read: Duration) -> Result<Self, Failure> {
         let base = reqwest::Url::parse(BASE).map_err(|_| Failure::unbuilt("its endpoint"))?;
         let settings = Settings {
-            timeouts: Timeouts::new(READ_TIMEOUT, CONNECT_TIMEOUT)?,
+            timeouts: Timeouts::new(read, CONNECT_TIMEOUT)?,
             max_retries: 0,
             retry: RETRY,
             refused,
@@ -323,6 +329,20 @@ impl Rest {
     pub(crate) fn point_at(&mut self, address: std::net::SocketAddr) {
         let moved = self.client.pointed_at([&mut self.base], address);
         assert!(moved, "the endpoint is pointed at the fake");
+    }
+
+    /// The API as a replay drives it: its requests sent to `fake`, a
+    /// loopback address, over plain HTTP, its clock at `clock`, its waits
+    /// kept, which it gives back.
+    #[cfg(feature = "replay")]
+    pub(crate) fn replaying(
+        mut self,
+        fake: std::net::SocketAddr,
+        clock: f64,
+    ) -> Result<(Self, roomkit_providers_client::ReplayWaits), Failure> {
+        roomkit_providers_client::replayed_at([&mut self.base], fake)?;
+        let waits = self.client.replaying(clock);
+        Ok((self, waits))
     }
 
     /// What Discord answered `route` with `payload`, as discord.py's

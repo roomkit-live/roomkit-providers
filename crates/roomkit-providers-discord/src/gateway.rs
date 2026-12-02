@@ -25,7 +25,7 @@ use twilight_model::gateway::payload::outgoing::identify::IdentifyProperties;
 
 use crate::DiscordConfig;
 use crate::json::member;
-use crate::message::{DiscordReaction, ReactionAction, Reader, reaction};
+use crate::message::{DiscordMessage, DiscordReaction, ReactionAction, Reader, reaction};
 use crate::rest::PROVIDER;
 use crate::state::{GatewayStatus, Shared};
 
@@ -57,6 +57,16 @@ pub enum DiscordEvent {
     Message(InboundMessage),
     /// A reaction added or removed: what Python's source hands `on_event`.
     Reaction(DiscordReaction),
+    /// A message handed unparsed, by a gateway that hands its messages to a
+    /// host's own parser ([`DiscordGateway::with_own_parser`]): what
+    /// Python's source hands its `parser`, every message the gateway reads,
+    /// the bot's own among them.
+    Unparsed {
+        /// The message, as discord.py makes it.
+        message: DiscordMessage,
+        /// The bot's own user, as READY names it: Python's `bot_user_id`.
+        bot_user_id: Option<String>,
+    },
 }
 
 /// The events of a started gateway, in the order Discord sent them: a
@@ -134,6 +144,7 @@ impl DiscordGateway {
         let reader = Reader {
             channel_id,
             ignore_bots: config.ignore_bots,
+            own_parser: false,
         };
         Self {
             config,
@@ -144,10 +155,45 @@ impl DiscordGateway {
         }
     }
 
+    /// The gateway handing each message it reads unparsed
+    /// ([`DiscordEvent::Unparsed`]), for the host's own parser to read:
+    /// Python's `parser`. A host reads the default way of one with
+    /// [`parse_discord_message`](crate::parse_discord_message).
+    #[must_use]
+    pub fn with_own_parser(mut self) -> Self {
+        self.reader.own_parser = true;
+        self
+    }
+
     /// Connects to `url` instead of Discord's gateway: a test's fake.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "replay"))]
     pub(crate) fn connect_to(&mut self, url: String) {
         self.url = Some(url);
+    }
+
+    /// The gateway as a replay of recorded cases drives it, outside this
+    /// crate's tests: it connects to `url`, a local fake of Discord's
+    /// gateway, over plain WebSocket.
+    ///
+    /// # Errors
+    ///
+    /// A `url` that names no loopback address: a replay connects nowhere
+    /// off the machine.
+    #[cfg(feature = "replay")]
+    #[doc(hidden)]
+    pub fn replaying(mut self, url: &str) -> Result<Self, ProviderError> {
+        let read = reqwest::Url::parse(url).ok();
+        let address = read.as_ref().and_then(reqwest::Url::host_str);
+        let address = address.map(|host| host.trim_start_matches('[').trim_end_matches(']'));
+        let address = address.and_then(|host| host.parse::<std::net::IpAddr>().ok());
+        let over_ws = read.is_some_and(|url| url.scheme() == "ws");
+        if !(over_ws && address.is_some_and(|address| address.is_loopback())) {
+            return Err(refused(
+                "a replay connects to a loopback address only, over ws",
+            ));
+        }
+        self.connect_to(url.to_owned());
+        Ok(self)
     }
 
     /// The source's name: Python's `discord:<channel_id>`.
@@ -160,6 +206,14 @@ impl DiscordGateway {
     #[must_use]
     pub fn status(&self) -> GatewayStatus {
         self.shared.status()
+    }
+
+    /// Why the gateway stands in [`GatewayStatus::Error`]: the code and the
+    /// reason Discord closed its last connection for good with. `None`
+    /// before any connection ended so.
+    #[must_use]
+    pub fn error(&self) -> Option<String> {
+        self.shared.error()
     }
 
     pub(crate) const fn config(&self) -> &DiscordConfig {
@@ -322,7 +376,8 @@ impl Connection {
                     // twilight connects no more: Discord closed for good.
                     let (code, reason) = closed_with.unwrap_or_default();
                     tracing::error!(code, %reason, "the Discord gateway closed the connection");
-                    self.shared.advance(GatewayStatus::Error);
+                    let said = format!("Discord closed the gateway's connection: {code} {reason}");
+                    self.shared.failed(said.trim_end().to_owned());
                     break;
                 }
             }
@@ -356,7 +411,7 @@ impl Connection {
                 }
                 None
             }
-            "MESSAGE_CREATE" => self.reader.message(data, &cache).map(DiscordEvent::Message),
+            "MESSAGE_CREATE" => self.reader.handed(data, &cache),
             "MESSAGE_REACTION_ADD" => {
                 Some(DiscordEvent::Reaction(reaction(ReactionAction::Add, data)))
             }

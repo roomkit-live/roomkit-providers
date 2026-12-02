@@ -12,6 +12,13 @@ include = ["/LICENSE", "/README.md", "/src", "/tests"]
 keywords = ["discord", "bot", "gateway", "provider", "roomkit"]
 categories = ["api-bindings"]
 
+[features]
+# For a replay of recorded cases outside this crate's tests, a binding's:
+# the bot's requests are sent to a local fake of Discord's REST API, and the
+# gateway connects to a local fake of Discord's gateway. Not for a host:
+# nothing of it shows in the documentation.
+replay = ["roomkit-providers-client/replay"]
+
 [dependencies]
 # RoomKit's core: the Discord provider interface the bot implements, the
 # event a room delivers, the result a send answers, the message the gateway

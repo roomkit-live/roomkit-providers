@@ -5,7 +5,11 @@
 //!   known, and hands on each message it reads as an [`InboundMessage`]
 //!   (Python's `parse_discord_message`) and each reaction added or removed
 //!   ([`DiscordReaction`], the dict Python's `on_event` gets), as a stream
-//!   ([`DiscordEvents`]) a host hands to the kit.
+//!   ([`DiscordEvents`]) a host hands to the kit. For a host's own parser
+//!   (Python's `parser`), it hands each message unparsed instead
+//!   ([`DiscordGateway::with_own_parser`]): a [`DiscordMessage`], what
+//!   discord.py's `Message` holds of it, which [`parse_discord_message`]
+//!   reads as Python's does.
 //! - [`DiscordBot`]: Python's `DiscordBotProvider`. It sends a room's event
 //!   to a Discord channel and adds a reaction to a message, over Discord's
 //!   REST API, beside the gateway it is built over: the core's
@@ -48,7 +52,10 @@ mod testing;
 pub use bot::DiscordBot;
 pub use config::DiscordConfig;
 pub use gateway::{DiscordEvent, DiscordEvents, DiscordGateway};
-pub use message::{DiscordReaction, ReactionAction};
+pub use message::{
+    DiscordMessage, DiscordReaction, MessageAttachment, MessageAuthor, MessageChannel,
+    MessageGuild, MessageReference, ReactionAction, parse_discord_message,
+};
 pub use state::GatewayStatus;
 
 /// The README's example, compiled with the crate's documentation tests:

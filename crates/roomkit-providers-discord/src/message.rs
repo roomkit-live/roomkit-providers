@@ -1,13 +1,19 @@
 //! What the gateway hands on of a dispatch: a message, as Python's
 //! `parse_discord_message` reads it, and a reaction, as Python's source
 //! hands it to `on_event`.
+//!
+//! A message is read in two steps, as Python's source reads one: discord.py
+//! makes its `Message` of the dispatch and of what the gateway made known
+//! ([`DiscordMessage`]), then the source's parser reads that
+//! ([`parse_discord_message`]). A host's own parser is handed the first.
 
 use roomkit_core::model::{
     ChannelId, EventContent, InboundMessage, MediaContent, Metadata, TextContent,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::DiscordEvent;
 use crate::json::{id_of, member};
 use crate::state::Cache;
 
@@ -68,118 +74,152 @@ fn emoji_text(emoji: &Value) -> String {
     }
 }
 
-/// How the gateway reads a message.
-#[derive(Clone, Debug)]
-pub(crate) struct Reader {
-    /// The channel the messages arrive on: the source's `channel_id`.
-    pub(crate) channel_id: ChannelId,
-    /// Whether another bot's messages are left out.
-    pub(crate) ignore_bots: bool,
+/// A Discord message as Python's `parse_discord_message` reads it: the
+/// attributes of discord.py's `Message` it reads, each as discord.py makes
+/// it of the gateway's dispatch and of what the gateway made known. Its ids
+/// are written in their decimal digits.
+///
+/// What a host's own parser is handed (Python's `parser`), once the
+/// gateway hands its messages unparsed
+/// ([`DiscordGateway::with_own_parser`]), and what
+/// [`parse_discord_message`] reads.
+///
+/// [`DiscordGateway::with_own_parser`]: crate::DiscordGateway::with_own_parser
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscordMessage {
+    /// The message's id: `message.id`.
+    pub id: String,
+    /// Its text, `""` where it has none: `message.content`.
+    pub content: String,
+    /// Who wrote it: `message.author`.
+    pub author: MessageAuthor,
+    /// The channel it was posted in: `message.channel`.
+    pub channel: MessageChannel,
+    /// The guild it was posted in, where the gateway knows it:
+    /// `message.guild`, `None` in a direct message.
+    pub guild: Option<MessageGuild>,
+    /// Its attachments, in order: `message.attachments`.
+    pub attachments: Vec<MessageAttachment>,
+    /// What it answers, where it answers something: `message.reference`.
+    pub reference: Option<MessageReference>,
 }
 
-impl Reader {
-    /// The message a `MESSAGE_CREATE` dispatch, `data`, brings, as Python's
-    /// `parse_discord_message` reads it, `cache` what the gateway made
-    /// known: `None` for the bot's own message, another bot's where they
-    /// are left out, and one that carries neither text nor attachment.
-    pub(crate) fn message(&self, data: &Value, cache: &Cache) -> Option<InboundMessage> {
+/// Who wrote a message: discord.py's `message.author`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MessageAuthor {
+    /// The user's id: `author.id`.
+    pub id: Option<String>,
+    /// The user's name: `author.name`.
+    pub name: String,
+    /// The name Discord shows: `author.display_name`, the member's
+    /// nickname in a guild, else the user's global name, else the user's
+    /// name.
+    pub display_name: String,
+    /// Whether the user is a bot: `author.bot`.
+    pub bot: bool,
+}
+
+/// The channel a message was posted in: discord.py's `message.channel`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MessageChannel {
+    /// The channel's id: `channel.id`.
+    pub id: String,
+    /// Its name, `""` where the gateway knows none: a guild's channel or
+    /// thread the gateway made known has one, a direct message none.
+    pub name: String,
+}
+
+/// The guild a message was posted in: discord.py's `message.guild`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MessageGuild {
+    /// The guild's id: `guild.id`.
+    pub id: String,
+}
+
+/// An attachment of a message: one of discord.py's `message.attachments`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MessageAttachment {
+    /// Where it is downloaded from: `attachment.url`.
+    pub url: String,
+    /// Its media type, where Discord names one: `attachment.content_type`.
+    pub content_type: Option<String>,
+    /// Its file's name: `attachment.filename`.
+    pub filename: Option<String>,
+    /// Its size, in bytes: `attachment.size`.
+    pub size: Option<u64>,
+}
+
+/// What a message answers: discord.py's `message.reference`.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MessageReference {
+    /// The message answered, where the reference names one:
+    /// `reference.message_id`.
+    pub message_id: Option<String>,
+}
+
+impl DiscordMessage {
+    /// The message a `MESSAGE_CREATE` dispatch, `data`, brings, as
+    /// discord.py makes its `Message`: its channel's name and its guild
+    /// from `cache`, what the gateway made known.
+    pub(crate) fn read(data: &Value, cache: &Cache) -> Self {
         let author = member(data, "author");
-        let author_id = id_of(member(author, "id"));
-        if author_id.is_some() && author_id == cache.bot_user_id {
-            return None;
+        let guild_id = id_of(member(data, "guild_id")).filter(|id| cache.has_guild(id));
+        let channel_id = id_of(member(data, "channel_id")).unwrap_or_default();
+        // A guild's channel, which discord.py resolves in the guild it knows.
+        let known = guild_id.as_ref().and_then(|_| cache.channel(&channel_id));
+        let channel_name = known.map(|channel| channel.name.clone());
+        let attachments = member(data, "attachments").as_array();
+        let reference = member(data, "message_reference");
+        Self {
+            id: id_of(member(data, "id")).unwrap_or_default(),
+            content: text_of(member(data, "content")),
+            author: MessageAuthor {
+                id: id_of(member(author, "id")),
+                name: text_of(member(author, "username")),
+                display_name: display_name(data),
+                bot: member(author, "bot") == true,
+            },
+            channel: MessageChannel {
+                id: channel_id,
+                name: channel_name.unwrap_or_default(),
+            },
+            guild: guild_id.map(|id| MessageGuild { id }),
+            attachments: attachments
+                .into_iter()
+                .flatten()
+                .map(MessageAttachment::read)
+                .collect(),
+            reference: reference.is_object().then(|| MessageReference {
+                // discord.py reads the id as an integer: no id of 0 is one.
+                message_id: id_of(member(reference, "message_id"))
+                    .filter(|id| !id.trim_start_matches('0').is_empty()),
+            }),
         }
-        let author_bot = member(author, "bot") == true;
-        if self.ignore_bots && author_bot {
-            return None;
-        }
-        let text = member(data, "content").as_str().unwrap_or_default();
-        let attachments = member(data, "attachments")
-            .as_array()
-            .map_or(&[][..], Vec::as_slice);
-        let content = content_of(text, attachments)?;
-        let message_id = id_of(member(data, "id")).unwrap_or_default();
-        let metadata = metadata_of(data, cache, author_bot, &message_id, attachments);
-        let reference = member(member(data, "message_reference"), "message_id");
-        let mut message = InboundMessage::new(
-            self.channel_id.clone(),
-            author_id.unwrap_or_default(),
-            content,
-        );
-        // discord.py reads the id as an integer, and no id of 0 as none.
-        message.thread_id = id_of(reference).filter(|id| !id.trim_start_matches('0').is_empty());
-        message.external_id = Some(message_id.clone());
-        message.idempotency_key = Some(message_id);
-        message.metadata = metadata;
-        Some(message)
     }
 }
 
-/// The content of a message of `text` and `attachments`: the first
-/// attachment that has a URL, its caption the text; else the text; `None`
-/// where there is neither (Python's `_build_content`). An attachment whose
-/// URL the core refuses drops the message, as Python's model refuses it.
-fn content_of(text: &str, attachments: &[Value]) -> Option<EventContent> {
-    let first = attachments.first();
-    let url = first
-        .and_then(|first| member(first, "url").as_str())
-        .filter(|url| !url.is_empty());
-    if let (Some(attachment), Some(url)) = (first, url) {
-        let mime = member(attachment, "content_type")
-            .as_str()
-            .filter(|mime| !mime.is_empty());
-        let mut media = match MediaContent::new(url, mime.unwrap_or(UNTYPED)) {
-            Ok(media) => media,
-            Err(refused) => {
-                tracing::warn!(%refused, "a Discord attachment the core refuses");
-                return None;
-            }
-        };
-        media.filename = member(attachment, "filename").as_str().map(str::to_owned);
-        media.size_bytes = member(attachment, "size").as_u64();
-        media.caption = (!text.is_empty()).then(|| text.to_owned());
-        return Some(EventContent::Media(media));
+impl MessageAttachment {
+    /// An attachment of a dispatch, as discord.py's `Attachment` reads it.
+    fn read(attachment: &Value) -> Self {
+        let text = |name: &str| member(attachment, name).as_str().map(str::to_owned);
+        Self {
+            url: text("url").unwrap_or_default(),
+            content_type: text("content_type"),
+            filename: text("filename"),
+            size: member(attachment, "size").as_u64(),
+        }
     }
-    (!text.is_empty()).then(|| EventContent::Text(TextContent::new(text)))
 }
 
-/// What Python's parser writes of a message in its metadata: its guild
-/// where the gateway made it known, its channel and that channel's name,
-/// its author's name as Discord shows it, whether the author is a bot, the
-/// message's id, and every attachment's URL where it has more than one.
-fn metadata_of(
-    data: &Value,
-    cache: &Cache,
-    author_bot: bool,
-    message_id: &str,
-    attachments: &[Value],
-) -> Metadata {
-    let guild_id = id_of(member(data, "guild_id")).filter(|id| cache.has_guild(id));
-    let channel_id = id_of(member(data, "channel_id")).unwrap_or_default();
-    // A guild's channel, which discord.py resolves in the guild it knows.
-    let channel = guild_id.as_ref().and_then(|_| cache.channel(&channel_id));
-    let channel_name = channel
-        .map(|channel| channel.name.clone())
-        .unwrap_or_default();
-    let mut metadata = Metadata::new();
-    metadata.insert("guild_id".to_owned(), guild_id.unwrap_or_default().into());
-    metadata.insert("channel_id".to_owned(), channel_id.into());
-    metadata.insert("channel_name".to_owned(), channel_name.into());
-    metadata.insert("author_name".to_owned(), author_name(data).into());
-    metadata.insert("author_bot".to_owned(), author_bot.into());
-    metadata.insert("message_id".to_owned(), message_id.into());
-    if attachments.len() > 1 {
-        let urls = attachments
-            .iter()
-            .map(|attachment| Value::from(member(attachment, "url").as_str().unwrap_or_default()));
-        metadata.insert("attachment_urls".to_owned(), Value::Array(urls.collect()));
-    }
-    metadata
+/// A text of a dispatch, `""` where it holds none.
+fn text_of(value: &Value) -> String {
+    value.as_str().unwrap_or_default().to_owned()
 }
 
 /// The author's name as discord.py's `display_name` gives it: the
 /// member's nickname in a guild, else the user's global name, else the
 /// user's name.
-fn author_name(data: &Value) -> String {
+fn display_name(data: &Value) -> String {
     let author = member(data, "author");
     let named = |value: &Value| {
         value
@@ -193,12 +233,157 @@ fn author_name(data: &Value) -> String {
         .unwrap_or_default()
 }
 
+/// Python's `parse_discord_message(message, channel_id, *, bot_user_id,
+/// ignore_bots)`: the message a source emits of `message`, received on
+/// the channel `channel_id`. `None` for the bot's own message (its author
+/// is `bot_user_id`), another bot's where `ignore_bots` leaves them out,
+/// and one that carries neither text nor an attachment with a URL.
+///
+/// Its content is the first attachment, where it has a URL, the text its
+/// caption; else the text. Its metadata holds the guild's id (`""` in a
+/// direct message), the channel's id and name, the author's name as
+/// Discord shows it and whether the author is a bot, the message's id, and
+/// every attachment's URL where it has more than one. The message it
+/// answers is its `thread_id`.
+///
+/// ```
+/// use roomkit_core::model::ChannelId;
+/// use roomkit_providers_discord::{DiscordMessage, parse_discord_message};
+///
+/// let mut message = DiscordMessage::default();
+/// message.id = "900".to_owned();
+/// message.content = "hello".to_owned();
+/// message.author.id = Some("7".to_owned());
+/// let channel = ChannelId::new("discord").unwrap();
+/// let read = parse_discord_message(&message, &channel, Some("1"), true).unwrap();
+/// assert_eq!(read.sender_id, "7");
+/// assert!(parse_discord_message(&message, &channel, Some("7"), true).is_none());
+/// ```
+#[must_use]
+pub fn parse_discord_message(
+    message: &DiscordMessage,
+    channel_id: &ChannelId,
+    bot_user_id: Option<&str>,
+    ignore_bots: bool,
+) -> Option<InboundMessage> {
+    let author = &message.author;
+    if bot_user_id.is_some() && author.id.as_deref() == bot_user_id {
+        return None;
+    }
+    if ignore_bots && author.bot {
+        return None;
+    }
+    let content = content_of(&message.content, &message.attachments)?;
+    let mut read = InboundMessage::new(
+        channel_id.clone(),
+        author.id.clone().unwrap_or_default(),
+        content,
+    );
+    let reference = message.reference.as_ref();
+    let answered = reference.and_then(|reference| reference.message_id.clone());
+    read.thread_id = answered.filter(|id| !id.is_empty());
+    read.external_id = Some(message.id.clone());
+    read.idempotency_key = Some(message.id.clone());
+    read.metadata = metadata_of(message);
+    Some(read)
+}
+
+/// How the gateway reads a message.
+#[derive(Clone, Debug)]
+pub(crate) struct Reader {
+    /// The channel the messages arrive on: the source's `channel_id`.
+    pub(crate) channel_id: ChannelId,
+    /// Whether another bot's messages are left out.
+    pub(crate) ignore_bots: bool,
+    /// Whether each message is handed unparsed, for a host's own parser.
+    pub(crate) own_parser: bool,
+}
+
+impl Reader {
+    /// What the gateway hands on of a `MESSAGE_CREATE` dispatch, `data`,
+    /// `cache` what it made known: the message unparsed for a host's own
+    /// parser, else the message Python's default parser reads of it, if
+    /// any.
+    pub(crate) fn handed(&self, data: &Value, cache: &Cache) -> Option<DiscordEvent> {
+        if self.own_parser {
+            let message = DiscordMessage::read(data, cache);
+            let bot_user_id = cache.bot_user_id.clone();
+            return Some(DiscordEvent::Unparsed {
+                message,
+                bot_user_id,
+            });
+        }
+        self.message(data, cache).map(DiscordEvent::Message)
+    }
+
+    /// The message a `MESSAGE_CREATE` dispatch, `data`, brings, as Python's
+    /// source reads it through its default parser, `cache` what the
+    /// gateway made known.
+    pub(crate) fn message(&self, data: &Value, cache: &Cache) -> Option<InboundMessage> {
+        let message = DiscordMessage::read(data, cache);
+        let bot_user_id = cache.bot_user_id.as_deref();
+        parse_discord_message(&message, &self.channel_id, bot_user_id, self.ignore_bots)
+    }
+}
+
+/// The content of a message of `text` and `attachments`: the first
+/// attachment, where it has a URL, its caption the text; else the text;
+/// `None` where there is neither (Python's `_build_content`). An attachment
+/// whose URL the core refuses drops the message, as Python's model refuses
+/// it.
+fn content_of(text: &str, attachments: &[MessageAttachment]) -> Option<EventContent> {
+    let first = attachments.first().filter(|first| !first.url.is_empty());
+    if let Some(attachment) = first {
+        let mime = attachment.content_type.as_deref();
+        let mime = mime.filter(|mime| !mime.is_empty());
+        let mut media = match MediaContent::new(&attachment.url, mime.unwrap_or(UNTYPED)) {
+            Ok(media) => media,
+            Err(refused) => {
+                tracing::warn!(%refused, "a Discord attachment the core refuses");
+                return None;
+            }
+        };
+        media.filename.clone_from(&attachment.filename);
+        media.size_bytes = attachment.size;
+        media.caption = (!text.is_empty()).then(|| text.to_owned());
+        return Some(EventContent::Media(media));
+    }
+    (!text.is_empty()).then(|| EventContent::Text(TextContent::new(text)))
+}
+
+/// What Python's parser writes of a message in its metadata: its guild's
+/// id, its channel's id and name, its author's name as Discord shows it,
+/// whether the author is a bot, the message's id, and every attachment's
+/// URL where it has more than one.
+fn metadata_of(message: &DiscordMessage) -> Metadata {
+    let (author, channel) = (&message.author, &message.channel);
+    let guild_id = message.guild.as_ref().map(|guild| guild.id.clone());
+    let author_name = if author.display_name.is_empty() {
+        &author.name
+    } else {
+        &author.display_name
+    };
+    let mut metadata = Metadata::new();
+    metadata.insert("guild_id".to_owned(), guild_id.unwrap_or_default().into());
+    metadata.insert("channel_id".to_owned(), channel.id.clone().into());
+    metadata.insert("channel_name".to_owned(), channel.name.clone().into());
+    metadata.insert("author_name".to_owned(), author_name.clone().into());
+    metadata.insert("author_bot".to_owned(), author.bot.into());
+    metadata.insert("message_id".to_owned(), message.id.clone().into());
+    if message.attachments.len() > 1 {
+        let urls = message.attachments.iter();
+        let urls = urls.map(|attachment| Value::from(attachment.url.clone()));
+        metadata.insert("attachment_urls".to_owned(), Value::Array(urls.collect()));
+    }
+    metadata
+}
+
 #[cfg(test)]
 mod tests {
     use roomkit_core::model::ChannelId;
     use serde_json::json;
 
-    use super::{Reader, emoji_text};
+    use super::{DiscordMessage, Reader, emoji_text, parse_discord_message};
     use crate::state::Cache;
 
     // discord.py's `parse_ready` adds each guild READY lists: a message of
@@ -211,12 +396,50 @@ mod tests {
         let reader = Reader {
             channel_id: ChannelId::new("discord").unwrap(),
             ignore_bots: true,
+            own_parser: false,
         };
         let data = json!({"id": "900", "guild_id": "100", "channel_id": "111", "content": "hi",
                           "author": {"id": "7", "username": "ann"}, "attachments": []});
         let message = reader.message(&data, &cache).unwrap();
         assert_eq!(message.metadata["guild_id"], "100");
         assert_eq!(message.metadata["channel_name"], "");
+    }
+
+    // A message is read as discord.py's `Message` holds it: the member's
+    // nickname its author's display name, a reference of no id none, and
+    // its attachments in order, each as Discord names it.
+    #[test]
+    fn a_dispatch_is_read_as_discord_py_s_message() {
+        let mut cache = Cache::default();
+        cache.ready(&json!({"user": {"id": "1"}, "guilds": []}));
+        let data = json!({"id": "900", "channel_id": "160", "content": "",
+                          "author": {"id": "7", "username": "ann", "global_name": "Ann"},
+                          "member": {"nick": "Annie"},
+                          "message_reference": {"message_id": "0"},
+                          "attachments": [{"url": "https://cdn/a.png", "size": 3},
+                                          {"url": "https://cdn/b", "content_type": ""}]});
+        let message = DiscordMessage::read(&data, &cache);
+        let written = serde_json::to_value(&message).unwrap();
+        assert_eq!(
+            written,
+            json!({"id": "900", "content": "",
+                   "author": {"id": "7", "name": "ann", "display_name": "Annie", "bot": false},
+                   "channel": {"id": "160", "name": ""}, "guild": null,
+                   "attachments": [
+                       {"url": "https://cdn/a.png", "content_type": null, "filename": null,
+                        "size": 3},
+                       {"url": "https://cdn/b", "content_type": "", "filename": null,
+                        "size": null}],
+                   "reference": {"message_id": null}})
+        );
+        let channel = ChannelId::new("discord").unwrap();
+        let read = parse_discord_message(&message, &channel, Some("1"), true).unwrap();
+        assert_eq!(read.thread_id, None);
+        assert_eq!(read.metadata["author_name"], "Annie");
+        assert_eq!(
+            read.metadata["attachment_urls"].as_array().unwrap().len(),
+            2
+        );
     }
 
     // discord.py's `str(PartialEmoji)` of each.
