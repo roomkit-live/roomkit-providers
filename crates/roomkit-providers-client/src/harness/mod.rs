@@ -32,6 +32,7 @@
     reason = "test support: a replay fails its test by panicking"
 )]
 
+pub mod buzz;
 mod compare;
 mod delivery;
 pub mod discord;
