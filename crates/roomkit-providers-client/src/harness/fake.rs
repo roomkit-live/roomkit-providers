@@ -20,6 +20,9 @@ use tokio_rustls::TlsAcceptor;
 pub enum Reply {
     /// Reads the request and closes the connection: no answer comes.
     Refused,
+    /// Reads the request and resets the connection: closed with no
+    /// linger, the client reads a reset (`ECONNRESET`), not an end.
+    Reset,
     /// Reads the request and never answers.
     Silent,
     /// Answers with a status, headers and a body.
@@ -219,7 +222,11 @@ impl Fake {
                 let kept = Arc::clone(&kept);
                 let answer: Answering = match tls.clone() {
                     // The reply is the next when the connection is taken.
-                    None => Box::pin(answer(socket, next_of(&replies), kept, telling)),
+                    None => {
+                        let reply = next_of(&replies);
+                        reset_if_asked(&socket, &reply);
+                        Box::pin(answer(socket, reply, kept, telling))
+                    }
                     Some(tls) => {
                         Box::pin(greeted(tls, socket, Arc::clone(&replies), kept, telling))
                     }
@@ -318,8 +325,20 @@ async fn greeted(
     told: Arc<Told>,
 ) {
     match tls.accept(socket).await {
-        Ok(socket) => answer(socket, next_of(&replies), seen, told).await,
+        Ok(socket) => {
+            let reply = next_of(&replies);
+            reset_if_asked(socket.get_ref().0, &reply);
+            answer(socket, reply, seen, told).await;
+        }
         Err(_) => told.turned_away.notify_one(),
+    }
+}
+
+/// Sets `socket` to close with no linger where `reply` resets it: dropped,
+/// it sends a reset.
+fn reset_if_asked(socket: &TcpStream, reply: &Reply) {
+    if matches!(reply, Reply::Reset) {
+        socket.set_zero_linger().ok();
     }
 }
 
@@ -347,7 +366,7 @@ async fn answer(
     told.received.notify_one();
     let closed = &*told;
     let (status, headers, body) = match reply {
-        Reply::Refused => return,
+        Reply::Refused | Reply::Reset => return,
         Reply::Silent => return hold(socket, closed).await,
         Reply::Tunnel(to) => return carry(socket, to).await,
         Reply::Answer {

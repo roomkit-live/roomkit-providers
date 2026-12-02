@@ -78,6 +78,9 @@ WEBHOOK_SEND = "webhook_send"
 # How the reads of a body fail after its chunks.
 LOST = "the connection is lost"
 TIMEOUT = "the read times out"
+# A connection the server resets once it read the request: it closes it
+# with no linger, so the client reads a reset, not an end.
+RESET = "the connection is reset"
 
 # The fields of ``AIContext`` a provider reads: the contract's request.
 REQUEST_FIELDS = {

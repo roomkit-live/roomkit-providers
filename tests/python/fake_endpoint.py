@@ -17,6 +17,7 @@ import asyncio
 import shutil
 import socket
 import ssl
+import struct
 import subprocess
 import tempfile
 import threading
@@ -32,6 +33,12 @@ DEADLINE = 30.0
 @dataclass(frozen=True)
 class Refused:
     """Reads the request and closes the connection: no answer comes."""
+
+
+@dataclass(frozen=True)
+class Reset:
+    """Reads the request and resets the connection: closed with no linger,
+    the client reads a reset (``ECONNRESET``), not an end."""
 
 
 @dataclass(frozen=True)
@@ -74,7 +81,7 @@ class Tunnel:
     port: int
 
 
-Reply = Refused | Silent | Whole | Reads | Tunnel
+Reply = Refused | Reset | Silent | Whole | Reads | Tunnel
 
 
 @dataclass
@@ -231,6 +238,11 @@ class Fake:
         self.seen.append(seen)
         await self._received.tell()
         if isinstance(reply, Refused):
+            return
+        if isinstance(reply, Reset):
+            held = writer.get_extra_info("socket")
+            held.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            writer.transport.abort()
             return
         if isinstance(reply, Silent):
             return await self._hold(reader)

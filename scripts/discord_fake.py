@@ -22,6 +22,8 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import socket
+import struct
 import sys
 from dataclasses import dataclass, field
 from typing import Any
@@ -29,7 +31,17 @@ from typing import Any
 import aiohttp
 from aiohttp import web
 from discord_objects import application, bot_user, guild_create, ready
-from wire_capture import KEY, LOST, Reply, answer, answered, named_key, request_form
+from wire_capture import (
+    KEY,
+    LOST,
+    RESET,
+    Reply,
+    answer,
+    answered,
+    named_key,
+    read_bytes,
+    request_form,
+)
 
 # Where Discord's REST API is, as discord.py names it, and its path.
 DISCORD = "https://discord.com/api/v10"
@@ -235,8 +247,12 @@ class Fake:
             await session.released.wait()
         if reply.failure == LOST:
             request.transport.abort()
+        if reply.failure == RESET:
+            reset(request)
         if reply.failure is not None:
             return web.Response(status=504)
+        if reply.chunks is not None:
+            return await cut(request, reply)
         return response_of(reply)
 
     # -- The gateway --
@@ -284,6 +300,33 @@ class Fake:
         await session.socket.send_str(json.dumps(frame))
         session.frames.append(frame)
         return frame
+
+
+def reset(request: web.Request) -> None:
+    """Closes the connection of ``request`` with no linger: the client reads
+    a reset."""
+    held = request.transport.get_extra_info("socket")
+    held.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    request.transport.abort()
+
+
+async def cut(request: web.Request, reply: Reply) -> web.StreamResponse:
+    """The answer ``reply`` writes in chunks, its head and each of its
+    chunks sent, then its connection lost before the chunk that ends it:
+    the body is cut after the head."""
+    if reply.cut != LOST:
+        raise AssertionError(f"a body the fake cannot end: {reply.cut}")
+    response = web.StreamResponse(status=reply.status, headers=reply.headers)
+    response.enable_chunked_encoding()
+    await response.prepare(request)
+    for chunk in reply.chunks or []:
+        await response.write(read_bytes(chunk))
+    # What was written is in the system's hands before the connection is
+    # dropped: dropping it discards only what the transport still holds.
+    if request.transport.get_write_buffer_size():
+        raise AssertionError("the cut body is not sent whole")
+    request.transport.abort()
+    return response
 
 
 def response_of(reply: Reply) -> web.Response:

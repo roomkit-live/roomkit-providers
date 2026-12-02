@@ -482,6 +482,9 @@ fn reply_of(answered: &Answered) -> Reply {
         // are served alike: the request is read, then the connection
         // closed with no answer.
         Some("connection refused" | "the connection is lost") => return Reply::Refused,
+        // A reset: the request read, then the connection closed with no
+        // linger.
+        Some("the connection is reset") => return Reply::Reset,
         Some(_) => return Reply::Silent,
         None => {}
     }
