@@ -229,6 +229,11 @@ impl DiscordBot {
             .target(&channel_id)
             .await
             .map_err(|looked| self.raised(looked))?;
+        // A channel that takes no message drops the reaction, as RoomKit's
+        // provider drops it.
+        if !target.messageable {
+            return Ok(());
+        }
         let route = Route::message(&target.id, &message_id);
         let message = self.request(&route, &Payload::default()).await?;
         let answered_id = message
@@ -417,7 +422,8 @@ impl DiscordProvider for DiscordBot {
 
     /// Adds the bot's reaction `emoji` to the message `message_id` of the
     /// channel `channel_id`: Python's `send_reaction`. Nothing before the
-    /// gateway is connected.
+    /// gateway is connected, nor in a channel that takes no message (a
+    /// category, a forum, a media channel), once it is found.
     ///
     /// # Errors
     ///

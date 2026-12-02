@@ -356,9 +356,11 @@ class Provider[S](RoomKitDiscordProvider):
 
     async def send_reaction(self, channel_id: str, message_id: str, emoji: str) -> None:
         """Add the reaction ``emoji`` to the message ``message_id`` of the
-        channel ``channel_id``, as RoomKit's provider adds one. An id that
-        is no Discord id raises ``ValueError`` in RoomKit's words, which
-        name the value as the caller gave it."""
+        channel ``channel_id``, as RoomKit's provider adds one: none in a
+        channel the bot cannot find or that takes no message (a category,
+        a forum, a media channel). An id that is no Discord id raises
+        ``ValueError`` in RoomKit's words, which name the value as the
+        caller gave it."""
         _process.start()
         given = (channel_id, message_id)
         channel, message = (_handed(value) for value in given)

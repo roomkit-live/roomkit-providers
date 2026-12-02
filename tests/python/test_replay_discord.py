@@ -47,7 +47,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_bot(self) -> None:
         counts, wrong = await every_send()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 82, "named": 8})
+        self.assertEqual(counts, {"as Python": 88, "named": 8})
 
 
 class EveryDispatchIsReadAsPython(unittest.IsolatedAsyncioTestCase):
