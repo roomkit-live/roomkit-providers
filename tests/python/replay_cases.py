@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
-from fake_endpoint import Fake, Reads, Refused, Reply, Seen, Silent, Whole
+from fake_endpoint import Fake, Reads, Refused, Reply, Reset, Seen, Silent, Whole
 from pydantic import BaseModel
 from roomkit.providers.ai import (
     API_KEY_METADATA_KEY,
@@ -74,6 +74,9 @@ UNREAD = "the request is refused: "
 
 # How a recorded stream of reads ends, as the fake serves it.
 ENDINGS = {"the stream ends": "ends", "the connection is lost": "lost"}
+# The failures the fake serves at once, the request read: no timeout ends
+# them.
+REFUSED, RESET = "connection refused", "the connection is reset"
 
 # How a case whose fake goes silent is set apart (`set_apart`).
 NEVER_ANSWERED, SILENT_UNDER_WAY = "never answered", "silent under way"
@@ -152,7 +155,7 @@ def goes_silent(exchange: dict[str, Any]) -> bool:
     response = exchange["response"]
     failed = response.get("failure")
     reads = response.get("chunks")
-    return (failed is not None and failed != "connection refused") or (
+    return (failed is not None and failed not in (REFUSED, RESET)) or (
         reads is not None and response.get("then") not in ENDINGS
     )
 
@@ -192,7 +195,8 @@ def chunk_bytes(chunk: str | dict[str, str]) -> bytes:
 def reply_of(answered: dict[str, Any]) -> Reply:
     failed = answered.get("failure")
     if failed is not None:
-        return Refused() if failed == "connection refused" else Silent()
+        served = {REFUSED: Refused(), RESET: Reset()}
+        return served.get(failed, Silent())
     status, headers = answered["status"], answered.get("headers", {})
     if answered.get("chunks") is not None:
         reads = [chunk_bytes(chunk) for chunk in answered["chunks"]]

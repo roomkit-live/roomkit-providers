@@ -105,7 +105,11 @@ pub async fn refuses_a_stream_served_in_one_piece<P: Replays + AiProvider>(
             headers,
             body: Body::Reads(vec![reads.concat()], ending),
         },
-        other @ (Reply::Answer { .. } | Reply::Refused | Reply::Silent | Reply::Tunnel(_)) => other,
+        other @ (Reply::Answer { .. }
+        | Reply::Refused
+        | Reply::Reset
+        | Reply::Silent
+        | Reply::Tunnel(_)) => other,
     };
     for (name, reads) in streams {
         let case = fixture.case(name);

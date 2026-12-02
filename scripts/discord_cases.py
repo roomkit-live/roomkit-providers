@@ -47,11 +47,13 @@ from wire_capture import (
     KEY,
     LOST,
     REFUSED,
+    RESET,
     TIMED_OUT,
     Case,
     Reply,
     annotate,
     answer,
+    half,
     page,
     registrar,
 )
@@ -595,6 +597,24 @@ case(
     found(UNCACHED_CHANNEL),
     created(channel_id=UNCACHED),
 )
+case("the_connection_reset", TRANSPORT, CALL, CONFIG, send(), Reply(failure=RESET))
+case(
+    "the_channel_read_reset",
+    TRANSPORT,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    *(Reply(failure=RESET),) * 2,
+)
+case("the_answer_cut", TRANSPORT, CALL, CONFIG, send(), half(created().body, LOST))
+case(
+    "the_channel_read_cut",
+    TRANSPORT,
+    CALL,
+    CONFIG,
+    send(to=UNCACHED),
+    half(UNCACHED_CHANNEL, LOST),
+)
 
 # -- A reaction --------------------------------------------------------------------------------
 
@@ -688,6 +708,23 @@ case(
     NOT_STARTED,
     reaction(channel_id="general"),
 )
+case(
+    "a_reaction_s_message_read_cut",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(),
+    half(EARLIER_MESSAGE.body, LOST),
+)
+case(
+    "a_reaction_s_answer_cut",
+    REACTION,
+    CALL,
+    CONFIG,
+    reaction(),
+    EARLIER_MESSAGE,
+    half({"message": "Reaction added.", "code": 0}, LOST),
+)
 
 TIMED_OUT_NOTE = (
     "The fake reads the request and never answers. discord.py's session waits 300 s "
@@ -703,6 +740,16 @@ LOST_AGAIN_NOTE = (
     "connection is lost, before discord.py reads the failure; a connection refused or a "
     "timeout it does not send again."
 )
+RESET_NOTE = (
+    "The fake reads the request and closes its connection with no linger: the client "
+    "reads a reset (ECONNRESET, errno 104 on Linux, which aiohttp's words carry). "
+    "aiohttp sends a GET once more, as for a connection lost."
+)
+CUT_NOTE = (
+    "The fake answers the head, then the first half of the body in one chunk, then "
+    "drops the connection before the chunk that ends the body: aiohttp raises "
+    "ClientPayloadError, and sends no request again, an idempotent one included."
+)
 annotate(
     CASES,
     "note",
@@ -713,6 +760,12 @@ annotate(
         "the_channel_read_refused": REFUSED_NOTE,
         "the_channel_read_lost": LOST_AGAIN_NOTE,
         "the_channel_read_lost_then_found": LOST_AGAIN_NOTE,
+        "the_connection_reset": RESET_NOTE,
+        "the_channel_read_reset": RESET_NOTE,
+        "the_answer_cut": CUT_NOTE,
+        "the_channel_read_cut": CUT_NOTE,
+        "a_reaction_s_message_read_cut": CUT_NOTE,
+        "a_reaction_s_answer_cut": CUT_NOTE,
         "a_channel_read_failing": (
             "discord.py tries a 500, 502, 504 or 524 five times, waiting 1 + 2 x the tries "
             "already made after each, the last included, then raises."
