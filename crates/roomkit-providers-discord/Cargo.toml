@@ -1,0 +1,62 @@
+[package]
+name = "roomkit-providers-discord"
+description = "The Discord bot provider and gateway: a room's messages sent to Discord's channels, and Discord's messages and reactions read from its gateway, held to the cases of RoomKit's Python provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/src", "/tests"]
+keywords = ["discord", "bot", "gateway", "provider", "roomkit"]
+categories = ["api-bindings"]
+
+[dependencies]
+# RoomKit's core: the Discord provider interface the bot implements, the
+# event a room delivers, the result a send answers, the message the gateway
+# reads, and the telemetry a send's measure is recorded on.
+roomkit = { workspace = true }
+roomkit-ai = { workspace = true }
+roomkit-core = { workspace = true }
+# The HTTP client the bot's requests are sent on: its request, the bounds
+# of an answer, the one exit of its failures, and what the delivery
+# providers record alike.
+roomkit-providers-client = { workspace = true }
+# The stream the gateway's events come as, and the shard's, read item by
+# item.
+futures-core = { workspace = true }
+futures-util = { workspace = true }
+# The URL, the method and the headers of a request, as the client takes
+# them. `rustls-no-provider` makes the HTTP client take the configuration
+# given it.
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+# The provider of the gateway's TLS where the process has none: ring, the
+# one the HTTP client's TLS runs on. twilight builds its TLS with the
+# process's provider.
+rustls = { workspace = true, features = ["ring", "std", "tls12"] }
+serde = { workspace = true, features = ["derive"] }
+# `preserve_order` keeps an object's members in order, as discord.py writes
+# a message's body.
+serde_json = { workspace = true, features = ["preserve_order"] }
+# The gateway's task, its events' channel, its state's watch, and the waits
+# of the rate limits.
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tracing = { workspace = true }
+# Discord's gateway protocol: the connection, its heartbeats, its resumes
+# and reconnections. No compression is asked for, and no REST client is
+# built: the bot sends its requests on the shared client. A server's
+# certificate is checked against the public web PKI roots.
+twilight-gateway = { version = "0.18", default-features = false, features = ["rustls-webpki-roots"] }
+# The properties the gateway identifies its client by, which twilight's
+# configuration takes.
+twilight-model = { version = "0.18", default-features = false }
+
+[dev-dependencies]
+# The replay of the recorded cases, the local fakes of Discord's REST
+# endpoint and of its gateway.
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "sync", "test-util"] }
+
+[lints]
+workspace = true

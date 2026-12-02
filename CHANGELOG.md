@@ -19,6 +19,14 @@ nothing has been released yet.
 
 ### Added
 
+- The Discord bot provider and gateway, in Rust: `DiscordBot`, `DiscordGateway`
+  and `DiscordConfig` in `roomkit-providers-discord`, RoomKit's Python
+  `DiscordBotProvider` and `DiscordGatewaySource` (RMK-2347). The gateway
+  connects on twilight-gateway and hands on each message, read as
+  `parse_discord_message` reads it, and each reaction; the bot implements the
+  core's `DiscordProvider` over Discord's REST API, with discord.py's rate
+  limits, tries and words of a refusal. Held to the cases captured on
+  RoomKit's Python provider: sends 53 and 8 named, dispatches 25.
 - The generic HTTP webhook provider in Python: `roomkit_providers.http.webhook`
   (`WebhookHTTP`, `HTTPProviderConfig`, `parse_http_webhook`), RoomKit's
   `WebhookHTTPProvider` over the Rust provider, which takes RoomKit's own

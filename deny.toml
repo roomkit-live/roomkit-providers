@@ -45,6 +45,17 @@ exceptions = [
     # crate depends on either.
     { crate = "redis", allow = ["BSD-3-Clause"] },
     { crate = "xxhash-rust@=0.8.21", allow = ["BSL-1.0"] },
+    # The Discord gateway's connection (roomkit-providers-discord): its
+    # identification, heartbeats, resumes and reconnections.
+    { crate = "twilight-gateway", allow = ["ISC"] },
+    # The queue twilight-gateway paces its identifications with.
+    { crate = "twilight-gateway-queue", allow = ["ISC"] },
+    # The payloads twilight-gateway writes: the IDENTIFY, the heartbeat, the
+    # RESUME, and the properties the gateway identifies its client by.
+    { crate = "twilight-model", allow = ["ISC"] },
+    # The SHA-1 of the WebSocket handshake twilight-gateway asks of its
+    # WebSocket client.
+    { crate = "sha1_smol", allow = ["BSD-3-Clause"] },
     # PyO3's detection of the build's target, in the Python binding's tree
     # alone (`make python-check`): a build script's dependency.
     { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },

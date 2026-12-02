@@ -1,0 +1,371 @@
+//! The bot and the gateway held to the cases captured on RoomKit's Python
+//! `DiscordBotProvider` and `DiscordGatewaySource`
+//! (`tests/fixtures/python_discord_cases.json` and
+//! `python_discord_inbound_cases.json`, written by
+//! `scripts/generate_discord_cases.py`): the same requests sent and the
+//! same result given by each method, the same session with the gateway
+//! where it is not named, and the same messages and reactions handed on of
+//! each dispatch.
+
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::time::Instant;
+
+use roomkit::ChannelError;
+use roomkit::providers::discord::DiscordProvider;
+use roomkit_ai::{ProviderError, ProviderErrorOptions};
+use roomkit_core::model::ChannelId;
+use roomkit_providers_client::Client;
+use roomkit_providers_client::harness::Replays;
+use roomkit_providers_client::harness::discord::{
+    self, Asked, Called, Discords, GatewayFake, MEASURES, NONCE, RESULT, Session, SessionEntry,
+    dispatched, event, held_to, refuses, replayed_or_named, session_differences,
+};
+use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says};
+use roomkit_providers_client::harness::self_test::REQUEST;
+use roomkit_providers_client::harness::sms::webhook::{self, Check, Checks};
+use serde_json::Value;
+
+use crate::{DiscordBot, DiscordConfig, DiscordEvent, DiscordEvents, DiscordGateway};
+
+const FIXTURE: &str = include_str!("../tests/fixtures/python_discord_cases.json");
+const INBOUND: &str = include_str!("../tests/fixtures/python_discord_inbound_cases.json");
+
+/// The bot of a case, over a gateway connected to a fake that made known
+/// what the case's `gateway` says; or over a gateway never started.
+struct ReplayedBot {
+    bot: DiscordBot,
+    gateway: DiscordGateway,
+    /// The fake gateway, for a gateway started.
+    fake: Option<GatewayFake>,
+    /// Whether the fake sends READY.
+    ready: bool,
+    /// The gateway's events, which no case reads.
+    _events: Option<DiscordEvents>,
+}
+
+impl Replays for ReplayedBot {
+    const KEY_HEADER: &'static str = "authorization";
+
+    fn built(config: &Value) -> Result<Self, ProviderError> {
+        let channel = ChannelId::new("discord").expect("a channel id");
+        let mut gateway = DiscordGateway::new(DiscordConfig::read(config), channel);
+        let made_known = &config["gateway"];
+        let (fake, events) = if made_known.is_null() {
+            (None, None)
+        } else {
+            let fake = GatewayFake::serving(&Session::of(FIXTURE), made_known);
+            gateway.connect_to(fake.url());
+            let events = gateway.start()?;
+            (Some(fake), Some(events))
+        };
+        Ok(Self {
+            bot: DiscordBot::new(&gateway)?,
+            gateway,
+            fake,
+            ready: made_known["ready"] == true,
+            _events: events,
+        })
+    }
+
+    fn client(&mut self) -> &mut Client {
+        self.bot.client_mut()
+    }
+
+    fn point_at(&mut self, fake: SocketAddr) {
+        self.bot.point_at(fake);
+    }
+}
+
+impl ReplayedBot {
+    /// Returns once the gateway stands where the case's has it: connected
+    /// where the fake sends READY, identified and waiting where it does not.
+    async fn settled(&self) {
+        let Some(fake) = &self.fake else {
+            return;
+        };
+        fake.identified().await;
+        if self.ready {
+            assert!(
+                self.gateway.wait_until_connected().await,
+                "the gateway connects"
+            );
+        }
+    }
+}
+
+/// A `ChannelError` as the error a replay compares.
+fn provider_error(error: ChannelError) -> ProviderError {
+    match error.downcast::<ProviderError>() {
+        Ok(error) => *error,
+        Err(other) => ProviderError::new(other.to_string(), ProviderErrorOptions::default()),
+    }
+}
+
+impl Discords for ReplayedBot {
+    const KEY: &'static str = "bot_token";
+
+    fn asked<'a>(&'a self, asked: &'a Asked) -> Called<'a> {
+        Box::pin(async move {
+            self.settled().await;
+            match asked {
+                Asked::Send {
+                    content,
+                    to,
+                    thread_id,
+                } => {
+                    let event = event((**content).clone(), thread_id.as_deref());
+                    let to = Asked::recipient(to);
+                    let sent = DiscordProvider::send(&self.bot, &event, &to).await;
+                    let sent = sent.map_err(provider_error)?;
+                    Ok(serde_json::to_value(sent).expect("a result is written as JSON"))
+                }
+                Asked::SendReaction {
+                    channel_id,
+                    message_id,
+                    emoji,
+                } => {
+                    let reacted = self.bot.send_reaction(channel_id, message_id, emoji).await;
+                    reacted.map_err(provider_error)?;
+                    Ok(Value::Null)
+                }
+            }
+        })
+    }
+}
+
+/// Why a reaction Discord refused is an error no provider reproduces.
+const RAISED_REFUSAL: &str = "Python's send_reaction raises discord.py's exception, which \
+     no provider reproduces. The bot fails with Discord's status and discord.py's words of \
+     the refusal.";
+
+/// Why a channel of no id is an error no provider reproduces.
+const RAISED_VALUE_ERROR: &str = "Python's send_reaction raises the ValueError of int(), \
+     which no provider reproduces. The bot fails with its words, before any request.";
+
+/// Why a request that got no answer is an error no provider reproduces.
+const RAISED_TRANSPORT: &str = "Python's send raises aiohttp's exception, which no provider \
+     reproduces; whether it should answer a result instead is questioned. The bot fails as \
+     well, with the shared client's words, worth another try.";
+
+/// The failure of a refusal Discord answered `status` with.
+const fn refusal(requests: usize, status: u16, said: &'static str) -> Instead {
+    let does = Does::Fails(Some(status), false, None, Says::Exactly(said));
+    Instead { requests, does }
+}
+
+/// The failure of a request that got no answer.
+const fn unanswered(said: &'static str) -> Instead {
+    let does = Does::Fails(None, true, None, Says::Exactly(said));
+    Instead { requests: 1, does }
+}
+
+const ONLY_PYTHON: [Entry; 8] = [
+    (
+        "a_reaction_to_an_unknown_message",
+        RAISED_REFUSAL,
+        &["a NotFound no provider reproduces"],
+        refusal(1, 404, "404 Not Found (error code: 10008): Unknown Message"),
+    ),
+    (
+        "a_reaction_in_an_unknown_channel",
+        RAISED_REFUSAL,
+        &["a NotFound no provider reproduces"],
+        refusal(1, 404, "404 Not Found (error code: 10003): Unknown Channel"),
+    ),
+    (
+        "a_reaction_of_an_unknown_emoji",
+        RAISED_REFUSAL,
+        &["a HTTPException no provider reproduces"],
+        refusal(2, 400, "400 Bad Request (error code: 10014): Unknown Emoji"),
+    ),
+    (
+        "a_reaction_forbidden",
+        RAISED_REFUSAL,
+        &["a Forbidden no provider reproduces"],
+        refusal(
+            2,
+            403,
+            "403 Forbidden (error code: 50013): Missing Permissions",
+        ),
+    ),
+    (
+        "a_reaction_in_a_channel_of_no_id",
+        RAISED_VALUE_ERROR,
+        &["a ValueError no provider reproduces"],
+        Instead {
+            requests: 0,
+            does: Does::Fails(
+                None,
+                false,
+                None,
+                Says::Exactly("invalid literal for int() with base 10: 'general'"),
+            ),
+        },
+    ),
+    (
+        "the_connection_refused",
+        RAISED_TRANSPORT,
+        &["a ClientConnectorError no provider reproduces"],
+        unanswered("the connection to the provider failed"),
+    ),
+    (
+        "the_read_timed_out",
+        RAISED_TRANSPORT,
+        &["a TimeoutError no provider reproduces"],
+        unanswered("Request timed out."),
+    ),
+    (
+        "the_connection_lost",
+        RAISED_TRANSPORT,
+        &["a ServerDisconnectedError no provider reproduces"],
+        unanswered("the connection to the provider failed"),
+    ),
+];
+
+/// The cases answered otherwise than Python.
+const NAMED: Named = Named {
+    questioned_otherwise: &[],
+    only_python: &ONLY_PYTHON,
+    by_its_own_rule: &[],
+};
+
+#[tokio::test]
+async fn every_call_replays_as_python() {
+    let fixture = discord::read(FIXTURE);
+    NAMED.set_apart(&fixture);
+    let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
+    assert_eq!((as_python, named), (53, 8));
+}
+
+// The replay compares what it says it compares: each wrong refused.
+#[tokio::test]
+async fn the_replay_refuses_what_is_not_python_s() {
+    let fixture = discord::read(FIXTURE);
+    refuses::<ReplayedBot>(&fixture, "a_text", &RESULT).await;
+    refuses::<ReplayedBot>(&fixture, "a_text", &MEASURES).await;
+    refuses::<ReplayedBot>(&fixture, "a_text", &NONCE).await;
+    refuses::<ReplayedBot>(&fixture, "a_text", &REQUEST).await;
+}
+
+/// How the session differs from Python's, and why.
+const SESSION: [SessionEntry; 7] = [
+    (
+        "the gateway URL is /?v=10&encoding=json, where Python's is \
+         /?v=10&encoding=json&compress=zlib-stream",
+        "The gateway asks for no compression of its frames: twilight's zlib and zstd are \
+         left out, and Discord sends the same events uncompressed.",
+    ),
+    (
+        "the IDENTIFY's token is \"Bot <config key>\"",
+        "twilight writes the token after the Bot scheme, which Discord takes as discord.py's \
+         bare token.",
+    ),
+    (
+        "the IDENTIFY's properties",
+        "The client names itself roomkit-providers, where discord.py names itself; the \
+         platform is the system's, as discord.py's is.",
+    ),
+    (
+        "the IDENTIFY's compress is false",
+        "No compression of the payloads is asked for, as none of the frames.",
+    ),
+    (
+        "the IDENTIFY sends capabilities 0, presence null, shard [0,1]",
+        "twilight writes these members, each the value Discord takes when it is left out.",
+    ),
+    (
+        "the login: no request, where discord.py sends GET /api/v10/users/@me, \
+         GET /api/v10/oauth2/applications/@me",
+        "discord.py asks the bot's user and application before it connects; the gateway \
+         learns the bot's user from READY, and a token Discord refuses closes the gateway, \
+         which then stands in error.",
+    ),
+    (
+        "ready ",
+        "The gateway is ready once every guild READY announced arrived; discord.py waits 2 s \
+         past the last one in case another comes, which the gateway does only for a guild \
+         still awaited.",
+    ),
+];
+
+#[tokio::test]
+async fn the_session_is_python_s_where_not_named() {
+    let session = Session::of(FIXTURE);
+    let fixture = discord::read(FIXTURE);
+    let config = &fixture.case("a_text").config;
+    let fake = GatewayFake::serving(&session, &config["gateway"]);
+    let channel = ChannelId::new("discord").unwrap();
+    let mut gateway = DiscordGateway::new(DiscordConfig::read(config), channel);
+    gateway.connect_to(fake.url());
+    let _events = gateway.start().unwrap();
+    assert!(gateway.wait_until_connected().await);
+    let ready = Instant::now();
+    let key = config["bot_token"].as_str().unwrap();
+    let found = session_differences(&session, &fake.seen(), key, ready);
+    held_to(&found, &SESSION);
+    gateway.stop().await;
+}
+
+/// The dispatches handed on otherwise than Python.
+const INBOUND_NAMED: webhook::Named = webhook::Named {
+    questioned_otherwise: &[],
+    by_its_own_rule: &[],
+    not_ported: &[],
+};
+
+#[tokio::test]
+async fn every_dispatch_is_read_as_python() {
+    let checks = Checks::read(INBOUND);
+    INBOUND_NAMED.set_apart(&checks);
+    let given = read_by_the_gateway(&checks).await;
+    let found = |check: &Check| given.get(&check.name).cloned();
+    let (as_python, named) = webhook::replayed_or_named(&checks, &INBOUND_NAMED, found);
+    assert_eq!((as_python, named), (25, 0));
+}
+
+/// What a gateway handed on of each case's dispatch: the cases of one
+/// configuration in order, on one gateway connected to a fake.
+async fn read_by_the_gateway(checks: &Checks) -> HashMap<String, Value> {
+    let session = Session::of(INBOUND);
+    let mut configurations: Vec<(&Value, Vec<&Check>)> = Vec::new();
+    for check in &checks.cases {
+        match configurations
+            .iter_mut()
+            .find(|(config, _)| **config == check.config)
+        {
+            Some((_, cases)) => cases.push(check),
+            None => configurations.push((&check.config, vec![check])),
+        }
+    }
+    let mut given = HashMap::new();
+    for (config, cases) in configurations {
+        let fake = GatewayFake::serving(&session, &config["gateway"]);
+        let channel = cases[0].request()["channel_id"].as_str().unwrap();
+        let channel = ChannelId::new(channel).unwrap();
+        let mut gateway = DiscordGateway::new(DiscordConfig::read(config), channel);
+        gateway.connect_to(fake.url());
+        let mut events = gateway.start().unwrap();
+        assert!(gateway.wait_until_connected().await);
+        for case in cases {
+            fake.dispatched(case.request()["frame"].clone()).await;
+            given.insert(case.name.clone(), handed(&mut events));
+        }
+        gateway.stop().await;
+    }
+    given
+}
+
+/// What the gateway handed on so far, in the fixture's form.
+fn handed(events: &mut DiscordEvents) -> Value {
+    let (mut messages, mut reactions) = (Vec::new(), Vec::new());
+    while let Some(event) = events.try_recv() {
+        match event {
+            DiscordEvent::Message(message) => messages.push(message),
+            DiscordEvent::Reaction(reaction) => {
+                reactions.push(serde_json::to_value(reaction).unwrap());
+            }
+        }
+    }
+    dispatched(&messages, &reactions)
+}

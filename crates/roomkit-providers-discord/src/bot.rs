@@ -1,0 +1,338 @@
+//! The bot: Python's `DiscordBotProvider`, which sends a room's events and
+//! the bot's reactions over Discord's REST API, beside the gateway it is
+//! built over.
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use roomkit::ChannelError;
+use roomkit::RoomKitError;
+use roomkit::providers::discord::DiscordProvider;
+use roomkit_ai::ProviderError;
+use roomkit_core::model::{ProviderResult, RoomEvent};
+use roomkit_core::rules::python_repr;
+use roomkit_providers_client::delivery::{self, python_str, record_send_ms};
+use roomkit_providers_client::failure::{MESSAGE_LIMIT, told};
+use roomkit_providers_client::{Exit, Failure, multipart};
+use serde_json::{Value, json};
+
+use crate::gateway::DiscordGateway;
+use crate::json::id_of;
+use crate::numbers::{nonce, python_int, snowflake};
+use crate::payload::{Body, Draft};
+use crate::rest::{Data, PROVIDER, Payload, Raised, Refusal, Rest, Route};
+use crate::state::{GatewayStatus, Shared};
+
+/// The name `RoomKit` knows the provider by, which its measures are written
+/// under: Python's class.
+const NAME: &str = "DiscordBotProvider";
+
+/// The types of channel discord.py makes a channel of (its threaded channel
+/// factory): a channel Discord answers of another type is no channel to it.
+const CHANNEL_TYPES: [u64; 12] = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 15, 16];
+
+/// The bot over a [`DiscordGateway`]: Python's `DiscordBotProvider`. It
+/// sends while the gateway is connected, and looks a channel up among
+/// those the gateway made known before it asks Discord for it.
+///
+/// A send answers a result: `discord_not_connected` before the gateway is
+/// connected, `invalid_recipient` for a recipient that is no Discord id,
+/// `empty_message` for an event that carries nothing to send,
+/// `channel_not_found` for a channel Discord does not know or does not let
+/// the bot read, discord.py's words of any other refusal. A request that got
+/// no answer is an error, as Python raises aiohttp's.
+#[derive(Clone, Debug)]
+pub struct DiscordBot {
+    rest: Rest,
+    shared: Arc<Shared>,
+}
+
+/// A channel a message goes to.
+struct Target {
+    id: String,
+}
+
+impl DiscordBot {
+    /// The bot of `gateway`'s token, which sends while `gateway` is
+    /// connected.
+    ///
+    /// # Errors
+    ///
+    /// A client that could not be built, or a token that is no header
+    /// value.
+    pub fn new(gateway: &DiscordGateway) -> Result<Self, ProviderError> {
+        let rest = Rest::new(&gateway.config().bot_token)
+            .map_err(|failure| Exit::unbuilt(PROVIDER, &failure))?;
+        Ok(Self {
+            rest,
+            shared: gateway.shared(),
+        })
+    }
+
+    /// Sends the requests to `address` instead, over plain HTTP: a test's
+    /// fake of the server.
+    #[cfg(test)]
+    pub(crate) fn point_at(&mut self, address: std::net::SocketAddr) {
+        self.rest.point_at(address);
+    }
+
+    /// The client the requests are sent on.
+    #[cfg(test)]
+    pub(crate) fn client_mut(&mut self) -> &mut roomkit_providers_client::Client {
+        &mut self.rest.client
+    }
+
+    fn connected(&self) -> bool {
+        self.shared.status() == GatewayStatus::Connected
+    }
+
+    /// Python's `send(event, to)`.
+    async fn sent(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
+        if !self.connected() {
+            return Ok(delivery::failed("discord_not_connected"));
+        }
+        let Some(channel_id) = snowflake(to) else {
+            return Ok(delivery::failed("invalid_recipient"));
+        };
+        let target = match self.target(&channel_id).await {
+            Ok(target) => target,
+            Err(Looked::Raised(Raised::Refused(refusal)))
+                if refusal.is_not_found_or_forbidden() =>
+            {
+                return Ok(delivery::failed("channel_not_found"));
+            }
+            Err(looked) => return self.as_result(looked),
+        };
+        let Some(draft) = Draft::of(event) else {
+            return Ok(delivery::failed("empty_message"));
+        };
+        let reference = reference_of(event, &target)?;
+        let payload = payload_of(draft.body(reference, &nonce()))?;
+        let started = Instant::now();
+        let answered = self.rest.request(&Route::send(&target.id), &payload).await;
+        let data = match answered {
+            Ok(data) => data,
+            Err(raised) => return self.as_result(Looked::Raised(raised)),
+        };
+        let id = data
+            .get("id")
+            .and_then(id_of)
+            .and_then(|id| python_int(&id));
+        let Some(id) = id else {
+            return Err(self.raised(Looked::Unread("the message sent")));
+        };
+        record_send_ms(NAME, started);
+        Ok(ProviderResult {
+            provider_message_id: Some(id),
+            ..ProviderResult::new(true)
+        })
+    }
+
+    /// Python's `send_reaction(channel_id, message_id, emoji)`.
+    async fn reacted(
+        &self,
+        channel_id: &str,
+        message_id: &str,
+        emoji: &str,
+    ) -> Result<(), ChannelError> {
+        if !self.connected() {
+            return Ok(());
+        }
+        let channel_id = python_int(channel_id).ok_or_else(|| not_an_int(channel_id))?;
+        let target = self
+            .target(&channel_id)
+            .await
+            .map_err(|looked| self.raised(looked))?;
+        let message_id = python_int(message_id).ok_or_else(|| not_an_int(message_id))?;
+        let route = Route::message(&target.id, &message_id);
+        let message = self.request(&route, &Payload::default()).await?;
+        let answered_id = message
+            .get("id")
+            .and_then(id_of)
+            .and_then(|id| python_int(&id));
+        let message_id = answered_id.unwrap_or(message_id);
+        let route = Route::reaction(&target.id, &message_id, emoji);
+        let payload = Payload {
+            content_type: Some("application/octet-stream".to_owned()),
+            body: Some(Vec::new()),
+        };
+        self.request(&route, &payload).await?;
+        Ok(())
+    }
+
+    /// The channel `channel_id`: the gateway's, else Discord's (Python's
+    /// `client.get_channel(id) or await client.fetch_channel(id)`).
+    async fn target(&self, channel_id: &str) -> Result<Target, Looked> {
+        let known = self
+            .shared
+            .cache()
+            .channel(channel_id)
+            .map(|channel| channel.id.clone());
+        if let Some(id) = known {
+            return Ok(Target { id });
+        }
+        let route = Route::channel(channel_id);
+        let data = self.rest.request(&route, &Payload::default()).await;
+        let data = data.map_err(Looked::Raised)?;
+        let kind = data.get("type").and_then(Value::as_u64);
+        if !kind.is_some_and(|kind| CHANNEL_TYPES.contains(&kind)) {
+            let kind = data
+                .get("type")
+                .map_or_else(|| "None".to_owned(), python_str);
+            let id = data.get("id").map_or_else(|| "None".to_owned(), python_str);
+            return Err(Looked::Invalid(format!(
+                "Unknown channel type {kind} for channel ID {id}."
+            )));
+        }
+        let id = data.get("id").and_then(id_of).and_then(|id| snowflake(&id));
+        Ok(Target {
+            id: id.unwrap_or_else(|| channel_id.to_owned()),
+        })
+    }
+
+    /// What Discord answered `route`, a reaction's request: what it raised
+    /// as an error.
+    async fn request(&self, route: &Route, payload: &Payload) -> Result<Data, ChannelError> {
+        let answered = self.rest.request(route, payload).await;
+        answered.map_err(|raised| self.raised(Looked::Raised(raised)))
+    }
+
+    /// A send's result of what discord.py raised: a `DiscordException` in
+    /// its words, cleaned of the token; what aiohttp raised, as an error.
+    fn as_result(&self, looked: Looked) -> Result<ProviderResult, ChannelError> {
+        let said = match looked {
+            Looked::Raised(Raised::Refused(Refusal { said, .. })) | Looked::Invalid(said) => said,
+            other @ (Looked::Raised(Raised::Unanswered(_)) | Looked::Unread(_)) => {
+                return Err(self.raised(other));
+            }
+        };
+        tracing::warn!("a Discord send failed");
+        Ok(delivery::failed(self.rest.exit.out_of(&said)))
+    }
+
+    /// What discord.py raised, as an error.
+    fn raised(&self, looked: Looked) -> ChannelError {
+        let failure = match looked {
+            Looked::Raised(Raised::Unanswered(failure)) => failure,
+            Looked::Raised(Raised::Refused(Refusal { status, said })) => {
+                let retryable = status == 429 || status >= 500;
+                Failure::said(vec![told(said, MESSAGE_LIMIT)], retryable, Some(status))
+            }
+            Looked::Invalid(said) => Failure::said(vec![told(said, MESSAGE_LIMIT)], false, None),
+            Looked::Unread(what) => Failure::unreadable(what),
+        };
+        ChannelError::from(self.rest.exit.leave(&failure))
+    }
+}
+
+/// What a request of the bot raised.
+enum Looked {
+    /// What the request raised.
+    Raised(Raised),
+    /// A channel of a type discord.py does not know: its `InvalidData`.
+    Invalid(String),
+    /// An answer of success the bot cannot read.
+    Unread(&'static str),
+}
+
+/// Python's `ValueError` of `int(text)`.
+fn not_an_int(text: &str) -> ChannelError {
+    let said = format!(
+        "invalid literal for int() with base 10: {}",
+        python_repr(text)
+    );
+    ChannelError::from(RoomKitError::Value(said))
+}
+
+/// The message `event` answers, as discord.py writes its reference: the
+/// event's `channel_data.thread_id`, read as Python's `int` reads it, in
+/// `target`. `None` where the event names none.
+///
+/// # Errors
+///
+/// A `thread_id` that is no integer, as Python's `int` raises it; one past
+/// 64 bits, which no Discord message has.
+fn reference_of(event: &RoomEvent, target: &Target) -> Result<Option<Value>, ChannelError> {
+    let thread_id = match event.channel_data.get("thread_id") {
+        Some(Value::String(text)) if !text.is_empty() => text.clone(),
+        Some(Value::Number(number)) => number.to_string(),
+        _ => return Ok(None),
+    };
+    let message_id = python_int(&thread_id).ok_or_else(|| not_an_int(&thread_id))?;
+    let message_id: Value = match (message_id.parse::<u64>(), message_id.parse::<i64>()) {
+        (Ok(id), _) => id.into(),
+        (_, Ok(id)) => id.into(),
+        _ => {
+            let said = format!("a thread_id past 64 bits: {}", python_repr(&thread_id));
+            return Err(ChannelError::from(RoomKitError::Value(said)));
+        }
+    };
+    let channel_id: Value = target
+        .id
+        .parse::<u64>()
+        .map_or_else(|_| target.id.clone().into(), Into::into);
+    Ok(Some(json!({
+        "type": 0,
+        "message_id": message_id,
+        "channel_id": channel_id,
+        "fail_if_not_exists": false,
+    })))
+}
+
+/// The request of a message's body.
+fn payload_of(body: Body) -> Result<Payload, ChannelError> {
+    match body {
+        Body::Json(text) => Ok(Payload {
+            content_type: Some("application/json".to_owned()),
+            body: Some(text.into_bytes()),
+        }),
+        Body::Multipart { payload_json, file } => {
+            let parts = [
+                multipart::Part::field("payload_json", payload_json),
+                multipart::Part::file(
+                    "files[0]",
+                    file.filename,
+                    "application/octet-stream",
+                    file.data,
+                ),
+            ];
+            let (content_type, body) = multipart::encoded(&parts).map_err(|unwritable| {
+                ChannelError::from(RoomKitError::Value(unwritable.to_string()))
+            })?;
+            Ok(Payload {
+                content_type: Some(content_type),
+                body: Some(body),
+            })
+        }
+    }
+}
+
+impl DiscordProvider for DiscordBot {
+    fn name(&self) -> &str {
+        PROVIDER
+    }
+
+    /// Sends `event` to the Discord channel `to`: Python's `send(event,
+    /// to)`. See [`DiscordBot`] for the results.
+    async fn send(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
+        self.sent(event, to).await
+    }
+
+    /// Adds the bot's reaction `emoji` to the message `message_id` of the
+    /// channel `channel_id`: Python's `send_reaction`. Nothing before the
+    /// gateway is connected.
+    ///
+    /// # Errors
+    ///
+    /// A channel or a message id that is no integer, as Python's `int`
+    /// raises it; Discord's refusal of the channel, the message or the
+    /// reaction, in discord.py's words; a request that got no answer.
+    async fn send_reaction(
+        &self,
+        channel_id: &str,
+        message_id: &str,
+        emoji: &str,
+    ) -> Result<(), ChannelError> {
+        self.reacted(channel_id, message_id, emoji).await
+    }
+}

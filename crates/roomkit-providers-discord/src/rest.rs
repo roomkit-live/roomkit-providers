@@ -1,0 +1,520 @@
+//! Discord's REST API, as discord.py's `HTTPClient.request` asks it: on
+//! the shared client, each request under its rate limits
+//! ([`ratelimit`](crate::ratelimit)), tried five times, and its refusals
+//! in discord.py's words.
+
+use std::fmt::Write as _;
+use std::sync::Arc;
+use std::time::Duration;
+
+use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
+use reqwest::{Method, StatusCode};
+use roomkit_providers_client::delivery::python_str;
+use roomkit_providers_client::failure::own;
+use roomkit_providers_client::retry::{Past, Rule};
+use roomkit_providers_client::{
+    Answered, Call, Client, Exit, Failure, Settings, Timeouts, tried_again,
+};
+use serde_json::{Map, Value};
+
+use crate::ratelimit::{Limits, Place, seconds};
+
+/// The name of the provider's failures.
+pub(crate) const PROVIDER: &str = "discord";
+
+/// Where discord.py sends its requests: version 10 of the API.
+const BASE: &str = "https://discord.com/api/v10/";
+
+/// How many times discord.py sends a request.
+const TRIES: u32 = 5;
+
+/// The statuses discord.py sends again after a wait: a server error but
+/// 501 and 503.
+const SENT_AGAIN: [u16; 4] = [500, 502, 504, 524];
+
+/// What aiohttp's session bounds every request of discord.py by: the
+/// whole request, which the client bounds as a read, and its connection.
+const READ_TIMEOUT: Duration = Duration::from_secs(300);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The client tries once: the tries are discord.py's, made here.
+const RETRY: Rule = Rule {
+    longest_asked: 0.0,
+    past_it: Past::Final,
+};
+
+/// A request to one of Discord's routes.
+#[derive(Debug)]
+pub(crate) struct Route {
+    method: Method,
+    /// The path's template, which names the route's rate limits.
+    template: &'static str,
+    /// The path asked, under the API's.
+    path: String,
+    /// The channel it is about: the major parameter of its rate limits.
+    major: String,
+}
+
+impl Route {
+    /// `GET /channels/{channel_id}`: a channel.
+    pub(crate) fn channel(channel_id: &str) -> Self {
+        let path = format!("channels/{channel_id}");
+        Self::of(Method::GET, "/channels/{channel_id}", path, channel_id)
+    }
+
+    /// `GET /channels/{channel_id}/messages/{message_id}`: a message.
+    pub(crate) fn message(channel_id: &str, message_id: &str) -> Self {
+        let template = "/channels/{channel_id}/messages/{message_id}";
+        let path = format!("channels/{channel_id}/messages/{message_id}");
+        Self::of(Method::GET, template, path, channel_id)
+    }
+
+    /// `POST /channels/{channel_id}/messages`: a message sent.
+    pub(crate) fn send(channel_id: &str) -> Self {
+        let path = format!("channels/{channel_id}/messages");
+        Self::of(
+            Method::POST,
+            "/channels/{channel_id}/messages",
+            path,
+            channel_id,
+        )
+    }
+
+    /// `PUT …/reactions/{emoji}/@me`: the bot's reaction, `emoji` as
+    /// discord.py writes it in the path ([`emoji_in_path`]).
+    pub(crate) fn reaction(channel_id: &str, message_id: &str, emoji: &str) -> Self {
+        let template = "/channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me";
+        let emoji = emoji_in_path(emoji);
+        let path = format!("channels/{channel_id}/messages/{message_id}/reactions/{emoji}/@me");
+        Self::of(Method::PUT, template, path, channel_id)
+    }
+
+    fn of(method: Method, template: &'static str, path: String, major: &str) -> Self {
+        Self {
+            method,
+            template,
+            path,
+            major: major.to_owned(),
+        }
+    }
+
+    /// The route's key among the rate limits: its method and template.
+    fn key(&self) -> String {
+        format!("{} {}", self.method, self.template)
+    }
+}
+
+/// An emoji as discord.py writes it in a reaction's path: its `<` and `>`
+/// stripped, then `urllib.parse.quote(emoji, safe='')`, which aiohttp's
+/// URL then requotes: a letter, a digit, `-._~` and the delimiters
+/// `!$&'()*,;=:@` as they are, any other byte of its UTF-8 as `%XX`.
+fn emoji_in_path(emoji: &str) -> String {
+    let stripped = emoji.trim_matches(['<', '>']);
+    let mut written = String::with_capacity(stripped.len());
+    for byte in stripped.bytes() {
+        let kept = byte.is_ascii_alphanumeric() || b"-._~!$&'()*,;=:@".contains(&byte);
+        if kept {
+            written.push(char::from(byte));
+        } else {
+            let _ = write!(written, "%{byte:02X}");
+        }
+    }
+    written
+}
+
+/// What a request sends: its body and that body's type, or none.
+#[derive(Debug, Default)]
+pub(crate) struct Payload {
+    pub(crate) content_type: Option<String>,
+    pub(crate) body: Option<Vec<u8>>,
+}
+
+/// What Discord answered: JSON where it says so, else text (discord.py's
+/// `json_or_text`).
+#[derive(Debug)]
+pub(crate) enum Data {
+    Json(Value),
+    Text(String),
+}
+
+impl Data {
+    fn of(answered: &Answered) -> Self {
+        let kind = answered.headers.get(CONTENT_TYPE);
+        let text = String::from_utf8_lossy(&answered.body).into_owned();
+        // A body that says it is JSON and is not is read as text: where
+        // discord.py raises the parser's error, the refusal says what came.
+        if kind.is_some_and(|kind| kind == "application/json")
+            && let Ok(json) = serde_json::from_str(&text)
+        {
+            return Self::Json(json);
+        }
+        Self::Text(text)
+    }
+
+    /// The member `name` of a JSON object.
+    pub(crate) fn get(&self, name: &str) -> Option<&Value> {
+        match self {
+            Self::Json(Value::Object(members)) => members.get(name),
+            Self::Json(_) | Self::Text(_) => None,
+        }
+    }
+}
+
+/// What discord.py raises of a request.
+#[derive(Debug)]
+pub(crate) enum Raised {
+    /// Discord refused it: `HTTPException`, and its kinds.
+    Refused(Refusal),
+    /// It got no answer: what aiohttp raises.
+    Unanswered(Failure),
+}
+
+/// A refusal: its status, and discord.py's words of it, `str(exc)`.
+#[derive(Debug)]
+pub(crate) struct Refusal {
+    pub(crate) status: u16,
+    pub(crate) said: String,
+}
+
+impl Refusal {
+    /// discord.py's `NotFound` or `Forbidden`.
+    pub(crate) fn is_not_found_or_forbidden(&self) -> bool {
+        matches!(self.status, 403 | 404)
+    }
+
+    /// `HTTPException`'s words of an answer of `status` and `data`:
+    /// `{status} {reason} (error code: {code}): {text}`.
+    fn of(status: u16, data: &Data) -> Self {
+        let reason = StatusCode::from_u16(status).ok();
+        let reason = reason
+            .and_then(|status| status.canonical_reason())
+            .unwrap_or("");
+        let (code, text) = match data {
+            Data::Json(Value::Object(members)) => {
+                let code = members
+                    .get("code")
+                    .map_or_else(|| "0".to_owned(), python_str);
+                (code, text_of(members))
+            }
+            Data::Json(other) if truthy(other) => ("0".to_owned(), python_str(other)),
+            Data::Json(_) => ("0".to_owned(), String::new()),
+            Data::Text(text) => ("0".to_owned(), text.clone()),
+        };
+        let mut said = format!("{status} {reason} (error code: {code})");
+        if !text.is_empty() {
+            said.push_str(": ");
+            said.push_str(&text);
+        }
+        Self { status, said }
+    }
+}
+
+/// The text of an error object: its `message`, and a line for each error
+/// its `errors` hold (`In {path}: {messages}`).
+fn text_of(members: &Map<String, Value>) -> String {
+    let base = members.get("message").map(python_str).unwrap_or_default();
+    let Some(Value::Object(errors)) = members.get("errors").filter(|errors| truthy(errors)) else {
+        return base;
+    };
+    let mut flat = Vec::new();
+    flattened(errors, "", &mut flat);
+    let lines: Vec<String> = flat
+        .into_iter()
+        .map(|(path, said)| format!("In {path}: {said}"))
+        .collect();
+    format!("{base}\n{}", lines.join("\n"))
+}
+
+/// discord.py's `_flatten_error_dict`: each error under its dotted path,
+/// the messages of an `_errors` list joined by a space.
+fn flattened(errors: &Map<String, Value>, under: &str, flat: &mut Vec<(String, String)>) {
+    for (name, value) in errors {
+        let path = if under.is_empty() {
+            name.clone()
+        } else {
+            format!("{under}.{name}")
+        };
+        let Value::Object(members) = value else {
+            flat.push((path, python_str(value)));
+            continue;
+        };
+        match members.get("_errors") {
+            Some(Value::Array(listed)) => {
+                let said: Vec<String> = listed
+                    .iter()
+                    .map(|error| error.get("message").map(python_str).unwrap_or_default())
+                    .collect();
+                flat.push((path, said.join(" ")));
+            }
+            _ => flattened(members, &path, flat),
+        }
+    }
+}
+
+/// Python's truth of a JSON value.
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(number) => number.as_f64().is_some_and(|number| number != 0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(members) => !members.is_empty(),
+    }
+}
+
+/// Discord's REST API with the bot's token.
+#[derive(Clone)]
+pub(crate) struct Rest {
+    pub(crate) client: Client,
+    pub(crate) exit: Arc<Exit>,
+    base: reqwest::Url,
+    headers: HeaderMap,
+    limits: Arc<Limits>,
+}
+
+impl std::fmt::Debug for Rest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Rest").finish_non_exhaustive()
+    }
+}
+
+impl Rest {
+    /// The API with the bot's `token`.
+    pub(crate) fn new(token: &str) -> Result<Self, Failure> {
+        let base = reqwest::Url::parse(BASE).map_err(|_| Failure::unbuilt("its endpoint"))?;
+        let settings = Settings {
+            timeouts: Timeouts::new(READ_TIMEOUT, CONNECT_TIMEOUT)?,
+            max_retries: 0,
+            retry: RETRY,
+            refused,
+            tried_again: tried_again!("roomkit::providers::discord"),
+        };
+        let client = Client::new(settings)?;
+        let authorization = format!("Bot {token}");
+        let mut written = HeaderValue::from_str(&authorization)
+            .map_err(|_| Failure::unbuilt("its token is no header value"))?;
+        written.set_sensitive(true);
+        let mut headers = HeaderMap::new();
+        headers.insert(AUTHORIZATION, written);
+        headers.insert(ACCEPT, HeaderValue::from_static("*/*"));
+        let exit = client.exit(
+            PROVIDER,
+            [token.to_owned()],
+            [authorization.as_str()],
+            &base,
+        );
+        Ok(Self {
+            client,
+            exit: Arc::new(exit),
+            base,
+            headers,
+            limits: Arc::new(Limits::new()),
+        })
+    }
+
+    /// Sends the requests to `address` instead, over plain HTTP: a test's
+    /// fake of the server.
+    #[cfg(test)]
+    pub(crate) fn point_at(&mut self, address: std::net::SocketAddr) {
+        let moved = self.client.pointed_at([&mut self.base], address);
+        assert!(moved, "the endpoint is pointed at the fake");
+    }
+
+    /// What Discord answered `route` with `payload`, as discord.py's
+    /// `request` reads it: under the global limit and the route's bucket,
+    /// a 429 waited out where Discord's edge sent it, a passing server
+    /// error sent again, five times at most.
+    pub(crate) async fn request(&self, route: &Route, payload: &Payload) -> Result<Data, Raised> {
+        let url = self
+            .base
+            .join(&route.path)
+            .map_err(|_| unanswered("its path"))?;
+        let mut headers = self.headers.clone();
+        if let Some(kind) = &payload.content_type {
+            let kind = HeaderValue::from_str(kind).map_err(|_| unanswered("its body's type"))?;
+            headers.insert(CONTENT_TYPE, kind);
+        }
+        self.limits.global_over().await;
+        let taken = self
+            .limits
+            .bucket(&route.key(), &route.major, self.client.now());
+        self.take_place(&taken.bucket).await;
+        let mut lease = Lease(Some(&taken.bucket));
+        let tried = self.tries(route, &url, &headers, payload, &taken).await;
+        lease.0 = None;
+        if let Some(wait) = taken.bucket.release() {
+            self.wait(wait).await;
+            taken.bucket.refilled();
+        }
+        tried
+    }
+
+    /// Waits for a place in `bucket`.
+    async fn take_place(&self, bucket: &crate::ratelimit::Bucket) {
+        while let Place::Wait(wait) = bucket.acquire(self.client.now()) {
+            tokio::select! {
+                () = self.wait(wait) => bucket.waited(),
+                () = bucket.freed() => {}
+            }
+        }
+    }
+
+    /// The tries of a request with its place in `taken`'s bucket.
+    async fn tries(
+        &self,
+        route: &Route,
+        url: &reqwest::Url,
+        headers: &HeaderMap,
+        payload: &Payload,
+        taken: &crate::ratelimit::Taken,
+    ) -> Result<Data, Raised> {
+        let mut tries = 0;
+        loop {
+            let call = Call {
+                url,
+                headers,
+                body: payload.body.as_deref(),
+                token: None,
+            };
+            let answered = self.client.answer_as(&route.method, call).await;
+            let answered = answered.map_err(Raised::Unanswered)?;
+            let data = Data::of(&answered);
+            self.read_limits(route, taken, &answered);
+            let status = answered.status;
+            if (200..300).contains(&status) {
+                return Ok(data);
+            }
+            if status == 429 {
+                let via = answered
+                    .headers
+                    .get("via")
+                    .is_some_and(|via| !via.is_empty());
+                let retry_after = data.get("retry_after").and_then(Value::as_f64);
+                let (true, Some(retry_after)) = (via, retry_after) else {
+                    return Err(Raised::Refused(Refusal::of(status, &data)));
+                };
+                let global = data.get("global").is_some_and(truthy);
+                let hold = global.then(|| self.limits.hold_all());
+                self.wait(seconds(retry_after)).await;
+                drop(hold);
+            } else if SENT_AGAIN.contains(&status) {
+                self.wait(Duration::from_secs(u64::from(1 + tries * 2)))
+                    .await;
+            } else {
+                return Err(Raised::Refused(Refusal::of(status, &data)));
+            }
+            tries += 1;
+            if tries == TRIES {
+                return Err(Raised::Refused(Refusal::of(status, &data)));
+            }
+        }
+    }
+
+    /// Reads the rate limits an answer names: the bucket Discord names,
+    /// and, but on a 429, how many requests it has left.
+    fn read_limits(&self, route: &Route, taken: &crate::ratelimit::Taken, answered: &Answered) {
+        let named = answered.headers.get("x-ratelimit-bucket");
+        if let Some(named) = named.and_then(|named| named.to_str().ok()) {
+            self.limits.named(taken, &route.key(), &route.major, named);
+        }
+        if answered.headers.contains_key("x-ratelimit-remaining") && answered.status != 429 {
+            taken.bucket.update(&answered.headers, self.client.now());
+        }
+    }
+
+    /// Waits `wait` through the client: a wait of nothing is none.
+    async fn wait(&self, wait: Duration) {
+        if !wait.is_zero() {
+            self.client.wait(wait).await;
+        }
+    }
+}
+
+/// A request's place in its bucket, freed where the request is dropped
+/// before it ends.
+struct Lease<'a>(Option<&'a crate::ratelimit::Bucket>);
+
+impl Drop for Lease<'_> {
+    fn drop(&mut self) {
+        if let Some(bucket) = self.0 {
+            bucket.abandoned();
+        }
+    }
+}
+
+/// The failure of a request that could not be written.
+fn unanswered(what: &'static str) -> Raised {
+    let said = format!("the request could not be written: {what}");
+    Raised::Unanswered(Failure::said(vec![own(said)], false, None))
+}
+
+/// The failure of an answer the client reads as a refusal: never used,
+/// since the provider reads every answer itself ([`Client::answer_as`]).
+fn refused(status: u16, _body: &[u8]) -> Failure {
+    Failure::said(vec![own(format!("http_{status}"))], false, Some(status))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Data, Refusal, emoji_in_path};
+
+    // What discord.py and aiohttp write of each in a reaction's path.
+    #[test]
+    fn an_emoji_is_quoted_as_discord_py_quotes_it() {
+        let quoted = [
+            ("\u{1f44d}", "%F0%9F%91%8D"),
+            ("<:party:7>", ":party:7"),
+            ("a/b+c d", "a%2Fb%2Bc%20d"),
+            ("!$&'()*,;=@", "!$&'()*,;=@"),
+            ("100%", "100%25"),
+        ];
+        for (emoji, path) in quoted {
+            assert_eq!(emoji_in_path(emoji), path, "{emoji}");
+        }
+    }
+
+    // `str(HTTPException(...))` of each answer.
+    #[test]
+    fn a_refusal_is_worded_as_discord_py_words_it() {
+        let nested = json!({"code": 50035, "message": "Invalid Form Body", "errors": {
+            "embeds": {"0": {"description": {"_errors": [
+                {"code": "A", "message": "Too long."}, {"code": "B", "message": "Bad."}
+            ]}}},
+            "flags": "odd",
+        }});
+        let worded = [
+            (
+                400,
+                Data::Json(nested),
+                "400 Bad Request (error code: 50035): Invalid Form Body\n\
+                In embeds.0.description: Too long. Bad.\nIn flags: odd",
+            ),
+            (
+                404,
+                Data::Json(json!({"message": "Unknown Channel", "code": 10003})),
+                "404 Not Found (error code: 10003): Unknown Channel",
+            ),
+            (
+                503,
+                Data::Text("upstream connect error".to_owned()),
+                "503 Service Unavailable (error code: 0): upstream connect error",
+            ),
+            (
+                500,
+                Data::Text(String::new()),
+                "500 Internal Server Error (error code: 0)",
+            ),
+            (
+                400,
+                Data::Json(json!({})),
+                "400 Bad Request (error code: 0)",
+            ),
+        ];
+        for (status, data, said) in worded {
+            assert_eq!(Refusal::of(status, &data).said, said);
+        }
+    }
+}

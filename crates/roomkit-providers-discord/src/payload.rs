@@ -1,0 +1,265 @@
+//! What a room's event is sent to Discord as: Python's `_build_kwargs`,
+//! then the body discord.py writes of `channel.send(**kwargs)`.
+
+use roomkit_core::model::{EventContent, MediaContent, RichContent, RoomEvent};
+use serde_json::{Map, Value, json};
+
+use crate::json::python_compact;
+
+/// What a message holds before it is written: an embed, a text, a file.
+#[derive(Debug, Default)]
+pub(crate) struct Draft {
+    /// The embed of a rich message.
+    embed: Option<Value>,
+    /// The text; `None` is written `null`.
+    content: Option<String>,
+    /// The file a `data:` URI decodes to.
+    file: Option<File>,
+}
+
+/// A file a message uploads.
+#[derive(Debug)]
+pub(crate) struct File {
+    /// Its name.
+    pub(crate) filename: String,
+    /// Its bytes.
+    pub(crate) data: Vec<u8>,
+}
+
+/// The body of a message's request.
+#[derive(Debug)]
+pub(crate) enum Body {
+    /// A JSON document, as written.
+    Json(String),
+    /// A multipart form: the document as its `payload_json` part, then the
+    /// file as `files[0]`.
+    Multipart {
+        /// The document, as written.
+        payload_json: String,
+        /// The file.
+        file: File,
+    },
+}
+
+impl Draft {
+    /// What `event` is sent as: Python's `_build_kwargs`. `None` for an
+    /// event that carries nothing Discord takes, which a send answers with
+    /// `empty_message`.
+    pub(crate) fn of(event: &RoomEvent) -> Option<Self> {
+        if let EventContent::Rich(rich) = &event.content {
+            return Some(Self::embedding(rich));
+        }
+        if let EventContent::Media(media) = &event.content {
+            return Some(Self::media(media));
+        }
+        let text = text_of(&event.content);
+        (!text.is_empty()).then(|| Self {
+            content: Some(text.to_owned()),
+            ..Self::default()
+        })
+    }
+
+    /// A rich message, as an embed whose description is its plain text, or
+    /// else its body: Python's `discord.Embed(description=...)`, which
+    /// writes no empty description.
+    fn embedding(rich: &RichContent) -> Self {
+        let plain = rich.plain_text.as_deref().filter(|plain| !plain.is_empty());
+        let description = plain.unwrap_or(&rich.body);
+        let mut embed = Map::new();
+        embed.insert("flags".to_owned(), Value::from(0));
+        embed.insert("type".to_owned(), Value::from("rich"));
+        if !description.is_empty() {
+            embed.insert("description".to_owned(), Value::from(description));
+        }
+        Self {
+            embed: Some(Value::Object(embed)),
+            ..Self::default()
+        }
+    }
+
+    /// A media: a `data:` URI uploaded as a file, its caption as the text;
+    /// any other URL in the text, after the caption, which Discord embeds
+    /// itself. A `data:` URI that does not decode is sent as a URL is.
+    fn media(media: &MediaContent) -> Self {
+        let caption = media
+            .caption
+            .as_deref()
+            .filter(|caption| !caption.is_empty());
+        if let Some(file) = file_of(media) {
+            return Self {
+                content: caption.map(str::to_owned),
+                file: Some(file),
+                ..Self::default()
+            };
+        }
+        let content = match caption {
+            Some(caption) => format!("{caption}\n{}", media.url),
+            None => media.url.clone(),
+        };
+        Self {
+            content: Some(content),
+            ..Self::default()
+        }
+    }
+
+    /// The body discord.py writes of the message, with `reference`, the
+    /// message it answers, and `nonce`: its members in discord.py's order,
+    /// and a file's name among its `attachments`.
+    pub(crate) fn body(self, reference: Option<Value>, nonce: &str) -> Body {
+        let mut members = Map::new();
+        if let Some(embed) = self.embed {
+            members.insert("embeds".to_owned(), Value::Array(vec![embed]));
+        }
+        members.insert(
+            "content".to_owned(),
+            self.content.map_or(Value::Null, Value::from),
+        );
+        members.insert("components".to_owned(), json!([]));
+        members.insert("nonce".to_owned(), Value::from(nonce));
+        members.insert("enforce_nonce".to_owned(), Value::Bool(true));
+        if let Some(reference) = reference {
+            members.insert("message_reference".to_owned(), reference);
+        }
+        members.insert("tts".to_owned(), Value::Bool(false));
+        let Some(file) = self.file else {
+            return Body::Json(python_compact(&Value::Object(members)));
+        };
+        let attachment = json!({"id": 0, "filename": file.filename});
+        members.insert("attachments".to_owned(), Value::Array(vec![attachment]));
+        let payload_json = python_compact(&Value::Object(members));
+        Body::Multipart { payload_json, file }
+    }
+}
+
+/// The text a transport sends of `content`: the body of a text, a rich, a
+/// system or a template message, else nothing (Python's
+/// `extract_event_text`).
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "the content is non-exhaustive: one of no body, now or added later, sends nothing, \
+              as Python's reads no body"
+)]
+fn text_of(content: &EventContent) -> &str {
+    match content {
+        EventContent::Text(text) => &text.body,
+        EventContent::Rich(rich) => &rich.body,
+        EventContent::System(system) => &system.body,
+        EventContent::Template(template) => template.body.as_deref().unwrap_or_default(),
+        _ => "",
+    }
+}
+
+/// The file a `data:` URI decodes to: its bytes, under the media's file
+/// name, else `attachment.<subtype>` of the URI's media type (`bin` for a
+/// type with no subtype). `None` for a URL that is no `data:` URI, and for
+/// a payload Python's `base64.b64decode` refuses (Python's
+/// `_decode_data_uri`).
+fn file_of(media: &MediaContent) -> Option<File> {
+    let uri = media.url.strip_prefix("data:")?;
+    let (header, payload) = uri.split_once(',').unwrap_or((uri, ""));
+    let data = python_b64decode(payload)?;
+    let named = media.filename.as_deref().filter(|name| !name.is_empty());
+    let filename = named.map_or_else(|| default_filename(header), str::to_owned);
+    Some(File { filename, data })
+}
+
+/// The name of a file whose URI's header, past `data:`, is `header`:
+/// Python's `_default_filename`.
+fn default_filename(header: &str) -> String {
+    let mime = header.split(';').next().unwrap_or_default();
+    let subtype = mime.split_once('/').map_or("bin", |(_, subtype)| subtype);
+    format!("attachment.{subtype}")
+}
+
+/// The bytes Python's `base64.b64decode(text)` reads: what is not of the
+/// alphabet is skipped, decoding stops at the padding that ends a group,
+/// and a group left unfinished is refused (`binascii.a2b_base64` out of
+/// its strict mode). `None` where Python raises: a text past ASCII, or an
+/// unfinished group.
+fn python_b64decode(text: &str) -> Option<Vec<u8>> {
+    if !text.is_ascii() {
+        return None;
+    }
+    let mut decoded = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut quad, mut left, mut pads) = (0_u8, 0_u8, 0_u8);
+    for byte in text.bytes() {
+        if byte == b'=' {
+            if quad >= 2 {
+                pads += 1;
+                if quad + pads >= 4 {
+                    return Some(decoded);
+                }
+            }
+            continue;
+        }
+        let Some(value) = sextet(byte) else {
+            continue;
+        };
+        pads = 0;
+        match quad {
+            0 => left = value,
+            1 => {
+                decoded.push((left << 2) | (value >> 4));
+                left = value & 0x0f;
+            }
+            2 => {
+                decoded.push((left << 4) | (value >> 2));
+                left = value & 0x03;
+            }
+            _ => {
+                decoded.push((left << 6) | value);
+                left = 0;
+            }
+        }
+        quad = (quad + 1) % 4;
+    }
+    (quad == 0).then_some(decoded)
+}
+
+/// The six bits a sign of the base64 alphabet stands for.
+fn sextet(sign: u8) -> Option<u8> {
+    match sign {
+        b'A'..=b'Z' => Some(sign - b'A'),
+        b'a'..=b'z' => Some(sign - b'a' + 26),
+        b'0'..=b'9' => Some(sign - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{default_filename, python_b64decode};
+
+    // What Python's `base64.b64decode` gives of each, or `None` where it
+    // raises `binascii.Error`.
+    #[test]
+    fn base64_is_read_as_python_reads_it() {
+        let read: [(&str, Option<&[u8]>); 9] = [
+            ("aGk=", Some(b"hi")),
+            ("aGk", None),
+            ("abc", None),
+            ("a", None),
+            ("aG k=", Some(b"hi")),
+            ("aGk=trailing", Some(b"hi")),
+            ("aGVsbG8", None),
+            ("", Some(b"")),
+            ("a=b=c=d", Some(b"i\xb7")),
+        ];
+        for (text, bytes) in read {
+            assert_eq!(python_b64decode(text).as_deref(), bytes, "{text:?}");
+        }
+        assert_eq!(python_b64decode("\u{e9}"), None);
+    }
+
+    #[test]
+    fn a_file_is_named_by_its_type() {
+        assert_eq!(default_filename("image/png;base64"), "attachment.png");
+        assert_eq!(default_filename(";base64"), "attachment.bin");
+        assert_eq!(
+            default_filename("image/svg+xml;base64"),
+            "attachment.svg+xml"
+        );
+    }
+}
