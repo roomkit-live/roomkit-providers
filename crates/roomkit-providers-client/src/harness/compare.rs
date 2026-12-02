@@ -54,6 +54,59 @@ fn part_written(part: &multipart::Part) -> Value {
     }
 }
 
+/// What a fixture writes in place of a nonce Python drew: a number of 64
+/// random bits, in its decimal digits, which no replay draws again.
+const NONCE: &str = "<nonce>";
+
+/// Writes [`NONCE`] into `given`, a body the provider sent, wherever
+/// `expected`, the body Python sent, writes it and `given` holds a nonce
+/// in its place: the decimal digits of a number of 64 bits. A text that
+/// holds one, as a multipart's `payload_json` part, is compared around it.
+/// Anything else is left as sent, and compared as it is.
+fn name_nonces(expected: &Value, given: &mut Value) {
+    match (expected, given) {
+        (Value::String(expected), Value::String(given)) => {
+            if expected.contains(NONCE) && drawn_where_named(expected, given) {
+                given.clone_from(expected);
+            }
+        }
+        (Value::Array(expected), Value::Array(given)) => {
+            for (expected, given) in expected.iter().zip(given) {
+                name_nonces(expected, given);
+            }
+        }
+        (Value::Object(expected), Value::Object(given)) => {
+            for (name, expected) in expected {
+                if let Some(given) = given.get_mut(name) {
+                    name_nonces(expected, given);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Whether `given` is `expected` with a nonce drawn where `expected` names
+/// one ([`NONCE`]): each piece between two the same, each nonce the
+/// decimal digits of a number of 64 bits, with no leading zero.
+fn drawn_where_named(expected: &str, given: &str) -> bool {
+    let mut pieces = expected.split(NONCE);
+    let first = pieces.next().unwrap_or_default();
+    let Some(mut rest) = given.strip_prefix(first) else {
+        return false;
+    };
+    for piece in pieces {
+        let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let (drawn, after) = rest.split_at(digits);
+        let number = drawn.parse::<u64>().is_ok() && !(drawn.len() > 1 && drawn.starts_with('0'));
+        match after.strip_prefix(piece) {
+            Some(after) if number => rest = after,
+            _ => return false,
+        }
+    }
+    rest.is_empty()
+}
+
 /// Where the requests the provider sent differ from Python's.
 fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
     if replayed.seen.len() != case.exchanges.len() {
@@ -72,7 +125,10 @@ fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
         if (seen.method.as_str(), seen.target.as_str()) != (sent.method.as_str(), target) {
             found.push(format!("request {at}: {} {}", seen.method, seen.target));
         }
-        let body = read_body(seen, sent.body.as_ref());
+        let mut body = read_body(seen, sent.body.as_ref());
+        if let (Some(body), Some(sent)) = (body.as_mut(), sent.body.as_ref()) {
+            name_nonces(sent, body);
+        }
         let written = |body: Option<&Value>| body.map(Value::to_string);
         if written(body.as_ref()) != written(sent.body.as_ref()) {
             found.push(format!(
@@ -206,9 +262,14 @@ fn headers_differ(
     }
 }
 
+/// The waits a fixture says it read from the answer, its headers (a
+/// `retry-after`, a bucket's reset) or its body (Discord's `retry_after`):
+/// the provider reads the same, exactly.
+const EXACT_WAITS: [&str; 2] = ["the answer's headers", "the answer's body"];
+
 /// Where the waits the provider took between its tries differ from the
-/// SDK's: one read from the answer's headers is exact, a backoff is within
-/// a quarter below what the fixture writes.
+/// SDK's: one read from the answer is exact, a backoff is within a quarter
+/// below what the fixture writes.
 fn waits_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
     let expected: Vec<&Wait> = case
         .exchanges
@@ -223,7 +284,7 @@ fn waits_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
         ));
     }
     for (taken, wait) in replayed.waits.iter().zip(expected) {
-        let (least, most) = if wait.from == "the answer's headers" {
+        let (least, most) = if EXACT_WAITS.contains(&wait.from.as_str()) {
             (wait.seconds, wait.seconds)
         } else {
             (wait.seconds * 0.75, wait.seconds)

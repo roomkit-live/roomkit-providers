@@ -302,7 +302,7 @@ pub fn steps(given: Vec<Value>) -> Value {
 /// it. Python's model has a member Rust's has not, `session`, the voice
 /// session a message belongs to, which no webhook carries: it is written
 /// `null`.
-fn message_form(message: &InboundMessage) -> Value {
+pub(crate) fn message_form(message: &InboundMessage) -> Value {
     let mut form = serde_json::to_value(message).unwrap();
     let members = form.as_object_mut().unwrap();
     members.entry("session").or_insert(Value::Null);

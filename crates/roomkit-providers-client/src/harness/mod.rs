@@ -34,6 +34,7 @@
 
 mod compare;
 mod delivery;
+pub mod discord;
 pub mod email;
 pub mod fake;
 pub mod images;
@@ -320,12 +321,20 @@ struct Expected {
     /// Every attempt an image provider's progress callback was told of.
     progress: Option<Vec<Value>>,
     /// A delivery provider's result: an email provider's, an SMS
-    /// provider's.
+    /// provider's; `null` where the method returns nothing, as a Discord
+    /// reaction's, which is kept as written.
+    #[serde(default, deserialize_with = "written_as_is")]
     result: Option<Value>,
     /// The measures a delivery provider wrote on the telemetry it was
     /// handed.
     measures: Option<Vec<Value>>,
     error: Option<Failure>,
+}
+
+/// A member as it is written, `null` among the values: only a member the
+/// case leaves out is none.
+fn written_as_is<'de, D: serde::Deserializer<'de>>(written: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(written).map(Some)
 }
 
 #[derive(Debug, Deserialize)]
@@ -469,7 +478,10 @@ pub fn text_of(events: &[StreamEvent]) -> String {
 
 fn reply_of(answered: &Answered) -> Reply {
     match answered.failure.as_deref() {
-        Some("connection refused") => return Reply::Refused,
+        // A connection refused, and one lost once the request was read,
+        // are served alike: the request is read, then the connection
+        // closed with no answer.
+        Some("connection refused" | "the connection is lost") => return Reply::Refused,
         Some(_) => return Reply::Silent,
         None => {}
     }
