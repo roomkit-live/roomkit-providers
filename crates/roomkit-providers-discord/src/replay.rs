@@ -32,6 +32,26 @@ use crate::{
 };
 
 const FIXTURE: &str = include_str!("../tests/fixtures/python_discord_cases.json");
+
+/// Linux's words of a connection reset, which the fixture, captured there,
+/// holds.
+const LINUX_RESET: &str = "[Errno 104] Connection reset by peer";
+
+/// `fixture`, captured on Linux, with its words of a connection reset as
+/// `host` says them: each system numbers a reset its own way (54 on
+/// macOS).
+fn reset_as_on(fixture: &str, host: &str) -> String {
+    fixture.replace(LINUX_RESET, host)
+}
+
+/// This host's words of a connection reset, as the bot says them: the
+/// number the system names a reset by.
+fn host_reset() -> String {
+    let reset = (1..=20_000).find(|code| {
+        std::io::Error::from_raw_os_error(*code).kind() == std::io::ErrorKind::ConnectionReset
+    });
+    crate::rest::os_words(reset.expect("the system names a connection reset"))
+}
 const INBOUND: &str = include_str!("../tests/fixtures/python_discord_inbound_cases.json");
 
 /// The bot of a case, over a gateway connected to a fake that made known
@@ -157,7 +177,8 @@ const REFUSED_AS_LOST: &str = "The fake serves a refused connection as a lost on
      request read and the connection closed, so that the request is kept: the bot reads a \
      server that disconnected, as Python reads the fake's lost connection (the_connection_lost). \
      A connection that cannot be made is said in the client's words, where aiohttp's name the \
-     address and the system's reason, which the client does not tell (the crate's test \
+     address and the system's reason, which the client does not tell: a difference kept, the \
+     maintainer's decision (HITL 1e431160; the crate's test \
      a_send_that_got_no_answer_warns_in_python_s_words).";
 
 /// Why a refused connection of a lookup is answered otherwise in the
@@ -166,8 +187,9 @@ const REFUSED_LOOKUP_AS_LOST: &str = "The fake serves a refused connection as a 
      request read and the connection closed, so that the request is kept: the bot sends the \
      lookup, a GET, once more, as aiohttp sends again an idempotent request whose connection \
      was lost (the_channel_read_lost), and the fake, past the case's answers, answers it 599. \
-     A connection that cannot be made is not sent again, and is said in the client's words \
-     (the crate's test a_send_that_got_no_answer_warns_in_python_s_words).";
+     A connection that cannot be made is not sent again, and is said in the client's words: a \
+     difference kept, the maintainer's decision (HITL 1e431160; the crate's test \
+     a_send_that_got_no_answer_warns_in_python_s_words).";
 
 /// The failure of a refusal Discord answered `status` with.
 const fn refusal(requests: usize, status: u16, said: &'static str) -> Instead {
@@ -292,10 +314,20 @@ const NAMED: Named = Named {
 
 #[tokio::test]
 async fn every_call_replays_as_python() {
-    let fixture = discord::read(FIXTURE);
+    let fixture = discord::read(&reset_as_on(FIXTURE, &host_reset()));
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
     assert_eq!((as_python, named), (83, 13));
+}
+
+// The fixture's words of a reset, captured on Linux, are replayed in the
+// host's, whatever the host.
+#[test]
+fn a_reset_is_replayed_in_the_host_s_words() {
+    let captured = r#"{"error": "[Errno 104] Connection reset by peer", "note": "errno 104"}"#;
+    let on_macos = reset_as_on(captured, "[Errno 54] Connection reset by peer");
+    let expected = r#"{"error": "[Errno 54] Connection reset by peer", "note": "errno 104"}"#;
+    assert_eq!(on_macos, expected);
 }
 
 // The replay compares what it says it compares: each wrong refused.

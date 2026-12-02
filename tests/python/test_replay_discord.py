@@ -21,7 +21,15 @@ from types import SimpleNamespace
 from typing import Any
 
 from discord_gateway import DEADLINE, GatewayFake
-from discord_replay import driven, event_of, every_dispatch, every_send, fixture, started
+from discord_replay import (
+    driven,
+    event_of,
+    every_dispatch,
+    every_send,
+    fixture,
+    reset_as_on,
+    started,
+)
 from fake_endpoint import Fake
 from pydantic import ValidationError
 from roomkit.models.delivery import InboundMessage
@@ -48,6 +56,12 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
         counts, wrong = await every_send()
         self.assertEqual(wrong, [])
         self.assertEqual(counts, {"as Python": 88, "named": 8})
+
+    def test_a_reset_is_replayed_in_the_host_s_words(self) -> None:
+        captured = '{"error": "[Errno 104] Connection reset by peer", "note": "errno 104"}'
+        on_macos = reset_as_on(captured, "[Errno 54] Connection reset by peer")
+        expected = '{"error": "[Errno 54] Connection reset by peer", "note": "errno 104"}'
+        self.assertEqual(on_macos, expected)
 
 
 class EveryDispatchIsReadAsPython(unittest.IsolatedAsyncioTestCase):
