@@ -987,11 +987,13 @@ await BuzzAgent(kit, [relay]).run()
   no reason. tungstenite offers no extension, where websockets offers
   compression (`permessage-deflate`): a relay that compresses talks
   compressed to RoomKit's source and plain to the native one, and a
-  message past the 1 MiB limit is closed on in other words, websockets'
-  `frame exceeds limit of 1048576 bytes`, without the size it
-  decompressed, where the native source says `frame with <size> bytes
-  exceeds limit of 1048576 bytes`. The replay's fake relay agrees to no
-  extension, so its cases are plain to both.
+  message past the 1 MiB limit is closed on in other words: the native
+  source names the size of the plain frame (`frame with <size> bytes
+  exceeds limit of 1048576 bytes`), where websockets names the size of
+  the compressed frame past the limit, and no size where only the
+  message it decompresses is past it (`frame exceeds limit of 1048576
+  bytes`). The replay's fake relay agrees to no extension, so its cases
+  are plain to both.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
 - **No huddle names**: `huddle_announcement_parser` and
