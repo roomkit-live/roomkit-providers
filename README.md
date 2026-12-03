@@ -285,6 +285,16 @@ Open <http://127.0.0.1:8787/> with a headset, click **Start conversation** and a
 
 Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
 
+### Local microphone and speaker
+
+Plug in a headset and export `OPENAI_API_KEY` in the same shell. On Debian or Ubuntu, the native build requires `libasound2-dev` and `pkg-config`.
+
+```sh
+cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local
+```
+
+Speak when the call is ready. Ask a follow-up after the first reply. Ctrl-C closes the session and releases both devices. Use `--local-mock` for microphone echo without an account. The example opens the system default input and output. To select a device, set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to its exact CPAL name or ID. With headphones, the microphone stays open during playback so you can interrupt. Set `MUTE_MIC=1` when using speakers to mute capture while audio plays.
+
 ## Development
 
 ```sh

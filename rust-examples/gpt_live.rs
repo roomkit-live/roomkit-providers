@@ -5,8 +5,13 @@
     clippy::print_stderr,
     reason = "a command-line example reports its address, checks and errors"
 )]
+#[path = "gpt_live/call.rs"]
+mod call;
 #[path = "gpt_live/check.rs"]
 mod check;
+#[cfg(feature = "local-audio")]
+#[path = "gpt_live/local.rs"]
+mod local;
 #[path = "gpt_live/mock.rs"]
 mod mock;
 #[path = "gpt_live/server.rs"]
@@ -40,10 +45,23 @@ async fn main() -> Result<(), ChannelError> {
             );
             return Ok(());
         }
-        [mode] if matches!(mode.as_str(), "--serve" | "--serve-mock") => mode,
-        _ => return Err("usage: gpt_live [--serve | --serve-mock]".into()),
+        [mode]
+            if matches!(
+                mode.as_str(),
+                "--serve" | "--serve-mock" | "--local" | "--local-mock"
+            ) =>
+        {
+            mode
+        }
+        _ => {
+            return Err("usage: gpt_live [--serve | --serve-mock | --local | --local-mock]".into());
+        }
     };
-    let offline = mode == "--serve-mock";
+    #[cfg(not(feature = "local-audio"))]
+    if mode.starts_with("--local") {
+        return Err("build with --features local-audio to use a local headset".into());
+    }
+    let offline = mode.ends_with("-mock");
     let config = if offline {
         let (peer, config) = mock::endpoint().await?;
         tokio::spawn(mock::listen(peer));
@@ -51,6 +69,10 @@ async fn main() -> Result<(), ChannelError> {
     } else {
         hosted()?
     };
+    #[cfg(feature = "local-audio")]
+    if mode.starts_with("--local") {
+        return local::run(config, offline).await;
+    }
     let listener = TcpListener::bind(("127.0.0.1", 8787)).await?;
     println!(
         "Open http://{}/ and allow microphone access. Press Ctrl-C to stop.",

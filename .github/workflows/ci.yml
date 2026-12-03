@@ -35,6 +35,8 @@ jobs:
             sudo sysctl -w "$restriction=0"
           fi
           make no-network-test
+      - name: Install ALSA development headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: make fmt-check clippy test doc
 
   python:
@@ -148,6 +150,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - name: Install ALSA development headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: make msrv-toolchain msrv
 
   dependencies:

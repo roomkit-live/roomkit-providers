@@ -7,15 +7,12 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use roomkit::{
-    AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions,
-    model::{ChannelId, ParticipantId},
-};
-use roomkit_providers_openai::live::{OpenAILiveProvider, OpenAiLiveConfig};
+use roomkit::{ChannelError, model::ParticipantId};
+use roomkit_providers_openai::live::OpenAiLiveConfig;
 use roomkit_providers_websocket::{
     MAX_INBOUND_MESSAGE_BYTES, WebSocketConnection, WebSocketRealtimeTransport,
 };
-use roomkit_realtime::{RealtimeVoiceChannel, RealtimeVoiceChannelOptions, StartSessionOptions};
+use roomkit_realtime::StartSessionOptions;
 use std::{net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
 
@@ -116,22 +113,16 @@ async fn conversation(
     headers: HeaderMap,
     config: OpenAiLiveConfig,
 ) -> Result<(), ChannelError> {
-    let kit = RoomKit::new(RoomKitOptions::default());
-    let id = ChannelId::new("voice")?;
-    let channel = RealtimeVoiceChannel::new(
-        id.clone(),
-        Arc::new(OpenAILiveProvider::new(config)?),
+    let (kit, channel, room) = super::call::room(
+        config,
         Arc::new(WebSocketRealtimeTransport::default()),
-        RealtimeVoiceChannelOptions::default(),
-    )?;
-    kit.register_channel(channel.clone())?;
-    let room = kit.create_room(CreateRoomOptions::default()).await?;
-    kit.attach_channel(&room.id, &id, AttachChannelOptions::default())
-        .await?;
+        roomkit_realtime::RealtimeVoiceChannelOptions::default(),
+    )
+    .await?;
     let handle = Arc::new(WebSocketConnection::new(socket, headers));
     let result = channel
         .start_session(
-            room.id,
+            room,
             ParticipantId::new("listener")?,
             Arc::clone(&handle),
             StartSessionOptions::default(),

@@ -19,6 +19,8 @@ nothing has been released yet.
 
 ### Added
 
+- The GPT-Live example can use a local microphone and speaker through the new CPAL voice transport.
+
 - GPT-Live can delegate reasoning to an application backend. Text appends use the
   model’s 450-token limit for both hosted and application reasoning.
 

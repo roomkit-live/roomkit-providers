@@ -14,7 +14,11 @@ publish = false
 name = "shared"
 path = "shared/lib.rs"
 
+[features]
+local-audio = ["dep:roomkit-providers-local-audio"]
+
 [dependencies]
+roomkit-providers-local-audio = { path = "../crates/roomkit-providers-local-audio", optional = true }
 roomkit = { workspace = true }
 roomkit-ai = { workspace = true }
 # The providers the agents of the examples call.
