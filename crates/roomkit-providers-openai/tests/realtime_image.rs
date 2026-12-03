@@ -37,35 +37,50 @@ fn item(content: &Value) -> Frame {
         json!({"type":"conversation.item.create","item":{"type":"message","role":"user","content":content}}),
     )
 }
-#[tokio::test]
-async fn png_jpeg_and_follow_up_use_one_conversation() {
+async fn script(tail: Vec<Frame>) -> WebSocketPeer {
     let pcm = json!({"type":"audio/pcm","rate":24000});
+    let mut setup = vec![
+        Frame::Server(json!({"type":"session.created","session":{"id":"remote"}})),
+        Frame::Client(
+            json!({"type":"session.update","session":{"type":"realtime","output_modalities":["audio"],"audio":{
+                "input":{"format":pcm,"transcription":{"model":"gpt-4o-transcribe"},"noise_reduction":{"type":"far_field"},"turn_detection":null},"output":{"format":pcm}
+            }}}),
+        ),
+        Frame::Server(json!({"type":"session.updated"})),
+    ];
+    setup.extend(tail);
+    WebSocketPeer::serving(setup).await
+}
+async fn image_peer() -> WebSocketPeer {
     let create = || Frame::Client(json!({"type":"response.create"}));
     let png =
         || json!({"type":"input_image","image_url":"data:image/png;base64,AQ==","detail":"low"});
     let jpeg =
         json!({"type":"input_image","image_url":"data:image/jpeg;base64,Ag==","detail":"low"});
-    let peer=WebSocketPeer::serving(vec![
-        Frame::Server(json!({"type":"session.created","session":{"id":"remote"}})),
-        Frame::Client(json!({"type":"session.update","session":{"type":"realtime","output_modalities":["audio"],"audio":{
-            "input":{"format":pcm,"transcription":{"model":"gpt-4o-transcribe"},"noise_reduction":{"type":"far_field"},"turn_detection":null},"output":{"format":pcm}
-        }}})),
-        Frame::Server(json!({"type":"session.updated"})),
+    script(vec![
         item(&json!([png()])),
         item(&json!([{"type":"input_text","text":"Describe"},jpeg])),create(),
         item(&json!([png()])),
         Frame::Server(json!({"type":"response.created"})),
         Frame::Server(json!({"type":"response.output_audio_transcript.done","transcript":"I see a dog."})),
         item(&json!([png()])),
-        Frame::Server(json!({"type":"response.done"})),
+        Frame::Server(json!({"type":"response.done","response":{"status":"failed","status_details":{"error":{"code":"capacity","message":"try again"}}}})),
         item(&json!([{"type":"input_text","text":"What colour?"}])),create(),
         Frame::ClientClose(None)
-    ]).await;
+    ]).await
+}
+#[tokio::test]
+async fn png_jpeg_and_follow_up_use_one_conversation() {
+    let peer = image_peer().await;
     let p = provider(&peer.url());
     let (txt, mut transcript) = mpsc::unbounded_channel();
     p.on_transcription(Arc::new(move |_, text, _, done| {
         let _sent = txt.send((text, done));
         Box::pin(async { Ok(()) })
+    }));
+    let (errors, mut reported) = mpsc::unbounded_channel();
+    p.on_error(Arc::new(move |_, code, message| {
+        let _sent = errors.send((code, message));
     }));
     let (ended, mut ends) = mpsc::unbounded_channel();
     p.on_response_end(Arc::new(move |_| {
@@ -88,6 +103,15 @@ async fn png_jpeg_and_follow_up_use_one_conversation() {
     )
     .await
     .unwrap();
+    assert!(!p.full_duplex());
+    assert!(
+        p.reconfigure(
+            Arc::clone(&s),
+            &roomkit_realtime::ReconfigureOptions::default()
+        )
+        .await
+        .is_err()
+    );
     let png = Bytes::from_static(&[1]);
     p.inject_image(
         &s,
@@ -126,6 +150,12 @@ async fn png_jpeg_and_follow_up_use_one_conversation() {
         .await
         .unwrap()
         .unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(2), reported.recv())
+            .await
+            .unwrap(),
+        Some(("capacity".into(), "try again".into()))
+    );
     p.inject_text(&s, "What colour?", &InjectTextOptions::default())
         .await
         .unwrap();
@@ -173,4 +203,83 @@ async fn invalid_images_and_detail_fail_before_the_network() {
         .await
         .unwrap_err();
     assert!(error.to_string().contains("image_detail"));
+}
+
+#[tokio::test]
+async fn external_disconnect_cancels_a_blocked_callback_and_its_subscribers() {
+    let peer = script(vec![
+        Frame::Server(json!({"type":"response.done"})),
+        Frame::ClientClose(None),
+    ])
+    .await;
+    let p = provider(&peer.url());
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let signal = Arc::clone(&entered);
+    p.on_response_end(Arc::new(move |_| {
+        signal.notify_one();
+        Box::pin(std::future::pending())
+    }));
+    let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let next = Arc::clone(&count);
+    p.on_response_end(Arc::new(move |_| {
+        next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Box::pin(async { Ok(()) })
+    }));
+    let s = session();
+    p.connect(
+        Arc::clone(&s),
+        &ConnectOptions {
+            input_sample_rate: 24000,
+            server_vad: false,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    timeout(Duration::from_secs(2), entered.notified())
+        .await
+        .unwrap();
+    timeout(Duration::from_secs(2), p.disconnect(&s))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(count.load(std::sync::atomic::Ordering::Relaxed), 0);
+    peer.finish().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_callback_can_disconnect_its_own_session() {
+    let peer = script(vec![
+        Frame::Server(json!({"type":"response.done"})),
+        Frame::ClientClose(None),
+    ])
+    .await;
+    let p = Arc::new(provider(&peer.url()));
+    let weak = Arc::downgrade(&p);
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    p.on_response_end(Arc::new(move |s| {
+        let provider = weak.upgrade().unwrap();
+        let tx = tx.clone();
+        Box::pin(async move {
+            provider.disconnect(&s).await?;
+            tx.send(s.state())?;
+            Ok(())
+        })
+    }));
+    let s = session();
+    p.connect(
+        Arc::clone(&s),
+        &ConnectOptions {
+            input_sample_rate: 24000,
+            server_vad: false,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(2), rx.recv()).await.unwrap(),
+        Some(roomkit::voice::VoiceSessionState::Ended)
+    );
+    peer.finish().await.unwrap();
 }

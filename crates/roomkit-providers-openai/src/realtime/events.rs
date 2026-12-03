@@ -60,3 +60,26 @@ impl Turn {
         Ok(Some(e))
     }
 }
+
+/// A failed response reports an error before the response-end callback.
+pub(super) fn response_error(v: &Value) -> Option<Event> {
+    if v.get("type")?.as_str()? != "response.done"
+        || v.pointer("/response/status")?.as_str()? != "failed"
+    {
+        return None;
+    }
+    let code = v
+        .pointer("/response/status_details/error/code")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .or_else(|| {
+            v.pointer("/response/status_details/error/type")
+                .and_then(Value::as_str)
+        })
+        .unwrap_or("unknown");
+    let message = v
+        .pointer("/response/status_details/error/message")
+        .and_then(Value::as_str)
+        .unwrap_or("Unknown error");
+    Some(Event::Error(code.into(), message.into()))
+}

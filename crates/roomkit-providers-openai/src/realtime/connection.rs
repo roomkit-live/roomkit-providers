@@ -16,8 +16,11 @@ use tokio_tungstenite::tungstenite::Message;
 pub(super) struct Connection {
     pub(super) session: Arc<VoiceSession>,
     pub(super) detail: Option<String>,
+    ended: std::sync::Mutex<bool>,
     commands: mpsc::Sender<Command>,
     close: watch::Sender<bool>,
+    abort: watch::Sender<bool>,
+    stopped: watch::Receiver<bool>,
     done: watch::Receiver<bool>,
 }
 pub(super) enum Action {
@@ -31,24 +34,33 @@ struct Command {
 pub(super) struct Worker {
     commands: mpsc::Receiver<Command>,
     closing: watch::Receiver<bool>,
+    abort: watch::Receiver<bool>,
+    stopped: watch::Sender<bool>,
     done: watch::Sender<bool>,
 }
 impl Connection {
     pub(super) fn new(session: Arc<VoiceSession>, detail: Option<String>) -> (Arc<Self>, Worker) {
         let (commands, rx) = mpsc::channel(64);
         let (close, closing) = watch::channel(false);
+        let (abort, aborting) = watch::channel(false);
+        let (stopped, wire_stopped) = watch::channel(false);
         let (finished, done) = watch::channel(false);
         (
             Arc::new(Self {
+                ended: std::sync::Mutex::new(false),
                 session,
                 detail,
                 commands,
                 close,
+                abort,
+                stopped: wire_stopped,
                 done,
             }),
             Worker {
                 commands: rx,
                 closing,
+                abort: aborting,
+                stopped,
                 done: finished,
             },
         )
@@ -61,13 +73,34 @@ impl Connection {
             .map_err(|_| "realtime connection closed")?;
         rx.await?
     }
+    fn end_once(&self) {
+        let mut ended = lock(&self.ended);
+        if !*ended {
+            let _ended = self.session.set_state(VoiceSessionState::Ended);
+            *ended = true;
+        }
+    }
     pub(super) fn request_close(&self) {
+        self.abort.send_replace(true);
         self.close.send_replace(true);
     }
     pub(super) async fn stop(&self) {
-        self.request_close();
-        let mut done = self.done.clone();
+        let reentrant = crate::live::callbacks::IN_CALLBACK
+            .try_with(|()| ())
+            .is_ok();
+        if !reentrant {
+            self.abort.send_replace(true);
+        }
+        self.close.send_replace(true);
+        let mut done = if reentrant {
+            self.stopped.clone()
+        } else {
+            self.done.clone()
+        };
         let _closed = done.wait_for(|x| *x).await;
+        if reentrant {
+            self.end_once();
+        }
     }
 }
 async fn send(socket: &mut Socket, event: &Value) -> Result<()> {
@@ -149,10 +182,17 @@ impl Worker {
                 let _sent = ready.send(Err(error));
             }
         }
-        let _ended = c.session.set_state(VoiceSessionState::Ended);
+        c.end_once();
         if let Some(map) = map.upgrade() {
-            lock(&map).remove(&c.session.id);
+            let mut current = lock(&map);
+            if current
+                .get(&c.session.id)
+                .is_some_and(|x| Arc::ptr_eq(x, &c))
+            {
+                current.remove(&c.session.id);
+            }
         }
+        self.stopped.send_replace(true);
         self.done.send_replace(true);
     }
     async fn exchange(
@@ -165,29 +205,32 @@ impl Worker {
         let cb = Arc::clone(callbacks);
         let s = Arc::clone(session);
         let closing = self.closing.clone();
-        let dispatch = tokio::spawn(async move {
+        let dispatch = crate::live::callbacks::IN_CALLBACK.scope((), async move {
             while let Some(event) = rx.recv().await {
                 if *closing.borrow() {
                     break;
                 }
-                cb.fire(&s, event).await;
+                cb.fire_while(&s, event, || !*closing.borrow()).await;
             }
         });
+        tokio::pin!(dispatch);
         let result = tokio::select! {
             biased;
             _=self.closing.changed()=>Ok(()),
+            ()=&mut dispatch=>return,
             result=drive(socket,&mut self.commands,&tx)=>result,
         };
         self.commands.close();
         while self.commands.try_recv().is_ok() {}
         drop(tx);
-        if let Err(error) = result {
-            // Drain the last transcript before reporting remote closure. A callback may
-            // disconnect its own session, in which case it waits for this worker.
-            tokio::select! { _=self.closing.changed()=>{}, _=dispatch=>{} }
-            if !*self.closing.borrow() {
-                callbacks.error(session, "connection_closed", &error.to_string());
-            }
+        self.stopped.send_replace(true);
+        // External shutdown cancels a blocked application callback. A callback closing
+        // its own session can return as soon as the wire stops, before dispatch drains.
+        tokio::select! { biased; _=self.abort.wait_for(|v| *v)=>{}, ()=dispatch=>{} }
+        if let Err(error) = result
+            && !*self.closing.borrow()
+        {
+            callbacks.error(session, "connection_closed", &error.to_string());
         }
     }
 }
@@ -210,6 +253,9 @@ async fn drive(
                 match message.transpose()? {
                     Some(Message::Text(raw))=>{
                         let value=serde_json::from_str(&raw)?;
+                        if let Some(error)=super::events::response_error(&value) {
+                            callbacks.try_send(error).map_err(|_|"OpenAI Realtime callbacks fell behind")?;
+                        }
                         if let Some(event)=turn.event(&value)? {
                             callbacks.try_send(event).map_err(|_|"OpenAI Realtime callbacks fell behind")?;
                         }

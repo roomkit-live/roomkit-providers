@@ -62,10 +62,19 @@ impl Callbacks {
             .await;
     }
     pub(crate) async fn fire(&self, s: &Arc<VoiceSession>, event: Event) {
+        self.fire_while(s, event, || true).await;
+    }
+    pub(crate) async fn fire_while(
+        &self,
+        s: &Arc<VoiceSession>,
+        event: Event,
+        active: impl Fn() -> bool,
+    ) {
         macro_rules! fire {
             ($field:ident $(, $arg:expr)*) => {{
                 let callbacks = lock(&self.$field).clone();
                 for callback in callbacks {
+                    if !active() { break; }
                     if callback(Arc::clone(s) $(, $arg)*).await.is_err() {
                         tracing::warn!(event = stringify!($field), "OpenAI voice callback failed");
                     }

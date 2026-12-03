@@ -81,7 +81,14 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
         &self.config.model
     }
     fn full_duplex(&self) -> bool {
-        true
+        false
+    }
+    fn reconfigure<'a>(
+        &'a self,
+        _s: Arc<VoiceSession>,
+        _o: &'a roomkit_realtime::ReconfigureOptions,
+    ) -> VoiceFuture<'a> {
+        Box::pin(async { Err(std::io::Error::from(std::io::ErrorKind::Unsupported).into()) })
     }
     fn supports_tools(&self) -> bool {
         false
@@ -95,7 +102,9 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
             let (c, worker) = Connection::new(s, settings.detail.clone());
             {
                 let mut map = lock(&self.connections);
-                if map.contains_key(&c.session.id) {
+                if map.get(&c.session.id).is_some_and(|old| {
+                    old.session.state() != roomkit::voice::VoiceSessionState::Ended
+                }) {
                     return Err("realtime session already connected".into());
                 }
                 map.insert(c.session.id.clone(), Arc::clone(&c));
@@ -150,7 +159,13 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
                 }));
             };
             let (role, text) = match o.role.as_str() {
-                "assistant" => ("system", format!("Say the following line exactly: {text}")),
+                "assistant" => (
+                    "system",
+                    format!(
+                        "Say this to the user now, as your next words, then listen: {}",
+                        roomkit_core::rules::transcript::quoted(text, 2000)
+                    ),
+                ),
                 "system" => ("system", text.to_owned()),
                 _ => ("user", text.to_owned()),
             };
