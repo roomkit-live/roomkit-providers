@@ -949,6 +949,15 @@ run(
     given=config(relay_url=SECURE_RELAY),
     environment=TRUSTED,
 )
+# A redirect whose password holds a "/": urllib reads the piece after its
+# ":" as the port, and names it, written *** as well.
+run(
+    "a_redirect_with_a_slash_in_its_password",
+    MOVED,
+    MOVED,
+    unfollowed(302, "ws://user:se/s3cret@127.0.0.1/x"),
+    Attempt(),
+)
 run(
     "a_redirect_not_kept_for_the_next_connection",
     MOVED,
@@ -1097,6 +1106,21 @@ proxied(
     UNREACHED,
     UNREACHED,
     environment={"http_proxy": "http://user:place/holder@127.0.0.1:<proxy port>"},
+)
+# urllib names a proxy's password where it cannot read the proxy: read as
+# the port of a proxy written with no host, or within the whole authority
+# where NFKC turns a sign of it into a delimiter. Both are written ***.
+proxied(
+    "a_proxy_with_no_host",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "http://user:pass"},
+)
+proxied(
+    "a_proxy_whose_password_holds_a_fullwidth_at_sign",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "http://user:p\uff20ss@127.0.0.1:<proxy port>"},
 )
 proxied(
     "a_socks_proxy",

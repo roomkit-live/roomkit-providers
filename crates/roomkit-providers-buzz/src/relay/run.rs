@@ -286,7 +286,7 @@ impl Runner {
     /// Its words leave out the credentials they would give away
     /// ([`failure::said`]).
     fn failed(&self, words: &str, close_code: Option<u16>) {
-        let words = failure::said(words, &self.setup.config.relay_url);
+        let words = failure::said(words);
         let channel = &self.setup.channel_id;
         if close_code == Some(GRACEFUL_RESTART) {
             tracing::info!(%channel, "Buzz relay restarting (close code 1012), reconnecting");
