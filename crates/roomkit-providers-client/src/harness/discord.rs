@@ -265,6 +265,17 @@ pub struct Session {
     /// Every frame the fake gateway sent: HELLO, READY, then a
     /// `GUILD_CREATE` of each guild.
     frames: Vec<Value>,
+    /// The close discord.py sent as RoomKit's source stopped.
+    stop_close: Close,
+}
+
+/// A close a client sent: its code and its reason.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct Close {
+    /// Its code: 1005 for a close that names none.
+    pub code: u16,
+    /// Its reason, `""` for none.
+    pub reason: String,
 }
 
 impl Session {
@@ -322,8 +333,8 @@ pub struct GatewaySeen {
     pub identifies: Vec<Value>,
     /// Each RESUME, as sent.
     pub resumes: Vec<Value>,
-    /// The code of each close, as sent: 1005 for a close that names none.
-    pub closes: Vec<u16>,
+    /// Each close, as sent.
+    pub closes: Vec<Close>,
     /// When the fake sent the last `GUILD_CREATE` of the session, on the
     /// runtime's clock: a test that moves it on moves this time on too.
     pub guilds_sent: Option<Instant>,
@@ -392,6 +403,8 @@ pub struct GatewayFake {
     /// How many dispatches were written.
     writes: watch::Receiver<usize>,
     echoes: Echoes,
+    /// Whether the heartbeats are left unacknowledged.
+    acks_held: Arc<AtomicBool>,
     dispatches: mpsc::UnboundedSender<Value>,
     server: JoinHandle<()>,
 }
@@ -428,6 +441,7 @@ impl GatewayFake {
         let (close, closed) = watch::channel(0);
         let (write, writes) = watch::channel(0);
         let echoes = Echoes::default();
+        let acks_held = Arc::new(AtomicBool::new(false));
         let (dispatches, to_dispatch) = mpsc::unbounded_channel();
         let serving = Serving {
             script: Arc::new(script),
@@ -437,6 +451,7 @@ impl GatewayFake {
             close: Arc::new(close),
             write: Arc::new(write),
             echoes: echoes.clone(),
+            acks_held: Arc::clone(&acks_held),
             dispatched: Arc::new(tokio::sync::Mutex::new(to_dispatch)),
         };
         let server = tokio::spawn(async move {
@@ -452,6 +467,7 @@ impl GatewayFake {
             closed,
             writes,
             echoes,
+            acks_held,
             dispatches,
             server,
         }
@@ -477,6 +493,13 @@ impl GatewayFake {
             .await
             .expect("the client identifies")
             .unwrap();
+    }
+
+    /// Leaves each heartbeat a client sends from now on unacknowledged: a
+    /// [`dispatched`](Self::dispatched) then leaves no frame of the fake in
+    /// flight, its acknowledgement unsent.
+    pub fn hold_acks(&self) {
+        self.acks_held.store(true, Ordering::SeqCst);
     }
 
     /// Holds the echo of each close a client sends from now on, until
@@ -551,6 +574,7 @@ struct Serving {
     close: Arc<watch::Sender<usize>>,
     write: Arc<watch::Sender<usize>>,
     echoes: Echoes,
+    acks_held: Arc<AtomicBool>,
     /// The dispatches to send, taken by one connection at a time.
     dispatched: Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<Value>>>,
 }
@@ -584,8 +608,17 @@ impl Serving {
                 received = socket.next() => {
                     let Some(Ok(message)) = received else { break };
                     if let Message::Close(frame) = &message {
-                        let code = frame.as_ref().map(|frame| u16::from(frame.code));
-                        if self.closed(code).await {
+                        let close = frame.as_ref().map_or_else(
+                            || Close {
+                                code: 1005,
+                                reason: String::new(),
+                            },
+                            |frame| Close {
+                                code: u16::from(frame.code),
+                                reason: frame.reason.to_string(),
+                            },
+                        );
+                        if self.closed(close).await {
                             continue;
                         }
                         break;
@@ -610,8 +643,8 @@ impl Serving {
     /// Takes a close the client sent, of `code`: kept, then, where echoes
     /// are held, waits until the test lets its echo through. Whether the
     /// connection is served on, to send the echo: not where closes drop it.
-    async fn closed(&self, code: Option<u16>) -> bool {
-        self.seen.lock().unwrap().closes.push(code.unwrap_or(1005));
+    async fn closed(&self, close: Close) -> bool {
+        self.seen.lock().unwrap().closes.push(close);
         self.close.send_modify(|taken| *taken += 1);
         if self.echoes.dropped.load(Ordering::SeqCst) {
             return false;
@@ -642,7 +675,9 @@ impl Serving {
                 self.identify.send_modify(|taken| *taken += 1);
             }
             Some(1) => {
-                send(socket, &json!({"op": 11})).await;
+                if !self.acks_held.load(Ordering::SeqCst) {
+                    send(socket, &json!({"op": 11})).await;
+                }
                 let named = sent["d"].as_u64().unwrap_or_default();
                 self.beat
                     .send_modify(|beaten| *beaten = (*beaten).max(named));
@@ -667,8 +702,9 @@ async fn send(socket: &mut Socket, frame: &Value) {
 /// gateway URL, each member of the IDENTIFY (its token named `<config
 /// key>`, `key`, and its `properties.os` the platform's name, whatever it
 /// is) and those Python's does not send, the login discord.py sends over
-/// REST first, and the moment it is ready, `ready`, against when the fake
-/// sent the last `GUILD_CREATE`, both on the runtime's clock.
+/// REST first, the moment it is ready, `ready`, against when the fake sent
+/// the last `GUILD_CREATE`, both on the runtime's clock, and the close the
+/// source's stop sent: called once it stopped.
 #[must_use]
 pub fn session_differences(
     session: &Session,
@@ -713,7 +749,25 @@ pub fn session_differences(
                 .to_owned(),
         );
     }
+    let stop = &session.stop_close;
+    match seen.closes.as_slice() {
+        [given] if given == stop => {}
+        given => found.push(format!(
+            "the stop's closes are {}, where Python's is {}",
+            closes_written(given),
+            closes_written(std::slice::from_ref(stop)),
+        )),
+    }
     found
+}
+
+/// `closes`, each its code and its reason.
+fn closes_written(closes: &[Close]) -> String {
+    let written: Vec<String> = closes
+        .iter()
+        .map(|close| format!("{} {:?}", close.code, close.reason))
+        .collect();
+    format!("[{}]", written.join(", "))
 }
 
 /// Where `given`, the IDENTIFY the client sent, differs from `expected`,

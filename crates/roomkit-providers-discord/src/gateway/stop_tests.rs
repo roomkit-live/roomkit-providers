@@ -1,21 +1,25 @@
-//! A stop of the gateway: at once where no connection is open to send the
-//! close on, after the close's echo where one is; nothing handed on once it
-//! was asked, and no connection left behind.
+//! A stop of the gateway, as RoomKit's: at once, a close of code 4000 sent
+//! where a connection is open, and the connection ended without waiting for
+//! Discord's answer; nothing handed on once it was asked, and no connection
+//! left behind.
 
 use std::time::{Duration, Instant};
 
 use roomkit_core::model::ChannelId;
-use roomkit_providers_client::harness::discord::{self, GatewayFake, Session};
+use roomkit_providers_client::harness::discord::{Close, GatewayFake, Session};
 use roomkit_providers_client::harness::sms::webhook::{Check, Checks};
 
 use super::BURST_READY_WAIT;
 use crate::{DiscordConfig, DiscordEvents, DiscordGateway, GatewayStatus};
 
-const FIXTURE: &str = include_str!("../../tests/fixtures/python_discord_cases.json");
 const INBOUND: &str = include_str!("../../tests/fixtures/python_discord_inbound_cases.json");
 
-/// Far under the 5 s a stop waits for the echo of its close.
+/// Far under the 5 s a stop waited for Discord's answer to its close.
 const AT_ONCE: Duration = Duration::from_secs(1);
+
+/// discord.py's `guild_ready_timeout`, by default: a stop asked once READY
+/// came is asked while the gateway waits for its guilds.
+const GUILD_READY_TIMEOUT: Duration = Duration::from_secs(2);
 
 fn gateway_at(url: String) -> DiscordGateway {
     let channel = ChannelId::new("discord").unwrap();
@@ -54,34 +58,60 @@ async fn a_stop_with_no_connection_ends_at_once() {
     }
 }
 
-// A stop on an open connection sends its close, and returns once the
-// close was echoed.
+// A stop on an open connection does as RoomKit's (discord.py's close on
+// aiohttp, its reader waiting): it sends a close of code 4000 and ends the
+// connection without waiting for Discord to answer, while the gateway
+// waits for its guilds and once it is connected. No new connection is
+// made. The clock is stopped while the stop runs: it takes none of it.
 #[tokio::test]
-async fn a_stop_on_a_connection_returns_once_its_close_is_echoed() {
-    let fixture = discord::read(FIXTURE);
-    let made_known = &fixture.case("a_text").config["gateway"];
-    let fake = GatewayFake::serving(&Session::of(FIXTURE), made_known);
-    let gateway = gateway_at(fake.url());
-    let _events = gateway.start().unwrap();
-    assert!(gateway.wait_until_connected().await);
-    fake.hold_echoes();
-    let asked = Instant::now();
-    let stopping = gateway.stop();
-    tokio::pin!(stopping);
-    tokio::select! {
-        () = &mut stopping => panic!("the stop returned before the fake took its close"),
-        () = fake.closed() => {}
+async fn a_stop_on_a_connection_ends_it_without_waiting_for_discord() {
+    let checks = Checks::read(INBOUND);
+    let case = inbound(&checks);
+    for connected in [true, false] {
+        let when = if connected {
+            "connected"
+        } else {
+            "waiting for its guilds"
+        };
+        let fake = fake_of(case);
+        let mut gateway = gateway_of(case, &fake);
+        if !connected {
+            gateway = gateway.with_guild_ready_timeout(GUILD_READY_TIMEOUT);
+        }
+        let mut events = gateway.start().unwrap();
+        if connected {
+            assert!(gateway.wait_until_connected().await);
+        } else {
+            // Every frame read, the barrier's acknowledgement unsent: no
+            // frame comes after the close.
+            fake.identified().await;
+            fake.hold_acks();
+            let read = serde_json::json!({"op": 0, "s": 1000, "t": "TYPING_START", "d": {}});
+            fake.dispatched(read).await;
+            assert_eq!(gateway.status(), GatewayStatus::Connecting, "{when}");
+        }
+        fake.hold_echoes();
+        tokio::time::pause();
+        let asked = tokio::time::Instant::now();
+        gateway.stop().await;
+        let took = asked.elapsed();
+        tokio::time::resume();
+        assert!(took < AT_ONCE, "a stop {when} took {took:?} of the clock");
+        fake.closed().await;
+        let seen = fake.seen();
+        let close = Close {
+            code: 4000,
+            reason: String::new(),
+        };
+        assert_eq!(seen.closes, [close], "{when}");
+        assert_eq!(seen.targets.len(), 1, "{when}: a connection made again");
+        let ended = tokio::time::timeout(AT_ONCE, events.recv()).await;
+        assert!(
+            ended.is_ok_and(|event| event.is_none()),
+            "{when}: the connection outlived its stop"
+        );
+        assert_eq!(gateway.status(), GatewayStatus::Stopped, "{when}");
     }
-    let early = tokio::time::timeout(Duration::from_millis(50), &mut stopping).await;
-    assert!(
-        early.is_err(),
-        "the stop returned before its close was echoed"
-    );
-    fake.echo();
-    stopping.await;
-    assert!(asked.elapsed() < AT_ONCE, "the stop waited past the echo");
-    assert_eq!(fake.seen().closes, [1000]);
-    assert_eq!(gateway.status(), GatewayStatus::Stopped);
 }
 
 /// The inbound case of a message in a guild's channel.
@@ -114,53 +144,22 @@ async fn connected(case: &Check, fake: &GatewayFake) -> (DiscordGateway, Discord
     (gateway, events)
 }
 
-// Discord drops the connection after the close, unanswered: twilight
-// connects again, and the stop ends there, before the new connection
-// identifies or hands on a message.
+// A stop cut once asked leaves no connection behind: the connection's
+// task, which holds its socket, ends, and with it the gateway's events.
 #[tokio::test]
-async fn a_stop_whose_close_is_unanswered_opens_no_new_session() {
+async fn a_stop_cut_leaves_no_connection() {
     let checks = Checks::read(INBOUND);
     let case = inbound(&checks);
     let fake = fake_of(case);
     let (gateway, mut events) = connected(case, &fake).await;
-    fake.drop_on_close();
-    let asked = Instant::now();
-    let stopping = gateway.stop();
-    tokio::pin!(stopping);
-    tokio::select! {
-        () = &mut stopping => panic!("the stop returned before the fake took its close"),
-        () = fake.closed() => {}
-    }
-    // A message, sent on the next connection right after its HELLO.
-    tokio::join!(stopping, fake.written(case.request()["frame"].clone()));
-    assert!(
-        asked.elapsed() < AT_ONCE,
-        "the stop took {:?}",
-        asked.elapsed()
-    );
-    assert_eq!(fake.seen().identifies.len(), 1);
-    assert!(
-        events.try_recv().is_none(),
-        "an event after the stop was asked"
-    );
-}
-
-// A stop cut while it waits for the echo of its close leaves no
-// connection behind: the connection's task, which holds its socket, ends,
-// and with it the gateway's events.
-#[tokio::test]
-async fn a_stop_cut_while_it_waits_leaves_no_connection() {
-    let checks = Checks::read(INBOUND);
-    let case = inbound(&checks);
-    let fake = fake_of(case);
-    let (gateway, mut events) = connected(case, &fake).await;
-    fake.hold_echoes();
     {
         let stopping = gateway.stop();
         tokio::pin!(stopping);
+        // One poll asks the stop; the stop is cut there.
         tokio::select! {
-            () = &mut stopping => panic!("the stop returned before its close was echoed"),
-            () = fake.closed() => {}
+            biased;
+            () = &mut stopping => {}
+            () = std::future::ready(()) => {}
         }
     }
     let ended = tokio::time::timeout(AT_ONCE, events.recv()).await;

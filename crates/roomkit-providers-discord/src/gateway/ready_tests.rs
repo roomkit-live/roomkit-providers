@@ -207,3 +207,37 @@ async fn a_guild_that_arrives_once_ready_brings_no_ready_line() {
         .await
         .unwrap();
 }
+
+// A stop asked while the gateway waits for its guilds ends the wait: no
+// ready line comes, even while Discord holds back its answer to the close,
+// as RoomKit's source, stopped, logs none.
+#[tokio::test]
+async fn a_stop_during_the_wait_gives_no_ready_line() {
+    let (fake, gateway, mut events) = started(None);
+    fake.hold_acks();
+    read_up_to(&fake, 1000).await;
+    fake.hold_echoes();
+    let stopping = gateway.stop();
+    tokio::pin!(stopping);
+    let mut stopped = false;
+    tokio::select! {
+        () = &mut stopping => stopped = true,
+        () = fake.closed() => {}
+    }
+    tokio::time::pause();
+    tokio::time::advance(GUILD_READY_TIMEOUT * 2).await;
+    status_after_turns(&gateway).await;
+    tokio::time::resume();
+    fake.echo();
+    if !stopped {
+        tokio::time::timeout(PATIENCE, stopping).await.unwrap();
+    }
+    let mut lines = Vec::new();
+    while let Some(event) = events.try_recv() {
+        if let DiscordEvent::Logged(line) = event {
+            lines.push(line);
+        }
+    }
+    assert_eq!(lines, [], "a ready line once the stop was asked");
+    assert_eq!(gateway.status(), GatewayStatus::Stopped);
+}

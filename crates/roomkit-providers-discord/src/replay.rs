@@ -395,10 +395,11 @@ async fn the_session_is_python_s_where_not_named() {
     gateway.connect_to(fake.url());
     let _events = gateway.start().unwrap();
     let ready = connected_on_the_clock(&fake, &gateway).await;
+    gateway.stop().await;
+    fake.closed().await;
     let key = config["bot_token"].as_str().unwrap();
     let found = session_differences(&session, &fake.seen(), key, ready);
     held_to(&found, &SESSION);
-    gateway.stop().await;
 }
 
 /// When `gateway`, connecting to `fake`, got connected, on the runtime's

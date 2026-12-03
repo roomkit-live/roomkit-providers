@@ -6,6 +6,7 @@
 //! keep what the bot looks a channel up in; a message and a reaction are
 //! handed on.
 
+use std::future::{Future as _, poll_fn};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
@@ -47,9 +48,10 @@ const LARGE_THRESHOLD: u64 = 250;
 /// The name the gateway identifies its client by.
 const CLIENT_NAME: &str = "roomkit-providers";
 
-/// How long a stop waits for Discord to answer the close, on a connection
-/// open to send it on.
-const CLOSE_PATIENCE: Duration = Duration::from_secs(5);
+/// The close a stop sends on a connection open: RoomKit's, discord.py's
+/// reader closing with code 4000 once aiohttp's close breaks it off, its
+/// reason empty. Not 1000: Discord keeps the session resumable.
+const STOP_CLOSE: CloseFrame<'static> = CloseFrame::new(4000, "");
 
 /// What the gateway hands on: a message, or a reaction.
 #[derive(Clone, Debug, PartialEq)]
@@ -167,7 +169,7 @@ pub struct DiscordGateway {
 }
 
 /// A started gateway's connection. Dropped, it ends the connection: a stop
-/// cut while it waits for Discord leaves none behind.
+/// cut leaves none behind.
 #[derive(Debug)]
 struct Running {
     /// Asks the connection to stop.
@@ -356,10 +358,12 @@ impl DiscordGateway {
         Shard::with_config(ShardId::ONE, config.build())
     }
 
-    /// Closes the connection to the gateway: Python's `stop()`. On a
-    /// connection open, it waits for Discord to answer the close, at most 5
-    /// seconds; with none, it ends at once. No frame read once it is asked
-    /// is handed on, and a stop cut ends the connection without waiting.
+    /// Closes the connection to the gateway, at once, as Python's `stop()`
+    /// does (discord.py's close on aiohttp, its reader waiting): on a
+    /// connection open, a close of code 4000 is sent, and the connection
+    /// ended without waiting for Discord to answer. No frame read once it
+    /// is asked is handed on, the gateway is not ready after it, and a stop
+    /// cut ends the connection all the same.
     pub async fn stop(&self) {
         let running = self
             .running
@@ -368,12 +372,9 @@ impl DiscordGateway {
             .take();
         if let Some(mut running) = running {
             running.stop.notify_one();
-            if tokio::time::timeout(CLOSE_PATIENCE, &mut running.task)
-                .await
-                .is_err()
-            {
-                running.task.abort();
-            }
+            // The connection ends at once, as it takes the stop; a task
+            // that failed has ended too.
+            drop((&mut running.task).await);
         }
         self.shared.set_status(GatewayStatus::Stopped);
     }
@@ -432,21 +433,16 @@ struct Connection {
 impl Connection {
     async fn run(mut self) {
         let mut closed_with = None;
-        let mut closing = false;
         loop {
             let due = self.guilds_due;
             let received = tokio::select! {
-                // A stop asked is taken before any frame read after it.
+                // A stop asked is taken before any frame read after it, and
+                // before the end of a wait for guilds: the connection ends
+                // there, the shard dropped with its socket.
                 biased;
-                () = self.stop.notified(), if !closing => {
-                    // The close is sent on a connection open, and its echo
-                    // ends the connection; with none open, it ends here.
-                    if !self.open() {
-                        break;
-                    }
-                    self.shard.close(CloseFrame::NORMAL);
-                    closing = true;
-                    continue;
+                () = self.stop.notified() => {
+                    self.closed().await;
+                    break;
                 }
                 received = self.shard.next() => received,
                 () = sleep_until(due), if due.is_some() => {
@@ -455,16 +451,8 @@ impl Connection {
                 }
             };
             match received {
-                // Closing, a frame that is not the echo ends the connection:
-                // read after the close, or the HELLO of a connection twilight
-                // opened again once Discord dropped the closing one, before
-                // it identifies.
-                Some(Ok(Message::Text(_))) if closing => break,
                 Some(Ok(Message::Text(text))) => self.dispatched(&text),
                 Some(Ok(Message::Close(frame))) => {
-                    if closing {
-                        break;
-                    }
                     closed_with = frame.map(|frame| (frame.code, frame.reason.into_owned()));
                 }
                 Some(Err(error)) => tracing::warn!(%error, "the Discord gateway failed"),
@@ -478,6 +466,26 @@ impl Connection {
                 }
             }
         }
+    }
+
+    /// A stop's close, on a connection open: `STOP_CLOSE`, written by one
+    /// poll of the shard, which sends what it holds before it reads; what
+    /// that poll reads is dropped. Discord's answer is not waited for:
+    /// discord.py's close does not wait for it while its reader waits, as
+    /// it does throughout a connection. A close the socket cannot take at
+    /// once is not sent: the connection dropped keeps the session
+    /// resumable all the same.
+    async fn closed(&mut self) {
+        if !self.open() {
+            return;
+        }
+        self.shard.close(STOP_CLOSE);
+        let mut next = self.shard.next();
+        poll_fn(|cx| {
+            drop(Pin::new(&mut next).poll(cx));
+            Poll::Ready(())
+        })
+        .await;
     }
 
     /// Whether the shard has a connection open to send a close on: it is
