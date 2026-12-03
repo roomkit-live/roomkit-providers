@@ -122,7 +122,16 @@ async fn load(
                 )));
             }
         } else {
-            library::download(engine, model, &CancellationToken::new(), |_, _| {}).await?;
+            tracing::info!(model = %model.identifier, "Downloading Uzu model");
+            let mut next = 10;
+            library::download(engine, model, &CancellationToken::new(), |done, total| {
+                let percent = done.saturating_mul(100).checked_div(total).unwrap_or(0);
+                if percent >= next {
+                    tracing::info!(model = %model.identifier, percent, "Downloading Uzu model");
+                    next = percent + 10;
+                }
+            })
+            .await?;
         }
     }
     engine

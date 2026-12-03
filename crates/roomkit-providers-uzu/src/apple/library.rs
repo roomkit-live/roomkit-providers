@@ -69,8 +69,15 @@ impl Uzu {
         progress: impl Fn(u64, u64) + Send + Sync,
     ) -> Result<(), ProviderError> {
         let resources = self.runtime.resources.read().await;
-        let engine = resources.engine(&self.config).await?;
-        let model = checkpoint(engine, id, revision).await?;
+        let (engine, model) = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return Err(error("Download cancelled")),
+            result = async {
+                let engine = resources.engine(&self.config).await?;
+                let model = checkpoint(engine, id, revision).await?;
+                Ok::<_, ProviderError>((engine, model))
+            } => result?,
+        };
         download(engine, &model, cancel, progress).await
     }
 
@@ -103,7 +110,7 @@ pub(super) async fn download(
     engine: &Engine,
     model: &Model,
     cancel: &CancellationToken,
-    progress: impl Fn(u64, u64),
+    mut progress: impl FnMut(u64, u64),
 ) -> Result<(), ProviderError> {
     if cancel.is_cancelled() {
         return Err(error("Download cancelled"));
@@ -115,6 +122,9 @@ pub(super) async fn download(
     );
     if matches!(initial.phase, DownloadPhase::Downloaded {}) {
         return Ok(());
+    }
+    if matches!(initial.phase, DownloadPhase::Locked { .. }) {
+        return Err(error("Another process is downloading this model"));
     }
     let stream = engine.download(model).await.map_err(error)?;
     loop {
