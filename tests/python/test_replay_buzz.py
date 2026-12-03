@@ -21,9 +21,14 @@ offer is compared, none.
 
 from __future__ import annotations
 
+import asyncio
 import unittest
 
-from buzz_replay import every_inbound, every_send
+from buzz_relay import RelayFake
+from buzz_replay import PYTHON_OFFERS, every_inbound, every_send
+
+# How long a test waits for what it expects before it fails.
+DEADLINE = 10.0
 
 
 class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
@@ -42,6 +47,48 @@ class EverySessionAndReadingIsAsPython(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(wrong, [])
         expected = {"as Python": 230, "named": 4, "the crate's": 30}
         self.assertEqual(counts, {**expected, "connections offering compression": 272})
+
+
+class _Unstopped:
+    """The waits of a source that never stops: the fake serves its one
+    attempt, then ends."""
+
+    def ready_for(self, made: int) -> None:
+        pass
+
+    async def until_stopped(self) -> None:
+        await asyncio.get_running_loop().create_future()
+
+
+async def _none_handled(count: int) -> None:
+    pass
+
+
+class TheFakeRecordsWhatIsOffered(unittest.IsolatedAsyncioTestCase):
+    # What the native source offers is read, not assumed: the fake records
+    # an upgrade's offer, as the Rust replay's fake does
+    # (the_fake_records_the_extensions_an_upgrade_offers).
+    async def test_the_fake_records_the_extensions_an_upgrade_offers(self) -> None:
+        async with RelayFake([{"upgrade_refused": 403}], False, None) as fake:
+            fake.serve(_Unstopped(), _none_handled)
+            reader, writer = await asyncio.open_connection("127.0.0.1", fake.ports.relay)
+            upgrade = (
+                "GET / HTTP/1.1\r\n"
+                f"Host: 127.0.0.1:{fake.ports.relay}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                "Sec-WebSocket-Version: 13\r\n"
+                f"Sec-WebSocket-Extensions: {PYTHON_OFFERS}\r\n\r\n"
+            )
+            writer.write(upgrade.encode())
+            await writer.drain()
+            answer = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), DEADLINE)
+            writer.close()
+            await writer.wait_closed()
+            connections = await asyncio.wait_for(fake.connections_written(), DEADLINE)
+        self.assertTrue(answer.startswith(b"HTTP/1.1 403 "), answer)
+        self.assertEqual(connections[0]["extensions"], PYTHON_OFFERS)
 
 
 if __name__ == "__main__":
