@@ -961,8 +961,7 @@ await BuzzAgent(kit, [relay]).run()
   RoomKit's does, without its user information.
 - **Where the native source differs from buzzkit's**, as the crate's
   replay names it: a connection whose frame buzzkit's reader fails on is
-  closed, where buzzkit's leaves it open; a stop during the join drops the
-  join's wait, where buzzkit waits for its answer.
+  closed, where buzzkit's leaves it open.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
 - **No huddle names**: `huddle_announcement_parser` and
