@@ -463,9 +463,10 @@ def run(script: str) -> subprocess.CompletedProcess[str]:
 
 
 class ForkTests(unittest.TestCase):
-    # A child forked after its parent's first call starts no gateway and
-    # sends nothing, each refused with RuntimeError: the source's status
-    # stays as it was, its stop and the bot's close do nothing.
+    # A child forked after its parent's first call starts no gateway, sends
+    # nothing, builds no gateway and reads nothing of the native gateway,
+    # each refused with RuntimeError: the source's status stays as it was,
+    # its stop and the bot's close do nothing.
     def test_a_forked_child_starts_and_sends_nothing(self) -> None:
         result = run("""
             pid = os.fork()
@@ -473,7 +474,9 @@ class ForkTests(unittest.TestCase):
                 refused = 0
                 for call in (lambda: asyncio.run(gateway.start(emit)),
                              lambda: asyncio.run(provider.send(event, "1")),
-                             lambda: bot.DiscordGateway(bot.DiscordConfig(bot_token="x"))):
+                             lambda: bot.DiscordGateway(bot.DiscordConfig(bot_token="x")),
+                             lambda: gateway._native.status,
+                             lambda: gateway._native.error):
                     try:
                         call()
                     except RuntimeError:
@@ -481,7 +484,7 @@ class ForkTests(unittest.TestCase):
                 unchanged = gateway.status == SourceStatus.STOPPED
                 stopped = asyncio.run(gateway.stop()) is None
                 quiet = stopped and asyncio.run(provider.close()) is None
-                os._exit(0 if refused == 3 and unchanged and quiet else 7)
+                os._exit(0 if refused == 5 and unchanged and quiet else 7)
             _, status = os.waitpid(pid, 0)
             print("child:", os.waitstatus_to_exitcode(status))
         """)
