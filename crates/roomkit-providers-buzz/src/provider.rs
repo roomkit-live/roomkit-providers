@@ -16,6 +16,10 @@ use crate::json::{member, truthy};
 /// The provider's name: Python's.
 const NAME: &str = "buzz";
 
+/// What a send gave: its result, and the warning Python's provider logs of
+/// it, if any.
+pub(crate) type Warned = (ProviderResult, Option<String>);
+
 /// A room's events posted to Buzz channels through the HTTP bridge of a
 /// relay source, as its agent: Python's `BuzzProvider`. It sends whether
 /// the source is started or not, and while its WebSocket connects again;
@@ -56,25 +60,92 @@ impl Buzz {
     }
 
     /// Posts the event `signed` builds, as `agent`: the result buzzkit's
-    /// answer gives, or the words of what it raised, logged as `failed_as`
-    /// says, Python's words of the call.
+    /// answer gives, or the words of what it raised, with the warning
+    /// Python's provider logs of them, which `failed_as` starts, Python's
+    /// words of the call.
     async fn posted(
         agent: &Agent,
         signed: Result<nostr::Event, String>,
         failed_as: &str,
-    ) -> Result<ProviderResult, ChannelError> {
+    ) -> Result<Warned, ChannelError> {
         let posted = match signed {
             Ok(event) => agent.bridge.posted(&agent.signer, &event).await,
             Err(words) => Err(words),
         };
         match posted {
-            Ok(answer) => answered(&answer),
+            Ok(answer) => Ok((answered(&answer)?, None)),
             Err(words) => {
-                tracing::warn!(error = %words, "{failed_as}");
-                Ok(failed(words))
+                let warning = format!("{failed_as}: {words}");
+                Ok((failed(words), Some(warning)))
             }
         }
     }
+
+    /// [`send`](BuzzRelayProvider::send), with the warning Python's
+    /// provider logs of a request that failed, which this crate's `send`
+    /// logs: for a host that logs it itself, where Python logs it.
+    ///
+    /// # Errors
+    ///
+    /// As [`send`](BuzzRelayProvider::send).
+    #[doc(hidden)]
+    pub async fn send_warned(&self, event: &RoomEvent, to: &str) -> Result<Warned, ChannelError> {
+        let Some(agent) = self.agent.upgrade() else {
+            return Ok((failed("buzz_not_ready"), None));
+        };
+        let text = text_of(&event.content);
+        if text.is_empty() {
+            return Ok((failed("empty_message"), None));
+        }
+        let signed = agent.signer.message(to, text, reply_root(event));
+        Self::posted(&agent, signed, "Buzz send failed").await
+    }
+
+    /// [`send_reaction`](BuzzRelayProvider::send_reaction), with the
+    /// warning Python's provider logs, as [`send_warned`](Self::send_warned).
+    ///
+    /// # Errors
+    ///
+    /// As [`send_reaction`](BuzzRelayProvider::send_reaction).
+    #[doc(hidden)]
+    pub async fn send_reaction_warned(
+        &self,
+        target_event_id: &str,
+        emoji: &str,
+    ) -> Result<Warned, ChannelError> {
+        let Some(agent) = self.agent.upgrade() else {
+            return Ok((failed("buzz_not_ready"), None));
+        };
+        let signed = agent.signer.reaction(target_event_id, emoji);
+        Self::posted(&agent, signed, "Buzz reaction failed").await
+    }
+
+    /// [`remove_reaction`](BuzzRelayProvider::remove_reaction), with the
+    /// warning Python's provider logs, as [`send_warned`](Self::send_warned).
+    ///
+    /// # Errors
+    ///
+    /// As [`remove_reaction`](BuzzRelayProvider::remove_reaction).
+    #[doc(hidden)]
+    pub async fn remove_reaction_warned(
+        &self,
+        reaction_event_id: &str,
+    ) -> Result<Warned, ChannelError> {
+        let Some(agent) = self.agent.upgrade() else {
+            return Ok((failed("buzz_not_ready"), None));
+        };
+        let signed = agent.signer.removed_reaction(reaction_event_id);
+        Self::posted(&agent, signed, "Buzz reaction removal failed").await
+    }
+}
+
+/// The result `warned` gives, its warning logged.
+fn logged(warned: Result<Warned, ChannelError>) -> Result<ProviderResult, ChannelError> {
+    let (result, warning) = warned?;
+    if let Some(warning) = warning {
+        tracing::warn!("{warning}");
+    }
+    Ok(result)
 }
 
 impl BuzzRelayProvider for Buzz {
@@ -92,15 +163,7 @@ impl BuzzRelayProvider for Buzz {
     /// An answer whose `event_id` is no text, which Python's result does
     /// not take either.
     async fn send(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
-        let Some(agent) = self.agent.upgrade() else {
-            return Ok(failed("buzz_not_ready"));
-        };
-        let text = text_of(&event.content);
-        if text.is_empty() {
-            return Ok(failed("empty_message"));
-        }
-        let signed = agent.signer.message(to, text, reply_root(event));
-        Self::posted(&agent, signed, "Buzz send failed").await
+        logged(self.send_warned(event, to).await)
     }
 
     /// Adds the reaction `emoji` to the relay event `target_event_id`.
@@ -109,11 +172,7 @@ impl BuzzRelayProvider for Buzz {
         target_event_id: &str,
         emoji: &str,
     ) -> Result<ProviderResult, ChannelError> {
-        let Some(agent) = self.agent.upgrade() else {
-            return Ok(failed("buzz_not_ready"));
-        };
-        let signed = agent.signer.reaction(target_event_id, emoji);
-        Self::posted(&agent, signed, "Buzz reaction failed").await
+        logged(self.send_reaction_warned(target_event_id, emoji).await)
     }
 
     /// Retracts the agent's reaction `reaction_event_id`.
@@ -121,11 +180,7 @@ impl BuzzRelayProvider for Buzz {
         &self,
         reaction_event_id: &str,
     ) -> Result<ProviderResult, ChannelError> {
-        let Some(agent) = self.agent.upgrade() else {
-            return Ok(failed("buzz_not_ready"));
-        };
-        let signed = agent.signer.removed_reaction(reaction_event_id);
-        Self::posted(&agent, signed, "Buzz reaction removal failed").await
+        logged(self.remove_reaction_warned(reaction_event_id).await)
     }
 }
 
