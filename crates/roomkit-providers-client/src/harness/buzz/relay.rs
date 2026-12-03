@@ -283,6 +283,10 @@ impl Driver {
                 self.connections.lock().unwrap().push(connection);
             }
             if at == last {
+                // The fake listens until the case ends, as Python's does: a
+                // connection that sends nothing (a request the client
+                // refuses to send) finds it there.
+                self.script.until_stopped().await;
                 return;
             }
             if attempt["redirect"].is_null() {

@@ -16,6 +16,11 @@ use super::url::{Split, idna, joined, quoted, unquoted};
 /// What a quoted path or query keeps as it is: websockets' `DELIMS`.
 const DELIMS: &str = ":/?#[]@!$&'()*+,;=";
 
+/// What the source says where websockets asserts that a relay URL's user
+/// holds no colon: Python's assertion has no words, its class stands for
+/// them.
+const USER_WITH_A_COLON: &str = "AssertionError";
+
 /// The statuses of a redirect websockets follows, where the answer names a
 /// `Location`.
 pub(crate) const REDIRECTS: [u16; 6] = [300, 301, 302, 303, 307, 308];
@@ -108,12 +113,20 @@ impl Target {
 
     /// The `Authorization` websockets sends for the user information:
     /// `Basic`, the user and the password in base64.
-    pub(crate) fn authorization(&self) -> Option<String> {
-        let (user, password) = self.user_info.as_ref()?;
-        Some(format!(
-            "Basic {}",
-            STANDARD.encode(format!("{user}:{password}"))
-        ))
+    ///
+    /// # Errors
+    ///
+    /// The source's words of websockets' assertion where the user holds a
+    /// colon, which Basic cannot carry (RFC 7617): `AssertionError`.
+    pub(crate) fn authorization(&self) -> Result<Option<String>, String> {
+        let Some((user, password)) = self.user_info.as_ref() else {
+            return Ok(None);
+        };
+        if user.contains(':') {
+            return Err(USER_WITH_A_COLON.to_owned());
+        }
+        let basic = STANDARD.encode(format!("{user}:{password}"));
+        Ok(Some(format!("Basic {basic}")))
     }
 
     /// The host as websockets' `build_host` writes it: an IPv6 address

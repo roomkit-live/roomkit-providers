@@ -95,7 +95,9 @@ async fn upgraded(stream: Transport, target: &Target, reach: &Reach) -> Result<U
         .map_err(|error| error.to_string())?;
     let user_agent = HeaderValue::from_static(roomkit_providers_client::USER_AGENT);
     request.headers_mut().insert(USER_AGENT, user_agent);
-    if let Some(authorization) = target.authorization() {
+    // websockets builds its request once connected: a user it refuses
+    // fails the connection before a byte of the upgrade is sent.
+    if let Some(authorization) = target.authorization()? {
         let mut authorization = HeaderValue::from_str(&authorization).map_err(|e| e.to_string())?;
         authorization.set_sensitive(true);
         request.headers_mut().insert(AUTHORIZATION, authorization);
@@ -204,9 +206,13 @@ fn status_refused(response: &http::Response<Option<Vec<u8>>>) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use tokio::io::AsyncReadExt as _;
     use tokio::net::TcpListener;
 
-    use super::connected;
+    use super::{Reach, Target, connected, upgraded};
 
     #[tokio::test]
     async fn each_frame_is_sent_at_once() {
@@ -214,5 +220,29 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let stream = connected("127.0.0.1", port).await.unwrap();
         assert!(stream.nodelay().unwrap());
+    }
+
+    // websockets asserts, once connected, that a relay URL's user holds no
+    // colon (RFC 7617): the connection fails in the source's words, and
+    // not a byte of the upgrade is sent.
+    #[tokio::test]
+    async fn a_user_with_a_colon_fails_the_upgrade_unsent() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let target = Target::read(&format!("ws://us%3Aer:pass@127.0.0.1:{port}/")).unwrap();
+        let reach = Reach {
+            variables: Arc::new(Vec::new),
+            tls: Arc::new(|| Box::pin(async { Err("no TLS here".to_owned()) })),
+            max_redirects: 10,
+        };
+        let stream = connected("127.0.0.1", port).await.unwrap();
+        let failed = upgraded(Box::new(stream), &target, &reach);
+        let failed = tokio::time::timeout(Duration::from_secs(5), failed).await;
+        let failed = failed.expect("the upgrade was sent and awaits its answer");
+        assert_eq!(failed.err().as_deref(), Some("AssertionError"));
+        let (mut accepted, _) = listener.accept().await.unwrap();
+        let mut sent = Vec::new();
+        accepted.read_to_end(&mut sent).await.unwrap();
+        assert!(sent.is_empty(), "{}", String::from_utf8_lossy(&sent));
     }
 }

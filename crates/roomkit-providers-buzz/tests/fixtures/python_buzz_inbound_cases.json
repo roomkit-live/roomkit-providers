@@ -41808,6 +41808,78 @@
    }
   },
   {
+   "name": "a_relay_url_with_a_colon_in_its_user",
+   "kinds": [
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://us%3Aer:pass-placeholder@127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "AssertionError"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "AssertionError"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
    "name": "a_message",
    "kinds": [
     "message",
@@ -44006,6 +44078,29 @@
    "expected": {
     "result": {
      "refused": "label too long"
+    }
+   }
+  },
+  {
+   "name": "a_relay_url_s_user_with_a_colon",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://us%3Aer:pass-placeholder@relay.example/"
+   },
+   "expected": {
+    "result": {
+     "secure": false,
+     "host": "relay.example",
+     "port": 80,
+     "resource_name": "/",
+     "user_info": [
+      "us:er",
+      "pass-placeholder"
+     ]
     }
    }
   },

@@ -1148,6 +1148,16 @@ run(
     SESSION,
     given=config(relay_url="ws://\uff11\uff12\uff17.\uff10.\uff10.\uff11:<port>"),
 )
+# websockets asserts, once connected, that a relay URL's user holds no colon
+# (RFC 7617): the source's error is the assertion's class, no upgrade sent.
+run(
+    "a_relay_url_with_a_colon_in_its_user",
+    SESSION,
+    SESSION,
+    UNREACHED,
+    UNREACHED,
+    given=config(relay_url="ws://us%3Aer:pass-placeholder@127.0.0.1:<port>"),
+)
 
 # -- The readers -------------------------------------------------------------------------------
 
@@ -1317,6 +1327,12 @@ read(
     REACH,
     URI,
     uri=f"ws://relay.{SIXTY_FOUR}/\u00e4",
+)
+read(
+    "a_relay_url_s_user_with_a_colon",
+    REACH,
+    URI,
+    uri="ws://us%3Aer:pass-placeholder@relay.example/",
 )
 read(
     "a_relay_host_in_fullwidth_digits",
