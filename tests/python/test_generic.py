@@ -924,13 +924,13 @@ class ChecksBiteTests(unittest.TestCase):
                 self.assertFalse(reads_a_webhook(ast.parse(other).body[0], "sample"))
 
     def test_an_sms_provider_states_literals_alone(self) -> None:
-        stated = 'class S(Provider[C], config=C, keys=("public_key=None",), mms=True):\n    """."""'
+        stated = 'class S(Provider[C], config=C, keys=("public_key=None",), mms="S"):\n    """."""'
         self.assertEqual(kind_of(ast.parse(stated).body[0]), "provider")
         others = [
             stated.replace('("public_key=None",)', "KEYS"),
             stated.replace('("public_key=None",)', '("public_key=None", KEY)'),
-            stated.replace("mms=True", "mms=MMS"),
-            stated.replace("mms=True", "other=True"),
+            stated.replace('mms="S"', "mms=MMS"),
+            stated.replace('mms="S"', 'other="S"'),
         ]
         for other in others:
             with self.subTest(other=other):

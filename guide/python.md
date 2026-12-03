@@ -600,6 +600,11 @@ check `tolerance_seconds`, VoiceMeUp's `parse_inbound` and `configure_mms`.
 - **A split MMS** is joined as RoomKit's provider joins it: the first part
   is kept, and its timer runs on the event loop running `parse_inbound`.
   With none running, the part waits for the rest however long it takes.
+  Each line RoomKit's provider logs of it (kept, joined, handed to the
+  callback, dropped) is logged on its logger,
+  `roomkit.providers.voicemeup.sms`, in its words, at its level, the
+  dropped text's sender read from its message; what the callback raises,
+  on RoomKit's `roomkit.tasks`.
 - **What a check or a reader refuses** is Python's own class:
   `ValueError` (a webhook secret or a public key missing, a field of the
   wrong type), `TypeError`, and `NotImplementedError` for VoiceMeUp's

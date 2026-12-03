@@ -14,7 +14,8 @@ What a vendor's Python provider has of its own is stated by its class
 statement, never written in its module: the arguments its constructor and
 its signature check take beside RoomKit's (``keys=``, ``verify=``), each
 written as ``inspect`` writes a parameter, and whether it joins the two
-webhooks of a split MMS (``mms=True``). Its methods take exactly those
+webhooks of a split MMS (``mms=``, the vendor's name RoomKit's provider
+begins its lines of one with). Its methods take exactly those
 arguments, as RoomKit's provider of the vendor does. A vendor's webhook
 readers are module functions made here (``webhook_reader``,
 ``webhook_meta_reader``).
@@ -43,7 +44,10 @@ from .._declared import bound, building, parameters, signature, verifying
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 
-logger = logging.getLogger("roomkit_providers.sms")
+# RoomKit's logger of a task no one awaits, which logs what a timer of a
+# split MMS raised. RoomKit's provider of the vendor logs the rest of a
+# split MMS on its module's logger (``_mms_logger``).
+tasks_logger = logging.getLogger("roomkit.tasks")
 
 _P = inspect.Parameter
 
@@ -71,9 +75,15 @@ def _webhook_meta_of(given: str) -> WebhookMeta:
 
 
 def _logged(task: asyncio.Task[Any]) -> None:
-    """Logs what a timer of a split MMS raised: no one awaits it."""
-    if not task.cancelled() and task.exception() is not None:
-        logger.error("a split MMS's timer failed", exc_info=task.exception())
+    """Logs what a timer of a split MMS raised, as RoomKit's
+    ``log_task_exception`` logs what a task no one awaits raised."""
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        tasks_logger.error(
+            "Unhandled exception in task %s: %s", task.get_name(), error, exc_info=error
+        )
 
 
 class Provider[C: BaseModel](RoomKitSMSProvider):
@@ -88,13 +98,16 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
             config=VendorConfig,
             keys=("public_key=None",),
             verify=("*", "tolerance_seconds=300"),
-            mms=True,
+            mms="Vendor",
         ):
             ...
     """
 
     _configured_by: ClassVar[type[Config]]
     """The provider's configuration, which names its vendor."""
+    _mms_vendor: ClassVar[str]
+    """The vendor's name RoomKit's provider begins its lines of a split MMS
+    with: for a provider that joins one."""
     _built_with: ClassVar[inspect.Signature] = signature(["self", "config"])
     """What the constructor takes."""
     _verified_with: ClassVar[inspect.Signature] = signature(
@@ -108,7 +121,7 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
         config: type[Config] | None = None,
         keys: tuple[str, ...] = (),
         verify: tuple[str, ...] = (),
-        mms: bool = False,
+        mms: str | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init_subclass__(**kwargs)
@@ -124,7 +137,8 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
         )
         cls.__init__ = building(cls._built_with)  # type: ignore[assignment]
         cls.verify_signature = verifying(cls._verified_with)  # type: ignore[method-assign]
-        if mms:
+        if mms is not None:
+            cls._mms_vendor = mms
             cls.configure_mms = _configure_mms  # type: ignore[attr-defined]
             cls.parse_inbound = _parse_inbound  # type: ignore[attr-defined]
 
@@ -218,12 +232,16 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
             return
         message = InboundMessage.model_validate_json(given)
         on_timeout = self._mms_on_timeout
+        lines, vendor = _mms_logger(self), type(self)._mms_vendor
         if on_timeout is None:
-            logger.warning(
-                "split MMS timeout: discarding an orphaned text "
-                "(set on_timeout via configure_mms to handle this)"
+            lines.warning(
+                "%s MMS timeout: discarding orphaned text from %s "
+                "(set on_timeout via configure_mms to handle this)",
+                vendor,
+                message.sender_id,
             )
             return
+        lines.debug("%s MMS timeout: invoking callback for %s", vendor, key)
         handed = on_timeout(message)
         if inspect.iscoroutine(handed):
             await handed
@@ -261,13 +279,23 @@ def _parse_inbound(
     waits for the rest however long it takes."""
     _process.start()
     with failing_as_roomkit():
-        given, kept = self._native.parse_inbound(json.dumps(payload), channel_id)
-    if kept is None:
+        given, key = self._native.parse_inbound(json.dumps(payload), channel_id)
+    lines, vendor = _mms_logger(self), type(self)._mms_vendor
+    if given is not None:
+        if key is not None:
+            lines.debug("%s MMS: merged text + media for %s", vendor, key)
         return InboundMessage.model_validate_json(given)
     with suppress(RuntimeError):
-        timer = asyncio.get_running_loop().create_task(self._timed(kept))
+        timer = asyncio.get_running_loop().create_task(self._timed(key))
         timer.add_done_callback(_logged)
+    lines.debug("%s MMS: buffered first part for %s", vendor, key)
     return None
+
+
+def _mms_logger(provider: Provider[Any]) -> logging.Logger:
+    """The logger RoomKit's provider of the vendor logs a split MMS on: its
+    module's, ``roomkit.providers.<vendor>.sms``."""
+    return logging.getLogger(f"roomkit.providers.{provider._native.label}.sms")
 
 
 def webhook_reader(vendor: str, *keywords: str) -> Callable[..., InboundMessage]:

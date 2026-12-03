@@ -57,6 +57,7 @@ impl SmsVendor for VoiceMeUpSms {
         let parsed = provider.parse_inbound_untimed(payload, channel_id);
         Some(parsed.map(|parsed| match parsed {
             Untimed::Message(message) => Parsed::Message(message),
+            Untimed::Joined(message, key) => Parsed::Joined(message, key),
             Untimed::Kept(key) => Parsed::Kept(key),
         }))
     }

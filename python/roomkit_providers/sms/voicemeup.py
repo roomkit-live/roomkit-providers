@@ -61,7 +61,7 @@ class VoiceMeUpConfig(
 
 
 class VoiceMeUpSMS(
-    Provider[VoiceMeUpConfig | RoomKitVoiceMeUpConfig], config=VoiceMeUpConfig, mms=True
+    Provider[VoiceMeUpConfig | RoomKitVoiceMeUpConfig], config=VoiceMeUpConfig, mms="VoiceMeUp"
 ):
     """VoiceMeUp, as a RoomKit SMS provider: a text, cut in parts of 1000
     characters, or a picture with its caption, sent from the channel's sender

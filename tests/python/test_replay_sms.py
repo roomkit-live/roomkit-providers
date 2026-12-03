@@ -19,6 +19,7 @@ Python's, and ``extract_sms_meta`` is the package's (HITL 88749f1a).
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import unittest
 from typing import Any
@@ -187,6 +188,72 @@ VOICEMEUP = SmsReplays(
         "a_hash_that_is_a_number": NO_TEXT,
     },
 )
+
+
+class SplitMmsLinesAreRoomKitS(unittest.IsolatedAsyncioTestCase):
+    """The lines RoomKit's VoiceMeUp provider logs of a split MMS: of the
+    fixture's first part and its picture, of one sender at one time."""
+
+    KEY = "14188050723:14184805945:2026-01-28 14:00:00"
+
+    def setUp(self) -> None:
+        cases = VOICEMEUP.fixture("inbound")["cases"]
+        case = next(case for case in cases if case["name"] == "a_split_mms")
+        self.first, self.picture = (step["parse"] for step in case["request"]["steps"][:2])
+        self.provider = voicemeup.VoiceMeUpSMS(VOICEMEUP.config(**case["config"]))
+
+    @staticmethod
+    async def timers_ran() -> set[asyncio.Task[Any]]:
+        """The timers of the first parts kept, once each ran."""
+        timers = asyncio.all_tasks() - {asyncio.current_task()}
+        await asyncio.wait(timers)
+        return timers
+
+    # Each line RoomKit's provider logs, on its logger, at its level, in its
+    # words: a first part kept, then joined with its picture; kept, then
+    # handed to the callback once its time passed; kept, then dropped with
+    # no callback.
+    async def test_each_line_is_roomkit_s(self) -> None:
+        kept = f"VoiceMeUp MMS: buffered first part for {self.KEY}"
+        handed: list[Any] = []
+        expected = {
+            "joined": [("DEBUG", f"VoiceMeUp MMS: merged text + media for {self.KEY}")],
+            "handed": [("DEBUG", f"VoiceMeUp MMS timeout: invoking callback for {self.KEY}")],
+            "dropped": [
+                (
+                    "WARNING",
+                    "VoiceMeUp MMS timeout: discarding orphaned text from 14188050723 "
+                    "(set on_timeout via configure_mms to handle this)",
+                )
+            ],
+        }
+        for name, then in expected.items():
+            on_timeout = None if name == "dropped" else handed.append
+            self.provider.configure_mms(timeout_seconds=0.0, on_timeout=on_timeout)
+            with (
+                self.subTest(name),
+                self.assertLogs("roomkit.providers.voicemeup.sms", "DEBUG") as logged,
+            ):
+                self.provider.parse_inbound(self.first, "sms-main")
+                if name == "joined":
+                    self.provider.parse_inbound(self.picture, "sms-main")
+                await self.timers_ran()
+                lines = [(record.levelname, record.getMessage()) for record in logged.records]
+                self.assertEqual(lines, [("DEBUG", kept), *then])
+
+    # What the callback raises is logged as RoomKit's logger of a task
+    # logs it.
+    async def test_what_the_callback_raises_is_logged_as_roomkit_logs_it(self) -> None:
+        def fails(message: Any) -> None:
+            raise ValueError("the callback failed")
+
+        self.provider.configure_mms(timeout_seconds=0.0, on_timeout=fails)
+        with self.assertLogs("roomkit.tasks", "ERROR") as logged:
+            self.provider.parse_inbound(self.first, "sms-main")
+            [timer] = await self.timers_ran()
+        lines = [(record.levelname, record.getMessage()) for record in logged.records]
+        said = f"Unhandled exception in task {timer.get_name()}: the callback failed"
+        self.assertEqual(lines, [("ERROR", said)])
 
 
 class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
