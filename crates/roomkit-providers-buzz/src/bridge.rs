@@ -4,6 +4,8 @@
 //!
 //! A failure is worded as Python's provider words what buzzkit raised:
 //! the words of the exception, or the name of its type where it has none.
+//! A proxy variable httpx refuses fails each post in httpx's words, as
+//! RoomKit's provider masks them ([`refused`]).
 
 use std::time::Duration;
 
@@ -17,6 +19,10 @@ use serde_json::Value;
 
 use crate::PROVIDER;
 use crate::events::Signer;
+use crate::relay::reach::environment;
+
+mod httpx_url;
+mod refused;
 
 /// buzzkit's timeout of every phase of a request to the bridge.
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -57,9 +63,9 @@ pub(crate) fn to_ws(relay_url: &str) -> String {
 pub(crate) struct Bridge {
     /// The client and where events are posted; else what fails each post
     /// in their place, as buzzkit's post fails, which builds its httpx
-    /// client at each post: an HTTP client the environment does not let
-    /// build (a proxy variable that does not read), or a URL httpx refuses
-    /// to send to, in its words.
+    /// client at each post: a proxy variable httpx refuses, in its words;
+    /// an HTTP client the environment does not let build otherwise, in the
+    /// client's; or a URL httpx refuses to send to, in its words.
     posting: Result<Posting, String>,
 }
 
@@ -88,8 +94,14 @@ impl Bridge {
 
     /// The bridge of the relay `relay_url` as [`new`](Self::new) makes it,
     /// each phase of a request waited for `read` at most, in place of
-    /// buzzkit's 20 seconds.
+    /// buzzkit's 20 seconds. The environment is read for httpx's verdict
+    /// on its proxies, then by the client.
     pub(crate) fn reading_for(relay_url: &str, secret: &str, read: Duration) -> Self {
+        if let Some(words) = refused::refusal(environment()) {
+            return Self {
+                posting: Err(words),
+            };
+        }
         let posting = client_reading_for(read).and_then(|client| {
             let url = events_url(&format!("{}/events", to_http(relay_url)))?;
             let exit = client.exit(PROVIDER, [secret.to_owned()], [], &url);
@@ -99,6 +111,17 @@ impl Bridge {
             })
         });
         Self { posting }
+    }
+
+    /// The bridge whose every post fails as buzzkit's does in the
+    /// environment of `variables`, where httpx refuses a proxy they name: a
+    /// test's, whose environment is not the process's.
+    #[cfg(test)]
+    pub(crate) fn refused_in(variables: Vec<(String, String)>) -> Option<Self> {
+        let words = refused::refusal(variables)?;
+        Some(Self {
+            posting: Err(words),
+        })
     }
 
     /// The client the bridge's requests are sent on.

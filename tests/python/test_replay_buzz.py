@@ -29,7 +29,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("roomkit.providers.buzz", "WARNING"):
             counts, wrong = await every_send()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 51, "named": 2})
+        self.assertEqual(counts, {"as Python": 72, "named": 2})
 
 
 class EverySessionAndReadingIsAsPython(unittest.IsolatedAsyncioTestCase):

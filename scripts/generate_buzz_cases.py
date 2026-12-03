@@ -230,10 +230,13 @@ class Bridge:
         return getattr(httpx, name)
 
     def AsyncClient(self, *args: Any, timeout: float, **kwargs: Any) -> httpx.AsyncClient:  # noqa: N802
-        self.timeouts.append(httpx.Timeout(timeout).as_dict())
         hooks = {"request": [self._sent]} if self.refused is not None else {}
         given = SHORT if self.short else timeout
-        return httpx.AsyncClient(*args, timeout=given, event_hooks=hooks, **kwargs)
+        # A client the environment does not let build sends nothing: no
+        # timeout of it is recorded.
+        client = httpx.AsyncClient(*args, timeout=given, event_hooks=hooks, **kwargs)
+        self.timeouts.append(httpx.Timeout(timeout).as_dict())
+        return client
 
     async def _sent(self, request: httpx.Request) -> None:
         if self.refused is None:
@@ -267,8 +270,8 @@ async def until(
 
 def buzz_config(config: dict[str, Any], ports: Ports) -> BuzzConfig:
     """The ``BuzzConfig`` of a case's configuration: all but the source's
-    state, the relay URL naming the fakes' ports."""
-    given = {key: value for key, value in config.items() if key != "source"}
+    state and the environment, the relay URL naming the fakes' ports."""
+    given = {key: value for key, value in config.items() if key not in ("source", "environment")}
     given["relay_url"] = ports.placed(given["relay_url"])
     return BuzzConfig(**given)
 
@@ -343,6 +346,23 @@ def closed_port() -> int:
 
 
 @contextmanager
+def posting_in(case: Case) -> Any:
+    """The environment a send case's call is made in: this process's, its
+    proxy variables those the case's configuration names (none where it
+    names no environment), put back after. buzzkit's httpx reads them when
+    it builds its client, at each post."""
+    kept = dict(os.environ)
+    for name in [name for name in kept if name.lower().endswith("_proxy")]:
+        del os.environ[name]
+    os.environ.update(case.config.get("environment", {}))
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(kept)
+
+
+@contextmanager
 def bridge_of(case: Case, client: Any, bridge: Bridge, port: int) -> Any:
     """The bridge a case's first reply asks for: one where nothing listens
     (the client's bridge URL moved to ``port``), one whose answer is held
@@ -382,7 +402,7 @@ async def send_run(case: Case, fake: Fake, bridge: Bridge, waits: SourceWaits) -
         connection = await connected(script, 0, task)
         await until(settled(script, connection, config, waits.pace), "settled session", task)
     bridge.timeouts.clear()
-    with bridge_of(case, source.client, bridge, port):
+    with bridge_of(case, source.client, bridge, port), posting_in(case):
         expected = {"result": await called(provider, case.request)}
         script.exchanges.extend(bridge.refused or [])
         bridge.refused = None
@@ -811,9 +831,10 @@ ENVIRONMENT = (
     "BuzzConfig is built from its keyword arguments, not from_env: BUZZ_PRIVATE_KEY, "
     "NOSTR_PRIVATE_KEY, BUZZ_RELAY_URL and BUZZ_AUTH_TAG are not read. buzzkit's httpx clients "
     "(trust_env) read the proxy and certificate variables, and websockets' connect (proxy=True) "
-    "the proxy variables: scripts/no-network.sh runs the capture without them. A case that "
-    "names an environment (request.environment) runs in a process of its own, started with "
-    "it: those variables alone are added."
+    "the proxy variables: scripts/no-network.sh runs the capture without them. A source case "
+    "that names an environment (request.environment) runs in a process of its own, started "
+    "with it: those variables alone are added. A send case that names one "
+    "(config.environment) is called with its proxy variables in place of the process's."
 )
 
 PLACEHOLDERS = (
@@ -840,7 +861,9 @@ SEND_NOTES = {
         "integrator starts it and connected to the fake (its session is the inbound "
         "fixture's subject and is not written here); 'never started'; 'no client': the "
         "source's client taken away (source._client = None), the only way to reach the "
-        "provider's buzz_not_ready, since the source makes its client when it is built."
+        "provider's buzz_not_ready, since the source makes its client when it is built. "
+        "environment, where a case names one: the proxy variables set, in place of the "
+        "process's, while the call is made, which buzzkit's httpx reads at each post."
     ),
     "request": (
         "The method called (method) and its arguments: for send, the content of the event "

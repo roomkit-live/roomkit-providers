@@ -43,9 +43,9 @@ OWNER = "203787343cd914801198735d33957999371b2c27b4d27c59dc78619f1ebf065d"
 RELAY_URL = "wss://relay.example:7443"
 # How long a test waits for what it expects before it fails.
 DEADLINE = 10.0
-# What a post fails with where the environment's proxy does not read: the
-# HTTP client's words (httpx's are `Invalid port: 'port'`).
-UNREAD_PROXY = "the provider cannot be built: a proxy the environment names does not read as a URL"
+# What a post fails with where the environment's proxy does not read:
+# httpx's words, as RoomKit's provider masks the piece of the URL they name.
+UNREAD_PROXY = "Invalid port: '***'"
 
 
 def parameters(function: Callable[..., Any]) -> list[tuple[str, Any, Any]]:
@@ -202,7 +202,8 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
 
     # A proxy variable that does not read fails no source, as RoomKit's
     # builds: each post fails, as buzzkit's, which builds its HTTP client
-    # at each post, and is logged as RoomKit's provider logs it.
+    # at each post, in httpx's words with nothing of the proxy's URL, and
+    # is logged as RoomKit's provider logs it.
     async def test_a_proxy_that_does_not_read_fails_each_post(self) -> None:
         with environment(http_proxy="http://127.0.0.1:port"):
             source = relay_of(BuzzConfig(relay_url="ws://127.0.0.1:9", private_key=KEY))

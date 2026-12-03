@@ -8,8 +8,8 @@ A send case is asked as RoomKit's ``BuzzChannel`` asks it: the provider is
 the package's ``Buzz``, over a ``BuzzRelay`` built from the case's
 configuration and never started (the bridge does not need the WebSocket,
 which the source's cases replay), its requests sent to a local fake of the
-relay's HTTP bridge. A case whose source has no client is a provider over
-a source that is gone.
+relay's HTTP bridge, and built in the proxy variables the case names. A
+case whose source has no client is a provider over a source that is gone.
 
 A source case is a session of the package's ``BuzzRelay``, started as a
 kit starts it, with a local fake of a relay (``buzz_relay``) serving the
@@ -91,6 +91,10 @@ AUTHORITY_FILE = "<authority file>"
 # What a source reads of its environment, beside the names that end in
 # `_proxy`, in any case.
 READ = ("request_method", "ssl_cert_file", "ssl_cert_dir", "websockets_max_redirects")
+
+# What a send case's configuration holds beside `BuzzConfig`'s arguments:
+# the source's state, and the proxy variables the call is made in.
+NOT_BUZZ_CONFIG = ("source", "environment")
 
 # The send cases the Rust replay names, with the start of each difference:
 # a connection refused, which the fake serves as one lost once the request
@@ -269,12 +273,18 @@ async def replay_send(case: dict[str, Any], fake: Fake) -> Replayed:
     """Replays the send `case`: its provider's requests sent to `fake`,
     which answers with the case's exchanges."""
     served = served_as_the_rust_replay(case)
-    config = {name: value for name, value in case["config"].items() if name != "source"}
+    given = case["config"]
+    config = {name: value for name, value in given.items() if name not in NOT_BUZZ_CONFIG}
     config["relay_url"] = config["relay_url"].replace(PORT, str(fake.port))
     replayed = Replayed(key=config["private_key"])
-    relay = BuzzRelay(BuzzConfig(**config), relay_channel_id=RELAY_CHANNEL)
     short = SHORT_TIMEOUTS.get(set_apart(served))
-    relay._native, _ = _native._buzz_replaying(relay._native, 1, int(CLOCK), short or READ_TIMEOUT)
+    # The provider reads the proxy variables when it is built, where
+    # buzzkit's client reads them at each post.
+    with environment(**given.get("environment", {})):
+        relay = BuzzRelay(BuzzConfig(**config), relay_channel_id=RELAY_CHANNEL)
+        relay._native, _ = _native._buzz_replaying(
+            relay._native, 1, int(CLOCK), short or READ_TIMEOUT
+        )
     provider = Buzz(relay)
     if case["config"].get("source") == "no client":
         gone(relay)
