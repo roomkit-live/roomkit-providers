@@ -5,7 +5,7 @@
 
 use std::time::Duration;
 
-use tokio::io::AsyncWriteExt as _;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 
 use super::{Proxy, answered, proxy_for};
@@ -241,6 +241,24 @@ async fn a_line_without_its_cr_is_refused_at_once() {
     assert_eq!(read_of(b"HTTP/1.1 200 OK\n\n".to_vec(), true).await, None);
     let header = b"HTTP/1.1 200 OK\r\nVia: x\n\r\n".to_vec();
     assert_eq!(read_of(header, true).await, None);
+}
+
+// RFC 9110: what a proxy sends after its 2xx's head is the tunnel's. Rust
+// keeps it; websockets drops it.
+#[tokio::test]
+async fn the_bytes_after_a_2xx_are_the_tunnel_s() {
+    let proxy = Proxy::read("http://p.invalid:1").unwrap();
+    let target = Target::read("ws://relay.example/").unwrap();
+    let answer = b"HTTP/1.1 200 OK\r\n\r\nEXTRA".to_vec();
+    let stream = proxy_answering(answer, true).await;
+    let mut tunnel = proxy.through(stream, &target).await.unwrap();
+    let mut kept = [0; 5];
+    let read = tunnel.read_exact(&mut kept);
+    tokio::time::timeout(Duration::from_secs(5), read)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(&kept, b"EXTRA");
 }
 
 // Only a 2xx opens the tunnel: websockets' `200 <= status < 300`.

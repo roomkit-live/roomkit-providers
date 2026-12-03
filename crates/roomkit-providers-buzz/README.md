@@ -41,7 +41,9 @@ while let Some(event) = events.recv().await {
   as its `Authorization`, and a URL that is no ASCII is written in IDNA
   and quoted. An `https` proxy is reached over TLS, a
   secure relay's TLS within it; a SOCKS proxy fails the connection, as
-  websockets fails without `python-socks`.
+  websockets fails without `python-socks`. One difference: the bytes a
+  proxy sends after its 2xx are kept for the tunnel, as RFC 9110 has it,
+  where websockets drops them.
 - `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP
   bridge (`POST /events`, NIP-98), as the source's agent.
 - The events are built, signed and verified by Block's `buzz-sdk` and

@@ -26,7 +26,9 @@
 //!   `python-socks`, which `roomkit[buzz]` does not install;
 //! - an `http` proxy is sent `CONNECT host:port`, its `Host`, the user agent
 //!   and, where its URL holds credentials, a `Proxy-Authorization`; any
-//!   answer of 2xx opens the tunnel;
+//!   answer of 2xx opens the tunnel. The bytes the proxy sends after the
+//!   answer's head are the tunnel's, as RFC 9110 has it: websockets drops
+//!   them, Rust keeps them;
 //! - an `https` proxy is reached over TLS, as asyncio's
 //!   `create_connection(ssl=True)` reaches it: the authorities the relay's
 //!   TLS trusts, the proxy's host as the server's name. It is sent the same
