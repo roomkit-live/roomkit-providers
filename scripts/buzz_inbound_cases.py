@@ -37,6 +37,7 @@ reader case names the reader's arguments.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -63,7 +64,7 @@ from buzz_events import (
     schnorr,
     signed,
 )
-from buzz_fake import JOIN, PRESENCE, SILENT, Attempt, rejected
+from buzz_fake import JOIN, PRESENCE, SILENT, Attempt, Raw, rejected
 from buzz_reach import AUTHORITY_FILE, CLOSES, TUNNEL
 
 
@@ -77,7 +78,9 @@ class SourceCase:
     config: dict[str, Any]
     source: dict[str, Any]
     attempts: tuple[Attempt, ...]
-    # Who stops the source: the generator ("stop"), or the source itself.
+    # Who stops the source: the generator ("stop"), once the source sent its
+    # AUTH ("stop at the auth") or its join ("stop at the join") on the last
+    # connection, or the source itself ("source").
     ends: str = "stop"
     note: str | None = None
     questioned: str | None = None
@@ -202,6 +205,13 @@ run(
     SESSION,
     arguments=source(kinds=[9], on_event="record"),
 )
+run("a_session_of_no_kinds", SESSION, SESSION, arguments=source(kinds=[]))
+run(
+    "a_session_of_no_kinds_with_on_event",
+    SESSION,
+    SESSION,
+    arguments=source(kinds=[], on_event="record"),
+)
 run("a_session_and_its_heartbeats", SESSION, SESSION, Attempt(beats=2))
 run("a_relay_url_and_its_slash", SESSION, SESSION, given=config(relay_url=f"{RELAY}/"))
 run("a_relay_url_and_a_path", SESSION, SESSION, given=config(relay_url=f"{RELAY}/relay"))
@@ -228,6 +238,32 @@ run(
 )
 run("a_presence_unanswered", ANSWERS, SESSION, Attempt(answers=((PRESENCE, SILENT),)))
 
+STOP = "session stop"
+run("a_stop_during_the_auth", STOP, SESSION, Attempt(auth=SILENT), ends="stop at the auth")
+run(
+    "a_stop_during_the_auth_that_leaves_on_stop",
+    STOP,
+    SESSION,
+    Attempt(auth=SILENT),
+    given=config(leave_on_stop=True),
+    ends="stop at the auth",
+)
+run(
+    "a_stop_during_the_auth_without_presence",
+    STOP,
+    SESSION,
+    Attempt(auth=SILENT),
+    given=config(announce_presence=False),
+    ends="stop at the auth",
+)
+run(
+    "a_stop_during_the_join",
+    STOP,
+    SESSION,
+    Attempt(answers=((JOIN, SILENT),)),
+    ends="stop at the join",
+)
+
 # -- A message ---------------------------------------------------------------------------------
 
 TEXT = "inbound message"
@@ -251,6 +287,16 @@ run("the_same_message_twice", TEXT, EVENTS, live(read_message, read_message))
 OWN = message(AGENT_SECRET, "Your order has shipped.", 7)
 run("the_agent_s_own_message", TEXT, EVENTS, live(OWN))
 run("the_agent_s_own_message_kept", TEXT, EVENTS, live(OWN), given=KEEP_OWN)
+
+
+def in_capitals(event: dict[str, Any]) -> dict[str, Any]:
+    """``event`` with its id, author and signature in capitals: the same
+    hex, which verifies."""
+    return {**event, **{key: event[key].upper() for key in ("id", "pubkey", "sig")}}
+
+
+run("a_message_in_capitals", TEXT, EVENTS, live(in_capitals(read_message)))
+run("the_agent_s_own_message_in_capitals", TEXT, EVENTS, live(in_capitals(OWN)))
 run("a_message_with_no_content", TEXT, EVENTS, live(message(PERSON_SECRET, "", 8)))
 run(
     "a_message_with_no_channel_tag",
@@ -578,6 +624,43 @@ run(
     arguments=HUDDLES,
 )
 
+# -- A frame the relay garbles ----------------------------------------------------------------
+
+GARBLED = "garbled frame"
+LIMIT = 1 << 20
+
+
+def skipped(name: str, text: str = "", size: int = 0) -> None:
+    """A connection that receives a frame written ``text`` (or a NOTICE of
+    ``size`` bytes), which buzzkit's reader passes over, then a message."""
+    run(name, GARBLED, EVENTS, live(Raw(text, size), read_message))
+
+
+def failing(name: str, text: str = "", size: int = 0) -> None:
+    """A connection that receives a frame buzzkit's reader fails on, then a
+    message; then a connection more."""
+    run(name, GARBLED, EVENTS, live(Raw(text, size), read_message), Attempt())
+
+
+skipped("a_frame_that_is_no_json", "not json")
+skipped("a_frame_that_is_an_empty_list", "[]")
+skipped("a_frame_that_is_a_text", '"EVENT"')
+skipped("a_frame_of_an_unknown_type", '["COUNT", "sub", {"count": 1}]')
+skipped("a_notice_without_its_text", '["NOTICE"]')
+skipped(
+    "an_event_of_another_subscription",
+    json.dumps(["EVENT", "other", message(PERSON_SECRET, "Not yours", 10)]),
+)
+skipped("a_frame_at_the_size_limit", size=LIMIT)
+failing("a_frame_that_is_an_object", '{"a": 1}')
+failing("a_frame_that_is_a_number", "5")
+failing("an_event_frame_without_its_subscription", '["EVENT"]')
+failing("an_event_frame_without_its_event", '["EVENT", "sub"]')
+failing("an_ok_frame_without_its_event", '["OK"]')
+failing("an_end_of_stored_events_without_its_subscription", '["EOSE"]')
+failing("a_closed_frame_without_its_subscription", '["CLOSED"]')
+failing("a_frame_over_the_size_limit", size=LIMIT + 1)
+
 # -- A connection ------------------------------------------------------------------------------
 
 LINK = "connection"
@@ -591,6 +674,20 @@ run(
     Attempt(),
 )
 run("an_auth_unanswered", LINK, LINK, Attempt(auth=SILENT), Attempt())
+run(
+    "a_garbled_frame_in_place_of_the_auth_s_ok",
+    LINK,
+    LINK,
+    Attempt(at_auth=Raw('{"a": 1}')),
+    Attempt(),
+)
+run(
+    "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
+    LINK,
+    LINK,
+    Attempt(at_auth=Raw('["OK"]')),
+    Attempt(),
+)
 run("no_challenge", LINK, LINK, Attempt(challenge=False), Attempt())
 run(
     "a_restart_before_auth",
@@ -1047,6 +1144,23 @@ announced(
 )
 
 
+# The frames buzzkit's reader fails on: its error ends the subscription, and
+# close() raises it again before it closes the socket.
+LEFT_OPEN = (
+    "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; "
+    "its close() then raises the reader's error before it closes the socket, and the source "
+    "connects again with the first connection left open."
+)
+REASON_OF_THE_READER = (
+    "The source's error is the reader's own (str of a KeyError or an IndexError), in place "
+    "of buzzkit's 'connection closed before NIP-42 auth completed'."
+)
+STOPPED_IN_ERROR = (
+    "A possible defect: a stop while the source authenticates closes the connection the "
+    "AUTH waits on; start() then reports buzzkit's 'connection closed before NIP-42 auth "
+    "completed' as the source's error, then stopped, which its listener hears."
+)
+
 questioned(
     {
         "a_message_deleted": (
@@ -1075,6 +1189,38 @@ questioned(
         "a_created_at_that_is_no_number": (
             "A possible defect: the parser raises (ValueError) on a created_at that is no "
             "number instead of skipping the event."
+        ),
+        **dict.fromkeys(
+            (
+                "a_frame_that_is_an_object",
+                "a_frame_that_is_a_number",
+                "an_event_frame_without_its_subscription",
+                "an_event_frame_without_its_event",
+                "an_ok_frame_without_its_event",
+                "an_end_of_stored_events_without_its_subscription",
+                "a_closed_frame_without_its_subscription",
+            ),
+            LEFT_OPEN,
+        ),
+        **dict.fromkeys(
+            (
+                "a_garbled_frame_in_place_of_the_auth_s_ok",
+                "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
+            ),
+            LEFT_OPEN + " " + REASON_OF_THE_READER,
+        ),
+        **dict.fromkeys(
+            (
+                "a_stop_during_the_auth",
+                "a_stop_during_the_auth_that_leaves_on_stop",
+                "a_stop_during_the_auth_without_presence",
+            ),
+            STOPPED_IN_ERROR,
+        ),
+        "a_stop_during_the_join": (
+            "A possible defect: a stop during the auto-join leaves start() waiting for the "
+            "join's answer (20 s); it then subscribes on the closed client and reports the "
+            "error 'call connect() before subscribe()', then stopped, which its listener hears."
         ),
     }
 )

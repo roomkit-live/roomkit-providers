@@ -91,6 +91,30 @@ def rejected(message: str) -> Answer:
     return Answer(accepted=False, message=message)
 
 
+# The NOTICE a frame of a given size is made of: its text padded.
+NOTICE_HEAD = '["NOTICE","'
+NOTICE_TAIL = '"]'
+
+
+@dataclass(frozen=True)
+class Raw:
+    """A frame the relay sends as it is written, whatever it reads as:
+    ``text``, or, where ``size`` is given, a NOTICE of that many bytes."""
+
+    text: str = ""
+    size: int = 0
+
+    @property
+    def sent(self) -> str:
+        if not self.size:
+            return self.text
+        padding = self.size - len(NOTICE_HEAD) - len(NOTICE_TAIL)
+        return NOTICE_HEAD + "x" * padding + NOTICE_TAIL
+
+    def written(self) -> dict[str, Any]:
+        return {"size": self.size} if self.size else {"text": self.text}
+
+
 @dataclass(frozen=True)
 class Attempt:
     """What the fake relay does with one WebSocket connection of a case.
@@ -114,7 +138,8 @@ class Attempt:
     the connection: ``("closed", reason)``, a ``CLOSED`` of the
     subscription; ``("close", code)``, a close frame with ``code``;
     ``("lost", None)``, the TCP connection dropped; ``None``, the source
-    stops."""
+    stops. A live item may be a ``Raw`` frame, sent as it is written;
+    ``at_auth``, a ``Raw`` frame sent in place of the AUTH's OK."""
 
     refused: bool = False
     unreached: bool = False
@@ -124,9 +149,10 @@ class Attempt:
     challenge: bool = True
     auth: Answer = ACCEPTED
     close_at_auth: int | None = None
+    at_auth: Raw | None = None
     answers: tuple[tuple[int, Answer], ...] = ()
     stored: tuple[dict[str, Any], ...] = ()
-    live: tuple[dict[str, Any], ...] = ()
+    live: tuple[dict[str, Any] | Raw, ...] = ()
     beats: int = 0
     ending: tuple[str, Any] | None = None
 
@@ -151,7 +177,8 @@ class Attempt:
     @property
     def silent(self) -> bool:
         """Whether the relay leaves a frame of the client unanswered."""
-        return not self.challenge or self.auth.silent or any(a.silent for _, a in self.answers)
+        unanswered = not self.challenge or self.auth.silent or self.at_auth is not None
+        return unanswered or any(a.silent for _, a in self.answers)
 
     def written(self) -> dict[str, Any]:
         """The attempt as the fixture writes it: what is not the default."""
@@ -170,6 +197,8 @@ class Attempt:
             written["challenge"] = False
         if self.close_at_auth is not None:
             written["close_at_auth"] = self.close_at_auth
+        elif self.at_auth is not None:
+            written["at_auth"] = self.at_auth.written()
         elif self.auth != ACCEPTED:
             written["auth"] = self.auth.written()
         if self.answers:
@@ -177,7 +206,9 @@ class Attempt:
         if self.stored:
             written["stored"] = list(self.stored)
         if self.live:
-            written["live"] = list(self.live)
+            written["live"] = [
+                {"raw": item.written()} if isinstance(item, Raw) else item for item in self.live
+            ]
         if self.beats:
             written["beats"] = self.beats
         if self.ending is not None:
@@ -210,6 +241,14 @@ class Connection:
         self.frames.append({"relay": frame})
         self.flush()
         return frame
+
+    def send_raw(self, raw: Raw) -> None:
+        """Send ``raw`` as it is written, and record it."""
+        if self.protocol is None or self.writer is None:
+            raise AssertionError("no WebSocket to send on")
+        self.protocol.send_text(raw.sent.encode("utf-8"))
+        self.frames.append({"relay sends": raw.written()})
+        self.flush()
 
     def close(self, code: int) -> None:
         """Start the closing handshake with ``code``."""
@@ -492,6 +531,9 @@ class Fake:
         attempt = connection.attempt
         if attempt.close_at_auth is not None:
             connection.close(attempt.close_at_auth)
+            return
+        if attempt.at_auth is not None:
+            connection.send_raw(attempt.at_auth)
             return
         if not attempt.auth.silent:
             connection.send(["OK", event["id"], attempt.auth.accepted, attempt.auth.message])

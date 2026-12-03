@@ -8,7 +8,9 @@
 //!   then never: the source is then parked.
 //! - A wait for an answer returns once the fake decided not to give that
 //!   answer, and never otherwise: the answer comes, and the source drops
-//!   the wait.
+//!   the wait. In a case the replay stops before its session settles, the
+//!   wait is held: it returns once the source is stopped, as Python's
+//!   capture held it.
 //!
 //! Each is recorded when it is asked for, an answer's once it elapsed, as
 //! Python's capture records them.
@@ -16,6 +18,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -53,6 +56,9 @@ pub(super) struct State {
     /// Whether the last connection's script is all played.
     pub(super) played: bool,
     unanswered: Vec<Unanswered>,
+    /// What the client sent, in order: `"AUTH"` for its AUTH, an event's
+    /// kind for each event it published.
+    sent: Vec<Value>,
 }
 
 /// The waits of a source and the fake relay's script, shared.
@@ -61,6 +67,8 @@ pub struct Script {
     state: Arc<watch::Sender<State>>,
     /// Whether the source stopped: the fake waits for no connection more.
     stop: Arc<watch::Sender<bool>>,
+    /// Whether a wait for an answer is held until the source stopped.
+    held: Arc<AtomicBool>,
     /// How many connections the case scripts.
     connections: usize,
 }
@@ -70,6 +78,7 @@ impl Script {
         Self {
             state: Arc::new(watch::Sender::new(State::default())),
             stop: Arc::new(watch::Sender::new(false)),
+            held: Arc::new(AtomicBool::new(false)),
             connections,
         }
     }
@@ -132,6 +141,9 @@ impl Script {
             script
                 .until(|state| state.unanswered.contains(&awaited))
                 .await;
+            if script.held.load(Ordering::SeqCst) {
+                script.until_stopped().await;
+            }
             script.update(|state| state.unanswered.retain(|marked| *marked != awaited));
             let from = match awaited {
                 Unanswered::Auth => "buzzkit's wait for the AUTH's OK",
@@ -139,6 +151,23 @@ impl Script {
             };
             script.record(seconds, from);
         })
+    }
+
+    /// Holds each wait for an answer until the source stopped: a case the
+    /// replay stops before its session settles.
+    pub fn hold_answers(&self) {
+        self.held.store(true, Ordering::SeqCst);
+    }
+
+    /// Records what the client sent: `"AUTH"`, or an event's kind.
+    pub(super) fn client_sent(&self, what: Value) {
+        self.update(|state| state.sent.push(what));
+    }
+
+    /// Returns once the client sent `what`: `"AUTH"`, or an event of that
+    /// kind.
+    pub async fn until_client_sent(&self, what: &Value) {
+        self.until(|state| state.sent.contains(what)).await;
     }
 
     pub(super) fn not_answering(&self, awaited: Unanswered) {

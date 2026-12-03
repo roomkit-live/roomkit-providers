@@ -128,6 +128,17 @@ impl Served<'_> {
         drop(socket.send(Message::text(frame.to_string())).await);
     }
 
+    /// Sends the frame `raw` writes as it is written, whatever it reads as:
+    /// its `text`, or a NOTICE of its `size` in bytes.
+    async fn send_raw(&mut self, socket: &mut Socket, raw: &Value) {
+        self.frames.push(json!({ "relay sends": raw }));
+        let text = match raw["size"].as_u64() {
+            Some(size) => notice_of(usize::try_from(size).unwrap()),
+            None => raw["text"].as_str().unwrap().to_owned(),
+        };
+        drop(socket.send(Message::text(text)).await);
+    }
+
     /// Sends `frame`, recorded as `recorded`.
     async fn send_as(&mut self, socket: &mut Socket, frame: Value, recorded: Value) {
         self.frames.push(json!({ "relay": recorded }));
@@ -161,7 +172,14 @@ impl Served<'_> {
                     }
                 }
                 () = step => {
-                    if let Some(event) = live.next() {
+                    // A raw frame goes out with the event after it, which
+                    // the source handles, unless it left the connection.
+                    let mut item = live.next();
+                    while let Some(raw) = item.as_ref().and_then(|item| item.get("raw")) {
+                        self.send_raw(socket, &raw.clone()).await;
+                        item = live.next();
+                    }
+                    if let Some(event) = item {
                         self.sent_events += 1;
                         self.send(socket, json!(["EVENT", SUBSCRIPTION, event])).await;
                     } else {
@@ -236,8 +254,17 @@ impl Served<'_> {
         self.frames.push(json!({ "client": frame.clone() }));
         let id = frame[1]["id"].as_str().unwrap_or_default().to_owned();
         match frame[0].as_str() {
+            Some("AUTH") => self.script.client_sent(Value::from("AUTH")),
+            Some("EVENT") => self.script.client_sent(frame[1]["kind"].clone()),
+            _ => {}
+        }
+        match frame[0].as_str() {
             Some("AUTH") => {
                 self.auth_id = id;
+                if let Some(raw) = self.attempt.get("at_auth") {
+                    self.send_raw(socket, &raw.clone()).await;
+                    return false;
+                }
                 if let Some(code) = self.attempt["close_at_auth"].as_u64() {
                     let code = u16::try_from(code).unwrap();
                     self.frames
@@ -292,6 +319,13 @@ impl Served<'_> {
         let recorded = json!(["OK", "<answered id>", accepted, message]);
         self.send_as(socket, frame, recorded).await;
     }
+}
+
+/// The NOTICE of `size` bytes, its text padded: Python's capture's.
+fn notice_of(size: usize) -> String {
+    let (head, tail) = ("[\"NOTICE\",\"", "\"]");
+    let padding = "x".repeat(size - head.len() - tail.len());
+    format!("{head}{padding}{tail}")
 }
 
 /// Returns once the session is settled: subscribed, the source waiting for

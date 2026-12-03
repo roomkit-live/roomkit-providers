@@ -86,8 +86,10 @@ import roomkit.sources.buzz
 import websockets
 from buzz_events import CHANNEL
 from buzz_fake import (
+    JOIN,
     Attempt,
     Fake,
+    Raw,
     Script,
     Window,
     named,
@@ -174,11 +176,15 @@ class SourceWaits:
 class ClientWaits:
     """The ``asyncio`` module as ``buzzkit.client`` reads it: its
     ``wait_for`` takes the wait buzzkit gives, or ``SHORT`` in a case whose
-    relay leaves a frame unanswered, and records it when it elapsed."""
+    relay leaves a frame unanswered, and records it when it elapsed. In a
+    case the generator stops before its session settles, a wait is
+    ``held``: it elapses once the source is stopped, unless its answer
+    came first."""
 
     def __init__(self, source_waits: SourceWaits) -> None:
         self._source_waits = source_waits
         self.short = False
+        self.held: asyncio.Event | None = None
 
     def __getattr__(self, name: str) -> Any:
         return getattr(asyncio, name)
@@ -186,11 +192,24 @@ class ClientWaits:
     # asyncio.wait_for's own signature, which buzzkit calls.
     async def wait_for(self, awaited: Any, timeout: float) -> Any:  # noqa: ASYNC109
         caller = sys._getframe(1).f_code.co_name
+        if self.held is not None:
+            return await self._held(awaited, seconds=timeout, caller=caller, held=self.held)
         try:
             return await asyncio.wait_for(awaited, SHORT if self.short else timeout)
         except TimeoutError:
             self._source_waits.pace.elapsed(caller, timeout)
             raise
+
+    async def _held(self, awaited: Any, *, seconds: float, caller: str, held: asyncio.Event) -> Any:
+        answer = asyncio.ensure_future(awaited)
+        stopped = asyncio.ensure_future(held.wait())
+        await asyncio.wait({answer, stopped}, return_when=asyncio.FIRST_COMPLETED)
+        if answer.done():
+            stopped.cancel()
+            return answer.result()
+        answer.cancel()
+        self._source_waits.pace.elapsed(caller, seconds)
+        raise TimeoutError
 
 
 class Bridge:
@@ -448,6 +467,58 @@ def built_source(case: SourceCase, config: BuzzConfig, heard: Heard) -> BuzzRela
     return source
 
 
+# What the source sends last on a connection the generator stops it on.
+STOPPED_AT = {"stop at the auth": "AUTH", "stop at the join": JOIN}
+
+
+def sent_by_client(connection: Any, what: str | int) -> Callable[[], bool]:
+    """Whether the client sent ``what`` on ``connection``: its AUTH, or an
+    event of that kind."""
+
+    def check() -> bool:
+        for frame in connection.frames:
+            sent = frame.get("client")
+            if not isinstance(sent, list) or not sent:
+                continue
+            if sent[0] == what or sent[0] == "EVENT" and sent[1].get("kind") == what:
+                return True
+        return False
+
+    return check
+
+
+async def lived(
+    case: SourceCase,
+    connection: Any,
+    attempt: Attempt,
+    pace: Pace,
+    handled: Handled,
+    task: asyncio.Task[Any],
+    made: int,
+) -> bool:
+    """Send ``attempt``'s live items, each event once the one before was
+    handled: whether the source still reads ``connection``, its ``made``-th.
+    A raw frame is sent with nothing awaited; the event after it is
+    handled, unless the source left the connection: it ended, or the
+    source waits to connect again (its reader failed on the frame)."""
+    sent = handled.count
+    for item in attempt.live:
+        if connection.ended or pace.backoffs >= made:
+            raise AssertionError(f"{case.name}: an event for a connection the source left")
+        if isinstance(item, Raw):
+            connection.send_raw(item)
+            continue
+        connection.send(["EVENT", connection.subscription, item])
+        sent += 1
+        # An event the source fails on ends its connection instead.
+        await until(
+            lambda s=sent, c=connection: handled.count >= s or c.ended or pace.backoffs >= made,
+            "handled event",
+            task,
+        )
+    return not connection.ended and pace.backoffs < made
+
+
 async def driven(
     case: SourceCase,
     script: Script,
@@ -459,10 +530,12 @@ async def driven(
 ) -> None:
     """Drive each connection of ``case`` as its attempt says, then stop the
     source, or wait for it to stop itself. A redirect the source follows
-    leads to its next connection with no backoff between."""
+    leads to its next connection with no backoff between. A case that
+    stops the source before its last session settles stops it once the
+    source sent what it names."""
     reached = 0
     made = 0
-    for attempt in case.attempts:
+    for at, attempt in enumerate(case.attempts):
         if attempt.redirect is None:
             made += 1
         if not attempt.reaches:
@@ -470,20 +543,18 @@ async def driven(
             continue
         connection = await connected(script, reached, task)
         reached += 1
-        await until(settled(script, connection, config, pace), "settled session", task)
-        sent = handled.count
-        for event in attempt.live:
-            if connection.ended:
-                raise AssertionError(f"{case.name}: an event for a connection that ended")
-            connection.send(["EVENT", connection.subscription, event])
-            sent += 1
-            # An event the source fails on ends its connection instead.
-            await until(
-                lambda s=sent, c=connection: handled.count >= s or c.ended,
-                "handled event",
-                task,
-            )
-        if connection.ended:
+        if case.ends in STOPPED_AT and at == len(case.attempts) - 1:
+            what = STOPPED_AT[case.ends]
+            await until(sent_by_client(connection, what), f"the client's {what}", task)
+            break
+        # A source whose reader failed before the AUTH's OK leaves the
+        # connection open, and waits to connect again: its backoff after
+        # this connection is the made-th.
+        session = settled(script, connection, config, pace)
+        await until(lambda n=made, s=session: s() or pace.backoffs >= n, "settled session", task)
+        if pace.backoffs >= made:
+            continue
+        if not await lived(case, connection, attempt, pace, handled, task, made):
             continue
         for _ in range(attempt.beats):
             before = pace.heartbeats
@@ -528,7 +599,9 @@ async def source_run(
     environment, in the child that runs it (``reach``)."""
     script = fake.serve(Script(case.name, (), case.attempts))
     pace = waits.pace = Pace(sum(attempt.redirect is None for attempt in case.attempts))
-    client_waits.short = script.silent
+    stops_early = case.ends in STOPPED_AT
+    client_waits.short = script.silent and not stops_early
+    client_waits.held = pace.stopping if stops_early else None
     port = closed_port()
     relay_port = port if all(attempt.refused for attempt in case.attempts) else fake.port
     ports = Ports(relay_port, fake.other_port, fake.tls_port, closed=port)
@@ -544,6 +617,7 @@ async def source_run(
     except AssertionError as failure:
         raise AssertionError(f"{case.name}: {failure}") from failure
     client_waits.short = False
+    client_waits.held = None
     script.all_asked_for()
     if reach is not None:
         reach.proxy.all_asked_for(case.name)
@@ -564,6 +638,7 @@ async def source_run(
         "events": listener.events,
         "owner_commands": listener.commands,
     }
+    left_open(script)
     request: dict[str, Any] = {
         "source": case.source,
         "attempts": [attempt.written() for attempt in case.attempts],
@@ -574,6 +649,14 @@ async def source_run(
         expected["proxied"] = reach.proxy.taken if reach is not None else []
     written = buzz_inbound_cases.case_form(case, request, expected)
     return without_ports(written, ports.placeholders())
+
+
+def left_open(script: Script) -> None:
+    """Drop the connections the source left open once its case is written:
+    buzzkit leaves one open where its reader failed."""
+    for connection in script.connections:
+        if not connection.ended and connection.writer is not None:
+            connection.writer.transport.abort()
 
 
 class Reach:
@@ -750,13 +833,20 @@ INBOUND_NOTES = {
         "redirect the source follows: its next connection is the next attempt, with no "
         "backoff between), challenge false (no NIP-42 challenge), auth (its "
         "OK: accepted and its message, or answered false), close_at_auth (the close code "
-        "sent in place of the AUTH's OK), answers (the OK per kind of the events the client "
-        "publishes), stored (the events sent after REQ, before EOSE), live (the events sent "
-        "once the session settled, one at a time), beats (the presence heartbeats let "
+        "sent in place of the AUTH's OK), at_auth (a raw frame sent in place of the AUTH's "
+        "OK), answers (the OK per kind of the events the client publishes), stored (the "
+        "events sent after REQ, before EOSE), live (the events sent once the session "
+        "settled, one at a time, each once the one before was handled; a raw item is a "
+        "frame sent as it is written, its text, or a NOTICE of its size in bytes, padded "
+        "with x, with nothing awaited), beats (the presence heartbeats let "
         "through), ending (closed: a CLOSED of the subscription and its reason; close: a "
         "close frame and its code; lost: the TCP connection dropped). The last connection "
         "that does not end stays until the source is stopped (source.stop()), unless "
-        "ends is 'source': the source stopped itself. environment, the variables the "
+        "ends is 'source': the source stopped itself; 'stop at the auth' and 'stop at the "
+        "join' stop it once it sent its AUTH or its join (kind 9000) on its last "
+        "connection, buzzkit's waits for an answer held until it is stopped. A connection "
+        "the source left open is dropped once its case is written. environment, the "
+        "variables the "
         "source's process is given: <port>, <other port> and <tls port> name the fake "
         "relay's ports (the second a redirect may name, the third over TLS), <proxy port> "
         "and <proxy tls port> the fake proxy's, <closed port> one nothing listens on, "
@@ -770,7 +860,8 @@ INBOUND_NOTES = {
     "expected": (
         "For a source case: connections, each connection the fake took, the Host its "
         "upgrade named, its path, and every frame in the order the fake saw them ({relay: "
-        "frame} sent, {client: frame} received, the close frames by who sent them, the "
+        "frame} sent, {client: frame} received, {relay sends: raw} a raw frame sent, the "
+        "close frames by who sent them, the "
         "upgrade refused, or answered with a status and a location); the relay sends AUTH "
         "first, and "
         "answers REQ with its stored events and EOSE at once; the client's REQ and its first "
@@ -778,8 +869,9 @@ INBOUND_NOTES = {
         "each wait the source asked for, in order, recorded and not taken: the reconnection "
         "backoff, the presence heartbeat, and buzzkit's waits for an answer that elapsed. "
         "statuses, each change of the source's status and its error then (its listener's "
-        "view, as a kit hears it); the listener never hears stopped: BaseSourceProvider.stop "
-        "sets the status without telling it. health, the source's healthcheck at the end. "
+        "view, as a kit hears it); the listener does not hear stopped where "
+        "BaseSourceProvider.stop set it first, without telling it. health, the source's "
+        "healthcheck at the end. "
         "emitted, each InboundMessage emitted, dumped as JSON; events, each dict handed on_event; "
         "owner_commands, each command handed on_owner_command and the id of its event. "
         "proxied, for a case that names an environment: each request the fake proxy read, "

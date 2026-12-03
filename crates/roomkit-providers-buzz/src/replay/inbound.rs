@@ -55,8 +55,10 @@ pub(super) fn checks() -> Checks {
     Checks::read(&fixture.to_string())
 }
 
-/// How each case ends, by name: `stop`, the source stopped from outside,
-/// or `source`, the source stopped itself.
+/// How each case ends, by name: `stop`, the source stopped from outside
+/// once its session settled; `stop at the auth` or `stop at the join`,
+/// once it sent its AUTH or its join on its last connection; or `source`,
+/// the source stopped itself.
 fn endings() -> HashMap<String, String> {
     let fixture: Value = serde_json::from_str(INBOUND).unwrap();
     let cases = fixture["cases"].as_array().unwrap().iter();
@@ -74,8 +76,8 @@ pub(super) async fn given(checks: &Checks) -> HashMap<(String, String), Value> {
     for check in &checks.cases {
         let gave = match check.call.as_str() {
             "session" | "connection" | "relay_events" | "redirect" | "proxy" => {
-                let by_itself = endings[&check.name] == "source";
-                let replayed = tokio::time::timeout(PATIENCE, session(check, by_itself)).await;
+                let ending = Ending::of(&endings[&check.name]);
+                let replayed = tokio::time::timeout(PATIENCE, session(check, ending)).await;
                 replayed.unwrap_or_else(|_| panic!("{}: the session does not end", check.name))
             }
             _ => read(check),
@@ -116,10 +118,35 @@ fn message_form(message: &InboundMessage) -> Value {
     handed["handed"][0].clone()
 }
 
+/// How a case's source ends.
+enum Ending {
+    /// Stopped once its session settled.
+    Stopped,
+    /// Stopped once the client sent this: `"AUTH"`, or an event's kind.
+    StoppedAt(Value),
+    /// It stopped itself.
+    ByItself,
+}
+
+impl Ending {
+    fn of(ends: &str) -> Self {
+        match ends {
+            "stop" => Self::Stopped,
+            "stop at the auth" => Self::StoppedAt(Value::from("AUTH")),
+            "stop at the join" => Self::StoppedAt(Value::from(KIND_JOIN)),
+            "source" => Self::ByItself,
+            ends => panic!("a case that ends otherwise: {ends}"),
+        }
+    }
+}
+
+/// The kind of the event a source joins its channel with.
+const KIND_JOIN: u64 = 9000;
+
 /// A source's case: its session with a fake relay serving the case's
-/// attempts, from its start until it is stopped, or until it stops
-/// itself (`by_itself`).
-async fn session(check: &Check, by_itself: bool) -> Value {
+/// attempts, from its start until it is stopped as its `ending` says, or
+/// until it stops itself.
+async fn session(check: &Check, ending: Ending) -> Value {
     let request = check.request();
     let attempts = request["attempts"].as_array().unwrap();
     let presence = check.config["announce_presence"] != false;
@@ -134,16 +161,24 @@ async fn session(check: &Check, by_itself: bool) -> Value {
     let authority = Authority::new();
     let tls = Some(authority.serving(&["127.0.0.1"]));
     let mut fake = RelayFake::serving(attempts, handled, presence, tls).await;
+    if matches!(ending, Ending::StoppedAt(_)) {
+        fake.script().hold_answers();
+    }
     let around = Around::of(check, &fake, &authority).await;
     let relay = source(check, &around.ports, &fake.script()).reached(around.reach(&authority));
     shared.set(relay.shared()).unwrap();
     let statuses = listened(&relay);
     let mut events = relay.start().unwrap();
-    if by_itself {
-        relay.ended().await;
-    } else {
-        fake.script().finished(presence).await;
-        relay.stop().await;
+    match &ending {
+        Ending::ByItself => relay.ended().await,
+        Ending::Stopped => {
+            fake.script().finished(presence).await;
+            relay.stop().await;
+        }
+        Ending::StoppedAt(sent) => {
+            fake.script().until_client_sent(sent).await;
+            relay.stop().await;
+        }
     }
     fake.script().stopped();
     let (emitted, reactions, commands) = handed_on(&mut events);
@@ -337,9 +372,80 @@ const NO_CREDENTIALS: &str = "websockets repeats a proxy it refuses in its words
      information among them, a password too; the source's error, which a host may log or show, \
      leaves the user information out, as the HTTP client's refusals leave out every variable.";
 
+/// Why a connection whose reader failed is closed: Python leaves it open.
+const LEFT_OPEN: &str = "buzzkit's reader fails on the frame, and its close() raises the \
+     reader's error before it closes the socket, which stays open while the source connects \
+     again: a possible defect the capture questions. The crate closes it normally.";
+
+/// Why a stop during the AUTH says no status: Python reports an error.
+const STOPPED_IN_ERROR: &str = "Python's connect() fails once the stop closed its socket, and \
+     start() reports that as the error 'connection closed before NIP-42 auth completed (code \
+     None)', then stopped, which its listener hears: a possible defect the capture questions. \
+     The crate says the same goodbye on the wire, and no status after a stop.";
+
+/// Why a stop during the join drops its wait: Python waits on.
+const STOPPED_AT_THE_JOIN: &str = "Python's join waits for its answer after the stop (20 s), \
+     then start() subscribes on the closed client and reports 'call connect() before \
+     subscribe()', then stopped: a possible defect the capture questions. The crate drops the \
+     join's wait and says no status after a stop, its goodbye on the wire as Python's.";
+
 /// The inbound cases the crate gives otherwise than Python.
 const NAMED: webhook::Named = webhook::Named {
-    questioned_otherwise: &[],
+    questioned_otherwise: &[
+        ("a_frame_that_is_an_object", LEFT_OPEN, &["connections is"]),
+        ("a_frame_that_is_a_number", LEFT_OPEN, &["connections is"]),
+        (
+            "an_event_frame_without_its_subscription",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
+        (
+            "an_event_frame_without_its_event",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
+        (
+            "an_ok_frame_without_its_event",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
+        (
+            "an_end_of_stored_events_without_its_subscription",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
+        (
+            "a_closed_frame_without_its_subscription",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
+        (
+            "a_garbled_frame_in_place_of_the_auth_s_ok",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
+        (
+            "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
+        ("a_stop_during_the_auth", STOPPED_IN_ERROR, &["statuses is"]),
+        (
+            "a_stop_during_the_auth_that_leaves_on_stop",
+            STOPPED_IN_ERROR,
+            &["statuses is"],
+        ),
+        (
+            "a_stop_during_the_auth_without_presence",
+            STOPPED_IN_ERROR,
+            &["statuses is"],
+        ),
+        (
+            "a_stop_during_the_join",
+            STOPPED_AT_THE_JOIN,
+            &["waits is", "statuses is"],
+        ),
+    ],
     by_its_own_rule: &[
         (
             "a_proxy_with_a_user_and_no_password",
@@ -377,7 +483,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (163, 3));
+    assert_eq!((as_python, named), (175, 16));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client
