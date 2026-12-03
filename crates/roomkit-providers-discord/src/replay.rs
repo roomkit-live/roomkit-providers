@@ -513,6 +513,7 @@ fn handed(events: &mut DiscordEvents, parser: &Parser) -> Value {
             DiscordEvent::Reaction(reaction) => {
                 reactions.push(serde_json::to_value(reaction).unwrap());
             }
+            DiscordEvent::Logged(_) => {}
         }
     }
     dispatched(&messages, &reactions)

@@ -8,6 +8,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde_json::Value;
 use tokio::sync::watch;
 
+use crate::gateway::DiscordLog;
 use crate::json::{id_of, member};
 
 /// Where a gateway stands: Python's `SourceStatus`, among its values those
@@ -73,8 +74,13 @@ impl Channel {
 pub(crate) struct Cache {
     /// The bot's own user, as READY names it.
     pub(crate) bot_user_id: Option<String>,
+    /// The bot's own user, as discord.py's `str()` writes it.
+    bot_user: String,
     /// The guilds known: those READY announced, then those that arrived.
     guilds: HashSet<String>,
+    /// The guilds known and their names, in discord.py's order: READY's,
+    /// then each new one as it arrived; `""` for one that has not.
+    guild_names: Vec<(String, String)>,
     /// The channels and threads of those guilds, by id.
     channels: HashMap<String, Channel>,
     /// The guilds READY announced that have not arrived yet.
@@ -89,11 +95,15 @@ impl Cache {
     /// for.
     pub(crate) fn ready(&mut self, data: &Value) -> bool {
         *self = Self::default();
-        self.bot_user_id = id_of(member(member(data, "user"), "id"));
-        let guilds = member(data, "guilds").as_array().into_iter().flatten();
-        self.pending = guilds
-            .filter_map(|guild| id_of(member(guild, "id")))
-            .collect();
+        let user = member(data, "user");
+        self.bot_user_id = id_of(member(user, "id"));
+        self.bot_user = written_user(user);
+        for guild in member(data, "guilds").as_array().into_iter().flatten() {
+            if let Some(id) = id_of(member(guild, "id")) {
+                self.named(&id, guild);
+                self.pending.insert(id);
+            }
+        }
         self.guilds.clone_from(&self.pending);
         self.pending.is_empty()
     }
@@ -117,8 +127,33 @@ impl Cache {
         for thread in member(data, "threads").as_array().into_iter().flatten() {
             self.keep(thread, &id, true);
         }
+        self.named(&id, data);
         self.guilds.insert(id.clone());
         self.pending.remove(&id)
+    }
+
+    /// The guild `id`'s name, as `data` gives it, in place of the one known,
+    /// else after the guilds known, as discord.py's cache of guilds keeps
+    /// their order.
+    fn named(&mut self, id: &str, data: &Value) {
+        let name = member(data, "name").as_str().unwrap_or_default().to_owned();
+        match self.guild_names.iter_mut().find(|(known, _)| known == id) {
+            Some(known) => known.1 = name,
+            None => self.guild_names.push((id.to_owned(), name)),
+        }
+    }
+
+    /// The line Python's source logs once the gateway is ready: the bot's
+    /// user and the guilds' names, as discord.py's client holds them.
+    pub(crate) fn ready_line(&self) -> DiscordLog {
+        DiscordLog::Ready {
+            user: self.bot_user.clone(),
+            guilds: self
+                .guild_names
+                .iter()
+                .map(|(_, name)| name.clone())
+                .collect(),
+        }
     }
 
     /// A dispatch `event` of the guilds, their channels or their threads,
@@ -148,6 +183,7 @@ impl Cache {
             return;
         }
         self.guilds.remove(&id);
+        self.guild_names.retain(|(known, _)| *known != id);
         self.pending.remove(&id);
         self.channels.retain(|_, channel| channel.guild_id != id);
     }
@@ -387,11 +423,22 @@ impl Shared {
     }
 }
 
+/// The user `data` names, as discord.py's `str()` writes one: its name,
+/// then `#` and its discriminator where it has one other than `0`.
+fn written_user(data: &Value) -> String {
+    let name = member(data, "username").as_str().unwrap_or_default();
+    match member(data, "discriminator").as_str() {
+        Some(discriminator) if discriminator != "0" => format!("{name}#{discriminator}"),
+        _ => name.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
 
     use super::{Cache, GatewayStatus, Shared};
+    use crate::gateway::DiscordLog;
 
     fn guild() -> Value {
         json!({"id": "100", "channels": [
@@ -408,6 +455,39 @@ mod tests {
         assert!(!cache.ready(&ready));
         assert!(cache.guild_created(&guild()));
         cache
+    }
+
+    // The line of a ready gateway names the bot's user as discord.py's
+    // `str()` writes it, and the guilds known in discord.py's order:
+    // READY's, then a new one; one that has not arrived, or is unavailable
+    // again, named `""`; one deleted left out.
+    #[test]
+    fn the_ready_line_names_the_user_and_the_guilds_as_discord_py_holds_them() {
+        let mut cache = Cache::default();
+        let unavailable = |id: &str| json!({"id": id, "unavailable": true});
+        let user = json!({"id": "1", "username": "bot", "discriminator": "0042"});
+        let guilds = [unavailable("100"), unavailable("200"), unavailable("300")];
+        cache.ready(&json!({"user": user, "guilds": guilds}));
+        cache.guild_created(&json!({"id": "200", "name": "Second"}));
+        cache.guild_created(&json!({"id": "100", "name": "First"}));
+        cache.guild_created(&json!({"id": "400", "name": "Joined"}));
+        cache.guild_created(&json!({"id": "500", "name": "Left"}));
+        cache.changed("GUILD_DELETE", &unavailable("300"));
+        cache.changed("GUILD_DELETE", &json!({"id": "500"}));
+        let ready = DiscordLog::Ready {
+            user: "bot#0042".to_owned(),
+            guilds: ["First", "Second", "", "Joined"]
+                .map(str::to_owned)
+                .to_vec(),
+        };
+        assert_eq!(cache.ready_line(), ready);
+        let user = json!({"id": "1", "username": "bot", "discriminator": "0"});
+        cache.ready(&json!({"user": user, "guilds": []}));
+        let ready = DiscordLog::Ready {
+            user: "bot".to_owned(),
+            guilds: Vec::new(),
+        };
+        assert_eq!(cache.ready_line(), ready, "a user of no discriminator");
     }
 
     #[test]

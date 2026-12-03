@@ -15,6 +15,7 @@ use futures_core::Stream;
 use futures_util::StreamExt as _;
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::{ChannelId, InboundMessage};
+use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc};
 use tokio::task::JoinHandle;
@@ -67,6 +68,32 @@ pub enum DiscordEvent {
         message: DiscordMessage,
         /// The bot's own user, as READY names it: Python's `bot_user_id`.
         bot_user_id: Option<String>,
+    },
+    /// A line Python's source logs, in its order among the events: what a
+    /// binding logs in Python's words. Handed only by a gateway built
+    /// [`with_logs`](DiscordGateway::with_logs).
+    #[doc(hidden)]
+    Logged(DiscordLog),
+}
+
+/// A line Python's source logs, with what its words name: handed on
+/// ([`DiscordEvent::Logged`]) by a gateway built
+/// [`with_logs`](DiscordGateway::with_logs), in its order among the events.
+/// The words are the binding's to write: the gateway traces each line in
+/// its own.
+#[doc(hidden)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "name", rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum DiscordLog {
+    /// The gateway is ready, each guild READY announced arrived or none
+    /// came for 2 seconds: Python's `on_ready`, after each READY.
+    Ready {
+        /// The bot's own user, as discord.py's `str()` writes it.
+        user: String,
+        /// The names of the guilds known, in discord.py's order: READY's,
+        /// then each new one as it arrived; `""` for one that has not.
+        guilds: Vec<String>,
     },
 }
 
@@ -126,6 +153,8 @@ pub struct DiscordGateway {
     running: Mutex<Option<Running>>,
     /// Where it connects: Discord's gateway where `None`.
     url: Option<String>,
+    /// Whether it hands on the lines Python's source logs.
+    logs: bool,
 }
 
 /// A started gateway's connection. Dropped, it ends the connection: a stop
@@ -160,6 +189,7 @@ impl DiscordGateway {
             shared: Arc::new(Shared::new()),
             running: Mutex::new(None),
             url: None,
+            logs: false,
         }
     }
 
@@ -170,6 +200,17 @@ impl DiscordGateway {
     #[must_use]
     pub fn with_own_parser(mut self) -> Self {
         self.reader.own_parser = true;
+        self
+    }
+
+    /// The gateway handing on each line Python's source logs
+    /// ([`DiscordEvent::Logged`]), in its order among the events: what a
+    /// binding logs in Python's words. The gateway traces each line all
+    /// the same.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_logs(mut self) -> Self {
+        self.logs = true;
         self
     }
 
@@ -270,6 +311,7 @@ impl DiscordGateway {
             events,
             stop: Arc::clone(&stop),
             guilds_due: None,
+            logs: self.logs,
         };
         *running = Some(Running {
             stop,
@@ -358,6 +400,8 @@ struct Connection {
     stop: Arc<Notify>,
     /// When the guilds READY announced are waited for no longer.
     guilds_due: Option<Instant>,
+    /// Whether the lines Python's source logs are handed on.
+    logs: bool,
 }
 
 impl Connection {
@@ -381,8 +425,7 @@ impl Connection {
                 }
                 received = self.shard.next() => received,
                 () = sleep_until(due), if due.is_some() => {
-                    self.guilds_due = None;
-                    self.shared.advance(GatewayStatus::Connected);
+                    self.ready();
                     continue;
                 }
             };
@@ -470,11 +513,24 @@ impl Connection {
     /// due any more, else once none came for a while.
     fn guilds_awaited(&mut self, none_due: bool) {
         if none_due {
-            self.guilds_due = None;
-            self.shared.advance(GatewayStatus::Connected);
+            self.ready();
         } else {
             self.guilds_due = Some(Instant::now() + GUILD_READY_TIMEOUT);
         }
+    }
+
+    /// The guilds READY announced are waited for no longer: the line
+    /// Python's source logs of it, on each READY, traced, and handed on
+    /// where the binding logs it; then the gateway is connected.
+    fn ready(&mut self) {
+        self.guilds_due = None;
+        let line = self.shared.cache().ready_line();
+        let DiscordLog::Ready { user, guilds } = &line;
+        tracing::info!(user, guilds = guilds.len(), "Discord gateway ready");
+        if self.logs && self.events.send(DiscordEvent::Logged(line)).is_err() {
+            tracing::trace!("a Discord line no one reads");
+        }
+        self.shared.advance(GatewayStatus::Connected);
     }
 }
 
@@ -486,5 +542,7 @@ async fn sleep_until(due: Option<Instant>) {
     }
 }
 
+#[cfg(test)]
+mod log_tests;
 #[cfg(test)]
 mod stop_tests;

@@ -35,6 +35,7 @@ import inspect
 import json
 import logging
 from collections.abc import Awaitable, Callable, Coroutine
+from functools import partial
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
@@ -51,7 +52,12 @@ from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 from ._message import DiscordMessageParser, attributes_of, id_of, media_as_roomkit, message_of
 
-logger = logging.getLogger("roomkit_providers.discord")
+# RoomKit's loggers: a host that listens to RoomKit's source and provider
+# hears these as it hears RoomKit's. discord.py's client logs what a handler
+# of RoomKit's source raises: this package's handlers, on its logger.
+logger = logging.getLogger("roomkit.sources.discord")
+provider_logger = logging.getLogger("roomkit.providers.discord")
+client_logger = logging.getLogger("discord.client")
 
 # What a reaction is handed to, sync or async: RoomKit's source's.
 DiscordEventCallback = Callable[[dict[str, str]], Awaitable[None] | None]
@@ -228,7 +234,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         try:
             await self._native.stop()
         except Exception:
-            logger.debug("Error closing the Discord gateway", exc_info=True)
+            logger.debug("Error closing Discord client", exc_info=True)
 
     async def _connected(self) -> None:
         """Marks the source connected once the native gateway is."""
@@ -239,49 +245,42 @@ class Gateway[C: BaseModel](BaseSourceProvider):
             return
         if connected and not self._should_stop():
             self._set_status(SourceStatus.CONNECTED)
-            logger.info("Discord gateway ready: %s", self.name)
 
     def _handle(self, item: dict[str, Any], emit: EmitCallback) -> None:
         """Hands `item`, an event of the native gateway, to a task of its
-        own, as discord.py dispatches each event."""
+        own, as discord.py dispatches each event to the handler of RoomKit's
+        source it names; logs a line as RoomKit's source logs it."""
         kind = item["kind"]
         work: Coroutine[Any, Any, None]
         if kind == "message":
-            work = self._emitted(item["message"], emit)
+            handler, work = "on_message", self._emitted(item["message"], emit)
         elif kind == "unparsed":
-            work = self._parsed(item, emit)
+            handler, work = "on_message", self._parsed(item, emit)
         elif kind == "reaction" and self._on_event is not None:
-            work = self._reacted(item["reaction"])
+            reaction = item["reaction"]
+            handler, work = f"on_raw_reaction_{reaction['action']}", self._reacted(reaction)
         elif kind == "refused":
-            self._refused(item)
+            # RoomKit's default parser raises of the message, in its handler.
+            _ignored("on_message", ValueError(item["reason"]))
+            return
+        elif kind == "logged":
+            _logged(item["line"])
             return
         else:
             return
         task = asyncio.create_task(work)
         self._handling.add(task)
-        task.add_done_callback(self._handled)
+        task.add_done_callback(partial(self._handled, handler))
 
-    def _handled(self, task: asyncio.Task[None]) -> None:
-        """An event handled: its exception logged, as discord.py logs one."""
+    def _handled(self, handler: str, task: asyncio.Task[None]) -> None:
+        """An event handled by the handler of RoomKit's source named
+        `handler`: what it raised logged, as discord.py logs it."""
         self._handling.discard(task)
         if task.cancelled():
             return
         error = task.exception()
         if error is not None:
-            logger.error(
-                "Ignoring exception in a Discord event",
-                exc_info=(type(error), error, error.__traceback__),
-            )
-
-    def _refused(self, item: dict[str, Any]) -> None:
-        """Logs a message RoomKit's default parser raises of, as discord.py
-        logs the exception of its ``on_message``: its first attachment,
-        which RoomKit's ``MediaContent`` refuses."""
-        logger.error(
-            "Ignoring a Discord message whose first attachment RoomKit refuses: message %s: %s",
-            item["message_id"],
-            item["reason"],
-        )
+            _ignored(handler, error)
 
     async def _emitted(self, read: dict[str, Any], emit: EmitCallback) -> None:
         """Emits the message the native gateway read."""
@@ -389,7 +388,7 @@ class Provider[S](RoomKitDiscordProvider):
             for measured, provider in send_ms:
                 self._measured(measured, provider)
             if warning is not None:
-                logger.warning("%s", warning)
+                provider_logger.warning("%s", warning)
             if isinstance(given, BaseException):
                 raise given
         return given
@@ -438,6 +437,28 @@ def _as_given(refused: ValueError, given: tuple[object, ...]) -> ValueError | No
         if str(refused) == f"{NOT_AN_ID}{_handed(value)!r}":
             return ValueError(f"{NOT_AN_ID}{value!r}")
     return None
+
+
+def _ignored(handler: str, error: BaseException) -> None:
+    """Logs `error`, raised by the handler of RoomKit's source named
+    `handler`, as discord.py's client logs one: ``on_error``'s line."""
+    client_logger.error(
+        "Ignoring exception in %s", handler, exc_info=(type(error), error, error.__traceback__)
+    )
+
+
+def _logged(line: dict[str, Any]) -> None:
+    """Logs `line`, a line the native gateway handed on, as RoomKit's source
+    logs it: ready, its ``on_ready``'s line."""
+    if line["name"] != "ready":
+        return
+    guilds = line["guilds"]
+    logger.info(
+        "Discord gateway ready as %s in %d server(s): %s",
+        line["user"],
+        len(guilds),
+        ", ".join(guilds) or "<none>",
+    )
 
 
 def _running_loop() -> asyncio.AbstractEventLoop | None:

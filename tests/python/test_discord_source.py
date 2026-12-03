@@ -31,7 +31,11 @@ from roomkit.sources.base import SourceStatus
 from roomkit_providers.discord import bot
 
 TOKEN = "placeholder-not-a-key"
-LOGGER = "roomkit_providers.discord"
+# The loggers of RoomKit's source and provider, and of discord.py's client,
+# which logs what a handler of RoomKit's source raises.
+SOURCE_LOGGER = "roomkit.sources.discord"
+PROVIDER_LOGGER = "roomkit.providers.discord"
+CLIENT_LOGGER = "discord.client"
 
 
 def case_named(cases: dict[str, Any], name: str) -> dict[str, Any]:
@@ -336,8 +340,9 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
                     await gateway.stop()
                     await asyncio.wait_for(running, DEADLINE)
 
-    # An exception of a host's parser, or of on_event, is logged as an
-    # error, as discord.py logs one, and the reading goes on.
+    # An exception of a host's parser, or of on_event, is logged as
+    # discord.py's client logs what a handler of RoomKit's source raises:
+    # on its logger, as an error, naming the handler; the reading goes on.
     async def test_an_exception_of_a_handler_is_logged(self) -> None:
         def parser(message: Any, bot_user_id: int | None) -> InboundMessage:
             if message.content.startswith("Hello"):
@@ -353,7 +358,7 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         async with gateway_on(parser=parser, on_event=on_event) as (gateway, fake):
             arrivals = Arrivals()
             running = await started(gateway, arrivals.emit, fake)
-            with self.assertLogs(LOGGER, "ERROR") as logged:
+            with self.assertLogs(CLIENT_LOGGER, "ERROR") as logged:
                 await fake.dispatch(frame_of("a_text_in_a_guild"))
                 await fake.dispatch(reaction)
                 await fake.dispatch(frame_of("a_text_beyond_ascii"))
@@ -361,8 +366,16 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(0)
             await gateway.stop()
             await asyncio.wait_for(running, DEADLINE)
-        failures = [str(record.exc_info[1]) for record in logged.records if record.exc_info]
-        self.assertEqual(sorted(failures), ["on_event failed", "the parser failed"])
+        failures = [
+            (record.levelname, record.getMessage(), str(record.exc_info[1]))
+            for record in logged.records
+            if record.exc_info
+        ]
+        expected = [
+            ("ERROR", "Ignoring exception in on_message", "the parser failed"),
+            ("ERROR", "Ignoring exception in on_raw_reaction_add", "on_event failed"),
+        ]
+        self.assertEqual(sorted(failures), expected)
         self.assertEqual(len(arrivals.emitted), 1)
 
 
@@ -578,10 +591,48 @@ class ReadingTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(read.thread_id)
 
 
+class StopFails:
+    """A native gateway whose stop raises."""
+
+    def __init__(self, native: Any) -> None:
+        self.native = native
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.native, name)
+
+    async def stop(self) -> None:
+        raise RuntimeError("the stop failed")
+
+
 class LoggedTests(unittest.IsolatedAsyncioTestCase):
+    # Each line RoomKit's source logs, on its logger, at its level, in its
+    # words, in its order: ready, after READY and its guilds; a close that
+    # fails; stopped.
+    async def test_each_line_is_roomkit_s(self) -> None:
+        async with gateway_on() as (gateway, fake):
+            arrivals = Arrivals()
+            with self.assertLogs(SOURCE_LOGGER, "DEBUG") as logged:
+                running = await started(gateway, arrivals.emit, fake)
+                # The ready line comes before the message on the stream.
+                await fake.dispatch(frame_of("a_text_in_a_guild"))
+                await arrivals.first()
+                native = gateway._native
+                gateway._native = StopFails(native)
+                await gateway.stop()
+                gateway._native = native
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
+        lines = [(record.levelname, record.getMessage()) for record in logged.records]
+        expected = [
+            ("INFO", "Discord gateway ready as roomkit-bot in 1 server(s): RoomKit"),
+            ("DEBUG", "Error closing Discord client"),
+            ("INFO", "Discord source stopped"),
+        ]
+        self.assertEqual(lines, expected)
+
     # A message whose first attachment RoomKit's MediaContent refuses makes
-    # RoomKit's default parser raise, which discord.py logs as an error: the
-    # package logs it as an error, with the reason, and emits nothing of it.
+    # RoomKit's default parser raise, which discord.py's client logs as an
+    # error of the handler, with the reason; nothing of it is emitted.
     async def test_a_refused_first_attachment_is_logged_as_an_error(self) -> None:
         inbound = fixture("inbound")
         picture = case_named(inbound, "a_picture_and_its_text")
@@ -596,7 +647,7 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
         ):
             gateway, _, _ = driven(built, fake.url, rest.port)
             running = await started(gateway, arrivals.emit, fake)
-            with self.assertLogs(LOGGER, "ERROR") as logged:
+            with self.assertLogs(CLIENT_LOGGER, "ERROR") as logged:
                 await fake.dispatch(refused)
                 await fake.dispatch(text["request"]["frame"])
                 read = await arrivals.first()
@@ -605,9 +656,9 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(read.content.body, "Hello, is my order shipped?")
         self.assertEqual(len(arrivals.emitted), 1)
         [record] = logged.records
-        said = record.getMessage()
-        self.assertIn(refused["d"]["id"], said)
-        self.assertIn("URL must be a link", said)
+        self.assertEqual(record.getMessage(), "Ignoring exception in on_message")
+        assert record.exc_info is not None
+        self.assertIn("URL must be a link", str(record.exc_info[1]))
 
     # A send Discord refuses, or that gets no answer, is logged as RoomKit's
     # provider logs it: a warning, of the channel's lookup or of the send,
@@ -632,12 +683,12 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
         }
         async with Fake() as fake:
             for name, warning in warned.items():
-                with self.subTest(name), self.assertLogs(LOGGER, "WARNING") as logged:
+                with self.subTest(name), self.assertLogs(PROVIDER_LOGGER, "WARNING") as logged:
                     await replay_send(case_named(sends, name), sends["session"], fake)
                 self.assertEqual([record.getMessage() for record in logged.records], [warning])
             quiet = ("an_unknown_channel", "a_source_never_started", "a_category")
             for name in (*quiet, "a_data_uri_that_does_not_decode"):
-                with self.subTest(name), self.assertNoLogs(LOGGER, "WARNING"):
+                with self.subTest(name), self.assertNoLogs(PROVIDER_LOGGER, "WARNING"):
                     await replay_send(case_named(sends, name), sends["session"], fake)
 
 
