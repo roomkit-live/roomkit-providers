@@ -18,7 +18,7 @@ import unittest
 from collections.abc import Callable
 from typing import Any
 
-from buzz_relay import LiveRelay
+from buzz_relay import KIND_PRESENCE, LiveRelay
 from buzz_replay import fixture
 from roomkit import RoomKit
 from roomkit.channels import BuzzChannel
@@ -251,39 +251,37 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         presences = [
             said[1]["content"]
             for said in connection["said"]
-            if said[0] == "EVENT" and said[1]["kind"] == 20001
+            if said[0] == "EVENT" and said[1]["kind"] == KIND_PRESENCE
         ]
         self.assertEqual(presences[-1], "offline")
         self.assertEqual(connection["ended"], {"client closes": 1000})
         await asyncio.wait_for(running, DEADLINE)
 
-    # A kit closed with no grace cuts the source's stop once it began: the
-    # native stop runs to its end, the agent's goodbye said and the
-    # connection closed with 1000, as RoomKit's stop closes its client.
-    async def test_a_kit_closed_cutting_the_stop_says_the_goodbye(self) -> None:
-        source = source_on(self.relay.url)
-        kit = RoomKit(close_grace=0)
-        kit.register_channel(BuzzChannel("buzz", provider=Buzz(source)))
-        await kit.attach_source("buzz", source)
+    # A kit closed with no grace cuts the source's stop during its goodbye,
+    # the relay never answering the agent's presence: the rest of the
+    # goodbye is skipped, the subscription ended and the connection closed
+    # with 1000 before the kit's close returns, as RoomKit's cut stop
+    # closes its client before its cancellation goes on. A process that
+    # exits then leaves no connection to drop.
+    async def test_a_kit_closed_cutting_the_stop_closes_before_it_returns(self) -> None:
+        async with LiveRelay(answers_presence=False) as relay:
+            source = source_on(relay.url)
+            kit = RoomKit(close_grace=0)
+            kit.register_channel(BuzzChannel("buzz", provider=Buzz(source)))
+            await kit.attach_source("buzz", source)
 
-        def announced() -> bool:
-            said = self.relay.connections[0]["said"] if self.relay.connections else []
-            return self.relay.subscribed(1) and any(
-                frame[0] == "EVENT" and frame[1]["kind"] == 20001 for frame in said
-            )
+            def announced() -> bool:
+                said = relay.connections[0]["said"] if relay.connections else []
+                return relay.subscribed(1) and any(
+                    frame[0] == "EVENT" and frame[1]["kind"] == KIND_PRESENCE for frame in said
+                )
 
-        await asyncio.wait_for(self.relay.until(announced), DEADLINE)
-        await kit.close()
-        await asyncio.wait_for(self.relay.until(lambda: self.relay.ended(1)), DEADLINE)
-        connection = self.relay.connections[0]
-        presences = [
-            said[1]["content"]
-            for said in connection["said"]
-            if said[0] == "EVENT" and said[1]["kind"] == 20001
-        ]
-        self.assertEqual(presences[-1], "offline")
-        self.assertEqual(connection["said"][-1][0], "CLOSE")
-        self.assertEqual(connection["ended"], {"client closes": 1000})
+            await asyncio.wait_for(relay.until(announced), DEADLINE)
+            await kit.close()
+            self.assertTrue(relay.ended(1), "the connection is open after the kit closed")
+            connection = relay.connections[0]
+            self.assertEqual(connection["said"][-1][0], "CLOSE")
+            self.assertEqual(connection["ended"], {"client closes": 1000})
 
     # What the host's emit or parser raised fails the connection in
     # RoomKit's words of a failure: a URL's user information left out, and

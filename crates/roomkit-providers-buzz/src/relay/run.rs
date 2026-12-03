@@ -93,6 +93,10 @@ enum Asked {
     /// To close the connection without its goodbye: Python's `start()`
     /// cancelled, which closes its client and says nothing.
     Close,
+    /// A stop whose caller was cut: the rest of its goodbye skipped, its
+    /// subscription ended and the connection closed now, as Python's stop
+    /// cancelled during its goodbye closes its client.
+    Hurried,
 }
 
 impl Stop {
@@ -108,6 +112,21 @@ impl Stop {
     /// a stop was asked already.
     pub(crate) fn ask_close(&self) {
         self.asking(Asked::Close);
+    }
+
+    /// Asks a stop already asked to skip the rest of its goodbye and close
+    /// now; a source asked nothing yet closes without its goodbye, as
+    /// [`ask_close`](Self::ask_close) asks.
+    pub(crate) fn hurry(&self) {
+        self.0.send_if_modified(|was| {
+            let hurried = match *was {
+                Asked::Nothing => Asked::Close,
+                Asked::Stop => Asked::Hurried,
+                Asked::Close | Asked::Hurried => return false,
+            };
+            *was = hurried;
+            true
+        });
     }
 
     fn asking(&self, asked: Asked) {
@@ -127,6 +146,12 @@ impl Stop {
     /// Whether the source was asked to close without its goodbye.
     fn closes_only(&self) -> bool {
         *self.0.borrow() == Asked::Close
+    }
+
+    /// Returns once the stop is hurried.
+    async fn hurried(&self) {
+        let mut asked = self.0.subscribe();
+        drop(asked.wait_for(|asked| *asked == Asked::Hurried).await);
     }
 
     /// Returns once a stop is asked.
@@ -432,15 +457,32 @@ impl Runner {
         }
     }
 
-    /// What a stopped source says before it closes: offline, where it
-    /// announces its presence; its leave, where it leaves on stop; the end
+    /// What a stopped source says before it closes: its farewell; the end
     /// of its subscription, unless it stopped itself; then the close. A
-    /// source asked to close only closes, as buzzkit's `close()`.
+    /// source asked to close only closes, as buzzkit's `close()`. A stop
+    /// hurried ends its farewell at its first wait, as Python's cut stop
+    /// ends its goodbye at its first await: the offline sent, its answer
+    /// not awaited, no leave.
     pub(super) async fn goodbye(&self, connection: &Connection, unsubscribe: bool) {
         if self.stop.closes_only() {
             connection.close().await;
             return;
         }
+        tokio::select! {
+            biased;
+            () = self.farewell(connection) => {}
+            () = self.stop.hurried() => {}
+        }
+        if unsubscribe {
+            connection.unsubscribe().await;
+        }
+        connection.close().await;
+        tracing::info!(channel = %self.setup.channel_id, "Buzz source stopped");
+    }
+
+    /// Offline, where the source announces its presence; its leave, where
+    /// it leaves on stop; each answer awaited.
+    async fn farewell(&self, connection: &Connection) {
         let config = &self.setup.config;
         if config.announce_presence
             && let Ok(event) = self.agent.signer.presence("offline")
@@ -452,11 +494,6 @@ impl Runner {
         {
             drop(connection.publish(&event, &self.pace).await);
         }
-        if unsubscribe {
-            connection.unsubscribe().await;
-        }
-        connection.close().await;
-        tracing::info!(channel = %self.setup.channel_id, "Buzz source stopped");
     }
 
     /// The end of a source whose relay closed with 1008: the community is

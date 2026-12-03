@@ -54,6 +54,8 @@ from discord_gateway import ACCEPT_KEY, CLOSE, PING, PONG, TEXT, _Socket
 
 # The subscription buzzkit opens.
 SUBSCRIPTION = "sub"
+# The kind of the agent's presence.
+KIND_PRESENCE = 20001
 # What the fixture writes in place of what no replay draws again.
 ID, SIG, NOW = "<id>", "<sig>", "<now>"
 
@@ -795,9 +797,12 @@ class LiveRelay:
     Each connection is recorded: what the client sent, in order, its
     subscription and how it ended (``{"client closes": code}``, or
     ``"dropped"`` where it ended without a close). ``push`` sends an event
-    on each subscription open; ``until`` waits for what the tests expect."""
+    on each subscription open; ``until`` waits for what the tests expect.
+    Built with ``answers_presence=False``, it never answers the agent's
+    presence."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, answers_presence: bool = True) -> None:
+        self._answers_presence = answers_presence
         self.connections: list[dict[str, Any]] = []
         self.url = ""
         self._changed = asyncio.Event()
@@ -884,12 +889,16 @@ class LiveRelay:
                 await self._answered(connection, socket, json.loads(payload))
         return "dropped"
 
+    def _answers(self, event: dict[str, Any]) -> bool:
+        """Whether the relay answers `event`, published by the client."""
+        return self._answers_presence or event.get("kind") != KIND_PRESENCE
+
     async def _answered(self, connection: dict[str, Any], socket: _Socket, frame: Any) -> None:
         """Records and answers a frame of the client."""
         connection["said"].append(frame)
         self._changed.set()
         head = frame[0] if isinstance(frame, list) and frame else None
-        if head in ("AUTH", "EVENT"):
+        if head == "AUTH" or (head == "EVENT" and self._answers(frame[1])):
             answer = ["OK", frame[1].get("id", ""), True, ""]
             await socket.send(TEXT, _compact(answer).encode())
         elif head == "REQ":

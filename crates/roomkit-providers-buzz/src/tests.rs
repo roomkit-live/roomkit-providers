@@ -182,6 +182,35 @@ async fn a_stop_cut_once_begun_says_its_goodbye_and_closes() {
     assert_eq!(after.last(), Some(&json!({"close": 1000})));
 }
 
+// A stop whose caller was cut is closed now, as Python's stop cancelled
+// during its goodbye closes its client: the offline the relay never
+// answers is awaited no more, the subscription ends and the connection
+// closes with 1000, all before close_now returns.
+#[tokio::test]
+async fn a_stop_closed_now_skips_the_rest_of_its_goodbye() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (read, mut frames) = mpsc::unbounded_channel();
+    let connection = tokio::spawn(reading_relay(listener, read, false));
+    let relay = relay_at(&format!("ws://127.0.0.1:{port}"), |config| {
+        config.auto_join = false;
+    });
+    let _events = relay.start().unwrap();
+    while frames.recv().await.unwrap()[1]["kind"] != 20001 {}
+    drop(relay.stopping());
+    while frames.recv().await.unwrap()[1]["content"] != "offline" {}
+    let closed = tokio::time::timeout(Duration::from_secs(5), relay.close_now()).await;
+    assert!(closed.is_ok(), "the stop waits for the offline's answer");
+    let mut after = Vec::new();
+    while let Ok(frame) = frames.try_recv() {
+        after.push(frame);
+    }
+    assert_eq!(after.len(), 2, "{after:?}");
+    assert_eq!(after[0][0], "CLOSE");
+    assert_eq!(after[1], json!({"close": 1000}));
+    connection.await.unwrap();
+}
+
 // The replay serves a refusal as a connection lost: a bridge nothing
 // listens on is refused in httpx's words, and Python's provider warns of
 // it, as of each request that failed.

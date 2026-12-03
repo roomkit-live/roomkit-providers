@@ -149,6 +149,11 @@ pub(crate) trait BuzzVendor: 'static {
     /// cancelled start does. Begun at the call, as `stop`.
     fn close(relay: &Self::Relay) -> Waiting<'static, ()>;
 
+    /// Closes `relay`'s connection now: the end a stop began skips the
+    /// rest of its goodbye. What Python's cut stop does. Begun at the call,
+    /// as `stop`.
+    fn close_now(relay: &Self::Relay) -> Waiting<'static, ()>;
+
     /// Returns once `relay` handled `count` events since it was built: a
     /// replay's.
     fn until_handled(relay: &Self::Relay, count: usize) -> Waiting<'_, ()>;

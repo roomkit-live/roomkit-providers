@@ -30,7 +30,7 @@ use roomkit_ai::ProviderError;
 use roomkit_core::model::{ChannelId, InboundMessage};
 use serde_json::Value;
 use tokio::runtime::Handle;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 pub use self::log::BuzzLog;
@@ -206,8 +206,18 @@ pub struct BuzzRelay {
     kinds: Option<Vec<u16>>,
     shared: Arc<Shared>,
     running: Mutex<Option<Running>>,
+    /// The last end begun, which [`close_now`](Self::close_now) hurries.
+    ending: Mutex<Option<Ending>>,
     pace: Pace,
     reach: Reach,
+}
+
+/// An end begun: the stop it was asked by, and a receiver that sees its
+/// sender dropped once the end is over.
+#[derive(Clone, Debug)]
+struct Ending {
+    stop: Stop,
+    over: watch::Receiver<()>,
 }
 
 /// A started source's task, and the runtime it runs on, where its stop
@@ -266,6 +276,7 @@ impl BuzzRelay {
             kinds: None,
             shared: Arc::new(Shared::default()),
             running: Mutex::new(None),
+            ending: Mutex::new(None),
             pace: Pace::default(),
             reach,
         })
@@ -495,6 +506,35 @@ impl BuzzRelay {
         Self::waited(self.ending(Stop::ask_close))
     }
 
+    /// Closes the connection now and returns once it is closed: what
+    /// Python's stop does as it is cancelled, its client closed before the
+    /// cancellation goes on. The end a stop began skips the rest of its
+    /// goodbye, ends its subscription and closes; a started source no stop
+    /// ended closes as [`close`](Self::close) does. A binding's, whose stop
+    /// was cut; begun here, before it is awaited.
+    #[doc(hidden)]
+    pub fn close_now(&self) -> impl Future<Output = ()> + Send + 'static {
+        let closing = self.ending(Stop::ask_close);
+        let hurried = if closing.is_some() {
+            None
+        } else {
+            self.ending
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        };
+        if let Some(hurried) = &hurried {
+            hurried.stop.hurry();
+        }
+        async move {
+            Self::waited(closing).await;
+            if let Some(mut hurried) = hurried {
+                // No value is ever sent: this returns once the end is over.
+                drop(hurried.over.changed().await);
+            }
+        }
+    }
+
     /// Asks a started source's task to end, as `ask` asks it, and waits for
     /// that end in a task of its own on the source's runtime: what is
     /// begun ends, whoever waits for it.
@@ -512,12 +552,18 @@ impl BuzzRelay {
         // once the status is locked, sets none after it.
         ask(&running.stop);
         self.shared.stopped_untold();
+        let (over, ending) = watch::channel(());
+        *self.ending.lock().unwrap_or_else(PoisonError::into_inner) = Some(Ending {
+            stop: running.stop.clone(),
+            over: ending,
+        });
         let runtime = running.runtime.clone();
-        Some(runtime.spawn(Self::end_of(running, Arc::clone(&self.shared))))
+        Some(runtime.spawn(Self::end_of(running, Arc::clone(&self.shared), over)))
     }
 
-    /// Waits for `running`'s task to end, a minute at most, then ends it.
-    async fn end_of(mut running: Running, shared: Arc<Shared>) {
+    /// Waits for `running`'s task to end, a minute at most, then ends it;
+    /// `over` is dropped once it ended.
+    async fn end_of(mut running: Running, shared: Arc<Shared>, over: watch::Sender<()>) {
         let ended = tokio::time::timeout(STOP_PATIENCE, &mut running.task).await;
         if ended.is_err() {
             running.task.abort();
@@ -525,6 +571,7 @@ impl BuzzRelay {
             // cleared.
             shared.ended_untold();
         }
+        drop(over);
     }
 
     /// Returns once `ending`, an end begun, is over.

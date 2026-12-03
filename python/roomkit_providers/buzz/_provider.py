@@ -323,15 +323,19 @@ class Source[C: BaseModel](BaseSourceProvider):
     async def stop(self) -> None:
         """Stop receiving and close the relay connection, the agent's
         goodbye said: offline where it announces its presence, out of the
-        channel where it leaves on stop. Once it asked the native source to
-        stop, the native stop runs to its end, its goodbye said and the
-        connection closed, even where this stop is cut, as RoomKit's closes
-        its client however its stop ends. A stop cut while it waits for its
-        turn leaves the connection to the start that owns it, which closes
-        it as it ends."""
+        channel where it leaves on stop. A stop cut once it asked the native
+        source to stop skips the rest of the goodbye, and closes the
+        connection before the cancellation goes on, as RoomKit's stop closes
+        its client however it ends. A stop cut while it waits for its turn
+        leaves the connection to the start that owns it, which closes it as
+        it ends."""
         async with self._turn():
             await super().stop()
-            await self._ended_by(self._native.stop)
+            try:
+                await self._ended_by(self._native.stop)
+            except asyncio.CancelledError:
+                await self._ended_by(self._native.close_now)
+                raise
             self._running = None
         logger.info("Buzz source %s stopped", self._channel_id)
 
