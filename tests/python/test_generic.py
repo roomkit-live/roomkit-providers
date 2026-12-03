@@ -61,6 +61,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/_declared.py",
     "python/roomkit_providers/_native.pyi",
     "python/roomkit_providers/_process.py",
+    "python/roomkit_providers/_unheld.py",
     "python/roomkit_providers/llm/__init__.py",
     "python/roomkit_providers/llm/_config.py",
     "python/roomkit_providers/llm/_failure.py",

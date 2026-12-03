@@ -6,10 +6,10 @@ harness's ``GatewayFake`` serves them (``harness::discord`` of
 To each connection it sends HELLO; on IDENTIFY, where the case's gateway is
 ready, READY and a ``GUILD_CREATE`` of each of its guilds; it acknowledges
 each heartbeat, answers RESUME with RESUMED, and sends each frame a test
-dispatches. It can hold READY until a test sends it, leave a client's
-close unanswered, and close a connection with a code of Discord's. The
-WebSocket protocol is written here, on asyncio's streams: the tests install
-no WebSocket library.
+dispatches. It can hold READY until a test sends it, send nothing at all,
+leave a client's close unanswered, and close a connection with a code of
+Discord's. The WebSocket protocol is written here, on asyncio's streams:
+the tests install no WebSocket library.
 """
 
 from __future__ import annotations
@@ -151,9 +151,10 @@ class _Socket:
 class GatewayFake:
     """A fake of Discord's gateway on a loopback port of its own, serving
     `session`'s frames as the case's `gateway` names them: READY held, where
-    `ready_held`, until the test sends it (``send_ready``); a client's close
-    never answered, where `close_unanswered`, the connection served until
-    the client ends it."""
+    `ready_held`, until the test sends it (``send_ready``); nothing sent,
+    not even HELLO, where `silent`, the client waiting for Discord as long
+    as its connection lasts; a client's close never answered, where
+    `close_unanswered`, the connection served until the client ends it."""
 
     def __init__(
         self,
@@ -161,9 +162,11 @@ class GatewayFake:
         gateway: dict[str, Any],
         *,
         ready_held: bool = False,
+        silent: bool = False,
         close_unanswered: bool = False,
     ) -> None:
         self.script = Script.of(session, gateway)
+        self._silent = silent
         self._close_unanswered = close_unanswered
         self.identifies: list[dict[str, Any]] = []
         self.port = 0
@@ -197,6 +200,10 @@ class GatewayFake:
         for task in list(self._serving):
             task.cancel()
         await asyncio.gather(*self._serving, return_exceptions=True)
+
+    async def connected(self) -> None:
+        """Returns once a client's connection was upgraded to WebSocket."""
+        await asyncio.wait_for(self._connected.wait(), DEADLINE)
 
     async def identified(self) -> None:
         """Returns once a client identified, and was answered."""
@@ -241,7 +248,8 @@ class GatewayFake:
                 return
             self._socket = socket
             self._connected.set()
-            await socket.send_json(self.script.hello)
+            if not self._silent:
+                await socket.send_json(self.script.hello)
             while (received := await socket.receive()) is not None:
                 opcode, payload = received
                 if opcode == CLOSE and self._close_unanswered:

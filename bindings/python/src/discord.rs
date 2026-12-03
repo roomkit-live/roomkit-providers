@@ -33,6 +33,7 @@ use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider, with_telemetr
 use roomkit_ai::ProviderError;
 use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::items::{Yielder, items, next};
+use tokio_util::sync::CancellationToken;
 
 use super::discord_vendor::{DiscordVendor, Events, Warned};
 use super::errors::{Failure, guarded};
@@ -235,12 +236,30 @@ fn feed_of(mut events: Events) -> Feed {
     ))
 }
 
+/// What a call on a gateway Python let go of is refused with.
+const RELEASED: &str = "the gateway was released";
+
 /// A Discord gateway, as Python holds it.
 #[pyclass(name = "_DiscordGateway", frozen, module = "roomkit_providers._native")]
 pub(crate) struct PythonDiscordGateway {
     gateway: Kept<Arc<dyn HeldGateway>>,
+    /// Cancelled once Python let go of the gateway: the waits that hold it
+    /// end, and the gateway with them.
+    released: Kept<CancellationToken>,
     name: String,
     label: String,
+}
+
+impl Drop for PythonDiscordGateway {
+    /// Ends the gateway's waits, but in a forked child, where cancelling
+    /// could take a lock a thread of the parent held at the fork.
+    fn drop(&mut self) {
+        if !fork::is_forked()
+            && let Some(released) = self.released.get()
+        {
+            released.cancel();
+        }
+    }
 }
 
 impl std::fmt::Debug for PythonDiscordGateway {
@@ -263,12 +282,13 @@ impl PythonDiscordGateway {
             name: gateway.dyn_name(),
             label: V::LABEL.to_owned(),
             gateway: Kept::new(gateway),
+            released: Kept::new(CancellationToken::new()),
         }
     }
 
     fn held(&self) -> PyResult<&Arc<dyn HeldGateway>> {
         let held = self.gateway.get();
-        held.ok_or_else(|| PyRuntimeError::new_err("the gateway was released"))
+        held.ok_or_else(|| PyRuntimeError::new_err(RELEASED))
     }
 }
 
@@ -331,13 +351,19 @@ impl PythonDiscordGateway {
     }
 
     /// An awaitable of whether the gateway got connected: False once it
-    /// stands where it will not without a new start.
+    /// stands where it will not without a new start, or once Python let go
+    /// of the gateway, which its end stops.
     fn connected<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let label = self.label.clone();
         guarded(py, &label, || {
             fork::ensure_unforked()?;
             let gateway = Arc::clone(self.held()?);
-            runtime::call(py, &label, async move { Ok(gateway.dyn_connected().await) })
+            let released = self.released.get().cloned();
+            let released = released.ok_or_else(|| PyRuntimeError::new_err(RELEASED))?;
+            runtime::call(py, &label, async move {
+                let connected = released.run_until_cancelled(gateway.dyn_connected());
+                Ok(connected.await.unwrap_or(false))
+            })
         })
     }
 

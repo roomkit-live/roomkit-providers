@@ -37,7 +37,6 @@ import asyncio
 import inspect
 import json
 import logging
-import weakref
 from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
@@ -49,6 +48,7 @@ from roomkit.providers.buzz import BuzzRelayProvider as RoomKitBuzzRelayProvider
 from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
 
 from .. import _native, _process
+from .._unheld import unheld
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 from ._failure import failure_text
@@ -246,7 +246,7 @@ class Source[C: BaseModel](BaseSourceProvider):
         try:
             with failing_as_roomkit():
                 try:
-                    while (batch := await _taken(events)) is not None:
+                    while (batch := await unheld(events.next())) is not None:
                         for item in json.loads(batch):
                             await self._handle(item, emit, turns)
                 finally:
@@ -534,36 +534,6 @@ class Provider[S](RoomKitBuzzRelayProvider):
             await self._native.close()
         except RuntimeError:
             return
-
-
-async def _taken(events: _native._Stream) -> str | None:
-    """The next batch of `events`, awaited on a future of its own, which the
-    native module does not hold. The native module holds the future its
-    call settles until the call ends, which a stream's does once an event
-    comes: through it, a start abandoned with its closed event loop, and its
-    source, would outlive the host, and keep the agent connected."""
-    asked = asyncio.ensure_future(events.next())
-    waited: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
-    waiting = weakref.ref(waited)
-
-    def settled(asked: asyncio.Future[str | None]) -> None:
-        waited = waiting()
-        if waited is None or waited.done():
-            return
-        if asked.cancelled():
-            waited.cancel()
-        elif (error := asked.exception()) is not None:
-            waited.set_exception(error)
-        else:
-            waited.set_result(asked.result())
-
-    def cancelled(waited: asyncio.Future[str | None]) -> None:
-        if waited.cancelled():
-            asked.cancel()
-
-    asked.add_done_callback(settled)
-    waited.add_done_callback(cancelled)
-    return await waited
 
 
 def _running_loop() -> asyncio.AbstractEventLoop | None:
