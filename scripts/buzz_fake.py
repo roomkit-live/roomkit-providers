@@ -74,14 +74,16 @@ LEAVE = 9022
 class Answer:
     """What the relay answers an event a client publishes, or its AUTH:
     accepted or not, the OK's message, or no answer at all; in place of an
-    event's OK, ``closes``, the code it closes the socket with, or
-    ``resets``, the connection reset (no close, no FIN)."""
+    event's OK, ``closes``, the code it closes the socket with,
+    ``resets``, the connection reset (no close, no FIN), or ``writes``, the
+    bytes written on the connection as they are, whatever frame they make."""
 
     accepted: bool = True
     message: str = ""
     silent: bool = False
     closes: int | None = None
     resets: bool = False
+    writes: bytes | None = None
 
     def written(self) -> dict[str, Any]:
         if self.silent:
@@ -90,6 +92,8 @@ class Answer:
             return {"closes": self.closes}
         if self.resets:
             return {"resets": True}
+        if self.writes is not None:
+            return {"writes": self.writes.hex()}
         return {"accepted": self.accepted, "message": self.message}
 
 
@@ -106,6 +110,10 @@ def closing(code: int) -> Answer:
 
 
 RESETS = Answer(resets=True)
+
+
+def writing(frame: bytes) -> Answer:
+    return Answer(writes=frame)
 
 
 # The NOTICE a frame of a given size is made of: its text padded.
@@ -150,7 +158,8 @@ class Attempt:
     it answers the AUTH; ``close_at_auth``: the code it closes the socket
     with instead. ``answers``: how it answers an event of each kind the
     client publishes, accepted by default, or the code it closes the socket
-    with, or the reset of the connection, in place of the answer. ``stored``: the events it sends
+    with, or the reset of the connection, or bytes written as they are, in
+    place of the answer. ``stored``: the events it sends
     after REQ, before EOSE. ``live``: the events the generator sends once
     the session is settled, one at a time. ``beats``: the presence
     heartbeats the generator lets the source take. ``ending``: what ends
@@ -290,6 +299,13 @@ class Connection:
             self.writer.write(bytes([0x88, 2]) + struct.pack("!H", code))
         self.frames.append({"relay closes": {"code": code, "reason": ""}})
         self.flush()
+
+    def write(self, data: bytes) -> None:
+        """Write ``data`` as it is, whatever frame it makes, and record it."""
+        if self.writer is None:
+            raise AssertionError("no connection to write on")
+        self.frames.append({"relay writes": data.hex()})
+        self.writer.write(data)
 
     def drop(self) -> None:
         """Drop the TCP connection with no closing handshake."""
@@ -573,6 +589,8 @@ class Fake:
                 return
             if answer.closes is not None:
                 connection.close(answer.closes)
+            elif answer.writes is not None:
+                connection.write(answer.writes)
             elif not answer.silent:
                 connection.send(["OK", event["id"], answer.accepted, answer.message])
             if event["kind"] == PRESENCE:

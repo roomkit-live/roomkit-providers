@@ -12,7 +12,6 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use nostr::JsonUtil as _;
 use roomkit_providers_client::delivery::python_str;
 use serde_json::Value;
-use tokio_tungstenite::tungstenite::error::CapacityError;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
@@ -20,6 +19,7 @@ use tokio_tungstenite::tungstenite::{Error, Message};
 use super::closed::Close;
 use super::connection::{Answer, Item, Shared, Sink, closed_before_auth, wire};
 use super::frame::{self, Known, Read};
+use super::invalid::failing;
 use super::socket::Socket;
 use crate::agent::Agent;
 
@@ -79,11 +79,11 @@ impl Reader {
                 }
             };
             let text = match received {
-                Some(Err(Error::Capacity(CapacityError::MessageTooLong { size, max_size }))) => {
-                    self.too_large(size, max_size).await;
+                Some(Err(error)) => {
+                    self.failed(&error).await;
                     return None;
                 }
-                None | Some(Err(_)) => return None,
+                None => return None,
                 Some(Ok(Message::Text(text))) => text.as_str().to_owned(),
                 Some(Ok(Message::Binary(bytes))) => String::from_utf8_lossy(&bytes).into_owned(),
                 Some(Ok(Message::Close(frame))) => {
@@ -118,13 +118,15 @@ impl Reader {
             .await;
     }
 
-    /// The end of a connection whose relay sent a frame past the limit:
-    /// websockets' close, 1009, in its words.
-    async fn too_large(&self, size: usize, limit: usize) {
-        let reason = format!("frame with {size} bytes exceeds limit of {limit} bytes");
-        tracing::warn!(%reason, "the relay sent a frame past the limit, closing");
-        wire(&self.shared).close_code.get_or_insert(1009);
-        self.closing(CloseCode::Size, &reason).await;
+    /// The end of a connection whose relay sent what websockets cannot
+    /// read: its close, in its words, where it sends one
+    /// ([`invalid`](super::invalid)).
+    async fn failed(&self, error: &Error) {
+        let Some(close) = failing(error) else { return };
+        tracing::warn!(%close, "the relay sent a frame websockets fails the connection on, closing");
+        wire(&self.shared).close_code.get_or_insert(close.code);
+        self.closing(CloseCode::from(close.code), &close.reason)
+            .await;
     }
 
     /// Sends the client's close, of `code` and `reason`, recorded where it

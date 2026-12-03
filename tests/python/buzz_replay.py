@@ -104,11 +104,15 @@ NAMED_SENDS = {
 # The source cases the Rust replay names (``replay/inbound.rs``), with the
 # start of each difference: a relay's close of a code tungstenite does not
 # accept, which it rewrites to 1002 where websockets reads 1014 and refuses
-# 999 with a close of its own.
+# 999 with a close of its own; a text that is no UTF-8, whose byte
+# tungstenite does not keep, nor its index in a fragmented text.
 CLOSE_CODE_REWRITTEN = ["connections is", "statuses is"]
+UTF8_UNTOLD = ["connections is", "statuses is"]
 NAMED_SESSIONS = {
     "a_join_the_relay_closes_on_with_1014": CLOSE_CODE_REWRITTEN,
     "a_join_the_relay_closes_on_with_999": CLOSE_CODE_REWRITTEN,
+    "a_join_answered_in_latin_1": UTF8_UNTOLD,
+    "a_join_answered_by_a_fragmented_text_of_no_utf8": UTF8_UNTOLD,
 }
 
 # The calls of a source case; any other is a reader's.

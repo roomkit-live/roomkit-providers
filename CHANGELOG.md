@@ -43,9 +43,10 @@ nothing has been released yet.
   `BuzzConfig` in `roomkit-providers-buzz`, RoomKit's Python `BuzzProvider`
   and `BuzzRelaySource` (RMK-2360), with its readers of an event. The relay
   is reached through the environment's proxy, an `https` one over TLS,
-  and redirects, as Python's websockets reaches it. Held to the cases
-  captured on RoomKit's Python provider and source, with buzzkit 0.3.2:
-  sends 51 and 2 named, sessions and readings 248 and 2 named.
+  and redirects, as Python's websockets reaches it; a frame websockets
+  cannot read fails the connection with its close, in its words. Held to
+  the cases captured on RoomKit's Python provider and source, with buzzkit
+  0.3.2: sends 51 and 2 named, sessions and readings 260 and 4 named.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
   `default_message_parser`), RoomKit's `DiscordBotProvider` and

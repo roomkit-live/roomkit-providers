@@ -7,6 +7,7 @@ mod connection;
 mod failure;
 mod frame;
 mod handle;
+mod invalid;
 mod log;
 pub(crate) mod pace;
 pub(crate) mod proxy;
