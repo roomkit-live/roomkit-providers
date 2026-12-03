@@ -24,6 +24,7 @@ struct Peer {
     active: Arc<AtomicBool>,
     muted: bool,
     gated: bool,
+    speaker: Speaker,
 }
 impl Peer {
     fn recipient(&self) -> Recipient {
@@ -33,13 +34,32 @@ impl Peer {
 
 struct State {
     peers: Vec<Peer>,
-    speaker: Speaker,
+    owner: Option<Arc<VoiceSession>>,
     failed: bool,
+}
+impl State {
+    fn playing(&self) -> bool {
+        self.peers.iter().any(|p| p.speaker.playing)
+    }
+    fn output_peer(&mut self) -> Option<&mut Peer> {
+        let current = self.owner.as_ref().and_then(|owner| {
+            self.peers
+                .iter()
+                .position(|p| Arc::ptr_eq(&p.session, owner) && p.speaker.pending())
+        });
+        let index = current
+            .or_else(|| self.peers.iter().position(|p| p.speaker.pending()))
+            .unwrap_or(0);
+        let peer = self.peers.get_mut(index)?;
+        self.owner = Some(Arc::clone(&peer.session));
+        Some(peer)
+    }
 }
 pub(super) struct Media {
     pub(super) input_rate: u32,
     pub(super) output_rate: u32,
     half_duplex: bool,
+    prebuffer: Duration,
     state: Mutex<State>,
     capture: mpsc::Sender<Capture>,
     playback: mpsc::Sender<Playback>,
@@ -62,12 +82,10 @@ impl Media {
             input_rate,
             output_rate,
             half_duplex: options.mute_mic_during_playback,
+            prebuffer: Duration::from_millis(u64::from(options.rt_prebuffer_ms)),
             state: Mutex::new(State {
                 peers: Vec::new(),
-                speaker: Speaker::new(
-                    output_rate,
-                    Duration::from_millis(u64::from(options.rt_prebuffer_ms)),
-                ),
+                owner: None,
                 failed: false,
             }),
             capture,
@@ -113,6 +131,7 @@ impl Media {
             active: Arc::new(AtomicBool::new(true)),
             muted: false,
             gated: false,
+            speaker: Speaker::new(self.output_rate, self.prebuffer),
         });
         Ok(())
     }
@@ -125,8 +144,12 @@ impl Media {
         {
             let peer = state.peers.remove(i);
             peer.active.store(false, Ordering::Release);
-            if i == 0 {
-                state.speaker.interrupt();
+            if state
+                .owner
+                .as_ref()
+                .is_some_and(|s| Arc::ptr_eq(s, &peer.session))
+            {
+                state.owner = None;
             }
         }
         state.peers.is_empty()
@@ -136,7 +159,7 @@ impl Media {
         for peer in state.peers.drain(..) {
             peer.active.store(false, Ordering::Release);
         }
-        state.speaker.interrupt();
+        state.owner = None;
     }
     pub(super) fn fail(&self) {
         lock(&self.state).failed = true;
@@ -158,7 +181,7 @@ impl Media {
     }
     pub(super) fn capture(&self, data: Bytes) {
         let state = lock(&self.state);
-        if state.failed || (self.half_duplex && state.speaker.playing) {
+        if state.failed || (self.half_duplex && state.playing()) {
             return;
         }
         let peers: Vec<_> = state
@@ -184,13 +207,17 @@ impl Media {
             output.fill(0);
             return;
         }
-        let played = state.speaker.render(output);
-        if let Some(owner) = state.peers.first()
-            && !self.observers.played.is_empty()
-        {
-            let paused = owner.muted || owner.gated || (self.half_duplex && state.speaker.playing);
+        let Some(owner) = state.output_peer() else {
+            output.fill(0);
+            return;
+        };
+        let played = owner.speaker.render(output);
+        if !self.observers.played.is_empty() {
+            let quiet = owner.muted || owner.gated;
+            let recipient = owner.recipient();
+            let paused = quiet || (self.half_duplex && state.playing());
             let event = Playback {
-                owner: owner.recipient(),
+                owner: recipient,
                 data: pcm_bytes(output),
                 played,
                 paused,
@@ -221,22 +248,34 @@ impl Media {
             }
         }
     }
+    pub(super) fn append(&self, session: &VoiceSession, bytes: &[u8]) -> usize {
+        let mut state = lock(&self.state);
+        let reserved = state
+            .peers
+            .iter()
+            .filter(|p| !std::ptr::eq(p.session.as_ref(), session))
+            .map(|p| p.speaker.buffered())
+            .sum();
+        Self::speaker(&mut state, session).map_or(0, |s| s.append(bytes, reserved))
+    }
+    fn speaker<'a>(state: &'a mut State, session: &VoiceSession) -> Option<&'a mut Speaker> {
+        if state.failed {
+            return None;
+        }
+        state
+            .peers
+            .iter_mut()
+            .find(|p| std::ptr::eq(p.session.as_ref(), session))
+            .map(|p| &mut p.speaker)
+    }
     pub(super) fn with_speaker<T: Default>(
         &self,
         session: &VoiceSession,
         op: impl FnOnce(&mut Speaker) -> T,
     ) -> T {
-        let mut state = lock(&self.state);
-        if !state.failed
-            && state
-                .peers
-                .iter()
-                .any(|p| std::ptr::eq(p.session.as_ref(), session))
-        {
-            op(&mut state.speaker)
-        } else {
-            T::default()
-        }
+        Self::speaker(&mut lock(&self.state), session)
+            .map(op)
+            .unwrap_or_default()
     }
 }
 pub(super) fn pcm_bytes(samples: &[i16]) -> Bytes {

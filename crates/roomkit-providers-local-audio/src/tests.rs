@@ -31,8 +31,11 @@ fn backend() -> LocalAudioBackend {
     backend
 }
 fn session() -> Arc<VoiceSession> {
+    named_session("call")
+}
+fn named_session(id: &str) -> Arc<VoiceSession> {
     Arc::new(VoiceSession::new(
-        "call".into(),
+        id.into(),
         RoomId::new("room").unwrap(),
         ParticipantId::new("user").unwrap(),
         ChannelId::new("voice").unwrap(),
@@ -229,4 +232,39 @@ async fn two_pcm_exchanges_share_one_session_and_close_both_devices() {
     channel.end_session(&session).await;
     channel.close().await;
     assert!(transport.media().is_none());
+}
+
+#[tokio::test]
+async fn detaching_either_listener_removes_only_its_own_queued_response() {
+    for detach_writer in [false, true] {
+        let backend = backend();
+        let first = named_session("first");
+        let second = named_session("second");
+        let media = attach(&backend, &first).await;
+        attach(&backend, &second).await;
+        backend
+            .send_audio(&second, VoiceAudio::Bytes(Bytes::from_static(&[7, 0])))
+            .await
+            .unwrap();
+        backend.end_of_response(&second);
+        assert!(!backend.is_playing(&first));
+        backend
+            .disconnect(if detach_writer { &second } else { &first })
+            .await
+            .unwrap();
+        let mut output = [-1; 2];
+        media.render(&mut output);
+        assert_eq!(output, if detach_writer { [0, 0] } else { [7, 0] });
+        backend.close().await.unwrap();
+    }
+}
+#[test]
+fn prebuffer_must_fit_in_the_speaker_queue() {
+    let mut options = LocalAudioOptions {
+        rt_prebuffer_ms: 30_000,
+        ..Default::default()
+    };
+    assert!(options.validate().is_ok());
+    options.rt_prebuffer_ms += 1;
+    assert!(options.validate().is_err());
 }

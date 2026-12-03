@@ -6,7 +6,7 @@ fn default_speaker() -> Speaker {
     Speaker::new(RATE, Duration::from_millis(120))
 }
 fn append(s: &mut Speaker, n: usize) {
-    assert_eq!(s.append(&123_i16.to_le_bytes().repeat(n)), 0);
+    assert_eq!(s.append(&123_i16.to_le_bytes().repeat(n), 0), 0);
 }
 fn render(s: &mut Speaker) -> ([i16; BLOCK], Played) {
     let mut out = [-1; BLOCK];
@@ -120,7 +120,7 @@ fn realtime_speaker_buffer_is_bounded() {
     let mut s = default_speaker();
     assert_eq!(s.limit, 720_000);
     s.limit = 2;
-    assert_eq!(s.append(b"123456"), 2);
+    assert_eq!(s.append(b"123456", 0), 2);
     s.end();
     let (block, info) = render(&mut s);
     assert_eq!(info.written, 2);

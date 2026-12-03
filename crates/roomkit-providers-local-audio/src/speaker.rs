@@ -1,4 +1,4 @@
-//! One bounded PCM queue across the responses played on a physical speaker.
+//! Prebuffer and drain one session within the shared physical speaker capacity.
 use std::collections::VecDeque;
 use std::time::Duration;
 
@@ -32,7 +32,7 @@ impl Speaker {
         let prime = prebuffer.as_millis() * u128::from(rate) / 1000;
         Self {
             samples: VecDeque::new(),
-            limit: per_second * 30,
+            limit: per_second * usize::try_from(super::options::QUEUE_SECONDS).unwrap_or(30),
             prebuffer: usize::try_from(prime).unwrap_or(usize::MAX).max(1),
             idle_limit: (per_second / 10).max(1),
             idle_samples: 0,
@@ -44,11 +44,20 @@ impl Speaker {
     }
 
     /// Returns the number of bytes over the 30-second limit.
-    pub(super) fn append(&mut self, bytes: &[u8]) -> usize {
+    pub(super) fn buffered(&self) -> usize {
+        self.samples.len()
+    }
+    pub(super) fn pending(&self) -> bool {
+        self.playing || self.complete
+    }
+    pub(super) fn append(&mut self, bytes: &[u8], reserved: usize) -> usize {
         if bytes.is_empty() {
             return 0;
         }
-        let available = self.limit - self.samples.len();
+        let available = self
+            .limit
+            .saturating_sub(self.samples.len())
+            .saturating_sub(reserved);
         let samples = bytes.as_chunks::<2>().0.iter().copied().take(available);
         let accepted = samples.len() * 2;
         self.samples.extend(samples.map(i16::from_le_bytes));

@@ -1,5 +1,6 @@
 //! Device selection and microphone and speaker timing.
 use roomkit::ChannelError;
+pub(super) const QUEUE_SECONDS: u32 = 30;
 
 /// Select an input or output from its direction's CPAL device list.
 #[derive(Clone, Debug)]
@@ -49,6 +50,9 @@ impl LocalAudioOptions {
             || !(1..=192_000).contains(&self.output_sample_rate)
         {
             return Err("audio sample rates must be between 1 and 192000 Hz".into());
+        }
+        if self.rt_prebuffer_ms > QUEUE_SECONDS * 1000 {
+            return Err("rt_prebuffer_ms exceeds the 30-second speaker buffer".into());
         }
         if self.block_duration_ms == 0 {
             return Err("block_duration_ms must be positive".into());

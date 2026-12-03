@@ -12,6 +12,8 @@ pub(super) enum Pcm {
     I16,
     F32,
     U16,
+    I32,
+    F64,
 }
 impl Pcm {
     fn for_format(format: SampleFormat) -> Option<Self> {
@@ -19,6 +21,8 @@ impl Pcm {
             (SampleFormat::I16, Self::I16),
             (SampleFormat::F32, Self::F32),
             (SampleFormat::U16, Self::U16),
+            (SampleFormat::I32, Self::I32),
+            (SampleFormat::F64, Self::F64),
         ]
         .into_iter()
         .find_map(|(known, pcm)| (known == format).then_some(pcm))
@@ -56,6 +60,28 @@ impl Direction {
             config,
             format,
         })
+    }
+    pub(super) fn use_default(self, device: &mut DeviceConfig) -> bool {
+        let default = match self {
+            Self::Input => device.device.default_input_config(),
+            Self::Output => device.device.default_output_config(),
+        };
+        let Ok(default) = default else {
+            return false;
+        };
+        let Some(format) = Pcm::for_format(default.sample_format()) else {
+            return false;
+        };
+        let config = default.config();
+        if !(1..=192_000).contains(&config.sample_rate)
+            || config.channels == 0
+            || (device.config == config && device.format == format)
+        {
+            return false;
+        }
+        device.config = config;
+        device.format = format;
+        true
     }
     fn device(self, selector: Option<&AudioDevice>) -> Result<Device, ChannelError> {
         let host = cpal::default_host();
