@@ -24,7 +24,7 @@ from buzz_replay import every_inbound, every_send
 class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_the_provider(self) -> None:
         # Each failed request is logged as RoomKit's provider logs it.
-        with self.assertLogs("roomkit_providers.buzz", "WARNING"):
+        with self.assertLogs("roomkit.providers.buzz", "WARNING"):
             counts, wrong = await every_send()
         self.assertEqual(wrong, [])
         self.assertEqual(counts, {"as Python": 51, "named": 2})
@@ -32,11 +32,10 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
 
 class EverySessionAndReadingIsAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_the_source_and_the_readers(self) -> None:
-        with self.assertLogs("roomkit_providers.buzz", "WARNING"):
+        with self.assertLogs("roomkit.sources.buzz", "WARNING"):
             counts, wrong = await every_inbound()
         self.assertEqual(wrong, [])
-        # The Rust replay's 16 named cases, and one not settled (NOT_SETTLED).
-        self.assertEqual(counts, {"as Python": 177, "named": 17})
+        self.assertEqual(counts, {"as Python": 178, "named": 16})
 
 
 if __name__ == "__main__":

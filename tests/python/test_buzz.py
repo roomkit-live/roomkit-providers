@@ -14,7 +14,8 @@ from collections.abc import Callable
 from typing import Any
 
 from buzz_relay import RelayFake
-from buzz_replay import Around, Handed, SharedAuthority, built, environment, fixture
+from buzz_replay import Around, Handed, SharedAuthority, built, environment, fixture, session
+from discord_replay import event_of
 from pydantic import ValidationError
 from roomkit import RoomKit
 from roomkit.channels import BuzzChannel
@@ -32,6 +33,9 @@ OWNER = "203787343cd914801198735d33957999371b2c27b4d27c59dc78619f1ebf065d"
 RELAY_URL = "wss://relay.example:7443"
 # How long a test waits for what it expects before it fails.
 DEADLINE = 10.0
+# What a post fails with where the environment's proxy does not read: the
+# HTTP client's words (httpx's are `Invalid port: 'port'`).
+UNREAD_PROXY = "the provider cannot be built: a proxy the environment names does not read as a URL"
 
 
 def parameters(function: Callable[..., Any]) -> list[tuple[str, Any, Any]]:
@@ -39,6 +43,12 @@ def parameters(function: Callable[..., Any]) -> list[tuple[str, Any, Any]]:
     annotation left out (the package's are its own types)."""
     signature = inspect.signature(function)
     return [(p.name, p.kind, p.default) for p in signature.parameters.values()]
+
+
+def case_named(name: str) -> dict[str, Any]:
+    """The capture's source case `name`, a copy of it."""
+    cases = fixture("inbound")["cases"]
+    return copy.deepcopy(next(case for case in cases if case["name"] == name))
 
 
 def relay_of(config: Any = None, **arguments: Any) -> BuzzRelay:
@@ -146,6 +156,56 @@ class ConfigurationTests(unittest.IsolatedAsyncioTestCase):
                     said.append(str(raised.exception))
                 self.assertEqual(said[0], said[1])
 
+    # A refusal says what RoomKit's says, and never repeats the key it was
+    # given.
+    def test_a_refusal_is_roomkit_s_and_never_repeats_the_key(self) -> None:
+        refused = [
+            {"private_key": KEY},
+            {"private_key": KEY, "relay_url": RELAY_URL, "owner_pubkey": f"zz{KEY}"},
+            {"private_key": KEY, "relay_url": 5},
+        ]
+        for given in refused:
+            said = []
+            for config in (BuzzConfig, RoomKitBuzzConfig):
+                with self.assertRaises(ValidationError) as raised:
+                    config(**given)
+                said.append(str(raised.exception))
+            with self.subTest(given=sorted(given)):
+                self.assertNotIn(KEY, said[0])
+                self.assertEqual(said[0], said[1])
+
+    # The relay URL is shown as RoomKit's configuration shows it: without
+    # its user information, its path kept.
+    def test_the_repr_is_roomkit_s(self) -> None:
+        urls = [
+            "wss://user:secret@relay.example/r",
+            "wss://relay.example:7443/a@b",
+            "user:secret@relay.local",
+            "ws://127.0.0.1:7777/p?q=1",
+            "wss://u:p@h:x/y",
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                ours = repr(BuzzConfig(relay_url=url, private_key=KEY))
+                self.assertEqual(ours, repr(RoomKitBuzzConfig(relay_url=url, private_key=KEY)))
+                self.assertNotIn("secret", ours)
+
+    # A proxy variable that does not read fails no source, as RoomKit's
+    # builds: each post fails, as buzzkit's, which builds its HTTP client
+    # at each post, and is logged as RoomKit's provider logs it.
+    async def test_a_proxy_that_does_not_read_fails_each_post(self) -> None:
+        with environment(http_proxy="http://127.0.0.1:port"):
+            source = relay_of(BuzzConfig(relay_url="ws://127.0.0.1:9", private_key=KEY))
+            provider = Buzz(source)
+            event = event_of({"type": "text", "body": "hello"}, None)
+            with self.assertLogs("roomkit.providers.buzz", "WARNING") as logged:
+                sent = await provider.send(event, CHANNEL)
+        self.assertFalse(sent.success)
+        self.assertEqual(sent.error, UNREAD_PROXY)
+        warned = f"WARNING:roomkit.providers.buzz:Buzz send failed: {UNREAD_PROXY}"
+        self.assertEqual(logged.output, [warned])
+        await provider.close()
+
     # No repr, no str shows the key.
     def test_no_text_shows_the_key(self) -> None:
         config = BuzzConfig(relay_url=RELAY_URL, private_key=KEY)
@@ -176,6 +236,98 @@ class ReaderTests(unittest.TestCase):
                         **arguments,
                     ),
                 )
+
+
+class SessionTests(unittest.IsolatedAsyncioTestCase):
+    """What a session of the source says beside what the capture holds:
+    the lines RoomKit's source logs, and what a cancelled start sends."""
+
+    async def asyncSetUp(self) -> None:
+        self.authority = SharedAuthority()
+        self.addCleanup(self.authority.close)
+
+    async def logged(self, name: str) -> list[tuple[str, str]]:
+        """The lines the capture's session `name` logs on RoomKit's source
+        logger: each one's level and words."""
+        with self.assertLogs("roomkit.sources.buzz", "INFO") as logged:
+            await session(case_named(name), self.authority)
+        return [(record.levelname, record.getMessage()) for record in logged.records]
+
+    # Each line RoomKit's source logs, in its words, at its level, in its
+    # order: RoomKit's source writes str() of buzzkit's TimeoutError, which
+    # says nothing; it says the relay restarts where the connection fails
+    # with 1012, as it does during the AUTH, not where the relay closes a
+    # subscription, which ends buzzkit's quietly.
+    async def test_each_line_is_roomkit_s(self) -> None:
+        owner = f"{OWNER[:8]}…"
+        expected = {
+            "a_shutdown_from_the_owner_named_by_owner_pubkey": [
+                ("INFO", f"Buzz owner commands armed on buzz (owner {owner})"),
+                ("INFO", f"Buzz owner command !shutdown on buzz (owner {owner})"),
+            ],
+            "a_stale_shutdown": [
+                (
+                    "INFO",
+                    "Ignoring stale owner command !shutdown on buzz (issued before this start)",
+                ),
+            ],
+            "a_restart_before_auth": [
+                ("INFO", "Buzz source buzz: relay restarting (close code 1012), reconnecting"),
+            ],
+            "a_join_not_accepted": [
+                (
+                    "INFO",
+                    f"Buzz auto-join not accepted for {CHANNEL}: restricted: channel is private",
+                ),
+            ],
+            "a_join_unanswered": [("WARNING", f"Buzz auto-join failed for {CHANNEL}: ")],
+            "a_message_whose_signature_does_not_verify": [
+                ("WARNING", "Buzz source buzz: event b60ef780df3d34da does not verify, dropped"),
+            ],
+            "a_presence_unanswered": [
+                ("WARNING", "Buzz presence publish failed (retrying next beat): "),
+            ],
+        }
+        for name, lines in expected.items():
+            with self.subTest(case=name):
+                logged = await self.logged(name)
+                self.assertEqual([line for line in logged if line in lines], lines)
+
+    # A presence the relay does not accept is answered: buzzkit raises
+    # nothing, and RoomKit's source logs nothing of it.
+    async def test_a_presence_not_accepted_is_not_logged(self) -> None:
+        logged = await self.logged("a_presence_not_accepted")
+        self.assertEqual([line for line in logged if "presence" in line[1]], [])
+
+    # A start cancelled without a stop closes the connection as RoomKit's
+    # closes its client: no offline, no leave, no end of the subscription.
+    async def test_a_cancelled_start_closes_without_its_goodbye(self) -> None:
+        case = case_named("a_session_that_leaves_on_stop")
+        handed = Handed()
+        async with (
+            RelayFake(case["request"]["attempts"], True, self.authority.served) as fake,
+            Around(case, fake, self.authority) as around,
+        ):
+            source, replay = built(case, around, handed)
+            fake.serve(replay, source._native.until_handled)
+            started = asyncio.create_task(source.start(handed.emit))
+            try:
+                await asyncio.wait_for(replay.finished(True), DEADLINE)
+                started.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await started
+            finally:
+                replay.stopped()
+            connections = await asyncio.wait_for(fake.connections_written(), DEADLINE)
+        frames = connections[0]["frames"]
+        said = [frame["client"] for frame in frames if "client" in frame]
+        published = [sent[1] for sent in said if sent[:1] == ["EVENT"]]
+        self.assertEqual(
+            [event["content"] for event in published if event["kind"] == 20001], ["online"]
+        )
+        self.assertNotIn(9022, [event["kind"] for event in published])
+        self.assertNotIn("CLOSE", [sent[0] for sent in said])
+        self.assertEqual(frames[-1], {"client closes": {"code": 1000, "reason": ""}})
 
 
 class BuzzAgentTests(unittest.IsolatedAsyncioTestCase):

@@ -136,6 +136,8 @@ trait HeldRelay: Send + Sync {
 
     fn dyn_stop(&self) -> Boxed<'_, ()>;
 
+    fn dyn_close(&self) -> Boxed<'_, ()>;
+
     fn dyn_until_handled(&self, count: usize) -> Boxed<'_, ()>;
 
     fn dyn_statuses_handed(&self) -> usize;
@@ -182,6 +184,10 @@ impl<V: BuzzVendor> HeldRelay for Holding<V> {
 
     fn dyn_stop(&self) -> Boxed<'_, ()> {
         V::stop(&self.relay)
+    }
+
+    fn dyn_close(&self) -> Boxed<'_, ()> {
+        V::close(&self.relay)
     }
 
     fn dyn_until_handled(&self, count: usize) -> Boxed<'_, ()> {
@@ -336,6 +342,21 @@ impl PythonBuzzRelay {
             let relay = Arc::clone(self.held()?);
             runtime::call(py, &label, async move {
                 relay.dyn_stop().await;
+                Ok(())
+            })
+        })
+    }
+
+    /// Closes the source's connection without its goodbye, as Python's
+    /// start closes its client once cancelled: an awaitable, done once it
+    /// is closed. Its stream of events ends.
+    fn close<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let label = self.label.clone();
+        guarded(py, &label, || {
+            fork::ensure_unforked()?;
+            let relay = Arc::clone(self.held()?);
+            runtime::call(py, &label, async move {
+                relay.dyn_close().await;
                 Ok(())
             })
         })
