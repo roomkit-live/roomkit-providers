@@ -12,6 +12,13 @@ include = ["/LICENSE", "/README.md", "/src", "/tests"]
 keywords = ["buzz", "nostr", "relay", "provider", "roomkit"]
 categories = ["api-bindings"]
 
+[features]
+# For a replay of recorded cases outside this crate's tests, a binding's:
+# the relay source's clock and waits are a script's, which its fake relay
+# plays, and its bridge waits less for an answer. Not for a host: nothing of
+# it shows in the documentation.
+replay = []
+
 [dependencies]
 # RoomKit's core: the Buzz provider interface the provider implements, the
 # event a room delivers, the result a send answers, and the message the

@@ -77,8 +77,23 @@ impl Bridge {
     /// The HTTP client could not be built from the environment: a proxy
     /// variable that does not read, a certificate file that holds none.
     pub(crate) fn new(relay_url: &str, secret: &str) -> Result<Self, Failure> {
+        Self::reading_for(relay_url, secret, TIMEOUT)
+    }
+
+    /// The bridge of the relay `relay_url` as [`new`](Self::new) makes it,
+    /// each phase of a request waited for `read` at most, in place of
+    /// buzzkit's 20 seconds.
+    ///
+    /// # Errors
+    ///
+    /// As [`new`](Self::new).
+    pub(crate) fn reading_for(
+        relay_url: &str,
+        secret: &str,
+        read: Duration,
+    ) -> Result<Self, Failure> {
         let settings = Settings {
-            timeouts: Timeouts::new(TIMEOUT, TIMEOUT)?,
+            timeouts: Timeouts::new(read, read)?,
             max_retries: 0,
             retry: RETRY,
             // Every status is read here, as buzzkit's `_checked` reads it.

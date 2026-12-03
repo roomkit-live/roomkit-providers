@@ -15,7 +15,8 @@ use crate::readers::{KIND_DELETION, KIND_REACTION, parse_buzz_reaction};
 impl Runner {
     /// What an event of the subscription is: dropped where it does not
     /// verify, a reaction, an owner's command, else a message the parser
-    /// reads. Whether the source goes on.
+    /// reads, or the host's. Whether the source goes on; the words of what
+    /// failed, the parser or the host.
     pub(super) async fn handle(
         &self,
         event: Value,
@@ -27,7 +28,7 @@ impl Runner {
             return Ok(true);
         };
         if is_kind(&event, KIND_REACTION) || is_kind(&event, KIND_DELETION) {
-            self.reaction(&event);
+            self.reaction(&event).await?;
             return Ok(true);
         }
         let own = self.agent.signer.public_key();
@@ -35,16 +36,41 @@ impl Runner {
             && let Some(command) = owner_command(&event, &own)
             && text_of(&event, "pubkey") == owner
         {
-            return Ok(self
+            return self
                 .command(command, event, connection, owner, started_at)
-                .await);
+                .await;
+        }
+        if self.setup.binding.own_parser {
+            let own_pubkey = own;
+            self.hand_on(BuzzEvent::Unparsed { event, own_pubkey })
+                .await?;
+            return Ok(true);
         }
         let parsed = (self.setup.parser)(&event, Some(&own)).map_err(|error| error.to_string())?;
         if let Some(message) = parsed {
-            drop(self.events.send(BuzzEvent::Message(message)));
+            self.hand_on(BuzzEvent::Message(message)).await?;
             self.shared.record_message();
         }
         Ok(true)
+    }
+
+    /// Hands `event` on, and where the host takes turns, returns once it
+    /// handled it, or once a stop is asked: the words of what failed, where
+    /// the host failed, as Python's source fails where its parser or its
+    /// emit raised.
+    async fn hand_on(&self, event: BuzzEvent) -> Result<(), String> {
+        if self.events.send(event).is_err() {
+            return Ok(());
+        }
+        let Some(turns) = &self.turns else {
+            return Ok(());
+        };
+        let mut turns = turns.lock().await;
+        let failure = tokio::select! {
+            handled = turns.recv() => handled.flatten(),
+            () = self.stop.wait() => None,
+        };
+        failure.map_or(Ok(()), Err)
     }
 
     /// `event` as NIP-01 writes it, where its id and signature verify:
@@ -67,19 +93,19 @@ impl Runner {
 
     /// A reaction added or retracted, handed on where reactions are, unless
     /// the agent made it: Python's `_dispatch_reaction`.
-    fn reaction(&self, event: &Value) {
+    async fn reaction(&self, event: &Value) -> Result<(), String> {
         if !self.setup.reactions {
-            return;
+            return Ok(());
         }
         let own = self.agent.signer.public_key();
         if self.setup.config.ignore_own && text_of(event, "pubkey") == own {
-            return;
+            return Ok(());
         }
         let Some(mut reaction) = parse_buzz_reaction(event) else {
-            return;
+            return Ok(());
         };
         reaction.channel_id = Some(self.setup.relay_channel_id.clone());
-        drop(self.events.send(BuzzEvent::Reaction(reaction)));
+        self.hand_on(BuzzEvent::Reaction(reaction)).await
     }
 
     /// The owner's `command`, consumed: handed on where commands are, else
@@ -92,25 +118,26 @@ impl Runner {
         connection: &Connection,
         owner: &str,
         started_at: i64,
-    ) -> bool {
+    ) -> Result<bool, String> {
         let channel = &self.setup.channel_id;
         if int_of(&event, "created_at").unwrap_or(0) < started_at {
             tracing::info!(%channel, command, "Ignoring stale owner command, issued before this start");
-            return true;
+            return Ok(true);
         }
         let owner = owner.get(..8).unwrap_or_default();
         tracing::info!(%channel, command, owner, "Buzz owner command");
-        if self.setup.owner_commands {
+        if self.shared.owner_commands() {
             let command = command.to_owned();
-            drop(self.events.send(BuzzEvent::OwnerCommand { command, event }));
-            return true;
+            self.hand_on(BuzzEvent::OwnerCommand { command, event })
+                .await?;
+            return Ok(true);
         }
         if command != "shutdown" {
-            return true;
+            return Ok(true);
         }
         self.stop.ask();
         self.shared.stopped_untold();
         self.goodbye(connection, false).await;
-        false
+        Ok(false)
     }
 }

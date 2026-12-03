@@ -63,7 +63,9 @@ pub use readers::{
     KIND_STREAM_MESSAGE, ReactionAction, default_message_parser, huddle_announcement_parser,
     parse_buzz_event, parse_buzz_reaction,
 };
-pub use relay::{BuzzEvent, BuzzEvents, BuzzRelay, RelayStatus};
+#[cfg(feature = "replay")]
+pub use relay::BuzzReplay;
+pub use relay::{BuzzEvent, BuzzEvents, BuzzRelay, BuzzTurns, RelayStatus};
 
 /// The label of the crate's errors.
 const PROVIDER: &str = "buzz";
