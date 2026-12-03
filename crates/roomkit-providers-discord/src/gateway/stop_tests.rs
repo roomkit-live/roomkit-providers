@@ -93,10 +93,15 @@ async fn a_stop_on_a_connection_ends_it_without_waiting_for_discord() {
         fake.hold_echoes();
         tokio::time::pause();
         let asked = tokio::time::Instant::now();
-        gateway.stop().await;
+        // Bounded: a stop that waited for the held echo again would hang the
+        // test instead of failing it.
+        let stopped = tokio::time::timeout(AT_ONCE, gateway.stop()).await;
         let took = asked.elapsed();
         tokio::time::resume();
-        assert!(took < AT_ONCE, "a stop {when} took {took:?} of the clock");
+        assert!(
+            stopped.is_ok() && took < AT_ONCE,
+            "a stop {when} took {took:?} of the clock"
+        );
         fake.closed().await;
         let seen = fake.seen();
         let close = Close {
