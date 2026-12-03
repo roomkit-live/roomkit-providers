@@ -859,7 +859,10 @@ await kit.attach_source("discord", gateway)
   `roomkit.delivery.send_ms` measure, and the same warning of a send
   Discord refused or that got no answer (`Discord send failed: ...`,
   `Discord channel lookup failed: ...`), logged on RoomKit's
-  `roomkit.providers.discord`. A GET or a PUT (the channel's lookup, the
+  `roomkit.providers.discord`. RoomKit's provider also has a DEBUG line,
+  `Failed to decode data URI for Discord upload`, that its send never
+  reaches: a `data:` URI that does not decode is refused before. The bot
+  has no such line. A GET or a PUT (the channel's lookup, the
   reaction's read of the message and its put) whose connection was lost
   or reset before the head of its answer is sent once more, as aiohttp
   sends it; one whose body was cut is not.
@@ -867,8 +870,15 @@ await kit.attach_source("discord", gateway)
   `parse_discord_message` reads it, each reaction handed to `on_event` as
   the same dict, the bot's own dropped, each event handled in a task of
   its own, as discord.py dispatches them. Each line RoomKit's source logs
-  (ready, stopped, a close that failed) is logged on RoomKit's
-  `roomkit.sources.discord`, in its words, at its level. An exception of a
+  (ready, stopped, the close of a stop that failed) is logged on RoomKit's
+  `roomkit.sources.discord`, in its words, at its level. One DEBUG line on
+  that logger is the gateway's own: `Waiting for the Discord gateway
+  failed`, where its wait for the native gateway's connection raised,
+  which RoomKit's source does not wait for. The gateway is connected, and
+  logs its ready line, as soon as every guild READY announced has arrived,
+  where discord.py waits 2 seconds after the last guild that arrived:
+  CONNECTED and the line come up to 2 seconds sooner, and a guild that
+  joins in those seconds is not in the line. An exception of a
   `parser` or of `on_event` is logged as discord.py logs it, on
   `discord.client`: `Ignoring exception in on_message` (or
   `on_raw_reaction_add`, `on_raw_reaction_remove`); so is a message whose
