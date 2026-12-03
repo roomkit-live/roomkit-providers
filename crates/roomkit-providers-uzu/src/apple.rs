@@ -1,5 +1,6 @@
 //! Lazy model acquisition and independent sessions over the loaded weights.
 
+mod library;
 mod sampling;
 mod tools;
 mod turn;
@@ -11,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use uzu::{
     engine::{Engine, EngineConfig},
     session::chat::{ChatInstance, ChatSession},
-    storage::DownloadPhase,
+    storage::{DownloadManagerType, DownloadPhase},
     types::{
         basic::ReasoningEffort,
         model::Model,
@@ -37,7 +38,11 @@ impl Resources {
     async fn engine(&self, config: &UzuConfig) -> Result<&Engine, ProviderError> {
         self.engine
             .get_or_try_init(|| async {
-                let mut settings = EngineConfig::default().with_measure_energy(false);
+                // Catalogue lookups and inference can own separate engines in the same app.
+                // NSURLSession routes background completions by a single bundle-wide ID.
+                let mut settings = EngineConfig::default()
+                    .with_measure_energy(false)
+                    .with_download_manager_type(DownloadManagerType::Universal);
                 if let Some(path) = &config.cache_dir {
                     settings.base_path = Some(path.clone());
                 }
@@ -70,7 +75,7 @@ impl Resources {
         turn::set_reasoning(messages, context, caps)?;
         let instance = self
             .instance
-            .get_or_try_init(|| load(engine, &model.model))
+            .get_or_try_init(|| load(engine, &model.model, config.download_missing))
             .await?;
         // Each RoomKit request carries its own transcript and gets an independent KV cache.
         let session = engine.chat_with_instance(instance).await.map_err(error)?;
@@ -101,31 +106,32 @@ async fn describe(engine: &Engine, id: &str) -> Result<LocalModel, ProviderError
     })
 }
 
-async fn load(engine: &Engine, model: &Model) -> Result<ChatInstance, ProviderError> {
+async fn load(
+    engine: &Engine,
+    model: &Model,
+    download_missing: bool,
+) -> Result<ChatInstance, ProviderError> {
     if engine.model_path(model).await.is_none() {
-        tracing::info!(model = %model.identifier, "Downloading Uzu model");
-        let download = engine.download(model).await.map_err(error)?;
-        let mut next = 10;
-        while let Some(state) = download.next().await {
-            let percent = state
-                .downloaded_bytes
-                .saturating_mul(100)
-                .checked_div(state.total_bytes)
-                .unwrap_or(0);
-            if percent >= next {
-                tracing::info!(model = %model.identifier, percent, "Downloading Uzu model");
-                next = percent + 10;
+        if !download_missing {
+            // A separate library engine may have installed the model since the previous turn.
+            let state = engine.refresh_download_state(model).await.map_err(error)?;
+            if !matches!(state.phase, DownloadPhase::Downloaded {}) {
+                return Err(error(format!(
+                    "Mirai model {} is not installed. Install it in the model library before sending a message.",
+                    model.name()
+                )));
             }
-        }
-        let state = engine.ready_download_state(model).await.map_err(error)?;
-        if let DownloadPhase::Error { message } = state.phase {
-            return Err(error(format!("Uzu model download failed: {message}")));
-        }
-        if !matches!(state.phase, DownloadPhase::Downloaded {}) {
-            return Err(error(format!(
-                "Uzu model download stopped: {}",
-                state.name()
-            )));
+        } else {
+            tracing::info!(model = %model.identifier, "Downloading Uzu model");
+            let mut next = 10;
+            library::download(engine, model, &CancellationToken::new(), |done, total| {
+                let percent = done.saturating_mul(100).checked_div(total).unwrap_or(0);
+                if percent >= next {
+                    tracing::info!(model = %model.identifier, percent, "Downloading Uzu model");
+                    next = percent + 10;
+                }
+            })
+            .await?;
         }
     }
     engine
@@ -147,51 +153,56 @@ async fn catalogue(engine: &Engine) -> Result<Vec<ModelInfo>, ProviderError> {
     let models = engine.refresh_models().await.map_err(error)?;
     let mut catalogue = Vec::new();
     for model in models.into_iter().filter(local_chat) {
-        let id = model
-            .repo_ids()
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| model.identifier.clone());
-        let mut entry = ModelInfo::new(id);
-        entry.display_name = Some(model.name());
-        entry.supports_vision = Some(false);
-        match engine.chat_model_info(&model).await {
-            Ok(Some(info)) => {
-                entry.context_window = info.context_length.map(u64::from);
-                let caps = info.capabilities;
-                for (enabled, tag) in [
-                    (caps.supports_tools, "tools"),
-                    (caps.supports_multiple_tool_calls, "multiple_tool_calls"),
-                    (caps.supports_reasoning, "reasoning"),
-                    (caps.supports_disable_reasoning, "reasoning_toggle"),
-                ] {
-                    if enabled {
-                        entry.capabilities.push(tag.into());
-                    }
-                }
-                entry.capabilities.extend(
-                    caps.reasoning_efforts
-                        .iter()
-                        .filter(|level| {
-                            matches!(
-                                level,
-                                ReasoningEffort::Low
-                                    | ReasoningEffort::Medium
-                                    | ReasoningEffort::High
-                                    | ReasoningEffort::XHigh
-                            )
-                        })
-                        .map(|level| format!("reasoning_effort_{level}")),
-                );
-            }
-            Ok(None) => (),
-            Err(e) => {
-                tracing::warn!(model = %entry.id, "Could not read Uzu model capabilities: {e}");
-            }
-        }
-        catalogue.push(entry);
+        catalogue.push(model_entry(engine, &model).await);
     }
     Ok(catalogue)
+}
+
+async fn model_entry(engine: &Engine, model: &Model) -> ModelInfo {
+    let id = model
+        .repo_ids()
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| model.identifier.clone());
+    let mut entry = ModelInfo::new(id);
+    entry.display_name = Some(model.name());
+    entry.supports_vision = Some(false);
+    match engine.chat_model_info(model).await {
+        Ok(Some(info)) => {
+            entry.context_window = info.context_length.map(u64::from);
+            let caps = info.capabilities;
+            for (enabled, tag) in [
+                (caps.supports_tools, "tools"),
+                (caps.requires_tools, "requires_tools"),
+                (caps.supports_multiple_tool_calls, "multiple_tool_calls"),
+                (caps.supports_reasoning, "reasoning"),
+                (caps.supports_disable_reasoning, "reasoning_toggle"),
+            ] {
+                if enabled {
+                    entry.capabilities.push(tag.into());
+                }
+            }
+            entry.capabilities.extend(
+                caps.reasoning_efforts
+                    .iter()
+                    .filter(|level| {
+                        matches!(
+                            level,
+                            ReasoningEffort::Low
+                                | ReasoningEffort::Medium
+                                | ReasoningEffort::High
+                                | ReasoningEffort::XHigh
+                        )
+                    })
+                    .map(|level| format!("reasoning_effort_{level}")),
+            );
+        }
+        Ok(None) => (),
+        Err(e) => {
+            tracing::warn!(model = %entry.id, "Could not read Uzu model capabilities: {e}");
+        }
+    }
+    entry
 }
 
 pub(super) struct Runtime {
