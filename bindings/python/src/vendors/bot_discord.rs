@@ -96,7 +96,9 @@ impl Reading {
     }
 
     /// `message` as `RoomKit`'s default parser reads it; where that parser
-    /// raises of the message's first attachment, why.
+    /// raises of the message's first attachment, the message, which the
+    /// package builds the attachment of as that parser builds it, and why
+    /// this crate's model refuses it.
     fn read(&self, message: &DiscordMessage, bot_user_id: Option<&str>) -> Option<Value> {
         let channel_id = &self.channel_id;
         let ignore_bots = self.ignore_bots;
@@ -109,7 +111,7 @@ impl Reading {
             return None;
         }
         let reason = refusal(message)?;
-        Some(json!({"kind": "refused", "message_id": message.id, "reason": reason}))
+        Some(json!({"kind": "refused", "message": message, "reason": reason}))
     }
 }
 
