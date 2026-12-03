@@ -48,6 +48,8 @@ tokio-rustls = { workspace = true }
 # A relay's or a proxy's host written in IDNA, as websockets writes an
 # IRI's host with Python's codec.
 idna = { workspace = true }
+# NFKC, which Python's `urlsplit` checks a network location under.
+unicode-normalization = { workspace = true }
 # The URL and the headers of a bridge's request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.

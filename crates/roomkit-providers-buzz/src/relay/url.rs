@@ -8,6 +8,7 @@
 use std::net::IpAddr;
 
 use roomkit_core::rules::python_repr;
+use unicode_normalization::UnicodeNormalization as _;
 
 pub(crate) use self::iri::{idna, quoted};
 pub(crate) use self::join::joined;
@@ -39,7 +40,7 @@ impl Split {
     /// # Errors
     ///
     /// Python's words of a network location whose brackets do not hold an
-    /// IPv6 address.
+    /// IPv6 address, or that NFKC gives a delimiter it did not hold.
     pub(crate) fn of(url: &str, scheme: &str) -> Result<Self, String> {
         let removed = |sign: &char| !matches!(sign, '\t' | '\r' | '\n');
         let url: String = url
@@ -79,6 +80,7 @@ impl Split {
             rest = before;
         }
         rest.clone_into(&mut split.path);
+        checked_under_nfkc(&split.netloc)?;
         Ok(split)
     }
 
@@ -243,6 +245,31 @@ fn checked_brackets(netloc: &str) -> Result<(), String> {
     }
 }
 
+/// A network location as Python's `_checknetloc` checks it: one that is no
+/// ASCII is refused where NFKC turns one of its signs into a delimiter
+/// (`/`, `?`, `#`, `@`, `:`), the delimiters it already holds set aside: a
+/// fullwidth `＠` in a password, which would end the user information.
+///
+/// # Errors
+///
+/// Python's words, which name the whole network location.
+fn checked_under_nfkc(netloc: &str) -> Result<(), String> {
+    if netloc.is_ascii() {
+        return Ok(());
+    }
+    let held: String = netloc
+        .chars()
+        .filter(|sign| !"@:#?".contains(*sign))
+        .collect();
+    let normalized: String = held.nfkc().collect();
+    if normalized == held || !normalized.contains(['/', '?', '#', '@', ':']) {
+        return Ok(());
+    }
+    Err(format!(
+        "netloc '{netloc}' contains invalid characters under NFKC normalization"
+    ))
+}
+
 /// `text` with each `%` and two hexadecimal digits written as the byte
 /// they stand for, as Python's `unquote(text, errors="strict")` reads it:
 /// each run of ASCII decoded on its own, the rest kept as it is.
@@ -320,6 +347,35 @@ fn undecoded(error: &std::string::FromUtf8Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::{Split, unquoted};
+
+    // Python's `_checknetloc`, probed on Python 3.12: a network location
+    // that NFKC gives a delimiter it did not hold is refused.
+    #[test]
+    fn a_network_location_is_checked_under_nfkc() {
+        let words = |netloc: &str| {
+            format!("netloc '{netloc}' contains invalid characters under NFKC normalization")
+        };
+        for refused in [
+            "user:p\u{ff20}ss@relay.local",
+            "a\u{2100}b@h",
+            "h\u{ff1a}1",
+            "u\u{ff03}@h",
+            "u\u{ff1f}@h",
+        ] {
+            let url = format!("wss://{refused}");
+            assert_eq!(Split::of(&url, ""), Err(words(refused)), "{url}");
+        }
+        assert_eq!(Split::of("//x\u{ff20}y", ""), Err(words("x\u{ff20}y")));
+        for read in [
+            "wss://relay.local",
+            "wss://b\u{fc}cher.example",
+            "wss://\u{ff11}\u{ff12}\u{ff17}.\u{ff10}.\u{ff10}.\u{ff11}",
+            "wss://h/\u{ff20}",
+            "wss://\u{fc}@h:1",
+        ] {
+            assert!(Split::of(read, "").is_ok(), "{read}");
+        }
+    }
 
     #[test]
     fn a_proxy_is_split_as_python_splits_it() {

@@ -913,6 +913,16 @@ run(
     Attempt(unreached=True),
     given=config(relay_url="wss://user:se/s3cret@relay.local"),
 )
+# A character NFKC turns into a delimiter (a fullwidth at sign) makes
+# urllib refuse the whole authority, which it names: written *** too.
+run(
+    "a_relay_url_whose_password_holds_a_fullwidth_at_sign",
+    MOVED,
+    MOVED,
+    Attempt(unreached=True),
+    Attempt(unreached=True),
+    given=config(relay_url="wss://user:p\uff20ss@relay.local"),
+)
 # A URL whose port reads, with an "@" in its path: a failure's words are
 # left as they are.
 run(

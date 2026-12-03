@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_buzz_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "d81a6fe9cf1536bc4d4e8218125ecd07bc8a3995",
+ "roomkit_commit": "103590cf9413054dcd640255867fe8f13280b85c",
  "roomkit_dirty": false,
  "buzzkit_version": "0.3.1",
  "pydantic_version": "2.13.5",
@@ -34119,6 +34119,78 @@
      [
       "error",
       "Port could not be cast to integer value as '***'"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_relay_url_whose_password_holds_a_fullwidth_at_sign",
+   "kinds": [
+    "redirect"
+   ],
+   "call": "redirect",
+   "config": {
+    "relay_url": "wss://user:p\uff20ss@relay.local",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "netloc '***' contains invalid characters under NFKC normalization"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "netloc '***' contains invalid characters under NFKC normalization"
      ],
      [
       "reconnecting",
