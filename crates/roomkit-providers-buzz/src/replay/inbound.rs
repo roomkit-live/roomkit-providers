@@ -22,7 +22,6 @@ use roomkit_providers_client::harness::fake::Fake;
 use roomkit_providers_client::harness::sms::webhook::{self, Check, Checks};
 use roomkit_providers_client::harness::tls::Authority;
 use serde_json::{Value, json};
-use tokio_tungstenite::Connector;
 
 use super::Checked;
 use crate::relay::Shared;
@@ -32,6 +31,8 @@ use crate::{
     BuzzConfig, BuzzEvent, BuzzEvents, BuzzRelay, default_message_parser,
     huddle_announcement_parser, parse_buzz_reaction,
 };
+
+mod over_tls;
 
 const INBOUND: &str = include_str!("../../tests/fixtures/python_buzz_inbound_cases.json");
 
@@ -276,7 +277,7 @@ impl Around {
             variables: Arc::new(move || environment.clone()),
             tls: Arc::new(move || {
                 let tls = Arc::clone(&tls);
-                Box::pin(async move { Ok(Connector::Rustls(tls)) })
+                Box::pin(async move { Ok(tls) })
             }),
         }
     }
@@ -465,18 +466,7 @@ const NAMED: webhook::Named = webhook::Named {
             &["statuses is"],
         ),
     ],
-    not_ported: &[(
-        "a_proxy_over_tls",
-        "websockets reaches an https proxy over TLS, the relay's TLS within it; the relay's \
-         socket reaches none, and fails the connection: TLS within a TLS stream needs \
-         tokio-rustls as a dependency of the crate, a dependency not added.",
-        &[
-            "connections is []",
-            "waits is",
-            "statuses is",
-            "proxied is []",
-        ],
-    )],
+    not_ported: &[],
 };
 
 #[tokio::test]
@@ -490,7 +480,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (177, 17));
+    assert_eq!((as_python, named), (178, 16));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client

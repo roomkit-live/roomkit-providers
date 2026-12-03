@@ -9,12 +9,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use roomkit_core::rules::python_repr;
-use tokio_tungstenite::Connector;
+use tokio_rustls::rustls::ClientConfig;
 
 use crate::json::parsed_int;
 
-/// The TLS of a secure connection, being made.
-pub(crate) type Securing = Pin<Box<dyn Future<Output = Result<Connector, String>> + Send>>;
+/// The TLS of a secure connection, the relay's or an `https` proxy's,
+/// being made.
+pub(crate) type Securing = Pin<Box<dyn Future<Output = Result<Arc<ClientConfig>, String>> + Send>>;
 
 /// The variable websockets reads its bound on redirects from, when it is
 /// imported.
@@ -28,7 +29,8 @@ const DEFAULT_MAX_REDIRECTS: i64 = 10;
 pub(crate) struct Reach {
     /// The variables of the environment, in its order.
     pub(crate) variables: Arc<dyn Fn() -> Vec<(String, String)> + Send + Sync>,
-    /// The TLS of a secure connection.
+    /// The TLS of a secure connection: the relay's, and an `https`
+    /// proxy's.
     pub(crate) tls: Arc<dyn Fn() -> Securing + Send + Sync>,
     /// How many connections one opening may take, each but the last
     /// redirected: websockets' `MAX_REDIRECTS`.
@@ -89,11 +91,11 @@ fn environment() -> Vec<(String, String)> {
 
 /// The TLS the HTTP providers check a server with: the authorities the
 /// environment and the system name now.
-async fn machine_tls() -> Result<Connector, String> {
+async fn machine_tls() -> Result<Arc<ClientConfig>, String> {
     let tls = tokio::task::spawn_blocking(roomkit_providers_http::tls_config).await;
     let tls = tls.map_err(|error| error.to_string())?;
     let tls = tls.map_err(|unset| unset.reason().into_owned())?;
-    Ok(Connector::Rustls(Arc::new(tls)))
+    Ok(Arc::new(tls))
 }
 
 #[cfg(test)]

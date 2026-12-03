@@ -25,17 +25,24 @@
 //!   `python-socks`, which `roomkit[buzz]` does not install;
 //! - an `http` proxy is sent `CONNECT host:port`, its `Host`, the user agent
 //!   and, where its URL holds credentials, a `Proxy-Authorization`; any
-//!   answer of 2xx opens the tunnel. An `https` proxy, which websockets
-//!   reaches over TLS, is not reached here.
+//!   answer of 2xx opens the tunnel;
+//! - an `https` proxy is reached over TLS, as asyncio's
+//!   `create_connection(ssl=True)` reaches it: the authorities the relay's
+//!   TLS trusts, the proxy's host as the server's name. It is sent the same
+//!   `CONNECT` within, and a secure relay's TLS runs within the proxy's.
 
 use std::collections::HashMap;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _};
 use tokio::net::TcpStream;
+use tokio_rustls::TlsConnector;
+use tokio_rustls::client::TlsStream;
+use tokio_rustls::rustls::pki_types::ServerName;
 
-use super::socket::connected;
+use super::reach::Reach;
+use super::socket::{Transport, connected};
 use super::uri::Target;
 use super::url::{Split, unquoted};
 use crate::json::python_strip;
@@ -43,9 +50,6 @@ use crate::json::python_strip;
 /// What websockets raises where a SOCKS proxy is named and `python-socks`
 /// is not installed, as with `roomkit[buzz]`.
 const SOCKS: &str = "connecting through a SOCKS proxy requires python-socks";
-
-/// The words of an `https` proxy, which this socket does not reach.
-const OVER_TLS: &str = "connecting through an https proxy is not supported";
 
 /// websockets' words of a proxy's answer that does not read as HTTP.
 const UNREAD: &str = "did not receive a valid HTTP response from proxy";
@@ -166,26 +170,52 @@ impl Proxy {
     }
 
     /// A connection to `target` through the proxy, once it answered the
-    /// `CONNECT` with a 2xx.
+    /// `CONNECT` with a 2xx: over TLS for an `https` proxy, its TLS made as
+    /// `reach` makes the relay's.
     ///
     /// # Errors
     ///
     /// websockets' words: a SOCKS proxy, the proxy not reached, its answer
     /// that does not read (`did not receive a valid HTTP response from
-    /// proxy`) or that refuses (`proxy rejected connection: HTTP 407`).
-    pub(crate) async fn tunnel(&self, target: &Target) -> Result<TcpStream, String> {
+    /// proxy`) or that refuses (`proxy rejected connection: HTTP 407`);
+    /// rustls's of an `https` proxy whose TLS fails.
+    pub(crate) async fn tunnel(&self, target: &Target, reach: &Reach) -> Result<Transport, String> {
         if self.scheme.starts_with("socks") {
             return Err(SOCKS.to_owned());
         }
+        let stream = connected(&self.host, self.port).await?;
         if self.scheme == "https" {
-            return Err(OVER_TLS.to_owned());
+            let secured = self.secured(stream, reach).await?;
+            return Ok(Box::new(self.through(secured, target).await?));
         }
-        let mut stream = connected(&self.host, self.port).await?;
+        Ok(Box::new(self.through(stream, target).await?))
+    }
+
+    /// The TLS of an `https` proxy on `stream`: the authorities `reach`
+    /// trusts, the proxy's host as the server's name.
+    async fn secured(
+        &self,
+        stream: TcpStream,
+        reach: &Reach,
+    ) -> Result<TlsStream<TcpStream>, String> {
+        let config = (reach.tls)().await?;
+        let name = ServerName::try_from(self.host.clone()).map_err(|error| error.to_string())?;
+        let secured = TlsConnector::from(config).connect(name, stream).await;
+        secured.map_err(|error| error.to_string())
+    }
+
+    /// `stream` once the proxy answered its `CONNECT` with a 2xx.
+    async fn through<S: AsyncRead + AsyncWrite + Unpin>(
+        &self,
+        mut stream: S,
+        target: &Target,
+    ) -> Result<S, String> {
         let asked = self.connect_request(target);
-        stream
-            .write_all(asked.as_bytes())
-            .await
-            .map_err(|_| UNREAD.to_owned())?;
+        let sent = async {
+            stream.write_all(asked.as_bytes()).await?;
+            stream.flush().await
+        };
+        sent.await.map_err(|_| UNREAD.to_owned())?;
         let status = answered(&mut stream).await.ok_or(UNREAD)?;
         if !(200..300).contains(&status) {
             return Err(format!("proxy rejected connection: HTTP {status}"));
@@ -225,7 +255,7 @@ fn without_user_information(written: &str, split: &Split) -> String {
 /// read, each line ended by CRLF; `None` for an answer that does not read
 /// or does not come whole. Its head alone is read, a byte at a time, so
 /// that nothing past it is taken from the tunnel.
-async fn answered(stream: &mut TcpStream) -> Option<u16> {
+async fn answered<S: AsyncRead + Unpin>(stream: &mut S) -> Option<u16> {
     let mut lines = Vec::new();
     loop {
         let line = line_of(stream).await?;
@@ -246,7 +276,7 @@ async fn answered(stream: &mut TcpStream) -> Option<u16> {
 
 /// One line, without its CRLF: `None` past the longest, or where the
 /// connection ends first.
-async fn line_of(stream: &mut TcpStream) -> Option<Vec<u8>> {
+async fn line_of<S: AsyncRead + Unpin>(stream: &mut S) -> Option<Vec<u8>> {
     let mut line = Vec::new();
     while !line.ends_with(b"\r\n") {
         if line.len() > MAX_LINE {

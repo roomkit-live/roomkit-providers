@@ -1,6 +1,7 @@
 //! The relay's WebSocket opened as Python's `websockets.connect` opens it:
 //! a TCP connection to each address of the host in turn, or a tunnel
-//! through the proxy the environment names ([`proxy`](super::proxy)); the
+//! through the proxy the environment names ([`proxy`](super::proxy)), the
+//! relay's TLS within the proxy's where the proxy is reached over TLS; the
 //! upgrade, a redirect followed to the next connection (300, 301, 302, 303,
 //! 307 and 308 with a `Location`), as many as websockets' bound allows; all
 //! within 10 seconds; a refusal worded as it raises it.
@@ -9,6 +10,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use reqwest::header::{HeaderValue, LOCATION, USER_AGENT};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
@@ -20,7 +22,16 @@ use super::reach::Reach;
 use super::uri::{REDIRECTS, Target, redirected};
 
 /// The relay's WebSocket.
-pub(crate) type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+pub(crate) type Socket = WebSocketStream<MaybeTlsStream<Transport>>;
+
+/// What the relay's WebSocket runs on: a TCP connection, to the relay or
+/// to a plain proxy, or the TLS of an `https` proxy.
+pub(crate) type Transport = Box<dyn Carrier>;
+
+/// A connection a WebSocket can run on.
+pub(crate) trait Carrier: AsyncRead + AsyncWrite + Unpin + Send {}
+
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> Carrier for T {}
 
 /// How long the connections and the upgrades may take, the redirects
 /// followed among them: websockets' `open_timeout`.
@@ -60,12 +71,12 @@ async fn followed(url: &str, reach: &Reach) -> Result<Socket, String> {
     Err(format!("more than {} redirects", reach.max_redirects))
 }
 
-/// A TCP connection that leads to `target`: a tunnel through the proxy the
-/// environment names for it, else a connection of its own.
-async fn reached(target: &Target, reach: &Reach) -> Result<TcpStream, String> {
+/// A connection that leads to `target`: a tunnel through the proxy the
+/// environment names for it, else a TCP connection of its own.
+async fn reached(target: &Target, reach: &Reach) -> Result<Transport, String> {
     match proxy_for(target, (reach.variables)()) {
-        Some(proxy) => Proxy::read(&proxy)?.tunnel(target).await,
-        None => connected(&target.host, target.port).await,
+        Some(proxy) => Proxy::read(&proxy)?.tunnel(target, reach).await,
+        None => Ok(Box::new(connected(&target.host, target.port).await?)),
     }
 }
 
@@ -77,7 +88,7 @@ enum Upgrade {
 }
 
 /// The upgrade asked of `target` on `stream`, over TLS for a secure one.
-async fn upgraded(stream: TcpStream, target: &Target, reach: &Reach) -> Result<Upgrade, String> {
+async fn upgraded(stream: Transport, target: &Target, reach: &Reach) -> Result<Upgrade, String> {
     let mut request = target
         .url()
         .into_client_request()
@@ -85,7 +96,7 @@ async fn upgraded(stream: TcpStream, target: &Target, reach: &Reach) -> Result<U
     let user_agent = HeaderValue::from_static(roomkit_providers_client::USER_AGENT);
     request.headers_mut().insert(USER_AGENT, user_agent);
     let connector = if target.secure {
-        (reach.tls)().await?
+        Connector::Rustls((reach.tls)().await?)
     } else {
         Connector::Plain
     };

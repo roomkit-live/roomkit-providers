@@ -42,6 +42,9 @@ uuid = { workspace = true, features = ["v4"] }
 # The relay's WebSocket, read and written as two halves.
 futures-util = { workspace = true }
 tokio-tungstenite = { workspace = true, features = ["__rustls-tls"] }
+# The TLS of an `https` proxy, the relay's own TLS within it, on the
+# configuration the relay's TLS takes.
+tokio-rustls = { workspace = true }
 # The URL and the headers of a bridge's request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.
