@@ -6,6 +6,7 @@ mod connection;
 mod failure;
 mod frame;
 mod handle;
+mod log;
 pub(crate) mod pace;
 pub(crate) mod proxy;
 pub(crate) mod reach;
@@ -30,6 +31,8 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+pub use self::log::BuzzLog;
+use self::log::Lines;
 use self::pace::Pace;
 use self::reach::Reach;
 #[cfg(feature = "replay")]
@@ -94,6 +97,11 @@ pub enum BuzzEvent {
         /// The error the source holds with it.
         error: Option<String>,
     },
+    /// A line Python's source logs, in its order among the events: what a
+    /// binding logs in Python's words. Handed only by a source built
+    /// [`with_logs`](BuzzRelay::with_logs).
+    #[doc(hidden)]
+    Logged(BuzzLog),
 }
 
 /// The events of a started source, in the order the relay sent them: a
@@ -329,6 +337,17 @@ impl BuzzRelay {
         self
     }
 
+    /// The source handing on each line Python's source logs beside its
+    /// statuses ([`BuzzEvent::Logged`]), in its order among the events:
+    /// what a binding logs in Python's words. The source traces each line
+    /// all the same.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn with_logs(mut self) -> Self {
+        self.setup.binding.logs = true;
+        self
+    }
+
     /// The source reading the next event of its subscription once the host
     /// handled the one it handed on ([`BuzzTurns::handled`]), as Python's
     /// loop awaits its parser, its emit and its callbacks: a binding's.
@@ -407,6 +426,10 @@ impl BuzzRelay {
             (None, None)
         };
         let stop = Stop::new();
+        let lines = Lines {
+            channel: self.setup.channel_id.clone(),
+            handed: self.setup.binding.logs.then(|| events.clone()),
+        };
         let runner = Runner {
             agent: Arc::clone(&self.agent),
             setup: Arc::new(self.started_setup()),
@@ -414,6 +437,7 @@ impl BuzzRelay {
             pace: self.pace.clone(),
             reach: self.reach.clone(),
             events,
+            lines,
             turns: handled,
             stop: stop.clone(),
         };

@@ -5,6 +5,7 @@
 use serde_json::Value;
 
 use super::connection::Connection;
+use super::log::BuzzLog;
 use super::run::Runner;
 use crate::BuzzEvent;
 use crate::events::verifies;
@@ -78,9 +79,8 @@ impl Runner {
     fn verified(&self, mut event: Value) -> Option<Value> {
         if !verifies(&event) {
             let id = text_of(&event, "id");
-            let id: String = id.chars().take(16).collect();
-            let channel = &self.setup.channel_id;
-            tracing::warn!(%channel, event = %id, "Buzz event does not verify, dropped");
+            let id = id.chars().take(16).collect();
+            self.lines.log(BuzzLog::EventNotVerified { id });
             return None;
         }
         for name in ["id", "pubkey", "sig"] {
@@ -119,13 +119,17 @@ impl Runner {
         owner: &str,
         started_at: i64,
     ) -> Result<bool, String> {
-        let channel = &self.setup.channel_id;
         if int_of(&event, "created_at").unwrap_or(0) < started_at {
-            tracing::info!(%channel, command, "Ignoring stale owner command, issued before this start");
+            let command = command.to_owned();
+            self.lines.log(BuzzLog::StaleOwnerCommand { command });
             return Ok(true);
         }
-        let owner = owner.get(..8).unwrap_or_default();
-        tracing::info!(%channel, command, owner, "Buzz owner command");
+        let owner = owner.get(..8).unwrap_or_default().to_owned();
+        let said = command.to_owned();
+        self.lines.log(BuzzLog::OwnerCommand {
+            command: said,
+            owner,
+        });
         if self.shared.owner_commands() {
             let command = command.to_owned();
             self.hand_on(BuzzEvent::OwnerCommand { command, event })

@@ -10,6 +10,7 @@ use tokio::task::JoinHandle;
 use super::backoff::{Backoff, LASTING_CONNECTION};
 use super::connection::{Connection, Item};
 use super::failure;
+use super::log::{BuzzLog, Lines, str_of};
 use super::pace::Pace;
 use super::reach::Reach;
 use super::state::{RelayStatus, Shared};
@@ -47,6 +48,10 @@ pub(crate) struct Setup {
 
 /// What a binding asks of a source, which a host of the crate does not.
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of its own, which a binding sets apart from the others"
+)]
 pub(crate) struct Binding {
     /// Whether the events the parser would read are handed on unparsed,
     /// for the host's own: Python's `parser`.
@@ -57,6 +62,8 @@ pub(crate) struct Binding {
     /// Whether the source reads the next event once the host handled the
     /// one handed on: Python's loop, which awaits each.
     pub(crate) turns: bool,
+    /// Whether each line Python's source logs is handed on.
+    pub(crate) logs: bool,
 }
 
 impl std::fmt::Debug for Setup {
@@ -176,6 +183,8 @@ pub(crate) struct Runner {
     pub(crate) pace: Pace,
     pub(crate) reach: Reach,
     pub(crate) events: mpsc::UnboundedSender<BuzzEvent>,
+    /// Where the lines Python's source logs go.
+    pub(crate) lines: Lines,
     /// What the host says of each event handed on, where it takes turns:
     /// the words of its failure, or none.
     pub(crate) turns: Option<Mutex<mpsc::UnboundedReceiver<Option<String>>>>,
@@ -190,9 +199,8 @@ impl Runner {
         let started_at = (self.pace.now)();
         let owner = self.owner();
         if let Some(owner) = &owner {
-            let owner = owner.get(..8).unwrap_or_default();
-            let channel = &self.setup.channel_id;
-            tracing::info!(%channel, owner, "Buzz owner commands armed");
+            let owner = owner.get(..8).unwrap_or_default().to_owned();
+            self.lines.log(BuzzLog::OwnerCommandsArmed { owner });
         }
         let mut backoff = Backoff::new();
         while !self.stop.asked() {
@@ -348,10 +356,10 @@ impl Runner {
     /// ([`failure::said`]).
     fn failed(&self, words: &str, close_code: Option<u16>) {
         let words = failure::said(words);
-        let channel = &self.setup.channel_id;
         if close_code == Some(GRACEFUL_RESTART) {
-            tracing::info!(%channel, "Buzz relay restarting (close code 1012), reconnecting");
+            self.lines.log(BuzzLog::RelayRestarting);
         } else {
+            let channel = &self.setup.channel_id;
             tracing::warn!(%channel, error = %words, "Buzz source error");
             self.status(RelayStatus::Error, Some(words));
         }
@@ -359,16 +367,18 @@ impl Runner {
 
     /// Joins the channel as a bot, at best: Python's `_join_channel`.
     async fn join(&self, connection: &Connection) {
-        let channel = &self.setup.relay_channel_id;
-        let joined = match self.agent.signer.join(channel) {
+        let joined = match self.agent.signer.join(&self.setup.relay_channel_id) {
             Ok(event) => connection.publish(&event, &self.pace).await,
             Err(words) => Err(words),
         };
         match joined {
-            Err(error) => tracing::warn!(%channel, %error, "Buzz auto-join failed"),
+            Err(words) => {
+                let error = str_of(words);
+                self.lines.log(BuzzLog::AutoJoinFailed { error });
+            }
             Ok(answer) if !answer.accepted => {
                 let message = roomkit_providers_client::delivery::python_str(&answer.message);
-                tracing::info!(%channel, %message, "Buzz auto-join not accepted");
+                self.lines.log(BuzzLog::AutoJoinNotAccepted { message });
             }
             Ok(_) => {}
         }
@@ -381,7 +391,7 @@ impl Runner {
             return None;
         }
         let (connection, agent) = (Arc::clone(connection), Arc::clone(&self.agent));
-        let (pace, stop) = (self.pace.clone(), self.stop.clone());
+        let (pace, stop, lines) = (self.pace.clone(), self.stop.clone(), self.lines.clone());
         Some(Heartbeat(tokio::spawn(async move {
             while !stop.asked() {
                 let published = match agent.signer.presence("online") {
@@ -392,7 +402,8 @@ impl Runner {
                     if stop.asked() {
                         return;
                     }
-                    tracing::warn!(%error, "Buzz presence publish failed (retrying next beat)");
+                    let error = str_of(error);
+                    lines.log(BuzzLog::PresenceFailed { error });
                 }
                 (pace.heartbeat)(PRESENCE_INTERVAL).await;
             }
