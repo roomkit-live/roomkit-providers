@@ -48,18 +48,37 @@ async fn headset(replay: bool) -> Result<(LocalAudioBackend, StartSessionOptions
         .insert("capture_since".into(), serde_json::to_value(mark)?);
     Ok((LocalAudioBackend::with_capture_source(options, mic)?, start))
 }
-pub(super) async fn run(
-    config: OpenAiLiveConfig,
-    offline: bool,
-    replay: bool,
-) -> Result<(), ChannelError> {
-    let options=RealtimeVoiceChannelOptions {
-        input_sample_rate:24_000, output_sample_rate:24_000,
-        voice:Some(env::var("OPENAI_LIVE_VOICE").unwrap_or_else(|_|"marin".to_owned())),
-        system_prompt:Some(env::var("SYSTEM_PROMPT").unwrap_or_else(|_|"Speak briefly in the user's language. Let the user finish speaking before responding.".to_owned())),
+fn channel_options(mode: &str) -> Result<RealtimeVoiceChannelOptions, ChannelError> {
+    let default_prompt =
+        "Speak briefly in the user's language. Let the user finish speaking before responding.";
+    let mut options = RealtimeVoiceChannelOptions {
+        input_sample_rate: 24_000,
+        output_sample_rate: 24_000,
+        voice: Some(env::var("OPENAI_LIVE_VOICE").unwrap_or_else(|_| "marin".to_owned())),
+        system_prompt: Some(
+            env::var("SYSTEM_PROMPT").unwrap_or_else(|_| default_prompt.to_owned()),
+        ),
         ..Default::default()
     };
-    let (backend, start_options) = headset(replay).await?;
+    if mode == "--local-orders" {
+        super::orders::configure(&mut options)?;
+    }
+    Ok(options)
+}
+fn ready(mode: &str) -> &'static str {
+    match mode {
+        "--local-orders" => {
+            "Ask about an order, then say 1042 or 0073 when asked. Press Ctrl-C to hang up."
+        }
+        "--local-mock" | "--local-replay-mock" => {
+            "Offline microphone echo ready. Speak into the microphone. Press Ctrl-C to hang up."
+        }
+        _ => "GPT-Live is ready. Speak into the microphone. Press Ctrl-C to hang up.",
+    }
+}
+pub(super) async fn run(config: OpenAiLiveConfig, mode: &str) -> Result<(), ChannelError> {
+    let options = channel_options(mode)?;
+    let (backend, start_options) = headset(mode.starts_with("--local-replay")).await?;
     let (kit, channel, room) = super::call::room(config, Arc::new(backend), options).await?;
     let start = channel
         .start_session(
@@ -71,13 +90,7 @@ pub(super) async fn run(
         .await;
     let call = match start {
         Ok(session) => {
-            if offline {
-                println!(
-                    "Offline microphone echo ready. Speak into the microphone. Press Ctrl-C to hang up."
-                );
-            } else {
-                println!("GPT-Live is ready. Speak into the microphone. Press Ctrl-C to hang up.");
-            }
+            println!("{}", ready(mode));
             let result = tokio::select! {
                 result=tokio::signal::ctrl_c()=>result.map_err(Into::into),
                 ()=disconnected(&session)=>Err("the voice session disconnected".into()),

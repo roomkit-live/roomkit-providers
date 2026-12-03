@@ -296,6 +296,21 @@ cargo run --locked -p roomkit-providers-examples --example gpt_live --features l
 
 Speak when the call is ready. Ask a follow-up after the first reply. Ctrl-C closes the session and releases both devices. Use `--local-mock` for microphone echo without an account. Use `--local-replay` or `--local-replay-mock` to speak three seconds before the session opens and replay that phrase from a microphone mark. The example opens the system default input and output. To select a device, set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to its exact CPAL name or ID. With headphones, the microphone stays open during playback so you can interrupt. Set `MUTE_MIC=1` when using speakers to mute capture while audio plays.
 
+To try a skill and a tool in the same headset conversation:
+
+```sh
+cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local-orders
+```
+
+Ask “Where is my order?” in your language. When asked for its number, say **1042**.
+The terminal prints `get_order_status(1042) -> shipped` and you should hear that status
+in your language. Order **0073** is processing. An unknown four-digit number returns
+`not_found`. The two orders are local demo data.
+
+The [order-status skill](rust-examples/gpt_live/skills/order-status/SKILL.md) guides the
+conversation. The [Rust handler](rust-examples/gpt_live/orders.rs) supplies the status.
+To run a standalone copy, place the skill at `skills/order-status/SKILL.md` beside the binary.
+
 ## Development
 
 ```sh

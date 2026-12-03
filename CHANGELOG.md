@@ -19,6 +19,8 @@ nothing has been released yet.
 
 ### Added
 
+- The GPT-Live headset example can look up a demo order during a call with a local skill and the `get_order_status` tool.
+
 - The local audio transport can subscribe to an application-owned microphone and replay speech captured before a voice session starts. Use the GPT-Live example’s `--local-replay` mode to try it.
 
 - The GPT-Live example can use a local microphone and speaker through the new CPAL voice transport.

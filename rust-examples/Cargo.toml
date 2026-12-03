@@ -116,3 +116,4 @@ path = "web_chat.rs"
 [[example]]
 name = "gpt_live"
 path = "gpt_live.rs"
+test = true

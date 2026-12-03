@@ -14,6 +14,9 @@ mod check;
 mod local;
 #[path = "gpt_live/mock.rs"]
 mod mock;
+#[cfg(any(feature = "local-audio", test))]
+#[path = "gpt_live/orders.rs"]
+mod orders;
 #[path = "gpt_live/server.rs"]
 mod server;
 
@@ -52,6 +55,7 @@ async fn main() -> Result<(), ChannelError> {
                     | "--serve-mock"
                     | "--local"
                     | "--local-mock"
+                    | "--local-orders"
                     | "--local-replay"
                     | "--local-replay-mock"
             ) =>
@@ -59,7 +63,7 @@ async fn main() -> Result<(), ChannelError> {
             mode
         }
         _ => {
-            return Err("usage: gpt_live [--serve | --serve-mock | --local | --local-mock | --local-replay | --local-replay-mock]".into());
+            return Err("usage: gpt_live [--serve | --serve-mock | --local | --local-mock | --local-orders | --local-replay | --local-replay-mock]".into());
         }
     };
     #[cfg(not(feature = "local-audio"))]
@@ -76,7 +80,7 @@ async fn main() -> Result<(), ChannelError> {
     };
     #[cfg(feature = "local-audio")]
     if mode.starts_with("--local") {
-        return local::run(config, offline, mode.starts_with("--local-replay")).await;
+        return local::run(config, mode).await;
     }
     let listener = TcpListener::bind(("127.0.0.1", 8787)).await?;
     println!(

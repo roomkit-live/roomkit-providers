@@ -13,7 +13,10 @@ pub(super) async fn endpoint() -> Result<(TcpListener, OpenAiLiveConfig), Channe
     Ok((listener, config))
 }
 
-async fn send(socket: &mut WebSocketStream<TcpStream>, event: Value) -> Result<(), ChannelError> {
+pub(super) async fn send(
+    socket: &mut WebSocketStream<TcpStream>,
+    event: Value,
+) -> Result<(), ChannelError> {
     socket.send(Message::text(event.to_string())).await?;
     Ok(())
 }
