@@ -135,6 +135,14 @@ held: a host's own parser is handed the package's `DiscordMessage`. In
 Rust, `DiscordBot` is the core's `DiscordProvider`, the provider of its
 `discord_channel`.
 
+The Buzz relay source and its provider are in Rust and in Python:
+`BuzzRelay`, `Buzz` and `BuzzConfig` from `roomkit_providers.buzz.relay`,
+in place of RoomKit's `BuzzRelaySource` and `BuzzProvider`, without
+buzzkit, beside `parse_buzz_event`, `parse_buzz_reaction` and
+`default_message_parser`. The relay is a RoomKit source, which RoomKit's
+`BuzzAgent` runs, and `Buzz` the provider of RoomKit's `BuzzChannel`; each
+takes RoomKit's own configuration as well.
+
 PolarGrid, on the chat completions of its edges, is in Python too:
 `PolarGrid` and `PolarGridConfig` from `roomkit_providers.llm.polargrid`, in
 place of RoomKit's `PolarGridAIProvider`. It takes RoomKit's own
