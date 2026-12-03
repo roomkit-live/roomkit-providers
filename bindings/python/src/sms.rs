@@ -332,7 +332,9 @@ impl PythonSmsProvider {
 
     /// The webhook `payload_json` received on `channel_id`, as a provider
     /// that joins a split MMS reads it with no timer: `(message_json,
-    /// None)`, or `(None, key)` for a first part kept under `key`.
+    /// None)`; `(message_json, key)` for a second part joined with the
+    /// first kept under `key`; or `(None, key)` for a first part kept under
+    /// `key`.
     fn parse_inbound(
         &self,
         py: Python<'_>,
@@ -352,6 +354,7 @@ impl PythonSmsProvider {
             };
             match parsed.map_err(|error| raised(py, ChannelError::from(error), &self.label))? {
                 Parsed::Message(message) => Ok((Some(message_json(py, &message)?), None)),
+                Parsed::Joined(message, key) => Ok((Some(message_json(py, &message)?), Some(key))),
                 Parsed::Kept(key) => Ok((None, Some(key))),
             }
         })

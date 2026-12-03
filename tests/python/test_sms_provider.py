@@ -56,7 +56,7 @@ class ScriptedSMS(
     config=ScriptedSMSConfig,
     keys=("public_key=None",),
     verify=("url=None", "*", "tolerance_seconds=300"),
-    mms=True,
+    mms="Scripted",
 ):
     """The scripted SMS provider, as a vendor states its class."""
 
@@ -305,14 +305,20 @@ class SplitMmsTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0.05)
         self.assertEqual(handed, [])
 
-    # With no callback, the text is dropped and a warning logged.
+    # With no callback, the text is dropped and a warning logged, on the
+    # logger of RoomKit's provider of the vendor the native provider names,
+    # its words begun with the vendor's name the class states.
     async def test_with_no_callback_the_text_is_dropped_and_told(self) -> None:
         provider = ScriptedSMS(configured())
         provider.configure_mms(timeout_seconds=0.01)
-        with self.assertLogs("roomkit_providers.sms", "WARNING") as logged:
+        with self.assertLogs("roomkit.providers.scripted.sms", "WARNING") as logged:
             provider.parse_inbound(FIRST, "sms-main")
             await asyncio.sleep(0.05)
-        self.assertIn("discarding an orphaned text", logged.output[0])
+        said = (
+            "Scripted MMS timeout: discarding orphaned text from +15145559999 "
+            "(set on_timeout via configure_mms to handle this)"
+        )
+        self.assertEqual([record.getMessage() for record in logged.records], [said])
 
 
 class NoLoopTests(unittest.TestCase):

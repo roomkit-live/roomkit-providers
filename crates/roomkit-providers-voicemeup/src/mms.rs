@@ -93,8 +93,12 @@ impl fmt::Debug for ConfigureMmsOptions {
 #[doc(hidden)]
 #[derive(Debug)]
 pub enum Untimed {
-    /// The message of the webhook, a split MMS's joined included.
+    /// The message of the webhook, which joined no first part kept.
     Message(Box<InboundMessage>),
+    /// The message of the second part of a split MMS, joined with the
+    /// first's text, and the key the first was kept under: what Python's
+    /// provider logs of the join.
+    Joined(Box<InboundMessage>, String),
     /// The key the first part of a split MMS is kept under, for whoever
     /// times it.
     Kept(String),
@@ -150,7 +154,7 @@ impl Mms {
         channel_id: &ChannelId,
     ) -> Result<Option<InboundMessage>, RoomKitError> {
         match self.parse_untimed(payload, channel_id)? {
-            Untimed::Message(message) => Ok(Some(*message)),
+            Untimed::Message(message) | Untimed::Joined(message, _) => Ok(Some(*message)),
             Untimed::Kept(key) => {
                 self.time(key);
                 Ok(None)
@@ -190,7 +194,7 @@ impl Mms {
         joined.insert("message".to_owned(), pending.text);
         joined.insert("sms_hash".to_owned(), Value::from(hashes));
         tracing::debug!(target: TARGET, "VoiceMeUp MMS: joined a text and its picture");
-        inbound_message(&joined, channel_id).map(|message| Untimed::Message(Box::new(message)))
+        inbound_message(&joined, channel_id).map(|message| Untimed::Joined(Box::new(message), key))
     }
 
     /// The first part kept under `key`, taken out, as its timer hands it on:
@@ -293,8 +297,9 @@ mod tests {
     use super::*;
 
     /// A first part parsed with no timer is kept under the key Python's
-    /// `_make_correlation_key` writes; once taken out, it is the message of
-    /// its text alone, and it is taken once.
+    /// `_make_correlation_key` writes, which its picture is joined under;
+    /// once taken out, it is the message of its text alone, and it is taken
+    /// once.
     #[test]
     fn a_first_part_parsed_untimed_is_kept_under_python_s_key_and_taken_once() {
         let config = VoiceMeUpConfig::new("desk", "placeholder-not-a-key", "+15145551234");
@@ -315,6 +320,18 @@ mod tests {
             panic!("the first part is kept: {kept:?}");
         };
         assert_eq!(key, "14188050723:14184805945:2026-01-28 14:00:00");
+        let mut picture = wrapper.clone();
+        picture.insert(
+            "attachment".to_owned(),
+            json!("https://clients.voicemeup.com/a.jpg"),
+        );
+        picture.insert("attachment_mime_type".to_owned(), json!("image/jpeg"));
+        let joined = provider.parse_inbound_untimed(&picture, &channel).unwrap();
+        let Untimed::Joined(_, joined_under) = joined else {
+            panic!("the picture joins the first part: {joined:?}");
+        };
+        assert_eq!(joined_under, key);
+        provider.parse_inbound_untimed(&wrapper, &channel).unwrap();
         let message = provider.take_timed_out(&key).unwrap().unwrap();
         assert_eq!(
             serde_json::to_value(&message.content).unwrap(),

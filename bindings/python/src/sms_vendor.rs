@@ -39,11 +39,15 @@ pub(crate) type Options = Map<String, Value>;
 pub(crate) type Keys = BTreeMap<String, Option<String>>;
 
 /// What a webhook gives a provider that times the first part of a split
-/// MMS itself: the message, or the key the first part is kept under.
+/// MMS itself: the message, with the key of the first part it joined, or
+/// the key the first part is kept under.
 #[derive(Debug)]
 pub(crate) enum Parsed {
     /// The webhook's message.
     Message(Box<InboundMessage>),
+    /// The message of a split MMS's second part, joined with its first,
+    /// and the key the first was kept under.
+    Joined(Box<InboundMessage>, String),
     /// The key a first part is kept under, which the host times.
     Kept(String),
 }
