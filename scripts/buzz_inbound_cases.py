@@ -64,7 +64,7 @@ from buzz_events import (
     schnorr,
     signed,
 )
-from buzz_fake import JOIN, PRESENCE, SILENT, Attempt, Raw, closing, rejected
+from buzz_fake import JOIN, PRESENCE, RESETS, SILENT, Attempt, Raw, closing, rejected
 from buzz_reach import AUTHORITY_FILE, CLOSES, TUNNEL
 
 
@@ -237,6 +237,14 @@ run(
     ANSWERS,
     SESSION,
     Attempt(answers=((JOIN, closing(1011)),)),
+    Attempt(),
+)
+# The same, the connection reset in place of the close: no close frame.
+run(
+    "a_join_the_relay_resets_on",
+    ANSWERS,
+    SESSION,
+    Attempt(answers=((JOIN, RESETS),)),
     Attempt(),
 )
 run(

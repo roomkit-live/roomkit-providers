@@ -72,19 +72,23 @@ LEAVE = 9022
 @dataclass(frozen=True)
 class Answer:
     """What the relay answers an event a client publishes, or its AUTH:
-    accepted or not, the OK's message, or no answer at all; ``closes``,
-    the code it closes the socket with in place of an event's OK."""
+    accepted or not, the OK's message, or no answer at all; in place of an
+    event's OK, ``closes``, the code it closes the socket with, or
+    ``resets``, the connection reset (no close, no FIN)."""
 
     accepted: bool = True
     message: str = ""
     silent: bool = False
     closes: int | None = None
+    resets: bool = False
 
     def written(self) -> dict[str, Any]:
         if self.silent:
             return {"answered": False}
         if self.closes is not None:
             return {"closes": self.closes}
+        if self.resets:
+            return {"resets": True}
         return {"accepted": self.accepted, "message": self.message}
 
 
@@ -98,6 +102,9 @@ def rejected(message: str) -> Answer:
 
 def closing(code: int) -> Answer:
     return Answer(closes=code)
+
+
+RESETS = Answer(resets=True)
 
 
 # The NOTICE a frame of a given size is made of: its text padded.
@@ -142,7 +149,7 @@ class Attempt:
     it answers the AUTH; ``close_at_auth``: the code it closes the socket
     with instead. ``answers``: how it answers an event of each kind the
     client publishes, accepted by default, or the code it closes the socket
-    with in place of the answer. ``stored``: the events it sends
+    with, or the reset of the connection, in place of the answer. ``stored``: the events it sends
     after REQ, before EOSE. ``live``: the events the generator sends once
     the session is settled, one at a time. ``beats``: the presence
     heartbeats the generator lets the source take. ``ending``: what ends
@@ -284,6 +291,16 @@ class Connection:
         if self.writer is None:
             raise AssertionError("no connection to drop")
         self.frames.append({"relay drops the connection": True})
+        self.writer.transport.abort()
+
+    def reset(self) -> None:
+        """Reset the TCP connection: closed with no linger, the client
+        reads a reset."""
+        if self.writer is None:
+            raise AssertionError("no connection to reset")
+        self.frames.append({"relay resets the connection": True})
+        held = self.writer.transport.get_extra_info("socket")
+        held.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
         self.writer.transport.abort()
 
     def flush(self) -> None:
@@ -546,6 +563,9 @@ class Fake:
         elif kind == "EVENT":
             event = message[1]
             answer = connection.attempt.answer_to(event["kind"])
+            if answer.resets:
+                connection.reset()
+                return
             if answer.closes is not None:
                 connection.close(answer.closes)
             elif not answer.silent:

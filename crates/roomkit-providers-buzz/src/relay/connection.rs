@@ -263,8 +263,12 @@ impl Connection {
     /// # Errors
     ///
     /// The words of the failure: websockets' where the connection is
-    /// closed.
+    /// closed, which a connection that ended says before it writes.
     async fn send(&self, frame: String) -> Result<(), String> {
+        let refused = wire(&self.shared).closes.refused();
+        if let Some(words) = refused {
+            return Err(words);
+        }
         let sent = self.sink.lock().await.send(Message::text(frame)).await;
         sent.map_err(|error| {
             let closed = matches!(

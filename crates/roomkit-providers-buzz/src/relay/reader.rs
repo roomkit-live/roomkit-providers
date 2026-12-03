@@ -148,9 +148,13 @@ impl Reader {
 
     /// Settles what waits on the connection, once it ended: the AUTH, with
     /// the words of the `failure` that ended the reader where one did, the
-    /// publications, the subscription.
+    /// publications, the subscription. Where no frame failed the reader,
+    /// the connection itself ended, and a send on it is refused.
     fn settle(&self, failure: Option<String>) {
         let mut wire = wire(&self.shared);
+        if failure.is_none() {
+            wire.closes.ended();
+        }
         let code = wire.close_code;
         if let Some(auth) = wire.auth.take() {
             let words = failure.unwrap_or_else(|| closed_before_auth(code));

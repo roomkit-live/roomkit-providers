@@ -209,8 +209,9 @@ struct Listeners {
 }
 
 impl Listeners {
-    /// The next connection, wherever it comes.
-    async fn accepted(&self) -> Box<dyn Io> {
+    /// The next connection, wherever it comes: closed with no linger where
+    /// it `resets`, so that the client reads a reset once it is dropped.
+    async fn accepted(&self, resets: bool) -> Box<dyn Io> {
         let main = async {
             match &self.main {
                 Some(listener) => listener.accept().await,
@@ -229,11 +230,21 @@ impl Listeners {
             accepted = secure => (accepted.unwrap().0, self.secure.as_ref().map(|(_, tls)| tls)),
         };
         stream.set_nodelay(true).unwrap();
+        if resets {
+            stream.set_zero_linger().unwrap();
+        }
         match tls {
             Some(tls) => Box::new(tls.accept(stream).await.unwrap()),
             None => Box::new(stream),
         }
     }
+}
+
+/// Whether `attempt` resets its connection in place of an answer.
+fn resets(attempt: &Value) -> bool {
+    attempt["answers"]
+        .as_object()
+        .is_some_and(|answers| answers.values().any(|answer| answer["resets"] == true))
 }
 
 /// The fake's task: one attempt after the other.
@@ -263,7 +274,7 @@ impl Driver {
             self.script.update(|state| state.ready = made);
             if attempt["refused"] != true && attempt["unreached"] != true {
                 let stream = tokio::select! {
-                    stream = listeners.accepted() => stream,
+                    stream = listeners.accepted(resets(attempt)) => stream,
                     () = self.script.until_stopped() => return,
                 };
                 taken += 1;

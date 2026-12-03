@@ -739,8 +739,9 @@ class _Served:
             self.fake.replay.played()
         return False
 
-    async def _answer(self, frame: Any) -> bool:
-        """Answers a frame of the client, recorded: whether it subscribed."""
+    async def _answer(self, frame: Any) -> bool | None:
+        """Answers a frame of the client, recorded: whether it subscribed;
+        None where the answer resets the connection."""
         self.frames.append({"client": frame})
         head = frame[0] if isinstance(frame, list) and frame else None
         body = frame[1] if isinstance(frame, list) and len(frame) > 1 else None
@@ -761,6 +762,9 @@ class _Served:
         elif head == "EVENT" and isinstance(body, dict):
             kind = json.dumps(body.get("kind"))
             answer = (self.attempt.get("answers") or {}).get(kind)
+            if isinstance(answer, dict) and answer.get("resets") is True:
+                self._reset()
+                return None
             await self._answered(answer, event_id if isinstance(event_id, str) else "")
         elif head == "REQ":
             for stored in self.attempt.get("stored") or []:
@@ -769,6 +773,14 @@ class _Served:
             await self._send(["EOSE", SUBSCRIPTION])
             return True
         return False
+
+    def _reset(self) -> None:
+        """Sets the connection to close with no linger, recorded: the
+        client reads a reset once the fake closes it."""
+        assert self.socket is not None
+        self.frames.append({"relay resets the connection": True})
+        held = self.socket.writer.get_extra_info("socket")
+        held.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
 
     async def _answered(self, answer: Any, event_id: str | None) -> None:
         """The OK `answer` says of the client's event (None: its AUTH):

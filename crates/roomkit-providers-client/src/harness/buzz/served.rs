@@ -223,12 +223,13 @@ impl Served<'_> {
     }
 
     /// What the client sent, recorded and answered: whether it
-    /// subscribed; `None` once it closed, the close's echo sent.
+    /// subscribed; `None` once it closed, the close's echo sent, or once
+    /// the answer reset the connection.
     async fn received(&mut self, socket: &mut Socket, message: Message) -> Option<bool> {
         match message {
             Message::Text(text) => {
                 let frame: Value = serde_json::from_str(text.as_str()).unwrap();
-                Some(self.answer(socket, frame).await)
+                self.answer(socket, frame).await
             }
             Message::Close(frame) => {
                 let (code, reason) = frame.map_or((1005, String::new()), |frame| {
@@ -283,8 +284,9 @@ impl Served<'_> {
         false
     }
 
-    /// Answers a frame of the client, recorded: whether it subscribed.
-    async fn answer(&mut self, socket: &mut Socket, frame: Value) -> bool {
+    /// Answers a frame of the client, recorded: whether it subscribed;
+    /// `None` where the answer resets the connection.
+    async fn answer(&mut self, socket: &mut Socket, frame: Value) -> Option<bool> {
         self.frames.push(json!({ "client": frame.clone() }));
         let id = frame[1]["id"].as_str().unwrap_or_default().to_owned();
         match frame[0].as_str() {
@@ -297,11 +299,11 @@ impl Served<'_> {
                 self.auth_id = id;
                 if let Some(raw) = self.attempt.get("at_auth") {
                     self.send_raw(socket, &raw.clone()).await;
-                    return false;
+                    return Some(false);
                 }
                 if let Some(code) = self.attempt["close_at_auth"].as_u64() {
                     self.close(socket, code).await;
-                    return false;
+                    return Some(false);
                 }
                 let auth = &self.attempt["auth"];
                 self.answered(socket, auth, Unanswered::Auth).await;
@@ -309,6 +311,11 @@ impl Served<'_> {
             Some("EVENT") => {
                 let kind = frame[1]["kind"].to_string();
                 let answer = self.attempt["answers"][kind.as_str()].clone();
+                if answer["resets"] == true {
+                    self.frames
+                        .push(json!({"relay resets the connection": true}));
+                    return None;
+                }
                 self.answered(socket, &answer, Unanswered::Event(id)).await;
             }
             Some("REQ") => {
@@ -322,11 +329,11 @@ impl Served<'_> {
                         .await;
                 }
                 self.send(socket, json!(["EOSE", SUBSCRIPTION])).await;
-                return true;
+                return Some(true);
             }
             _ => {}
         }
-        false
+        Some(false)
     }
 
     /// Starts the closing handshake with `code`, recorded.

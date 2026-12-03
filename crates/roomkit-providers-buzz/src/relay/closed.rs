@@ -1,6 +1,7 @@
 //! websockets' words of a connection that is closed: what its
-//! `ConnectionClosed` says, which a send on the connection raises, from the
-//! close frames it received and sent, and which came first.
+//! `ConnectionClosed` says, which a send on the connection raises once it
+//! is closed, from the close frames it received and sent, and which came
+//! first.
 
 use std::fmt;
 
@@ -58,13 +59,17 @@ fn explanation(code: u16) -> &'static str {
     }
 }
 
-/// The close frames of a connection, as websockets keeps them.
+/// The close frames of a connection, as websockets keeps them, and
+/// whether the connection ended.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Closes {
     received: Option<Close>,
     sent: Option<Close>,
     /// Whether the relay's close came first: the client's is its echo.
     received_then_sent: bool,
+    /// Whether the connection ended, with a close or without one:
+    /// websockets' state `CLOSED`.
+    ended: bool,
 }
 
 impl Closes {
@@ -84,6 +89,18 @@ impl Closes {
     /// The client's close, unless it sent one already.
     pub(super) fn sent(&mut self, close: Close) {
         self.sent.get_or_insert(close);
+    }
+
+    /// The connection ended: the relay's stream is over, with its close or
+    /// without one (a reset, a FIN).
+    pub(super) fn ended(&mut self) {
+        self.ended = true;
+    }
+
+    /// websockets' words of a send on the connection, once it ended: it
+    /// raises them before it writes anything.
+    pub(super) fn refused(&self) -> Option<String> {
+        self.ended.then(|| self.words())
     }
 
     /// websockets' `str(ConnectionClosed)`.

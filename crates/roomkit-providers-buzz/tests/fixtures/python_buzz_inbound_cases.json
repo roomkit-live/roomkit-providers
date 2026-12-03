@@ -4057,6 +4057,319 @@
    }
   },
   {
+   "name": "a_join_the_relay_resets_on",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "resets": true
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay resets the connection": true
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "no close frame received or sent"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
    "name": "a_presence_not_accepted",
    "kinds": [
     "answers",
