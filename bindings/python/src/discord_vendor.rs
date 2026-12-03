@@ -88,7 +88,8 @@ pub(crate) trait DiscordVendor: 'static {
 
     /// A gateway built as `gateway` was, and the bot beside it, as a replay
     /// of recorded cases drives them: the gateway connecting to
-    /// `gateway_url`, a loopback WebSocket fake; the bot's requests sent to
+    /// `gateway_url`, a loopback WebSocket fake, and waiting `guild_ready`
+    /// for one more guild before it is ready; the bot's requests sent to
     /// `fake`, a loopback address, each answered within `read`; its clock
     /// at `clock`; its waits kept, which it gives back.
     ///
@@ -98,6 +99,7 @@ pub(crate) trait DiscordVendor: 'static {
     fn replaying(
         gateway: &Self::Gateway,
         gateway_url: &str,
+        guild_ready: Duration,
         fake: SocketAddr,
         clock: f64,
         read: Duration,

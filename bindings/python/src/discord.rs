@@ -141,10 +141,12 @@ impl<V: DiscordVendor> HeldBot for BotOf<V> {
 /// waits.
 type Replayed = (PythonDiscordGateway, PythonDiscordBot, PythonReplayWaits);
 
-/// Where a replay sends: the fake gateway's URL, the fake REST API's
-/// address, the clock, and how long a request is answered within.
+/// Where a replay sends: the fake gateway's URL and how long the gateway
+/// waits there for one more guild, the fake REST API's address, the clock,
+/// and how long a request is answered within.
 struct Fakes<'a> {
     gateway_url: &'a str,
+    guild_ready: Duration,
     fake: SocketAddr,
     clock: f64,
     read: Duration,
@@ -210,9 +212,15 @@ impl<V: DiscordVendor> HeldGateway for Holding<V> {
     }
 
     fn dyn_replaying(&self, fakes: &Fakes<'_>) -> Result<Replayed, Failure> {
-        let (gateway_url, fake, clock, read) =
-            (fakes.gateway_url, fakes.fake, fakes.clock, fakes.read);
-        let (gateway, bot, waits) = V::replaying(&self.gateway, gateway_url, fake, clock, read)?;
+        let Fakes {
+            gateway_url,
+            guild_ready,
+            fake,
+            clock,
+            read,
+        } = *fakes;
+        let (gateway, bot, waits) =
+            V::replaying(&self.gateway, gateway_url, guild_ready, fake, clock, read)?;
         if bot.name() != V::RECORDED_AS {
             return Err(Failure::misnamed(V::LABEL));
         }
@@ -460,15 +468,22 @@ impl PythonDiscordBot {
 
 /// For the replay of the recorded cases, never for a host: a gateway as
 /// `gateway`, the gateway a host built, was built, connecting to
-/// `gateway_url`, a loopback WebSocket fake, and the bot beside it, sending
-/// to `host:port`, a loopback address, over plain HTTP, each request
-/// answered within `read_timeout` seconds, its clock at `clock`; with the
-/// bot's waits.
+/// `gateway_url`, a loopback WebSocket fake, and waiting there
+/// `guild_ready_timeout` seconds for one more guild before it is ready, in
+/// place of discord.py's 2, for a fake that sends READY and its guilds in
+/// one write; and the bot beside it, sending to `host:port`, a loopback
+/// address, over plain HTTP, each request answered within `read_timeout`
+/// seconds, its clock at `clock`; with the bot's waits.
 #[pyfunction]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a replay sets each of them, and they cross as the test gives them"
+)]
 pub(crate) fn _discord_replaying(
     py: Python<'_>,
     gateway: &PythonDiscordGateway,
     gateway_url: &str,
+    guild_ready_timeout: f64,
     host: &str,
     port: u16,
     clock: f64,
@@ -479,9 +494,12 @@ pub(crate) fn _discord_replaying(
         .map_err(|_| PyValueError::new_err("a replay's fake is named by its IP address"))?;
     let read = Duration::try_from_secs_f64(read_timeout)
         .map_err(|_| PyValueError::new_err("a replay's timeout is a duration"))?;
+    let guild_ready = Duration::try_from_secs_f64(guild_ready_timeout)
+        .map_err(|_| PyValueError::new_err("a replay's guild wait is a duration"))?;
     guarded(py, &gateway.label, || {
         let fakes = Fakes {
             gateway_url,
+            guild_ready,
             fake: SocketAddr::new(host, port),
             clock,
             read,

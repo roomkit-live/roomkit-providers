@@ -164,12 +164,16 @@ impl DiscordVendor for DiscordBot {
     fn replaying(
         gateway: &Held,
         gateway_url: &str,
+        guild_ready: Duration,
         fake: SocketAddr,
         clock: f64,
         read: Duration,
     ) -> Result<(Held, Self::Provider, ReplayWaits), ProviderError> {
         let mut held = Held::of(gateway.config.clone(), gateway.reading.clone());
-        held.gateway = held.gateway.replaying(gateway_url)?;
+        held.gateway = held
+            .gateway
+            .replaying(gateway_url)?
+            .with_guild_ready_timeout(guild_ready);
         let (bot, waits) = Self::Provider::replaying(&held.gateway, fake, clock, read)?;
         Ok((held, bot, waits))
     }

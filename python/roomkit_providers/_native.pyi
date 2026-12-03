@@ -373,6 +373,7 @@ def discord_gateway(
 def _discord_replaying(
     gateway: _DiscordGateway,
     gateway_url: str,
+    guild_ready_timeout: float,
     host: str,
     port: int,
     clock: float,

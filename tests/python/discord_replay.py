@@ -67,6 +67,10 @@ FIXTURES = ROOT / "crates/roomkit-providers-discord/tests/fixtures"
 # The timeout of a request, in seconds, where a case sets none apart:
 # discord.py's session total.
 READ_TIMEOUT = 300.0
+# How long a driven gateway waits for one more guild before it is ready, in
+# place of discord.py's 2 seconds: the fake sends READY and its guilds in
+# one write, which the gateway reads whole before it looks at its timer.
+GUILD_READY = 0.01
 # What stands for a nonce discord.py draws.
 NONCE = b"<nonce>"
 # Where a body carries a nonce: its digits, the first group.
@@ -159,14 +163,15 @@ def driven(
     **arguments: Any,
 ) -> tuple[bot.DiscordGateway, bot.DiscordBot, Any]:
     """The package's gateway and bot of `config`, as a replay drives them:
-    the gateway connecting to `gateway_url`, the bot's requests sent to
-    `rest_port`; with the bot's waits. The native gateway is built as the
-    package's gateway built its own, from its configuration, channel and
-    parser: the replay drives what a host's gateway is."""
+    the gateway connecting to `gateway_url`, ready `GUILD_READY` past its
+    guilds, the bot's requests sent to `rest_port`; with the bot's waits.
+    The native gateway is built as the package's gateway built its own,
+    from its configuration, channel and parser: the replay drives what a
+    host's gateway is."""
     gateway = bot.DiscordGateway(config, **arguments)
     provider = bot.DiscordBot(gateway)
     gateway._native, provider._native, waits = _native._discord_replaying(
-        gateway._native, gateway_url, "127.0.0.1", rest_port, CLOCK, read_timeout
+        gateway._native, gateway_url, GUILD_READY, "127.0.0.1", rest_port, CLOCK, read_timeout
     )
     return gateway, provider, waits
 

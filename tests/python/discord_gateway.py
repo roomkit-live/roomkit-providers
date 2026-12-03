@@ -70,6 +70,19 @@ def _created(frames: list[dict[str, Any]], guild: dict[str, Any]) -> dict[str, A
     )
 
 
+def _framed(opcode: int, payload: bytes) -> bytes:
+    """`payload` as one frame of `opcode`, whole and unmasked, as a server
+    sends one."""
+    length = len(payload)
+    if length < 126:
+        head = struct.pack("!BB", 0x80 | opcode, length)
+    elif length < 1 << 16:
+        head = struct.pack("!BBH", 0x80 | opcode, 126, length)
+    else:
+        head = struct.pack("!BBQ", 0x80 | opcode, 127, length)
+    return head + payload
+
+
 class _Socket:
     """One connection's WebSocket, its frames read and written here."""
 
@@ -105,18 +118,17 @@ class _Socket:
 
     async def send(self, opcode: int, payload: bytes) -> None:
         """Sends one frame, whole and unmasked, as a server sends one."""
-        length = len(payload)
-        if length < 126:
-            head = struct.pack("!BB", 0x80 | opcode, length)
-        elif length < 1 << 16:
-            head = struct.pack("!BBH", 0x80 | opcode, 126, length)
-        else:
-            head = struct.pack("!BBQ", 0x80 | opcode, 127, length)
-        self.writer.write(head + payload)
+        self.writer.write(_framed(opcode, payload))
         await self.writer.drain()
 
     async def send_json(self, frame: dict[str, Any]) -> None:
         await self.send(TEXT, json.dumps(frame).encode())
+
+    async def send_all_json(self, frames: list[dict[str, Any]]) -> None:
+        """Sends `frames`, each a text frame, in one write: the client reads
+        them together."""
+        self.writer.write(b"".join(_framed(TEXT, json.dumps(frame).encode()) for frame in frames))
+        await self.writer.drain()
 
     async def receive(self) -> tuple[int, bytes] | None:
         """The next message of the client, its fragments joined: its opcode
@@ -276,9 +288,11 @@ class GatewayFake:
             self.identifies.append(sent)
             self._asked.set()
             await self._ready.wait()
+            # READY and the guilds in one write, as Discord's arrive at once:
+            # the client reads them all before any wait of its own.
             for frame in self.script.ready:
                 self._last = max(self._last, frame.get("s") or 0)
-                await socket.send_json(frame)
+            await socket.send_all_json(self.script.ready)
             self._identified.set()
         elif op == 1:
             await socket.send_json({"op": 11})
