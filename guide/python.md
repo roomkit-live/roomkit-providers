@@ -998,11 +998,46 @@ await BuzzAgent(kit, [relay]).run()
   which builds its HTTP client at each post, in httpx's words as RoomKit's
   provider gives them: the piece of the URL refused written `'***'`
   (`Invalid port: '***'`), a proxy of another scheme named without its
-  user information. The variables are read when the provider is built. A
-  proxy httpx takes and the HTTP client does not (above), and an entry of
-  `NO_PROXY` httpx refuses, fail each post in the client's words (`the
-  provider cannot be built: ...`); a name past ASCII is read by UTS 46's
-  rules, where httpx reads it by IDNA 2008's.
+  user information. A proxy httpx takes is posted through as httpx writes
+  it again: its port in its number (`+3128`, `3_128`, ` 3128`), its name in
+  IDNA (`ü.example.` as `xn--tda.example.`). The variables are read
+  once, when the provider is built.
+- **Where a post through a proxy still differs from RoomKit's**:
+  - A proxy with no host (`//u:pw@h:3128`, `http://u:pw@:3128`), or whose
+    host the HTTP client does not read: a sign other than a letter, a
+    digit, a hyphen, a dot or an underscore (`*`, `pro%20xy.example`), an
+    IPv6 address with a zone (`[fe80::1%25eth0]`), five numbers
+    (`1.2.3.4.5`), a label in IDNA's ASCII form that does not decode
+    (`xn--zz.example`). RoomKit's provider posts through it and fails at
+    the request, in the resolver's words (`[Errno -3] Temporary failure in
+    name resolution`) or httpx's (`All connection attempts failed`); this
+    one fails each post when it is built, in the HTTP client's words (`the
+    provider cannot be built: a proxy the environment names does not read
+    as a URL`).
+  - A port past the last (`65536`) or below 0 (`-1`): RoomKit's provider
+    fails each post at the request, in anyio's words (`unhandled errors in
+    a TaskGroup (1 sub-exception)`); this one in the HTTP client's words.
+  - A port in digits past ASCII (`３１２８`), which Python reads as its
+    number: RoomKit's provider posts through the proxy at 3128; this one
+    fails each post in the HTTP client's words.
+  - A SOCKS proxy: RoomKit's provider fails each post in httpx's words
+    where the `socksio` package is not installed (`Using SOCKS proxy, but
+    the 'socksio' package is not installed. ...`), and posts through it
+    where it is; this one fails each post in the HTTP client's words (`the
+    environment names a SOCKS proxy, which is not supported`).
+  - A name past ASCII is read by UTS 46's rules, where httpx reads it by
+    IDNA 2008's. A symbol UTS 46 takes as it is (`☃.example`) is posted
+    through, where RoomKit's provider fails each post (`Invalid IDNA
+    hostname: '***'`). A label UTS 46 writes as another, a full-width
+    letter (`ｐroxy.example`), is refused as httpx refuses it.
+  - An entry of `NO_PROXY` httpx refuses and the HTTP client does not read
+    either (`[::1]`, `ü.example`, `a:b:c`) fails each post in the client's
+    words (`the provider cannot be built: an entry of NO_PROXY in the
+    environment does not read`), where RoomKit's provider fails in httpx's
+    (`Invalid port: '***'`, `Invalid IDNA hostname: '***'`). An IPv6
+    range (`fd00::/8`), which httpx 0.29 writes `all://[fd00::/8]` and
+    refuses, so that RoomKit's provider fails each post (`Invalid port:
+    '***'`), is read by the HTTP client as a range: this one posts.
 
 ## What is private
 
