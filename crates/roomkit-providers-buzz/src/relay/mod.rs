@@ -19,6 +19,7 @@ pub(crate) mod state;
 pub(crate) mod uri;
 mod url;
 
+use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
@@ -28,6 +29,7 @@ use futures_util::Stream;
 use roomkit_ai::ProviderError;
 use roomkit_core::model::{ChannelId, InboundMessage};
 use serde_json::Value;
+use tokio::runtime::Handle;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
@@ -208,12 +210,14 @@ pub struct BuzzRelay {
     reach: Reach,
 }
 
-/// A started source's task. Dropped, it asks the task to stop and ends
-/// it, and with it the presence heartbeat and the connection.
+/// A started source's task, and the runtime it runs on, where its stop
+/// waits for it. Dropped, it asks the task to stop and ends it, and with it
+/// the presence heartbeat and the connection.
 #[derive(Debug)]
 struct Running {
     stop: Stop,
     task: JoinHandle<()>,
+    runtime: Handle,
 }
 
 impl Drop for Running {
@@ -413,7 +417,7 @@ impl BuzzRelay {
         {
             return Err(refused("the source is started already"));
         }
-        let runtime = tokio::runtime::Handle::try_current()
+        let runtime = Handle::try_current()
             .map_err(|_| refused("the source starts within a Tokio runtime"))?;
         let (events, received) = mpsc::unbounded_channel();
         let (turns, handled) = if self.setup.binding.turns {
@@ -444,6 +448,7 @@ impl BuzzRelay {
         *running = Some(Running {
             stop,
             task: runtime.spawn(runner.run()),
+            runtime,
         });
         Ok(BuzzEvents { received, turns })
     }
@@ -462,43 +467,70 @@ impl BuzzRelay {
     /// closes, each answer awaited as buzzkit awaits it. It waits a minute
     /// at most, then ends the connection without waiting.
     ///
+    /// Once begun, the stop runs to its end: one whose caller stops waiting
+    /// for it still says its goodbye and closes, as Python's closes its
+    /// client however its stop ends.
+    ///
     /// A source that ended by itself keeps its error, as Python's does: one
     /// the relay closed with 1008 is stopped, its error the community
     /// deleted.
     pub async fn stop(&self) {
-        self.end(Stop::ask).await;
+        self.stopping().await;
+    }
+
+    /// [`stop`](Self::stop), begun here, before it is awaited: for a
+    /// binding, whose caller may never await it.
+    #[doc(hidden)]
+    pub fn stopping(&self) -> impl Future<Output = ()> + Send + 'static {
+        Self::waited(self.ending(Stop::ask))
     }
 
     /// Closes a started source's connection without its goodbye: what
     /// Python's `start()` does as it is cancelled, which closes its client
     /// and says neither offline nor its leave. A binding's, whose start was
-    /// cancelled; otherwise as [`stop`](Self::stop).
+    /// cancelled; otherwise as [`stop`](Self::stop), begun here, before it
+    /// is awaited.
     #[doc(hidden)]
-    pub async fn close(&self) {
-        self.end(Stop::ask_close).await;
+    pub fn close(&self) -> impl Future<Output = ()> + Send + 'static {
+        Self::waited(self.ending(Stop::ask_close))
     }
 
-    /// Ends a started source's task, asked as `ask` asks it.
-    async fn end(&self, ask: fn(&Stop)) {
+    /// Asks a started source's task to end, as `ask` asks it, and waits for
+    /// that end in a task of its own on the source's runtime: what is
+    /// begun ends, whoever waits for it.
+    fn ending(&self, ask: fn(&Stop)) -> Option<JoinHandle<()>> {
         let running = self
             .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
-        let Some(mut running) = running else {
+        let Some(running) = running else {
             self.shared.stopped_untold();
-            return;
+            return None;
         };
         // Asked before the status is set: the task, which reads the stop
         // once the status is locked, sets none after it.
         ask(&running.stop);
         self.shared.stopped_untold();
+        let runtime = running.runtime.clone();
+        Some(runtime.spawn(Self::end_of(running, Arc::clone(&self.shared))))
+    }
+
+    /// Waits for `running`'s task to end, a minute at most, then ends it.
+    async fn end_of(mut running: Running, shared: Arc<Shared>) {
         let ended = tokio::time::timeout(STOP_PATIENCE, &mut running.task).await;
         if ended.is_err() {
             running.task.abort();
             // Aborted, the task does not reach its end, where the error is
             // cleared.
-            self.shared.ended_untold();
+            shared.ended_untold();
+        }
+    }
+
+    /// Returns once `ending`, an end begun, is over.
+    async fn waited(ending: Option<JoinHandle<()>>) {
+        if let Some(ending) = ending {
+            drop(ending.await);
         }
     }
 

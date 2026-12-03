@@ -7,7 +7,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_util::{SinkExt as _, StreamExt as _};
+use futures_util::{FutureExt as _, SinkExt as _, StreamExt as _};
 use roomkit::providers::buzz::BuzzRelayProvider as _;
 use roomkit_core::model::{
     ChannelId, ChannelType, EventContent, EventSource, RoomEvent, RoomId, TextContent,
@@ -141,6 +141,43 @@ async fn a_closed_source_says_no_goodbye() {
         after.push(frame);
     }
     assert_eq!(after, [json!({"close": 1000})]);
+}
+
+// A stop whose caller stops waiting once it began runs to its end: the
+// goodbye said and the connection closed with 1000, as Python's stop
+// closes its client however its stop ends.
+#[tokio::test]
+async fn a_stop_cut_once_begun_says_its_goodbye_and_closes() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (read, mut frames) = mpsc::unbounded_channel();
+    let connection = tokio::spawn(reading_relay(listener, read, true));
+    let relay = relay_at(&format!("ws://127.0.0.1:{port}"), |config| {
+        config.auto_join = false;
+    });
+    let _events = relay.start().unwrap();
+    while frames.recv().await.unwrap()[1]["kind"] != 20001 {}
+    // Polled once, the stop begins; its caller waits no more.
+    let cut = relay.stop().now_or_never();
+    assert!(cut.is_none(), "the stop ended before it was cut");
+    connection.await.unwrap();
+    let mut after = Vec::new();
+    while let Ok(frame) = frames.try_recv() {
+        after.push(frame);
+    }
+    let said: Vec<&Value> = after
+        .iter()
+        .map(|frame| {
+            let content = &frame[1]["content"];
+            if content.is_null() {
+                &frame[0]
+            } else {
+                content
+            }
+        })
+        .collect();
+    assert_eq!(said, [&json!("offline"), &json!("CLOSE"), &Value::Null]);
+    assert_eq!(after.last(), Some(&json!({"close": 1000})));
 }
 
 // The replay serves a refusal as a connection lost: a bridge nothing
