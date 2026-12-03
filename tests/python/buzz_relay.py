@@ -772,10 +772,15 @@ class _Served:
 
     async def _answered(self, answer: Any, event_id: str | None) -> None:
         """The OK `answer` says of the client's event (None: its AUTH):
-        accepted with no words by default, none where it is not answered."""
+        accepted with no words by default, none where it is not answered,
+        the socket closed in its place where it ``closes``. A wait for an OK
+        the close ends is the source's to end: it is not marked unanswered."""
         answer = answer if isinstance(answer, dict) else {}
         if answer.get("answered") is False:
             self.fake.replay.not_answering(event_id)
+            return
+        if answer.get("closes") is not None:
+            await self._close_with(int(answer["closes"]))
             return
         accepted = answer.get("accepted")
         accepted = accepted if isinstance(accepted, bool) else True

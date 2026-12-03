@@ -2,6 +2,7 @@
 //! connection to the relay and hands on what it reads of one channel.
 
 mod backoff;
+mod closed;
 mod connection;
 mod failure;
 mod frame;

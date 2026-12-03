@@ -13,10 +13,12 @@ use nostr::{Event, JsonUtil as _};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
-use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::error::ProtocolError;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_tungstenite::tungstenite::{Error, Message};
 
+use super::closed::{Close, Closes};
 use super::pace::{ANSWER_TIMEOUT, Awaited, Pace};
 use super::reach::Reach;
 use super::reader::Reader;
@@ -75,6 +77,9 @@ pub(super) struct Wire {
     /// The code of the close that ended the connection: the relay's, or the
     /// client's, where one ended it.
     pub(super) close_code: Option<u16>,
+    /// The close frames received and sent, for the words of a send on the
+    /// connection once it is closed.
+    pub(super) closes: Closes,
 }
 
 pub(super) type Shared = Arc<Mutex<Wire>>;
@@ -235,6 +240,9 @@ impl Connection {
             .await
             .send(Message::Close(Some(close)))
             .await;
+        if sent.is_ok() {
+            wire(&self.shared).closes.sent(Close::new(1000, ""));
+        }
         let reader = self
             .reader
             .lock()
@@ -250,9 +258,27 @@ impl Connection {
         }
     }
 
+    /// Sends `frame`.
+    ///
+    /// # Errors
+    ///
+    /// The words of the failure: websockets' where the connection is
+    /// closed.
     async fn send(&self, frame: String) -> Result<(), String> {
         let sent = self.sink.lock().await.send(Message::text(frame)).await;
-        sent.map_err(|error| error.to_string())
+        sent.map_err(|error| {
+            let closed = matches!(
+                error,
+                Error::AlreadyClosed
+                    | Error::ConnectionClosed
+                    | Error::Protocol(ProtocolError::SendAfterClosing)
+            );
+            if closed {
+                wire(&self.shared).closes.words()
+            } else {
+                error.to_string()
+            }
+        })
     }
 }
 

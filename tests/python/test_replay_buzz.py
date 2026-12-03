@@ -37,7 +37,7 @@ class EverySessionAndReadingIsAsPython(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("roomkit.sources.buzz", "WARNING"):
             counts, wrong = await every_inbound()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 216, "the crate's": 30})
+        self.assertEqual(counts, {"as Python": 217, "the crate's": 30})
 
 
 if __name__ == "__main__":

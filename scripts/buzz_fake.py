@@ -72,15 +72,19 @@ LEAVE = 9022
 @dataclass(frozen=True)
 class Answer:
     """What the relay answers an event a client publishes, or its AUTH:
-    accepted or not, the OK's message, or no answer at all."""
+    accepted or not, the OK's message, or no answer at all; ``closes``,
+    the code it closes the socket with in place of an event's OK."""
 
     accepted: bool = True
     message: str = ""
     silent: bool = False
+    closes: int | None = None
 
     def written(self) -> dict[str, Any]:
         if self.silent:
             return {"answered": False}
+        if self.closes is not None:
+            return {"closes": self.closes}
         return {"accepted": self.accepted, "message": self.message}
 
 
@@ -90,6 +94,10 @@ SILENT = Answer(silent=True)
 
 def rejected(message: str) -> Answer:
     return Answer(accepted=False, message=message)
+
+
+def closing(code: int) -> Answer:
+    return Answer(closes=code)
 
 
 # The NOTICE a frame of a given size is made of: its text padded.
@@ -133,7 +141,8 @@ class Attempt:
     ``at_challenge``, a ``Raw`` frame sent in place of it. ``auth``: how
     it answers the AUTH; ``close_at_auth``: the code it closes the socket
     with instead. ``answers``: how it answers an event of each kind the
-    client publishes, accepted by default. ``stored``: the events it sends
+    client publishes, accepted by default, or the code it closes the socket
+    with in place of the answer. ``stored``: the events it sends
     after REQ, before EOSE. ``live``: the events the generator sends once
     the session is settled, one at a time. ``beats``: the presence
     heartbeats the generator lets the source take. ``ending``: what ends
@@ -537,7 +546,9 @@ class Fake:
         elif kind == "EVENT":
             event = message[1]
             answer = connection.attempt.answer_to(event["kind"])
-            if not answer.silent:
+            if answer.closes is not None:
+                connection.close(answer.closes)
+            elif not answer.silent:
                 connection.send(["OK", event["id"], answer.accepted, answer.message])
             if event["kind"] == PRESENCE:
                 connection.presences += 1

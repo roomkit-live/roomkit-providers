@@ -64,7 +64,7 @@ from buzz_events import (
     schnorr,
     signed,
 )
-from buzz_fake import JOIN, PRESENCE, SILENT, Attempt, Raw, rejected
+from buzz_fake import JOIN, PRESENCE, SILENT, Attempt, Raw, closing, rejected
 from buzz_reach import AUTHORITY_FILE, CLOSES, TUNNEL
 
 
@@ -230,6 +230,15 @@ run(
     Attempt(answers=((JOIN, rejected("restricted: channel is private")),)),
 )
 run("a_join_unanswered", ANSWERS, SESSION, Attempt(answers=((JOIN, SILENT),)))
+# The relay closes the socket in place of the join's OK: buzzkit fails the
+# publication at once (PR #4, 0.3.2), where it waited out its 20 s before.
+run(
+    "a_join_the_relay_closes_on",
+    ANSWERS,
+    SESSION,
+    Attempt(answers=((JOIN, closing(1011)),)),
+    Attempt(),
+)
 run(
     "a_presence_not_accepted",
     ANSWERS,

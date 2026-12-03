@@ -300,14 +300,7 @@ impl Served<'_> {
                     return false;
                 }
                 if let Some(code) = self.attempt["close_at_auth"].as_u64() {
-                    let code = u16::try_from(code).unwrap();
-                    self.frames
-                        .push(json!({"relay closes": {"code": code, "reason": ""}}));
-                    let close = CloseFrame {
-                        code: CloseCode::from(code),
-                        reason: "".into(),
-                    };
-                    drop(socket.send(Message::Close(Some(close))).await);
+                    self.close(socket, code).await;
                     return false;
                 }
                 let auth = &self.attempt["auth"];
@@ -336,11 +329,29 @@ impl Served<'_> {
         false
     }
 
+    /// Starts the closing handshake with `code`, recorded.
+    async fn close(&mut self, socket: &mut Socket, code: u64) {
+        let code = u16::try_from(code).unwrap();
+        self.frames
+            .push(json!({"relay closes": {"code": code, "reason": ""}}));
+        let close = CloseFrame {
+            code: CloseCode::from(code),
+            reason: "".into(),
+        };
+        drop(socket.send(Message::Close(Some(close))).await);
+    }
+
     /// The OK `answer` says, of the client's event: accepted with no words
-    /// by default, none where it is not answered.
+    /// by default, none where it is not answered, the socket closed in its
+    /// place where it `closes`. A wait for an OK the close ends is the
+    /// source's to end: it is not marked unanswered.
     async fn answered(&mut self, socket: &mut Socket, answer: &Value, awaited: Unanswered) {
         if answer["answered"] == false {
             self.script.not_answering(awaited);
+            return;
+        }
+        if let Some(code) = answer["closes"].as_u64() {
+            self.close(socket, code).await;
             return;
         }
         let accepted = answer["accepted"].as_bool().unwrap_or(true);

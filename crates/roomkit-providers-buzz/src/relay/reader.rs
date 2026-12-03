@@ -17,6 +17,7 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::{Error, Message};
 
+use super::closed::Close;
 use super::connection::{Answer, Item, Shared, Sink, closed_before_auth, wire};
 use super::frame::{self, Known, Read};
 use super::socket::Socket;
@@ -88,8 +89,13 @@ impl Reader {
                 Some(Ok(Message::Close(frame))) => {
                     // The echo is sent on the next read; the connection
                     // ends after it.
-                    let code = frame.map_or(1005, |frame| u16::from(frame.code));
-                    wire(&self.shared).close_code.get_or_insert(code);
+                    let close = frame.map_or_else(
+                        || Close::new(1005, ""),
+                        |frame| Close::new(u16::from(frame.code), frame.reason.as_str()),
+                    );
+                    let mut wire = wire(&self.shared);
+                    wire.close_code.get_or_insert(close.code);
+                    wire.closes.received(close);
                     continue;
                 }
                 Some(Ok(Message::Pong(_))) => {
@@ -108,17 +114,8 @@ impl Reader {
     /// websockets' close, 1011, without waiting for its echo.
     async fn unanswered_ping(&self) {
         tracing::warn!("the relay answered no ping within 20 s, closing");
-        let close = CloseFrame {
-            code: CloseCode::Error,
-            reason: "keepalive ping timeout".into(),
-        };
-        drop(
-            self.sink
-                .lock()
-                .await
-                .send(Message::Close(Some(close)))
-                .await,
-        );
+        self.closing(CloseCode::Error, "keepalive ping timeout")
+            .await;
     }
 
     /// The end of a connection whose relay sent a frame past the limit:
@@ -127,17 +124,26 @@ impl Reader {
         let reason = format!("frame with {size} bytes exceeds limit of {limit} bytes");
         tracing::warn!(%reason, "the relay sent a frame past the limit, closing");
         wire(&self.shared).close_code.get_or_insert(1009);
+        self.closing(CloseCode::Size, &reason).await;
+    }
+
+    /// Sends the client's close, of `code` and `reason`, recorded where it
+    /// went out.
+    async fn closing(&self, code: CloseCode, reason: &str) {
         let close = CloseFrame {
-            code: CloseCode::Size,
-            reason: reason.into(),
+            code,
+            reason: reason.to_owned().into(),
         };
-        drop(
-            self.sink
-                .lock()
-                .await
-                .send(Message::Close(Some(close)))
-                .await,
-        );
+        let sent = self
+            .sink
+            .lock()
+            .await
+            .send(Message::Close(Some(close)))
+            .await;
+        if sent.is_ok() {
+            let close = Close::new(u16::from(code), reason);
+            wire(&self.shared).closes.sent(close);
+        }
     }
 
     /// Settles what waits on the connection, once it ended: the AUTH, with
