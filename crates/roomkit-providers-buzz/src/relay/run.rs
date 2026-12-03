@@ -178,7 +178,15 @@ impl Runner {
         self.status(RelayStatus::Connected, None);
         *backoff = INITIAL_BACKOFF;
         if self.setup.config.auto_join {
-            self.join(&connection).await;
+            // A stop says its goodbye at once, as Python's stop() does
+            // while the join still waits for its answer.
+            tokio::select! {
+                () = self.join(&connection) => {}
+                () = self.stop.wait() => {
+                    self.goodbye(&connection, false).await;
+                    return None;
+                }
+            }
         }
         let ended = self.subscribed(&connection, owner, started_at).await;
         let close_code = connection.close_code();
