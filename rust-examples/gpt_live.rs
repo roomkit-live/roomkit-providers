@@ -10,33 +10,31 @@ mod call;
 #[path = "gpt_live/check.rs"]
 mod check;
 #[cfg(feature = "local-audio")]
+#[path = "gpt_live/headset.rs"]
+mod headset;
+#[path = "gpt_live/hosted.rs"]
+mod hosted;
+#[cfg(feature = "local-audio")]
 #[path = "gpt_live/local.rs"]
 mod local;
 #[path = "gpt_live/mock.rs"]
 mod mock;
 #[cfg(any(feature = "local-audio", test))]
+#[path = "gpt_live/order_conversation.rs"]
+mod order_conversation;
+#[cfg(any(feature = "local-audio", test))]
 #[path = "gpt_live/orders.rs"]
 mod orders;
+#[cfg(test)]
+#[path = "gpt_live/orders_tests.rs"]
+mod orders_tests;
 #[path = "gpt_live/server.rs"]
 mod server;
 
 use roomkit::ChannelError;
-use roomkit_providers_openai::live::{HostedReasoning, OpenAiLiveConfig};
 use std::{env, time::Duration};
 use tokio::net::TcpListener;
 
-fn hosted() -> Result<OpenAiLiveConfig, ChannelError> {
-    let key = env::var("OPENAI_API_KEY")
-        .ok()
-        .filter(|v| !v.trim().is_empty())
-        .ok_or("set OPENAI_API_KEY in the server environment before starting the call")?;
-    let backend = env::var("OPENAI_REASONING_MODEL").unwrap_or_else(|_| "gpt-5.6-terra".to_owned());
-    let mut config = OpenAiLiveConfig::hosted(key, HostedReasoning::new(backend));
-    if let Ok(model) = env::var("OPENAI_LIVE_MODEL") {
-        config.model = model;
-    }
-    Ok(config)
-}
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
     let args: Vec<_> = env::args().skip(1).collect();
@@ -76,8 +74,12 @@ async fn main() -> Result<(), ChannelError> {
         tokio::spawn(mock::listen(peer));
         config
     } else {
-        hosted()?
+        hosted::config()?
     };
+    #[cfg(feature = "local-audio")]
+    if mode == "--local-orders" {
+        return order_conversation::run(config).await;
+    }
     #[cfg(feature = "local-audio")]
     if mode.starts_with("--local") {
         return local::run(config, mode).await;

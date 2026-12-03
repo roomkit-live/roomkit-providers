@@ -1,22 +1,22 @@
 //! Order tracking for the local GPT-Live conversation.
 use roomkit::{ChannelError, model::Metadata};
-use roomkit_ai::{SkillRegistry, ToolError, ToolHandler, ToolResult};
-use roomkit_realtime::RealtimeVoiceChannelOptions;
+use roomkit_ai::{ToolError, ToolResult};
 use serde_json::{Value, json};
-use std::{path::Path, sync::Arc};
+use std::path::{Path, PathBuf};
 
-const TOOL: &str = "get_order_status";
+pub(super) const TOOL: &str = "get_order_status";
 
-pub(super) fn configure(options: &mut RealtimeVoiceChannelOptions) -> Result<(), ChannelError> {
-    let skills = SkillRegistry::default();
+pub(super) fn skill_dir() -> Result<PathBuf, ChannelError> {
     // A standalone copy ships its skill beside the executable. Cargo runs use the source tree.
     let bundled = std::env::current_exe()?
         .with_file_name("skills")
         .join("order-status");
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("gpt_live/skills/order-status");
-    skills.register(if bundled.is_dir() { bundled } else { source })?;
-    options.skills = Some(Arc::new(skills));
-    options.tools = Some(vec![json!({
+    Ok(if bundled.is_dir() { bundled } else { source })
+}
+
+pub(super) fn definition() -> Value {
+    json!({
         "name": TOOL,
         "description": "Look up the current status of a demo order using the number supplied by the caller.",
         "parameters": {
@@ -25,14 +25,14 @@ pub(super) fn configure(options: &mut RealtimeVoiceChannelOptions) -> Result<(),
             "required": ["order_number"],
             "additionalProperties": false
         }
-    })]);
-    options.tool_handler = Some(ToolHandler::new(|name, args| async move {
-        if name != TOOL {
-            return Err(ToolError::unserved(name));
-        }
-        lookup(&args)
-    }));
-    Ok(())
+    })
+}
+
+pub(super) async fn handle(name: String, args: Metadata) -> Result<ToolResult, ToolError> {
+    if name != TOOL {
+        return Err(ToolError::unserved(name));
+    }
+    lookup(&args)
 }
 
 fn lookup(args: &Metadata) -> Result<ToolResult, ToolError> {
@@ -53,7 +53,3 @@ fn lookup(args: &Metadata) -> Result<ToolResult, ToolError> {
         json!({"order_number": number, "status": status}),
     ))
 }
-
-#[cfg(test)]
-#[path = "orders_tests.rs"]
-mod tests;

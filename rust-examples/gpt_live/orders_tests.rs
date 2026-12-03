@@ -1,8 +1,16 @@
-use super::*;
 use crate::{call, mock};
+use crate::{
+    order_conversation,
+    orders::{self, TOOL},
+};
 use futures_util::StreamExt;
 use roomkit::model::ParticipantId;
+use roomkit::{ChannelError, model::Metadata};
+use roomkit_ai::ToolResult;
+use roomkit_realtime::RealtimeVoiceChannelOptions;
 use roomkit_realtime::{MockRealtimeTransport, StartSessionOptions};
+use serde_json::{Value, json};
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{WebSocketStream, accept_async};
@@ -89,12 +97,12 @@ async fn the_headset_skill_and_tool_complete_a_lookup_on_one_hosted_session() {
     let (listener, config) = mock::endpoint().await.unwrap();
     let caller = async {
         let transport = Arc::new(MockRealtimeTransport::default());
-        let mut options = RealtimeVoiceChannelOptions {
+        let options = RealtimeVoiceChannelOptions {
             input_sample_rate: 24_000,
             output_sample_rate: 24_000,
             ..Default::default()
         };
-        configure(&mut options)?;
+        let options = order_conversation::with_orders(options)?;
         let (kit, channel, room) = call::room(
             config,
             Arc::<MockRealtimeTransport>::clone(&transport),
@@ -134,18 +142,22 @@ async fn the_headset_skill_and_tool_complete_a_lookup_on_one_hosted_session() {
     .unwrap();
 }
 
-#[test]
-fn demo_orders_distinguish_shipped_unknown_and_invalid_numbers() {
+#[tokio::test]
+async fn demo_orders_distinguish_shipped_unknown_and_invalid_numbers() {
     let args = |number: &str| Metadata::from_iter([("order_number".into(), json!(number))]);
     for (number, status) in [("1042", "shipped"), ("9999", "not_found")] {
-        let result = lookup(&args(number)).unwrap();
+        let result = orders::handle(TOOL.into(), args(number)).await.unwrap();
         assert_eq!(
             result,
             ToolResult::Json(json!({"order_number":number,"status":status}))
         );
     }
-    assert!(lookup(&Metadata::new()).is_err());
-    assert!(lookup(&args("73")).is_err());
-    assert!(lookup(&args("10AB")).is_err());
-    assert!(lookup(&Metadata::from_iter([("order_number".into(), json!(73))])).is_err());
+    for invalid in [
+        Metadata::new(),
+        args("73"),
+        args("10AB"),
+        Metadata::from_iter([("order_number".into(), json!(73))]),
+    ] {
+        assert!(orders::handle(TOOL.into(), invalid).await.is_err());
+    }
 }
