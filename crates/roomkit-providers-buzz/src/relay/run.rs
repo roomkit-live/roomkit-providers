@@ -102,6 +102,25 @@ struct Closed {
     made_at: Option<f64>,
 }
 
+/// The presence heartbeat's task, ended once its handle is dropped: with
+/// the source's task, aborted where the source is dropped, it would
+/// otherwise go on announcing the agent online, its connection kept open.
+struct Heartbeat(JoinHandle<()>);
+
+impl Heartbeat {
+    /// Ends the heartbeat, and waits until it ended.
+    async fn ended(mut self) {
+        self.0.abort();
+        drop((&mut self.0).await);
+    }
+}
+
+impl Drop for Heartbeat {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 /// A started source's task.
 pub(crate) struct Runner {
     pub(crate) agent: Arc<Agent>,
@@ -257,8 +276,7 @@ impl Runner {
         let presence = self.presence(connection);
         let ended = self.read(connection, owner, started_at).await;
         if let Some(presence) = presence {
-            presence.abort();
-            drop(presence.await);
+            presence.ended().await;
         }
         ended
     }
@@ -293,13 +311,13 @@ impl Runner {
 
     /// The presence heartbeat, where the configuration announces it: online
     /// at once, then every 30 seconds.
-    fn presence(&self, connection: &Arc<Connection>) -> Option<JoinHandle<()>> {
+    fn presence(&self, connection: &Arc<Connection>) -> Option<Heartbeat> {
         if !self.setup.config.announce_presence {
             return None;
         }
         let (connection, agent) = (Arc::clone(connection), Arc::clone(&self.agent));
         let (pace, stop) = (self.pace.clone(), self.stop.clone());
-        Some(tokio::spawn(async move {
+        Some(Heartbeat(tokio::spawn(async move {
             while !stop.asked() {
                 let published = match agent.signer.presence("online") {
                     Ok(event) => connection.publish(&event, &pace).await.map(drop),
@@ -313,7 +331,7 @@ impl Runner {
                 }
                 (pace.heartbeat)(PRESENCE_INTERVAL).await;
             }
-        }))
+        })))
     }
 
     /// Reads the subscription until it ends.

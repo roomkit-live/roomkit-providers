@@ -150,7 +150,8 @@ pub struct BuzzRelay {
     reach: Reach,
 }
 
-/// A started source's task. Dropped, it ends the task.
+/// A started source's task. Dropped, it asks the task to stop and ends
+/// it, and with it the presence heartbeat and the connection.
 #[derive(Debug)]
 struct Running {
     stop: Stop,
@@ -159,6 +160,7 @@ struct Running {
 
 impl Drop for Running {
     fn drop(&mut self) {
+        self.stop.ask();
         self.task.abort();
     }
 }

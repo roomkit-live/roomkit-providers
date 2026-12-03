@@ -1,6 +1,6 @@
 //! The behaviours the recorded cases do not hold: a provider over a
-//! source gone, a bridge nothing listens on, a relay that stops
-//! answering pings, a source started twice.
+//! source gone, a source dropped once started, a bridge nothing listens
+//! on, a relay that stops answering pings, a source started twice.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -52,6 +52,65 @@ async fn a_provider_over_a_source_gone_sends_nothing() {
     assert_eq!(sent.error.as_deref(), Some("buzz_not_ready"));
     let reacted = provider.send_reaction(&"ab".repeat(32), "+").await.unwrap();
     assert_eq!(reacted.error.as_deref(), Some("buzz_not_ready"));
+}
+
+/// A relay that authenticates the agent, and accepts each event it
+/// publishes where it `accepts_events`, else answers none: each frame it
+/// read is handed to `read`, a close as `{"close": code}`, until the
+/// connection ends.
+async fn reading_relay(
+    listener: TcpListener,
+    read: mpsc::UnboundedSender<Value>,
+    accepts_events: bool,
+) {
+    let (stream, _) = listener.accept().await.unwrap();
+    let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+    let challenge = json!(["AUTH", "challenge"]).to_string();
+    socket.send(Message::text(challenge)).await.unwrap();
+    while let Some(Ok(message)) = socket.next().await {
+        let frame: Value = match message {
+            Message::Text(text) => serde_json::from_str(text.as_str()).unwrap(),
+            Message::Close(Some(close)) => json!({"close": u16::from(close.code)}),
+            Message::Close(None)
+            | Message::Binary(_)
+            | Message::Ping(_)
+            | Message::Pong(_)
+            | Message::Frame(_) => continue,
+        };
+        if frame[0] == "AUTH" || (frame[0] == "EVENT" && accepts_events) {
+            let ok = json!(["OK", frame[1]["id"], true, ""]).to_string();
+            drop(socket.send(Message::text(ok)).await);
+        }
+        drop(read.send(frame));
+    }
+}
+
+// A dropped source cannot say its goodbye: it closes its connection, and
+// its presence heartbeat ends with it, even while it waits for the answer
+// to an online the relay never gives.
+#[tokio::test]
+async fn a_dropped_source_closes_its_connection_and_sends_no_more() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (read, mut frames) = mpsc::unbounded_channel();
+    let connection = tokio::spawn(reading_relay(listener, read, false));
+    let relay = relay_at(&format!("ws://127.0.0.1:{port}"), |config| {
+        config.auto_join = false;
+    });
+    let provider = Buzz::new(&relay);
+    let _events = relay.start().unwrap();
+    while frames.recv().await.unwrap()[1]["kind"] != 20001 {}
+    drop(relay);
+    let closed = tokio::time::timeout(Duration::from_secs(5), connection).await;
+    assert!(
+        closed.is_ok(),
+        "the dropped source keeps its connection open"
+    );
+    let sent = provider
+        .send(&agent_says("hello"), RELAY_CHANNEL)
+        .await
+        .unwrap();
+    assert_eq!(sent.error.as_deref(), Some("buzz_not_ready"));
 }
 
 // The replay serves a refusal as a connection lost: a bridge nothing
