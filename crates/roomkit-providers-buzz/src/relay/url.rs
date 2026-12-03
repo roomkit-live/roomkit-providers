@@ -9,8 +9,10 @@ use std::net::IpAddr;
 
 use roomkit_core::rules::python_repr;
 
+pub(crate) use self::iri::{idna, quoted};
 pub(crate) use self::join::joined;
 
+mod iri;
 mod join;
 
 /// A URL split as `urlsplit` splits it.
@@ -241,53 +243,38 @@ fn checked_brackets(netloc: &str) -> Result<(), String> {
     }
 }
 
-/// `text` with each byte of its UTF-8 written `%XX`, but the unreserved
-/// ones and those of `safe`: Python's `quote(text, safe)`.
-pub(crate) fn quoted(text: &str, safe: &str) -> String {
-    let mut written = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric()
-            || b"_.-~".contains(&byte)
-            || safe.as_bytes().contains(&byte)
-        {
-            written.push(char::from(byte));
-        } else {
-            written.push('%');
-            for digit in [byte >> 4, byte & 0x0f] {
-                let digit = char::from_digit(u32::from(digit), 16).unwrap_or('0');
-                written.push(digit.to_ascii_uppercase());
-            }
-        }
-    }
-    written
-}
-
-/// `host` in IDNA, as Python's `host.encode("idna")` writes an IRI's host:
-/// an address, or a name already in ASCII, unchanged.
-///
-/// # Errors
-///
-/// The words of a name IDNA does not write.
-pub(crate) fn idna(host: &str) -> Result<String, String> {
-    if host.is_ascii() || host.parse::<IpAddr>().is_ok() {
-        return Ok(host.to_owned());
-    }
-    match url::Host::parse(host) {
-        Ok(url::Host::Domain(domain)) => Ok(domain),
-        Ok(url::Host::Ipv4(_) | url::Host::Ipv6(_)) => Ok(host.to_owned()),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
 /// `text` with each `%` and two hexadecimal digits written as the byte
-/// they stand for, as Python's `unquote(text, errors="strict")` reads it.
+/// they stand for, as Python's `unquote(text, errors="strict")` reads it:
+/// each run of ASCII decoded on its own, the rest kept as it is.
 ///
 /// # Errors
 ///
-/// Python's words of bytes that are no UTF-8.
+/// Python's words of the bytes of a run that are no UTF-8, their position
+/// counted within the run.
 pub(crate) fn unquoted(text: &str) -> Result<String, String> {
-    let mut bytes = Vec::with_capacity(text.len());
-    let mut rest = text.as_bytes();
+    let mut written = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(first) = rest.chars().next() {
+        let ascii = first.is_ascii();
+        let end = rest
+            .find(|c: char| c.is_ascii() != ascii)
+            .unwrap_or(rest.len());
+        let (run, after) = rest.split_at_checked(end).unwrap_or((rest, ""));
+        if ascii {
+            written.push_str(&run_unquoted(run)?);
+        } else {
+            written.push_str(run);
+        }
+        rest = after;
+    }
+    Ok(written)
+}
+
+/// A run of ASCII with its escapes decoded: Python's `unquote_to_bytes`,
+/// then UTF-8, strictly.
+fn run_unquoted(run: &str) -> Result<String, String> {
+    let mut bytes = Vec::with_capacity(run.len());
+    let mut rest = run.as_bytes();
     while let Some((first, after)) = rest.split_first() {
         let escaped = after.split_at_checked(2).filter(|_| *first == b'%');
         if let Some(([high, low], past)) = escaped
@@ -311,16 +298,23 @@ fn hex_digit(sign: u8) -> Option<u8> {
         .and_then(|digit| u8::try_from(digit).ok())
 }
 
-/// Python's words of bytes its UTF-8 codec does not decode.
+/// Python's words of bytes its UTF-8 codec does not decode: the byte, or
+/// the range of bytes, that fails, and why.
 fn undecoded(error: &std::string::FromUtf8Error) -> String {
     let at = error.utf8_error().valid_up_to();
-    let byte = error.as_bytes().get(at).copied().unwrap_or_default();
-    let reason = match error.utf8_error().error_len() {
-        None => "unexpected end of data",
-        Some(_) if (0x80..0xc2).contains(&byte) || byte > 0xf4 => "invalid start byte",
-        Some(_) => "invalid continuation byte",
+    let bytes = error.as_bytes();
+    let byte = bytes.get(at).copied().unwrap_or_default();
+    let (end, reason) = match error.utf8_error().error_len() {
+        None => (bytes.len(), "unexpected end of data"),
+        Some(_) if (0x80..0xc2).contains(&byte) || byte > 0xf4 => (at + 1, "invalid start byte"),
+        Some(length) => (at + length, "invalid continuation byte"),
     };
-    format!("'utf-8' codec can't decode byte {byte:#04x} in position {at}: {reason}")
+    if end > at + 1 {
+        let last = end - 1;
+        format!("'utf-8' codec can't decode bytes in position {at}-{last}: {reason}")
+    } else {
+        format!("'utf-8' codec can't decode byte {byte:#04x} in position {at}: {reason}")
+    }
 }
 
 #[cfg(test)]

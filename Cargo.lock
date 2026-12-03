@@ -2682,6 +2682,7 @@ dependencies = [
  "buzz-core",
  "buzz-sdk",
  "futures-util",
+ "idna",
  "nostr",
  "reqwest",
  "roomkit",
@@ -2696,7 +2697,6 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite 0.30.0",
  "tracing",
- "url",
  "uuid",
 ]
 

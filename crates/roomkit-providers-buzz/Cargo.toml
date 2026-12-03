@@ -46,8 +46,8 @@ tokio-tungstenite = { workspace = true, features = ["__rustls-tls"] }
 # configuration the relay's TLS takes.
 tokio-rustls = { workspace = true }
 # A relay's or a proxy's host written in IDNA, as websockets writes an
-# IRI's host.
-url = { workspace = true }
+# IRI's host with Python's codec.
+idna = { workspace = true }
 # The URL and the headers of a bridge's request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.

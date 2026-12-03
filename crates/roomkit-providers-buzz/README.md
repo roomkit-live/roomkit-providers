@@ -39,9 +39,9 @@ while let Some(event) = events.recv().await {
   `http_proxy`, `no_proxy`), and following up to 10 redirects
   (`WEBSOCKETS_MAX_REDIRECTS`); the relay URL's user information is sent
   as its `Authorization`, and a URL that is no ASCII is written in IDNA
-  and quoted. An `https` proxy is reached over TLS, a
-  secure relay's TLS within it; a SOCKS proxy fails the connection, as
-  websockets fails without `python-socks`. One difference: the bytes a
+  as Python's codec writes it (IDNA 2003) and quoted. An `https` proxy is
+  reached over TLS, a secure relay's TLS within it; a SOCKS proxy fails
+  the connection, as websockets fails without `python-socks`. One difference: the bytes a
   proxy sends after its 2xx are kept for the tunnel, as RFC 9110 has it,
   where websockets drops them.
 - `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP

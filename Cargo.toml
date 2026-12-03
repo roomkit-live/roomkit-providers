@@ -107,6 +107,9 @@ tracing = { version = "0.1", default-features = false }
 # The URL parser `reqwest` reads a URL with: the 2.x line, so that a tree
 # holds one version of it, the client's.
 url = "2.5"
+# UTS 46, the version `url` brings, for a name written in IDNA as Python's
+# codec writes it.
+idna = { version = "1.1", default-features = false, features = ["std", "compiled_data"] }
 uuid = { version = "1", default-features = false }
 # The public web PKI roots a provider's server is checked against where the
 # system holds no authority at all.

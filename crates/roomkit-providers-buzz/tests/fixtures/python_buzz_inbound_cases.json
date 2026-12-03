@@ -41056,6 +41056,758 @@
    }
   },
   {
+   "name": "a_relay_host_with_a_sharp_s_through_a_proxy",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://fa\u00df.de/",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {}
+    ],
+    "environment": {
+     "http_proxy": "http://127.0.0.1:<proxy port>"
+    },
+    "proxy": [
+     "tunnel"
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "fass.de",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://xn--fa-hia.de"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": [
+     {
+      "method": "CONNECT",
+      "target": "fass.de:80",
+      "headers": [
+       [
+        "host",
+        "fass.de"
+       ],
+       [
+        "user-agent",
+        "<user agent>"
+       ]
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_relay_host_with_an_empty_label",
+   "kinds": [
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://b\u00fccher..example/",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_relay_host_with_a_label_of_64_octets",
+   "kinds": [
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://b\u00fccher.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example/",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_proxy_host_with_an_empty_label",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://pr\u00f8xy..example:<proxy port>"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_host_with_a_label_of_64_octets",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://pr\u00f8xy.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example:<proxy port>"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "label empty or too long"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_relay_reached_at_an_address_in_fullwidth_digits",
+   "kinds": [
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://\uff11\uff12\uff17.\uff10.\uff10.\uff11:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
    "name": "a_message",
    "kinds": [
     "message",
@@ -43130,6 +43882,330 @@
      "port": 443,
      "username": null,
      "password": null
+    }
+   }
+  },
+  {
+   "name": "a_relay_host_with_a_sharp_s",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://fa\u00df.de/"
+   },
+   "expected": {
+    "result": {
+     "secure": false,
+     "host": "fass.de",
+     "port": 80,
+     "resource_name": "/",
+     "user_info": null
+    }
+   }
+  },
+  {
+   "name": "a_relay_host_with_a_final_sigma_and_a_joiner",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://\u03c3\u03bf\u03c6\u03bf\u03c2.a\u200db.example/"
+   },
+   "expected": {
+    "result": {
+     "secure": false,
+     "host": "xn--0xaakcn.ab.example",
+     "port": 80,
+     "resource_name": "/",
+     "user_info": null
+    }
+   }
+  },
+  {
+   "name": "a_relay_host_with_a_trailing_dot",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://b\u00fccher.example./"
+   },
+   "expected": {
+    "result": {
+     "secure": false,
+     "host": "xn--bcher-kva.example.",
+     "port": 80,
+     "resource_name": "/",
+     "user_info": null
+    }
+   }
+  },
+  {
+   "name": "a_relay_host_whose_label_is_empty",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://b\u00fccher..example/"
+   },
+   "expected": {
+    "result": {
+     "refused": "label empty or too long"
+    }
+   }
+  },
+  {
+   "name": "a_relay_host_whose_label_has_64_octets",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://b\u00fccher.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example/"
+   },
+   "expected": {
+    "result": {
+     "refused": "label empty or too long"
+    }
+   }
+  },
+  {
+   "name": "a_relay_host_whose_label_in_punycode_is_too_long",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4\u00e4.example/"
+   },
+   "expected": {
+    "result": {
+     "refused": "label empty or too long"
+    }
+   }
+  },
+  {
+   "name": "an_ascii_relay_host_whose_last_label_has_64_octets",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://relay.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/\u00e4"
+   },
+   "expected": {
+    "result": {
+     "refused": "label too long"
+    }
+   }
+  },
+  {
+   "name": "a_relay_host_in_fullwidth_digits",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://\uff11\uff12\uff17.\uff10.\uff10.\uff11/"
+   },
+   "expected": {
+    "result": {
+     "secure": false,
+     "host": "127.0.0.1",
+     "port": 80,
+     "resource_name": "/",
+     "user_info": null
+    }
+   }
+  },
+  {
+   "name": "a_relay_user_with_unicode_then_a_byte_that_is_no_utf_8",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://\u00e9%FF:placeholder@relay.example/"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+    }
+   }
+  },
+  {
+   "name": "a_proxy_user_with_unicode_then_a_byte_that_is_no_utf_8",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_proxy",
+   "request": {
+    "proxy": "http://\u00e9%FF:placeholder@127.0.0.1:3128"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+    }
+   }
+  },
+  {
+   "name": "a_relay_user_with_a_sequence_cut_short",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://%E2%82:placeholder@relay.example/"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode bytes in position 0-1: unexpected end of data"
+    }
+   }
+  },
+  {
+   "name": "a_proxy_user_with_a_sequence_cut_short",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_proxy",
+   "request": {
+    "proxy": "http://%E2%82:placeholder@127.0.0.1:3128"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode bytes in position 0-1: unexpected end of data"
+    }
+   }
+  },
+  {
+   "name": "a_relay_user_with_a_sequence_cut_by_unicode",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://%C3\u00e9:placeholder@relay.example/"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode byte 0xc3 in position 0: unexpected end of data"
+    }
+   }
+  },
+  {
+   "name": "a_proxy_user_with_a_sequence_cut_by_unicode",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_proxy",
+   "request": {
+    "proxy": "http://%C3\u00e9:placeholder@127.0.0.1:3128"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode byte 0xc3 in position 0: unexpected end of data"
+    }
+   }
+  },
+  {
+   "name": "a_relay_user_with_a_sequence_with_an_invalid_continuation",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_uri",
+   "request": {
+    "uri": "ws://%F0%9F%41:placeholder@relay.example/"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode bytes in position 0-1: invalid continuation byte"
+    }
+   }
+  },
+  {
+   "name": "a_proxy_user_with_a_sequence_with_an_invalid_continuation",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_proxy",
+   "request": {
+    "proxy": "http://%F0%9F%41:placeholder@127.0.0.1:3128"
+   },
+   "expected": {
+    "result": {
+     "refused": "'utf-8' codec can't decode bytes in position 0-1: invalid continuation byte"
+    }
+   }
+  },
+  {
+   "name": "a_proxy_host_with_a_sharp_s",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_proxy",
+   "request": {
+    "proxy": "http://fa\u00df.de:3128"
+   },
+   "expected": {
+    "result": {
+     "scheme": "http",
+     "host": "fass.de",
+     "port": 3128,
+     "username": null,
+     "password": null
+    }
+   }
+  },
+  {
+   "name": "a_proxy_host_whose_label_is_empty",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_proxy",
+   "request": {
+    "proxy": "http://pr\u00f8xy..example:3128"
+   },
+   "expected": {
+    "result": {
+     "refused": "label empty or too long"
+    }
+   }
+  },
+  {
+   "name": "a_proxy_host_whose_label_has_64_octets",
+   "kinds": [
+    "reach",
+    "reader"
+   ],
+   "call": "parse_proxy",
+   "request": {
+    "proxy": "http://pr\u00f8xy.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example:3128"
+   },
+   "expected": {
+    "result": {
+     "refused": "label empty or too long"
     }
    }
   },

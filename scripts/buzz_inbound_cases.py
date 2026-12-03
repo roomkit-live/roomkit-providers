@@ -1105,6 +1105,50 @@ proxied(
     proxy=(TUNNEL,),
 )
 
+# websockets writes an IRI's host with Python's codec, IDNA 2003: a sharp s
+# is written ss; an empty label, or one of 64 octets, is refused.
+SIXTY_FOUR = "a" * 64
+proxied(
+    "a_relay_host_with_a_sharp_s_through_a_proxy",
+    given=config(relay_url="ws://fa\u00df.de/"),
+    environment={"http_proxy": PROXY},
+    proxy=(TUNNEL,),
+)
+run(
+    "a_relay_host_with_an_empty_label",
+    SESSION,
+    SESSION,
+    UNREACHED,
+    UNREACHED,
+    given=config(relay_url="ws://b\u00fccher..example/"),
+)
+run(
+    "a_relay_host_with_a_label_of_64_octets",
+    SESSION,
+    SESSION,
+    UNREACHED,
+    UNREACHED,
+    given=config(relay_url=f"ws://b\u00fccher.{SIXTY_FOUR}.example/"),
+)
+proxied(
+    "a_proxy_host_with_an_empty_label",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "http://pr\u00f8xy..example:<proxy port>"},
+)
+proxied(
+    "a_proxy_host_with_a_label_of_64_octets",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": f"http://pr\u00f8xy.{SIXTY_FOUR}.example:<proxy port>"},
+)
+run(
+    "a_relay_reached_at_an_address_in_fullwidth_digits",
+    SESSION,
+    SESSION,
+    given=config(relay_url="ws://\uff11\uff12\uff17.\uff10.\uff10.\uff11:<port>"),
+)
+
 # -- The readers -------------------------------------------------------------------------------
 
 PARSE = "parse_buzz_event"
@@ -1247,6 +1291,68 @@ read(
 )
 read("a_proxy_host_in_unicode", REACH, PROXY_READ, proxy="http://Pr\u00f8xy.Example:3128")
 read("an_https_proxy_host_in_unicode", REACH, PROXY_READ, proxy="https://pr\u00f8xy.example")
+read("a_relay_host_with_a_sharp_s", REACH, URI, uri="ws://fa\u00df.de/")
+read(
+    "a_relay_host_with_a_final_sigma_and_a_joiner",
+    REACH,
+    URI,
+    uri="ws://\u03c3\u03bf\u03c6\u03bf\u03c2.a\u200db.example/",
+)
+read("a_relay_host_with_a_trailing_dot", REACH, URI, uri="ws://b\u00fccher.example./")
+read("a_relay_host_whose_label_is_empty", REACH, URI, uri="ws://b\u00fccher..example/")
+read(
+    "a_relay_host_whose_label_has_64_octets",
+    REACH,
+    URI,
+    uri=f"ws://b\u00fccher.{SIXTY_FOUR}.example/",
+)
+read(
+    "a_relay_host_whose_label_in_punycode_is_too_long",
+    REACH,
+    URI,
+    uri=f"ws://{'\u00e4' * 60}.example/",
+)
+read(
+    "an_ascii_relay_host_whose_last_label_has_64_octets",
+    REACH,
+    URI,
+    uri=f"ws://relay.{SIXTY_FOUR}/\u00e4",
+)
+read(
+    "a_relay_host_in_fullwidth_digits",
+    REACH,
+    URI,
+    uri="ws://\uff11\uff12\uff17.\uff10.\uff10.\uff11/",
+)
+# Python's unquote decodes each run of ASCII on its own, and words a
+# sequence cut short as a range of bytes.
+UNDECODED = {
+    "unicode_then_a_byte_that_is_no_utf_8": "\u00e9%FF",
+    "a_sequence_cut_short": "%E2%82",
+    "a_sequence_cut_by_unicode": "%C3\u00e9",
+    "a_sequence_with_an_invalid_continuation": "%F0%9F%41",
+}
+for name, user in UNDECODED.items():
+    read(f"a_relay_user_with_{name}", REACH, URI, uri=f"ws://{user}:placeholder@relay.example/")
+    read(
+        f"a_proxy_user_with_{name}",
+        REACH,
+        PROXY_READ,
+        proxy=f"http://{user}:placeholder@127.0.0.1:3128",
+    )
+read("a_proxy_host_with_a_sharp_s", REACH, PROXY_READ, proxy="http://fa\u00df.de:3128")
+read(
+    "a_proxy_host_whose_label_is_empty",
+    REACH,
+    PROXY_READ,
+    proxy="http://pr\u00f8xy..example:3128",
+)
+read(
+    "a_proxy_host_whose_label_has_64_octets",
+    REACH,
+    PROXY_READ,
+    proxy=f"http://pr\u00f8xy.{SIXTY_FOUR}.example:3128",
+)
 read(
     "a_proxy_s_credentials_in_unicode",
     REACH,
