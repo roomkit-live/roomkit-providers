@@ -120,11 +120,13 @@ async fn a_dropped_source_closes_its_connection_and_sends_no_more() {
 }
 
 // The replay serves a refusal as a connection lost: a bridge nothing
-// listens on is refused in httpx's words.
+// listens on is refused in httpx's words, and Python's provider warns of
+// it, as of each request that failed.
 #[tokio::test]
 async fn a_bridge_nothing_listens_on_is_refused_in_httpx_words() {
     let relay = relay_at(&format!("ws://127.0.0.1:{}", closed_port().await), |_| {});
-    let sent = Buzz::new(&relay)
+    let provider = Buzz::new(&relay);
+    let sent = provider
         .send(&agent_says("hello"), RELAY_CHANNEL)
         .await
         .unwrap();
@@ -133,6 +135,25 @@ async fn a_bridge_nothing_listens_on_is_refused_in_httpx_words() {
         sent.error.as_deref(),
         Some("All connection attempts failed")
     );
+    let refused = "All connection attempts failed";
+    let (_, warning) = provider
+        .send_warned(&agent_says("hello"), RELAY_CHANNEL)
+        .await
+        .unwrap();
+    assert_eq!(warning, Some(format!("Buzz send failed: {refused}")));
+    let target = "ab".repeat(32);
+    let (_, warning) = provider.send_reaction_warned(&target, "+").await.unwrap();
+    assert_eq!(warning, Some(format!("Buzz reaction failed: {refused}")));
+    let (_, warning) = provider.remove_reaction_warned(&target).await.unwrap();
+    assert_eq!(
+        warning,
+        Some(format!("Buzz reaction removal failed: {refused}"))
+    );
+    let (_, warning) = provider
+        .send_warned(&agent_says(""), RELAY_CHANNEL)
+        .await
+        .unwrap();
+    assert_eq!(warning, None, "an empty message is no failed request");
 }
 
 #[tokio::test]
