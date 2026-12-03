@@ -13,12 +13,14 @@ use roomkit_core::model::{
     ChannelId, ChannelType, EventContent, EventSource, RoomEvent, RoomId, TextContent,
 };
 use serde_json::{Value, json};
+use tokio::io::AsyncReadExt as _;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
+use crate::bridge::Bridge;
 use crate::relay::pace::{Pace, Waiting};
 use crate::replay::RELAY_CHANNEL;
 use crate::{Buzz, BuzzConfig, BuzzEvent, BuzzLog, BuzzRelay, RelayStatus};
@@ -215,6 +217,43 @@ async fn a_bridge_nothing_listens_on_is_refused_in_httpx_words() {
         .await
         .unwrap();
     assert_eq!(warning, None, "an empty message is no failed request");
+}
+
+/// A bridge that reads each request, then holds its connection with no
+/// answer, or resets it where it `resets`.
+async fn wordless_bridge(listener: TcpListener, resets: bool) {
+    let mut held = Vec::new();
+    loop {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        drop(stream.read(&mut [0; 4096]).await);
+        if resets {
+            stream.set_zero_linger().unwrap();
+        } else {
+            held.push(stream);
+        }
+    }
+}
+
+// httpx's ReadTimeout and ReadError have no words: the result names their
+// type, as Python's `exception_text` does, and Python's provider warns of
+// the post in their words, `str()` of the exception, which are none.
+#[tokio::test]
+async fn a_post_that_failed_with_no_words_is_warned_of_with_none() {
+    for (resets, named) in [(false, "ReadTimeout"), (true, "ReadError")] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        tokio::spawn(wordless_bridge(listener, resets));
+        let mut relay = relay_at(&url, |_| {});
+        let read = Duration::from_millis(50);
+        relay.agent_mut().bridge = Bridge::reading_for(&url, AGENT_KEY, read);
+        let provider = Buzz::new(&relay);
+        let (sent, warning) = provider
+            .send_warned(&agent_says("hello"), RELAY_CHANNEL)
+            .await
+            .unwrap();
+        assert_eq!(sent.error.as_deref(), Some(named));
+        assert_eq!(warning.as_deref(), Some("Buzz send failed: "));
+    }
 }
 
 #[tokio::test]

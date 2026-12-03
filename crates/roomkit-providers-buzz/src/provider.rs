@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::BuzzRelay;
 use crate::agent::Agent;
+use crate::bridge::str_of;
 use crate::json::{member, truthy};
 
 /// The provider's name: Python's.
@@ -61,8 +62,9 @@ impl Buzz {
 
     /// Posts the event `signed` builds, as `agent`: the result buzzkit's
     /// answer gives, or the words of what it raised, with the warning
-    /// Python's provider logs of them, which `failed_as` starts, Python's
-    /// words of the call.
+    /// Python's provider logs of it, which `failed_as` starts, Python's
+    /// words of the call, then `str()` of the exception: none where httpx's
+    /// has none, whose type the result names.
     async fn posted(
         agent: &Agent,
         signed: Result<nostr::Event, String>,
@@ -75,7 +77,7 @@ impl Buzz {
         match posted {
             Ok(answer) => Ok((answered(&answer)?, None)),
             Err(words) => {
-                let warning = format!("{failed_as}: {words}");
+                let warning = format!("{failed_as}: {}", str_of(&words));
                 Ok((failed(words), Some(warning)))
             }
         }

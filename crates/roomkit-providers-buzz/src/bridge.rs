@@ -219,13 +219,30 @@ fn headers_of(authorization: &str) -> Result<HeaderMap, String> {
     Ok(headers)
 }
 
+/// What Python's provider says of what httpx raises with no words: the
+/// exception's type, which its result names (`exception_text`).
+const CONNECT_TIMEOUT: &str = "ConnectTimeout";
+const READ_TIMEOUT: &str = "ReadTimeout";
+const READ_ERROR: &str = "ReadError";
+
+/// The words `str()` writes of what a post that failed `failed` raised:
+/// none for an exception of httpx that has none, which `failed` names by
+/// its type. Python's provider warns of a post in those words.
+pub(crate) fn str_of(failed: &str) -> &str {
+    if [CONNECT_TIMEOUT, READ_TIMEOUT, READ_ERROR].contains(&failed) {
+        ""
+    } else {
+        failed
+    }
+}
+
 /// The words of what httpx raises for a transport that failed `transport`'s
 /// way: a connection refused, timed out, lost before the answer's head or
 /// while its body was read, or reset.
 fn transport_words(transport: Transport) -> String {
     let words = match (transport.timed_out, transport.unsent, transport.cut) {
-        (true, true, _) => "ConnectTimeout",
-        (true, false, _) => "ReadTimeout",
+        (true, true, _) => CONNECT_TIMEOUT,
+        (true, false, _) => READ_TIMEOUT,
         (false, true, _) => "All connection attempts failed",
         (false, false, Some(Cut::Length { received, expected })) => {
             return format!(
@@ -237,7 +254,7 @@ fn transport_words(transport: Transport) -> String {
             "peer closed connection without sending complete message body (incomplete chunked \
              read)"
         }
-        (false, false, Some(Cut::Unframed) | None) if transport.os_error.is_some() => "ReadError",
+        (false, false, Some(Cut::Unframed) | None) if transport.os_error.is_some() => READ_ERROR,
         (false, false, Some(Cut::Unframed) | None) => {
             "Server disconnected without sending a response."
         }
