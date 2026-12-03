@@ -128,7 +128,8 @@ class Attempt:
     the client follows: its next connection is the case's next attempt,
     with no backoff between. A location names the fake's ports by their
     placeholders (``<port>``, ``<other port>``, ``<tls port>``).
-    ``challenge``: whether the relay sends NIP-42's challenge. ``auth``: how
+    ``challenge``: whether the relay sends NIP-42's challenge;
+    ``at_challenge``, a ``Raw`` frame sent in place of it. ``auth``: how
     it answers the AUTH; ``close_at_auth``: the code it closes the socket
     with instead. ``answers``: how it answers an event of each kind the
     client publishes, accepted by default. ``stored``: the events it sends
@@ -138,8 +139,10 @@ class Attempt:
     the connection: ``("closed", reason)``, a ``CLOSED`` of the
     subscription; ``("close", code)``, a close frame with ``code``;
     ``("lost", None)``, the TCP connection dropped; ``None``, the source
-    stops. A live item may be a ``Raw`` frame, sent as it is written;
-    ``at_auth``, a ``Raw`` frame sent in place of the AUTH's OK."""
+    stops. ``lasts``: the seconds the source's monotonic clock reads the
+    connection as lasting, passed as its ending is played. A live item may
+    be a ``Raw`` frame, sent as it is written; ``at_auth``, a ``Raw`` frame
+    sent in place of the AUTH's OK."""
 
     refused: bool = False
     unreached: bool = False
@@ -147,6 +150,7 @@ class Attempt:
     location: str | None = None
     redirect: tuple[int, str] | None = None
     challenge: bool = True
+    at_challenge: Raw | None = None
     auth: Answer = ACCEPTED
     close_at_auth: int | None = None
     at_auth: Raw | None = None
@@ -155,6 +159,7 @@ class Attempt:
     live: tuple[dict[str, Any] | Raw, ...] = ()
     beats: int = 0
     ending: tuple[str, Any] | None = None
+    lasts: float = 0.0
 
     def answer_to(self, kind: int) -> Answer:
         return dict(self.answers).get(kind, ACCEPTED)
@@ -178,6 +183,7 @@ class Attempt:
     def silent(self) -> bool:
         """Whether the relay leaves a frame of the client unanswered."""
         unanswered = not self.challenge or self.auth.silent or self.at_auth is not None
+        unanswered = unanswered or self.at_challenge is not None
         return unanswered or any(a.silent for _, a in self.answers)
 
     def written(self) -> dict[str, Any]:
@@ -195,6 +201,8 @@ class Attempt:
             return {"redirect": {"status": self.redirect[0], "location": self.redirect[1]}}
         if not self.challenge:
             written["challenge"] = False
+        elif self.at_challenge is not None:
+            written["at_challenge"] = self.at_challenge.written()
         if self.close_at_auth is not None:
             written["close_at_auth"] = self.close_at_auth
         elif self.at_auth is not None:
@@ -213,6 +221,8 @@ class Attempt:
             written["beats"] = self.beats
         if self.ending is not None:
             written["ending"] = {"by": self.ending[0], "with": self.ending[1]}
+        if self.lasts:
+            written["lasts"] = self.lasts
         return written
 
 
@@ -471,7 +481,9 @@ class Fake:
         connection.flush()
         script.connections.append(connection)
         if answer is None:
-            if attempt.challenge:
+            if attempt.at_challenge is not None:
+                connection.send_raw(attempt.at_challenge)
+            elif attempt.challenge:
                 connection.send(["AUTH", CHALLENGE.format(number + 1)])
             await self._frames(connection, reader)
         writer.close()

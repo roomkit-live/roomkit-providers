@@ -682,6 +682,13 @@ run(
     Attempt(),
 )
 run(
+    "a_challenge_that_is_no_text",
+    LINK,
+    LINK,
+    Attempt(at_challenge=Raw('["AUTH", 5]')),
+    Attempt(),
+)
+run(
     "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
     LINK,
     LINK,
@@ -689,6 +696,32 @@ run(
     Attempt(),
 )
 run("no_challenge", LINK, LINK, Attempt(challenge=False), Attempt())
+# The backoff starts again from its first step only after a connection that
+# lasted 30 s, or a restart (1012); a connection that ends sooner, or one
+# refused, doubles it.
+QUIET = config(auto_join=False, announce_presence=False)
+run(
+    "the_backoff_starts_again_only_after_a_lasting_connection",
+    LINK,
+    LINK,
+    Attempt(lasts=5.0, ending=("lost", None)),
+    Attempt(lasts=5.0, ending=("lost", None)),
+    Attempt(lasts=40.0, ending=("lost", None)),
+    Attempt(upgrade=503),
+    Attempt(lasts=5.0, ending=("close", 1012)),
+    Attempt(lasts=5.0, ending=("lost", None)),
+    Attempt(),
+    given=QUIET,
+)
+run(
+    "a_connection_of_29_seconds_did_not_last",
+    LINK,
+    LINK,
+    Attempt(upgrade=503),
+    Attempt(lasts=29.0, ending=("closed", "")),
+    Attempt(),
+    given=QUIET,
+)
 run(
     "a_restart_before_auth",
     LINK,
@@ -744,12 +777,12 @@ run(
     Attempt(),
 )
 run(
-    "a_backoff_reset_by_a_connection",
+    "a_backoff_reset_by_a_lasting_connection",
     LINK,
     LINK,
     Attempt(auth=NOT_A_MEMBER),
     Attempt(auth=NOT_A_MEMBER),
-    Attempt(ending=("close", 1000)),
+    Attempt(lasts=30.0, ending=("close", 1000)),
     Attempt(auth=NOT_A_MEMBER),
     Attempt(),
 )
@@ -1152,7 +1185,8 @@ LEFT_OPEN = (
     "connects again with the first connection left open."
 )
 REASON_OF_THE_READER = (
-    "The source's error is the reader's own (str of a KeyError or an IndexError), in place "
+    "The source's error is the reader's own (str of the KeyError, IndexError or TypeError it "
+    "raised), in place "
     "of buzzkit's 'connection closed before NIP-42 auth completed'."
 )
 STOPPED_IN_ERROR = (
@@ -1206,6 +1240,7 @@ questioned(
             (
                 "a_garbled_frame_in_place_of_the_auth_s_ok",
                 "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
+                "a_challenge_that_is_no_text",
             ),
             LEFT_OPEN + " " + REASON_OF_THE_READER,
         ),

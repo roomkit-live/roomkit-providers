@@ -5,7 +5,9 @@ use std::sync::Arc;
 
 use roomkit_core::model::ChannelId;
 use tokio::sync::{mpsc, watch};
+use tokio::task::JoinHandle;
 
+use super::backoff::{Backoff, LASTING_CONNECTION};
 use super::connection::{Connection, Item};
 use super::pace::Pace;
 use super::reach::Reach;
@@ -14,17 +16,11 @@ use crate::agent::Agent;
 use crate::readers::BuzzParser;
 use crate::{BuzzConfig, BuzzEvent};
 
-/// The first wait before a connection is made again, in seconds.
-const INITIAL_BACKOFF: f64 = 1.0;
-
-/// The longest wait before a connection is made again.
-const MAX_BACKOFF: f64 = 30.0;
-
 /// How often the agent says it is online: buzzkit's cadence, safe on every
 /// relay.
 const PRESENCE_INTERVAL: f64 = 30.0;
 
-/// The close a relay sends when it restarts: connect again at once.
+/// The close a relay sends when it restarts: the backoff starts again.
 const GRACEFUL_RESTART: u16 = 1012;
 
 /// The close Block's relay sends once the community is deleted: nothing is
@@ -98,6 +94,14 @@ enum Ended {
     Failed(String),
 }
 
+/// How a connection ended: the code the relay closed it with, where it
+/// did, and when it was made, on the source's monotonic clock, where it
+/// was.
+struct Closed {
+    code: Option<u16>,
+    made_at: Option<f64>,
+}
+
 /// A started source's task.
 pub(crate) struct Runner {
     pub(crate) agent: Arc<Agent>,
@@ -121,12 +125,10 @@ impl Runner {
             let channel = &self.setup.channel_id;
             tracing::info!(%channel, owner, "Buzz owner commands armed");
         }
-        let mut backoff = INITIAL_BACKOFF;
+        let mut backoff = Backoff::new();
         while !self.stop.asked() {
-            let close_code = self
-                .connection(owner.as_deref(), started_at, &mut backoff)
-                .await;
-            if close_code == Some(COMMUNITY_DELETED) {
+            let closed = self.connection(owner.as_deref(), started_at).await;
+            if closed.code == Some(COMMUNITY_DELETED) {
                 self.end_for_deleted_community();
                 return;
             }
@@ -134,16 +136,20 @@ impl Runner {
                 break;
             }
             self.status(RelayStatus::Reconnecting, None);
-            if close_code == Some(GRACEFUL_RESTART) {
-                backoff = INITIAL_BACKOFF;
-            }
+            let restarted = closed.code == Some(GRACEFUL_RESTART);
+            let wait = backoff.after(restarted, self.lasted(closed.made_at));
             tokio::select! {
-                () = (self.pace.backoff)(backoff) => {}
+                () = (self.pace.backoff)(wait) => {}
                 () = self.stop.wait() => break,
             }
-            backoff = (backoff * 2.0).min(MAX_BACKOFF);
         }
         self.shared.stopped_untold();
+    }
+
+    /// Whether a connection made at `made_at` lasted long enough to start
+    /// the backoff again: Python's `_lasted`.
+    fn lasted(&self, made_at: Option<f64>) -> bool {
+        made_at.is_some_and(|made_at| (self.pace.monotonic)() - made_at >= LASTING_CONNECTION)
     }
 
     /// Sets the status, unless a stop was asked: a stopped source says no
@@ -164,20 +170,19 @@ impl Runner {
         attested.or_else(|| self.setup.owner_pubkey.clone())
     }
 
-    /// One connection, from its opening to its close: the code it was
-    /// closed with, where the relay closed it.
-    async fn connection(
-        &self,
-        owner: Option<&str>,
-        started_at: i64,
-        backoff: &mut f64,
-    ) -> Option<u16> {
+    /// One connection, from its opening to its close: how it ended.
+    async fn connection(&self, owner: Option<&str>, started_at: i64) -> Closed {
         let connection = match self.authenticated().await {
             Ok(connection) => connection,
-            Err(close_code) => return close_code,
+            Err(code) => {
+                return Closed {
+                    code,
+                    made_at: None,
+                };
+            }
         };
         self.status(RelayStatus::Connected, None);
-        *backoff = INITIAL_BACKOFF;
+        let made_at = Some((self.pace.monotonic)());
         if self.setup.config.auto_join {
             // A stop says its goodbye at once, as Python's stop() does
             // while the join still waits for its answer.
@@ -185,7 +190,7 @@ impl Runner {
                 () = self.join(&connection) => {}
                 () = self.stop.wait() => {
                     self.goodbye(&connection, false).await;
-                    return None;
+                    return Closed { code: None, made_at };
                 }
             }
         }
@@ -200,7 +205,10 @@ impl Runner {
                 connection.ended().await;
             }
         }
-        close_code
+        Closed {
+            code: close_code,
+            made_at,
+        }
     }
 
     /// A connection opened and authenticated: buzzkit's `connect`, raced
@@ -285,7 +293,7 @@ impl Runner {
 
     /// The presence heartbeat, where the configuration announces it: online
     /// at once, then every 30 seconds.
-    fn presence(&self, connection: &Arc<Connection>) -> Option<tokio::task::JoinHandle<()>> {
+    fn presence(&self, connection: &Arc<Connection>) -> Option<JoinHandle<()>> {
         if !self.setup.config.announce_presence {
             return None;
         }

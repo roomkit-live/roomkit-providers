@@ -1,6 +1,7 @@
 //! The relay source: Python's `BuzzRelaySource`. It holds the agent's
 //! connection to the relay and hands on what it reads of one channel.
 
+mod backoff;
 mod connection;
 mod frame;
 mod handle;
@@ -105,10 +106,10 @@ impl Stream for BuzzEvents {
 /// a bot where the configuration says so, announces the agent online every
 /// 30 seconds where it says so, and subscribes to the channel's events: of
 /// kind 9, or those [`with_kinds`](Self::with_kinds) names. It connects
-/// again after 1 second, then twice as long each time up to 30; at once
-/// after the relay restarted (close 1012); never after the relay closed
-/// with 1008 (the community is deleted), its status then
-/// [`RelayStatus::Error`].
+/// again after 1 second, then twice as long each time up to 30; after 1
+/// second again once a connection lasted 30 seconds, or the relay
+/// restarted (close 1012); never after the relay closed with 1008 (the
+/// community is deleted), its status then [`RelayStatus::Error`].
 ///
 /// The relay is not trusted: an event whose id and signature do not
 /// verify is dropped, with a warning, before anything else reads it.

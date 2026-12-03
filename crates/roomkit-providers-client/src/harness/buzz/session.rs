@@ -59,6 +59,9 @@ pub(super) struct State {
     /// What the client sent, in order: `"AUTH"` for its AUTH, an event's
     /// kind for each event it published.
     sent: Vec<Value>,
+    /// What the source's monotonic clock reads, in seconds: it moves only
+    /// as a connection's script says it lasted.
+    pub(super) monotonic: f64,
 }
 
 /// The waits of a source and the fake relay's script, shared.
@@ -151,6 +154,13 @@ impl Script {
             };
             script.record(seconds, from);
         })
+    }
+
+    /// The source's monotonic clock, in seconds: Python's capture's, which
+    /// moves only as a connection's script says it lasted.
+    #[must_use]
+    pub fn monotonic(&self) -> f64 {
+        self.state.borrow().monotonic
     }
 
     /// Holds each wait for an answer until the source stopped: a case the

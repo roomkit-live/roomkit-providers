@@ -353,8 +353,10 @@ fn source(check: &Check, ports: &Ports, script: &Script) -> BuzzRelay {
 /// The source's clock, the capture's, and its waits, the script's.
 fn pace_of(script: &Script) -> Pace {
     let (backoff, heartbeat, unanswered) = (script.clone(), script.clone(), script.clone());
+    let monotonic = script.clone();
     Pace {
         now: Arc::new(|| CLOCK),
+        monotonic: Arc::new(move || monotonic.monotonic()),
         backoff: Arc::new(move |seconds| backoff.backoff(seconds)),
         heartbeat: Arc::new(move |seconds| heartbeat.heartbeat(seconds)),
         unanswered: Arc::new(move |awaited, seconds| {
@@ -429,6 +431,11 @@ const NAMED: webhook::Named = webhook::Named {
             LEFT_OPEN,
             &["connections is"],
         ),
+        (
+            "a_challenge_that_is_no_text",
+            LEFT_OPEN,
+            &["connections is"],
+        ),
         ("a_stop_during_the_auth", STOPPED_IN_ERROR, &["statuses is"]),
         (
             "a_stop_during_the_auth_that_leaves_on_stop",
@@ -483,7 +490,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (175, 16));
+    assert_eq!((as_python, named), (177, 17));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client

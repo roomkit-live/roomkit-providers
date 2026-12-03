@@ -573,10 +573,27 @@ async def driven(
     await asyncio.wait_for(task, DEADLINE)
 
 
+class SourceClock(Clock):
+    """The ``time`` module as ``roomkit.sources.buzz`` reads it: the
+    capture's stopped clock, and a monotonic clock that moves only as a
+    case's connections say they lasted."""
+
+    def __init__(self) -> None:
+        self.elapsed = 0.0
+
+    def monotonic(self) -> float:
+        return self.elapsed
+
+
+SOURCE_CLOCK = SourceClock()
+
+
 def end(connection: Any, attempt: Attempt) -> None:
-    """End ``connection`` as ``attempt`` says."""
+    """End ``connection`` as ``attempt`` says, once it lasted as long as
+    ``attempt`` says."""
     if attempt.ending is None:
         return
+    SOURCE_CLOCK.elapsed += attempt.lasts
     how, given = attempt.ending
     if how == "closed":
         connection.send(["CLOSED", connection.subscription, given])
@@ -833,14 +850,17 @@ INBOUND_NOTES = {
         "redirect the source follows: its next connection is the next attempt, with no "
         "backoff between), challenge false (no NIP-42 challenge), auth (its "
         "OK: accepted and its message, or answered false), close_at_auth (the close code "
-        "sent in place of the AUTH's OK), at_auth (a raw frame sent in place of the AUTH's "
+        "sent in place of the AUTH's OK), at_challenge (a raw frame sent in place of the "
+        "challenge), at_auth (a raw frame sent in place of the AUTH's "
         "OK), answers (the OK per kind of the events the client publishes), stored (the "
         "events sent after REQ, before EOSE), live (the events sent once the session "
         "settled, one at a time, each once the one before was handled; a raw item is a "
         "frame sent as it is written, its text, or a NOTICE of its size in bytes, padded "
         "with x, with nothing awaited), beats (the presence heartbeats let "
         "through), ending (closed: a CLOSED of the subscription and its reason; close: a "
-        "close frame and its code; lost: the TCP connection dropped). The last connection "
+        "close frame and its code; lost: the TCP connection dropped), lasts (the seconds the "
+        "source's monotonic clock reads the connection as lasting, passed as its ending is "
+        "played; none pass otherwise). The last connection "
         "that does not end stays until the source is stopped (source.stop()), unless "
         "ends is 'source': the source stopped itself; 'stop at the auth' and 'stop at the "
         "join' stop it once it sent its AUTH or its join (kind 9000) on its last "
@@ -908,7 +928,7 @@ def patched(window: Window) -> tuple[SourceWaits, ClientWaits, Bridge]:
     client_waits = ClientWaits(waits)
     bridge = Bridge(window)
     roomkit.sources.buzz.asyncio = waits  # type: ignore[attr-defined]
-    roomkit.sources.buzz.time = Clock()  # type: ignore[attr-defined]
+    roomkit.sources.buzz.time = SOURCE_CLOCK  # type: ignore[attr-defined]
     buzzkit.client.asyncio = client_waits  # type: ignore[attr-defined]
     buzzkit.client.httpx = bridge  # type: ignore[attr-defined]
     return waits, client_waits, bridge

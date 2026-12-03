@@ -113,7 +113,9 @@ impl Served<'_> {
             state.beats = usize::try_from(beats).unwrap();
             state.heartbeat_parked = false;
         });
-        if self.attempt["challenge"] == false {
+        if let Some(raw) = self.attempt.get("at_challenge") {
+            self.send_raw(&mut socket, &raw.clone()).await;
+        } else if self.attempt["challenge"] == false {
             self.script.not_answering(Unanswered::Auth);
         } else {
             let challenge = format!("roomkit-capture-challenge-{}", self.number);
@@ -216,10 +218,15 @@ impl Served<'_> {
         }
     }
 
-    /// Plays the attempt's ending, once its live events are handled:
-    /// whether the connection is gone.
+    /// Plays the attempt's ending, once its live events are handled and
+    /// the connection lasted as long as the attempt says: whether the
+    /// connection is gone.
     async fn end(&mut self, socket: &mut Socket) -> bool {
         let ending = &self.attempt["ending"];
+        if !ending.is_null() {
+            let lasts = self.attempt["lasts"].as_f64().unwrap_or(0.0);
+            self.script.update(|state| state.monotonic += lasts);
+        }
         match ending["by"].as_str() {
             Some("closed") => {
                 let frame = json!(["CLOSED", SUBSCRIPTION, ending["with"]]);

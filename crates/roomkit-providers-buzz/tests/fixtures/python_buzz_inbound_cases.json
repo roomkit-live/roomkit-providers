@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_buzz_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "0b1e358207b8885d4328f8340a0f2d01897aaaf4",
+ "roomkit_commit": "57f20088a96f551d007492a224c9c1fe10616193",
  "roomkit_dirty": false,
  "buzzkit_version": "0.3.1",
  "pydantic_version": "2.13.5",
@@ -12,7 +12,7 @@
   "environment": "BuzzConfig is built from its keyword arguments, not from_env: BUZZ_PRIVATE_KEY, NOSTR_PRIVATE_KEY, BUZZ_RELAY_URL and BUZZ_AUTH_TAG are not read. buzzkit's httpx clients (trust_env) read the proxy and certificate variables, and websockets' connect (proxy=True) the proxy variables: scripts/no-network.sh runs the capture without them. A case that names an environment (request.environment) runs in a process of its own, started with it: those variables alone are added.",
   "placeholders": "In an event the client signed (buzzkit, for an AUTH, a join, a presence, a leave, a message, a reaction, a deletion, NIP-98's): <id> its id, checked to be NIP-01's SHA-256 of its fields; <sig> its Schnorr signature (random auxiliary data), checked by buzzkit's verify_event; <now> its created_at (the machine's clock), checked to lie within the run. In NIP-98's event: <nonce> its nonce tag, checked to be a UUID; <body sha256> its payload tag, checked to be the SHA-256 of the request's body. <posted id>, in the bridge's answer and in a result, stands for the id of the event the request posted (the body's id), which the fake echoes: a replay's fake echoes its own, and its result names the same. <answered id>, in a relay's OK, stands for the id of the client's event the OK answers. <port> is the fake's port, where an address names it. The keys are fixed test keys (buzz_events.py), written as they are.",
   "config": "The keyword arguments of BuzzConfig, as in the send fixture, the relay URL naming <port> (a closed port where every connection is refused), or <tls port>, the fake relay's port over TLS.",
-  "request": "For a source case: source, the arguments of BuzzRelaySource (channel_id, relay_channel_id, kinds, the huddle parser and its started_after, and on_event and on_owner_command: 'record', a callback that records, 'raise', one that records and raises, or null); attempts, what the fake relay does with each connection the source makes, in order (buzz_fake.Attempt): refused (nothing listens), unreached (the connection never reaches the relay: what stands before it, a proxy, fails it), upgrade_refused (the HTTP status, and the location it names where it names one: a redirect the source does not follow), redirect (the status and the location of a redirect the source follows: its next connection is the next attempt, with no backoff between), challenge false (no NIP-42 challenge), auth (its OK: accepted and its message, or answered false), close_at_auth (the close code sent in place of the AUTH's OK), at_auth (a raw frame sent in place of the AUTH's OK), answers (the OK per kind of the events the client publishes), stored (the events sent after REQ, before EOSE), live (the events sent once the session settled, one at a time, each once the one before was handled; a raw item is a frame sent as it is written, its text, or a NOTICE of its size in bytes, padded with x, with nothing awaited), beats (the presence heartbeats let through), ending (closed: a CLOSED of the subscription and its reason; close: a close frame and its code; lost: the TCP connection dropped). The last connection that does not end stays until the source is stopped (source.stop()), unless ends is 'source': the source stopped itself; 'stop at the auth' and 'stop at the join' stop it once it sent its AUTH or its join (kind 9000) on its last connection, buzzkit's waits for an answer held until it is stopped. A connection the source left open is dropped once its case is written. environment, the variables the source's process is given: <port>, <other port> and <tls port> name the fake relay's ports (the second a redirect may name, the third over TLS), <proxy port> and <proxy tls port> the fake proxy's, <closed port> one nothing listens on, <authority file> the file of the authority the run made for itself, which signed the certificate of 127.0.0.1 the fakes serve over TLS. proxy, what the fake proxy does with each CONNECT, in order: tunnel (answers 200 Connection established and carries the bytes to the address asked for), closes (reads it, closes with no answer), or a status it refuses it with. For a reader case: the arguments the reader was called with.",
+  "request": "For a source case: source, the arguments of BuzzRelaySource (channel_id, relay_channel_id, kinds, the huddle parser and its started_after, and on_event and on_owner_command: 'record', a callback that records, 'raise', one that records and raises, or null); attempts, what the fake relay does with each connection the source makes, in order (buzz_fake.Attempt): refused (nothing listens), unreached (the connection never reaches the relay: what stands before it, a proxy, fails it), upgrade_refused (the HTTP status, and the location it names where it names one: a redirect the source does not follow), redirect (the status and the location of a redirect the source follows: its next connection is the next attempt, with no backoff between), challenge false (no NIP-42 challenge), auth (its OK: accepted and its message, or answered false), close_at_auth (the close code sent in place of the AUTH's OK), at_challenge (a raw frame sent in place of the challenge), at_auth (a raw frame sent in place of the AUTH's OK), answers (the OK per kind of the events the client publishes), stored (the events sent after REQ, before EOSE), live (the events sent once the session settled, one at a time, each once the one before was handled; a raw item is a frame sent as it is written, its text, or a NOTICE of its size in bytes, padded with x, with nothing awaited), beats (the presence heartbeats let through), ending (closed: a CLOSED of the subscription and its reason; close: a close frame and its code; lost: the TCP connection dropped), lasts (the seconds the source's monotonic clock reads the connection as lasting, passed as its ending is played; none pass otherwise). The last connection that does not end stays until the source is stopped (source.stop()), unless ends is 'source': the source stopped itself; 'stop at the auth' and 'stop at the join' stop it once it sent its AUTH or its join (kind 9000) on its last connection, buzzkit's waits for an answer held until it is stopped. A connection the source left open is dropped once its case is written. environment, the variables the source's process is given: <port>, <other port> and <tls port> name the fake relay's ports (the second a redirect may name, the third over TLS), <proxy port> and <proxy tls port> the fake proxy's, <closed port> one nothing listens on, <authority file> the file of the authority the run made for itself, which signed the certificate of 127.0.0.1 the fakes serve over TLS. proxy, what the fake proxy does with each CONNECT, in order: tunnel (answers 200 Connection established and carries the bytes to the address asked for), closes (reads it, closes with no answer), or a status it refuses it with. For a reader case: the arguments the reader was called with.",
   "expected": "For a source case: connections, each connection the fake took, the Host its upgrade named, its path, and every frame in the order the fake saw them ({relay: frame} sent, {client: frame} received, {relay sends: raw} a raw frame sent, the close frames by who sent them, the upgrade refused, or answered with a status and a location); the relay sends AUTH first, and answers REQ with its stored events and EOSE at once; the client's REQ and its first presence are sent concurrently, their order not part of what is compared. waits, each wait the source asked for, in order, recorded and not taken: the reconnection backoff, the presence heartbeat, and buzzkit's waits for an answer that elapsed. statuses, each change of the source's status and its error then (its listener's view, as a kit hears it); the listener does not hear stopped where BaseSourceProvider.stop set it first, without telling it. health, the source's healthcheck at the end. emitted, each InboundMessage emitted, dumped as JSON; events, each dict handed on_event; owner_commands, each command handed on_owner_command and the id of its event. proxied, for a case that names an environment: each request the fake proxy read, in order: its method, its target and its header lines in order, their names in lower case, websockets' user agent written <user agent>. For a reader case: result, what it returned (an InboundMessage dumped, a dict, or null), or error, what it raised.",
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
  },
@@ -31,6 +31,7 @@
   "an_end_of_stored_events_without_its_subscription",
   "a_closed_frame_without_its_subscription",
   "a_garbled_frame_in_place_of_the_auth_s_ok",
+  "a_challenge_that_is_no_text",
   "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
   "a_content_that_is_no_text",
   "a_tag_that_is_a_text",
@@ -25071,7 +25072,7 @@
     "connection"
    ],
    "call": "connection",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of a KeyError or an IndexError), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
+   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -25340,12 +25341,257 @@
    }
   },
   {
+   "name": "a_challenge_that_is_no_text",
+   "kinds": [
+    "connection"
+   ],
+   "call": "connection",
+   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "at_challenge": {
+       "text": "[\"AUTH\", 5]"
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay sends": {
+         "text": "[\"AUTH\", 5]"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "argument 'challenge': 'int' object cannot be converted to 'PyString'"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
    "name": "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
    "kinds": [
     "connection"
    ],
    "call": "connection",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of a KeyError or an IndexError), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
+   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -25840,6 +26086,839 @@
      [
       "error",
       "TimeoutError"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "the_backoff_starts_again_only_after_a_lasting_connection",
+   "kinds": [
+    "connection"
+   ],
+   "call": "connection",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "auto_join": false,
+    "announce_presence": false
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "ending": {
+       "by": "lost",
+       "with": null
+      },
+      "lasts": 5.0
+     },
+     {
+      "ending": {
+       "by": "lost",
+       "with": null
+      },
+      "lasts": 5.0
+     },
+     {
+      "ending": {
+       "by": "lost",
+       "with": null
+      },
+      "lasts": 40.0
+     },
+     {
+      "upgrade_refused": 503
+     },
+     {
+      "ending": {
+       "by": "close",
+       "with": 1012
+      },
+      "lasts": 5.0
+     },
+     {
+      "ending": {
+       "by": "lost",
+       "with": null
+      },
+      "lasts": 5.0
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "relay drops the connection": true
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "relay drops the connection": true
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-3"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-3"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "relay drops the connection": true
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay refuses the upgrade": 503
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-5"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-5"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "relay closes": {
+         "code": 1012,
+         "reason": ""
+        }
+       },
+       {
+        "client closes": {
+         "code": 1012,
+         "reason": ""
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-6"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-6"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "relay drops the connection": true
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-7"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-7"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "server rejected WebSocket connection: HTTP 503"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_connection_of_29_seconds_did_not_last",
+   "kinds": [
+    "connection"
+   ],
+   "call": "connection",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "auto_join": false,
+    "announce_presence": false
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "upgrade_refused": 503
+     },
+     {
+      "ending": {
+       "by": "closed",
+       "with": ""
+      },
+      "lasts": 29.0
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay refuses the upgrade": 503
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "relay": [
+         "CLOSED",
+         "sub",
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-3"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-3"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "server rejected WebSocket connection: HTTP 503"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
      ],
      [
       "reconnecting",
@@ -28259,7 +29338,7 @@
    }
   },
   {
-   "name": "a_backoff_reset_by_a_connection",
+   "name": "a_backoff_reset_by_a_lasting_connection",
    "kinds": [
     "connection"
    ],
@@ -28294,7 +29373,8 @@
       "ending": {
        "by": "close",
        "with": 1000
-      }
+      },
+      "lasts": 30.0
      },
      {
       "auth": {
