@@ -48,7 +48,7 @@ from roomkit.providers.buzz import BuzzRelayProvider as RoomKitBuzzRelayProvider
 from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
 
 from .. import _native, _process
-from .._unheld import unheld
+from .._unheld import held, unheld
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 from ._failure import failure_text
@@ -195,6 +195,8 @@ class Source[C: BaseModel](BaseSourceProvider):
         # that runs them.
         self._running: object | None = None
         self._turns: tuple[asyncio.AbstractEventLoop, asyncio.Lock] | None = None
+        # Each start running, held while it runs (``held``).
+        self._starts: set[asyncio.Task[Any]] = set()
         self.on_owner_command = on_owner_command
 
     @property
@@ -240,6 +242,12 @@ class Source[C: BaseModel](BaseSourceProvider):
         closed for good. A start while another runs is refused with
         RoomKit's ``ProviderError``, the running one left as it is."""
         _process.start()
+        with held(self._starts):
+            await self._reading(emit)
+
+    async def _reading(self, emit: EmitCallback) -> None:
+        """The start's work: the native source started, its events read
+        until they end, and its connection released."""
         loop = asyncio.get_running_loop()
         mine = object()
         events, turns = await self._started(mine)

@@ -15,6 +15,7 @@ import sys
 import textwrap
 import threading
 import unittest
+import weakref
 from collections.abc import Callable
 from typing import Any
 
@@ -183,6 +184,33 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(source.status, SourceStatus.CONNECTED)
         await source.stop()
         await asyncio.wait_for(second, DEADLINE)
+        self.assertEqual(source.status, SourceStatus.STOPPED)
+
+    # A start the host did not keep, the source kept: asyncio holds a task
+    # only weakly, the source holds its start, which reads on after a gc,
+    # and stops when asked.
+    async def test_a_start_the_host_did_not_keep_reads_on(self) -> None:
+        source = source_on(self.relay.url)
+        arrivals: list[InboundMessage] = []
+        arrived = asyncio.Event()
+
+        async def emit(message: InboundMessage) -> None:
+            arrivals.append(message)
+            arrived.set()
+
+        statuses = Statuses(source)
+        running = weakref.ref(asyncio.create_task(source.start(emit)))
+        # Once subscribed and connected, the start waits for the next event.
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.subscribed(1)), DEADLINE)
+        await statuses.reached(SourceStatus.CONNECTED)
+        gc.collect()
+        await self.relay.push(a_message())
+        await asyncio.wait_for(arrived.wait(), DEADLINE)
+        self.assertEqual(arrivals[0].content.body, "Hello, is my order shipped?")
+        await asyncio.wait_for(source.stop(), DEADLINE)
+        start = running()
+        assert start is not None
+        await asyncio.wait_for(start, DEADLINE)
         self.assertEqual(source.status, SourceStatus.STOPPED)
 
     # A status the native source handed before a stop, read after it: the

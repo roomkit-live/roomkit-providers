@@ -15,6 +15,7 @@ import sys
 import textwrap
 import threading
 import unittest
+import weakref
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -254,6 +255,23 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
             await statuses.reached(SourceStatus.CONNECTED)
             await gateway.stop()
             await asyncio.wait_for(running, DEADLINE)
+
+    # A start the host did not keep, the gateway kept: asyncio holds a task
+    # only weakly, the gateway holds its start, which reads on after a gc.
+    async def test_a_start_the_host_did_not_keep_reads_on(self) -> None:
+        arrivals: asyncio.Queue[InboundMessage] = asyncio.Queue()
+        async with gateway_on() as (gateway, fake):
+            running = weakref.ref(await started(gateway, arrivals.put, fake))
+            # Once a message arrived, the start waits for the next.
+            await fake.dispatch(frame_of("a_text_in_a_guild"))
+            await asyncio.wait_for(arrivals.get(), DEADLINE)
+            gc.collect()
+            await fake.dispatch(frame_of("a_text_beyond_ascii"))
+            await asyncio.wait_for(arrivals.get(), DEADLINE)
+            await gateway.stop()
+            start = running()
+            assert start is not None
+            await asyncio.wait_for(start, DEADLINE)
 
     # A stop cut before it closed the connection leaves the connection to
     # the start that owns it: a start meanwhile is refused and changes
