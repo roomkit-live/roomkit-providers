@@ -11,8 +11,10 @@
 //! line in [`MESSENGER_VENDORS`]; a Telegram provider, its line in
 //! [`TELEGRAM_VENDORS`]; a Teams provider, its line in [`TEAMS_VENDORS`];
 //! an HTTP webhook provider, its line in [`HTTP_VENDORS`]; a Discord
-//! provider, its line in [`DISCORD_VENDORS`].
+//! provider, its line in [`DISCORD_VENDORS`]; a Buzz provider, its line in
+//! [`BUZZ_VENDORS`].
 
+use super::buzz_vendor::BuzzEntries;
 use super::discord_vendor::DiscordEntries;
 use super::email_vendor::EmailEntries;
 use super::http_vendor::HttpEntries;
@@ -49,6 +51,7 @@ mod openrouter;
 mod openrouter_image;
 mod polargrid;
 mod qwen;
+mod relay_buzz;
 mod sendgrid_email;
 mod sinch_sms;
 mod telnyx_rcs;
@@ -132,3 +135,7 @@ pub(crate) static HTTP_VENDORS: &[HttpEntries] = &[HttpEntries::of::<webhook_htt
 /// The entries of every Discord vendor.
 pub(crate) static DISCORD_VENDORS: &[DiscordEntries] =
     &[DiscordEntries::of::<bot_discord::DiscordBot>()];
+
+/// The entries of every Buzz vendor.
+pub(crate) static BUZZ_VENDORS: &[BuzzEntries] =
+    &[BuzzEntries::of::<relay_buzz::BuzzRelayVendor>()];

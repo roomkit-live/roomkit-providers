@@ -55,6 +55,7 @@ roomkit-providers-telegram = { version = "0.1.0-alpha.1", path = "../../crates/r
 roomkit-providers-teams = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-teams", features = ["replay"] }
 roomkit-providers-webhook = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-webhook", features = ["replay"] }
 roomkit-providers-discord = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-discord", features = ["replay"] }
+roomkit-providers-buzz = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-buzz", features = ["replay"] }
 # The waits of a provider a replay drives, which every vendor's replay seam
 # gives: named here once, for all of them.
 roomkit-providers-client = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-client", features = ["replay"] }
