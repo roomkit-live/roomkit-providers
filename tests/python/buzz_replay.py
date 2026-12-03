@@ -127,17 +127,6 @@ NAMED_SESSIONS = {
     "a_proxy_with_credentials_and_a_path": ["statuses is"],
 }
 
-# The source cases the package gives otherwise than Python where the Rust
-# replay does not look, a question for the maintainer, not settled: built
-# in a process whose proxy variable names a port that is no number, the
-# package's source is refused (``ValueError``), its provider's HTTP client
-# reading the variable when it is built; Python's builds, and says
-# websockets' words at each connection. The Rust replay builds its source
-# outside the case's environment, which its connections alone read.
-NOT_SETTLED = {
-    "a_proxy_with_a_port_that_is_no_number": [": a failure where Python answers"],
-}
-
 # The calls of a source case; any other is a reader's.
 SESSIONS = ("session", "connection", "relay_events", "redirect", "proxy")
 
@@ -734,7 +723,7 @@ async def every_inbound() -> tuple[dict[str, int], list[str]]:
                 given = read(case)
             found: list[str] = []
             _differ("", case["expected"], given, found)
-            judged(case["name"], found, NAMED_SESSIONS | NOT_SETTLED, counts, wrong)
+            judged(case["name"], found, NAMED_SESSIONS, counts, wrong)
     finally:
         authority.close()
     return dict(counts), wrong

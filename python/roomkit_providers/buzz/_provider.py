@@ -10,7 +10,10 @@ here, once, for every Buzz vendor the native module holds.
   next event once this one is handled. A message is emitted; an event
   handed unparsed is read by the host's ``parser``, then emitted; a
   reaction is handed to ``on_event`` and an owner's command to
-  ``on_owner_command``, an exception of either logged. An exception of the
+  ``on_owner_command``, an exception of either logged. Each line RoomKit's
+  source logs is logged in its words, at its level, on its logger
+  (``roomkit.sources.buzz``), in its order among the events: the native
+  source hands on what it names. An exception of the
   parser or of the emit ends the connection, as RoomKit's does: the source
   stands in error and connects again. Each status the native source sets
   is the source's, in its order among the events, told to the kit as
@@ -20,7 +23,8 @@ here, once, for every Buzz vendor the native module holds.
 - The provider is a RoomKit ``BuzzRelayProvider`` over the source's agent:
   the event crosses as JSON with the recipient; the result comes back as
   RoomKit's ``ProviderResult``, a request that failed among them, logged
-  as the warning RoomKit's provider logs; an error raised in place of a
+  as the warning RoomKit's provider logs, on its logger
+  (``roomkit.providers.buzz``); an error raised in place of a
   result as RoomKit's ``ProviderError``.
 
 A vendor's readers are module functions made here (``event_reader``,
@@ -48,7 +52,10 @@ from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 
-logger = logging.getLogger("roomkit_providers.buzz")
+# RoomKit's loggers: a host that listens to RoomKit's source and provider
+# hears these as it hears RoomKit's.
+logger = logging.getLogger("roomkit.sources.buzz")
+provider_logger = logging.getLogger("roomkit.providers.buzz")
 
 # What reads an event into a message, handed the event and the agent's own
 # public key in hex: RoomKit's ``BuzzMessageParser``.
@@ -69,6 +76,52 @@ STARTED = "the source is started already"
 # The error of a source whose relay closed for good, as the native source
 # says it: RoomKit's words.
 DELETED = "community deleted (close 1008)"
+
+# Each line the native source hands on, as RoomKit's source logs it: its
+# level, its words, and what fills them, in order: a member of the line, or
+# the source's ``channel`` or ``relay_channel``.
+LINES: dict[str, tuple[int, str, tuple[str, ...]]] = {
+    "owner_commands_armed": (
+        logging.INFO,
+        "Buzz owner commands armed on %s (owner %s…)",
+        ("channel", "owner"),
+    ),
+    "owner_command": (
+        logging.INFO,
+        "Buzz owner command !%s on %s (owner %s…)",
+        ("command", "channel", "owner"),
+    ),
+    "stale_owner_command": (
+        logging.INFO,
+        "Ignoring stale owner command !%s on %s (issued before this start)",
+        ("command", "channel"),
+    ),
+    "relay_restarting": (
+        logging.INFO,
+        "Buzz source %s: relay restarting (close code 1012), reconnecting",
+        ("channel",),
+    ),
+    "auto_join_failed": (
+        logging.WARNING,
+        "Buzz auto-join failed for %s: %s",
+        ("relay_channel", "error"),
+    ),
+    "auto_join_not_accepted": (
+        logging.INFO,
+        "Buzz auto-join not accepted for %s: %s",
+        ("relay_channel", "message"),
+    ),
+    "event_not_verified": (
+        logging.WARNING,
+        "Buzz source %s: event %s does not verify, dropped",
+        ("channel", "id"),
+    ),
+    "presence_failed": (
+        logging.WARNING,
+        "Buzz presence publish failed (retrying next beat): %s",
+        ("error",),
+    ),
+}
 
 
 class Source[C: BaseModel](BaseSourceProvider):
@@ -128,6 +181,7 @@ class Source[C: BaseModel](BaseSourceProvider):
             )
         self._config = veiled.held()
         self._channel_id = channel_id
+        self._relay_channel_id = relay_channel_id
         self._parser = parser
         self._on_event = on_event
         self._on_owner_command: BuzzOwnerCommandCallback | None = None
@@ -222,6 +276,8 @@ class Source[C: BaseModel](BaseSourceProvider):
                 with failing_as_roomkit():
                     started = await native.start()
             except asyncio.CancelledError:
+                # A start cancelled while it connects closes, as RoomKit's
+                # closes its client: no goodbye.
                 await self._closed()
                 raise
             except Exception as exc:
@@ -248,7 +304,9 @@ class Source[C: BaseModel](BaseSourceProvider):
 
     async def _released(self, mine: object) -> None:
         """Closes the native source's connection where the start `mine`
-        still owns it: never one a stop ended and a newer start opened."""
+        still owns it, without its goodbye, as RoomKit's start closes its
+        client as it ends, a cancelled one too: never one a stop ended and a
+        newer start opened."""
         async with self._turn():
             if self._running is not mine:
                 return
@@ -263,7 +321,7 @@ class Source[C: BaseModel](BaseSourceProvider):
         ends."""
         async with self._turn():
             await super().stop()
-            await self._closed()
+            await self._ended_by(self._native.stop)
             self._running = None
         logger.info("Buzz source %s stopped", self._channel_id)
 
@@ -276,13 +334,17 @@ class Source[C: BaseModel](BaseSourceProvider):
         return self._turns[1]
 
     async def _closed(self) -> None:
-        """Stop the native source. It never raises: where nothing can be
-        closed any more, in a forked child or once the interpreter is
-        exiting, it does nothing."""
+        """Close the native source's connection without its goodbye."""
+        await self._ended_by(self._native.close)
+
+    async def _ended_by(self, end: Callable[[], Awaitable[None]]) -> None:
+        """End the native source by `end`, its stop or its close. It never
+        raises: where nothing can be closed any more, in a forked child or
+        once the interpreter is exiting, it does nothing."""
         if _process.forked():
             return
         try:
-            await self._native.stop()
+            await end()
         except Exception:
             logger.debug("Error closing the Buzz source", exc_info=True)
 
@@ -294,6 +356,9 @@ class Source[C: BaseModel](BaseSourceProvider):
         the handling fails the connection, in its words."""
         if item["kind"] == "status":
             self._statused(item["status"], item["error"])
+            return
+        if item["kind"] == "logged":
+            self._logged(item["line"])
             return
         failure: str | None = None
         try:
@@ -317,6 +382,13 @@ class Source[C: BaseModel](BaseSourceProvider):
             )
             return
         logger.warning("Buzz source %s error: %s", self._channel_id, error)
+
+    def _logged(self, line: dict[str, Any]) -> None:
+        """Logs `line`, a line the native source handed on, as RoomKit's
+        source logs it."""
+        level, words, names = LINES[line["name"]]
+        known = {"channel": self._channel_id, "relay_channel": self._relay_channel_id, **line}
+        logger.log(level, words, *(known[name] for name in names))
 
     async def _handled(self, item: dict[str, Any], emit: EmitCallback) -> None:
         """Handles `item`, an event the native source handed on: emitted,
@@ -430,7 +502,7 @@ class Provider[S](RoomKitBuzzRelayProvider):
         with failing_as_roomkit():
             given, warning = await call()
             if warning is not None:
-                logger.warning("%s", warning)
+                provider_logger.warning("%s", warning)
             if isinstance(given, BaseException):
                 raise given
         return given

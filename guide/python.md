@@ -942,7 +942,7 @@ await BuzzAgent(kit, [relay]).run()
 
 - **What is sent and given is RoomKit's**: the event posted, its NIP-98
   authorization, the same `ProviderResult`, and the same warning of a post
-  that failed, logged on `roomkit_providers.buzz`.
+  that failed, logged on RoomKit's `roomkit.providers.buzz`.
 - **What the source does is RoomKit's**: the frames it exchanges with the
   relay, its waits between connections, its statuses and health, each
   message emitted as RoomKit's `parse_buzz_event` reads it or as the host's
@@ -951,7 +951,11 @@ await BuzzAgent(kit, [relay]).run()
   RoomKit's source: it takes the owner's commands over, and hears the
   source end when the relay closes for good (1008, the community deleted).
   RoomKit's `huddle_announcement_parser` is a `parser` it takes, with
-  `kinds=[KIND_HUDDLE_STARTED]`.
+  `kinds=[KIND_HUDDLE_STARTED]`. Each line RoomKit's source logs is logged
+  on RoomKit's `roomkit.sources.buzz`, in its words, at its level. A start
+  cancelled without a stop closes the connection with no goodbye, as
+  RoomKit's closes its client. The configuration's `repr` shows the relay's
+  URL as RoomKit's does, without its user information.
 - **Where the native source differs from buzzkit's**, as the crate's
   replay names it: a connection whose frame buzzkit's reader fails on is
   closed, where buzzkit's leaves it open; a stop during the AUTH or the
@@ -960,24 +964,15 @@ await BuzzAgent(kit, [relay]).run()
   information.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
-- **Fewer log records**: the source logs on `roomkit_providers.buzz` an
-  error of the connection, the relay's 1008, its stop and an exception of
-  a callback, as RoomKit's logs them. RoomKit's other lines (owner commands
-  armed, an owner's command and a stale one, the relay restarting with
-  1012, an auto-join that failed or was not accepted, an event that does
-  not verify, a presence that failed) are the native source's `tracing`
-  events, which reach no Python logger.
-- **A start cancelled without a stop** says the agent's goodbye (offline,
-  and out of the channel where it leaves on stop) before it closes the
-  connection, where RoomKit's closes it only.
 - **Refused when built**, with `ValueError`, where RoomKit's source takes
   them: a channel id that is empty or starts or ends with whitespace, as
-  the Discord gateway refuses it; a kind outside 0 to 65535; and, in a
-  process whose proxy variable names a port that is no number, any source,
-  its provider's HTTP client reading the variable when it is built. RoomKit's
-  source fails each connection in websockets' words there.
-- **The configuration's `repr`** shows the relay's URL as its scheme, host
-  and port only, where RoomKit's shows it as given.
+  the Discord gateway refuses it; a kind outside 0 to 65535.
+- **A proxy variable that does not read** fails no source, as RoomKit's,
+  and each connection in websockets' words; each post fails, as buzzkit's,
+  which builds its HTTP client at each post, but in the client's words
+  (`the provider cannot be built: a proxy the environment names does not
+  read as a URL`), where httpx's name the piece refused (`Invalid port:
+  'port'`).
 
 ## What is private
 

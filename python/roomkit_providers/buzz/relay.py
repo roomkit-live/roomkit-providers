@@ -37,7 +37,6 @@ class BuzzConfig(
     Config,
     vendor="relay",
     stands_for=RoomKitBuzzConfig,
-    urls=("relay_url",),
     key="private_key",
 ):
     """What a Buzz relay source and its provider are configured with:
@@ -70,8 +69,9 @@ class BuzzConfig(
             (``!shutdown``, ``!cancel``, ``!rotate``, mentioning the agent)
             are obeyed. Inert while no owner is known.
 
-    ``repr`` never shows the private key. ``from_env()`` builds one from
-    Buzz's identity environment variables, as RoomKit's does.
+    ``repr`` never shows the private key, nor the relay URL's user
+    information, as RoomKit's does. ``from_env()`` builds one from Buzz's
+    identity environment variables, as RoomKit's does.
     """
 
     relay_url: str

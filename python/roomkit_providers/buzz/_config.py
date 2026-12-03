@@ -5,7 +5,10 @@ native module: a vendor of another kind may hold a Buzz vendor's name."""
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from typing import Any, Self
+
+from roomkit.providers.utils import without_user_information
 
 from ..llm._config import Config as _Shared
 from ..llm._config import Veiled
@@ -17,7 +20,15 @@ class Config(_Shared, kind="buzz"):
     """What every Buzz provider's configuration does: the shared one's
     rules, its vendor's own reading taken from the Buzz entries. Every
     secret it states crosses to the native module apart from its JSON form:
-    its key, and any other ``SecretStr`` member."""
+    its key, and any other ``SecretStr`` member. Its ``repr`` shows the
+    relay's URL as RoomKit's Buzz configuration shows it: without its user
+    information, which the source sends as Basic auth, its path kept."""
+
+    def __repr_args__(self) -> Iterator[tuple[str | None, Any]]:
+        for name, value in super().__repr_args__():
+            if name == "relay_url" and isinstance(value, str):
+                value = without_user_information(value)
+            yield name, value
 
     @classmethod
     def from_env(cls, **overrides: Any) -> Self:

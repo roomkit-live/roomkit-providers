@@ -68,7 +68,7 @@ impl Held {
             relay = relay.with_own_parser();
         }
         Ok(Self {
-            relay: relay.with_statuses().with_host_turns(),
+            relay: relay.with_statuses().with_logs().with_host_turns(),
             config,
             setup,
         })
@@ -90,6 +90,7 @@ fn form_of(event: BuzzEvent) -> Option<Value> {
         BuzzEvent::Status { status, error } => {
             json!({"kind": "status", "status": status_name(status), "error": error})
         }
+        BuzzEvent::Logged(line) => json!({"kind": "logged", "line": line}),
         _ => return None,
     };
     Some(form)
@@ -190,6 +191,10 @@ impl BuzzVendor for BuzzRelayVendor {
 
     fn stop(relay: &Held) -> Waiting<'_, ()> {
         Box::pin(relay.relay.stop())
+    }
+
+    fn close(relay: &Held) -> Waiting<'_, ()> {
+        Box::pin(relay.relay.close())
     }
 
     fn until_handled(relay: &Held, count: usize) -> Waiting<'_, ()> {

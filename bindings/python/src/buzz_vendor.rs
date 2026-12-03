@@ -144,6 +144,10 @@ pub(crate) trait BuzzVendor: 'static {
     /// Stops `relay`, its goodbye said.
     fn stop(relay: &Self::Relay) -> Waiting<'_, ()>;
 
+    /// Closes `relay`'s connection without its goodbye: what Python's
+    /// cancelled start does.
+    fn close(relay: &Self::Relay) -> Waiting<'_, ()>;
+
     /// Returns once `relay` handled `count` events since it was built: a
     /// replay's.
     fn until_handled(relay: &Self::Relay, count: usize) -> Waiting<'_, ()>;
