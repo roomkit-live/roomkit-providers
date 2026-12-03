@@ -56,10 +56,12 @@ impl Buzz {
     }
 
     /// Posts the event `signed` builds, as `agent`: the result buzzkit's
-    /// answer gives, or the words of what it raised.
+    /// answer gives, or the words of what it raised, logged as `failed_as`
+    /// says, Python's words of the call.
     async fn posted(
         agent: &Agent,
         signed: Result<nostr::Event, String>,
+        failed_as: &str,
     ) -> Result<ProviderResult, ChannelError> {
         let posted = match signed {
             Ok(event) => agent.bridge.posted(&agent.signer, &event).await,
@@ -68,7 +70,7 @@ impl Buzz {
         match posted {
             Ok(answer) => answered(&answer),
             Err(words) => {
-                tracing::warn!(error = %words, "Buzz send failed");
+                tracing::warn!(error = %words, "{failed_as}");
                 Ok(failed(words))
             }
         }
@@ -98,7 +100,7 @@ impl BuzzRelayProvider for Buzz {
             return Ok(failed("empty_message"));
         }
         let signed = agent.signer.message(to, text, reply_root(event));
-        Self::posted(&agent, signed).await
+        Self::posted(&agent, signed, "Buzz send failed").await
     }
 
     /// Adds the reaction `emoji` to the relay event `target_event_id`.
@@ -111,7 +113,7 @@ impl BuzzRelayProvider for Buzz {
             return Ok(failed("buzz_not_ready"));
         };
         let signed = agent.signer.reaction(target_event_id, emoji);
-        Self::posted(&agent, signed).await
+        Self::posted(&agent, signed, "Buzz reaction failed").await
     }
 
     /// Retracts the agent's reaction `reaction_event_id`.
@@ -123,7 +125,7 @@ impl BuzzRelayProvider for Buzz {
             return Ok(failed("buzz_not_ready"));
         };
         let signed = agent.signer.removed_reaction(reaction_event_id);
-        Self::posted(&agent, signed).await
+        Self::posted(&agent, signed, "Buzz reaction removal failed").await
     }
 }
 

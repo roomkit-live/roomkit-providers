@@ -15,10 +15,8 @@ use roomkit_providers_client::{
 };
 use serde_json::Value;
 
+use crate::PROVIDER;
 use crate::events::Signer;
-
-/// The label a failure of the bridge carries.
-const PROVIDER: &str = "buzz";
 
 /// buzzkit's timeout of every phase of a request to the bridge.
 const TIMEOUT: Duration = Duration::from_secs(20);
