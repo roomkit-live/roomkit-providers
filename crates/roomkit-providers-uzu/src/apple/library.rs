@@ -4,6 +4,22 @@ use crate::{ManagedModel, Uzu};
 use tokio_util::sync::CancellationToken;
 
 impl Uzu {
+    /// Read the configured model's capabilities from the local catalogue without fetching weights.
+    ///
+    /// # Errors
+    /// The selected identifier cannot be resolved to a local chat model.
+    pub async fn configured_model_info(&self) -> Result<roomkit_ai::ModelInfo, ProviderError> {
+        let resources = self.runtime.resources.read().await;
+        let engine = resources.engine(&self.config).await?;
+        let model = engine
+            .model(self.config.model.clone())
+            .await
+            .map_err(error)?
+            .filter(local_chat)
+            .ok_or_else(|| error("Unknown Mirai chat model"))?;
+        Ok(super::model_entry(engine, &model).await)
+    }
+
     /// List downloadable chat models and reconcile their checkpoint state with disk.
     ///
     /// # Errors
@@ -29,16 +45,7 @@ impl Uzu {
                 continue;
             };
             let installed = engine.model_path(&model).await.is_some();
-            let context_window = if installed {
-                engine
-                    .chat_model_info(&model)
-                    .await
-                    .ok()
-                    .flatten()
-                    .and_then(|m| m.context_length.map(u64::from))
-            } else {
-                None
-            };
+            let info = super::model_entry(engine, &model).await;
             entries.push(ManagedModel {
                 id,
                 aliases: model
@@ -49,7 +56,8 @@ impl Uzu {
                 revision,
                 bytes: state.total_bytes.max(0) as u64,
                 installed,
-                context_window,
+                context_window: info.context_window,
+                capabilities: info.capabilities,
             });
         }
         entries.sort_by(|left, right| left.id.cmp(&right.id));

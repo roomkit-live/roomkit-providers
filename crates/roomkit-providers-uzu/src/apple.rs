@@ -153,51 +153,56 @@ async fn catalogue(engine: &Engine) -> Result<Vec<ModelInfo>, ProviderError> {
     let models = engine.refresh_models().await.map_err(error)?;
     let mut catalogue = Vec::new();
     for model in models.into_iter().filter(local_chat) {
-        let id = model
-            .repo_ids()
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| model.identifier.clone());
-        let mut entry = ModelInfo::new(id);
-        entry.display_name = Some(model.name());
-        entry.supports_vision = Some(false);
-        match engine.chat_model_info(&model).await {
-            Ok(Some(info)) => {
-                entry.context_window = info.context_length.map(u64::from);
-                let caps = info.capabilities;
-                for (enabled, tag) in [
-                    (caps.supports_tools, "tools"),
-                    (caps.supports_multiple_tool_calls, "multiple_tool_calls"),
-                    (caps.supports_reasoning, "reasoning"),
-                    (caps.supports_disable_reasoning, "reasoning_toggle"),
-                ] {
-                    if enabled {
-                        entry.capabilities.push(tag.into());
-                    }
-                }
-                entry.capabilities.extend(
-                    caps.reasoning_efforts
-                        .iter()
-                        .filter(|level| {
-                            matches!(
-                                level,
-                                ReasoningEffort::Low
-                                    | ReasoningEffort::Medium
-                                    | ReasoningEffort::High
-                                    | ReasoningEffort::XHigh
-                            )
-                        })
-                        .map(|level| format!("reasoning_effort_{level}")),
-                );
-            }
-            Ok(None) => (),
-            Err(e) => {
-                tracing::warn!(model = %entry.id, "Could not read Uzu model capabilities: {e}");
-            }
-        }
-        catalogue.push(entry);
+        catalogue.push(model_entry(engine, &model).await);
     }
     Ok(catalogue)
+}
+
+async fn model_entry(engine: &Engine, model: &Model) -> ModelInfo {
+    let id = model
+        .repo_ids()
+        .into_iter()
+        .next()
+        .unwrap_or_else(|| model.identifier.clone());
+    let mut entry = ModelInfo::new(id);
+    entry.display_name = Some(model.name());
+    entry.supports_vision = Some(false);
+    match engine.chat_model_info(model).await {
+        Ok(Some(info)) => {
+            entry.context_window = info.context_length.map(u64::from);
+            let caps = info.capabilities;
+            for (enabled, tag) in [
+                (caps.supports_tools, "tools"),
+                (caps.requires_tools, "requires_tools"),
+                (caps.supports_multiple_tool_calls, "multiple_tool_calls"),
+                (caps.supports_reasoning, "reasoning"),
+                (caps.supports_disable_reasoning, "reasoning_toggle"),
+            ] {
+                if enabled {
+                    entry.capabilities.push(tag.into());
+                }
+            }
+            entry.capabilities.extend(
+                caps.reasoning_efforts
+                    .iter()
+                    .filter(|level| {
+                        matches!(
+                            level,
+                            ReasoningEffort::Low
+                                | ReasoningEffort::Medium
+                                | ReasoningEffort::High
+                                | ReasoningEffort::XHigh
+                        )
+                    })
+                    .map(|level| format!("reasoning_effort_{level}")),
+            );
+        }
+        Ok(None) => (),
+        Err(e) => {
+            tracing::warn!(model = %entry.id, "Could not read Uzu model capabilities: {e}");
+        }
+    }
+    entry
 }
 
 pub(super) struct Runtime {

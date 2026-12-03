@@ -73,6 +73,8 @@ pub struct ManagedModel {
     pub bytes: u64,
     /// Whether all files for this revision are present.
     pub installed: bool,
+    /// Capability tags reported by the same model in the provider catalogue.
+    pub capabilities: Vec<String>,
     /// Context capacity reported by the model.
     pub context_window: Option<u64>,
 }
