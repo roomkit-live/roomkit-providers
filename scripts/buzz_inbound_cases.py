@@ -1058,6 +1058,41 @@ proxied(
     proxy=(TUNNEL,),
 )
 
+# -- The relay URL's user information and its IRI ----------------------------------------------
+
+# websockets sends a relay URL's user information as an Authorization
+# (Basic), each part unquoted strictly, and refuses one whose parts do not
+# decode or that names no password. A relay URL that is no ASCII is an IRI:
+# its host is written in IDNA, its path and query quoted.
+run(
+    "a_relay_url_with_credentials",
+    SESSION,
+    SESSION,
+    given=config(relay_url="ws://user:p%40ss-placeholder@127.0.0.1:<port>"),
+)
+run(
+    "a_relay_url_with_credentials_that_do_not_decode",
+    SESSION,
+    SESSION,
+    UNREACHED,
+    UNREACHED,
+    given=config(relay_url="ws://user:%ff@127.0.0.1:<port>"),
+)
+run(
+    "a_relay_url_with_a_user_and_no_password",
+    SESSION,
+    SESSION,
+    UNREACHED,
+    UNREACHED,
+    given=config(relay_url="ws://user@127.0.0.1:<port>"),
+)
+proxied(
+    "a_relay_host_in_unicode_through_a_proxy",
+    given=config(relay_url="ws://B\u00dccher.Example/pfad/\u00e4%20b?q=\u00fc"),
+    environment={"http_proxy": PROXY},
+    proxy=(TUNNEL,),
+)
+
 # -- The readers -------------------------------------------------------------------------------
 
 PARSE = "parse_buzz_event"
@@ -1176,6 +1211,36 @@ announced(
     signed(AGENT_SECRET, 48100, [["h", CHANNEL]], announcement(1)["content"], STARTED + 106),
 )
 
+
+# What websockets makes of a relay URL and of a proxy, the source's: the
+# parts its connection uses, or the words it refuses them with.
+REACH = "reader reach"
+URI = "parse_uri"
+PROXY_READ = "parse_proxy"
+read(
+    "a_relay_host_in_unicode", REACH, URI, uri="ws://B\u00dccher.Example/pfad/\u00e4%20b?q=\u00fc"
+)
+read("a_relay_path_in_unicode", REACH, URI, uri="ws://relay.example/\u00e4")
+read("a_relay_url_in_punycode", REACH, URI, uri="ws://xn--bcher-kva.example/%C3%A4")
+read("an_ipv6_relay_and_a_path_in_unicode", REACH, URI, uri="ws://[::1]:8080/\u00e4")
+read("a_relay_url_s_credentials", REACH, URI, uri="ws://user:p%40ss-placeholder@relay.example/")
+read(
+    "a_relay_url_s_credentials_in_unicode",
+    REACH,
+    URI,
+    uri="ws://\u00fcser:p\u00e4ss-placeholder@relay.example/",
+)
+read(
+    "a_relay_url_s_credentials_that_do_not_decode", REACH, URI, uri="ws://user:%ff@relay.example/"
+)
+read("a_proxy_host_in_unicode", REACH, PROXY_READ, proxy="http://Pr\u00f8xy.Example:3128")
+read("an_https_proxy_host_in_unicode", REACH, PROXY_READ, proxy="https://pr\u00f8xy.example")
+read(
+    "a_proxy_s_credentials_in_unicode",
+    REACH,
+    PROXY_READ,
+    proxy="http://\u00fcser:p\u00e4ss-placeholder@127.0.0.1:3128",
+)
 
 # The frames buzzkit's reader fails on: its error ends the subscription, and
 # close() raises it again before it closes the socket.

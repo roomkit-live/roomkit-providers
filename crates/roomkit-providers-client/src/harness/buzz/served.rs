@@ -51,14 +51,35 @@ fn answer_of(attempt: &Value) -> Option<Answer> {
     Some((status, location.as_str().map(str::to_owned)))
 }
 
-/// The upgrade the source asks on `stream`: its `Host`, its path and
-/// query, and the socket where no `answer` takes the acceptance's place.
+/// What a connection asked in its upgrade: its `Host`, its path and query,
+/// and its `Authorization` where it sent one.
+#[derive(Clone, Default)]
+struct Asked {
+    host: String,
+    path: String,
+    authorization: Option<String>,
+}
+
+impl Asked {
+    /// The connection as the fixture records it, with its `frames`.
+    fn recorded(self, frames: Vec<Value>) -> Value {
+        let mut recorded = json!({"host": self.host, "path": self.path});
+        recorded["frames"] = Value::Array(frames);
+        if let Some(authorization) = self.authorization {
+            recorded["authorization"] = Value::from(authorization);
+        }
+        recorded
+    }
+}
+
+/// The upgrade the source asks on `stream`: what it asked, and the socket
+/// where no `answer` takes the acceptance's place.
 async fn upgraded(
     stream: Box<dyn Io>,
     answer: Option<Answer>,
     ports: &Ports,
-) -> (String, String, Option<Socket>) {
-    let asked = Arc::new(Mutex::new((String::new(), String::new())));
+) -> (Asked, Option<Socket>) {
+    let asked = Arc::new(Mutex::new(Asked::default()));
     let seen = Arc::clone(&asked);
     let status = answer.as_ref().map(|(status, _)| *status);
     let located = answer.and_then(|(_, location)| location);
@@ -68,10 +89,16 @@ async fn upgraded(
         reason = "tungstenite's callback refuses an upgrade with its response"
     )]
     let upgrade = move |request: &Request, response: Response| {
-        let host = request.headers().get("host").map(HeaderValue::to_str);
-        let host = host.and_then(Result::ok).unwrap_or_default().to_owned();
+        let header = |name: &str| {
+            let value = request.headers().get(name).map(HeaderValue::to_str);
+            value.and_then(Result::ok).map(str::to_owned)
+        };
         let path = request.uri().path_and_query().map(ToString::to_string);
-        *seen.lock().unwrap() = (host, path.unwrap_or_default());
+        *seen.lock().unwrap() = Asked {
+            host: header("host").unwrap_or_default(),
+            path: path.unwrap_or_default(),
+            authorization: header("authorization"),
+        };
         let Some(status) = status else {
             return Ok(response);
         };
@@ -84,8 +111,8 @@ async fn upgraded(
         Err(refusal)
     };
     let accepted = tokio_tungstenite::accept_hdr_async(stream, upgrade).await;
-    let (host, path) = asked.lock().unwrap().clone();
-    (host, path, accepted.ok())
+    let asked = asked.lock().unwrap().clone();
+    (asked, accepted.ok())
 }
 
 /// What the fixture records of an upgrade answered otherwise than
@@ -103,10 +130,10 @@ fn answered_frame(answer: Option<Answer>) -> Value {
 impl Served<'_> {
     pub(super) async fn run(mut self, stream: Box<dyn Io>) -> Value {
         let answer = answer_of(self.attempt);
-        let (host, path, socket) = upgraded(stream, answer.clone(), self.ports).await;
+        let (asked, socket) = upgraded(stream, answer.clone(), self.ports).await;
         let Some(mut socket) = socket else {
             self.frames.push(answered_frame(answer));
-            return json!({"host": host, "path": path, "frames": self.frames});
+            return asked.recorded(self.frames);
         };
         let beats = self.attempt["beats"].as_u64().unwrap_or(0);
         self.script.update(|state| {
@@ -122,7 +149,7 @@ impl Served<'_> {
             self.send(&mut socket, json!(["AUTH", challenge])).await;
         }
         self.exchange(&mut socket).await;
-        json!({"host": host, "path": path, "frames": self.frames})
+        asked.recorded(self.frames)
     }
 
     async fn send(&mut self, socket: &mut Socket, frame: Value) {

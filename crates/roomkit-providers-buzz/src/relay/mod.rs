@@ -6,13 +6,13 @@ mod connection;
 mod frame;
 mod handle;
 pub(crate) mod pace;
-mod proxy;
+pub(crate) mod proxy;
 pub(crate) mod reach;
 mod reader;
 mod run;
 mod socket;
 pub(crate) mod state;
-mod uri;
+pub(crate) mod uri;
 mod url;
 
 use std::pin::Pin;

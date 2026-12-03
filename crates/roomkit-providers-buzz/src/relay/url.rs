@@ -241,6 +241,44 @@ fn checked_brackets(netloc: &str) -> Result<(), String> {
     }
 }
 
+/// `text` with each byte of its UTF-8 written `%XX`, but the unreserved
+/// ones and those of `safe`: Python's `quote(text, safe)`.
+pub(crate) fn quoted(text: &str, safe: &str) -> String {
+    let mut written = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric()
+            || b"_.-~".contains(&byte)
+            || safe.as_bytes().contains(&byte)
+        {
+            written.push(char::from(byte));
+        } else {
+            written.push('%');
+            for digit in [byte >> 4, byte & 0x0f] {
+                let digit = char::from_digit(u32::from(digit), 16).unwrap_or('0');
+                written.push(digit.to_ascii_uppercase());
+            }
+        }
+    }
+    written
+}
+
+/// `host` in IDNA, as Python's `host.encode("idna")` writes an IRI's host:
+/// an address, or a name already in ASCII, unchanged.
+///
+/// # Errors
+///
+/// The words of a name IDNA does not write.
+pub(crate) fn idna(host: &str) -> Result<String, String> {
+    if host.is_ascii() || host.parse::<IpAddr>().is_ok() {
+        return Ok(host.to_owned());
+    }
+    match url::Host::parse(host) {
+        Ok(url::Host::Domain(domain)) => Ok(domain),
+        Ok(url::Host::Ipv4(_) | url::Host::Ipv6(_)) => Ok(host.to_owned()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 /// `text` with each `%` and two hexadecimal digits written as the byte
 /// they stand for, as Python's `unquote(text, errors="strict")` reads it.
 ///

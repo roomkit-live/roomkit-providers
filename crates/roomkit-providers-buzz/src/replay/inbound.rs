@@ -26,7 +26,9 @@ use serde_json::{Value, json};
 use super::Checked;
 use crate::relay::Shared;
 use crate::relay::pace::{Awaited, Pace};
+use crate::relay::proxy::Proxy;
 use crate::relay::reach::{Reach, max_redirects};
+use crate::relay::uri::Target;
 use crate::{
     BuzzConfig, BuzzEvent, BuzzEvents, BuzzRelay, default_message_parser,
     huddle_announcement_parser, parse_buzz_reaction,
@@ -96,6 +98,8 @@ fn read(check: &Check) -> Value {
     let channel = || ChannelId::new(request["channel_id"].as_str().unwrap()).unwrap();
     let own = request["own_pubkey"].as_str();
     let parsed = match check.call.as_str() {
+        "parse_uri" => return json!({ "result": uri_form(&request["uri"]) }),
+        "parse_proxy" => return json!({ "result": proxy_form(&request["proxy"]) }),
         "parse_buzz_reaction" => return json!({ "result": parse_buzz_reaction(event) }),
         "parse_buzz_event" => {
             let ignore_own = request["ignore_own"].as_bool().unwrap_or(true);
@@ -110,6 +114,40 @@ fn read(check: &Check) -> Value {
     match parsed {
         Ok(message) => json!({ "result": message.map(|message| message_form(&message)) }),
         Err(error) => json!({"error": {"rust": error.to_string()}}),
+    }
+}
+
+/// What the source makes of the relay URL `uri` as the fixture writes
+/// websockets' `parse_uri`: what the connection uses, or the words it is
+/// refused with.
+fn uri_form(uri: &Value) -> Value {
+    match Target::read(uri.as_str().unwrap()) {
+        Ok(target) => json!({
+            "secure": target.secure,
+            "host": target.host,
+            "port": target.port,
+            "resource_name": target.resource,
+            "user_info": target.user_info,
+        }),
+        Err(words) => json!({ "refused": words }),
+    }
+}
+
+/// What the source makes of `proxy` as the fixture writes websockets'
+/// `parse_proxy`.
+fn proxy_form(proxy: &Value) -> Value {
+    match Proxy::read(proxy.as_str().unwrap()) {
+        Ok(proxy) => {
+            let (username, password) = proxy.credentials.unzip();
+            json!({
+                "scheme": proxy.scheme,
+                "host": proxy.host,
+                "port": proxy.port,
+                "username": username,
+                "password": password,
+            })
+        }
+        Err(words) => json!({ "refused": words }),
     }
 }
 
@@ -480,7 +518,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (178, 16));
+    assert_eq!((as_python, named), (192, 16));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client

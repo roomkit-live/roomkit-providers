@@ -37,7 +37,9 @@ while let Some(event) = events.recv().await {
   It reaches the relay as Python's websockets does: through the proxy the
   environment names (`ws_proxy`, `wss_proxy`, `socks_proxy`, `https_proxy`,
   `http_proxy`, `no_proxy`), and following up to 10 redirects
-  (`WEBSOCKETS_MAX_REDIRECTS`). An `https` proxy is reached over TLS, a
+  (`WEBSOCKETS_MAX_REDIRECTS`); the relay URL's user information is sent
+  as its `Authorization`, and a URL that is no ASCII is written in IDNA
+  and quoted. An `https` proxy is reached over TLS, a
   secure relay's TLS within it; a SOCKS proxy fails the connection, as
   websockets fails without `python-socks`.
 - `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP

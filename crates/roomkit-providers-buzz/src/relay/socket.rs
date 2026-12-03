@@ -9,7 +9,7 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use reqwest::header::{HeaderValue, LOCATION, USER_AGENT};
+use reqwest::header::{AUTHORIZATION, HeaderValue, LOCATION, USER_AGENT};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
@@ -95,6 +95,11 @@ async fn upgraded(stream: Transport, target: &Target, reach: &Reach) -> Result<U
         .map_err(|error| error.to_string())?;
     let user_agent = HeaderValue::from_static(roomkit_providers_client::USER_AGENT);
     request.headers_mut().insert(USER_AGENT, user_agent);
+    if let Some(authorization) = target.authorization() {
+        let mut authorization = HeaderValue::from_str(&authorization).map_err(|e| e.to_string())?;
+        authorization.set_sensitive(true);
+        request.headers_mut().insert(AUTHORIZATION, authorization);
+    }
     let connector = if target.secure {
         Connector::Rustls((reach.tls)().await?)
     } else {

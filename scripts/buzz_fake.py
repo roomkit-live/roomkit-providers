@@ -21,7 +21,8 @@ it answers ``["REQ", sub, filter]`` with the script's stored events, then
 script's live events, and the ending: ``["CLOSED", sub, reason]``, a close
 with a code, a dropped connection, or nothing (the generator stops the
 source). Every frame either side sent is recorded, in order, as the fake
-saw it, with the ``Host`` the client named and the path it asked for.
+saw it, with the ``Host`` the client named and the path it asked for, and
+the ``Authorization`` it sent where it sent one.
 
 The relay listens on two more ports, whatever connection comes there taking
 the case's next attempt alike: another (``other_port``), where a redirect
@@ -234,6 +235,7 @@ class Connection:
     attempt: Attempt
     host: str
     path: str
+    authorization: str | None = None
     frames: list[dict[str, Any]] = field(default_factory=list)
     subscription: str | None = None
     # How many presence events the relay answered; how many REQ it took.
@@ -285,7 +287,10 @@ class Connection:
                 self.writer.write_eof()
 
     def written(self) -> dict[str, Any]:
-        return {"host": self.host, "path": self.path, "frames": self.frames}
+        written: dict[str, Any] = {"host": self.host, "path": self.path}
+        if self.authorization is not None:
+            written["authorization"] = self.authorization
+        return {**written, "frames": self.frames}
 
 
 @dataclass
@@ -464,7 +469,13 @@ class Fake:
         [request] = [event for event in protocol.events_received() if isinstance(event, Request)]
         host = request.headers.get("Host", "")
         connection = Connection(
-            number, attempt, host, request.path, protocol=protocol, writer=writer
+            number,
+            attempt,
+            host,
+            request.path,
+            authorization=request.headers.get("Authorization"),
+            protocol=protocol,
+            writer=writer,
         )
         answer = attempt.answer
         if answer is None:

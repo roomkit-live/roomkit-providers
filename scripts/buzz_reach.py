@@ -4,8 +4,9 @@ directly: a proxy the environment names, and TLS.
 
 - ``ProxyFake``: an HTTP proxy on 127.0.0.1, plain and over TLS, that
   answers each ``CONNECT`` as the case's script says: it carries the tunnel
-  to the address the client asked for (``TUNNEL``), refuses it with a status
-  (an ``int``), or reads it and closes the connection with no answer
+  to the address the client asked for (``TUNNEL``), to the fake relay for a
+  host name (no name resolves where the capture runs), refuses it with a
+  status (an ``int``), or reads it and closes the connection with no answer
   (``CLOSES``). It records each request it read: its method, its target and
   its header lines in order, the user agent written ``<user agent>``.
 - ``Authority``: a certificate authority made for the run, its key in
@@ -133,6 +134,8 @@ class ProxyFake:
     port: int = 0
     tls_port: int = 0
     replies: tuple[str | int, ...] = ()
+    # Where a tunnel to a host name leads: the fake relay's port.
+    stand_in: int = 0
     taken: list[dict[str, Any]] = field(default_factory=list)
     unexpected: list[str] = field(default_factory=list)
     _servers: list[asyncio.Server] = field(default_factory=list)
@@ -204,6 +207,10 @@ class ProxyFake:
         """Carries the bytes between the client and ``target`` until one of
         them ends."""
         host, _, port = target.rpartition(":")
+        try:
+            ipaddress.ip_address(host.strip("[]"))
+        except ValueError:
+            host, port = "127.0.0.1", str(self.stand_in)
         try:
             server_reader, server_writer = await asyncio.open_connection(host, int(port))
         except OSError:

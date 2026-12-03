@@ -17,7 +17,8 @@
 //!   exempts `127.0.0.1`. A `*` among other entries exempts nothing;
 //! - a proxy is written with its scheme (`http`, `https`, `socks4`,
 //!   `socks4a`, `socks5`, `socks5h`), a host, no path, no query and no
-//!   fragment; one that is not is a failure of the connection, in
+//!   fragment, its host written in IDNA where it is no ASCII (an IRI);
+//!   one that is not is a failure of the connection, in
 //!   websockets' words, which repeat the variable. Here the words leave out
 //!   the proxy's user information: a password stays out of the source's
 //!   error;
@@ -44,7 +45,7 @@ use tokio_rustls::rustls::pki_types::ServerName;
 use super::reach::Reach;
 use super::socket::{Transport, connected};
 use super::uri::Target;
-use super::url::{Split, unquoted};
+use super::url::{Split, idna, unquoted};
 use crate::json::python_strip;
 
 /// What websockets raises where a SOCKS proxy is named and `python-socks`
@@ -65,11 +66,11 @@ const MAX_HEADERS: usize = 128;
 /// A proxy, as websockets' `parse_proxy` reads it.
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Proxy {
-    scheme: String,
-    host: String,
-    port: u16,
+    pub(crate) scheme: String,
+    pub(crate) host: String,
+    pub(crate) port: u16,
     /// The user and the password, decoded.
-    credentials: Option<(String, String)>,
+    pub(crate) credentials: Option<(String, String)>,
 }
 
 /// Its user is shown, its password never.
@@ -173,6 +174,12 @@ impl Proxy {
                 return Err(invalid("username provided without password".to_owned()));
             }
             Some((user, Some(password))) => Some((unquoted(user)?, unquoted(password)?)),
+        };
+        // A proxy that is no ASCII is an IRI: its host is written in IDNA.
+        let host = if written.is_ascii() {
+            host
+        } else {
+            idna(&host)?
         };
         Ok(Self {
             scheme: split.scheme,

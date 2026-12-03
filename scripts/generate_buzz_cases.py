@@ -109,6 +109,8 @@ from roomkit.sources.buzz import (
     parse_buzz_reaction,
 )
 from sms_capture import QUESTIONED_NOTE
+from websockets.proxy import parse_proxy
+from websockets.uri import parse_uri
 from wire_capture import Case, Clock, case_form, delivered_event, error_form, fixture_of, write
 
 REPOSITORY = Path(__file__).resolve().parent.parent
@@ -699,6 +701,8 @@ class Reach:
         for name, value in case.environment.items():
             os.environ[name] = ports.placed(value, self.authority.file)
         self.proxy.serve(case.proxy)
+        secure = str(case.config.get("relay_url", "")).startswith("wss:")
+        self.proxy.stand_in = ports.tls if secure else ports.relay
         return ports
 
 
@@ -752,7 +756,41 @@ READERS: dict[str, Callable[..., Any]] = {
     "huddle_announcement_parser": lambda event, channel_id, own_pubkey, **kwargs: (
         huddle_announcement_parser(channel_id, **kwargs)(event, own_pubkey)
     ),
+    "parse_uri": lambda uri: uri_form(uri),
+    "parse_proxy": lambda proxy: proxy_form(proxy),
 }
+
+
+def uri_form(uri: str) -> dict[str, Any]:
+    """What websockets' ``parse_uri`` makes of the relay URL ``uri``: what
+    the connection uses of it, or the words it refuses it with."""
+    try:
+        parsed = parse_uri(uri)
+    except Exception as refused:
+        return {"refused": str(refused)}
+    return {
+        "secure": parsed.secure,
+        "host": parsed.host,
+        "port": parsed.port,
+        "resource_name": parsed.resource_name,
+        "user_info": list(parsed.user_info) if parsed.user_info else None,
+    }
+
+
+def proxy_form(proxy: str) -> dict[str, Any]:
+    """What websockets' ``parse_proxy`` makes of ``proxy``: what the
+    connection uses of it, or the words it refuses it with."""
+    try:
+        parsed = parse_proxy(proxy)
+    except Exception as refused:
+        return {"refused": str(refused)}
+    return {
+        "scheme": parsed.scheme,
+        "host": parsed.host,
+        "port": parsed.port,
+        "username": parsed.username,
+        "password": parsed.password,
+    }
 
 
 def reader_run(case: ReaderCase) -> dict[str, Any]:

@@ -1,16 +1,27 @@
 //! The relay's WebSocket URI as websockets' `parse_uri` reads it, and the
 //! redirect websockets follows from it.
+//!
+//! Its user information, each part unquoted strictly, is what the upgrade's
+//! `Authorization` sends. A URI that is no ASCII is an IRI, written as a
+//! URI as websockets writes it: its host in IDNA, its path and its query
+//! quoted, the delimiters of RFC 3987 kept.
 
 use std::net::Ipv6Addr;
 
-use super::url::{Split, joined};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+
+use super::url::{Split, idna, joined, quoted, unquoted};
+
+/// What a quoted path or query keeps as it is: websockets' `DELIMS`.
+const DELIMS: &str = ":/?#[]@!$&'()*+,;=";
 
 /// The statuses of a redirect websockets follows, where the answer names a
 /// `Location`.
 pub(crate) const REDIRECTS: [u16; 6] = [300, 301, 302, 303, 307, 308];
 
 /// A WebSocket URI: websockets' `WebSocketURI`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Target {
     /// Whether the scheme is `wss`.
     pub(crate) secure: bool,
@@ -21,6 +32,22 @@ pub(crate) struct Target {
     /// The path and the query the upgrade asks for: `/` where the URI
     /// names no path.
     pub(crate) resource: String,
+    /// The user and the password the user information names, unquoted.
+    pub(crate) user_info: Option<(String, String)>,
+}
+
+/// Its user is shown, its password never.
+impl std::fmt::Debug for Target {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let user = self.user_info.as_ref().map(|(user, _)| user);
+        f.debug_struct("Target")
+            .field("secure", &self.secure)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("resource", &self.resource)
+            .field("user", &user)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Target {
@@ -29,7 +56,8 @@ impl Target {
     /// # Errors
     ///
     /// websockets' words of a URI it refuses (`<uri> isn't a valid URI:
-    /// scheme isn't ws or wss`), Python's of one `urlsplit` refuses.
+    /// scheme isn't ws or wss`), Python's of one `urlsplit` refuses, or of
+    /// user information that does not decode.
     pub(crate) fn read(uri: &str) -> Result<Self, String> {
         let invalid = |reason: &str| format!("{uri} isn't a valid URI: {reason}");
         let split = Split::of(uri, "")?;
@@ -46,24 +74,46 @@ impl Target {
         }
         let default = if secure { 443 } else { 80 };
         let port = split.port()?.filter(|port| *port != 0).unwrap_or(default);
-        if let Some((_, None)) = split.user_information() {
-            return Err(invalid("username provided without password"));
-        }
-        let mut resource = if split.path.is_empty() {
+        let user_info = match split.user_information() {
+            None => None,
+            Some((_, None)) => return Err(invalid("username provided without password")),
+            Some((user, Some(password))) => Some((unquoted(user)?, unquoted(password)?)),
+        };
+        let (host, path, query) = if uri.is_ascii() {
+            (host, split.path.clone(), split.query.clone())
+        } else {
+            (
+                idna(&host)?,
+                quoted(&split.path, DELIMS),
+                quoted(&split.query, DELIMS),
+            )
+        };
+        let mut resource = if path.is_empty() {
             "/".to_owned()
         } else {
-            split.path.clone()
+            path
         };
-        if !split.query.is_empty() {
+        if !query.is_empty() {
             resource.push('?');
-            resource.push_str(&split.query);
+            resource.push_str(&query);
         }
         Ok(Self {
             secure,
             host,
             port,
             resource,
+            user_info,
         })
+    }
+
+    /// The `Authorization` websockets sends for the user information:
+    /// `Basic`, the user and the password in base64.
+    pub(crate) fn authorization(&self) -> Option<String> {
+        let (user, password) = self.user_info.as_ref()?;
+        Some(format!(
+            "Basic {}",
+            STANDARD.encode(format!("{user}:{password}"))
+        ))
     }
 
     /// The host as websockets' `build_host` writes it: an IPv6 address
