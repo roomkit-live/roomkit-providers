@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_discord_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "047ddd9fd687e6855c4dc05591184fa15b13c82a",
+ "roomkit_commit": "f48bec9b8e3d22a92c595e1d47a7097e2ecab39d",
  "roomkit_dirty": false,
  "discord_version": "2.7.1",
  "pydantic_version": "2.13.5",
@@ -528,7 +528,11 @@
      "soundboard_sounds": []
     }
    }
-  ]
+  ],
+  "stop_close": {
+   "code": 4000,
+   "reason": ""
+  }
  },
  "cases": [
   {

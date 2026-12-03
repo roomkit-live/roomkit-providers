@@ -20,7 +20,8 @@ source reads, case by case, in two fixtures:
 Each fixture also records, under ``session``, what a source and the fake
 exchange before any case: the two requests of discord.py's login, the
 gateway's URL and frames, and the IDENTIFY discord.py sends (its intents
-named). A guild the cases make known in more than one form, by the channels
+named); and, as the source stops, the close it sends (``stop_close``, its
+code and reason). A guild the cases make known in more than one form, by the channels
 it holds, has the ``GUILD_CREATE`` of each form there.
 
 What differs at each run is written so a replay compares the rest: the
@@ -199,15 +200,20 @@ async def started(
     return task
 
 
-async def stopped(source: DiscordGatewaySource, task: asyncio.Task[None]) -> None:
+async def stopped(source: DiscordGatewaySource, task: asyncio.Task[None], session: Session) -> None:
+    """Stop ``source``, and wait until the fake took the end of its
+    connection: the close the stop sent, recorded."""
     await source.stop()
     await asyncio.wait_for(task, CONNECTING)
+    await asyncio.wait_for(session.ended.wait(), CONNECTING)
 
 
 def session_record(session: Session) -> dict[str, Any]:
     """What a started source and the fake exchanged before any case."""
     if session.identify is None:
         raise AssertionError(f"{session.name}: no IDENTIFY")
+    if session.stop_close is None:
+        raise AssertionError(f"{session.name}: no close as the source stopped")
     intents = discord.Intents._from_value(session.identify["d"]["intents"])
     gateway_frames = [
         frame for frame in session.frames if frame["t"] in (None, "READY", "GUILD_CREATE")
@@ -218,6 +224,7 @@ def session_record(session: Session) -> dict[str, Any]:
         "identify": session.identify,
         "intents": [name for name, enabled in intents if enabled],
         "frames": gateway_frames,
+        "stop_close": session.stop_close,
     }
 
 
@@ -368,7 +375,7 @@ async def send_run(case: Case, fake: Fake, sessions: Sessions) -> dict[str, Any]
         with transport_of(case, source.client, session, port):
             expected = await outcome(provider, case.request)
         session.released.set()
-        await stopped(source, task)
+        await stopped(source, task, session)
         session.fill_timeouts(timeouts)
         sessions.add(session)
     session.all_asked_for()
@@ -436,7 +443,7 @@ async def inbound_group(
         request = {"frame": sent, "channel_id": channel_id}
         expected = {"emitted": list(emitted), "events": list(events)}
         written[case.name] = case_form(case, {}, [{"request": request, "expected": expected}])
-    await stopped(source, task)
+    await stopped(source, task, session)
     session.fill_timeouts(timeouts)
     session.all_asked_for()
     sessions.add(session)

@@ -47,6 +47,8 @@ from wire_capture import (
 DISCORD = "https://discord.com/api/v10"
 API = "/api/v10"
 GATEWAY = "wss://gateway.discord.gg/"
+# What ends a gateway connection, as aiohttp's iteration of a socket ends.
+ENDED = (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED)
 
 # The headers of a request the fixture keeps: the token, the body's type,
 # what aiohttp accepts by default, and discord.py's User-Agent.
@@ -158,6 +160,9 @@ class Session:
     released: asyncio.Event = field(default_factory=asyncio.Event)
     socket: web.WebSocketResponse | None = None
     sequence: int = 0
+    # The close the client sent as its source stopped: its code and reason.
+    stop_close: dict[str, Any] | None = None
+    ended: asyncio.Event = field(default_factory=asyncio.Event)
 
     def all_asked_for(self) -> None:
         if self.unexpected:
@@ -266,7 +271,13 @@ class Fake:
         await self._send(
             session, {"op": 10, "s": None, "t": None, "d": {"heartbeat_interval": 41250}}
         )
-        async for received in socket:
+        while True:
+            received = await socket.receive()
+            if received.type is aiohttp.WSMsgType.CLOSE:
+                session.stop_close = {"code": received.data, "reason": received.extra or ""}
+            if received.type in ENDED:
+                session.ended.set()
+                break
             if received.type != aiohttp.WSMsgType.TEXT:
                 session.unexpected.append(f"a gateway frame of type {received.type}")
                 continue
