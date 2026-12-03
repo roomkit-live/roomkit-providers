@@ -1,9 +1,9 @@
 """The package's Buzz relay source through its life, against a local fake of
 a relay that answers whatever comes (``buzz_relay.LiveRelay``): who owns
 the connection while starts and stops take turns, what a stop cut and a
-start cancelled leave behind, the words of a failure of the host, a source
-driven by one event loop after another or abandoned with its loop, and a
-forked child."""
+start cancelled leave behind, the words of a failure of the host, held to
+RoomKit's own, a source driven by one event loop after another or
+abandoned with its loop, and a forked child."""
 
 from __future__ import annotations
 
@@ -25,7 +25,14 @@ from roomkit.channels import BuzzChannel
 from roomkit.models.delivery import InboundMessage
 from roomkit.providers.ai import ProviderError
 from roomkit.sources.base import SourceStatus
+from roomkit.sources.buzz import _failure_text as roomkit_failure_text
+from roomkit_providers.buzz._failure import failure_text
 from roomkit_providers.buzz.relay import Buzz, BuzzConfig, BuzzRelay
+
+try:
+    from websockets.exceptions import InvalidProxy, InvalidURI
+except ImportError:  # websockets comes with buzzkit, not with this package
+    InvalidProxy = InvalidURI = None  # type: ignore[assignment,misc]
 
 # The agent's key of the capture: a fixed test key, no one's.
 KEY = "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -318,6 +325,42 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(error, expected)
                 self.assertIn(f"Buzz source buzz error: {expected}", logged.output[0])
                 self.assertNotIn(secret, "\n".join(logged.output))
+
+
+class FailureWordsTests(unittest.TestCase):
+    """The package's words of a failure are RoomKit's source's, as its own
+    private ``_failure_text`` writes them in the RoomKit installed: a change
+    there turns these red until the package's copy follows."""
+
+    def assert_worded_as_roomkit(self, failures: list[Exception]) -> None:
+        for failure in failures:
+            with self.subTest(failure=repr(failure)):
+                self.assertEqual(failure_text(failure), roomkit_failure_text(failure))
+
+    def test_a_failure_is_worded_as_roomkit_s(self) -> None:
+        self.assert_worded_as_roomkit(
+            [
+                RuntimeError("cannot follow the redirect to wss://user:s3cret@other.example/r"),
+                RuntimeError("store at postgresql://bob:hunter2@db.example/rooms refused it"),
+                ValueError("Port could not be cast to integer value as 'se'"),
+                ValueError(
+                    "netloc 'user:p\uff20ss@relay.local' contains invalid characters "
+                    "under NFKC normalization"
+                ),
+                ConnectionRefusedError("connection refused"),
+                TimeoutError(),
+            ]
+        )
+
+    @unittest.skipIf(InvalidProxy is None, "websockets is not installed")
+    def test_a_url_websockets_refuses_is_worded_as_roomkit_s(self) -> None:
+        assert InvalidProxy is not None and InvalidURI is not None
+        self.assert_worded_as_roomkit(
+            [
+                InvalidProxy("http://user:s3cret@proxy.example:8080", "scheme isn't supported"),
+                InvalidURI("ws://user:s3cret@relay.example/a b", "invalid path"),
+            ]
+        )
 
 
 class _Served:
