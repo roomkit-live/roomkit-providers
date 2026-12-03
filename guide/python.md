@@ -874,9 +874,14 @@ await kit.attach_source("discord", gateway)
   `roomkit.sources.discord`, in its words, at its level. One DEBUG line on
   that logger is the gateway's own: `Waiting for the Discord gateway
   failed`, where its wait for the native gateway's connection raised,
-  which RoomKit's source does not wait for. An exception of a
-  `parser` or of `on_event` is logged as discord.py logs it, on
-  `discord.client`: `Ignoring exception in on_message` (or
+  which RoomKit's source does not wait for. A stop is RoomKit's: a close
+  of code 4000, the connection ended without waiting for Discord's
+  answer, and no ready line once it is asked. One line of RoomKit's is
+  not logged: stopped while discord.py waits for its guilds, RoomKit's
+  client logs an ERROR on `asyncio` as that wait ends (`Task exception
+  was never retrieved`, an `AttributeError` of the closed client). An
+  exception of a `parser` or of `on_event` is logged as discord.py logs
+  it, on `discord.client`: `Ignoring exception in on_message` (or
   `on_raw_reaction_add`, `on_raw_reaction_remove`); so is a message whose
   first attachment RoomKit's `MediaContent` refuses (an `ftp:`, `file:` or
   relative URL), with the `ValidationError` RoomKit's parser raises. A

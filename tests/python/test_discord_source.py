@@ -35,6 +35,9 @@ from roomkit.sources.discord import parse_discord_message as roomkit_parse_disco
 from roomkit_providers.discord import bot
 
 TOKEN = "placeholder-not-a-key"
+# Far under the 5 seconds the gateway's stop waited for Discord's answer to
+# its close, and over what a stop takes on a loaded machine.
+STOP_DEADLINE = 1.0
 # The loggers of RoomKit's source and provider, and of discord.py's client,
 # which logs what a handler of RoomKit's source raises.
 SOURCE_LOGGER = "roomkit.sources.discord"
@@ -301,9 +304,9 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.wait_for(running, DEADLINE)
             self.assertEqual(held.status, "stopped")
 
-    # A kit closed with a grace that cuts the source's stop and its start:
-    # the gateway's connection is closed all the same, cut before the stop
-    # began, or while it waits for Discord to answer its close.
+    # A kit closed with a grace that cuts the source's stop and its start
+    # before the stop began, or with one the stop fits in, Discord leaving
+    # its close unanswered: the gateway's connection is closed all the same.
     async def test_a_kit_closed_cutting_the_stop_closes_the_connection(self) -> None:
         inbound = fixture("inbound")
         made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
@@ -321,6 +324,38 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
                     await kit.close()
                     self.assertEqual(gateway._native.status, "stopped")
                     await fake.ended()
+
+    # A stop does as RoomKit's (discord.py's close on aiohttp): it sends the
+    # close RoomKit's stop sent as the fixture was captured (code 4000, its
+    # reason empty), and ends the connection without waiting for Discord to
+    # answer, while the gateway waits for its guilds and once it is
+    # connected; asked during the wait, no ready line comes.
+    async def test_a_stop_ends_the_connection_without_waiting_for_discord(self) -> None:
+        inbound = fixture("inbound")
+        made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
+        python_s = inbound["session"]["stop_close"]
+        # The wait for guilds outlasts the test where the stop comes in it.
+        for connected, guild_ready in [(False, 60.0), (True, 0.01)]:
+            with self.subTest(connected=connected):
+                served = GatewayFake(inbound["session"], made_known, close_unanswered=True)
+                async with Fake() as rest, served as fake:
+                    built = bot.DiscordConfig(bot_token=TOKEN)
+                    gateway, _, _ = driven(built, fake.url, rest.port, guild_ready=guild_ready)
+                    statuses = Statuses(gateway)
+                    with self.assertLogs("roomkit.sources.discord", "INFO") as logged:
+                        running = asyncio.create_task(gateway.start(Arrivals().emit))
+                        await fake.identified()
+                        if connected:
+                            await statuses.reached(SourceStatus.CONNECTED)
+                        await asyncio.wait_for(gateway.stop(), STOP_DEADLINE)
+                        await asyncio.wait_for(running, DEADLINE)
+                        await fake.ended()
+                    close = (python_s["code"], python_s["reason"].encode())
+                    self.assertEqual(fake.closes, [close])
+                    ready = [line for line in logged.output if "gateway ready" in line]
+                    self.assertEqual(len(ready), 1 if connected else 0)
+                    self.assertEqual(gateway.status, SourceStatus.STOPPED)
+                    self.assertEqual(gateway._native.status, "stopped")
 
     # A stop while Discord cannot be reached returns at once: the gateway's
     # connection is refused, and it has none open to close.

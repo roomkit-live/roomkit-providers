@@ -160,18 +160,20 @@ def driven(
     rest_port: int,
     *,
     read_timeout: float = READ_TIMEOUT,
+    guild_ready: float = GUILD_READY,
     **arguments: Any,
 ) -> tuple[bot.DiscordGateway, bot.DiscordBot, Any]:
     """The package's gateway and bot of `config`, as a replay drives them:
-    the gateway connecting to `gateway_url`, ready `GUILD_READY` past its
-    guilds, the bot's requests sent to `rest_port`; with the bot's waits.
+    the gateway connecting to `gateway_url`, ready `guild_ready` seconds
+    past its guilds, the bot's requests sent to `rest_port`; with the bot's
+    waits.
     The native gateway is built as the package's gateway built its own,
     from its configuration, channel and parser: the replay drives what a
     host's gateway is."""
     gateway = bot.DiscordGateway(config, **arguments)
     provider = bot.DiscordBot(gateway)
     gateway._native, provider._native, waits = _native._discord_replaying(
-        gateway._native, gateway_url, GUILD_READY, "127.0.0.1", rest_port, CLOCK, read_timeout
+        gateway._native, gateway_url, guild_ready, "127.0.0.1", rest_port, CLOCK, read_timeout
     )
     return gateway, provider, waits
 

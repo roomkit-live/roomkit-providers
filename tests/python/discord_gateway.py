@@ -181,6 +181,9 @@ class GatewayFake:
         self._silent = silent
         self._close_unanswered = close_unanswered
         self.identifies: list[dict[str, Any]] = []
+        # Each close a client sent: its code (None where it names none), and
+        # its reason.
+        self.closes: list[tuple[int | None, bytes]] = []
         self.port = 0
         self._server: asyncio.Server | None = None
         self._socket: _Socket | None = None
@@ -264,6 +267,9 @@ class GatewayFake:
                 await socket.send_json(self.script.hello)
             while (received := await socket.receive()) is not None:
                 opcode, payload = received
+                if opcode == CLOSE:
+                    code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else None
+                    self.closes.append((code, payload[2:]))
                 if opcode == CLOSE and self._close_unanswered:
                     continue
                 if opcode == CLOSE:
