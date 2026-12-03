@@ -4113,6 +4113,248 @@
    }
   },
   {
+   "name": "a_proxy_whose_name_past_ascii_ends_on_a_dot",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTPS_PROXY": "http://user:pw@\u00fc.example.:3128"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "http://127.0.0.1:<port>/events",
+      "headers": {
+       "authorization": {
+        "scheme": "Nostr",
+        "event": {
+         "id": "<id>",
+         "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+         "created_at": "<now>",
+         "kind": 27235,
+         "tags": [
+          [
+           "u",
+           "http://127.0.0.1:<port>/events"
+          ],
+          [
+           "method",
+           "POST"
+          ],
+          [
+           "nonce",
+           "<nonce>"
+          ],
+          [
+           "payload",
+           "<body sha256>"
+          ]
+         ],
+         "content": "",
+         "sig": "<sig>"
+        }
+       },
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "python-httpx/0.29.0"
+      },
+      "body": {
+       "id": "<id>",
+       "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+       "created_at": "<now>",
+       "kind": 9,
+       "tags": [
+        [
+         "h",
+         "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+        ]
+       ],
+       "content": "Your order has shipped.",
+       "sig": "<sig>"
+      },
+      "timeouts": {
+       "connect": 20.0,
+       "read": 20.0,
+       "write": 20.0,
+       "pool": 20.0
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "event_id": "<posted id>",
+       "accepted": true,
+       "message": ""
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "<posted id>",
+     "error": null,
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_of_another_scheme_whose_name_past_ascii_ends_on_a_dot",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTP_PROXY": "ftp://user:pw@\u00fc.example.:3128"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Unknown scheme for proxy URL URL('ftp://xn--tda.example.:3128')",
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_whose_name_holds_a_full_width_letter",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTPS_PROXY": "http://user:pw@\uff50roxy.example:3128"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Invalid IDNA hostname: '***'",
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_whose_port_holds_a_space_past_ascii",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTP_PROXY": "http://user:pw@proxy.example:8\u00a00"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Invalid port: '***'",
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_whose_port_holds_a_full_width_digit_and_a_letter",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTP_PROXY": "http://user:pw@proxy.example:\uff18x"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Invalid port: '***'",
+     "metadata": {}
+    }
+   }
+  },
+  {
    "name": "a_source_never_started",
    "kinds": [
     "send",

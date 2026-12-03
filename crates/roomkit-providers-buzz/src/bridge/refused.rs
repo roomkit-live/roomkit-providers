@@ -112,18 +112,38 @@ mod tests {
     }
 
     // What httpx takes is no refusal: a proxy it reads, a SOCKS one (the
-    // HTTP client refuses it in its own words), and a port Python's `int`
-    // may read, in digits past ASCII, which is not decided here.
+    // HTTP client refuses it in its own words), a name past ASCII that ends
+    // on the root's dot or holds an ideographic one, and a port Python's
+    // `int` may read, in digits past ASCII, which is not decided here.
     #[test]
     fn a_proxy_httpx_may_take_is_refused_in_no_words_of_httpx() {
-        assert_eq!(
-            under("HTTPS_PROXY", "http://user:pw@proxy.example:3128"),
-            None
-        );
-        assert_eq!(under("HTTPS_PROXY", "socks5://proxy.example:1080"), None);
-        assert_eq!(
-            under("HTTPS_PROXY", "http://proxy.example:\u{ff13}128"),
-            None
-        );
+        let taken = [
+            "http://user:pw@proxy.example:3128",
+            "socks5://proxy.example:1080",
+            "http://u:pw@\u{fc}.example.:3128",
+            "http://u:pw@\u{fc}\u{3002}example:3128",
+            "http://proxy.example:\u{ff13}128",
+        ];
+        for written in taken {
+            assert_eq!(under("HTTPS_PROXY", written), None, "{written}");
+        }
+    }
+
+    // A port Python's `int` does not read, a sign past ASCII that is no
+    // number in it; a label IDNA 2008 refuses that UTS 46 writes as another.
+    #[test]
+    fn a_proxy_httpx_refuses_past_ascii_is_refused_in_its_words() {
+        let port = "Invalid port: '***'";
+        let name = "Invalid IDNA hostname: '***'";
+        let refused = [
+            ("http://proxy.example:8\u{a0}0", port),
+            ("http://proxy.example:\u{ff18}x", port),
+            ("http://\u{ff50}roxy.example:3128", name),
+            ("http://u\u{308}.example:3128", name),
+        ];
+        for (written, words) in refused {
+            let said = under("HTTPS_PROXY", written);
+            assert_eq!(said.as_deref(), Some(words), "{written}");
+        }
     }
 }
