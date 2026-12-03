@@ -46,7 +46,12 @@ while let Some(event) = events.recv().await {
   tunnel, as RFC 9110 has it, where websockets drops them. Another: a
   relay's close of a code `tungstenite` does not accept (1014, or 999 on
   the wire) is read and echoed as 1002, where websockets reads 1014 and
-  refuses 999 with a close of its own. The source's
+  refuses 999 with a close of its own. A frame websockets cannot read
+  fails the connection with its close, in its words (1009 past the size
+  limit, 1007 for a text that is no UTF-8, 1002 for a frame that breaks
+  the protocol); `tungstenite` keeps no byte of a text that is no UTF-8,
+  so a character its next byte breaks is worded as an invalid start byte,
+  and a fragmented text's close carries no reason. The source's
   errors and the configuration's `Debug` leave out the user information
   of the relay URL and of the proxy. `tungstenite` logs the upgrade
   request at TRACE, its `Authorization` included, as websockets logs it at

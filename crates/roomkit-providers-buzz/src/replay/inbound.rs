@@ -416,6 +416,13 @@ fn pace_of(script: &Script) -> Pace {
 /// its own.
 const CLOSE_CODE_REWRITTEN: &str = "tungstenite rewrites a close code it does not accept to 1002.";
 
+/// Why a text that is no UTF-8 is closed on in other words: tungstenite
+/// keeps no byte of it, to tell a byte that starts no character from one
+/// whose next byte breaks it, and no index of it in a text sent in
+/// fragments.
+const UTF8_UNTOLD: &str =
+    "tungstenite keeps no byte of a text that is no UTF-8, nor its index in a fragmented one.";
+
 /// The inbound cases the crate gives otherwise than Python.
 const NAMED: webhook::Named = webhook::Named {
     questioned_otherwise: &[],
@@ -428,6 +435,16 @@ const NAMED: webhook::Named = webhook::Named {
         (
             "a_join_the_relay_closes_on_with_999",
             CLOSE_CODE_REWRITTEN,
+            &["connections is", "statuses is"],
+        ),
+        (
+            "a_join_answered_in_latin_1",
+            UTF8_UNTOLD,
+            &["connections is", "statuses is"],
+        ),
+        (
+            "a_join_answered_by_a_fragmented_text_of_no_utf8",
+            UTF8_UNTOLD,
             &["connections is", "statuses is"],
         ),
     ],
@@ -445,7 +462,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (248, 2));
+    assert_eq!((as_python, named), (260, 4));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client

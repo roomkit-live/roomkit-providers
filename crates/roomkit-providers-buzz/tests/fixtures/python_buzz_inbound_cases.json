@@ -12,7 +12,7 @@
   "environment": "BuzzConfig is built from its keyword arguments, not from_env: BUZZ_PRIVATE_KEY, NOSTR_PRIVATE_KEY, BUZZ_RELAY_URL and BUZZ_AUTH_TAG are not read. buzzkit's httpx clients (trust_env) read the proxy and certificate variables, and websockets' connect (proxy=True) the proxy variables: scripts/no-network.sh runs the capture without them. A case that names an environment (request.environment) runs in a process of its own, started with it: those variables alone are added.",
   "placeholders": "In an event the client signed (buzzkit, for an AUTH, a join, a presence, a leave, a message, a reaction, a deletion, NIP-98's): <id> its id, checked to be NIP-01's SHA-256 of its fields; <sig> its Schnorr signature (random auxiliary data), checked by buzzkit's verify_event; <now> its created_at (the machine's clock), checked to lie within the run. In NIP-98's event: <nonce> its nonce tag, checked to be a UUID; <body sha256> its payload tag, checked to be the SHA-256 of the request's body. <posted id>, in the bridge's answer and in a result, stands for the id of the event the request posted (the body's id), which the fake echoes: a replay's fake echoes its own, and its result names the same. <answered id>, in a relay's OK, stands for the id of the client's event the OK answers. <port> is the fake's port, where an address names it. The keys are fixed test keys (buzz_events.py), written as they are.",
   "config": "The keyword arguments of BuzzConfig, as in the send fixture, the relay URL naming <port> (a closed port where every connection is refused), or <tls port>, the fake relay's port over TLS.",
-  "request": "For a source case: source, the arguments of BuzzRelaySource (channel_id, relay_channel_id, kinds, the huddle parser and its started_after, and on_event and on_owner_command: 'record', a callback that records, 'raise', one that records and raises, or null); attempts, what the fake relay does with each connection the source makes, in order (buzz_fake.Attempt): refused (nothing listens), unreached (the connection never reaches the relay: what stands before it, a proxy, fails it), upgrade_refused (the HTTP status, and the location it names where it names one: a redirect the source does not follow), redirect (the status and the location of a redirect the source follows: its next connection is the next attempt, with no backoff between), challenge false (no NIP-42 challenge), auth (its OK: accepted and its message, or answered false), close_at_auth (the close code sent in place of the AUTH's OK), at_challenge (a raw frame sent in place of the challenge), at_auth (a raw frame sent in place of the AUTH's OK), answers (the OK per kind of the events the client publishes), stored (the events sent after REQ, before EOSE), live (the events sent once the session settled, one at a time, each once the one before was handled; a raw item is a frame sent as it is written, its text, or a NOTICE of its size in bytes, padded with x, with nothing awaited), beats (the presence heartbeats let through), ending (closed: a CLOSED of the subscription and its reason; close: a close frame and its code; lost: the TCP connection dropped), lasts (the seconds the source's monotonic clock reads the connection as lasting, passed as its ending is played; none pass otherwise). The last connection that does not end stays until the source is stopped (source.stop()), unless ends is 'source': the source stopped itself; 'stop at the auth' and 'stop at the join' stop it once it sent its AUTH or its join (kind 9000) on its last connection, buzzkit's waits for an answer held until it is stopped. A connection the source left open is dropped once its case is written. environment, the variables the source's process is given: <port>, <other port> and <tls port> name the fake relay's ports (the second a redirect may name, the third over TLS), <proxy port> and <proxy tls port> the fake proxy's, <closed port> one nothing listens on, <authority file> the file of the authority the run made for itself, which signed the certificate of 127.0.0.1 the fakes serve over TLS. proxy, what the fake proxy does with each CONNECT, in order: tunnel (answers 200 Connection established and carries the bytes to the address asked for), closes (reads it, closes with no answer), or a status it refuses it with. For a reader case: the arguments the reader was called with.",
+  "request": "For a source case: source, the arguments of BuzzRelaySource (channel_id, relay_channel_id, kinds, the huddle parser and its started_after, and on_event and on_owner_command: 'record', a callback that records, 'raise', one that records and raises, or null); attempts, what the fake relay does with each connection the source makes, in order (buzz_fake.Attempt): refused (nothing listens), unreached (the connection never reaches the relay: what stands before it, a proxy, fails it), upgrade_refused (the HTTP status, and the location it names where it names one: a redirect the source does not follow), redirect (the status and the location of a redirect the source follows: its next connection is the next attempt, with no backoff between), challenge false (no NIP-42 challenge), auth (its OK: accepted and its message, or answered false), close_at_auth (the close code sent in place of the AUTH's OK), at_challenge (a raw frame sent in place of the challenge), at_auth (a raw frame sent in place of the AUTH's OK), answers (the OK per kind of the events the client publishes, or in its place: closes, a close frame and its code; resets, the connection reset; writes, bytes written as they are, in hex), stored (the events sent after REQ, before EOSE), live (the events sent once the session settled, one at a time, each once the one before was handled; a raw item is a frame sent as it is written, its text, or a NOTICE of its size in bytes, padded with x, with nothing awaited), beats (the presence heartbeats let through), ending (closed: a CLOSED of the subscription and its reason; close: a close frame and its code; lost: the TCP connection dropped), lasts (the seconds the source's monotonic clock reads the connection as lasting, passed as its ending is played; none pass otherwise). The last connection that does not end stays until the source is stopped (source.stop()), unless ends is 'source': the source stopped itself; 'stop at the auth' and 'stop at the join' stop it once it sent its AUTH or its join (kind 9000) on its last connection, buzzkit's waits for an answer held until it is stopped. A connection the source left open is dropped once its case is written. environment, the variables the source's process is given: <port>, <other port> and <tls port> name the fake relay's ports (the second a redirect may name, the third over TLS), <proxy port> and <proxy tls port> the fake proxy's, <closed port> one nothing listens on, <authority file> the file of the authority the run made for itself, which signed the certificate of 127.0.0.1 the fakes serve over TLS. proxy, what the fake proxy does with each CONNECT, in order: tunnel (answers 200 Connection established and carries the bytes to the address asked for), closes (reads it, closes with no answer), or a status it refuses it with. For a reader case: the arguments the reader was called with.",
   "expected": "For a source case: connections, each connection the fake took, the Host its upgrade named, its path, and every frame in the order the fake saw them ({relay: frame} sent, {client: frame} received, {relay sends: raw} a raw frame sent, the close frames by who sent them, the upgrade refused, or answered with a status and a location); the relay sends AUTH first, and answers REQ with its stored events and EOSE at once; the client's REQ and its first presence are sent concurrently, their order not part of what is compared. waits, each wait the source asked for, in order, recorded and not taken: the reconnection backoff, the presence heartbeat, and buzzkit's waits for an answer that elapsed. statuses, each change of the source's status and its error then (its listener's view, as a kit hears it); the listener does not hear stopped where BaseSourceProvider.stop set it first, without telling it. health, the source's healthcheck at the end. emitted, each InboundMessage emitted, dumped as JSON; events, each dict handed on_event; owner_commands, each command handed on_owner_command and the id of its event. proxied, for a case that names an environment: each request the fake proxy read, in order: its method, its target and its header lines in order, their names in lower case, websockets' user agent written <user agent>. For a reader case: result, what it returned (an InboundMessage dumped, a dict, or null), or error, what it raised.",
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
  },
@@ -4993,6 +4993,4472 @@
      [
       "error",
       "sent 1002 (protocol error) invalid status code; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_an_invalid_start_byte",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "810e5b224e4f54494345222c22ff225d"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "810e5b224e4f54494345222c22ff225d"
+       },
+       {
+        "client closes": {
+         "code": 1007,
+         "reason": "invalid start byte at position 11"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1007 (invalid frame payload data) invalid start byte at position 11; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_an_invalid_continuation_byte",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "81105b224e4f54494345222c22e28228225d"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "81105b224e4f54494345222c22e28228225d"
+       },
+       {
+        "client closes": {
+         "code": 1007,
+         "reason": "invalid continuation byte at position 11"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1007 (invalid frame payload data) invalid continuation byte at position 11; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_character_cut_short",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "810d5b224e4f54494345222c22e282"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "810d5b224e4f54494345222c22e282"
+       },
+       {
+        "client closes": {
+         "code": 1007,
+         "reason": "unexpected end of data at position 11"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1007 (invalid frame payload data) unexpected end of data at position 11; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_in_latin_1",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "81115b224e4f54494345222c22636166e9225d"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "81115b224e4f54494345222c22636166e9225d"
+       },
+       {
+        "client closes": {
+         "code": 1007,
+         "reason": "invalid continuation byte at position 14"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1007 (invalid frame payload data) invalid continuation byte at position 14; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_fragmented_text_of_no_utf8",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "010b5b224e4f54494345222c228003ff225d"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "010b5b224e4f54494345222c228003ff225d"
+       },
+       {
+        "client closes": {
+         "code": 1007,
+         "reason": "invalid start byte at position 11"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1007 (invalid frame payload data) invalid start byte at position 11; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_reserved_opcode",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "8300"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "8300"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "invalid opcode"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) invalid opcode; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_masked_frame",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "8182010203045a5f"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "8182010203045a5f"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "incorrect masking"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) incorrect masking; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_with_reserved_bits",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "a1025b5d"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "a1025b5d"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "reserved bits must be 0"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) reserved bits must be 0; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_fragmented_ping",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "0900"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "0900"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "fragmented control frame"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) fragmented control frame; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_ping_too_long",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "897e007e787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "897e007e787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "control frame too long"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) control frame too long; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_stray_continuation",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "80025b5d"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "80025b5d"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "unexpected continuation frame"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) unexpected continuation frame; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_text_another_cuts",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "01015b81025b5d"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "01015b81025b5d"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "expected a continuation frame"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) expected a continuation frame; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_close_too_short",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "880103"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "880103"
+       },
+       {
+        "client closes": {
+         "code": 1002,
+         "reason": "close frame too short"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1002 (protocol error) close frame too short; no close frame received"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_join_answered_by_a_close_of_no_utf8",
+   "kinds": [
+    "answers",
+    "session"
+   ],
+   "call": "session",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "answers": {
+       "9000": {
+        "writes": "880303e8ff"
+       }
+      }
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-1"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-1"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay writes": "880303e8ff"
+       },
+       {
+        "client closes": {
+         "code": 1007,
+         "reason": "invalid start byte at position 0"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ],
+     [
+      "error",
+      "sent 1007 (invalid frame payload data) invalid start byte at position 0; no close frame received"
      ],
      [
       "reconnecting",

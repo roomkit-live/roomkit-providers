@@ -632,6 +632,16 @@ class _Served:
         size = raw.get("size")
         await self._write(_notice_of(size) if isinstance(size, int) else raw["text"])
 
+    async def _write_bytes(self, written: str) -> None:
+        """Writes the bytes ``written`` spells in hex as they are, whatever
+        frame they make, recorded."""
+        self.frames.append({"relay writes": written})
+        if self.closing or self.socket is None:
+            return
+        with contextlib.suppress(ConnectionError):
+            self.socket.writer.write(bytes.fromhex(written))
+            await self.socket.writer.drain()
+
     async def _close_with(self, code: int) -> None:
         self.frames.append({"relay closes": {"code": code, "reason": ""}})
         if self.closing or self.socket is None:
@@ -785,14 +795,18 @@ class _Served:
     async def _answered(self, answer: Any, event_id: str | None) -> None:
         """The OK `answer` says of the client's event (None: its AUTH):
         accepted with no words by default, none where it is not answered,
-        the socket closed in its place where it ``closes``. A wait for an OK
-        the close ends is the source's to end: it is not marked unanswered."""
+        the socket closed in its place where it ``closes``, bytes written in
+        its place where it ``writes``. A wait for an OK the close ends is the
+        source's to end: it is not marked unanswered."""
         answer = answer if isinstance(answer, dict) else {}
         if answer.get("answered") is False:
             self.fake.replay.not_answering(event_id)
             return
         if answer.get("closes") is not None:
             await self._close_with(int(answer["closes"]))
+            return
+        if isinstance(answer.get("writes"), str):
+            await self._write_bytes(answer["writes"])
             return
         accepted = answer.get("accepted")
         accepted = accepted if isinstance(accepted, bool) else True

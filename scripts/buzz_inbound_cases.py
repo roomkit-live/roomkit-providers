@@ -64,7 +64,7 @@ from buzz_events import (
     schnorr,
     signed,
 )
-from buzz_fake import JOIN, PRESENCE, RESETS, SILENT, Attempt, Raw, closing, rejected
+from buzz_fake import JOIN, PRESENCE, RESETS, SILENT, Attempt, Raw, closing, rejected, writing
 from buzz_reach import AUTHORITY_FILE, CLOSES, TUNNEL
 
 
@@ -263,6 +263,51 @@ run(
     Attempt(answers=((JOIN, closing(999)),)),
     Attempt(),
 )
+
+
+# The join answered by a frame websockets fails the connection on: it
+# closes with 1007 where a text is no UTF-8, 1002 where the frame breaks
+# the protocol, each in its words.
+NOTICE_START = b'["NOTICE","'
+
+
+def text_frame(payload: bytes, fin: bool = True) -> bytes:
+    """A text frame of ``payload``, unmasked, under 126 bytes."""
+    return bytes([0x81 if fin else 0x01, len(payload)]) + payload
+
+
+def answered_by(name: str, frame: bytes) -> None:
+    """A join the relay answers with ``frame``, written as it is; then a
+    connection more."""
+    run(name, ANSWERS, SESSION, Attempt(answers=((JOIN, writing(frame)),)), Attempt())
+
+
+answered_by("a_join_answered_by_an_invalid_start_byte", text_frame(NOTICE_START + b'\xff"]'))
+answered_by(
+    "a_join_answered_by_an_invalid_continuation_byte",
+    text_frame(NOTICE_START + b'\xe2\x82("]'),
+)
+answered_by("a_join_answered_by_a_character_cut_short", text_frame(NOTICE_START + b"\xe2\x82"))
+answered_by("a_join_answered_in_latin_1", text_frame(NOTICE_START + b'caf\xe9"]'))
+answered_by(
+    "a_join_answered_by_a_fragmented_text_of_no_utf8",
+    text_frame(NOTICE_START, fin=False) + bytes([0x80, 3]) + b'\xff"]',
+)
+answered_by("a_join_answered_by_a_reserved_opcode", bytes([0x83, 0]))
+answered_by(
+    "a_join_answered_by_a_masked_frame",
+    bytes([0x81, 0x82, 1, 2, 3, 4]) + bytes([ord("[") ^ 1, ord("]") ^ 2]),
+)
+answered_by("a_join_answered_with_reserved_bits", bytes([0xA1, 2]) + b"[]")
+answered_by("a_join_answered_by_a_fragmented_ping", bytes([0x09, 0]))
+answered_by("a_join_answered_by_a_ping_too_long", bytes([0x89, 126, 0, 126]) + b"x" * 126)
+answered_by("a_join_answered_by_a_stray_continuation", bytes([0x80, 2]) + b"[]")
+answered_by(
+    "a_join_answered_by_a_text_another_cuts",
+    text_frame(b"[", fin=False) + text_frame(b"[]"),
+)
+answered_by("a_join_answered_by_a_close_too_short", bytes([0x88, 1, 3]))
+answered_by("a_join_answered_by_a_close_of_no_utf8", bytes([0x88, 3, 3, 0xE8, 0xFF]))
 run(
     "a_presence_not_accepted",
     ANSWERS,

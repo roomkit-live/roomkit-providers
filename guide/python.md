@@ -961,7 +961,11 @@ await BuzzAgent(kit, [relay]).run()
 - **Where the native source differs from RoomKit's**, as the crate's
   replay names it: a relay's close of a code tungstenite does not accept
   (1014, or 999 on the wire) is read and echoed as 1002, where websockets
-  reads 1014 and refuses 999 with a close of its own.
+  reads 1014 and refuses 999 with a close of its own. A text that is no
+  UTF-8 fails the connection with websockets' close, 1007, but
+  tungstenite keeps no byte of it: a character its next byte breaks is
+  worded as an invalid start byte, and a fragmented text's close carries
+  no reason.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
 - **No huddle names**: `huddle_announcement_parser` and

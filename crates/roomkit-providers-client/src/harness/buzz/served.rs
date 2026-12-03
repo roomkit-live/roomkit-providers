@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt as _;
 use tokio_tungstenite::WebSocketStream;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
@@ -336,6 +337,20 @@ impl Served<'_> {
         Some(false)
     }
 
+    /// Writes the bytes `hex` spells as they are, whatever frame they
+    /// make, recorded.
+    async fn write(&mut self, socket: &mut Socket, hex: &str) {
+        self.frames.push(json!({ "relay writes": hex }));
+        let bytes: Vec<u8> = hex
+            .as_bytes()
+            .chunks(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+        let io = socket.get_mut();
+        drop(io.write_all(&bytes).await);
+        drop(io.flush().await);
+    }
+
     /// Starts the closing handshake with `code`, recorded.
     async fn close(&mut self, socket: &mut Socket, code: u64) {
         let code = u16::try_from(code).unwrap();
@@ -350,8 +365,9 @@ impl Served<'_> {
 
     /// The OK `answer` says, of the client's event: accepted with no words
     /// by default, none where it is not answered, the socket closed in its
-    /// place where it `closes`. A wait for an OK the close ends is the
-    /// source's to end: it is not marked unanswered.
+    /// place where it `closes`, bytes written in its place where it
+    /// `writes`. A wait for an OK the close ends is the source's to end: it
+    /// is not marked unanswered.
     async fn answered(&mut self, socket: &mut Socket, answer: &Value, awaited: Unanswered) {
         if answer["answered"] == false {
             self.script.not_answering(awaited);
@@ -359,6 +375,10 @@ impl Served<'_> {
         }
         if let Some(code) = answer["closes"].as_u64() {
             self.close(socket, code).await;
+            return;
+        }
+        if let Some(hex) = answer["writes"].as_str() {
+            self.write(socket, hex).await;
             return;
         }
         let accepted = answer["accepted"].as_bool().unwrap_or(true);
