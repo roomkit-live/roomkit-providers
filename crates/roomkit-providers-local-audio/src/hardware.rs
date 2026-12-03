@@ -97,7 +97,7 @@ fn open_pair(
     let input = microphone::open(
         input,
         1,
-        move |bytes, _| capture.capture(bytes),
+        move |bytes, time| capture.capture(bytes, time.callback.duration_since(&time.capture)),
         on_error(&running.media),
     )
     .map_err(|e| (Direction::Input, e))?;
@@ -184,9 +184,10 @@ fn speaker<T: SizedSample + FromSample<i16>>(
     let mut mono = Vec::<i16>::new();
     Ok(device.device.build_output_stream(
         &device.config,
-        move |data: &mut [T], _| {
+        move |data: &mut [T], info| {
             mono.resize(data.len() / channels, 0);
-            playback.render(&mut mono);
+            let time = info.timestamp();
+            playback.render(&mut mono, time.playback.duration_since(&time.callback));
             for (frame, sample) in data.chunks_exact_mut(channels).zip(mono.iter()) {
                 frame.fill(T::from_sample(*sample));
             }

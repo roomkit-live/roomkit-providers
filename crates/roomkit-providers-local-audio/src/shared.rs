@@ -69,7 +69,7 @@ struct Input {
     recipient: Recipient,
     // Only accept's replay uses this queue. After that, capture uses the device's bounded handoff.
     pending: Mutex<Option<Vec<(Recipient, Bytes)>>>,
-    live: tokio::sync::mpsc::Sender<(Recipient, Bytes)>,
+    live: tokio::sync::mpsc::Sender<(Recipient, Bytes, Option<std::time::Duration>)>,
 }
 impl Input {
     fn capture(&self, frame: &AudioFrame) {
@@ -85,7 +85,12 @@ impl Input {
             batch.push((peer, data));
         } else {
             drop(pending);
-            if self.live.try_send((peer, data)).is_err() {
+            let age = frame
+                .metadata
+                .get("capture_latency_us")
+                .and_then(serde_json::Value::as_u64)
+                .map(std::time::Duration::from_micros);
+            if self.live.try_send((peer, data, age)).is_err() {
                 media.note_dropped_input();
             }
         }
@@ -144,11 +149,11 @@ pub(super) fn attach(
         if gate.await.is_err() {
             return;
         }
-        while let Some((peer, bytes)) = receiver.recv().await {
+        while let Some((peer, bytes, age)) = receiver.recv().await {
             let Some(media) = output.upgrade() else {
                 break;
             };
-            media.replay(&peer, bytes).await;
+            media.enqueue(vec![peer], bytes, age);
         }
     }));
     media.retain_source(session, subscription)?;

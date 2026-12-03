@@ -17,8 +17,20 @@ pub(super) struct Observers {
     pub(super) disconnect: Arc<Subscribers<TransportDisconnectCallback>>,
 }
 // Audio buffered before disconnect belongs to this attachment, even if the ID is reused.
-pub(super) type Recipient = (Arc<VoiceSession>, Arc<AtomicBool>);
-pub(super) type Capture = (Vec<Recipient>, Bytes);
+#[derive(Clone)]
+pub(super) struct Recipient(
+    pub(super) Arc<VoiceSession>,
+    pub(super) Arc<AtomicBool>,
+    pub(super) Option<Arc<super::echo::EchoStream>>,
+);
+pub(super) enum Capture {
+    Microphone(Vec<Recipient>, Bytes, Option<std::time::Duration>),
+    Reference(
+        Vec<Arc<super::echo::EchoStream>>,
+        Bytes,
+        Option<std::time::Duration>,
+    ),
+}
 pub(super) struct Playback {
     pub(super) owner: Recipient,
     pub(super) data: Bytes,
@@ -27,13 +39,34 @@ pub(super) struct Playback {
 }
 
 pub(super) async fn capture(mut rx: mpsc::Receiver<Capture>, observers: &Observers) {
-    while let Some((peers, bytes)) = rx.recv().await {
-        for peer in peers {
-            receive(&peer, bytes.clone(), observers).await;
+    while let Some(event) = rx.recv().await {
+        match event {
+            Capture::Microphone(peers, bytes, age) => {
+                for peer in peers {
+                    receive(&peer, bytes.clone(), age, observers).await;
+                }
+            }
+            Capture::Reference(streams, bytes, delay) => {
+                for stream in streams {
+                    stream.reference(bytes.clone(), delay);
+                }
+            }
         }
     }
 }
-pub(super) async fn receive((session, active): &Recipient, bytes: Bytes, observers: &Observers) {
+pub(super) async fn receive(
+    Recipient(session, active, echo): &Recipient,
+    bytes: Bytes,
+    age: Option<std::time::Duration>,
+    observers: &Observers,
+) {
+    if !active.load(Ordering::Acquire) {
+        return;
+    }
+    let bytes = match echo {
+        Some(echo) => echo.process(bytes, age),
+        None => bytes,
+    };
     for callback in observers.audio.snapshot() {
         if active.load(Ordering::Acquire)
             && let Err(error) = callback(Arc::clone(session), bytes.clone()).await
@@ -44,7 +77,7 @@ pub(super) async fn receive((session, active): &Recipient, bytes: Bytes, observe
 }
 pub(super) async fn playback(mut rx: mpsc::Receiver<Playback>, observers: &Observers, rate: u32) {
     while let Some(Playback {
-        owner: (session, active),
+        owner: Recipient(session, active, _),
         data,
         played,
         paused,

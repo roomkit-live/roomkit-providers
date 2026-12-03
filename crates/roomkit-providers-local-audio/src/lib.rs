@@ -2,6 +2,9 @@
 mod callbacks;
 mod delivery;
 mod device;
+mod echo;
+#[cfg(test)]
+mod echo_tests;
 mod hardware;
 mod media;
 mod microphone;
@@ -149,6 +152,9 @@ impl VoiceBackend for LocalAudioBackend {
     fn name(&self) -> &'static str {
         "LocalAudio"
     }
+    fn feeds_aec_reference(&self) -> bool {
+        self.options.aec.is_some()
+    }
     fn capabilities(&self) -> VoiceCapability {
         VoiceCapability::INTERRUPTION
     }
@@ -224,6 +230,9 @@ impl VoiceBackend for LocalAudioBackend {
         Box::pin(async move {
             let _guard = self.lifecycle.lock().await;
             drop(lock(&self.running).take());
+            if let Some(aec) = &self.options.aec {
+                aec.close();
+            }
             Ok(())
         })
     }

@@ -14,6 +14,8 @@ pub enum AudioDevice {
 /// Local audio settings. RoomKit sessions send and receive mono PCM16.
 #[derive(Clone, Debug)]
 pub struct LocalAudioOptions {
+    /// Optional echo canceller shared by the microphone and its actual speaker reference.
+    pub aec: Option<std::sync::Arc<dyn roomkit::voice::AecProvider>>,
     /// Microphone selection. An omitted selector uses the system default.
     pub input_device: Option<AudioDevice>,
     /// Playback device selection. An omitted selector uses the system default.
@@ -33,6 +35,7 @@ pub struct LocalAudioOptions {
 impl Default for LocalAudioOptions {
     fn default() -> Self {
         Self {
+            aec: None,
             input_device: None,
             output_device: None,
             input_sample_rate: 16_000,

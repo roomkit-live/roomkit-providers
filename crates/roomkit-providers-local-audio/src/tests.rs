@@ -8,7 +8,7 @@ use roomkit_realtime::{
 use tokio::sync::mpsc;
 use tokio::time::{Duration, timeout};
 
-fn mock_devices(
+pub(super) fn mock_devices(
     options: &LocalAudioOptions,
     observers: Arc<Observers>,
 ) -> Result<Running, ChannelError> {
@@ -33,7 +33,7 @@ fn backend() -> LocalAudioBackend {
 fn session() -> Arc<VoiceSession> {
     named_session("call")
 }
-fn named_session(id: &str) -> Arc<VoiceSession> {
+pub(super) fn named_session(id: &str) -> Arc<VoiceSession> {
     Arc::new(VoiceSession::new(
         id.into(),
         RoomId::new("room").unwrap(),
@@ -42,14 +42,14 @@ fn named_session(id: &str) -> Arc<VoiceSession> {
         roomkit::voice::VoiceSessionOptions::default(),
     ))
 }
-async fn attach(backend: &LocalAudioBackend, session: &Arc<VoiceSession>) -> Arc<Media> {
+pub(super) async fn attach(backend: &LocalAudioBackend, session: &Arc<VoiceSession>) -> Arc<Media> {
     backend
         .accept_shared(Arc::clone(session), Arc::new(()))
         .await
         .unwrap();
     backend.media().unwrap()
 }
-async fn received<T>(rx: &mut mpsc::UnboundedReceiver<T>) -> T {
+pub(super) async fn received<T>(rx: &mut mpsc::UnboundedReceiver<T>) -> T {
     timeout(Duration::from_secs(2), rx.recv())
         .await
         .unwrap()
@@ -72,7 +72,7 @@ async fn accept_after_disconnect_replays() {
         .unwrap();
     backend.end_of_response(&new);
     let mut out = [0; 10];
-    current.render(&mut out);
+    current.render(&mut out, None);
     assert_eq!(out[0], 1);
     backend.close().await.unwrap();
 }
@@ -116,14 +116,14 @@ async fn played_callbacks_follow_silence_priming_interrupt_and_response_end() {
     let unsubscribe =
         backend.on_audio_played(Arc::new(move |_, frame| tx.send(frame.clone()).unwrap()));
     let mut block = [-1; 480];
-    media.render(&mut block);
+    media.render(&mut block, None);
     backend
         .send_audio(&session, VoiceAudio::Bytes(Bytes::from_static(&[1, 0])))
         .await
         .unwrap();
-    media.render(&mut block);
+    media.render(&mut block, None);
     backend.interrupt(&session);
-    media.render(&mut block);
+    media.render(&mut block, None);
     for _ in 0..3 {
         let frame = received(&mut played).await;
         assert_eq!(frame.data.as_ref(), &[0; 960]);
@@ -134,7 +134,7 @@ async fn played_callbacks_follow_silence_priming_interrupt_and_response_end() {
         .await
         .unwrap();
     backend.end_of_response(&session);
-    media.render(&mut block);
+    media.render(&mut block, None);
     let frame = received(&mut played).await;
     assert_eq!(frame.metadata["played_bytes"], 2);
     assert_eq!(frame.metadata["playback_ended"], true);
@@ -142,7 +142,7 @@ async fn played_callbacks_follow_silence_priming_interrupt_and_response_end() {
     assert!(frame.data[2..].iter().all(|b| *b == 0));
     backend.end_of_response(&session);
     for flag in [true, false] {
-        media.render(&mut block);
+        media.render(&mut block, None);
         let frame = received(&mut played).await;
         assert_eq!(frame.metadata["playback_ended"], flag);
         assert_eq!(frame.metadata["reference_continues"], true);
@@ -166,18 +166,18 @@ async fn capture_respects_explicit_mute_gate_and_playback() {
     let muted = Bytes::from_static(b"xx");
     let audible = Bytes::from_static(b"ok");
     backend.set_input_muted(&session, true);
-    media.capture(muted.clone());
+    media.capture(muted.clone(), None);
     backend.set_input_muted(&session, false);
     backend.set_input_gated(&session, true);
-    media.capture(muted.clone());
+    media.capture(muted.clone(), None);
     backend.set_input_gated(&session, false);
     backend
         .send_audio(&session, VoiceAudio::Bytes(muted.clone()))
         .await
         .unwrap();
-    media.capture(muted);
+    media.capture(muted, None);
     backend.interrupt(&session);
-    media.capture(audible.clone());
+    media.capture(audible.clone(), None);
     assert_eq!(received(&mut captured).await, audible);
 }
 
@@ -211,7 +211,7 @@ async fn two_pcm_exchanges_share_one_session_and_close_both_devices() {
     let media = transport.media().unwrap();
     for (turn, marker) in [291_i16, -1110].into_iter().enumerate() {
         let pcm = Bytes::from(marker.to_le_bytes().repeat(480));
-        media.capture(pcm.clone());
+        media.capture(pcm.clone(), None);
         timeout(Duration::from_secs(2), async {
             while provider.sent_audio().len() <= turn {
                 tokio::task::yield_now().await;
@@ -226,7 +226,7 @@ async fn two_pcm_exchanges_share_one_session_and_close_both_devices() {
         provider.simulate_audio(&session, pcm).await.unwrap();
         channel.drain_media(&session).await;
         let mut reply = [0; 480];
-        media.render(&mut reply);
+        media.render(&mut reply, None);
         assert_eq!(reply, [marker; 480]);
     }
     channel.end_session(&session).await;
@@ -253,7 +253,7 @@ async fn detaching_either_listener_removes_only_its_own_queued_response() {
             .await
             .unwrap();
         let mut output = [-1; 2];
-        media.render(&mut output);
+        media.render(&mut output, None);
         assert_eq!(output, if detach_writer { [0, 0] } else { [7, 0] });
         backend.close().await.unwrap();
     }

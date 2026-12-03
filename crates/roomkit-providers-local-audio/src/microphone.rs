@@ -107,7 +107,10 @@ impl LocalMicSource {
                 channels: buffer.options().channels,
                 sample_width: 2,
                 timestamp_ms: None,
-                metadata: roomkit::model::Metadata::new(),
+                metadata: age
+                    .map(|us| ("capture_latency_us".into(), us.into()))
+                    .into_iter()
+                    .collect(),
             });
         };
         let failed = Arc::clone(failed);

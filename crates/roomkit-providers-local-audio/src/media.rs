@@ -26,10 +26,15 @@ struct Peer {
     gated: bool,
     speaker: Speaker,
     source: Option<super::shared::Subscription>,
+    echo: Option<Arc<super::echo::EchoStream>>,
 }
 impl Peer {
     fn recipient(&self) -> Recipient {
-        (Arc::clone(&self.session), Arc::clone(&self.active))
+        Recipient(
+            Arc::clone(&self.session),
+            Arc::clone(&self.active),
+            self.echo.clone(),
+        )
     }
 }
 
@@ -60,6 +65,7 @@ pub(super) struct Media {
     pub(super) input_rate: u32,
     pub(super) output_rate: u32,
     half_duplex: bool,
+    aec: Option<Arc<dyn roomkit::voice::AecProvider>>,
     prebuffer: Duration,
     state: Mutex<State>,
     capture: mpsc::Sender<Capture>,
@@ -82,6 +88,7 @@ impl Media {
         let media = Arc::new(Self {
             input_rate,
             output_rate,
+            aec: options.aec.clone(),
             half_duplex: options.mute_mic_during_playback,
             prebuffer: Duration::from_millis(u64::from(options.rt_prebuffer_ms)),
             state: Mutex::new(State {
@@ -127,7 +134,21 @@ impl Media {
                 self.output_rate.into(),
             ),
         ]);
+        let echo = self
+            .aec
+            .as_ref()
+            .map(|engine| {
+                super::echo::EchoStream::new(
+                    Arc::clone(engine),
+                    session.id.clone(),
+                    self.input_rate,
+                    self.output_rate,
+                )
+                .map(Arc::new)
+            })
+            .transpose()?;
         let peer = Peer {
+            echo,
             session,
             active: Arc::new(AtomicBool::new(true)),
             muted: false,
@@ -151,6 +172,9 @@ impl Media {
         }) {
             let peer = state.peers.remove(i);
             peer.active.store(false, Ordering::Release);
+            if let Some(echo) = &peer.echo {
+                echo.end();
+            }
             if state
                 .owner
                 .as_ref()
@@ -165,6 +189,9 @@ impl Media {
         let mut state = lock(&self.state);
         for peer in state.peers.drain(..) {
             peer.active.store(false, Ordering::Release);
+            if let Some(echo) = &peer.echo {
+                echo.end();
+            }
         }
         state.owner = None;
     }
@@ -178,7 +205,7 @@ impl Media {
             .iter()
             .map(Peer::recipient)
             .collect();
-        for (session, active) in sessions {
+        for Recipient(session, active, _) in sessions {
             if active.load(Ordering::Acquire) {
                 for callback in self.observers.disconnect.snapshot() {
                     callback(Arc::clone(&session));
@@ -186,7 +213,7 @@ impl Media {
             }
         }
     }
-    pub(super) fn capture(&self, data: Bytes) {
+    pub(super) fn capture(&self, data: Bytes, age: Option<Duration>) {
         let state = lock(&self.state);
         if state.failed || (self.half_duplex && state.playing()) {
             return;
@@ -198,7 +225,7 @@ impl Media {
             .map(Peer::recipient)
             .collect();
         drop(state);
-        self.enqueue(peers, data);
+        self.enqueue(peers, data, age);
     }
     pub(super) fn subscribed_recipient(&self, recipient: &Recipient) -> Option<Recipient> {
         let state = lock(&self.state);
@@ -226,10 +253,15 @@ impl Media {
         Ok(())
     }
     pub(super) async fn replay(&self, peer: &Recipient, bytes: Bytes) {
-        delivery::receive(peer, bytes, &self.observers).await;
+        delivery::receive(peer, bytes, None, &self.observers).await;
     }
-    fn enqueue(&self, peers: Vec<Recipient>, data: Bytes) {
-        if !peers.is_empty() && self.capture.try_send((peers, data)).is_err() {
+    pub(super) fn enqueue(&self, peers: Vec<Recipient>, data: Bytes, age: Option<Duration>) {
+        if !peers.is_empty()
+            && self
+                .capture
+                .try_send(Capture::Microphone(peers, data, age))
+                .is_err()
+        {
             self.note_dropped_input();
         }
     }
@@ -242,7 +274,7 @@ impl Media {
             tracing::warn!(dropped, "microphone receiver is behind the device");
         }
     }
-    pub(super) fn render(&self, output: &mut [i16]) {
+    pub(super) fn render(&self, output: &mut [i16], delay: Option<Duration>) {
         let mut state = lock(&self.state);
         if state.failed {
             output.fill(0);
@@ -253,17 +285,37 @@ impl Media {
             return;
         };
         let played = owner.speaker.render(output);
+        let recipient = owner.recipient();
+        let quiet = owner.muted || owner.gated;
+        let paused = quiet || (self.half_duplex && state.playing());
+        if self.aec.is_none() && self.observers.played.is_empty() {
+            return;
+        }
+        let data = pcm_bytes(output);
+        if self.aec.is_some() {
+            let streams = state
+                .peers
+                .iter()
+                .filter_map(|peer| peer.echo.clone())
+                .collect();
+            if self
+                .capture
+                .try_send(Capture::Reference(streams, data.clone(), delay))
+                .is_err()
+            {
+                drop(state);
+                self.fail();
+                return;
+            }
+        }
+        drop(state);
         if !self.observers.played.is_empty() {
-            let quiet = owner.muted || owner.gated;
-            let recipient = owner.recipient();
-            let paused = quiet || (self.half_duplex && state.playing());
             let event = Playback {
                 owner: recipient,
-                data: pcm_bytes(output),
+                data,
                 played,
                 paused,
             };
-            drop(state);
             if let Err(mpsc::error::TrySendError::Full(_)) = self.playback.try_send(event) {
                 tracing::warn!("speaker observer missed its playback deadline");
                 self.fail();

@@ -34,3 +34,11 @@ Pass `serde_json::to_value(mark)?` as `"capture_since"` in `StartSessionOptions.
 The transport subscribes during session admission and detaches when that session ends.
 Other consumers can subscribe to the same microphone independently. The application
 owns the source and calls `mic.stop()` when it has finished listening.
+
+## Acoustic echo reference
+
+Set `LocalAudioOptions::aec` to a shared `AecProvider` and disable
+`mute_mic_during_playback` for a duplex speakerphone. The transport feeds
+each session the PCM actually rendered by the device, including priming and
+silence, converted to the microphone rate. Captured audio reaches that
+session after processing. A shared microphone's replay buffer retains raw PCM.
