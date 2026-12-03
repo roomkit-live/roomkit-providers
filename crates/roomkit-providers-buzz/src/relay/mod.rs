@@ -503,6 +503,17 @@ impl BuzzRelay {
         self.shared.until_handled(count).await;
     }
 
+    /// How many statuses the source handed on since it was built
+    /// ([`with_statuses`](Self::with_statuses)): what a replay waits for its
+    /// host to have told before it stops the source, the host telling them
+    /// as it reads them.
+    #[cfg(feature = "replay")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn statuses_handed(&self) -> usize {
+        self.shared.statuses_handed()
+    }
+
     /// Returns once a started source's task ended: it stopped itself, or
     /// the relay closed for good.
     #[cfg(test)]

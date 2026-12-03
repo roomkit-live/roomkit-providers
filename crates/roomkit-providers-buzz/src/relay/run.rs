@@ -203,6 +203,8 @@ impl Runner {
     fn status_handed_on(&self, status: RelayStatus, error: Option<String>) {
         if self.setup.binding.statuses {
             drop(self.events.send(BuzzEvent::Status { status, error }));
+            #[cfg(any(test, feature = "replay"))]
+            self.shared.record_status_handed();
         }
     }
 
