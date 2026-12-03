@@ -492,20 +492,28 @@ def _client_frame_written(frame: Any, ports: Ports, within: range) -> Any:
 
 class _Upgraded:
     """A connection's upgrade: its ``Host``, its path and query, its
-    ``Authorization`` where it sent one, and the socket where it was
-    accepted."""
+    ``Authorization`` where it sent one, the extensions it offered
+    (``Sec-WebSocket-Extensions``) where it offered any, none of which the
+    fake agrees to, and the socket where it was accepted."""
 
     def __init__(
-        self, host: str, path: str, socket: _Socket | None, authorization: str | None = None
+        self,
+        host: str,
+        path: str,
+        socket: _Socket | None,
+        authorization: str | None = None,
+        extensions: str | None = None,
     ) -> None:
         self.host, self.path, self.socket = host, path, socket
-        self.authorization = authorization
+        self.authorization, self.extensions = authorization, extensions
 
     def recorded(self, frames: list[dict[str, Any]]) -> dict[str, Any]:
         """The connection as the fixture records it, with its `frames`."""
         recorded: dict[str, Any] = {"host": self.host, "path": self.path, "frames": frames}
         if self.authorization is not None:
             recorded["authorization"] = self.authorization
+        if self.extensions is not None:
+            recorded["extensions"] = self.extensions
         return recorded
 
 
@@ -530,6 +538,7 @@ async def _upgraded(
     }
     host = headers.get("host", "")
     authorization = headers.get("authorization")
+    extensions = headers.get("sec-websocket-extensions")
     if answer is not None:
         status, location = answer
         try:
@@ -542,10 +551,10 @@ async def _upgraded(
         writer.write(("\r\n".join(answered) + "\r\n\r\n").encode())
         with contextlib.suppress(ConnectionError):
             await writer.drain()
-        return _Upgraded(host, path, None, authorization)
+        return _Upgraded(host, path, None, authorization, extensions)
     key = headers.get("sec-websocket-key")
     if parts[:1] != ["GET"] or key is None:
-        return _Upgraded(host, path, None, authorization)
+        return _Upgraded(host, path, None, authorization, extensions)
     socket = _Socket(reader, writer)
     answered_key = _accepted_key(key)
     writer.write(
@@ -559,8 +568,8 @@ async def _upgraded(
     try:
         await writer.drain()
     except ConnectionError:
-        return _Upgraded(host, path, None, authorization)
-    return _Upgraded(host, path, socket, authorization)
+        return _Upgraded(host, path, None, authorization, extensions)
+    return _Upgraded(host, path, socket, authorization, extensions)
 
 
 def _accepted_key(key: str) -> str:

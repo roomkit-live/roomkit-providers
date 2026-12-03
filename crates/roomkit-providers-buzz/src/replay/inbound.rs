@@ -34,6 +34,7 @@ use crate::{
     huddle_announcement_parser, parse_buzz_reaction,
 };
 
+mod offered;
 mod over_tls;
 
 const INBOUND: &str = include_str!("../../tests/fixtures/python_buzz_inbound_cases.json");
@@ -46,9 +47,12 @@ const CLOCK: i64 = 1_767_225_600;
 const PATIENCE: Duration = Duration::from_secs(20);
 
 /// The fixture, every case holding a configuration, as the reader of the
-/// cases asks: a reader's case is configured by its request.
+/// cases asks: a reader's case is configured by its request. The
+/// extensions each connection offered are set apart, the one difference
+/// every session shows ([`offered`]).
 pub(super) fn checks() -> Checks {
     let mut fixture: Value = serde_json::from_str(INBOUND).unwrap();
+    offered::set_apart(&mut fixture);
     for case in fixture["cases"].as_array_mut().unwrap() {
         case.as_object_mut()
             .unwrap()
@@ -466,14 +470,17 @@ async fn every_session_and_every_reading_is_as_python() {
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client
-/// that does not check, a wait less, another status, another message,
-/// another count.
-const SESSION: [webhook::Wrong; 6] = [
+/// that does not check, an extension offered, a wait less, another status,
+/// another message, another count.
+const SESSION: [webhook::Wrong; 7] = [
     ("a frame less", "connections", |v| {
         v["connections"][0]["frames"].as_array_mut().unwrap().pop();
     }),
     ("an event that does not check", "connections", |v| {
         v["connections"][0]["frames"][1]["client"][1]["id"] = Value::from("00".repeat(32));
+    }),
+    ("an extension offered", "extensions", |v| {
+        v["connections"][0]["extensions"] = Value::from(offered::PYTHON_OFFERS);
     }),
     ("a wait less", "waits", |v| {
         v["waits"].as_array_mut().unwrap().pop();

@@ -51,9 +51,11 @@ nothing has been released yet.
   variable httpx refuses fails each post in httpx's words, the piece of
   the URL they name masked as RoomKit masks it; one it takes is handed to
   the HTTP client as httpx writes it again, a port in its number and a
-  name in IDNA (RMK-2371). Held to the cases captured on RoomKit's Python
-  provider and source, with buzzkit 0.3.2: sends 81 and 3 named, sessions
-  and readings 260 and 4 named.
+  name in IDNA (RMK-2371). The source offers no compression, where
+  websockets offers `permessage-deflate` (RMK-2373). Held to the cases
+  captured on RoomKit's Python provider and source, with buzzkit 0.3.2:
+  sends 81 and 3 named, sessions and readings 260 and 4 named, websockets'
+  offer of compression set apart from each connection.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
   `default_message_parser`), RoomKit's `DiscordBotProvider` and

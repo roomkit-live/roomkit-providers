@@ -262,6 +262,9 @@ class Connection:
     host: str
     path: str
     authorization: str | None = None
+    # The extensions the upgrade offered (Sec-WebSocket-Extensions), none
+    # of which the fake agrees to.
+    extensions: str | None = None
     frames: list[dict[str, Any]] = field(default_factory=list)
     subscription: str | None = None
     # How many presence events the relay answered; how many REQ it took.
@@ -337,6 +340,8 @@ class Connection:
         written: dict[str, Any] = {"host": self.host, "path": self.path}
         if self.authorization is not None:
             written["authorization"] = self.authorization
+        if self.extensions is not None:
+            written["extensions"] = self.extensions
         return {**written, "frames": self.frames}
 
 
@@ -521,6 +526,7 @@ class Fake:
             host,
             request.path,
             authorization=request.headers.get("Authorization"),
+            extensions=request.headers.get("Sec-WebSocket-Extensions"),
             protocol=protocol,
             writer=writer,
         )

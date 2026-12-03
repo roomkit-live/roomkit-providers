@@ -122,6 +122,14 @@ NAMED_SESSIONS = {
     "a_join_answered_by_a_fragmented_text_of_no_utf8": UTF8_UNTOLD,
 }
 
+# What websockets offers in every upgrade, where the native source
+# (tungstenite) offers no extension: the one difference every session
+# shows, set apart from each connection Python made rather than named case
+# by case, as the Rust replay sets it apart (``replay/inbound/offered.rs``).
+# The fake agrees to no extension, so every frame of the cases is plain to
+# both sources.
+PYTHON_OFFERS = "permessage-deflate; client_max_window_bits"
+
 # The calls of a source case; any other is a reader's.
 SESSIONS = ("session", "connection", "relay_events", "redirect", "proxy")
 # websockets' readers of a relay URL and of a proxy, which the package does
@@ -709,10 +717,24 @@ def _differ(at: str, expected: Any, given: Any, found: list[str]) -> None:
             found.append(f"{under}: {_text(member)} where Python gives none")
 
 
+def offers_set_apart(case: dict[str, Any], wrong: list[str]) -> int:
+    """Takes the extensions each connection of the source `case` offered out
+    of what Python gave, and returns how many connections it took them
+    from; an offer other than websockets' is wrong. What the native source
+    offers stays to compare: Python's offer set apart, it is none."""
+    connections = case["expected"].get("connections", [])
+    for connection in connections:
+        offered = connection.pop("extensions", None)
+        if offered != PYTHON_OFFERS:
+            wrong.append(f"{case['name']}: Python offered {offered!r}, not {PYTHON_OFFERS!r}")
+    return len(connections)
+
+
 async def every_inbound() -> tuple[dict[str, int], list[str]]:
     """Replays every source and reader case: how many give what Python gave
-    or what the Rust replay names, how many are the crate's alone, and what
-    is wrong, case by case."""
+    or what the Rust replay names, how many are the crate's alone, how many
+    connections of Python's offered compression, set apart, and what is
+    wrong, case by case."""
     counts: Counter[str] = Counter()
     wrong: list[str] = []
     authority = SharedAuthority()
@@ -722,6 +744,7 @@ async def every_inbound() -> tuple[dict[str, int], list[str]]:
                 counts["the crate's"] += 1
                 continue
             if case["call"] in SESSIONS:
+                counts["connections offering compression"] += offers_set_apart(case, wrong)
                 try:
                     given = await session(case, authority)
                 except TimeoutError:
