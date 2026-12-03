@@ -268,3 +268,6 @@ fn prebuffer_must_fit_in_the_speaker_queue() {
     options.rt_prebuffer_ms += 1;
     assert!(options.validate().is_err());
 }
+
+#[path = "tests/shared_capture.rs"]
+mod shared_capture;

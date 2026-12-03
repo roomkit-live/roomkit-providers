@@ -4,6 +4,9 @@ mod delivery;
 mod device;
 mod hardware;
 mod media;
+mod microphone;
+mod shared;
+pub use microphone::LocalMicSource;
 mod options;
 mod speaker;
 use delivery::Observers;
@@ -13,8 +16,8 @@ pub use options::{AudioDevice, LocalAudioOptions};
 use roomkit::{
     ChannelError,
     voice::{
-        AudioFrame, AudioReceivedCallback, TransportDisconnectCallback, VoiceAudio, VoiceBackend,
-        VoiceCapability, VoiceConnection, VoiceFuture, VoiceSession,
+        AudioCaptureSource, AudioFrame, AudioReceivedCallback, TransportDisconnectCallback,
+        VoiceAudio, VoiceBackend, VoiceCapability, VoiceConnection, VoiceFuture, VoiceSession,
     },
 };
 use std::{
@@ -36,6 +39,7 @@ pub struct LocalAudioBackend {
     running: Mutex<Option<Running>>,
     lifecycle: tokio::sync::Mutex<()>,
     open: OpenDevices,
+    source: Option<Arc<dyn AudioCaptureSource>>,
 }
 impl fmt::Debug for LocalAudioBackend {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -57,7 +61,74 @@ impl LocalAudioBackend {
             running: Mutex::default(),
             lifecycle: tokio::sync::Mutex::new(()),
             open: hardware::open,
+            source: None,
         })
+    }
+    /// Use an application-owned capture source and open only the speaker for sessions.
+    /// Start the source before accepting a session to retain audio from before its connection.
+    ///
+    /// # Errors
+    /// The playback options or the source's PCM16 format are unsupported.
+    pub fn with_capture_source(
+        mut options: LocalAudioOptions,
+        source: Arc<dyn AudioCaptureSource>,
+    ) -> Result<Self, ChannelError> {
+        if source.sample_width() != 2 || !matches!(source.channels(), 1 | 2) {
+            return Err("local audio requires a mono or stereo PCM16 capture source".into());
+        }
+        options.input_sample_rate = source.sample_rate();
+        let mut backend = Self::new(options)?;
+        backend.source = Some(source);
+        backend.open = hardware::open_output;
+        Ok(backend)
+    }
+    fn attach(
+        &self,
+        media: &Arc<Media>,
+        session: &Arc<VoiceSession>,
+    ) -> Result<Option<shared::Replay>, ChannelError> {
+        let recipient = media.attach(Arc::clone(session))?;
+        let Some(source) = &self.source else {
+            return Ok(None);
+        };
+        match shared::attach(media, recipient, source.as_ref()) {
+            Ok(replay) => Ok(Some(replay)),
+            Err(e) => {
+                media.detach(session, None);
+                Err(e)
+            }
+        }
+    }
+    async fn prepare(
+        &self,
+        session: &Arc<VoiceSession>,
+    ) -> Result<Option<shared::Replay>, ChannelError> {
+        let _guard = self.lifecycle.lock().await;
+        if let Some(running) = lock(&self.running).as_ref() {
+            return self.attach(&running.media, session);
+        }
+        let options = self.options.clone();
+        let observers = Arc::clone(&self.observers);
+        let open = self.open;
+        let running = tokio::task::spawn_blocking(move || open(&options, observers)).await??;
+        let replay = self.attach(&running.media, session)?;
+        *lock(&self.running) = Some(running);
+        Ok(replay)
+    }
+    fn detach(
+        &self,
+        session: &VoiceSession,
+        generation: Option<&Arc<std::sync::atomic::AtomicBool>>,
+    ) {
+        let mut running = lock(&self.running);
+        if running
+            .as_ref()
+            .is_some_and(|r| r.media.detach(session, generation))
+        {
+            let detached = running.take();
+            drop(running);
+            drop(detached);
+        }
     }
     fn media(&self) -> Option<Arc<Media>> {
         lock(&self.running).as_ref().map(|r| Arc::clone(&r.media))
@@ -88,16 +159,9 @@ impl VoiceBackend for LocalAudioBackend {
     }
     fn accept_shared(&self, session: Arc<VoiceSession>, _: VoiceConnection) -> VoiceFuture<'_> {
         Box::pin(async move {
-            let _guard = self.lifecycle.lock().await;
-            if let Some(media) = self.media() {
-                return media.attach(session);
+            if let Some(replay) = self.prepare(&session).await? {
+                replay.finish(self).await?;
             }
-            let options = self.options.clone();
-            let observers = Arc::clone(&self.observers);
-            let open = self.open;
-            let running = tokio::task::spawn_blocking(move || open(&options, observers)).await??;
-            running.media.attach(session)?;
-            *lock(&self.running) = Some(running);
             Ok(())
         })
     }
@@ -152,9 +216,7 @@ impl VoiceBackend for LocalAudioBackend {
     fn disconnect<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a> {
         Box::pin(async move {
             let _guard = self.lifecycle.lock().await;
-            if self.media().is_some_and(|m| m.detach(session)) {
-                drop(lock(&self.running).take());
-            }
+            self.detach(session, None);
             Ok(())
         })
     }

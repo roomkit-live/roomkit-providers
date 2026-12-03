@@ -293,7 +293,7 @@ Plug in a headset and export `OPENAI_API_KEY` in the same shell. On Debian or Ub
 cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local
 ```
 
-Speak when the call is ready. Ask a follow-up after the first reply. Ctrl-C closes the session and releases both devices. Use `--local-mock` for microphone echo without an account. The example opens the system default input and output. To select a device, set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to its exact CPAL name or ID. With headphones, the microphone stays open during playback so you can interrupt. Set `MUTE_MIC=1` when using speakers to mute capture while audio plays.
+Speak when the call is ready. Ask a follow-up after the first reply. Ctrl-C closes the session and releases both devices. Use `--local-mock` for microphone echo without an account. Use `--local-replay` or `--local-replay-mock` to speak three seconds before the session opens and replay that phrase from a microphone mark. The example opens the system default input and output. To select a device, set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to its exact CPAL name or ID. With headphones, the microphone stays open during playback so you can interrupt. Set `MUTE_MIC=1` when using speakers to mute capture while audio plays.
 
 ## Development
 

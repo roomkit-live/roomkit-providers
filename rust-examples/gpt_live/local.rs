@@ -2,20 +2,22 @@
 use roomkit::{
     ChannelError,
     model::ParticipantId,
-    voice::{VoiceSession, VoiceSessionState},
+    voice::{AudioCaptureSource, CaptureOptions, VoiceSession, VoiceSessionState},
 };
-use roomkit_providers_local_audio::{AudioDevice, LocalAudioBackend, LocalAudioOptions};
+use roomkit_providers_local_audio::{
+    AudioDevice, LocalAudioBackend, LocalAudioOptions, LocalMicSource,
+};
 use roomkit_providers_openai::live::OpenAiLiveConfig;
 use roomkit_realtime::{RealtimeVoiceChannelOptions, StartSessionOptions};
 use std::{env, sync::Arc, time::Duration};
 
-fn headset() -> Result<LocalAudioBackend, ChannelError> {
+fn headset_options() -> Result<LocalAudioOptions, ChannelError> {
     let mute = match env::var("MUTE_MIC").as_deref() {
         Ok("1" | "true") => true,
         Ok("0" | "false") | Err(env::VarError::NotPresent) => false,
         _ => return Err("MUTE_MIC must be 1 or 0".into()),
     };
-    LocalAudioBackend::new(LocalAudioOptions {
+    Ok(LocalAudioOptions {
         input_sample_rate: 24_000,
         input_device: env::var("AUDIO_INPUT_DEVICE").ok().map(AudioDevice::Name),
         output_device: env::var("AUDIO_OUTPUT_DEVICE").ok().map(AudioDevice::Name),
@@ -23,20 +25,48 @@ fn headset() -> Result<LocalAudioBackend, ChannelError> {
         ..Default::default()
     })
 }
-pub(super) async fn run(config: OpenAiLiveConfig, offline: bool) -> Result<(), ChannelError> {
+async fn headset(replay: bool) -> Result<(LocalAudioBackend, StartSessionOptions), ChannelError> {
+    let options = headset_options()?;
+    let mut start = StartSessionOptions::default();
+    if !replay {
+        return Ok((LocalAudioBackend::new(options)?, start));
+    }
+    let rate = env::var("AUDIO_INPUT_RATE").map_or(Ok(48_000), |value| value.parse::<u32>())?;
+    let mic = Arc::new(LocalMicSource::new(
+        CaptureOptions {
+            sample_rate: rate,
+            ..CaptureOptions::default()
+        },
+        options.input_device.clone(),
+    )?);
+    mic.start()?;
+    let mark = mic.mark();
+    println!("Speak now. The session will open in three seconds and replay your phrase.");
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    start
+        .metadata
+        .insert("capture_since".into(), serde_json::to_value(mark)?);
+    Ok((LocalAudioBackend::with_capture_source(options, mic)?, start))
+}
+pub(super) async fn run(
+    config: OpenAiLiveConfig,
+    offline: bool,
+    replay: bool,
+) -> Result<(), ChannelError> {
     let options=RealtimeVoiceChannelOptions {
         input_sample_rate:24_000, output_sample_rate:24_000,
         voice:Some(env::var("OPENAI_LIVE_VOICE").unwrap_or_else(|_|"marin".to_owned())),
         system_prompt:Some(env::var("SYSTEM_PROMPT").unwrap_or_else(|_|"Speak briefly in the user's language. Let the user finish speaking before responding.".to_owned())),
         ..Default::default()
     };
-    let (kit, channel, room) = super::call::room(config, Arc::new(headset()?), options).await?;
+    let (backend, start_options) = headset(replay).await?;
+    let (kit, channel, room) = super::call::room(config, Arc::new(backend), options).await?;
     let start = channel
         .start_session(
             room,
             ParticipantId::new("local-user")?,
             Arc::new(()),
-            StartSessionOptions::default(),
+            start_options,
         )
         .await;
     let call = match start {

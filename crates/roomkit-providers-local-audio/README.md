@@ -13,3 +13,24 @@ cargo run --locked -p roomkit-providers-examples --example gpt_live --features l
 ```
 
 Use `--local` with `OPENAI_API_KEY` set to talk to OpenAI. Ctrl-C ends the call.
+
+## Replay audio from before session start
+
+Run the local GPT-Live example with a headset and `OPENAI_API_KEY` set:
+
+```sh
+cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local-replay
+```
+
+Speak when prompted. The microphone records three seconds before the session opens.
+GPT-Live receives the phrase from the mark and then the live microphone audio in order.
+Use `--local-replay-mock` to hear the same sequence as a local echo.
+The shared microphone uses 48 kHz by default in this example. Set `AUDIO_INPUT_RATE`
+to a rate supported by your input device.
+
+In an application, start a `LocalMicSource` and take `mic.mark()` when speech begins.
+Create the transport using `LocalAudioBackend::with_capture_source(options, mic.clone())`.
+Pass `serde_json::to_value(mark)?` as `"capture_since"` in `StartSessionOptions.metadata`.
+The transport subscribes during session admission and detaches when that session ends.
+Other consumers can subscribe to the same microphone independently. The application
+owns the source and calls `mic.stop()` when it has finished listening.

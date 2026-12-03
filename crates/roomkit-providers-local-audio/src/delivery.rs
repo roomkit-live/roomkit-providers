@@ -28,14 +28,17 @@ pub(super) struct Playback {
 
 pub(super) async fn capture(mut rx: mpsc::Receiver<Capture>, observers: &Observers) {
     while let Some((peers, bytes)) = rx.recv().await {
-        for (session, active) in peers {
-            for callback in observers.audio.snapshot() {
-                if active.load(Ordering::Acquire)
-                    && let Err(error) = callback(Arc::clone(&session), bytes.clone()).await
-                {
-                    tracing::warn!(%error,"microphone callback failed");
-                }
-            }
+        for peer in peers {
+            receive(&peer, bytes.clone(), observers).await;
+        }
+    }
+}
+pub(super) async fn receive((session, active): &Recipient, bytes: Bytes, observers: &Observers) {
+    for callback in observers.audio.snapshot() {
+        if active.load(Ordering::Acquire)
+            && let Err(error) = callback(Arc::clone(session), bytes.clone()).await
+        {
+            tracing::warn!(%error,"microphone callback failed");
         }
     }
 }

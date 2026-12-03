@@ -1,11 +1,11 @@
 //! Keep device streams alive together and release both if either cannot start.
+use super::microphone;
 use super::{
     LocalAudioOptions,
     delivery::Observers,
     device::{DeviceConfig, Direction, Pcm},
     media::Media,
 };
-use bytes::BytesMut;
 use cpal::{
     FromSample, SizedSample, Stream,
     traits::{DeviceTrait, StreamTrait},
@@ -34,11 +34,13 @@ pub(super) fn open(
         options.input_device.as_ref(),
         options.input_sample_rate,
         options.block_duration_ms,
+        1,
     )?;
     let output = Direction::Output.configure(
         options.output_device.as_ref(),
         options.output_sample_rate,
         options.block_duration_ms,
+        1,
     )?;
     with_fallback(
         input,
@@ -65,13 +67,7 @@ fn with_fallback<T, R>(
                     Direction::Output => (&mut output, &mut output_retried),
                 };
                 if std::mem::replace(retried, true)
-                    || !matches!(
-                        error.downcast_ref::<cpal::BuildStreamError>(),
-                        Some(
-                            cpal::BuildStreamError::StreamConfigNotSupported
-                                | cpal::BuildStreamError::InvalidArgument
-                        )
-                    )
+                    || !can_retry(&error)
                     || !fallback(direction, selected)
                 {
                     return Err(error);
@@ -97,22 +93,15 @@ fn open_pair(
         worker,
         streams: Vec::new(),
     };
-    let input = match input.format {
-        Pcm::I16 => microphone::<i16>(input, &running.media),
-        Pcm::F32 => microphone::<f32>(input, &running.media),
-        Pcm::U16 => microphone::<u16>(input, &running.media),
-        Pcm::I32 => microphone::<i32>(input, &running.media),
-        Pcm::F64 => microphone::<f64>(input, &running.media),
-    }
+    let capture = Arc::clone(&running.media);
+    let input = microphone::open(
+        input,
+        1,
+        move |bytes, _| capture.capture(bytes),
+        on_error(&running.media),
+    )
     .map_err(|e| (Direction::Input, e))?;
-    let output = match output.format {
-        Pcm::I16 => speaker::<i16>(output, &running.media),
-        Pcm::F32 => speaker::<f32>(output, &running.media),
-        Pcm::U16 => speaker::<u16>(output, &running.media),
-        Pcm::I32 => speaker::<i32>(output, &running.media),
-        Pcm::F64 => speaker::<f64>(output, &running.media),
-    }
-    .map_err(|e| (Direction::Output, e))?;
+    let output = output_stream(output, &running.media).map_err(|e| (Direction::Output, e))?;
     output.play().map_err(|e| (Direction::Output, e.into()))?;
     input.play().map_err(|e| (Direction::Input, e.into()))?;
     running.streams.extend([input, output]);
@@ -130,30 +119,61 @@ fn on_error(media: &Arc<Media>) -> impl FnMut(cpal::StreamError) + Send + 'stati
         }
     }
 }
-fn microphone<T: SizedSample>(
-    device: &DeviceConfig,
-    media: &Arc<Media>,
-) -> Result<Stream, ChannelError>
-where
-    i16: FromSample<T>,
-{
-    let channels = usize::from(device.config.channels);
-    let count = i64::from(device.config.channels);
-    let capture = Arc::clone(media);
-    Ok(device.device.build_input_stream(
-        &device.config,
-        move |data: &[T], _| {
-            let mut bytes = BytesMut::with_capacity(data.len() / channels * 2);
-            for frame in data.chunks_exact(channels) {
-                let sum: i64 = frame.iter().map(|s| i64::from(s.to_sample::<i16>())).sum();
-                let mono = i16::try_from(sum / count).unwrap_or_default();
-                bytes.extend_from_slice(&mono.to_le_bytes());
-            }
-            capture.capture(bytes.freeze());
-        },
-        on_error(media),
-        None,
-    )?)
+fn output_stream(device: &DeviceConfig, media: &Arc<Media>) -> Result<Stream, ChannelError> {
+    match device.format {
+        Pcm::I16 => speaker::<i16>(device, media),
+        Pcm::F32 => speaker::<f32>(device, media),
+        Pcm::U16 => speaker::<u16>(device, media),
+        Pcm::I32 => speaker::<i32>(device, media),
+        Pcm::F64 => speaker::<f64>(device, media),
+    }
+}
+
+/// With a shared source only the speaker belongs to the transport.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "both device openers implement the same owned worker factory signature"
+)]
+pub(super) fn open_output(
+    options: &LocalAudioOptions,
+    observers: Arc<Observers>,
+) -> Result<Running, ChannelError> {
+    let mut device = Direction::Output.configure(
+        options.output_device.as_ref(),
+        options.output_sample_rate,
+        options.block_duration_ms,
+        1,
+    )?;
+    let attempt = |device: &DeviceConfig| -> Result<Running, ChannelError> {
+        let (media, worker) = Media::new(
+            options.input_sample_rate,
+            device.config.sample_rate,
+            options,
+            Arc::clone(&observers),
+        );
+        let mut running = Running {
+            media,
+            worker,
+            streams: Vec::new(),
+        };
+        let stream = output_stream(device, &running.media)?;
+        stream.play()?;
+        running.streams.push(stream);
+        Ok(running)
+    };
+    match attempt(&device) {
+        Err(e) if can_retry(&e) && Direction::Output.use_default(&mut device) => attempt(&device),
+        result => result,
+    }
+}
+pub(super) fn can_retry(error: &ChannelError) -> bool {
+    matches!(
+        error.downcast_ref::<cpal::BuildStreamError>(),
+        Some(
+            cpal::BuildStreamError::StreamConfigNotSupported
+                | cpal::BuildStreamError::InvalidArgument
+        )
+    )
 }
 fn speaker<T: SizedSample + FromSample<i16>>(
     device: &DeviceConfig,

@@ -48,13 +48,18 @@ async fn main() -> Result<(), ChannelError> {
         [mode]
             if matches!(
                 mode.as_str(),
-                "--serve" | "--serve-mock" | "--local" | "--local-mock"
+                "--serve"
+                    | "--serve-mock"
+                    | "--local"
+                    | "--local-mock"
+                    | "--local-replay"
+                    | "--local-replay-mock"
             ) =>
         {
             mode
         }
         _ => {
-            return Err("usage: gpt_live [--serve | --serve-mock | --local | --local-mock]".into());
+            return Err("usage: gpt_live [--serve | --serve-mock | --local | --local-mock | --local-replay | --local-replay-mock]".into());
         }
     };
     #[cfg(not(feature = "local-audio"))]
@@ -71,7 +76,7 @@ async fn main() -> Result<(), ChannelError> {
     };
     #[cfg(feature = "local-audio")]
     if mode.starts_with("--local") {
-        return local::run(config, offline).await;
+        return local::run(config, offline, mode.starts_with("--local-replay")).await;
     }
     let listener = TcpListener::bind(("127.0.0.1", 8787)).await?;
     println!(

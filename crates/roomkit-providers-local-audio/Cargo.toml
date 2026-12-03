@@ -14,6 +14,7 @@ include = ["/LICENSE", "/README.md", "/src", "/tests"]
 bytes = { workspace = true }
 cpal = { workspace = true }
 roomkit = { workspace = true }
+serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tracing = { workspace = true }
 

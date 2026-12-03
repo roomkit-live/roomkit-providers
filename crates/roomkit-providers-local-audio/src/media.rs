@@ -25,6 +25,7 @@ struct Peer {
     muted: bool,
     gated: bool,
     speaker: Speaker,
+    source: Option<super::shared::Subscription>,
 }
 impl Peer {
     fn recipient(&self) -> Recipient {
@@ -111,7 +112,7 @@ impl Media {
         (media, worker)
     }
 
-    pub(super) fn attach(&self, session: Arc<VoiceSession>) -> Result<(), ChannelError> {
+    pub(super) fn attach(&self, session: Arc<VoiceSession>) -> Result<Recipient, ChannelError> {
         let mut state = lock(&self.state);
         if state.failed {
             return Err("local audio device disconnected".into());
@@ -126,22 +127,28 @@ impl Media {
                 self.output_rate.into(),
             ),
         ]);
-        state.peers.push(Peer {
+        let peer = Peer {
             session,
             active: Arc::new(AtomicBool::new(true)),
             muted: false,
             gated: false,
+            source: None,
             speaker: Speaker::new(self.output_rate, self.prebuffer),
-        });
-        Ok(())
+        };
+        let recipient = peer.recipient();
+        state.peers.push(peer);
+        Ok(recipient)
     }
-    pub(super) fn detach(&self, session: &VoiceSession) -> bool {
+    pub(super) fn detach(
+        &self,
+        session: &VoiceSession,
+        generation: Option<&Arc<AtomicBool>>,
+    ) -> bool {
         let mut state = lock(&self.state);
-        if let Some(i) = state
-            .peers
-            .iter()
-            .position(|p| std::ptr::eq(p.session.as_ref(), session))
-        {
+        if let Some(i) = state.peers.iter().position(|p| {
+            std::ptr::eq(p.session.as_ref(), session)
+                && generation.is_none_or(|g| Arc::ptr_eq(&p.active, g))
+        }) {
             let peer = state.peers.remove(i);
             peer.active.store(false, Ordering::Release);
             if state
@@ -191,14 +198,48 @@ impl Media {
             .map(Peer::recipient)
             .collect();
         drop(state);
+        self.enqueue(peers, data);
+    }
+    pub(super) fn subscribed_recipient(&self, recipient: &Recipient) -> Option<Recipient> {
+        let state = lock(&self.state);
+        if state.failed || (self.half_duplex && state.playing()) {
+            return None;
+        }
+        state
+            .peers
+            .iter()
+            .find(|p| Arc::ptr_eq(&p.active, &recipient.1) && !p.muted && !p.gated)
+            .map(Peer::recipient)
+    }
+    pub(super) fn retain_source(
+        &self,
+        session: &VoiceSession,
+        sub: super::shared::Subscription,
+    ) -> Result<(), ChannelError> {
+        let mut state = lock(&self.state);
+        let peer = state
+            .peers
+            .iter_mut()
+            .find(|p| std::ptr::eq(p.session.as_ref(), session))
+            .ok_or("capture session already detached")?;
+        peer.source = Some(sub);
+        Ok(())
+    }
+    pub(super) async fn replay(&self, peer: &Recipient, bytes: Bytes) {
+        delivery::receive(peer, bytes, &self.observers).await;
+    }
+    fn enqueue(&self, peers: Vec<Recipient>, data: Bytes) {
         if !peers.is_empty() && self.capture.try_send((peers, data)).is_err() {
-            let dropped = self
-                .dropped_input
-                .fetch_add(1, Ordering::Relaxed)
-                .wrapping_add(1);
-            if dropped.is_power_of_two() {
-                tracing::warn!(dropped, "microphone receiver is behind the device");
-            }
+            self.note_dropped_input();
+        }
+    }
+    pub(super) fn note_dropped_input(&self) {
+        let dropped = self
+            .dropped_input
+            .fetch_add(1, Ordering::Relaxed)
+            .wrapping_add(1);
+        if dropped.is_power_of_two() {
+            tracing::warn!(dropped, "microphone receiver is behind the device");
         }
     }
     pub(super) fn render(&self, output: &mut [i16]) {

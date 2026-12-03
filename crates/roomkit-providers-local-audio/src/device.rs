@@ -47,13 +47,14 @@ impl Direction {
         selector: Option<&AudioDevice>,
         rate: u32,
         block_ms: u32,
+        min_channels: u16,
     ) -> Result<DeviceConfig, ChannelError> {
         let device = self.device(selector)?;
         let ranges = match self {
             Self::Input => device.supported_input_configs()?.collect::<Vec<_>>(),
             Self::Output => device.supported_output_configs()?.collect(),
         };
-        let (config, format) = negotiate(ranges, rate, block_ms)
+        let (config, format) = negotiate(ranges, rate, block_ms, min_channels)
             .ok_or("audio device has no supported PCM configuration")?;
         Ok(DeviceConfig {
             device,
@@ -113,6 +114,7 @@ fn negotiate(
     configs: Vec<SupportedStreamConfigRange>,
     rate: u32,
     block_ms: u32,
+    min_channels: u16,
 ) -> Option<(StreamConfig, Pcm)> {
     let mut best = None;
     for range in configs {
@@ -121,7 +123,7 @@ fn negotiate(
         };
         let min_rate = range.min_sample_rate().max(1);
         let max_rate = range.max_sample_rate().min(192_000);
-        if min_rate > max_rate || range.channels() == 0 {
+        if min_rate > max_rate || range.channels() < min_channels {
             continue;
         }
         let actual = rate.clamp(min_rate, max_rate);
@@ -159,7 +161,7 @@ mod tests {
             make(48_000, 2, SampleFormat::I16),
             make(44_100, 1, SampleFormat::F32),
         ];
-        let (config, format) = negotiate(configs, 24_000, 20).unwrap();
+        let (config, format) = negotiate(configs, 24_000, 20, 1).unwrap();
         assert_eq!((config.sample_rate, config.channels), (44_100, 1));
         assert!(matches!(format, Pcm::F32));
         assert!(matches!(config.buffer_size, BufferSize::Fixed(512)));
