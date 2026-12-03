@@ -224,9 +224,11 @@ impl BuzzRelay {
     /// # Errors
     ///
     /// A secret key that is no key and an owner that is no public key, in
-    /// Python's words; an HTTP client that cannot be built from the
-    /// environment (a proxy variable that does not read); a
-    /// `WEBSOCKETS_MAX_REDIRECTS` that is no integer, in Python's words.
+    /// Python's words; a `WEBSOCKETS_MAX_REDIRECTS` that is no integer, in
+    /// Python's words. An HTTP client the environment does not let build (a
+    /// proxy variable that does not read) fails each post of a provider
+    /// built over the source, as buzzkit's, which builds its client at each
+    /// post; each connection reads the environment as websockets does.
     pub fn new(
         config: BuzzConfig,
         channel_id: ChannelId,
@@ -479,15 +481,13 @@ impl BuzzRelay {
     ///
     /// # Errors
     ///
-    /// A provider built over the source already; an HTTP client that
-    /// cannot be built.
+    /// A provider built over the source already.
     #[cfg(feature = "replay")]
     #[doc(hidden)]
     pub fn answered_within(mut self, read: Duration) -> Result<Self, ProviderError> {
         let config = &self.setup.config;
         let bridge =
             crate::bridge::Bridge::reading_for(&config.relay_url, &config.private_key, read);
-        let bridge = bridge.map_err(|failure| crate::unbuilt(&failure))?;
         let agent = Arc::get_mut(&mut self.agent);
         let agent = agent.ok_or_else(|| refused("a provider is built over the source already"))?;
         agent.bridge = bridge;

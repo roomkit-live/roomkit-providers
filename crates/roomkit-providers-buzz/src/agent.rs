@@ -24,13 +24,11 @@ impl Agent {
     ///
     /// # Errors
     ///
-    /// A secret key that is no key, in buzzkit's words; an HTTP client that
-    /// cannot be built from the environment.
+    /// A secret key that is no key, in buzzkit's words.
     pub(crate) fn new(config: &BuzzConfig) -> Result<Self, ProviderError> {
         let auth_tag = config.auth_tag.as_deref();
         let signer = Signer::new(&config.private_key, auth_tag).map_err(crate::refused)?;
         let bridge = Bridge::new(&config.relay_url, &config.private_key);
-        let bridge = bridge.map_err(|failure| crate::unbuilt(&failure))?;
         Ok(Self {
             signer,
             bridge,

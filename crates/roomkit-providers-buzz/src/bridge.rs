@@ -55,10 +55,19 @@ pub(crate) fn to_ws(relay_url: &str) -> String {
 /// The HTTP bridge of a relay.
 #[derive(Clone, Debug)]
 pub(crate) struct Bridge {
+    /// The client and where events are posted; else what fails each post
+    /// in their place, as buzzkit's post fails, which builds its httpx
+    /// client at each post: an HTTP client the environment does not let
+    /// build (a proxy variable that does not read), or a URL httpx refuses
+    /// to send to, in its words.
+    posting: Result<Posting, String>,
+}
+
+/// The client a bridge posts on, and where.
+#[derive(Clone, Debug)]
+struct Posting {
     client: Client,
-    /// Where events are posted; what httpx would refuse to send to where it
-    /// is no HTTP URL, in its words.
-    events: Result<Events, String>,
+    events: Events,
 }
 
 /// `{relay}/events`, and what its failures may not repeat.
@@ -70,56 +79,40 @@ struct Events {
 
 impl Bridge {
     /// The bridge of the relay `relay_url`, whose failures repeat nothing
-    /// of `secret`.
-    ///
-    /// # Errors
-    ///
-    /// The HTTP client could not be built from the environment: a proxy
-    /// variable that does not read, a certificate file that holds none.
-    pub(crate) fn new(relay_url: &str, secret: &str) -> Result<Self, Failure> {
+    /// of `secret`. An HTTP client the environment does not let build (a
+    /// proxy variable that does not read, a certificate file that holds
+    /// none) fails each post, not the bridge.
+    pub(crate) fn new(relay_url: &str, secret: &str) -> Self {
         Self::reading_for(relay_url, secret, TIMEOUT)
     }
 
     /// The bridge of the relay `relay_url` as [`new`](Self::new) makes it,
     /// each phase of a request waited for `read` at most, in place of
     /// buzzkit's 20 seconds.
-    ///
-    /// # Errors
-    ///
-    /// As [`new`](Self::new).
-    pub(crate) fn reading_for(
-        relay_url: &str,
-        secret: &str,
-        read: Duration,
-    ) -> Result<Self, Failure> {
-        let settings = Settings {
-            timeouts: Timeouts::new(read, read)?,
-            max_retries: 0,
-            retry: RETRY,
-            // Every status is read here, as buzzkit's `_checked` reads it.
-            refused: |status, _| Failure::unbuilt(if status >= 400 { "refused" } else { "" }),
-            tried_again: tried_again!("roomkit::providers::buzz"),
-        };
-        let client = Client::new(settings)?;
-        let events = events_url(&format!("{}/events", to_http(relay_url))).map(|url| {
+    pub(crate) fn reading_for(relay_url: &str, secret: &str, read: Duration) -> Self {
+        let posting = client_reading_for(read).and_then(|client| {
+            let url = events_url(&format!("{}/events", to_http(relay_url)))?;
             let exit = client.exit(PROVIDER, [secret.to_owned()], [], &url);
-            Events { url, exit }
+            Ok(Posting {
+                client,
+                events: Events { url, exit },
+            })
         });
-        Ok(Self { client, events })
+        Self { posting }
     }
 
     /// The client the bridge's requests are sent on.
     #[cfg(test)]
     pub(crate) fn client_mut(&mut self) -> &mut Client {
-        &mut self.client
+        &mut self.posting.as_mut().expect("the bridge posts").client
     }
 
     /// Sends the bridge's requests to `fake`, over plain HTTP, to the path
     /// they had: a test's fake of the relay.
     #[cfg(test)]
     pub(crate) fn point_at(&mut self, fake: std::net::SocketAddr) {
-        let events = self.events.as_mut().expect("the bridge has a URL");
-        let moved = self.client.pointed_at([&mut events.url], fake);
+        let Posting { client, events } = self.posting.as_mut().expect("the bridge posts");
+        let moved = client.pointed_at([&mut events.url], fake);
         assert!(moved, "the bridge is pointed at the fake");
     }
 
@@ -132,7 +125,8 @@ impl Bridge {
     /// <status> on <path>: <body>`), an answer that is no JSON, a request
     /// that got no answer.
     pub(crate) async fn posted(&self, signer: &Signer, event: &Event) -> Result<Value, String> {
-        let Events { url, exit } = self.events.as_ref().map_err(Clone::clone)?;
+        let Posting { client, events } = self.posting.as_ref().map_err(Clone::clone)?;
+        let Events { url, exit } = events;
         let body = event.as_json().into_bytes();
         let authorization = signer.http_authorization("POST", url.as_str(), &body)?;
         let headers = headers_of(&authorization)?;
@@ -142,7 +136,7 @@ impl Bridge {
             body: Some(&body),
             token: None,
         };
-        let answered = self.client.answer(call).await;
+        let answered = client.answer(call).await;
         let answered = answered.map_err(|failure| words_of(exit, &failure))?;
         if answered.status >= 400 {
             let text = String::from_utf8_lossy(&answered.body);
@@ -154,6 +148,22 @@ impl Bridge {
         }
         serde_json::from_slice(&answered.body).map_err(|error| undecoded(&answered.body, &error))
     }
+}
+
+/// The HTTP client a bridge posts on, each phase of a request waited for
+/// `read` at most; else the words of why the environment does not let it
+/// build.
+fn client_reading_for(read: Duration) -> Result<Client, String> {
+    let unbuilt = |failure: Failure| crate::unbuilt(&failure).message;
+    let settings = Settings {
+        timeouts: Timeouts::new(read, read).map_err(unbuilt)?,
+        max_retries: 0,
+        retry: RETRY,
+        // Every status is read here, as buzzkit's `_checked` reads it.
+        refused: |status, _| Failure::unbuilt(if status >= 400 { "refused" } else { "" }),
+        tried_again: tried_again!("roomkit::providers::buzz"),
+    };
+    Client::new(settings).map_err(unbuilt)
 }
 
 /// What Python's provider says of a request that got no answer: the words
