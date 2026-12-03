@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import gc
 import socket
 import subprocess
 import sys
@@ -233,7 +234,11 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
     # A start cancelled closes the gateway's connection, as one that ends.
     async def test_a_cancelled_start_closes_the_connection(self) -> None:
         async with gateway_on() as (gateway, fake):
+            statuses = Statuses(gateway)
             running = await started(gateway, Arrivals().emit, fake)
+            # The source tells it connected on a task of its own: cancelled
+            # before, it stays connecting, and its restart tells nothing new.
+            await statuses.reached(SourceStatus.CONNECTED)
             running.cancel()
             with self.assertRaises(asyncio.CancelledError):
                 await asyncio.wait_for(running, DEADLINE)
@@ -361,43 +366,100 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(arrivals.emitted), 1)
 
 
+class Served:
+    """The fakes of the gateway and of the REST API, served by an event loop
+    of their own, on a thread, which outlives the loops the test drives the
+    gateway by. The fake gateway sends nothing where `silent`."""
+
+    def __init__(self, *, silent: bool = False) -> None:
+        self.loop = asyncio.new_event_loop()
+        self._thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+        self._thread.start()
+        inbound = fixture("inbound")
+        made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
+        self.rest = Fake()
+        self.fake = GatewayFake(inbound["session"], made_known, silent=silent)
+        self.run(self.rest.__aenter__())
+        self.run(self.fake.__aenter__())
+
+    def run(self, work: Any) -> Any:
+        """Runs `work` on the fakes' loop, and returns what it gave."""
+        return asyncio.run_coroutine_threadsafe(work, self.loop).result(DEADLINE + 1)
+
+    async def awaited(self, work: Any) -> Any:
+        """Awaits `work`, run on the fakes' loop, from another loop."""
+        return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(work, self.loop))
+
+    def gateway(self) -> bot.DiscordGateway:
+        gateway, _, _ = driven(bot.DiscordConfig(bot_token=TOKEN), self.fake.url, self.rest.port)
+        return gateway
+
+    def close(self) -> None:
+        self.run(self.fake.__aexit__(None, None, None))
+        self.run(self.rest.__aexit__(None, None, None))
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self._thread.join(DEADLINE)
+        self.loop.close()
+
+
+def abandoned(loop: asyncio.AbstractEventLoop) -> None:
+    """Closes `loop`, its tasks left pending: abandoned on purpose, their
+    destruction pending is no news."""
+    for task in asyncio.all_tasks(loop):
+        task._log_destroy_pending = False  # type: ignore[attr-defined]
+    loop.close()
+
+
 class LoopTests(unittest.TestCase):
     # A gateway driven by one event loop, then by another, its start and its
     # stop taking turns in each: the second loop's stop waits its turn as
-    # the first's did. The fakes are served by a loop of their own, which
-    # outlives both.
+    # the first's did.
     def test_a_gateway_is_driven_by_one_loop_after_another(self) -> None:
-        serving = asyncio.new_event_loop()
-        thread = threading.Thread(target=serving.run_forever, daemon=True)
-        thread.start()
+        served = Served()
+        self.addCleanup(served.close)
+        gateway = served.gateway()
 
-        def served(work: Any) -> Any:
-            return asyncio.run_coroutine_threadsafe(work, serving).result(DEADLINE)
+        async def contended() -> None:
+            running = asyncio.create_task(gateway.start(Arrivals().emit))
+            # The start takes its turn, then awaits the native start.
+            await asyncio.sleep(0)
+            await gateway.stop()
+            await asyncio.wait_for(running, DEADLINE)
 
-        inbound = fixture("inbound")
-        made_known = case_named(inbound, "a_text_in_a_guild")["config"]["gateway"]
-        rest, fake = Fake(), GatewayFake(inbound["session"], made_known)
-        served(rest.__aenter__())
-        served(fake.__aenter__())
-        try:
-            gateway, _, _ = driven(bot.DiscordConfig(bot_token=TOKEN), fake.url, rest.port)
+        for _ in range(2):
+            asyncio.run(contended())
+        self.assertEqual(gateway._native.status, "stopped")
 
-            async def contended() -> None:
-                running = asyncio.create_task(gateway.start(Arrivals().emit))
-                # The start takes its turn, then awaits the native start.
-                await asyncio.sleep(0)
-                await gateway.stop()
-                await asyncio.wait_for(running, DEADLINE)
+    # A start abandoned with its event loop, the loop closed while the
+    # gateway is connected, or still connecting to a gateway that sends
+    # nothing, and the gateway dropped: the collector ends the gateway and
+    # its connection, as nothing holds them any more.
+    def test_a_gateway_dropped_with_its_closed_loop_ends_its_connection(self) -> None:
+        for connected in (True, False):
+            with self.subTest(connected=connected):
+                served = Served(silent=not connected)
+                self.addCleanup(served.close)
+                gateway = served.gateway()
+                loop = asyncio.new_event_loop()
+                running = loop.run_until_complete(self._started(served, gateway, connected))
+                abandoned(loop)
+                del running, gateway
+                gc.collect()
+                served.run(served.fake.ended())
 
-            for _ in range(2):
-                asyncio.run(contended())
-            self.assertEqual(gateway._native.status, "stopped")
-        finally:
-            served(fake.__aexit__(None, None, None))
-            served(rest.__aexit__(None, None, None))
-            serving.call_soon_threadsafe(serving.stop)
-            thread.join(DEADLINE)
-            serving.close()
+    @staticmethod
+    async def _started(
+        served: Served, gateway: bot.DiscordGateway, connected: bool
+    ) -> asyncio.Task[None]:
+        """`gateway`'s start: returned once it connected where `connected`,
+        else once its connection to the silent gateway was upgraded."""
+        running = asyncio.create_task(gateway.start(Arrivals().emit))
+        if connected:
+            await served.awaited(served.fake.identified())
+            await asyncio.wait_for(gateway._native.connected(), DEADLINE)
+        else:
+            await served.awaited(served.fake.connected())
+        return running
 
     # A start abandoned with its event loop, the loop closed or no longer
     # running while the start waits for the gateway, closes without an

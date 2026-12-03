@@ -46,6 +46,7 @@ from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
 from roomkit.telemetry.noop import NoopTelemetryProvider
 
 from .. import _native, _process
+from .._unheld import unheld
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 from ._message import DiscordMessageParser, attributes_of, id_of, media_as_roomkit, message_of
@@ -145,7 +146,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         try:
             with failing_as_roomkit():
                 try:
-                    while (batch := await events.next()) is not None:
+                    while (batch := await unheld(events.next())) is not None:
                         for item in json.loads(batch):
                             self._handle(item, emit)
                 finally:
@@ -157,9 +158,12 @@ class Gateway[C: BaseModel](BaseSourceProvider):
                 self._set_status(SourceStatus.ERROR, str(exc))
             raise
         finally:
-            # A start abandoned with its event loop is closed by the
-            # collector, its loop closed or no longer running: it cancels
-            # and waits on nothing, and leaves the connection to a stop.
+            # A start abandoned with its event loop, the loop closed, is
+            # collected with its source once nothing else holds them: the
+            # collector closes it, outside any loop, where it cancels and
+            # waits on nothing, and the source's end closes the connection.
+            # Its loop no longer running but open, it leaves the connection
+            # to a stop.
             if _running_loop() is loop:
                 watching.cancel()
                 await self._released(mine)
@@ -229,7 +233,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
     async def _connected(self) -> None:
         """Marks the source connected once the native gateway is."""
         try:
-            connected = await self._native.connected()
+            connected = await unheld(self._native.connected())
         except Exception:
             logger.debug("Waiting for the Discord gateway failed", exc_info=True)
             return
