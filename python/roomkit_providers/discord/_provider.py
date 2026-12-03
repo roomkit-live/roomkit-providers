@@ -47,7 +47,7 @@ from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
 from roomkit.telemetry.noop import NoopTelemetryProvider
 
 from .. import _native, _process
-from .._unheld import unheld
+from .._unheld import held, unheld
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 from ._message import DiscordMessageParser, attributes_of, id_of, media_as_roomkit, message_of
@@ -125,6 +125,8 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         self._on_event = on_event
         self._native = native
         self._handling: set[asyncio.Task[None]] = set()
+        # Each start running, held while it runs (``held``).
+        self._starts: set[asyncio.Task[Any]] = set()
         # The start that owns the native gateway's connection: the one whose
         # native start succeeded, until a stop closed it or the start ended.
         # Starts and stops take turns on the native gateway, by a lock of the
@@ -144,6 +146,12 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         with its words. A start while another runs is refused with
         RoomKit's ``ProviderError``, the running one left as it is."""
         _process.start()
+        with held(self._starts):
+            await self._reading(emit)
+
+    async def _reading(self, emit: EmitCallback) -> None:
+        """The start's work: the native gateway started, its events read
+        until they end, and its connection released."""
         native = self._native
         loop = asyncio.get_running_loop()
         mine = object()
