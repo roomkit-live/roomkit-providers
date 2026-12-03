@@ -12,9 +12,10 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use nostr::JsonUtil as _;
 use roomkit_providers_client::delivery::python_str;
 use serde_json::Value;
-use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::error::CapacityError;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
+use tokio_tungstenite::tungstenite::{Error, Message};
 
 use super::connection::{Answer, Item, Shared, Sink, closed_before_auth, wire};
 use super::frame::{self, Known, Read};
@@ -77,6 +78,10 @@ impl Reader {
                 }
             };
             let text = match received {
+                Some(Err(Error::Capacity(CapacityError::MessageTooLong { size, max_size }))) => {
+                    self.too_large(size, max_size).await;
+                    return None;
+                }
                 None | Some(Err(_)) => return None,
                 Some(Ok(Message::Text(text))) => text.as_str().to_owned(),
                 Some(Ok(Message::Binary(bytes))) => String::from_utf8_lossy(&bytes).into_owned(),
@@ -106,6 +111,25 @@ impl Reader {
         let close = CloseFrame {
             code: CloseCode::Error,
             reason: "keepalive ping timeout".into(),
+        };
+        drop(
+            self.sink
+                .lock()
+                .await
+                .send(Message::Close(Some(close)))
+                .await,
+        );
+    }
+
+    /// The end of a connection whose relay sent a frame past the limit:
+    /// websockets' close, 1009, in its words.
+    async fn too_large(&self, size: usize, limit: usize) {
+        let reason = format!("frame with {size} bytes exceeds limit of {limit} bytes");
+        tracing::warn!(%reason, "the relay sent a frame past the limit, closing");
+        wire(&self.shared).close_code.get_or_insert(1009);
+        let close = CloseFrame {
+            code: CloseCode::Size,
+            reason: reason.into(),
         };
         drop(
             self.sink
