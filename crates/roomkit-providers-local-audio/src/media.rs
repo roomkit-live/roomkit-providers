@@ -106,7 +106,7 @@ impl Media {
         let worker = tokio::spawn(async move {
             let delivery = async {
                 tokio::join!(
-                    delivery::capture(input, &observers),
+                    delivery::capture(input, &observers, std::sync::Weak::clone(&weak)),
                     delivery::playback(output, &observers, output_rate)
                 );
             };
@@ -166,15 +166,16 @@ impl Media {
         generation: Option<&Arc<AtomicBool>>,
     ) -> bool {
         let mut state = lock(&self.state);
-        if let Some(i) = state.peers.iter().position(|p| {
-            std::ptr::eq(p.session.as_ref(), session)
-                && generation.is_none_or(|g| Arc::ptr_eq(&p.active, g))
-        }) {
-            let peer = state.peers.remove(i);
+        let removed = state
+            .peers
+            .iter()
+            .position(|p| {
+                std::ptr::eq(p.session.as_ref(), session)
+                    && generation.is_none_or(|g| Arc::ptr_eq(&p.active, g))
+            })
+            .map(|i| state.peers.remove(i));
+        if let Some(peer) = &removed {
             peer.active.store(false, Ordering::Release);
-            if let Some(echo) = &peer.echo {
-                echo.end();
-            }
             if state
                 .owner
                 .as_ref()
@@ -183,17 +184,25 @@ impl Media {
                 state.owner = None;
             }
         }
-        state.peers.is_empty()
+        let empty = state.peers.is_empty();
+        drop(state);
+        if let Some(echo) = removed.and_then(|peer| peer.echo) {
+            echo.end();
+        }
+        empty
     }
     pub(super) fn shutdown(&self) {
-        let mut state = lock(&self.state);
-        for peer in state.peers.drain(..) {
+        let peers = {
+            let mut state = lock(&self.state);
+            state.owner = None;
+            std::mem::take(&mut state.peers)
+        };
+        for peer in peers {
             peer.active.store(false, Ordering::Release);
-            if let Some(echo) = &peer.echo {
+            if let Some(echo) = peer.echo {
                 echo.end();
             }
         }
-        state.owner = None;
     }
     pub(super) fn fail(&self) {
         lock(&self.state).failed = true;
@@ -253,7 +262,7 @@ impl Media {
         Ok(())
     }
     pub(super) async fn replay(&self, peer: &Recipient, bytes: Bytes) {
-        delivery::receive(peer, bytes, None, &self.observers).await;
+        peer.replay(bytes, &self.observers).await;
     }
     pub(super) fn enqueue(&self, peers: Vec<Recipient>, data: Bytes, age: Option<Duration>) {
         if !peers.is_empty()
@@ -303,9 +312,7 @@ impl Media {
                 .try_send(Capture::Reference(streams, data.clone(), delay))
                 .is_err()
             {
-                drop(state);
-                self.fail();
-                return;
+                self.note_dropped_input();
             }
         }
         drop(state);

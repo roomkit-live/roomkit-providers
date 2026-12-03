@@ -16,6 +16,7 @@ path = "shared/lib.rs"
 
 [features]
 local-audio = ["dep:roomkit-providers-local-audio"]
+webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
 
 [dependencies]
 roomkit-providers-local-audio = { path = "../crates/roomkit-providers-local-audio", optional = true }

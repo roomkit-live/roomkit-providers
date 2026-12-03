@@ -10,7 +10,11 @@ publish.workspace = true
 readme = "README.md"
 include = ["/LICENSE", "/README.md", "/src", "/tests"]
 
+[features]
+webrtc-aec = ["dep:sonora"]
+
 [dependencies]
+sonora = { workspace = true, optional = true }
 bytes = { workspace = true }
 cpal = { workspace = true }
 roomkit = { workspace = true }

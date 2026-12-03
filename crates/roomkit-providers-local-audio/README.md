@@ -42,3 +42,7 @@ Set `LocalAudioOptions::aec` to a shared `AecProvider` and disable
 each session the PCM actually rendered by the device, including priming and
 silence, converted to the microphone rate. Captured audio reaches that
 session after processing. A shared microphone's replay buffer retains raw PCM.
+
+Enable the optional `webrtc-aec` feature for `WebRtcAecProvider`, backed by
+Sonora's Rust implementation of WebRTC AEC3. `WebRtcAecProvider::new(None)`
+uses device timestamps; pass a fixed delay in milliseconds when calibrated.

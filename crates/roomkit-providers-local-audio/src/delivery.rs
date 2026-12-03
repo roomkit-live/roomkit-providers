@@ -38,40 +38,64 @@ pub(super) struct Playback {
     pub(super) paused: bool,
 }
 
-pub(super) async fn capture(mut rx: mpsc::Receiver<Capture>, observers: &Observers) {
-    while let Some(event) = rx.recv().await {
-        match event {
-            Capture::Microphone(peers, bytes, age) => {
-                for peer in peers {
-                    receive(&peer, bytes.clone(), age, observers).await;
+pub(super) async fn capture(
+    mut rx: mpsc::Receiver<Capture>,
+    observers: &Observers,
+    media: std::sync::Weak<super::Media>,
+) {
+    // A slow upstream audio observer can drop microphone packets without ever
+    // stalling reference processing or reporting a physical device failure.
+    let (tx, mut processed) = mpsc::channel::<(Recipient, Bytes)>(64);
+    let process = async move {
+        while let Some(event) = rx.recv().await {
+            match event {
+                Capture::Microphone(peers, bytes, age) => {
+                    for peer in peers {
+                        if let Some(pcm) = peer.process(bytes.clone(), age)
+                            && tx.try_send((peer, pcm)).is_err()
+                            && let Some(media) = media.upgrade()
+                        {
+                            media.note_dropped_input();
+                        }
+                    }
                 }
-            }
-            Capture::Reference(streams, bytes, delay) => {
-                for stream in streams {
-                    stream.reference(bytes.clone(), delay);
+                Capture::Reference(streams, bytes, delay) => {
+                    for stream in streams {
+                        stream.reference(bytes.clone(), delay);
+                    }
                 }
             }
         }
-    }
-}
-pub(super) async fn receive(
-    Recipient(session, active, echo): &Recipient,
-    bytes: Bytes,
-    age: Option<std::time::Duration>,
-    observers: &Observers,
-) {
-    if !active.load(Ordering::Acquire) {
-        return;
-    }
-    let bytes = match echo {
-        Some(echo) => echo.process(bytes, age),
-        None => bytes,
     };
-    for callback in observers.audio.snapshot() {
-        if active.load(Ordering::Acquire)
-            && let Err(error) = callback(Arc::clone(session), bytes.clone()).await
-        {
-            tracing::warn!(%error,"microphone callback failed");
+    let notify = async {
+        while let Some((peer, pcm)) = processed.recv().await {
+            peer.notify(pcm, observers).await;
+        }
+    };
+    tokio::join!(process, notify);
+}
+impl Recipient {
+    fn process(&self, bytes: Bytes, age: Option<std::time::Duration>) -> Option<Bytes> {
+        if !self.1.load(Ordering::Acquire) {
+            return None;
+        }
+        Some(match &self.2 {
+            Some(echo) => echo.process(bytes, age),
+            None => bytes,
+        })
+    }
+    async fn notify(&self, bytes: Bytes, observers: &Observers) {
+        for callback in observers.audio.snapshot() {
+            if self.1.load(Ordering::Acquire)
+                && let Err(error) = callback(Arc::clone(&self.0), bytes.clone()).await
+            {
+                tracing::warn!(%error,"microphone callback failed");
+            }
+        }
+    }
+    pub(super) async fn replay(&self, bytes: Bytes, observers: &Observers) {
+        if let Some(bytes) = self.process(bytes, None) {
+            self.notify(bytes, observers).await;
         }
     }
 }

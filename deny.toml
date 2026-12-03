@@ -28,6 +28,14 @@ ignore = [
 allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 # Any other license is allowed for the one crate that needs it.
 exceptions = [
+    # Optional WebRTC audio processing for the local duplex transport.
+    { crate = "sonora", allow = ["BSD-3-Clause"] },
+    { crate = "sonora-aec3", allow = ["BSD-3-Clause"] },
+    { crate = "sonora-agc2", allow = ["BSD-3-Clause"] },
+    { crate = "sonora-common-audio", allow = ["BSD-3-Clause"] },
+    { crate = "sonora-fft", allow = ["BSD-3-Clause"] },
+    { crate = "sonora-ns", allow = ["BSD-3-Clause"] },
+    { crate = "sonora-simd", allow = ["BSD-3-Clause"] },
     # The hasher of serde_json's ordered map (its `preserve_order` feature).
     { crate = "foldhash", allow = ["Zlib"] },
     # The TLS configuration of roomkit-providers-http: ring, the cryptography

@@ -14,12 +14,38 @@ pub(super) fn audio_options() -> Result<LocalAudioOptions, ChannelError> {
         _ => return Err("MUTE_MIC must be 1 or 0".into()),
     };
     Ok(LocalAudioOptions {
+        aec: echo_canceller()?,
         input_sample_rate: 24_000,
         input_device: env::var("AUDIO_INPUT_DEVICE").ok().map(AudioDevice::Name),
         output_device: env::var("AUDIO_OUTPUT_DEVICE").ok().map(AudioDevice::Name),
         mute_mic_during_playback: mute,
         ..Default::default()
     })
+}
+
+fn echo_canceller() -> Result<Option<std::sync::Arc<dyn roomkit::voice::AecProvider>>, ChannelError>
+{
+    match env::var("AEC").as_deref() {
+        Ok("0") => Ok(None),
+        #[cfg(feature = "webrtc-aec")]
+        Ok("webrtc") | Err(env::VarError::NotPresent) => {
+            let delay = env::var("AEC_DELAY_MS")
+                .ok()
+                .map(|s| s.parse::<u16>())
+                .transpose()?;
+            if delay.is_some_and(|d| d > 500) {
+                return Err("AEC_DELAY_MS must be between 0 and 500".into());
+            }
+            Ok(Some(std::sync::Arc::new(
+                roomkit_providers_local_audio::WebRtcAecProvider::new(delay.filter(|d| *d != 0)),
+            )))
+        }
+        #[cfg(not(feature = "webrtc-aec"))]
+        Err(env::VarError::NotPresent) => Ok(None),
+        #[cfg(not(feature = "webrtc-aec"))]
+        Ok("webrtc") => Err("build the example with --features webrtc-aec".into()),
+        _ => Err("AEC must be webrtc or 0".into()),
+    }
 }
 
 pub(super) fn voice_options() -> RealtimeVoiceChannelOptions {

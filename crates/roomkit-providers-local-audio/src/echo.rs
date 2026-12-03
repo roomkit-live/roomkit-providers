@@ -17,6 +17,7 @@ pub(super) struct EchoStream {
     state: Mutex<Option<State>>,
 }
 struct State {
+    started: bool,
     resampler: Option<PcmRateConverter>,
     playout_delay: Option<Duration>,
 }
@@ -30,13 +31,13 @@ impl EchoStream {
         let resampler = (rate != output_rate)
             .then(|| PcmRateConverter::new(output_rate, rate))
             .transpose()?;
-        engine.set_stream_active(&stream, true);
         Ok(Self {
             engine,
             stream,
             rate,
             state: Mutex::new(Some(State {
                 resampler,
+                started: false,
                 playout_delay: None,
             })),
         })
@@ -44,6 +45,7 @@ impl EchoStream {
     pub(super) fn reference(&self, bytes: Bytes, delay: Option<Duration>) {
         let mut state = lock(&self.state);
         let Some(state) = state.as_mut() else { return };
+        self.start(state);
         state.playout_delay = delay;
         let data = match &mut state.resampler {
             Some(r) => match r.push(bytes) {
@@ -60,10 +62,11 @@ impl EchoStream {
         }
     }
     pub(super) fn process(&self, data: Bytes, age: Option<Duration>) -> Bytes {
-        let state = lock(&self.state);
-        let Some(state) = state.as_ref() else {
+        let mut state = lock(&self.state);
+        let Some(state) = state.as_mut() else {
             return data;
         };
+        self.start(state);
         let mut frame = self.frame(data);
         if let (Some(output), Some(input)) = (state.playout_delay, age) {
             let delay = u64::try_from((output + input).as_millis()).unwrap_or(u64::MAX);
@@ -72,6 +75,12 @@ impl EchoStream {
                 .insert("stream_delay_ms".into(), delay.into());
         }
         self.engine.process(frame, &self.stream).data
+    }
+    fn start(&self, state: &mut State) {
+        if !state.started {
+            self.engine.set_stream_active(&self.stream, true);
+            state.started = true;
+        }
     }
     fn frame(&self, data: Bytes) -> AudioFrame {
         AudioFrame {
@@ -86,7 +95,8 @@ impl EchoStream {
     pub(super) fn end(&self) {
         let mut state = lock(&self.state);
         if state.take().is_some() {
-            self.engine.set_stream_active(&self.stream, false);
+            // The default per-stream activation delegates to global activation.
+            // Reset only this key while other sessions still use the engine.
             self.engine.reset(&self.stream);
         }
     }

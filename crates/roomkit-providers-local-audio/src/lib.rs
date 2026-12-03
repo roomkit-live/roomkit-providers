@@ -3,6 +3,10 @@ mod callbacks;
 mod delivery;
 mod device;
 mod echo;
+#[cfg(feature = "webrtc-aec")]
+mod webrtc;
+#[cfg(feature = "webrtc-aec")]
+pub use webrtc::WebRtcAecProvider;
 #[cfg(test)]
 mod echo_tests;
 mod hardware;

@@ -322,6 +322,16 @@ The terminal prints `get_order_status(1042) -> shipped` and you should hear that
 in your language. Order **0073** is processing. An unknown four-digit number returns
 `not_found`. The two orders are local demo data. The full example’s `gpt_live --local-orders` runs the same conversation.
 
+For open-microphone playback on speakers, try the same conversation with acoustic echo cancellation:
+
+```sh
+AEC=webrtc MUTE_MIC=0 cargo run --release --locked -p roomkit-providers-examples --features webrtc-aec --example realtime_voice_local_openai_live
+```
+
+Ask about 1042, then interrupt the answer to ask about 0073. Set `AEC=0`
+to compare on the same device. Device timestamps supply the delay unless
+`AEC_DELAY_MS` sets a fixed delay of 1–500 milliseconds.
+
 For a photo conversation on OpenAI Realtime, use a headset and a local PNG or JPEG:
 
 ```sh

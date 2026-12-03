@@ -11,6 +11,7 @@ struct Observed {
     reference: Mutex<Vec<(String, u32, Bytes)>>,
     delays: Mutex<Vec<Option<u64>>>,
     reset: Mutex<Vec<String>>,
+    active: std::sync::atomic::AtomicBool,
 }
 impl AecProvider for Observed {
     fn name(&self) -> &'static str {
@@ -28,6 +29,10 @@ impl AecProvider for Observed {
         );
         frame.data = Bytes::copy_from_slice(stream.as_bytes());
         frame
+    }
+    fn set_active(&self, active: bool) {
+        self.active
+            .store(active, std::sync::atomic::Ordering::SeqCst);
     }
     fn reset(&self, key: &str) {
         lock(&self.reset).push(key.into());
@@ -80,9 +85,44 @@ async fn device_reference_and_processed_capture_follow_each_attached_session() {
         }
     }
     backend.disconnect(&first).await.unwrap();
+    assert!(engine.active.load(std::sync::atomic::Ordering::SeqCst));
     media.capture(Bytes::from_static(&[8, 0]), None);
     assert_eq!(received(&mut rx).await.0, "B");
     assert_eq!(*lock(&engine.delays), vec![Some(14), Some(14), None]);
     backend.close().await.unwrap();
     assert_eq!(*lock(&engine.reset), vec!["A", "B"]);
+}
+
+#[tokio::test]
+async fn a_slow_capture_observer_cannot_disconnect_the_speaker() {
+    let engine = Arc::new(Observed::default());
+    let mut backend = LocalAudioBackend::new(LocalAudioOptions {
+        aec: Some(Arc::<Observed>::clone(&engine)),
+        ..Default::default()
+    })
+    .unwrap();
+    backend.open = mock_devices;
+    let session = named_session("listener");
+    let media = attach(&backend, &session).await;
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let wait = Arc::clone(&entered);
+    let _remove = backend.on_audio_received(Arc::new(move |_, _| {
+        wait.notify_one();
+        Box::pin(std::future::pending())
+    }));
+    media.capture(Bytes::from_static(&[0, 0]), None);
+    tokio::time::timeout(Duration::from_secs(1), entered.notified())
+        .await
+        .unwrap();
+    for i in 0..96 {
+        media.render(&mut [0; 32], None);
+        tokio::time::timeout(Duration::from_secs(1), async {
+            while lock(&engine.reference).len() < i + 1 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+    backend.close().await.unwrap();
 }
