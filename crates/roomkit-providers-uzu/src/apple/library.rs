@@ -41,6 +41,11 @@ impl Uzu {
             };
             entries.push(ManagedModel {
                 id,
+                aliases: model
+                    .repo_ids()
+                    .into_iter()
+                    .chain([model.identifier.clone()])
+                    .collect(),
                 revision,
                 bytes: state.total_bytes.max(0) as u64,
                 installed,
@@ -65,15 +70,33 @@ impl Uzu {
     ) -> Result<(), ProviderError> {
         let resources = self.runtime.resources.read().await;
         let engine = resources.engine(&self.config).await?;
-        let model = engine
-            .model(id.to_owned())
-            .await
-            .map_err(error)?
-            .filter(local_chat)
-            .filter(|m| m.checkpoint_version().as_deref() == Some(revision))
-            .ok_or_else(|| error("This Mirai checkpoint changed. Refresh the model library."))?;
+        let model = checkpoint(engine, id, revision).await?;
         download(engine, &model, cancel, progress).await
     }
+
+    /// Remove a complete, named checkpoint using the registry's storage locks.
+    ///
+    /// # Errors
+    /// The revision changed, is in use by a download, or is no longer installed.
+    pub async fn remove_model(&self, id: &str, revision: &str) -> Result<(), ProviderError> {
+        let resources = self.runtime.resources.read().await;
+        let engine = resources.engine(&self.config).await?;
+        let model = checkpoint(engine, id, revision).await?;
+        if engine.model_path(&model).await.is_none() {
+            return Err(error("This Mirai revision is no longer installed"));
+        }
+        engine.downloader(&model).delete().await.map_err(error)
+    }
+}
+
+async fn checkpoint(engine: &Engine, id: &str, revision: &str) -> Result<Model, ProviderError> {
+    engine
+        .model(id.to_owned())
+        .await
+        .map_err(error)?
+        .filter(local_chat)
+        .filter(|m| m.checkpoint_version().as_deref() == Some(revision))
+        .ok_or_else(|| error("This Mirai checkpoint changed. Refresh the model library."))
 }
 
 pub(super) async fn download(

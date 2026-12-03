@@ -65,6 +65,8 @@ impl Default for UzuConfig {
 pub struct ManagedModel {
     /// Repository used to select this model for inference.
     pub id: String,
+    /// Other registry identifiers accepted by this checkpoint.
+    pub aliases: Vec<String>,
     /// Exact checkpoint offered by the registry.
     pub revision: String,
     /// Total size of the checkpoint files.
