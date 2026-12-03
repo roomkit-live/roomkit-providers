@@ -3,7 +3,7 @@ use crate::{
     live::callbacks::{Callbacks, Event},
     websocket::{Socket, dial},
 };
-use futures_util::{SinkExt, StreamExt};
+use futures_util::{FutureExt, SinkExt, StreamExt};
 use roomkit::voice::{VoiceSession, VoiceSessionState};
 use serde_json::{Value, json};
 use std::{
@@ -152,6 +152,30 @@ async fn open(config: &OpenAiRealtimeConfig, update: &Value) -> Result<(Socket, 
     }
     Err("connection closed before session.updated".into())
 }
+// Callback futures belong to applications and may unwind or be cancelled.
+struct Lifetime {
+    connection: Arc<Connection>,
+    map: Weak<Connections>,
+    stopped: watch::Sender<bool>,
+    done: watch::Sender<bool>,
+}
+impl Drop for Lifetime {
+    fn drop(&mut self) {
+        let c = &self.connection;
+        c.end_once();
+        if let Some(map) = self.map.upgrade() {
+            let mut current = lock(&map);
+            if current
+                .get(&c.session.id)
+                .is_some_and(|x| Arc::ptr_eq(x, c))
+            {
+                current.remove(&c.session.id);
+            }
+        }
+        self.stopped.send_replace(true);
+        self.done.send_replace(true);
+    }
+}
 impl Worker {
     pub(super) async fn run(
         mut self,
@@ -162,6 +186,12 @@ impl Worker {
         map: Weak<Connections>,
         ready: oneshot::Sender<Result<()>>,
     ) {
+        let _lifetime = Lifetime {
+            connection: Arc::clone(&c),
+            map,
+            stopped: self.stopped.clone(),
+            done: self.done.clone(),
+        };
         let start = tokio::select! {
             _=self.closing.changed()=>Err("connection closed during startup".into()),
             result=tokio::time::timeout(Duration::from_secs(20),open(&config,&settings.update))=>result.map_err(roomkit::ChannelError::from).and_then(std::convert::identity),
@@ -173,7 +203,8 @@ impl Worker {
                 if let Err(error) = c.session.set_state(VoiceSessionState::Active) {
                     let _sent = ready.send(Err(error.into()));
                 } else if ready.send(Ok(())).is_ok() {
-                    self.exchange(&mut socket, &c.session, &callbacks).await;
+                    self.notify_while_connected(&mut socket, &c.session, &callbacks)
+                        .await;
                 }
                 let _closed =
                     tokio::time::timeout(Duration::from_secs(1), socket.close(None)).await;
@@ -182,18 +213,24 @@ impl Worker {
                 let _sent = ready.send(Err(error));
             }
         }
-        c.end_once();
-        if let Some(map) = map.upgrade() {
-            let mut current = lock(&map);
-            if current
-                .get(&c.session.id)
-                .is_some_and(|x| Arc::ptr_eq(x, &c))
-            {
-                current.remove(&c.session.id);
-            }
+    }
+    async fn notify_while_connected(
+        &mut self,
+        socket: &mut Socket,
+        session: &Arc<VoiceSession>,
+        callbacks: &Arc<Callbacks>,
+    ) {
+        if std::panic::AssertUnwindSafe(self.exchange(socket, session, callbacks))
+            .catch_unwind()
+            .await
+            .is_err()
+        {
+            callbacks.error(
+                session,
+                "callback_failed",
+                "a realtime session callback panicked",
+            );
         }
-        self.stopped.send_replace(true);
-        self.done.send_replace(true);
     }
     async fn exchange(
         &mut self,
@@ -226,7 +263,11 @@ impl Worker {
         self.stopped.send_replace(true);
         // External shutdown cancels a blocked application callback. A callback closing
         // its own session can return as soon as the wire stops, before dispatch drains.
-        tokio::select! { biased; _=self.abort.wait_for(|v| *v)=>{}, ()=dispatch=>{} }
+        tokio::select! {
+            biased;
+            _=self.abort.wait_for(|v| *v)=>{},
+            _=tokio::time::timeout(Duration::from_secs(5),dispatch)=>{},
+        }
         if let Err(error) = result
             && !*self.closing.borrow()
         {

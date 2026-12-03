@@ -283,3 +283,85 @@ async fn a_callback_can_disconnect_its_own_session() {
     );
     peer.finish().await.unwrap();
 }
+
+#[tokio::test]
+async fn microphone_and_speaker_exchange_pcm_and_an_assistant_line_is_quoted() {
+    let line = "A short line";
+    let instruction = format!(
+        "Say this to the user now, as your next words, then listen: {}",
+        roomkit_core::rules::transcript::quoted(line, 2000)
+    );
+    let peer=script(vec![
+        Frame::Client(json!({"type":"input_audio_buffer.append","audio":"AQA="})),
+        Frame::Server(json!({"type":"response.output_audio.delta","delta":"AgA="})),
+        Frame::Client(json!({"type":"conversation.item.create","item":{"type":"message","role":"system","content":[{"type":"input_text","text":instruction}]}})),
+        Frame::ClientClose(None),
+    ]).await;
+    let p = provider(&peer.url());
+    let (audio, mut rx) = mpsc::unbounded_channel();
+    p.on_audio(Arc::new(move |_, pcm| {
+        let _sent = audio.send(pcm);
+        Box::pin(async { Ok(()) })
+    }));
+    let s = session();
+    p.connect(
+        Arc::clone(&s),
+        &ConnectOptions {
+            input_sample_rate: 24000,
+            server_vad: false,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    p.send_audio(&s, Bytes::from_static(&[1, 0])).await.unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(2), rx.recv()).await.unwrap(),
+        Some(Bytes::from_static(&[2, 0]))
+    );
+    p.inject_text(
+        &s,
+        line,
+        &InjectTextOptions {
+            role: "assistant".into(),
+            silent: true,
+        },
+    )
+    .await
+    .unwrap();
+    p.disconnect(&s).await.unwrap();
+    peer.finish().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_panicking_subscriber_releases_its_session() {
+    let peer = script(vec![
+        Frame::Server(json!({"type":"response.done"})),
+        Frame::ClientClose(None),
+    ])
+    .await;
+    let p = provider(&peer.url());
+    p.on_response_end(Arc::new(|_| {
+        Box::pin(async { panic!("application callback") })
+    }));
+    let s = session();
+    p.connect(
+        Arc::clone(&s),
+        &ConnectOptions {
+            input_sample_rate: 24000,
+            server_vad: false,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    timeout(Duration::from_secs(2), async {
+        while s.state() != roomkit::voice::VoiceSessionState::Ended {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    p.disconnect(&s).await.unwrap();
+    peer.finish().await.unwrap();
+}
