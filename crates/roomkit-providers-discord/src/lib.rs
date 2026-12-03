@@ -51,7 +51,7 @@ mod testing;
 
 pub use bot::DiscordBot;
 pub use config::DiscordConfig;
-pub use gateway::{DiscordEvent, DiscordEvents, DiscordGateway};
+pub use gateway::{DiscordEvent, DiscordEvents, DiscordGateway, DiscordLog};
 pub use message::{
     DiscordMessage, DiscordReaction, MessageAttachment, MessageAuthor, MessageChannel,
     MessageGuild, MessageReference, ReactionAction, parse_discord_message,

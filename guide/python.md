@@ -853,21 +853,25 @@ await kit.attach_source("discord", gateway)
   and a body cut by a reset (below), the same
   `roomkit.delivery.send_ms` measure, and the same warning of a send
   Discord refused or that got no answer (`Discord send failed: ...`,
-  `Discord channel lookup failed: ...`), logged on
-  `roomkit_providers.discord`. A GET or a PUT (the channel's lookup, the
+  `Discord channel lookup failed: ...`), logged on RoomKit's
+  `roomkit.providers.discord`. A GET or a PUT (the channel's lookup, the
   reaction's read of the message and its put) whose connection was lost
   or reset before the head of its answer is sent once more, as aiohttp
   sends it; one whose body was cut is not.
 - **What the gateway emits is RoomKit's**: each message read as
   `parse_discord_message` reads it, each reaction handed to `on_event` as
   the same dict, the bot's own dropped, each event handled in a task of
-  its own, as discord.py dispatches them. An exception of a `parser` or of
-  `on_event` is logged as an error on `roomkit_providers.discord`, where
-  discord.py logs it on `discord.client`; so is a message whose first
-  attachment RoomKit's `MediaContent` refuses (an `ftp:`, `file:` or
-  relative URL), with the reason, where RoomKit's parser raises its
-  `ValidationError`. A payload of the gateway that does not read, which
-  stops discord.py's reader, is skipped and the reading goes on.
+  its own, as discord.py dispatches them. Each line RoomKit's source logs
+  (ready, stopped, a close that failed) is logged on RoomKit's
+  `roomkit.sources.discord`, in its words, at its level. An exception of a
+  `parser` or of `on_event` is logged as discord.py logs it, on
+  `discord.client`: `Ignoring exception in on_message` (or
+  `on_raw_reaction_add`, `on_raw_reaction_remove`); so is a message whose
+  first attachment RoomKit's `MediaContent` refuses (an `ftp:`, `file:` or
+  relative URL), a `ValueError` with the reason where RoomKit's parser
+  raises its `ValidationError`. A payload of the gateway that does not
+  read, which stops discord.py's reader, is skipped and the reading goes
+  on.
 - **No `client`**: the gateway holds no `discord.Client`. A `parser` is
   handed the package's `DiscordMessage` (from `roomkit_providers.discord`),
   which carries what RoomKit's parser reads of discord.py's message, its

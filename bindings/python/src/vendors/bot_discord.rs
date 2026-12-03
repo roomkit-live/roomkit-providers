@@ -41,7 +41,8 @@ pub(crate) struct Form {
 /// unparsed, each read here: by the host's own parser where it has one,
 /// else as `RoomKit`'s `parse_discord_message` reads it, and a message that
 /// parser raises of named, for the package to log as `RoomKit`'s source
-/// does.
+/// does; and each line `RoomKit`'s source logs, for the package to log in
+/// its words.
 pub(crate) struct Held {
     gateway: DiscordGateway,
     config: DiscordConfig,
@@ -62,7 +63,7 @@ impl Held {
     fn of(config: DiscordConfig, reading: Reading) -> Self {
         let gateway = DiscordGateway::new(config.clone(), reading.channel_id.clone());
         Self {
-            gateway: gateway.with_own_parser(),
+            gateway: gateway.with_own_parser().with_logs(),
             config,
             reading,
         }
@@ -78,6 +79,7 @@ impl Reading {
             DiscordEvent::Reaction(reaction) => {
                 json!({"kind": "reaction", "reaction": reaction})
             }
+            DiscordEvent::Logged(line) => json!({"kind": "logged", "line": line}),
             DiscordEvent::Unparsed {
                 message,
                 bot_user_id,
