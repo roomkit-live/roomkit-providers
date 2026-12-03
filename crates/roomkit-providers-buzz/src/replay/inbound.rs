@@ -411,58 +411,9 @@ fn pace_of(script: &Script) -> Pace {
     }
 }
 
-/// Why a connection whose reader failed is closed: Python leaves it open.
-const LEFT_OPEN: &str = "buzzkit's reader fails on the frame, and its close() raises the \
-     reader's error before it closes the socket, which stays open while the source connects \
-     again: a defect fixed in buzzkit PR #4, pending release 0.3.2. The crate closes it \
-     normally.";
-
 /// The inbound cases the crate gives otherwise than Python.
 const NAMED: webhook::Named = webhook::Named {
-    questioned_otherwise: &[
-        ("a_frame_that_is_an_object", LEFT_OPEN, &["connections is"]),
-        ("a_frame_that_is_a_number", LEFT_OPEN, &["connections is"]),
-        (
-            "an_event_frame_without_its_subscription",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-        (
-            "an_event_frame_without_its_event",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-        (
-            "an_ok_frame_without_its_event",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-        (
-            "an_end_of_stored_events_without_its_subscription",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-        (
-            "a_closed_frame_without_its_subscription",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-        (
-            "a_garbled_frame_in_place_of_the_auth_s_ok",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-        (
-            "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-        (
-            "a_challenge_that_is_no_text",
-            LEFT_OPEN,
-            &["connections is"],
-        ),
-    ],
+    questioned_otherwise: &[],
     by_its_own_rule: &[],
     not_ported: &[],
 };
@@ -478,7 +429,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (236, 10));
+    assert_eq!((as_python, named), (246, 0));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client

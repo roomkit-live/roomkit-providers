@@ -24,9 +24,9 @@ const JSON_SPACE: [char; 4] = [' ', '\t', '\n', '\r'];
 pub(super) struct Known {
     /// Whether the subscription is asked: buzzkit's `_subs` holds it.
     pub(super) subscribed: bool,
-    /// Whether a publication of the connection waits for its OK. buzzkit's
-    /// `_pending_ok` also keeps those left unanswered on an earlier
-    /// connection of its client; the crate counts its connection's only.
+    /// Whether a publication of the connection waits for its OK: buzzkit's
+    /// `_pending_ok`, which drops each publication once answered, timed
+    /// out or cut by the close.
     pub(super) pending: bool,
 }
 

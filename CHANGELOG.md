@@ -44,8 +44,8 @@ nothing has been released yet.
   and `BuzzRelaySource` (RMK-2360), with its readers of an event. The relay
   is reached through the environment's proxy, an `https` one over TLS,
   and redirects, as Python's websockets reaches it. Held to the cases
-  captured on RoomKit's Python provider and source: sends 51 and 2 named,
-  sessions and readings 236 and 10 named.
+  captured on RoomKit's Python provider and source, with buzzkit 0.3.2:
+  sends 51 and 2 named, sessions and readings 246 and none named.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
   `default_message_parser`), RoomKit's `DiscordBotProvider` and

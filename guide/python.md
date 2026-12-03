@@ -958,9 +958,6 @@ await BuzzAgent(kit, [relay]).run()
   during its goodbye skips the rest of it and closes the connection before
   the cut goes on, as RoomKit's does. The configuration's `repr` shows the
   relay's URL as RoomKit's does, without its user information.
-- **Where the native source differs from buzzkit's**, as the crate's
-  replay names it: a connection whose frame buzzkit's reader fails on is
-  closed, where buzzkit's leaves it open.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
 - **No huddle names**: `huddle_announcement_parser` and

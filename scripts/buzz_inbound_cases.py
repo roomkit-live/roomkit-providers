@@ -1457,13 +1457,8 @@ read(
     proxy="http://\u00fcser:p\u00e4ss-placeholder@127.0.0.1:3128",
 )
 
-# The frames buzzkit's reader fails on: its error ends the subscription, and
-# close() raises it again before it closes the socket.
-LEFT_OPEN = (
-    "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the "
-    "frame, which ends the subscription; its close() then raises the reader's error before it "
-    "closes the socket, and the source connects again with the first connection left open."
-)
+# The frames buzzkit's reader fails on before the AUTH settles: its error
+# ends the connection, and close() raises it once the socket is closed.
 REASON_OF_THE_READER = (
     "The source's error is the reader's own (str of the KeyError, IndexError or TypeError it "
     "raised), in place "
@@ -1501,23 +1496,11 @@ questioned(
         ),
         **dict.fromkeys(
             (
-                "a_frame_that_is_an_object",
-                "a_frame_that_is_a_number",
-                "an_event_frame_without_its_subscription",
-                "an_event_frame_without_its_event",
-                "an_ok_frame_without_its_event",
-                "an_end_of_stored_events_without_its_subscription",
-                "a_closed_frame_without_its_subscription",
-            ),
-            LEFT_OPEN,
-        ),
-        **dict.fromkeys(
-            (
                 "a_garbled_frame_in_place_of_the_auth_s_ok",
                 "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok",
                 "a_challenge_that_is_no_text",
             ),
-            LEFT_OPEN + " " + REASON_OF_THE_READER,
+            REASON_OF_THE_READER,
         ),
     }
 )

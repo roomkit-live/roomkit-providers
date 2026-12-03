@@ -102,21 +102,8 @@ NAMED_SENDS = {
 }
 
 # The source cases the Rust replay names (``replay/inbound.rs``), with the
-# start of each difference: a connection whose reader failed, which Python
-# leaves open and the crate closes.
-LEFT_OPEN = ["connections is"]
-NAMED_SESSIONS = {
-    "a_frame_that_is_an_object": LEFT_OPEN,
-    "a_frame_that_is_a_number": LEFT_OPEN,
-    "an_event_frame_without_its_subscription": LEFT_OPEN,
-    "an_event_frame_without_its_event": LEFT_OPEN,
-    "an_ok_frame_without_its_event": LEFT_OPEN,
-    "an_end_of_stored_events_without_its_subscription": LEFT_OPEN,
-    "a_closed_frame_without_its_subscription": LEFT_OPEN,
-    "a_garbled_frame_in_place_of_the_auth_s_ok": LEFT_OPEN,
-    "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok": LEFT_OPEN,
-    "a_challenge_that_is_no_text": LEFT_OPEN,
-}
+# start of each difference: none.
+NAMED_SESSIONS: dict[str, list[str]] = {}
 
 # The calls of a source case; any other is a reader's.
 SESSIONS = ("session", "connection", "relay_events", "redirect", "proxy")
