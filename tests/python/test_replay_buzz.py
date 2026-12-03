@@ -11,7 +11,9 @@ call of one of its readers: the frames exchanged, the waits, the statuses,
 the health, the messages emitted, the reactions and the owner's commands
 handed on, and what each reader reads, are Python's. Every case given
 otherwise is named, with the start of each difference, as the Rust replay
-names it (``buzz_replay``).
+names it (``buzz_replay``). websockets' readers of a relay URL and of a
+proxy are the crate's alone: the package calls neither, and the crate's
+replay holds them.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ class EverySessionAndReadingIsAsPython(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("roomkit.sources.buzz", "WARNING"):
             counts, wrong = await every_inbound()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 178, "named": 16})
+        self.assertEqual(counts, {"as Python": 206, "named": 10, "the crate's": 30})
 
 
 if __name__ == "__main__":

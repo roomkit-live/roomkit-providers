@@ -103,10 +103,7 @@ NAMED_SENDS = {
 
 # The source cases the Rust replay names (``replay/inbound.rs``), with the
 # start of each difference: a connection whose reader failed, which Python
-# leaves open and the crate closes; a stop during the AUTH, which Python
-# reports as an error; a stop during the join, whose answer Python waits
-# for on; a proxy refused, which the source words without its user
-# information.
+# leaves open and the crate closes.
 LEFT_OPEN = ["connections is"]
 NAMED_SESSIONS = {
     "a_frame_that_is_an_object": LEFT_OPEN,
@@ -119,16 +116,14 @@ NAMED_SESSIONS = {
     "a_garbled_frame_in_place_of_the_auth_s_ok": LEFT_OPEN,
     "an_ok_frame_without_its_event_in_place_of_the_auth_s_ok": LEFT_OPEN,
     "a_challenge_that_is_no_text": LEFT_OPEN,
-    "a_stop_during_the_auth": ["statuses is"],
-    "a_stop_during_the_auth_that_leaves_on_stop": ["statuses is"],
-    "a_stop_during_the_auth_without_presence": ["statuses is"],
-    "a_stop_during_the_join": ["waits is", "statuses is"],
-    "a_proxy_with_a_user_and_no_password": ["statuses is"],
-    "a_proxy_with_credentials_and_a_path": ["statuses is"],
 }
 
 # The calls of a source case; any other is a reader's.
 SESSIONS = ("session", "connection", "relay_events", "redirect", "proxy")
+# websockets' readers of a relay URL and of a proxy, which the package does
+# not call: the native connection reads both, and the crate's replay holds
+# these cases. The sessions on such URLs run through the package.
+URL_READERS = ("parse_uri", "parse_proxy")
 
 
 def fixture(kind: str = "") -> dict[str, Any]:
@@ -706,12 +701,16 @@ def _differ(at: str, expected: Any, given: Any, found: list[str]) -> None:
 
 async def every_inbound() -> tuple[dict[str, int], list[str]]:
     """Replays every source and reader case: how many give what Python gave
-    or what the Rust replay names, and what is wrong, case by case."""
+    or what the Rust replay names, how many are the crate's alone, and what
+    is wrong, case by case."""
     counts: Counter[str] = Counter()
     wrong: list[str] = []
     authority = SharedAuthority()
     try:
         for case in fixture("inbound")["cases"]:
+            if case["call"] in URL_READERS:
+                counts["the crate's"] += 1
+                continue
             if case["call"] in SESSIONS:
                 try:
                     given = await session(case, authority)

@@ -489,11 +489,22 @@ def _client_frame_written(frame: Any, ports: Ports, within: range) -> Any:
 
 
 class _Upgraded:
-    """A connection's upgrade: its ``Host``, its path and query, and the
-    socket where it was accepted."""
+    """A connection's upgrade: its ``Host``, its path and query, its
+    ``Authorization`` where it sent one, and the socket where it was
+    accepted."""
 
-    def __init__(self, host: str, path: str, socket: _Socket | None) -> None:
+    def __init__(
+        self, host: str, path: str, socket: _Socket | None, authorization: str | None = None
+    ) -> None:
         self.host, self.path, self.socket = host, path, socket
+        self.authorization = authorization
+
+    def recorded(self, frames: list[dict[str, Any]]) -> dict[str, Any]:
+        """The connection as the fixture records it, with its `frames`."""
+        recorded: dict[str, Any] = {"host": self.host, "path": self.path, "frames": frames}
+        if self.authorization is not None:
+            recorded["authorization"] = self.authorization
+        return recorded
 
 
 async def _upgraded(
@@ -516,6 +527,7 @@ async def _upgraded(
         for name, _, value in (line.partition(":") for line in lines)
     }
     host = headers.get("host", "")
+    authorization = headers.get("authorization")
     if answer is not None:
         status, location = answer
         try:
@@ -528,10 +540,10 @@ async def _upgraded(
         writer.write(("\r\n".join(answered) + "\r\n\r\n").encode())
         with contextlib.suppress(ConnectionError):
             await writer.drain()
-        return _Upgraded(host, path, None)
+        return _Upgraded(host, path, None, authorization)
     key = headers.get("sec-websocket-key")
     if parts[:1] != ["GET"] or key is None:
-        return _Upgraded(host, path, None)
+        return _Upgraded(host, path, None, authorization)
     socket = _Socket(reader, writer)
     answered_key = _accepted_key(key)
     writer.write(
@@ -545,8 +557,8 @@ async def _upgraded(
     try:
         await writer.drain()
     except ConnectionError:
-        return _Upgraded(host, path, None)
-    return _Upgraded(host, path, socket)
+        return _Upgraded(host, path, None, authorization)
+    return _Upgraded(host, path, socket, authorization)
 
 
 def _accepted_key(key: str) -> str:
@@ -584,7 +596,7 @@ class _Served:
         upgraded = await _upgraded(reader, writer, answer, self.fake.ports)
         if upgraded.socket is None:
             self.frames.append(_answered_frame(answer))
-            return {"host": upgraded.host, "path": upgraded.path, "frames": self.frames}
+            return upgraded.recorded(self.frames)
         self.socket = upgraded.socket
         replay = self.fake.replay
         replay.connected(int(self.attempt.get("beats") or 0))
@@ -595,7 +607,7 @@ class _Served:
         else:
             await self._send(["AUTH", f"roomkit-capture-challenge-{self.number}"])
         await self._exchange()
-        return {"host": upgraded.host, "path": upgraded.path, "frames": self.frames}
+        return upgraded.recorded(self.frames)
 
     async def _write(self, text: str) -> None:
         if self.closing or self.socket is None:
