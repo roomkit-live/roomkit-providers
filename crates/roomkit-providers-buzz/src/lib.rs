@@ -30,7 +30,9 @@
 //! `roomkit-providers-client`, the HTTP client every provider of this
 //! repository shares; the relay's WebSocket on `tokio-tungstenite`,
 //! through a proxy and redirects as Python's websockets reaches it. It
-//! needs no Python.
+//! needs no Python. A TLS handshake that fails, the relay's or an `https`
+//! proxy's, is worded by rustls (`invalid peer certificate: …`), where
+//! Python's words are OpenSSL's: the TLS library forces them.
 //!
 //! [`InboundMessage`]: roomkit_core::model::InboundMessage
 
