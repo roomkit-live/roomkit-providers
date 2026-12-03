@@ -41,9 +41,9 @@ mod webhook;
 mod wrap;
 
 pub use config::VoiceMeUpConfig;
-#[doc(hidden)]
-pub use mms::Untimed;
 pub use mms::{ConfigureMmsOptions, OnMmsTimeout};
+#[doc(hidden)]
+pub use mms::{TimedOut, Untimed};
 pub use provider::VoiceMeUpSms;
 pub use webhook::extract_voicemeup_meta;
 

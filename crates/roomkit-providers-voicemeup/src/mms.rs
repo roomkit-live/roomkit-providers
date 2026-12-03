@@ -104,6 +104,19 @@ pub enum Untimed {
     Kept(String),
 }
 
+/// A first part whose picture did not come in time, taken out
+/// ([`VoiceMeUpSms::take_timed_out`](crate::VoiceMeUpSms::take_timed_out)).
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct TimedOut {
+    /// The message of its text alone, its picture's fields left out.
+    pub message: Result<InboundMessage, RoomKitError>,
+    /// Its `source_number` as Python's `str()` writes it, `None` where the
+    /// webhook has none: the sender Python's provider names as it drops
+    /// the text.
+    pub sender: Option<String>,
+}
+
 /// The first parts a provider keeps, and how it joins them.
 pub(crate) struct Mms {
     state: Mutex<State>,
@@ -197,16 +210,19 @@ impl Mms {
         inbound_message(&joined, channel_id).map(|message| Untimed::Joined(Box::new(message), key))
     }
 
-    /// The first part kept under `key`, taken out, as its timer hands it on:
-    /// the message of its text alone, its picture's fields left out. `None`
-    /// once it is no longer kept: its picture came, or another timer took it.
-    pub(crate) fn take_timed_out(&self, key: &str) -> Option<Result<InboundMessage, RoomKitError>> {
+    /// The first part kept under `key`, taken out, as its timer hands it on.
+    /// `None` once it is no longer kept: its picture came, or another timer
+    /// took it.
+    pub(crate) fn take_timed_out(&self, key: &str) -> Option<TimedOut> {
         let pending = self.state().pending.remove(key)?;
         let mut payload = pending.payload;
         for field in ATTACHMENT_FIELDS {
             payload.remove(field);
         }
-        Some(inbound_message(&payload, &pending.channel_id))
+        Some(TimedOut {
+            message: inbound_message(&payload, &pending.channel_id),
+            sender: payload.get("source_number").map(python_str),
+        })
     }
 
     /// Starts the timer of the first part kept under `key`, on the runtime
@@ -225,7 +241,7 @@ impl Mms {
     async fn time_out(self: Arc<Self>, key: String) {
         let seconds = self.state().options.timeout_seconds;
         tokio::time::sleep(duration_of(seconds)).await;
-        let message = match self.take_timed_out(&key) {
+        let message = match self.take_timed_out(&key).map(|taken| taken.message) {
             None => return,
             Some(Ok(message)) => message,
             Some(Err(error)) => {
@@ -332,7 +348,9 @@ mod tests {
         };
         assert_eq!(joined_under, key);
         provider.parse_inbound_untimed(&wrapper, &channel).unwrap();
-        let message = provider.take_timed_out(&key).unwrap().unwrap();
+        let taken = provider.take_timed_out(&key).unwrap();
+        assert_eq!(taken.sender.as_deref(), Some("14188050723"));
+        let message = taken.message.unwrap();
         assert_eq!(
             serde_json::to_value(&message.content).unwrap(),
             json!({"type": "text", "body": "Look at this photo!", "language": null})
@@ -340,5 +358,12 @@ mod tests {
         assert!(!message.raw_payload.contains_key("attachment"));
         assert!(!message.raw_payload.contains_key("attachment_mime_type"));
         assert!(provider.take_timed_out(&key).is_none());
+        let mut unsent = wrapper.clone();
+        unsent.remove("source_number");
+        let kept = provider.parse_inbound_untimed(&unsent, &channel).unwrap();
+        let Untimed::Kept(key) = kept else {
+            panic!("the first part is kept: {kept:?}");
+        };
+        assert_eq!(provider.take_timed_out(&key).unwrap().sender, None);
     }
 }

@@ -23,7 +23,7 @@ use roomkit_core::model::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::sms_vendor::{Keys, Options, Parsed, SmsEntries, SmsVendor};
+use super::sms_vendor::{Keys, Options, Parsed, SmsEntries, SmsVendor, TimedOut};
 
 /// What a scripted SMS provider does, as its test writes it.
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -291,13 +291,14 @@ impl SmsVendor for ScriptedSmsVendor {
         Some(message.map(|message| Parsed::Message(Box::new(message))))
     }
 
-    fn timed_out(
-        provider: &ScriptedSms,
-        key: &str,
-    ) -> Option<Result<InboundMessage, RoomKitError>> {
+    fn timed_out(provider: &ScriptedSms, key: &str) -> Option<TimedOut> {
         let mut kept = provider.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let (payload, channel_id) = kept.remove(key)?;
-        Some(message_of(&payload, &channel_id, Metadata::new()))
+        let sender = payload.get("from").and_then(Value::as_str);
+        Some(TimedOut {
+            message: message_of(&payload, &channel_id, Metadata::new()),
+            sender: sender.map(str::to_owned),
+        })
     }
 }
 
