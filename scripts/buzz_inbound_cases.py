@@ -247,6 +247,22 @@ run(
     Attempt(answers=((JOIN, RESETS),)),
     Attempt(),
 )
+# The same, with a code websockets reads (1014, bad gateway) and with one
+# it refuses on the wire (999).
+run(
+    "a_join_the_relay_closes_on_with_1014",
+    ANSWERS,
+    SESSION,
+    Attempt(answers=((JOIN, closing(1014)),)),
+    Attempt(),
+)
+run(
+    "a_join_the_relay_closes_on_with_999",
+    ANSWERS,
+    SESSION,
+    Attempt(answers=((JOIN, closing(999)),)),
+    Attempt(),
+)
 run(
     "a_presence_not_accepted",
     ANSWERS,

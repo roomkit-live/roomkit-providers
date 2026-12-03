@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from buzz_events import event_id, verifies
+from websockets.exceptions import ProtocolError
 from websockets.frames import Close, Frame, Opcode
 from websockets.http11 import Request
 from websockets.server import ServerProtocol
@@ -279,10 +280,14 @@ class Connection:
         self.flush()
 
     def close(self, code: int) -> None:
-        """Start the closing handshake with ``code``."""
-        if self.protocol is None:
+        """Start the closing handshake with ``code``: a code websockets
+        will not send (999) is written as it is."""
+        if self.protocol is None or self.writer is None:
             raise AssertionError("no WebSocket to close")
-        self.protocol.send_close(code)
+        try:
+            self.protocol.send_close(code)
+        except ProtocolError:
+            self.writer.write(bytes([0x88, 2]) + struct.pack("!H", code))
         self.frames.append({"relay closes": {"code": code, "reason": ""}})
         self.flush()
 

@@ -411,10 +411,26 @@ fn pace_of(script: &Script) -> Pace {
     }
 }
 
+/// Why a relay's close of a code tungstenite does not accept is read and
+/// echoed otherwise: websockets reads 1014 and refuses 999 with a close of
+/// its own.
+const CLOSE_CODE_REWRITTEN: &str = "tungstenite rewrites a close code it does not accept to 1002.";
+
 /// The inbound cases the crate gives otherwise than Python.
 const NAMED: webhook::Named = webhook::Named {
     questioned_otherwise: &[],
-    by_its_own_rule: &[],
+    by_its_own_rule: &[
+        (
+            "a_join_the_relay_closes_on_with_1014",
+            CLOSE_CODE_REWRITTEN,
+            &["connections is", "statuses is"],
+        ),
+        (
+            "a_join_the_relay_closes_on_with_999",
+            CLOSE_CODE_REWRITTEN,
+            &["connections is", "statuses is"],
+        ),
+    ],
     not_ported: &[],
 };
 
@@ -429,7 +445,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (248, 0));
+    assert_eq!((as_python, named), (248, 2));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client

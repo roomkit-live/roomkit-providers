@@ -958,6 +958,10 @@ await BuzzAgent(kit, [relay]).run()
   during its goodbye skips the rest of it and closes the connection before
   the cut goes on, as RoomKit's does. The configuration's `repr` shows the
   relay's URL as RoomKit's does, without its user information.
+- **Where the native source differs from RoomKit's**, as the crate's
+  replay names it: a relay's close of a code tungstenite does not accept
+  (1014, or 999 on the wire) is read and echoed as 1002, where websockets
+  reads 1014 and refuses 999 with a close of its own.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
 - **No huddle names**: `huddle_announcement_parser` and

@@ -102,8 +102,14 @@ NAMED_SENDS = {
 }
 
 # The source cases the Rust replay names (``replay/inbound.rs``), with the
-# start of each difference: none.
-NAMED_SESSIONS: dict[str, list[str]] = {}
+# start of each difference: a relay's close of a code tungstenite does not
+# accept, which it rewrites to 1002 where websockets reads 1014 and refuses
+# 999 with a close of its own.
+CLOSE_CODE_REWRITTEN = ["connections is", "statuses is"]
+NAMED_SESSIONS = {
+    "a_join_the_relay_closes_on_with_1014": CLOSE_CODE_REWRITTEN,
+    "a_join_the_relay_closes_on_with_999": CLOSE_CODE_REWRITTEN,
+}
 
 # The calls of a source case; any other is a reader's.
 SESSIONS = ("session", "connection", "relay_events", "redirect", "proxy")

@@ -43,7 +43,10 @@ while let Some(event) = events.recv().await {
   reached over TLS, a secure relay's TLS within it; a SOCKS proxy fails
   the connection, as websockets fails without `python-socks`. One
   difference: the bytes a proxy sends after its 2xx are kept for the
-  tunnel, as RFC 9110 has it, where websockets drops them. The source's
+  tunnel, as RFC 9110 has it, where websockets drops them. Another: a
+  relay's close of a code `tungstenite` does not accept (1014, or 999 on
+  the wire) is read and echoed as 1002, where websockets reads 1014 and
+  refuses 999 with a close of its own. The source's
   errors and the configuration's `Debug` leave out the user information
   of the relay URL and of the proxy. `tungstenite` logs the upgrade
   request at TRACE, its `Authorization` included, as websockets logs it at
