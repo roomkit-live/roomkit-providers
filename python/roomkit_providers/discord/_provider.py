@@ -38,7 +38,7 @@ from collections.abc import Awaitable, Callable, Coroutine
 from functools import partial
 from typing import Any, ClassVar
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from roomkit.models.delivery import InboundMessage, ProviderResult
 from roomkit.models.event import RoomEvent
 from roomkit.providers.ai import ProviderError
@@ -269,7 +269,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
             handler, work = f"on_raw_reaction_{reaction['action']}", self._reacted(reaction)
         elif kind == "refused":
             # RoomKit's default parser raises of the message, in its handler.
-            _ignored("on_message", ValueError(item["reason"]))
+            _ignored("on_message", _refusal(item))
             return
         elif kind == "logged":
             _logged(item["line"])
@@ -453,6 +453,18 @@ def _ignored(handler: str, error: BaseException) -> None:
     client_logger.error(
         "Ignoring exception in %s", handler, exc_info=(type(error), error, error.__traceback__)
     )
+
+
+def _refusal(item: dict[str, Any]) -> Exception:
+    """What RoomKit's default parser raises of the message of `item`, whose
+    first attachment the native reader refused: RoomKit's model's
+    ``ValidationError``, the media built as that parser builds it. The
+    native reader's reason, where RoomKit's model takes the attachment."""
+    try:
+        media_as_roomkit(message_of(item["message"]))
+    except ValidationError as refused:
+        return refused
+    return ValueError(item["reason"])
 
 
 def _logged(line: dict[str, Any]) -> None:

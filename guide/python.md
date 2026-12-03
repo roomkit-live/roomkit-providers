@@ -873,10 +873,9 @@ await kit.attach_source("discord", gateway)
   `discord.client`: `Ignoring exception in on_message` (or
   `on_raw_reaction_add`, `on_raw_reaction_remove`); so is a message whose
   first attachment RoomKit's `MediaContent` refuses (an `ftp:`, `file:` or
-  relative URL), a `ValueError` with the reason where RoomKit's parser
-  raises its `ValidationError`. A payload of the gateway that does not
-  read, which stops discord.py's reader, is skipped and the reading goes
-  on.
+  relative URL), with the `ValidationError` RoomKit's parser raises. A
+  payload of the gateway that does not read, which stops discord.py's
+  reader, is skipped and the reading goes on.
 - **No `client`**: the gateway holds no `discord.Client`. A `parser` is
   handed the package's `DiscordMessage` (from `roomkit_providers.discord`),
   which carries what RoomKit's parser reads of discord.py's message, its

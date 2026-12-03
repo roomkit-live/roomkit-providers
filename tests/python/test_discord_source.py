@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import gc
+import logging
 import socket
 import subprocess
 import sys
@@ -23,12 +24,14 @@ from typing import Any
 from discord_gateway import DEADLINE, GatewayFake
 from discord_replay import driven, event_of, fixture, replay_send, started
 from fake_endpoint import Fake
+from pydantic import ValidationError
 from roomkit import RoomKit
 from roomkit.channels import DiscordChannel
 from roomkit.models.delivery import InboundMessage
 from roomkit.models.event import TextContent
 from roomkit.providers.ai import ProviderError
 from roomkit.sources.base import SourceStatus
+from roomkit.sources.discord import parse_discord_message as roomkit_parse_discord_message
 from roomkit_providers.discord import bot
 
 TOKEN = "placeholder-not-a-key"
@@ -650,8 +653,26 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
 
     # A message whose first attachment RoomKit's MediaContent refuses makes
     # RoomKit's default parser raise, which discord.py's client logs as an
-    # error of the handler, with the reason; nothing of it is emitted.
+    # error of the handler; nothing of it is emitted. The error is the one
+    # RoomKit's parser raises of the message, its model's ValidationError.
     async def test_a_refused_first_attachment_is_logged_as_an_error(self) -> None:
+        def roomkit_s(message: Any, bot_user_id: int | None) -> InboundMessage | None:
+            return roomkit_parse_discord_message(message, "discord", bot_user_id=bot_user_id)
+
+        raised = {}
+        for parser in (None, roomkit_s):
+            with self.subTest(parser=parser and "RoomKit's"):
+                [record] = await self._refused_first_attachment(parser)
+                self.assertEqual(record.getMessage(), "Ignoring exception in on_message")
+                assert record.exc_info is not None
+                raised[parser] = record.exc_info[1]
+        self.assertIsInstance(raised[None], ValidationError)
+        self.assertEqual(str(raised[None]), str(raised[roomkit_s]))
+
+    async def _refused_first_attachment(self, parser: Any) -> list[logging.LogRecord]:
+        """What discord.py's client logs of a message whose first attachment
+        RoomKit's model refuses, read by `parser`, or by the default one;
+        checked that only the next message is emitted."""
         inbound = fixture("inbound")
         picture = case_named(inbound, "a_picture_and_its_text")
         text = case_named(inbound, "a_text_in_a_guild")
@@ -663,7 +684,7 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
             Fake() as rest,
             GatewayFake(inbound["session"], picture["config"]["gateway"]) as fake,
         ):
-            gateway, _, _ = driven(built, fake.url, rest.port)
+            gateway, _, _ = driven(built, fake.url, rest.port, parser=parser)
             running = await started(gateway, arrivals.emit, fake)
             with self.assertLogs(CLIENT_LOGGER, "ERROR") as logged:
                 await fake.dispatch(refused)
@@ -673,10 +694,7 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(running, DEADLINE)
         self.assertEqual(read.content.body, "Hello, is my order shipped?")
         self.assertEqual(len(arrivals.emitted), 1)
-        [record] = logged.records
-        self.assertEqual(record.getMessage(), "Ignoring exception in on_message")
-        assert record.exc_info is not None
-        self.assertIn("URL must be a link", str(record.exc_info[1]))
+        return logged.records
 
     # A send Discord refuses, or that gets no answer, is logged as RoomKit's
     # provider logs it: a warning, of the channel's lookup or of the send,
