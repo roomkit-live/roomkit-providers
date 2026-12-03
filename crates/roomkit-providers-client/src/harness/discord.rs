@@ -36,7 +36,7 @@ use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use roomkit_ai::ProviderError;
@@ -46,6 +46,7 @@ use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::JoinHandle;
+use tokio::time::Instant;
 use tokio_tungstenite::accept_hdr_async;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
@@ -323,7 +324,8 @@ pub struct GatewaySeen {
     pub resumes: Vec<Value>,
     /// The code of each close, as sent: 1005 for a close that names none.
     pub closes: Vec<u16>,
-    /// When the fake sent the last `GUILD_CREATE` of the session.
+    /// When the fake sent the last `GUILD_CREATE` of the session, on the
+    /// runtime's clock: a test that moves it on moves this time on too.
     pub guilds_sent: Option<Instant>,
 }
 
@@ -627,10 +629,13 @@ impl Serving {
         match sent["op"].as_u64() {
             Some(2) => {
                 self.seen.lock().unwrap().identifies.push(sent);
+                // READY and the guilds in one write, as Discord's arrive at
+                // once: the client reads them all before any wait of its own.
                 for frame in &self.script.ready {
                     *last = (*last).max(frame["s"].as_u64().unwrap_or_default());
-                    send(socket, frame).await;
+                    socket.feed(Message::text(frame.to_string())).await.ok();
                 }
+                socket.flush().await.ok();
                 if self.script.ready.len() > 1 {
                     self.seen.lock().unwrap().guilds_sent = Some(Instant::now());
                 }
@@ -663,7 +668,7 @@ async fn send(socket: &mut Socket, frame: &Value) {
 /// key>`, `key`, and its `properties.os` the platform's name, whatever it
 /// is) and those Python's does not send, the login discord.py sends over
 /// REST first, and the moment it is ready, `ready`, against when the fake
-/// sent the last `GUILD_CREATE`.
+/// sent the last `GUILD_CREATE`, both on the runtime's clock.
 #[must_use]
 pub fn session_differences(
     session: &Session,

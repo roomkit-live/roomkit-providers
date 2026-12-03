@@ -9,14 +9,13 @@
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::time::Instant;
+use std::time::Duration;
 
 use roomkit::ChannelError;
 use roomkit::providers::discord::DiscordProvider;
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::ChannelId;
 use roomkit_providers_client::Client;
-use roomkit_providers_client::harness::Replays;
 use roomkit_providers_client::harness::discord::{
     self, Asked, BODY_WAIT, Called, Discords, GatewayFake, MEASURES, NONCE, NONCE_SENT_AGAIN,
     RESULT, Session, SessionEntry, dispatched, event, held_to, refuses, replayed_or_named,
@@ -25,10 +24,14 @@ use roomkit_providers_client::harness::discord::{
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says};
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::webhook::{self, Check, Checks};
-use serde_json::Value;
+use roomkit_providers_client::harness::{Replays, let_pass};
+use serde_json::{Value, json};
+use tokio::time::Instant;
 
+use crate::gateway::BURST_READY_WAIT;
 use crate::{
-    DiscordBot, DiscordConfig, DiscordEvent, DiscordEvents, DiscordGateway, parse_discord_message,
+    DiscordBot, DiscordConfig, DiscordEvent, DiscordEvents, DiscordGateway, GatewayStatus,
+    parse_discord_message,
 };
 
 const FIXTURE: &str = include_str!("../tests/fixtures/python_discord_cases.json");
@@ -72,7 +75,8 @@ impl Replays for ReplayedBot {
 
     fn built(config: &Value) -> Result<Self, ProviderError> {
         let channel = ChannelId::new("discord").expect("a channel id");
-        let mut gateway = DiscordGateway::new(DiscordConfig::read(config), channel);
+        let mut gateway = DiscordGateway::new(DiscordConfig::read(config), channel)
+            .with_guild_ready_timeout(BURST_READY_WAIT);
         let made_known = &config["gateway"];
         let (fake, events) = if made_known.is_null() {
             (None, None)
@@ -344,7 +348,7 @@ async fn the_replay_refuses_what_is_not_python_s() {
 }
 
 /// How the session differs from Python's, and why.
-const SESSION: [SessionEntry; 7] = [
+const SESSION: [SessionEntry; 6] = [
     (
         "the gateway URL is /?v=10&encoding=json, where Python's is \
          /?v=10&encoding=json&compress=zlib-stream",
@@ -378,12 +382,6 @@ const SESSION: [SessionEntry; 7] = [
          learns the bot's user from READY, and a token Discord refuses closes the gateway, \
          which then stands in error.",
     ),
-    (
-        "ready less than 2 s after the last GUILD_CREATE, where discord.py waits 2 s past it",
-        "The gateway is ready once every guild READY announced arrived; discord.py waits 2 s \
-         past the last one in case another comes, which the gateway does only for a guild \
-         still awaited.",
-    ),
 ];
 
 #[tokio::test]
@@ -396,12 +394,31 @@ async fn the_session_is_python_s_where_not_named() {
     let mut gateway = DiscordGateway::new(DiscordConfig::read(config), channel);
     gateway.connect_to(fake.url());
     let _events = gateway.start().unwrap();
-    assert!(gateway.wait_until_connected().await);
-    let ready = Instant::now();
+    let ready = connected_on_the_clock(&fake, &gateway).await;
     let key = config["bot_token"].as_str().unwrap();
     let found = session_differences(&session, &fake.seen(), key, ready);
     held_to(&found, &SESSION);
     gateway.stop().await;
+}
+
+/// When `gateway`, connecting to `fake`, got connected, on the runtime's
+/// clock: once it read the frames the fake sent, the clock is stopped and
+/// moved on a tenth of a second at a time, so that no test waits for
+/// discord.py's 2 seconds, and the moment is known to a tenth.
+async fn connected_on_the_clock(fake: &GatewayFake, gateway: &DiscordGateway) -> Instant {
+    fake.identified().await;
+    let read = json!({"op": 0, "s": 1000, "t": "TYPING_START", "d": {}});
+    fake.dispatched(read).await;
+    for _ in 0..50 {
+        let_pass(Duration::from_millis(100)).await;
+        for _ in 0..16 {
+            tokio::task::yield_now().await;
+        }
+        if gateway.status() == GatewayStatus::Connected {
+            return Instant::now();
+        }
+    }
+    panic!("the gateway connects within 5 seconds of its clock");
 }
 
 /// The dispatches handed on otherwise than Python.
@@ -457,7 +474,8 @@ async fn read_by_the_gateway(checks: &Checks, own_parser: bool) -> HashMap<Strin
         let channel = ChannelId::new(channel).unwrap();
         let config = DiscordConfig::read(config);
         let ignore_bots = config.ignore_bots;
-        let mut gateway = DiscordGateway::new(config, channel.clone());
+        let mut gateway =
+            DiscordGateway::new(config, channel.clone()).with_guild_ready_timeout(BURST_READY_WAIT);
         if own_parser {
             gateway = gateway.with_own_parser();
         }

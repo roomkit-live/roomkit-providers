@@ -5,6 +5,7 @@ use roomkit_core::model::ChannelId;
 use roomkit_providers_client::harness::discord::{GatewayFake, Session};
 use roomkit_providers_client::harness::sms::webhook::Checks;
 
+use super::BURST_READY_WAIT;
 use crate::{DiscordConfig, DiscordEvent, DiscordGateway, DiscordLog};
 
 const INBOUND: &str = include_str!("../../tests/fixtures/python_discord_inbound_cases.json");
@@ -23,7 +24,8 @@ async fn a_gateway_with_its_logs_hands_on_its_ready_line() {
     for logs in [true, false] {
         let fake = GatewayFake::serving(&Session::of(INBOUND), &case.config["gateway"]);
         let channel = ChannelId::new("discord").unwrap();
-        let mut gateway = DiscordGateway::new(DiscordConfig::new("token"), channel);
+        let mut gateway = DiscordGateway::new(DiscordConfig::new("token"), channel)
+            .with_guild_ready_timeout(BURST_READY_WAIT);
         if logs {
             gateway = gateway.with_logs();
         }

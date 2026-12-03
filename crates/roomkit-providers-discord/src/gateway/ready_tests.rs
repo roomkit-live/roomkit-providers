@@ -1,0 +1,179 @@
+//! The gateway gets ready as discord.py's client does (its
+//! `_delay_ready`): once no guild arrived for `guild_ready_timeout`, 2
+//! seconds, after READY or after the last guild that arrived meanwhile; its
+//! ready line names every guild that arrived. The clock is stopped and
+//! moved on: no test waits for 2 seconds.
+
+use std::time::Duration;
+
+use roomkit_core::model::ChannelId;
+use roomkit_providers_client::harness::discord::{GatewayFake, Session};
+use roomkit_providers_client::harness::let_pass;
+use roomkit_providers_client::harness::sms::webhook::Checks;
+use serde_json::{Value, json};
+
+use crate::{
+    DiscordConfig, DiscordEvent, DiscordEvents, DiscordGateway, DiscordLog, GatewayStatus,
+};
+
+const INBOUND: &str = include_str!("../../tests/fixtures/python_discord_inbound_cases.json");
+
+/// discord.py's `guild_ready_timeout`, by default.
+const GUILD_READY_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// How long a test waits for what it expects before it fails.
+const PATIENCE: Duration = Duration::from_secs(10);
+
+/// The inbound case whose gateway READY makes one guild known, `RoomKit`.
+const IN_A_GUILD: &str = "a_text_in_a_guild";
+
+/// A fake that makes the inbound case `IN_A_GUILD`'s gateway ready, with
+/// READY's guilds `guilds` where given, and a gateway connected to it, with
+/// its logs, started: its events.
+fn started(guilds: Option<&[Value]>) -> (GatewayFake, DiscordGateway, DiscordEvents) {
+    let mut fixture: Value = serde_json::from_str(INBOUND).unwrap();
+    let checks = Checks::read(INBOUND);
+    let case = checks.cases.iter().find(|check| check.name == IN_A_GUILD);
+    let mut made_known = case.unwrap().config["gateway"].clone();
+    if let Some(guilds) = guilds {
+        let frames = fixture["session"]["frames"].as_array_mut().unwrap();
+        let ready = frames.iter_mut().find(|frame| frame["t"] == "READY");
+        ready.unwrap()["d"]["guilds"] = Value::from(guilds.to_vec());
+        made_known["guilds"] = Value::from(guilds.to_vec());
+    }
+    let session = Session::of(&fixture.to_string());
+    let fake = GatewayFake::serving(&session, &made_known);
+    let channel = ChannelId::new("discord").unwrap();
+    let mut gateway = DiscordGateway::new(DiscordConfig::new("token"), channel).with_logs();
+    gateway.connect_to(fake.url());
+    let events = gateway.start().unwrap();
+    (fake, gateway, events)
+}
+
+/// Returns once the gateway identified, and read every frame the fake
+/// sent before: a dispatch of no event the gateway reads, of the sequence
+/// `sequence`, then a heartbeat that names it.
+async fn read_up_to(fake: &GatewayFake, sequence: u64) {
+    fake.identified().await;
+    let typing = json!({"op": 0, "s": sequence, "t": "TYPING_START", "d": {}});
+    fake.dispatched(typing).await;
+}
+
+/// The gateway's status once the tasks woken so far ran, the clock
+/// stopped: what moving it on woke runs within these turns.
+async fn status_after_turns(gateway: &DiscordGateway) -> GatewayStatus {
+    for _ in 0..16 {
+        tokio::task::yield_now().await;
+    }
+    gateway.status()
+}
+
+/// The line the gateway handed on as it got ready.
+fn ready_line(events: &mut DiscordEvents) -> DiscordLog {
+    loop {
+        match events.try_recv() {
+            Some(DiscordEvent::Logged(line)) => return line,
+            Some(_) => {}
+            None => panic!("the gateway handed on no ready line"),
+        }
+    }
+}
+
+/// A `GUILD_CREATE` of the guild `id`, of the sequence `sequence`, with
+/// `data`.
+fn guild_created(sequence: u64, id: &str, data: &Value) -> Value {
+    let mut created = json!({"id": id, "channels": []});
+    created
+        .as_object_mut()
+        .unwrap()
+        .extend(data.as_object().unwrap().clone());
+    json!({"op": 0, "s": sequence, "t": "GUILD_CREATE", "d": created})
+}
+
+// Every guild READY announced arrived, or it announced none: the gateway
+// is ready 2 seconds past the last guild, or past READY, as discord.py's
+// client, not before.
+#[tokio::test]
+async fn the_gateway_is_ready_once_no_guild_came_for_2_seconds() {
+    for guilds in [None, Some(&[][..])] {
+        let (fake, gateway, mut events) = started(guilds);
+        read_up_to(&fake, 1000).await;
+        tokio::time::pause();
+        let why = format!("READY announcing {guilds:?}");
+        assert_eq!(gateway.status(), GatewayStatus::Connecting, "{why}");
+        tokio::time::advance(GUILD_READY_TIMEOUT / 2).await;
+        assert_eq!(
+            status_after_turns(&gateway).await,
+            GatewayStatus::Connecting,
+            "{why}"
+        );
+        tokio::time::advance(GUILD_READY_TIMEOUT / 2).await;
+        assert_eq!(
+            status_after_turns(&gateway).await,
+            GatewayStatus::Connected,
+            "{why}"
+        );
+        tokio::time::resume();
+        let named = if guilds.is_some() {
+            vec![]
+        } else {
+            vec!["RoomKit".to_owned()]
+        };
+        let ready = DiscordLog::Ready {
+            user: "roomkit-bot".to_owned(),
+            guilds: named,
+        };
+        assert_eq!(ready_line(&mut events), ready, "{why}");
+        tokio::time::timeout(PATIENCE, gateway.stop())
+            .await
+            .unwrap();
+    }
+}
+
+// A guild that arrives while the gateway waits makes it wait 2 seconds
+// more, and its ready line names it, as discord.py's client waits for it.
+#[tokio::test]
+async fn a_guild_that_arrives_meanwhile_is_waited_for() {
+    let (fake, gateway, mut events) = started(None);
+    read_up_to(&fake, 1000).await;
+    let_pass(GUILD_READY_TIMEOUT / 2).await;
+    let joined = guild_created(1001, "1300000000000000999", &json!({"name": "Joined"}));
+    fake.dispatched(joined).await;
+    tokio::time::pause();
+    // Past the wait READY's guild began, within the one the new guild began.
+    tokio::time::advance(GUILD_READY_TIMEOUT * 3 / 4).await;
+    assert_eq!(
+        status_after_turns(&gateway).await,
+        GatewayStatus::Connecting
+    );
+    tokio::time::advance(GUILD_READY_TIMEOUT / 2).await;
+    assert_eq!(status_after_turns(&gateway).await, GatewayStatus::Connected);
+    tokio::time::resume();
+    let ready = DiscordLog::Ready {
+        user: "roomkit-bot".to_owned(),
+        guilds: vec!["RoomKit".to_owned(), "Joined".to_owned()],
+    };
+    assert_eq!(ready_line(&mut events), ready);
+    tokio::time::timeout(PATIENCE, gateway.stop())
+        .await
+        .unwrap();
+}
+
+// A guild that arrives unavailable is no guild arrived: the gateway waits
+// no longer for it, as discord.py's client puts none on hold.
+#[tokio::test]
+async fn a_guild_that_arrives_unavailable_is_not_waited_for() {
+    let (fake, gateway, _events) = started(None);
+    read_up_to(&fake, 1000).await;
+    let_pass(GUILD_READY_TIMEOUT / 2).await;
+    let unavailable = json!({"unavailable": true});
+    fake.dispatched(guild_created(1001, "1300000000000000999", &unavailable))
+        .await;
+    tokio::time::pause();
+    tokio::time::advance(GUILD_READY_TIMEOUT * 3 / 4).await;
+    assert_eq!(status_after_turns(&gateway).await, GatewayStatus::Connected);
+    tokio::time::resume();
+    tokio::time::timeout(PATIENCE, gateway.stop())
+        .await
+        .unwrap();
+}

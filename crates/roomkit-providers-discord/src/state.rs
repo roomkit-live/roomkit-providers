@@ -20,8 +20,9 @@ pub enum GatewayStatus {
     Stopped,
     /// Started, not ready yet: the bot sends nothing then.
     Connecting,
-    /// Ready: every guild Discord announced arrived, or stopped coming. It
-    /// stays so while the connection is resumed or made again.
+    /// Ready: no guild arrived for 2 seconds after READY, or after the last
+    /// guild that arrived meanwhile. It stays so while the connection is
+    /// resumed or made again.
     Connected,
     /// Discord closed the connection for good: a token it refused, an
     /// intent the application is not granted.
@@ -83,17 +84,14 @@ pub(crate) struct Cache {
     guild_names: Vec<(String, String)>,
     /// The channels and threads of those guilds, by id.
     channels: HashMap<String, Channel>,
-    /// The guilds READY announced that have not arrived yet.
-    pending: HashSet<String>,
 }
 
 impl Cache {
     /// READY: everything known before is forgotten, as discord.py clears
-    /// its state; the bot's user and the guilds to wait for are its. Those
+    /// its state; the bot's user and the guilds it lists are its. Those
     /// guilds are known from then on, unavailable until they arrive, as
-    /// discord.py adds each READY lists. Whether no guild is to be waited
-    /// for.
-    pub(crate) fn ready(&mut self, data: &Value) -> bool {
+    /// discord.py adds each READY lists.
+    pub(crate) fn ready(&mut self, data: &Value) {
         *self = Self::default();
         let user = member(data, "user");
         self.bot_user_id = id_of(member(user, "id"));
@@ -101,17 +99,15 @@ impl Cache {
         for guild in member(data, "guilds").as_array().into_iter().flatten() {
             if let Some(id) = id_of(member(guild, "id")) {
                 self.named(&id, guild);
-                self.pending.insert(id);
+                self.guilds.insert(id);
             }
         }
-        self.guilds.clone_from(&self.pending);
-        self.pending.is_empty()
     }
 
     /// `GUILD_CREATE`: the guild, its channels and its threads, in place of
     /// what was known of it. One still unavailable is left out, as
-    /// discord.py leaves it. Whether it was among the guilds READY
-    /// announced.
+    /// discord.py leaves it. Whether the guild arrived: available, as
+    /// discord.py puts it on hold while it waits for its guilds.
     pub(crate) fn guild_created(&mut self, data: &Value) -> bool {
         let Some(id) = id_of(member(data, "id")) else {
             return false;
@@ -128,8 +124,8 @@ impl Cache {
             self.keep(thread, &id, true);
         }
         self.named(&id, data);
-        self.guilds.insert(id.clone());
-        self.pending.remove(&id)
+        self.guilds.insert(id);
+        true
     }
 
     /// The guild `id`'s name, as `data` gives it, in place of the one known,
@@ -184,7 +180,6 @@ impl Cache {
         }
         self.guilds.remove(&id);
         self.guild_names.retain(|(known, _)| *known != id);
-        self.pending.remove(&id);
         self.channels.retain(|_, channel| channel.guild_id != id);
     }
 
@@ -277,11 +272,6 @@ impl Cache {
         for thread in member(data, "threads").as_array().into_iter().flatten() {
             self.keep(thread, &guild_id, true);
         }
-    }
-
-    /// Whether a guild READY announced has not arrived yet.
-    pub(crate) fn waiting(&self) -> bool {
-        !self.pending.is_empty()
     }
 
     /// The channel or thread `id`, where the gateway made it known.
@@ -452,7 +442,7 @@ mod tests {
     fn arrived() -> Cache {
         let mut cache = Cache::default();
         let ready = json!({"user": {"id": "1"}, "guilds": [{"id": "100", "unavailable": true}]});
-        assert!(!cache.ready(&ready));
+        cache.ready(&ready);
         assert!(cache.guild_created(&guild()));
         cache
     }
@@ -555,7 +545,7 @@ mod tests {
     }
 
     // discord.py's `parse_guild_create` returns at once for a guild still
-    // unavailable: nothing of it is kept, and it is still awaited.
+    // unavailable: nothing of it is kept, and it is no arrival.
     #[test]
     fn an_unavailable_guild_create_changes_nothing() {
         let mut cache = Cache::default();
@@ -563,7 +553,6 @@ mod tests {
         let mut unavailable = guild();
         unavailable["unavailable"] = Value::Bool(true);
         assert!(!cache.guild_created(&unavailable), "not an arrival");
-        assert!(cache.waiting(), "the guild is still awaited");
         assert!(cache.channel("111").is_none(), "none of its channels kept");
     }
 

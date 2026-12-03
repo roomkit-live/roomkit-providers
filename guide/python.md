@@ -874,11 +874,7 @@ await kit.attach_source("discord", gateway)
   `roomkit.sources.discord`, in its words, at its level. One DEBUG line on
   that logger is the gateway's own: `Waiting for the Discord gateway
   failed`, where its wait for the native gateway's connection raised,
-  which RoomKit's source does not wait for. The gateway is connected, and
-  logs its ready line, as soon as every guild READY announced has arrived,
-  where discord.py waits 2 seconds after the last guild that arrived:
-  CONNECTED and the line come up to 2 seconds sooner, and a guild that
-  joins in those seconds is not in the line. An exception of a
+  which RoomKit's source does not wait for. An exception of a
   `parser` or of `on_event` is logged as discord.py logs it, on
   `discord.client`: `Ignoring exception in on_message` (or
   `on_raw_reaction_add`, `on_raw_reaction_remove`); so is a message whose

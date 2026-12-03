@@ -29,9 +29,16 @@ use crate::message::{DiscordMessage, DiscordReaction, ReactionAction, Reader, ha
 use crate::rest::PROVIDER;
 use crate::state::{GatewayStatus, Shared};
 
-/// How long the gateway waits for a guild READY announced, from READY or
-/// the last guild that arrived: discord.py's `guild_ready_timeout`.
+/// How long the gateway waits for one more guild, after READY or after the
+/// last guild that arrived, before it is ready: discord.py's
+/// `guild_ready_timeout`.
 const GUILD_READY_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// The wait for one more guild of the tests whose fake sends READY and its
+/// guilds in one write: the connection reads them all before it looks at
+/// its timer, so a short wait loses none of them.
+#[cfg(test)]
+pub(crate) const BURST_READY_WAIT: Duration = Duration::from_millis(10);
 
 /// The members of a guild Discord sends at most in `GUILD_CREATE`:
 /// discord.py's.
@@ -86,8 +93,8 @@ pub enum DiscordEvent {
 #[serde(tag = "name", rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum DiscordLog {
-    /// The gateway is ready, each guild READY announced arrived or none
-    /// came for 2 seconds: Python's `on_ready`, after each READY.
+    /// The gateway is ready, no guild having arrived for 2 seconds after
+    /// READY or after the last one: Python's `on_ready`, after each READY.
     Ready {
         /// The bot's own user, as discord.py's `str()` writes it.
         user: String,
@@ -155,6 +162,8 @@ pub struct DiscordGateway {
     url: Option<String>,
     /// Whether it hands on the lines Python's source logs.
     logs: bool,
+    /// How long it waits for one more guild before it is ready.
+    guild_ready_timeout: Duration,
 }
 
 /// A started gateway's connection. Dropped, it ends the connection: a stop
@@ -190,6 +199,7 @@ impl DiscordGateway {
             running: Mutex::new(None),
             url: None,
             logs: false,
+            guild_ready_timeout: GUILD_READY_TIMEOUT,
         }
     }
 
@@ -218,6 +228,17 @@ impl DiscordGateway {
     #[cfg(any(test, feature = "replay"))]
     pub(crate) fn connect_to(&mut self, url: String) {
         self.url = Some(url);
+    }
+
+    /// The gateway waiting `wait` for one more guild before it is ready, in
+    /// place of discord.py's 2 seconds: for the tests of a replay, whose
+    /// fake sends READY and its guilds at once, never for a host.
+    #[cfg(any(test, feature = "replay"))]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_guild_ready_timeout(mut self, wait: Duration) -> Self {
+        self.guild_ready_timeout = wait;
+        self
     }
 
     /// The gateway as a replay of recorded cases drives it, outside this
@@ -284,8 +305,9 @@ impl DiscordGateway {
     /// Connects to Discord's gateway as the bot, with discord.py's default
     /// intents and the message content where the configuration asks for it:
     /// the events Discord sends from then on, until [`stop`](Self::stop).
-    /// The gateway is connected once every guild READY announced arrived,
-    /// or none came for 2 seconds.
+    /// The gateway is connected once no guild arrived for 2 seconds after
+    /// READY, or after the last guild that arrived meanwhile, as
+    /// discord.py's client is ready.
     ///
     /// # Errors
     ///
@@ -311,6 +333,7 @@ impl DiscordGateway {
             events,
             stop: Arc::clone(&stop),
             guilds_due: None,
+            guild_ready_timeout: self.guild_ready_timeout,
             logs: self.logs,
         };
         *running = Some(Running {
@@ -398,8 +421,10 @@ struct Connection {
     events: mpsc::UnboundedSender<DiscordEvent>,
     /// Asks the connection to stop: once, by the gateway's stop.
     stop: Arc<Notify>,
-    /// When the guilds READY announced are waited for no longer.
+    /// When the gateway waits for guilds no longer, while it waits.
     guilds_due: Option<Instant>,
+    /// How long it waits for one more guild.
+    guild_ready_timeout: Duration,
     /// Whether the lines Python's source logs are handed on.
     logs: bool,
 }
@@ -479,17 +504,16 @@ impl Connection {
         let mut cache = self.shared.cache();
         let handed = match event {
             "READY" => {
-                let none_due = cache.ready(data);
+                cache.ready(data);
                 drop(cache);
-                self.guilds_awaited(none_due);
+                self.guilds_awaited();
                 None
             }
             "GUILD_CREATE" => {
-                let awaited = cache.guild_created(data);
-                let none_due = !cache.waiting();
+                let arrived = cache.guild_created(data);
                 drop(cache);
-                if awaited {
-                    self.guilds_awaited(none_due);
+                if arrived && self.guilds_due.is_some() {
+                    self.guilds_awaited();
                 }
                 None
             }
@@ -509,17 +533,17 @@ impl Connection {
         }
     }
 
-    /// READY came, or a guild it announced: connected where no guild is
-    /// due any more, else once none came for a while.
-    fn guilds_awaited(&mut self, none_due: bool) {
-        if none_due {
-            self.ready();
-        } else {
-            self.guilds_due = Some(Instant::now() + GUILD_READY_TIMEOUT);
-        }
+    /// READY came, or a guild arrived while the gateway waits for its
+    /// guilds: it is ready once no other arrives for `guild_ready_timeout`,
+    /// as discord.py's `_delay_ready` waits. A guild arriving unavailable
+    /// is none, as discord.py puts none on hold; no guild is chunked, the
+    /// gateway asking for no member, as discord.py's client of RoomKit's
+    /// intents asks none.
+    fn guilds_awaited(&mut self) {
+        self.guilds_due = Some(Instant::now() + self.guild_ready_timeout);
     }
 
-    /// The guilds READY announced are waited for no longer: the line
+    /// The gateway waits for guilds no longer: the line
     /// Python's source logs of it, on each READY, traced, and handed on
     /// where the binding logs it; then the gateway is connected.
     fn ready(&mut self) {
@@ -544,5 +568,7 @@ async fn sleep_until(due: Option<Instant>) {
 
 #[cfg(test)]
 mod log_tests;
+#[cfg(test)]
+mod ready_tests;
 #[cfg(test)]
 mod stop_tests;

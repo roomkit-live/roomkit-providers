@@ -8,6 +8,7 @@ use roomkit_core::model::ChannelId;
 use roomkit_providers_client::harness::discord::{self, GatewayFake, Session};
 use roomkit_providers_client::harness::sms::webhook::{Check, Checks};
 
+use super::BURST_READY_WAIT;
 use crate::{DiscordConfig, DiscordEvents, DiscordGateway, GatewayStatus};
 
 const FIXTURE: &str = include_str!("../../tests/fixtures/python_discord_cases.json");
@@ -18,7 +19,8 @@ const AT_ONCE: Duration = Duration::from_secs(1);
 
 fn gateway_at(url: String) -> DiscordGateway {
     let channel = ChannelId::new("discord").unwrap();
-    let mut gateway = DiscordGateway::new(DiscordConfig::new("token"), channel);
+    let mut gateway = DiscordGateway::new(DiscordConfig::new("token"), channel)
+        .with_guild_ready_timeout(BURST_READY_WAIT);
     gateway.connect_to(url);
     gateway
 }
@@ -98,7 +100,8 @@ fn fake_of(case: &Check) -> GatewayFake {
 fn gateway_of(case: &Check, fake: &GatewayFake) -> DiscordGateway {
     let channel = case.request()["channel_id"].as_str().unwrap();
     let channel = ChannelId::new(channel).unwrap();
-    let mut gateway = DiscordGateway::new(DiscordConfig::read(&case.config), channel);
+    let mut gateway = DiscordGateway::new(DiscordConfig::read(&case.config), channel)
+        .with_guild_ready_timeout(BURST_READY_WAIT);
     gateway.connect_to(fake.url());
     gateway
 }

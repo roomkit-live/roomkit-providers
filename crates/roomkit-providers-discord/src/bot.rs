@@ -461,6 +461,7 @@ mod tests {
     fn gateway() -> DiscordGateway {
         let channel = ChannelId::new("discord").unwrap();
         DiscordGateway::new(DiscordConfig::new("token"), channel)
+            .with_guild_ready_timeout(crate::gateway::BURST_READY_WAIT)
     }
 
     fn hello() -> roomkit_core::model::RoomEvent {
