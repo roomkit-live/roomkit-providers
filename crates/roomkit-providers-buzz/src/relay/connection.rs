@@ -187,7 +187,7 @@ impl Connection {
         let frame = format!("[\"EVENT\",{}]", event.as_json());
         self.send(frame).await?;
         tokio::select! {
-            answer = answer => answer.map_err(|_| "the connection to the relay is closed".to_owned()),
+            answer = answer => answer.map_err(|_| closed_before_answer(self.close_code())),
             () = (pace.unanswered)(Awaited::Event(id), ANSWER_TIMEOUT) => Err(TIMED_OUT.to_owned()),
         }
     }
@@ -271,6 +271,23 @@ impl Drop for Connection {
 /// buzzkit's words of a connection closed before its AUTH was accepted, of
 /// the close's `code`.
 pub(super) fn closed_before_auth(code: Option<u16>) -> String {
-    let code = code.map_or_else(|| "None".to_owned(), |code| code.to_string());
-    format!("connection closed before NIP-42 auth completed (code {code})")
+    format!(
+        "connection closed before NIP-42 auth completed (code {})",
+        code_of(code)
+    )
+}
+
+/// buzzkit's words of a connection closed before the relay answered a
+/// publication, of the close's `code`: what Python's source logs of a join
+/// or a presence it failed.
+fn closed_before_answer(code: Option<u16>) -> String {
+    format!(
+        "connection closed before the relay answered (code {})",
+        code_of(code)
+    )
+}
+
+/// A close's code as Python writes it: `None` where there was none.
+fn code_of(code: Option<u16>) -> String {
+    code.map_or_else(|| "None".to_owned(), |code| code.to_string())
 }

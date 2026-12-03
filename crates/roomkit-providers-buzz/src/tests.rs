@@ -21,7 +21,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use crate::relay::pace::{Pace, Waiting};
 use crate::replay::RELAY_CHANNEL;
-use crate::{Buzz, BuzzConfig, BuzzEvent, BuzzRelay, RelayStatus};
+use crate::{Buzz, BuzzConfig, BuzzEvent, BuzzLog, BuzzRelay, RelayStatus};
 
 mod waits;
 
@@ -398,6 +398,84 @@ async fn a_host_reads_in_turns_with_its_own_parser_and_hears_each_status() {
     assert_eq!(relay.messages_received(), 0);
     relay.stop().await;
     assert_eq!(events.recv().await, None, "the second event was handed on");
+}
+
+/// A relay that authenticates the agent, then closes normally as the
+/// agent's join comes, unanswered.
+async fn closing_at_the_join(listener: TcpListener) {
+    let (stream, _) = listener.accept().await.unwrap();
+    let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+    let challenge = json!(["AUTH", "challenge"]).to_string();
+    socket.send(Message::text(challenge)).await.unwrap();
+    while let Some(Ok(message)) = socket.next().await {
+        let Message::Text(text) = message else {
+            continue;
+        };
+        let frame: Value = serde_json::from_str(text.as_str()).unwrap();
+        if frame[0] == "AUTH" {
+            let ok = json!(["OK", frame[1]["id"], true, ""]).to_string();
+            socket.send(Message::text(ok)).await.unwrap();
+        } else if frame[1]["kind"] == 9000 {
+            let close = CloseFrame {
+                code: CloseCode::Normal,
+                reason: "".into(),
+            };
+            drop(socket.close(Some(close)).await);
+            return;
+        }
+    }
+}
+
+// buzzkit fails a publication whose connection closed before its answer
+// in its words, the close's code among them: what Python's source logs of
+// its join.
+#[tokio::test]
+async fn a_join_cut_by_a_close_is_logged_in_buzzkit_s_words() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(closing_at_the_join(listener));
+    let relay = relay_at(&format!("ws://127.0.0.1:{port}"), |config| {
+        config.announce_presence = false;
+    });
+    let relay = relay.with_logs().paced(never_again(0));
+    let mut events = relay.start().unwrap();
+    let error = "connection closed before the relay answered (code 1000)".to_owned();
+    let failed = BuzzLog::AutoJoinFailed { error };
+    assert_eq!(events.recv().await, Some(BuzzEvent::Logged(failed)));
+    relay.stop().await;
+}
+
+// A binding that logs Python's lines is handed each, in its order among
+// the events: the owner's commands armed as the source starts, then the
+// owner's command before it is handed on.
+#[tokio::test]
+async fn a_binding_is_handed_the_lines_python_logs() {
+    let case = inbound_case("a_shutdown_from_the_owner_named_by_owner_pubkey");
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(serving_relay(listener, live_of(&case)));
+    let mut config = case["config"].clone();
+    config["relay_url"] = Value::from(format!("ws://127.0.0.1:{port}"));
+    config["announce_presence"] = Value::from(false);
+    config["auto_join"] = Value::from(false);
+    let channel = ChannelId::new("buzz").unwrap();
+    let relay = BuzzRelay::new(BuzzConfig::read(&config), channel, RELAY_CHANNEL).unwrap();
+    let relay = relay.with_logs().paced(never_again(1_767_225_600));
+    relay.set_owner_commands(true);
+    let mut events = relay.start().unwrap();
+    let owner = "20378734".to_owned();
+    let armed = BuzzLog::OwnerCommandsArmed {
+        owner: owner.clone(),
+    };
+    assert_eq!(events.recv().await, Some(BuzzEvent::Logged(armed)));
+    let command = "shutdown".to_owned();
+    let said = BuzzLog::OwnerCommand { command, owner };
+    assert_eq!(events.recv().await, Some(BuzzEvent::Logged(said)));
+    let Some(BuzzEvent::OwnerCommand { command, .. }) = events.recv().await else {
+        panic!("the command is not handed on");
+    };
+    assert_eq!(command, "shutdown");
+    relay.stop().await;
 }
 
 // Python's `on_owner_command` may be set once the source is built: the

@@ -65,7 +65,7 @@ pub use readers::{
 };
 #[cfg(feature = "replay")]
 pub use relay::BuzzReplay;
-pub use relay::{BuzzEvent, BuzzEvents, BuzzRelay, BuzzTurns, RelayStatus};
+pub use relay::{BuzzEvent, BuzzEvents, BuzzLog, BuzzRelay, BuzzTurns, RelayStatus};
 
 /// The label of the crate's errors.
 const PROVIDER: &str = "buzz";
