@@ -55,16 +55,17 @@ while let Some(event) = events.recv().await {
   offers no extension, where websockets offers compression
   (`permessage-deflate; client_max_window_bits`): a relay that compresses
   talks compressed to RoomKit's source and plain to this one, and a
-  message past the 1 MiB limit is closed on in other words, websockets'
-  `frame exceeds limit of 1048576 bytes`, the size it decompressed
-  untold, where this one says `frame with <size> bytes exceeds limit of
-  1048576 bytes`. The captured cases are plain to both: their fake relay
-  agrees to no extension. The source's
-  errors and the configuration's `Debug` leave out the user information
-  of the relay URL and of the proxy. `tungstenite` logs the upgrade
-  request at TRACE, its `Authorization` included, as websockets logs it at
-  DEBUG: where the relay URL carries credentials, keep `tungstenite` above
-  TRACE.
+  message past the 1 MiB limit is closed on in other words: this one
+  names the size of the plain frame (`frame with <size> bytes exceeds
+  limit of 1048576 bytes`), where websockets names the size of the
+  compressed frame past the limit, and no size where only the message
+  it decompresses is past it (`frame exceeds limit of 1048576 bytes`).
+  The captured cases are plain to both: their fake relay agrees to no
+  extension. The source's errors and the configuration's `Debug` leave
+  out the user information of the relay URL and of the proxy.
+  `tungstenite` logs the upgrade request at TRACE, its `Authorization`
+  included, as websockets logs it at DEBUG: where the relay URL carries
+  credentials, keep `tungstenite` above TRACE.
 - `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP
   bridge (`POST /events`, NIP-98), as the source's agent. A proxy variable
   httpx refuses fails each post in httpx's words as RoomKit's provider

@@ -5,12 +5,13 @@
 //!
 //! A relay that compresses talks compressed to RoomKit's source and plain
 //! to the crate's. A message past the 1 MiB limit is then closed on in
-//! other words: websockets says `frame exceeds limit of 1048576 bytes`,
-//! the size it decompressed untold, where the crate says `frame with
-//! <size> bytes exceeds limit of 1048576 bytes`, of the plain frame it
-//! read. The capture's fake agrees to no extension, so every frame of the
-//! cases is plain to both sources: `a_frame_over_the_size_limit` closes in
-//! the same words only for that.
+//! other words: the crate says `frame with <size> bytes exceeds limit of
+//! 1048576 bytes` of the plain frame it read, where websockets, which
+//! checks the compressed frame first, names that frame's size where it is
+//! past the limit, and no size where only the message it decompresses is
+//! (`frame exceeds limit of 1048576 bytes`). The capture's fake agrees
+//! to no extension, so every frame of the cases is plain to both sources:
+//! `a_frame_over_the_size_limit` closes in the same words only for that.
 
 use std::sync::Arc;
 
