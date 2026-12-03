@@ -31,6 +31,7 @@ fn suppresses_delayed_echo_and_preserves_simultaneous_near_end_voice() {
     // then project the output onto an independent 217 Hz near-end voice.
     for rate in [24_000, 48_000] {
         let engine = WebRtcAecProvider::new(Some(40));
+        engine.set_active(true);
         let n = rate as usize / 100;
         let mut history = VecDeque::from(vec![0i16; n * 4]);
         let mut rng = 2329u32;
@@ -83,6 +84,9 @@ fn suppresses_delayed_echo_and_preserves_simultaneous_near_end_voice() {
 #[test]
 fn irregular_blocks_bypass_and_reopening_keep_the_capture_format() {
     let engine = WebRtcAecProvider::default();
+    let plain = frame(vec![100; 17], 16_000);
+    assert_eq!(engine.process(plain.clone(), "A"), plain);
+    engine.set_stream_active("A", true);
     for rate in [16_000, 44_100, 48_000] {
         for len in [7, 211, 48, 1024, 13] {
             let raw = frame(vec![120; len], rate);
@@ -90,6 +94,10 @@ fn irregular_blocks_bypass_and_reopening_keep_the_capture_format() {
             let out = engine.process(raw.clone(), "A");
             assert_eq!(out.data.len(), raw.data.len());
             assert_eq!(out.sample_rate, rate);
+            assert_eq!(
+                out.metadata.get("echo_cancelled"),
+                Some(&serde_json::Value::Bool(true))
+            );
             engine.set_stream_active("B", false);
             assert_eq!(engine.process(raw.clone(), "B"), raw);
         }
@@ -97,7 +105,8 @@ fn irregular_blocks_bypass_and_reopening_keep_the_capture_format() {
     engine.reset("A");
     engine.close();
     let raw = frame(vec![15000; 17], 24_000);
-    assert_eq!(engine.process(raw, "A").data, Bytes::from_static(&[0; 34]));
+    engine.set_active(true);
+    assert_eq!(engine.process(raw.clone(), "A"), raw);
 }
 
 #[test]

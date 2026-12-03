@@ -34,6 +34,12 @@ impl Blocks {
             delayed: false,
         }
     }
+    pub(super) fn clear_timeline(&mut self) {
+        self.capture.clear();
+        self.render.clear();
+        self.output.clear();
+        self.delayed = false;
+    }
     pub(super) fn feed(&mut self, pcm: &[u8]) -> Result<(), sonora::Error> {
         let n = self.scratch.len();
         for sample in samples(pcm) {

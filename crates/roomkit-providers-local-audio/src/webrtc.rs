@@ -16,10 +16,28 @@ struct Stream {
     bypass: bool,
     blocks: Option<Blocks>,
 }
-#[derive(Default, Debug)]
+impl Stream {
+    fn set_active(&mut self, active: bool) {
+        self.bypass = !active;
+        if !active && let Some(blocks) = &mut self.blocks {
+            blocks.clear_timeline();
+        }
+    }
+}
+#[derive(Debug)]
 struct Streams {
     bypass: bool,
+    closed: bool,
     by_key: HashMap<String, Arc<Mutex<Stream>>>,
+}
+impl Default for Streams {
+    fn default() -> Self {
+        Self {
+            bypass: true,
+            closed: false,
+            by_key: HashMap::new(),
+        }
+    }
 }
 
 /// A mono PCM16 echo canceller with independent adaptive state per session.
@@ -52,13 +70,17 @@ impl WebRtcAecProvider {
         }
         let stream = {
             let mut streams = lock(&self.streams);
-            let bypass = streams.bypass;
-            Arc::clone(streams.by_key.entry(key.to_owned()).or_insert_with(|| {
-                Arc::new(Mutex::new(Stream {
-                    bypass,
-                    blocks: None,
-                }))
-            }))
+            if streams.closed {
+                return None;
+            }
+            if let Some(stream) = streams.by_key.get(key) {
+                Arc::clone(stream)
+            } else {
+                if streams.bypass {
+                    return None;
+                }
+                Arc::clone(streams.by_key.entry(key.to_owned()).or_default())
+            }
         };
         let mut stream = lock(&stream);
         if stream.bypass {
@@ -84,7 +106,7 @@ impl WebRtcAecProvider {
 }
 impl AecProvider for WebRtcAecProvider {
     fn name(&self) -> &'static str {
-        "WebRtcAecProvider"
+        "webrtc_aec3"
     }
     fn process(&self, mut frame: AudioFrame, stream: &str) -> AudioFrame {
         let delay = self.delay_ms.unwrap_or_else(|| {
@@ -97,6 +119,7 @@ impl AecProvider for WebRtcAecProvider {
         });
         if let Some(bytes) = self.apply(stream, &frame, |b| b.process(&frame.data, delay)) {
             frame.data = bytes.into();
+            frame.metadata.insert("echo_cancelled".into(), true.into());
         }
         frame
     }
@@ -105,27 +128,26 @@ impl AecProvider for WebRtcAecProvider {
     }
     fn set_active(&self, active: bool) {
         let mut streams = lock(&self.streams);
+        if streams.closed {
+            return;
+        }
         streams.bypass = !active;
         for stream in streams.by_key.values() {
-            let mut stream = lock(stream);
-            stream.bypass = !active;
-            if !active {
-                stream.blocks = None;
-            }
+            lock(stream).set_active(active);
         }
     }
     fn set_stream_active(&self, key: &str, active: bool) {
         let mut streams = lock(&self.streams);
-        let mut stream = lock(streams.by_key.entry(key.to_owned()).or_default());
-        stream.bypass = !active;
-        if !active {
-            stream.blocks = None;
+        if !streams.closed {
+            lock(streams.by_key.entry(key.to_owned()).or_default()).set_active(active);
         }
     }
     fn reset(&self, key: &str) {
         lock(&self.streams).by_key.remove(key);
     }
     fn close(&self) {
-        lock(&self.streams).by_key.clear();
+        let mut streams = lock(&self.streams);
+        streams.closed = true;
+        streams.by_key.clear();
     }
 }
