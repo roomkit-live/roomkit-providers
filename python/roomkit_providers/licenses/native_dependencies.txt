@@ -49736,7 +49736,7 @@ SPDX-License-Identifier: Unicode-3.0
 Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
---- zerocopy-0.8.66/LICENSE-APACHE (BSD-2-Clause OR Apache-2.0 OR MIT) ---
+--- zerocopy-0.8.64/LICENSE-APACHE (BSD-2-Clause OR Apache-2.0 OR MIT) ---
 
                                  Apache License
                            Version 2.0, January 2004
@@ -49941,7 +49941,7 @@ ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation a
    limitations under the License.
 
 
---- zerocopy-0.8.66/LICENSE-BSD (BSD-2-Clause OR Apache-2.0 OR MIT) ---
+--- zerocopy-0.8.64/LICENSE-BSD (BSD-2-Clause OR Apache-2.0 OR MIT) ---
 
 Copyright 2019 The Fuchsia Authors.
 
@@ -49968,7 +49968,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
---- zerocopy-0.8.66/LICENSE-MIT (BSD-2-Clause OR Apache-2.0 OR MIT) ---
+--- zerocopy-0.8.64/LICENSE-MIT (BSD-2-Clause OR Apache-2.0 OR MIT) ---
 
 Copyright 2023 The Fuchsia Authors
 
@@ -49997,7 +49997,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 
---- zerocopy-derive-0.8.66/LICENSE-APACHE (BSD-2-Clause OR Apache-2.0 OR MIT) ---
+--- zerocopy-derive-0.8.64/LICENSE-APACHE (BSD-2-Clause OR Apache-2.0 OR MIT) ---
 
                                  Apache License
                            Version 2.0, January 2004
@@ -50202,7 +50202,7 @@ DEALINGS IN THE SOFTWARE.
    limitations under the License.
 
 
---- zerocopy-derive-0.8.66/LICENSE-BSD (BSD-2-Clause OR Apache-2.0 OR MIT) ---
+--- zerocopy-derive-0.8.64/LICENSE-BSD (BSD-2-Clause OR Apache-2.0 OR MIT) ---
 
 Copyright 2019 The Fuchsia Authors.
 
@@ -50229,7 +50229,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
---- zerocopy-derive-0.8.66/LICENSE-MIT (BSD-2-Clause OR Apache-2.0 OR MIT) ---
+--- zerocopy-derive-0.8.64/LICENSE-MIT (BSD-2-Clause OR Apache-2.0 OR MIT) ---
 
 Copyright 2023 The Fuchsia Authors
 
