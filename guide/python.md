@@ -994,12 +994,16 @@ await BuzzAgent(kit, [relay]).run()
 - **Refused when built**, with `ValueError`, where RoomKit's source takes
   them: a channel id that is empty or starts or ends with whitespace, as
   the Discord gateway refuses it; a kind outside 0 to 65535.
-- **A proxy variable that does not read** fails no source, as RoomKit's,
-  and each connection in websockets' words; each post fails, as buzzkit's,
-  which builds its HTTP client at each post, but in the client's words
-  (`the provider cannot be built: a proxy the environment names does not
-  read as a URL`), where httpx's name the piece refused (`Invalid port:
-  'port'`).
+- **A proxy variable httpx refuses** fails no source, as RoomKit's, and
+  each connection in websockets' words; each post fails, as buzzkit's,
+  which builds its HTTP client at each post, in httpx's words as RoomKit's
+  provider gives them: the piece of the URL refused written `'***'`
+  (`Invalid port: '***'`), a proxy of another scheme named without its
+  user information. The variables are read when the provider is built. A
+  proxy httpx takes and the HTTP client does not (above), and an entry of
+  `NO_PROXY` httpx refuses, fail each post in the client's words (`the
+  provider cannot be built: ...`); a name past ASCII is read by UTS 46's
+  rules, where httpx reads it by IDNA 2008's.
 
 ## What is private
 

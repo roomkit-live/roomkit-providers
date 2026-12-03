@@ -10,16 +10,20 @@ case says otherwise):
   a thread that is no event id); what it gives of the bridge's answers (an
   event accepted or not, a refusal and its body, a body that is not JSON)
   and of a request that got none (a connection refused, reset or lost, a
-  read that timed out); where the bridge is, by the relay URL's form;
+  read that timed out); where the bridge is, by the relay URL's form; a
+  proxy variable httpx refuses, which buzzkit's client reads at each post,
+  and the words RoomKit's provider gives of it, nothing of the proxy's URL
+  repeated but what httpx's refusal of its scheme keeps;
 - ``send_reaction`` and ``remove_reaction``: the reaction (kind 7) and the
   deletion (kind 5) posted, and what they refuse before any request;
 - a source with no client: ``buzz_not_ready`` for each call.
 
 A request names its method (``method``) and holds its arguments. A case's
 configuration holds the keyword arguments of ``BuzzConfig``, its relay URL
-naming the fake's port ``<port>``, and, under ``source``, the source the
+naming the fake's port ``<port>``, under ``source``, the source the
 provider is built on: ``started`` (connected to the fake), ``never
-started``, or ``no client``.
+started``, or ``no client``, and, under ``environment``, the proxy
+variables the call is made in, where a case names them.
 """
 
 from __future__ import annotations
@@ -298,6 +302,171 @@ case(
     config(relay_url="http://127.0.0.1:<port>"),
     send(),
     ACCEPTED,
+)
+
+# -- Through a proxy httpx refuses -----------------------------------------------------------
+
+PROXY = "send proxy"
+
+
+def proxied(**variables: str) -> dict[str, Any]:
+    """A source never started, whose provider's call is made with the
+    proxy ``variables`` in the environment."""
+    return config(source="never started", environment=variables)
+
+
+# The shapes of RoomKit's own test (test_a_proxy_httpx_refuses_is_not_repeated),
+# each a piece of a password httpx would repeat. An unencoded "/" ends the
+# authority, the password's head read as the port.
+case(
+    "a_proxy_whose_password_holds_a_slash",
+    PROXY,
+    CALL,
+    proxied(HTTP_PROXY="http://user:s3cr/et@proxy.example:3128"),
+    send(),
+)
+case(
+    "a_proxy_whose_port_holds_a_quote",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://proxy.example:s3'cr"),
+    send(),
+)
+case(
+    "a_proxy_whose_ipv4_address_is_none",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://user:pw@1.2.3.999:3128"),
+    send(),
+)
+case(
+    "a_proxy_whose_ipv6_address_is_none",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://user:pw@[s3cr::zz]:3128"),
+    send(),
+)
+case(
+    "a_proxy_whose_name_idna_refuses",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://user:pw@s3crét‍́.example:3128"),
+    send(),
+)
+case(
+    "a_proxy_whose_password_holds_a_tab",
+    PROXY,
+    CALL,
+    proxied(ALL_PROXY="http://user:s3cr\tet@proxy.example:3128"),
+    send(),
+)
+case(
+    "a_proxy_of_another_scheme",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="ftp://user:s3cr@proxy.example:3128"),
+    send(),
+)
+# httpx cuts the authority before the "@": the rest of the password is in
+# the URL its refusal names, before the host.
+for cut, said in (("/", "slash"), ("#", "hash"), ("?", "question_mark")):
+    case(
+        f"a_proxy_of_another_scheme_and_a_{said}_in_its_password",
+        PROXY,
+        CALL,
+        proxied(HTTPS_PROXY=f"ftp://user:12{cut}cr3t@proxy.example:3128"),
+        send(),
+    )
+case(
+    "a_proxy_of_another_scheme_whose_password_opens_on_a_slash",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="ftp://user:/cr3t@proxy.example:3128"),
+    send(),
+)
+case(
+    "a_proxy_whose_password_holds_a_colon_slash_slash",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="user:pa://cr3t@proxy.example:3128"),
+    send(),
+)
+case(
+    "a_proxy_of_another_scheme_and_a_quote_in_its_user",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="ftp://us'er:12/cr3t@proxy.example:3128"),
+    send(),
+)
+# httpx writes "http://" before a proxy that names no scheme: a position
+# counts it.
+case(
+    "a_proxy_without_a_scheme_whose_port_is_no_number",
+    PROXY,
+    CALL,
+    proxied(http_proxy="proxy.example:port"),
+    send(),
+)
+case(
+    "a_proxy_without_a_scheme_and_a_tab",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="proxy.example\t:3128"),
+    send(),
+)
+# The URL httpx's refusal of a scheme names is written as httpx writes it
+# again: the scheme's own port left out (looked up as the scheme is
+# written), the host in lower case, the path without its dot segments, a
+# space encoded.
+case(
+    "a_proxy_of_another_scheme_on_its_scheme_s_port",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="ftp://proxy.example:21"),
+    send(),
+)
+case(
+    "a_proxy_of_another_scheme_written_in_capitals",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="FTP://User:Pw@Proxy.Example:21/a/../b?q=1 2#f"),
+    send(),
+)
+# httpx reads the proxy of http, then https's, then all's: the first it
+# refuses is named.
+case(
+    "three_proxies_httpx_refuses",
+    PROXY,
+    CALL,
+    proxied(
+        ALL_PROXY="http://1.2.3.999",
+        HTTPS_PROXY="ftp://proxy.example:3128",
+        HTTP_PROXY="http://proxy.example:port",
+    ),
+    send(),
+)
+# A star in NO_PROXY: httpx reads no proxy, and posts to the bridge.
+case(
+    "a_proxy_httpx_refuses_and_no_proxy_for_any_host",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://proxy.example:port", NO_PROXY="example.org, *"),
+    send(),
+    ACCEPTED,
+)
+case(
+    "a_reaction_through_a_proxy_httpx_refuses",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://user:s3cr/et@proxy.example:3128"),
+    reaction(),
+)
+case(
+    "a_removal_through_a_proxy_httpx_refuses",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="ftp://user:12/cr3t@proxy.example:3128"),
+    removal(),
 )
 
 # -- The source --------------------------------------------------------------------------------

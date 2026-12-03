@@ -82,7 +82,7 @@ pub(crate) fn max_redirects(written: Option<&str>) -> Result<i64, String> {
 }
 
 /// The variables of the environment now, in its order.
-fn environment() -> Vec<(String, String)> {
+pub(crate) fn environment() -> Vec<(String, String)> {
     let text = |value: std::ffi::OsString| value.to_string_lossy().into_owned();
     std::env::vars_os()
         .map(|(name, value)| (text(name), text(value)))

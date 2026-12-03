@@ -6,6 +6,10 @@
 //! result given by each method; the same frames exchanged with a relay, the
 //! same waits, statuses, messages, reactions and owner's commands handed
 //! on; the same reading of an event by each reader.
+//!
+//! A send case that names an environment (`config.environment`) is posted
+//! as in that environment: its proxy variables are the bridge's, whose
+//! every post fails where httpx refuses one of them.
 
 mod inbound;
 
@@ -26,6 +30,7 @@ use roomkit_providers_client::harness::self_test::REQUEST;
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
+use crate::bridge::Bridge;
 use crate::{Buzz, BuzzConfig, BuzzRelay};
 
 const FIXTURE: &str = include_str!("../tests/fixtures/python_buzz_cases.json");
@@ -55,6 +60,10 @@ struct ReplayedBuzz {
     /// Whether the source's client is taken away, as the capture takes it
     /// (`no client`): a provider over a source that is gone.
     no_client: bool,
+    /// The bridge the source was built with, where the case's environment
+    /// fails each post: the one the replay points and paces, which no post
+    /// reaches.
+    unposted: Option<Bridge>,
 }
 
 impl ReplayedBuzz {
@@ -71,19 +80,29 @@ impl Replays for ReplayedBuzz {
 
     fn built(config: &Value) -> Result<Self, ProviderError> {
         let channel = ChannelId::new("buzz").expect("a channel id");
-        let relay = BuzzRelay::new(BuzzConfig::read(config), channel, RELAY_CHANNEL)?;
+        let mut relay = BuzzRelay::new(BuzzConfig::read(config), channel, RELAY_CHANNEL)?;
+        let refused = environment_of(config).and_then(Bridge::refused_in);
+        let unposted =
+            refused.map(|refused| std::mem::replace(&mut relay.agent_mut().bridge, refused));
         Ok(Self {
             relay,
             no_client: config["source"] == "no client",
+            unposted,
         })
     }
 
     fn client(&mut self) -> &mut Client {
-        self.relay.agent_mut().bridge.client_mut()
+        match &mut self.unposted {
+            Some(bridge) => bridge.client_mut(),
+            None => self.relay.agent_mut().bridge.client_mut(),
+        }
     }
 
     fn point_at(&mut self, fake: SocketAddr) {
-        self.relay.agent_mut().bridge.point_at(fake);
+        match &mut self.unposted {
+            Some(bridge) => bridge.point_at(fake),
+            None => self.relay.agent_mut().bridge.point_at(fake),
+        }
     }
 }
 
@@ -95,6 +114,17 @@ impl Verifies for ReplayedBuzz {
     fn sha256(bytes: &[u8]) -> String {
         Checked::sha256(bytes)
     }
+}
+
+/// The variables of the environment a case's call is made in, where its
+/// configuration names one.
+fn environment_of(config: &Value) -> Option<Vec<(String, String)>> {
+    let named = config.get("environment")?.as_object()?;
+    let variable = |(name, value): (&String, &Value)| {
+        let value = value.as_str().expect("a variable's value is a text");
+        (name.clone(), value.to_owned())
+    };
+    Some(named.iter().map(variable).collect())
 }
 
 /// A `ChannelError` as the error a replay compares.
@@ -178,7 +208,7 @@ async fn every_call_replays_as_python() {
     let fixture = buzz::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBuzz>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (51, 2));
+    assert_eq!((as_python, named), (72, 2));
 }
 
 // The replay compares what it says it compares: each wrong refused.

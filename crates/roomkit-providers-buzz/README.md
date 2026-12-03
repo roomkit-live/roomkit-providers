@@ -58,7 +58,9 @@ while let Some(event) = events.recv().await {
   DEBUG: where the relay URL carries credentials, keep `tungstenite` above
   TRACE.
 - `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP
-  bridge (`POST /events`, NIP-98), as the source's agent.
+  bridge (`POST /events`, NIP-98), as the source's agent. A proxy variable
+  httpx refuses fails each post in httpx's words as RoomKit's provider
+  gives them, the piece of the URL they name written `'***'`.
 - The events are built, signed and verified by Block's `buzz-sdk` and
   `buzz-core`, at the revision buzzkit pins.
 
