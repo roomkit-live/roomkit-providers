@@ -287,15 +287,19 @@ impl PythonDiscordGateway {
     }
 
     /// Where the gateway stands: `stopped`, `connecting`, `connected` or
-    /// `error`.
+    /// `error`. Refused in a forked child, which could find the gateway's
+    /// state locked for good.
     #[getter]
     fn status(&self) -> PyResult<&'static str> {
+        fork::ensure_unforked()?;
         Ok(self.held()?.dyn_status())
     }
 
-    /// Why the gateway stands in error, or None.
+    /// Why the gateway stands in error, or None. Refused in a forked child,
+    /// as `status`.
     #[getter]
     fn error(&self) -> PyResult<Option<String>> {
+        fork::ensure_unforked()?;
         Ok(self.held()?.dyn_error())
     }
 
