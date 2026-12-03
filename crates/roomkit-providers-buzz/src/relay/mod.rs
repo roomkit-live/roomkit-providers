@@ -6,6 +6,7 @@ mod handle;
 pub(crate) mod pace;
 mod proxy;
 pub(crate) mod reach;
+mod reader;
 mod run;
 mod socket;
 pub(crate) mod state;
