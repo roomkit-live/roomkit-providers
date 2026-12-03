@@ -1,4 +1,37 @@
 {
+  "roomkit_providers.buzz.relay.Buzz": {
+    "__bases__": ["bases", "roomkit.providers.buzz.base.BuzzRelayProvider"],
+    "__init__": ["def", "source"],
+    "close": ["async def"],
+    "name": ["property"],
+    "remove_reaction": ["async def", "reaction_event_id"],
+    "send": ["async def", "event", "to"],
+    "send_reaction": ["async def", "target_event_id", "emoji"]
+  },
+  "roomkit_providers.buzz.relay.BuzzConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "relay_url", "private_key", "ignore_own=True", "auto_join=True", "announce_presence=True", "auth_tag=None", "leave_on_stop=False", "owner_pubkey=None", "obey_owner_commands=True"],
+    "from_env": ["classmethod", "**overrides"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.buzz.relay.BuzzRelay": {
+    "__bases__": ["bases", "roomkit.sources.base.BaseSourceProvider"],
+    "__init__": ["def", "config", "channel_id='buzz'", "*", "relay_channel_id", "parser=None", "kinds=None", "on_event=None", "on_owner_command=None"],
+    "channel_id": ["property"],
+    "name": ["property"],
+    "on_owner_command": ["property"],
+    "start": ["async def", "emit"],
+    "stop": ["async def"]
+  },
+  "roomkit_providers.buzz.relay.default_message_parser": {
+    "__call__": ["def", "channel_id", "*", "ignore_own=True"]
+  },
+  "roomkit_providers.buzz.relay.parse_buzz_event": {
+    "__call__": ["def", "event", "channel_id", "*", "own_pubkey=None", "ignore_own=True"]
+  },
+  "roomkit_providers.buzz.relay.parse_buzz_reaction": {
+    "__call__": ["def", "event"]
+  },
   "roomkit_providers.discord.DiscordMessage": {
     "__init__": ["def", "id", "content", "author", "channel", "guild", "attachments", "reference"]
   },

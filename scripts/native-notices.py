@@ -43,11 +43,18 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
     "roomkit-0.3.0": ("../../LICENSE",),
     "roomkit-ai-0.3.0": ("../../LICENSE",),
     "roomkit-core-0.3.0": ("../../LICENSE",),
+    # Block's Buzz crates, taken from their repository: the license is at
+    # the root of the workspace they are members of.
+    "buzz-core-0.1.0": ("../../LICENSE",),
+    "buzz-sdk-0.1.0": ("../../LICENSE",),
 }
 # Published without their license files; copied from the upstream repository
 # at the release tag each crate is built from (jni-rs v0.22.4, jni-sys
-# v0.4.1-macros, rustls-platform-verifier v/0.7.1), or at the commit its
-# published crate names (twilight f3bf2325, the three crates of 0.18.0).
+# v0.4.1-macros, rustls-platform-verifier v/0.7.1; rust-bitcoin's
+# bitcoin-consensus-encoding-1.3.0, bitcoin-internals-0.7.0, bitcoin-io-0.1.101
+# and bitcoin_hashes-0.14.101, the same text at each), or at the commit its
+# published crate names (twilight f3bf2325, the three crates of 0.18.0; nostr
+# a86ce27c).
 UPSTREAM = "bindings/python/licenses/upstream"
 UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
     "jni-0.22.4": (f"{UPSTREAM}/jni-0.22.4-APACHE.txt", f"{UPSTREAM}/jni-0.22.4-MIT.txt"),
@@ -63,6 +70,11 @@ UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
     "twilight-gateway-0.18.0": (f"{UPSTREAM}/twilight-0.18.0-ISC.txt",),
     "twilight-gateway-queue-0.18.0": (f"{UPSTREAM}/twilight-0.18.0-ISC.txt",),
     "twilight-model-0.18.0": (f"{UPSTREAM}/twilight-0.18.0-ISC.txt",),
+    "bitcoin-consensus-encoding-1.3.0": (f"{UPSTREAM}/rust-bitcoin-CC0.txt",),
+    "bitcoin-internals-0.7.0": (f"{UPSTREAM}/rust-bitcoin-CC0.txt",),
+    "bitcoin-io-0.1.101": (f"{UPSTREAM}/rust-bitcoin-CC0.txt",),
+    "bitcoin_hashes-0.14.101": (f"{UPSTREAM}/rust-bitcoin-CC0.txt",),
+    "nostr-0.44.8": (f"{UPSTREAM}/nostr-0.44.8-MIT.txt",),
 }
 
 

@@ -50,6 +50,7 @@ _FORM_ENTRIES = {
     "teams": "teams_config_form",
     "http": "http_config_form",
     "discord": "discord_config_form",
+    "buzz": "buzz_config_form",
 }
 
 
@@ -375,6 +376,33 @@ class Veiled:
         secrets = {name: getattr(own, name) for name in secret_members(type(own))}
         return _native.discord_gateway(
             self._own._vendor, own.model_dump_json(), secrets, channel_id, own_parser
+        )
+
+    def native_buzz(
+        self,
+        channel_id: str,
+        relay_channel_id: str,
+        kinds: list[int] | None,
+        reactions: bool,
+        own_parser: bool,
+    ) -> _native._BuzzRelay:
+        """The native Buzz relay source of the configuration, with every
+        secret it states, by member, whose messages arrive on
+        ``channel_id``, read from the relay channel ``relay_channel_id``, of
+        ``kinds`` where named; each reaction handed on where ``reactions``,
+        each event the parser would read handed unparsed where
+        ``own_parser``."""
+        own = self.own()
+        secrets = {name: getattr(own, name) for name in secret_members(type(own))}
+        return _native.buzz_relay(
+            self._own._vendor,
+            own.model_dump_json(),
+            secrets,
+            channel_id,
+            relay_channel_id,
+            kinds,
+            reactions,
+            own_parser,
         )
 
     def native_image(self) -> _native._ImageProvider:

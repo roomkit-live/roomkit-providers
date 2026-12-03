@@ -93,6 +93,11 @@ SHARED_MODULES = {
     "python/roomkit_providers/discord/_config.py",
     "python/roomkit_providers/discord/_message.py",
     "python/roomkit_providers/discord/_provider.py",
+    "python/roomkit_providers/buzz/__init__.py",
+    "python/roomkit_providers/buzz/_config.py",
+    "python/roomkit_providers/buzz/_provider.py",
+    "bindings/python/src/buzz.rs",
+    "bindings/python/src/buzz_vendor.rs",
     "bindings/python/src/discord.rs",
     "bindings/python/src/discord_vendor.rs",
     "bindings/python/src/dynamic.rs",
@@ -164,7 +169,11 @@ SHARED_CLASSES = {
     "ManagedServer": "_provider",
     "Api": "_provider",
     "Gateway": "_provider",
+    "Source": "_provider",
 }
+# The shared classes a vendor's source derives from: a source beside its
+# provider, which its provider is built over.
+SOURCES = {"Gateway", "Source"}
 OF_A_CONFIGURATION = {"vendor", "stands_for", "decided", "rewritten", "urls", "key"}
 OF_A_PROVIDER = {"config"}
 # What a provider's class statement states beside, by its kind: the
@@ -188,6 +197,8 @@ SHARED_READERS = {
     "bot_added_reader": "_provider",
     "reactions_reader": "_provider",
     "parser_reader": "_provider",
+    "event_reader": "_provider",
+    "reaction_reader": "_provider",
 }
 READERS_OF_A_KIND = {
     "sms": set(SHARED_READERS),
@@ -204,6 +215,7 @@ READERS_OF_A_KIND = {
     "teams": {"webhook_reader", "activity_reader", "bot_added_reader", "reactions_reader"},
     "http": {"webhook_reader"},
     "discord": {"message_reader", "parser_reader"},
+    "buzz": {"event_reader", "parser_reader", "reaction_reader"},
 }
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
@@ -248,7 +260,7 @@ def binding_modules() -> dict[str, Path]:
 # The vendors' modules named by a word of RoomKit's contract, which the
 # shared part holds as the contract's word: such a vendor is searched by the
 # binding's name of it alone, ``<vendor>_<kind>``.
-WORDS_OF_THE_CONTRACT = {"webhook", "bot"}
+WORDS_OF_THE_CONTRACT = {"webhook", "bot", "relay"}
 
 
 def names_of(package: dict[str, Path], binding: dict[str, Path]) -> set[str]:
@@ -386,8 +398,9 @@ def kind_of(node: ast.ClassDef) -> str | None:
     if not managed and isinstance(base, ast.Name) and base.id == "Api":
         return "provider" if keywords == OF_A_PROVIDER else None
     over = base.value if isinstance(base, ast.Subscript) else None
-    # A Discord vendor's gateway, a source beside its provider.
-    if not managed and isinstance(over, ast.Name) and over.id == "Gateway":
+    # A Discord vendor's gateway, or a Buzz vendor's relay: a source beside
+    # its provider.
+    if not managed and isinstance(over, ast.Name) and over.id in SOURCES:
         return "provider" if keywords == OF_A_PROVIDER else None
     if isinstance(over, ast.Name) and over.id == "Provider":
         stated = OF_A_PROVIDER <= keywords <= OF_A_PROVIDER | OF_A_KIND_S_PROVIDER
@@ -400,15 +413,20 @@ def kind_of(node: ast.ClassDef) -> str | None:
     return None
 
 
+def source_of(node: ast.ClassDef) -> str | None:
+    """The shared source `node` derives from, if any: a Discord vendor's
+    gateway, a Buzz vendor's relay, which its provider is built over."""
+    for base in node.bases:
+        over = base.value if isinstance(base, ast.Subscript) else None
+        if isinstance(over, ast.Name) and over.id in SOURCES:
+            return over.id
+    return None
+
+
 def beside_its_provider(node: ast.ClassDef) -> bool:
-    """Whether `node` derives from the shared gateway: a Discord vendor's
-    source, which its provider is built over."""
-    return any(
-        isinstance(base, ast.Subscript)
-        and isinstance(base.value, ast.Name)
-        and base.value.id == "Gateway"
-        for base in node.bases
-    )
+    """Whether `node` derives from a shared source: a vendor's source,
+    which its provider is built over."""
+    return source_of(node) is not None
 
 
 def _is_literal(node: ast.AST) -> bool:
@@ -663,11 +681,11 @@ class GenericTests(unittest.TestCase):
                     for node in tree.body
                 ):
                     expected.add("_provider.Api")
-                if any(
-                    isinstance(node, ast.ClassDef) and beside_its_provider(node)
+                expected |= {
+                    f"_provider.{source_of(node)}"
                     for node in tree.body
-                ):
-                    expected.add("_provider.Gateway")
+                    if isinstance(node, ast.ClassDef) and beside_its_provider(node)
+                }
                 readers = {f"{SHARED_READERS[name]}.{name}" for name in makers}
                 self.assertEqual(shared - readers, expected)
                 self.assertEqual(imported_beyond_the_list(tree), [])
@@ -682,7 +700,7 @@ class GenericTests(unittest.TestCase):
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
             kinds_held = sorted(str(kind_of(node)) for node in classes)
             # A Telegram vendor states its API alone beside its provider, a
-            # Discord vendor its gateway.
+            # Discord vendor its gateway, a Buzz vendor its relay.
             api = any(
                 (isinstance(base, ast.Name) and base.id == "Api") or beside_its_provider(node)
                 for node in classes
@@ -754,10 +772,8 @@ class GenericTests(unittest.TestCase):
         for module in sorted(binding_modules().values()):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
-                self.assertRegex(
-                    text,
-                    r"impl (Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord)?Vendor for",
-                )
+                kinds = "Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord|Buzz"
+                self.assertRegex(text, rf"impl ({kinds})?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)
                 self.assertNotIn("catch_unwind", text)

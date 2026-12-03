@@ -1,4 +1,12 @@
 {
+  "roomkit_providers.buzz.relay": [
+    "Buzz",
+    "BuzzConfig",
+    "BuzzRelay",
+    "default_message_parser",
+    "parse_buzz_event",
+    "parse_buzz_reaction"
+  ],
   "roomkit_providers.discord": [
     "DiscordMessage",
     "MessageAttachment",

@@ -14,6 +14,8 @@
 
 use pyo3::prelude::*;
 
+mod buzz;
+mod buzz_vendor;
 mod discord;
 mod discord_vendor;
 mod dynamic;
@@ -70,6 +72,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     teams_vendor::register(module)?;
     http_vendor::register(module)?;
     discord_vendor::register(module)?;
+    buzz_vendor::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())
