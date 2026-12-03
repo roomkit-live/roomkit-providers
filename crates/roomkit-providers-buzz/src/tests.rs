@@ -1,6 +1,7 @@
 //! The behaviours the recorded cases do not hold: a provider over a
 //! source gone, a source dropped once started, a bridge nothing listens
-//! on, a relay that stops answering pings, a source started twice.
+//! on, a relay that stops answering pings, a source started twice; and
+//! in `waits`, the waits websockets and buzzkit bound.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,6 +19,8 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::relay::pace::{Pace, Waiting};
 use crate::replay::RELAY_CHANNEL;
 use crate::{Buzz, BuzzConfig, BuzzRelay};
+
+mod waits;
 
 /// The fixtures' fixed test key of the agent.
 const AGENT_KEY: &str = "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7";
