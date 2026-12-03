@@ -141,12 +141,13 @@ pub(crate) trait BuzzVendor: 'static {
     /// A source started already.
     fn start(relay: &Self::Relay) -> Result<(Events, BuzzTurns), ProviderError>;
 
-    /// Stops `relay`, its goodbye said.
-    fn stop(relay: &Self::Relay) -> Waiting<'_, ()>;
+    /// Stops `relay`, its goodbye said: begun at the call, it runs to its
+    /// end whether what it gives is awaited or not.
+    fn stop(relay: &Self::Relay) -> Waiting<'static, ()>;
 
     /// Closes `relay`'s connection without its goodbye: what Python's
-    /// cancelled start does.
-    fn close(relay: &Self::Relay) -> Waiting<'_, ()>;
+    /// cancelled start does. Begun at the call, as `stop`.
+    fn close(relay: &Self::Relay) -> Waiting<'static, ()>;
 
     /// Returns once `relay` handled `count` events since it was built: a
     /// replay's.

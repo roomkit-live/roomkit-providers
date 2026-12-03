@@ -14,8 +14,18 @@ from collections.abc import Callable
 from typing import Any
 
 from buzz_relay import RelayFake
-from buzz_replay import Around, Handed, SharedAuthority, built, environment, fixture, session
+from buzz_replay import (
+    Around,
+    Handed,
+    SharedAuthority,
+    built,
+    environment,
+    fixture,
+    replay_send,
+    session,
+)
 from discord_replay import event_of
+from fake_endpoint import Fake
 from pydantic import ValidationError
 from roomkit import RoomKit
 from roomkit.channels import BuzzChannel
@@ -287,6 +297,12 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
             "a_presence_unanswered": [
                 ("WARNING", "Buzz presence publish failed (retrying next beat): "),
             ],
+            "an_auth_rejected_then_accepted": [
+                (
+                    "WARNING",
+                    "Buzz source buzz error: NIP-42 auth rejected: restricted: not a relay member",
+                ),
+            ],
         }
         for name, lines in expected.items():
             with self.subTest(case=name):
@@ -328,6 +344,23 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(9022, [event["kind"] for event in published])
         self.assertNotIn("CLOSE", [sent[0] for sent in said])
         self.assertEqual(frames[-1], {"client closes": {"code": 1000, "reason": ""}})
+
+
+class ProviderTests(unittest.IsolatedAsyncioTestCase):
+    # httpx's ReadTimeout and ReadError have no words: RoomKit's provider
+    # names their type in its result, and warns of the post in their words,
+    # str() of the exception, which are none.
+    async def test_a_post_that_failed_without_words_is_warned_of_with_none(self) -> None:
+        cases = {case["name"]: case for case in fixture()["cases"]}
+        wordless = [("a_read_timed_out", "ReadTimeout"), ("a_connection_reset", "ReadError")]
+        warned = ["WARNING:roomkit.providers.buzz:Buzz send failed: "]
+        for name, named in wordless:
+            with self.subTest(case=name):
+                async with Fake() as fake:
+                    with self.assertLogs("roomkit.providers.buzz", "WARNING") as logged:
+                        replayed = await replay_send(copy.deepcopy(cases[name]), fake)
+                self.assertEqual((replayed.result or {}).get("error"), named)
+                self.assertEqual(logged.output, warned)
 
 
 class BuzzAgentTests(unittest.IsolatedAsyncioTestCase):

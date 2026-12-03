@@ -2,6 +2,7 @@
 //! provider over it are built and driven, how an event is read, and the
 //! names `RoomKit` knows it by.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use roomkit::{ChannelError, RoomKitError};
@@ -42,15 +43,17 @@ pub(crate) struct Form {
     obey_owner_commands: bool,
 }
 
-/// Buzz's relay source as the package holds it, with what it was built of:
-/// a replay builds it again. It hands on each status it sets, each event
-/// the host's own parser reads, and reads the next event once the host
-/// handled the one it handed on.
+/// Buzz's relay source as the package holds it, with what it was built of
+/// and whether it hands the owner's commands on: a replay builds it again,
+/// as it stands. It hands on each status it sets, each event the host's
+/// own parser reads, and reads the next event once the host handled the
+/// one it handed on.
 #[derive(Debug)]
 pub(crate) struct Held {
     relay: BuzzRelay,
     config: BuzzConfig,
     setup: Setup,
+    owner_commands: AtomicBool,
 }
 
 impl Held {
@@ -71,6 +74,7 @@ impl Held {
             relay: relay.with_statuses().with_logs().with_host_turns(),
             config,
             setup,
+            owner_commands: AtomicBool::new(false),
         })
     }
 }
@@ -150,6 +154,7 @@ impl BuzzVendor for BuzzRelayVendor {
     fn replaying(relay: &Held, script: &BuzzReplay, read: Duration) -> Result<Held, ProviderError> {
         let mut held = Held::of(relay.config.clone(), relay.setup.clone())?;
         held.relay = held.relay.replaying(script).answered_within(read)?;
+        Self::owner_commands(&held, relay.owner_commands.load(Ordering::SeqCst));
         Ok(held)
     }
 
@@ -170,6 +175,7 @@ impl BuzzVendor for BuzzRelayVendor {
     }
 
     fn owner_commands(relay: &Held, handed: bool) {
+        relay.owner_commands.store(handed, Ordering::SeqCst);
         relay.relay.set_owner_commands(handed);
     }
 
@@ -189,11 +195,11 @@ impl BuzzVendor for BuzzRelayVendor {
         Ok((events, turns))
     }
 
-    fn stop(relay: &Held) -> Waiting<'_, ()> {
-        Box::pin(relay.relay.stop())
+    fn stop(relay: &Held) -> Waiting<'static, ()> {
+        Box::pin(relay.relay.stopping())
     }
 
-    fn close(relay: &Held) -> Waiting<'_, ()> {
+    fn close(relay: &Held) -> Waiting<'static, ()> {
         Box::pin(relay.relay.close())
     }
 

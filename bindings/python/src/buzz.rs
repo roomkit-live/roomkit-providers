@@ -134,9 +134,9 @@ trait HeldRelay: Send + Sync {
 
     fn dyn_start(&self) -> Result<(Events, BuzzTurns), ProviderError>;
 
-    fn dyn_stop(&self) -> Boxed<'_, ()>;
+    fn dyn_stop(&self) -> Boxed<'static, ()>;
 
-    fn dyn_close(&self) -> Boxed<'_, ()>;
+    fn dyn_close(&self) -> Boxed<'static, ()>;
 
     fn dyn_until_handled(&self, count: usize) -> Boxed<'_, ()>;
 
@@ -182,11 +182,11 @@ impl<V: BuzzVendor> HeldRelay for Holding<V> {
         V::start(&self.relay)
     }
 
-    fn dyn_stop(&self) -> Boxed<'_, ()> {
+    fn dyn_stop(&self) -> Boxed<'static, ()> {
         V::stop(&self.relay)
     }
 
-    fn dyn_close(&self) -> Boxed<'_, ()> {
+    fn dyn_close(&self) -> Boxed<'static, ()> {
         V::close(&self.relay)
     }
 
@@ -287,15 +287,19 @@ impl PythonBuzzRelay {
     }
 
     /// Where the source stands: `stopped`, `connecting`, `connected`,
-    /// `reconnecting` or `error`.
+    /// `reconnecting` or `error`. Refused in a forked child, which could
+    /// find the source's state locked for good.
     #[getter]
     fn status(&self) -> PyResult<&'static str> {
+        fork::ensure_unforked()?;
         Ok(self.held()?.dyn_status())
     }
 
-    /// Why the source stands in error, or None.
+    /// Why the source stands in error, or None. Refused in a forked child,
+    /// as `status`.
     #[getter]
     fn error(&self) -> PyResult<Option<String>> {
+        fork::ensure_unforked()?;
         Ok(self.held()?.dyn_error())
     }
 
@@ -334,14 +338,17 @@ impl PythonBuzzRelay {
     }
 
     /// Stops the source, its goodbye said: an awaitable, done once it is
-    /// stopped. Its stream of events ends.
+    /// stopped. Its stream of events ends. The stop begins here, at the
+    /// call: it runs to its end whether the awaitable is awaited,
+    /// cancelled or dropped, as Python's stop closes its client however it
+    /// ends.
     fn stop<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let label = self.label.clone();
         guarded(py, &label, || {
             fork::ensure_unforked()?;
-            let relay = Arc::clone(self.held()?);
+            let stopped = self.held()?.dyn_stop();
             runtime::call(py, &label, async move {
-                relay.dyn_stop().await;
+                stopped.await;
                 Ok(())
             })
         })
@@ -349,14 +356,14 @@ impl PythonBuzzRelay {
 
     /// Closes the source's connection without its goodbye, as Python's
     /// start closes its client once cancelled: an awaitable, done once it
-    /// is closed. Its stream of events ends.
+    /// is closed. Its stream of events ends. Begun at the call, as `stop`.
     fn close<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let label = self.label.clone();
         guarded(py, &label, || {
             fork::ensure_unforked()?;
-            let relay = Arc::clone(self.held()?);
+            let closed = self.held()?.dyn_close();
             runtime::call(py, &label, async move {
-                relay.dyn_close().await;
+                closed.await;
                 Ok(())
             })
         })

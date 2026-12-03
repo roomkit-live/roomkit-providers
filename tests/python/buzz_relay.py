@@ -23,6 +23,9 @@ The source's waits are the native replay's (``_ReplayScript``), which the
 fake drives as the harness's script: the connection it is ready for, the
 heartbeats a connection lets through, the answers it does not give.
 
+``LiveRelay`` serves the tests of a source's life instead: it answers
+whatever comes, on as many connections as come, and records each.
+
 The Nostr events the client signed are checked here, as the fixture
 checked Python's (BIP-340, in integers), and written ``<id>``, ``<sig>``
 and ``<now>`` once they check. The WebSocket protocol is written on
@@ -768,3 +771,116 @@ class _Served:
         await self._send_as(
             ["OK", answered, accepted, message], ["OK", "<answered id>", accepted, message]
         )
+
+
+# -- A relay for the source's life --------------------------------------------------------
+
+
+class LiveRelay:
+    """A fake relay that answers whatever comes, for the tests of a source's
+    life rather than of a recorded case: each connection is sent an AUTH,
+    the client's AUTH and each event it publishes an OK, its REQ an EOSE.
+    Each connection is recorded: what the client sent, in order, its
+    subscription and how it ended (``{"client closes": code}``, or
+    ``"dropped"`` where it ended without a close). ``push`` sends an event
+    on each subscription open; ``until`` waits for what the tests expect."""
+
+    def __init__(self) -> None:
+        self.connections: list[dict[str, Any]] = []
+        self.url = ""
+        self._changed = asyncio.Event()
+        self._server: asyncio.Server | None = None
+        self._serving: set[asyncio.Task[Any]] = set()
+
+    async def __aenter__(self) -> LiveRelay:
+        self._server = await asyncio.start_server(self._served, "127.0.0.1", 0)
+        self.url = f"ws://127.0.0.1:{self._server.sockets[0].getsockname()[1]}"
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        if self._server is not None:
+            self._server.close()
+        for task in list(self._serving):
+            task.cancel()
+        await asyncio.gather(*self._serving, return_exceptions=True)
+
+    async def until(self, holds: Callable[[], bool]) -> None:
+        """Returns once `holds` does, read again as each connection changes."""
+        while not holds():
+            self._changed.clear()
+            await self._changed.wait()
+
+    def subscribed(self, count: int) -> bool:
+        """Whether `count` connections subscribed, the last of them open."""
+        return (
+            len(self.connections) >= count
+            and self.connections[count - 1]["subscription"] is not None
+            and self.connections[count - 1]["ended"] is None
+        )
+
+    def ended(self, count: int) -> bool:
+        """Whether `count` connections came, the last of them ended."""
+        return len(self.connections) >= count and self.connections[count - 1]["ended"] is not None
+
+    async def push(self, event: dict[str, Any]) -> None:
+        """Sends `event` on each subscription open."""
+        for connection in self.connections:
+            if connection["ended"] is None and connection["subscription"] is not None:
+                frame = ["EVENT", connection["subscription"], event]
+                with contextlib.suppress(ConnectionError):
+                    await connection["socket"].send(TEXT, _compact(frame).encode())
+
+    async def _served(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        task = asyncio.current_task()
+        assert task is not None
+        self._serving.add(task)
+        socket = _Socket(reader, writer)
+        connection: dict[str, Any] = {
+            "said": [],
+            "subscription": None,
+            "ended": None,
+            "socket": socket,
+        }
+        try:
+            if not await socket.accept():
+                return
+            self.connections.append(connection)
+            await socket.send(TEXT, _compact(["AUTH", "live-challenge"]).encode())
+            connection["ended"] = await self._exchanged(connection, socket)
+        except ConnectionError:
+            connection["ended"] = "dropped"
+        finally:
+            if connection["ended"] is None:
+                connection["ended"] = "dropped"
+            writer.close()
+            self._serving.discard(task)
+            self._changed.set()
+
+    async def _exchanged(self, connection: dict[str, Any], socket: _Socket) -> Any:
+        """Answers the client's frames until the connection ends: how it
+        ended."""
+        while (received := await socket.receive()) is not None:
+            opcode, payload = received
+            if opcode == CLOSE:
+                code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 1005
+                with contextlib.suppress(ConnectionError):
+                    await socket.send(CLOSE, payload)
+                return {"client closes": code}
+            if opcode == PING:
+                await socket.send(PONG, payload)
+            elif opcode == TEXT:
+                await self._answered(connection, socket, json.loads(payload))
+        return "dropped"
+
+    async def _answered(self, connection: dict[str, Any], socket: _Socket, frame: Any) -> None:
+        """Records and answers a frame of the client."""
+        connection["said"].append(frame)
+        self._changed.set()
+        head = frame[0] if isinstance(frame, list) and frame else None
+        if head in ("AUTH", "EVENT"):
+            answer = ["OK", frame[1].get("id", ""), True, ""]
+            await socket.send(TEXT, _compact(answer).encode())
+        elif head == "REQ":
+            await socket.send(TEXT, _compact(["EOSE", frame[1]]).encode())
+            connection["subscription"] = frame[1]
+            self._changed.set()

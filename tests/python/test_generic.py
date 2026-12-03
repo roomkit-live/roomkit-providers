@@ -95,6 +95,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/discord/_provider.py",
     "python/roomkit_providers/buzz/__init__.py",
     "python/roomkit_providers/buzz/_config.py",
+    "python/roomkit_providers/buzz/_failure.py",
     "python/roomkit_providers/buzz/_provider.py",
     "bindings/python/src/buzz.rs",
     "bindings/python/src/buzz_vendor.rs",

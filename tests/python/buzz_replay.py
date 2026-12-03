@@ -482,12 +482,11 @@ def built(case: dict[str, Any], around: Around, handed: Handed) -> tuple[BuzzRel
         on_event=handed.on_event(arguments.get("on_event")),
         on_owner_command=on_owner_command,
     )
+    # The native source is built again as the host's stands, the owner's
+    # commands handed on as the source's callback says.
     relay._native, replay = _native._buzz_replaying(
         relay._native, connections, int(CLOCK), READ_TIMEOUT
     )
-    # The native source is new: it hands the owner's commands as the
-    # source's callback says.
-    relay.on_owner_command = on_owner_command
     return relay, replay
 
 
