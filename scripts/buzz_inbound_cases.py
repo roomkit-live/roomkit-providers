@@ -1030,6 +1030,18 @@ proxied(
     environment={"http_proxy": f"http://{CREDENTIALS}@127.0.0.1:<proxy port>/path"},
 )
 proxied(
+    "a_proxy_with_no_scheme_and_credentials",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": f"{CREDENTIALS}@127.0.0.1:<proxy port>"},
+)
+proxied(
+    "a_proxy_with_a_slash_in_its_password",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "http://user:place/holder@127.0.0.1:<proxy port>"},
+)
+proxied(
     "a_socks_proxy",
     UNREACHED,
     UNREACHED,
@@ -1245,19 +1257,14 @@ read(
 # The frames buzzkit's reader fails on: its error ends the subscription, and
 # close() raises it again before it closes the socket.
 LEFT_OPEN = (
-    "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; "
-    "its close() then raises the reader's error before it closes the socket, and the source "
-    "connects again with the first connection left open."
+    "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the "
+    "frame, which ends the subscription; its close() then raises the reader's error before it "
+    "closes the socket, and the source connects again with the first connection left open."
 )
 REASON_OF_THE_READER = (
     "The source's error is the reader's own (str of the KeyError, IndexError or TypeError it "
     "raised), in place "
     "of buzzkit's 'connection closed before NIP-42 auth completed'."
-)
-STOPPED_IN_ERROR = (
-    "A possible defect: a stop while the source authenticates closes the connection the "
-    "AUTH waits on; start() then reports buzzkit's 'connection closed before NIP-42 auth "
-    "completed' as the source's error, then stopped, which its listener hears."
 )
 
 questioned(
@@ -1308,19 +1315,6 @@ questioned(
                 "a_challenge_that_is_no_text",
             ),
             LEFT_OPEN + " " + REASON_OF_THE_READER,
-        ),
-        **dict.fromkeys(
-            (
-                "a_stop_during_the_auth",
-                "a_stop_during_the_auth_that_leaves_on_stop",
-                "a_stop_during_the_auth_without_presence",
-            ),
-            STOPPED_IN_ERROR,
-        ),
-        "a_stop_during_the_join": (
-            "A possible defect: a stop during the auto-join leaves start() waiting for the "
-            "join's answer (20 s); it then subscribes on the closed client and reports the "
-            "error 'call connect() before subscribe()', then stopped, which its listener hears."
         ),
     }
 )

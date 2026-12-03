@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_buzz_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "57f20088a96f551d007492a224c9c1fe10616193",
+ "roomkit_commit": "84934f22db6b59cf6364a9cdaab345836f5b0fb1",
  "roomkit_dirty": false,
  "buzzkit_version": "0.3.1",
  "pydantic_version": "2.13.5",
@@ -17,10 +17,6 @@
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
  },
  "questioned": [
-  "a_stop_during_the_auth",
-  "a_stop_during_the_auth_that_leaves_on_stop",
-  "a_stop_during_the_auth_without_presence",
-  "a_stop_during_the_join",
   "an_edit_the_subscription_did_not_ask_for",
   "a_message_deleted",
   "a_frame_that_is_an_object",
@@ -4191,7 +4187,6 @@
     "stop"
    ],
    "call": "session",
-   "questioned": "A possible defect: a stop while the source authenticates closes the connection the AUTH waits on; start() then reports buzzkit's 'connection closed before NIP-42 auth completed' as the source's error, then stopped, which its listener hears.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -4289,14 +4284,6 @@
      [
       "connecting",
       null
-     ],
-     [
-      "error",
-      "connection closed before NIP-42 auth completed (code None)"
-     ],
-     [
-      "stopped",
-      null
      ]
     ],
     "health": {
@@ -4316,7 +4303,6 @@
     "stop"
    ],
    "call": "session",
-   "questioned": "A possible defect: a stop while the source authenticates closes the connection the AUTH waits on; start() then reports buzzkit's 'connection closed before NIP-42 auth completed' as the source's error, then stopped, which its listener hears.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
@@ -4442,14 +4428,6 @@
      [
       "connecting",
       null
-     ],
-     [
-      "error",
-      "connection closed before NIP-42 auth completed (code None)"
-     ],
-     [
-      "stopped",
-      null
      ]
     ],
     "health": {
@@ -4469,7 +4447,6 @@
     "stop"
    ],
    "call": "session",
-   "questioned": "A possible defect: a stop while the source authenticates closes the connection the AUTH waits on; start() then reports buzzkit's 'connection closed before NIP-42 auth completed' as the source's error, then stopped, which its listener hears.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
@@ -4541,14 +4518,6 @@
      [
       "connecting",
       null
-     ],
-     [
-      "error",
-      "connection closed before NIP-42 auth completed (code None)"
-     ],
-     [
-      "stopped",
-      null
      ]
     ],
     "health": {
@@ -4568,7 +4537,6 @@
     "stop"
    ],
    "call": "session",
-   "questioned": "A possible defect: a stop during the auto-join leaves start() waiting for the join's answer (20 s); it then subscribes on the closed client and reports the error 'call connect() before subscribe()', then stopped, which its listener hears.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -4698,12 +4666,7 @@
       ]
      }
     ],
-    "waits": [
-     {
-      "seconds": 20.0,
-      "from": "buzzkit's wait for an event's OK"
-     }
-    ],
+    "waits": [],
     "statuses": [
      [
       "connecting",
@@ -4711,14 +4674,6 @@
      ],
      [
       "connected",
-      null
-     ],
-     [
-      "error",
-      "call connect() before subscribe()"
-     ],
-     [
-      "stopped",
       null
      ]
     ],
@@ -20524,7 +20479,7 @@
     "garbled"
    ],
    "call": "relay_events",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -20937,7 +20892,7 @@
     "garbled"
    ],
    "call": "relay_events",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -21350,7 +21305,7 @@
     "garbled"
    ],
    "call": "relay_events",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -21763,7 +21718,7 @@
     "garbled"
    ],
    "call": "relay_events",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -22176,7 +22131,7 @@
     "garbled"
    ],
    "call": "relay_events",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -22589,7 +22544,7 @@
     "garbled"
    ],
    "call": "relay_events",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -23002,7 +22957,7 @@
     "garbled"
    ],
    "call": "relay_events",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -25072,7 +25027,7 @@
     "connection"
    ],
    "call": "connection",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -25346,7 +25301,7 @@
     "connection"
    ],
    "call": "connection",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -25591,7 +25546,7 @@
     "connection"
    ],
    "call": "connection",
-   "questioned": "A possible defect: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
+   "questioned": "A defect fixed in buzzkit PR #4, pending release 0.3.2: buzzkit's reader fails on the frame, which ends the subscription; its close() then raises the reader's error before it closes the socket, and the source connects again with the first connection left open. The source's error is the reader's own (str of the KeyError, IndexError or TypeError it raised), in place of buzzkit's 'connection closed before NIP-42 auth completed'.",
    "config": {
     "relay_url": "ws://127.0.0.1:<port>",
     "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
@@ -39390,7 +39345,7 @@
      ],
      [
       "error",
-      "http://user@127.0.0.1:<proxy port> isn't a valid proxy: username provided without password"
+      "http://127.0.0.1:<proxy port> isn't a valid proxy: username provided without password"
      ],
      [
       "reconnecting",
@@ -39398,7 +39353,7 @@
      ],
      [
       "error",
-      "http://user@127.0.0.1:<proxy port> isn't a valid proxy: username provided without password"
+      "http://127.0.0.1:<proxy port> isn't a valid proxy: username provided without password"
      ],
      [
       "reconnecting",
@@ -39467,7 +39422,7 @@
      ],
      [
       "error",
-      "http://user:placeholder-not-a-password@127.0.0.1:<proxy port>/path isn't a valid proxy: path is meaningless"
+      "http://127.0.0.1:<proxy port>/path isn't a valid proxy: path is meaningless"
      ],
      [
       "reconnecting",
@@ -39475,7 +39430,161 @@
      ],
      [
       "error",
-      "http://user:placeholder-not-a-password@127.0.0.1:<proxy port>/path isn't a valid proxy: path is meaningless"
+      "http://127.0.0.1:<proxy port>/path isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_with_no_scheme_and_credentials",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "user:placeholder-not-a-password@127.0.0.1:<proxy port>"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "127.0.0.1:<proxy port> isn't a valid proxy: scheme user isn't supported"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "127.0.0.1:<proxy port> isn't a valid proxy: scheme user isn't supported"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_with_a_slash_in_its_password",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://user:place/holder@127.0.0.1:<proxy port>"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "http://127.0.0.1:<proxy port> isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "http://127.0.0.1:<proxy port> isn't a valid proxy: path is meaningless"
      ],
      [
       "reconnecting",

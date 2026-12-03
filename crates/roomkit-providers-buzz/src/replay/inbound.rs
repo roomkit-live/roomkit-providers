@@ -408,27 +408,11 @@ fn pace_of(script: &Script) -> Pace {
     }
 }
 
-/// Why a proxy refused is worded without its user information.
-const NO_CREDENTIALS: &str = "websockets repeats a proxy it refuses in its words, its user \
-     information among them, a password too; the source's error, which a host may log or show, \
-     leaves the user information out, as the HTTP client's refusals leave out every variable.";
-
 /// Why a connection whose reader failed is closed: Python leaves it open.
 const LEFT_OPEN: &str = "buzzkit's reader fails on the frame, and its close() raises the \
      reader's error before it closes the socket, which stays open while the source connects \
-     again: a possible defect the capture questions. The crate closes it normally.";
-
-/// Why a stop during the AUTH says no status: Python reports an error.
-const STOPPED_IN_ERROR: &str = "Python's connect() fails once the stop closed its socket, and \
-     start() reports that as the error 'connection closed before NIP-42 auth completed (code \
-     None)', then stopped, which its listener hears: a possible defect the capture questions. \
-     The crate says the same goodbye on the wire, and no status after a stop.";
-
-/// Why a stop during the join drops its wait: Python waits on.
-const STOPPED_AT_THE_JOIN: &str = "Python's join waits for its answer after the stop (20 s), \
-     then start() subscribes on the closed client and reports 'call connect() before \
-     subscribe()', then stopped: a possible defect the capture questions. The crate drops the \
-     join's wait and says no status after a stop, its goodbye on the wire as Python's.";
+     again: a defect fixed in buzzkit PR #4, pending release 0.3.2. The crate closes it \
+     normally.";
 
 /// The inbound cases the crate gives otherwise than Python.
 const NAMED: webhook::Named = webhook::Named {
@@ -475,35 +459,8 @@ const NAMED: webhook::Named = webhook::Named {
             LEFT_OPEN,
             &["connections is"],
         ),
-        ("a_stop_during_the_auth", STOPPED_IN_ERROR, &["statuses is"]),
-        (
-            "a_stop_during_the_auth_that_leaves_on_stop",
-            STOPPED_IN_ERROR,
-            &["statuses is"],
-        ),
-        (
-            "a_stop_during_the_auth_without_presence",
-            STOPPED_IN_ERROR,
-            &["statuses is"],
-        ),
-        (
-            "a_stop_during_the_join",
-            STOPPED_AT_THE_JOIN,
-            &["waits is", "statuses is"],
-        ),
     ],
-    by_its_own_rule: &[
-        (
-            "a_proxy_with_a_user_and_no_password",
-            NO_CREDENTIALS,
-            &["statuses is"],
-        ),
-        (
-            "a_proxy_with_credentials_and_a_path",
-            NO_CREDENTIALS,
-            &["statuses is"],
-        ),
-    ],
+    by_its_own_rule: &[],
     not_ported: &[],
 };
 
@@ -518,7 +475,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (192, 16));
+    assert_eq!((as_python, named), (200, 10));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client
