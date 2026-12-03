@@ -58,6 +58,7 @@ mod telnyx_rcs;
 mod telnyx_sms;
 mod twilio_rcs;
 mod twilio_sms;
+mod uzu;
 mod vertex;
 mod vllm;
 mod voicemeup_sms;
@@ -75,6 +76,7 @@ pub(crate) static VENDORS: &[Entries] = &[
     Entries::of::<polargrid::PolarGrid>(),
     Entries::of::<openai::OpenAi>(),
     Entries::of::<llamacpp::LlamaCpp>(),
+    Entries::of::<uzu::Uzu>(),
     Entries::of::<deepseek::DeepSeek>(),
     Entries::of::<kimi::Kimi>(),
     Entries::of::<minimax::MiniMax>(),

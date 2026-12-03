@@ -1,0 +1,152 @@
+//! On-device text generation with Uzu on Apple Silicon.
+
+use std::fmt;
+
+use roomkit_ai::{
+    AiContext, AiProvider, AiResponse, ModelInfo, ProviderError, ProviderErrorOptions,
+    ProviderStream, TextStream,
+};
+use roomkit_providers_client::stream;
+use serde::{Deserialize, Serialize};
+
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+mod apple;
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+use apple::Runtime;
+#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+enum Runtime {}
+
+#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+impl Runtime {
+    fn new() -> Result<Self, ProviderError> {
+        Err(error(PLATFORM))
+    }
+}
+
+const PLATFORM: &str = "Uzu requires an Apple Silicon Mac running macOS 26.4 or later";
+const DEFAULT_MODEL: &str = "trymirai/Qwen3.5-0.8B-M";
+
+fn error(message: impl fmt::Display) -> ProviderError {
+    ProviderError::new(
+        message.to_string(),
+        ProviderErrorOptions {
+            provider: "uzu".into(),
+            ..Default::default()
+        },
+    )
+}
+
+/// Which Uzu model to download and run locally.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(default)]
+pub struct UzuConfig {
+    /// Repository ID in the Mirai catalogue.
+    pub model: String,
+    /// Directory for the registry and downloaded weights. Defaults to Uzu's cache.
+    pub cache_dir: Option<String>,
+    /// Default output limit. A request's own limit takes precedence.
+    pub max_tokens: u32,
+}
+
+impl Default for UzuConfig {
+    fn default() -> Self {
+        Self {
+            model: DEFAULT_MODEL.into(),
+            cache_dir: None,
+            max_tokens: 1024,
+        }
+    }
+}
+
+/// A local model shared across independent RoomKit conversations.
+pub struct Uzu {
+    config: UzuConfig,
+    runtime: Runtime,
+}
+
+impl Uzu {
+    /// Configure a provider. The first generation downloads and loads its model.
+    ///
+    /// # Errors
+    /// The configuration is invalid or the host cannot run the Metal backend.
+    pub fn new(config: UzuConfig) -> Result<Self, ProviderError> {
+        if config.model.trim().is_empty() {
+            return Err(error("model must name a Uzu chat model"));
+        }
+        if config
+            .cache_dir
+            .as_ref()
+            .is_some_and(|path| path.trim().is_empty())
+        {
+            return Err(error("cache_dir must name a directory"));
+        }
+        if config.max_tokens == 0 {
+            return Err(error("max_tokens must be positive"));
+        }
+        Ok(Self {
+            config,
+            runtime: Runtime::new()?,
+        })
+    }
+
+    /// The label on failures of this provider.
+    pub fn label(&self) -> &'static str {
+        "uzu"
+    }
+}
+
+impl fmt::Debug for Uzu {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Uzu")
+            .field("model", &self.config.model)
+            .finish_non_exhaustive()
+    }
+}
+
+impl AiProvider for Uzu {
+    fn name(&self) -> &'static str {
+        self.label()
+    }
+    fn model_name(&self) -> &str {
+        &self.config.model
+    }
+    fn available_models() -> Vec<ModelInfo> {
+        [
+            DEFAULT_MODEL,
+            "trymirai/Qwen3.5-2B-M",
+            "trymirai/Qwen3.5-4B-M",
+            "trymirai/Qwen3.5-9B-M",
+        ]
+        .into_iter()
+        .map(ModelInfo::new)
+        .collect()
+    }
+    fn supports_streaming(&self) -> bool {
+        true
+    }
+    fn supports_structured_streaming(&self) -> bool {
+        true
+    }
+    async fn generate(&self, request: &AiContext) -> Result<AiResponse, ProviderError> {
+        stream::whole(self.generate_structured_stream(request)).await
+    }
+    fn generate_stream<'a>(&'a self, request: &'a AiContext) -> TextStream<'a> {
+        stream::text(self.generate_structured_stream(request))
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    fn generate_structured_stream<'a>(&'a self, request: &'a AiContext) -> ProviderStream<'a> {
+        self.runtime.events(&self.config, request)
+    }
+    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+    fn generate_structured_stream<'a>(&'a self, _: &'a AiContext) -> ProviderStream<'a> {
+        match self.runtime {}
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError> {
+        self.runtime.models(&self.config).await
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    async fn close(&self) {
+        self.runtime.close().await;
+    }
+}

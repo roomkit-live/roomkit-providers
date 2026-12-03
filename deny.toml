@@ -15,6 +15,7 @@ yanked = "deny"
 # it on WebAssembly targets, which no target of this workspace is. Ignored
 # until the Buzz crates move to a nostr that leaves it.
 ignore = [
+    { id = "RUSTSEC-2024-0436", reason = "paste is an unmaintained build-time macro required by Uzu 0.7.7 through tokenizers and rav1e; remove when both dependencies migrate" },
     { id = "RUSTSEC-2026-0543", reason = "chrono, through rmcp in the examples and buzz-core in the Buzz provider; no safe version; until both drop it" },
     { id = "RUSTSEC-2024-0384", reason = "instant, through nostr 0.44, which Block's Buzz crates pin; read on WebAssembly targets only; until they move past it" },
 ]
@@ -28,6 +29,28 @@ ignore = [
 allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 # Any other license is allowed for the one crate that needs it.
 exceptions = [
+    # Dependencies of the embedded Uzu engine and its build tools.
+    { crate = "av1-grain", allow = ["BSD-2-Clause"] },
+    { crate = "avif-serialize", allow = ["BSD-3-Clause"] },
+    { crate = "aws-lc-rs", allow = ["ISC"] },
+    { crate = "aws-lc-sys", allow = ["BSD-3-Clause", "ISC"] },
+    { crate = "bindgen", allow = ["BSD-3-Clause"] },
+    { crate = "encoding_rs", allow = ["BSD-3-Clause"] },
+    { crate = "exr", allow = ["BSD-3-Clause"] },
+    { crate = "lebe", allow = ["BSD-3-Clause"] },
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
+    { crate = "libloading", allow = ["ISC"] },
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    { crate = "rav1e", allow = ["BSD-2-Clause"] },
+    { crate = "ravif", allow = ["BSD-3-Clause"] },
+    { crate = "smartstring", allow = ["MPL-2.0"] },
+    { crate = "symphonia", allow = ["MPL-2.0"] },
+    { crate = "symphonia-codec-pcm", allow = ["MPL-2.0"] },
+    { crate = "symphonia-core", allow = ["MPL-2.0"] },
+    { crate = "symphonia-format-riff", allow = ["MPL-2.0"] },
+    { crate = "symphonia-metadata", allow = ["MPL-2.0"] },
+    { crate = "tiny-keccak", allow = ["CC0-1.0"] },
+    { crate = "v_frame", allow = ["BSD-2-Clause"] },
     # Optional WebRTC audio processing for the local duplex transport.
     { crate = "sonora", allow = ["BSD-3-Clause"] },
     { crate = "sonora-aec3", allow = ["BSD-3-Clause"] },
@@ -106,4 +129,4 @@ unknown-git = "deny"
 # pins: the events of the Buzz provider, built and verified as Block's relay
 # reads them.
 required-git-spec = "rev"
-allow-git = ["https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres", "https://github.com/block/buzz"]
+allow-git = ["https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres", "https://github.com/block/buzz", "https://github.com/trymirai/uzu"]

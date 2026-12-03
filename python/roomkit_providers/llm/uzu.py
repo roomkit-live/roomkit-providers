@@ -1,0 +1,27 @@
+"""On-device chat on Apple Silicon with the embedded Uzu engine."""
+
+from pydantic import Field, field_validator
+
+from ._config import Config
+from ._provider import Provider
+
+__all__ = ["Uzu", "UzuConfig"]
+
+
+class UzuConfig(Config, vendor="uzu"):
+    """Choose a Mirai catalogue model and, optionally, its download directory."""
+
+    model: str = "trymirai/Qwen3.5-0.8B-M"
+    cache_dir: str | None = None
+    max_tokens: int = Field(default=1024, gt=0, le=2**32 - 1)
+
+    @field_validator("model", "cache_dir")
+    @classmethod
+    def _nonempty(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("expected a non-empty model or directory name")
+        return value
+
+
+class Uzu(Provider[UzuConfig], config=UzuConfig):
+    """Download the selected model on first use and generate locally with Metal."""

@@ -19,6 +19,8 @@ nothing has been released yet.
 
 ### Added
 
+- Uzu runs local chat models on Apple Silicon. The Rust and Python providers download the selected model on first use, reuse its weights across conversations and stream responses on Metal.
+
 - The GPT-Live headset example can look up a demo order during a call with a local skill and the `get_order_status` tool.
 
 - The local audio transport can subscribe to an application-owned microphone and replay speech captured before a voice session starts. Use the GPT-Live example’s `--local-replay` mode to try it.

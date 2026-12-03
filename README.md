@@ -23,6 +23,10 @@ For local GGUF inference, the [managed llama.cpp provider](crates/roomkit-provid
 installs the pinned server or runs an explicit binary. In Python, import
 `LlamaCpp` and `LlamaCppConfig` from `roomkit_providers.llm.llamacpp`.
 
+On Apple Silicon with macOS 26.4 or later, the [Uzu provider](crates/roomkit-providers-uzu/README.md)
+runs Qwen in process. Select a model with `Uzu(UzuConfig(model="trymirai/Qwen3.5-0.8B-M"))`.
+RoomKit downloads the weights on first use and reuses them offline.
+
 DeepSeek, Kimi, MiniMax, xAI, Cerebras, Qwen, Meta, OpenRouter, LiteLLM, Azure
 and vLLM are in Python too, each in its module of `roomkit_providers.llm`:
 `DeepSeek` and `DeepSeekConfig` from `.deepseek`, `Kimi` and `KimiConfig`
@@ -184,7 +188,7 @@ In this order:
    whole or as a stream and lists its endpoint's models, replaying the cases
    captured on RoomKit's Python provider;
 2. a Python package holding the same implementation behind a native
-   extension, `roomkit-providers`: written, not released, for Linux x86_64.
+   extension, `roomkit-providers`: written, not released, for Linux x86_64 and macOS arm64.
    A provider is a RoomKit `AIProvider`, and what translates between RoomKit
    and the contract is written once for every provider ([Python](#python));
 3. a provider for Anthropic's Messages API,

@@ -7,7 +7,7 @@ is a RoomKit `AIProvider`: an AI channel takes it as it takes RoomKit's own.
 It needs CPython 3.12 or newer, and RoomKit, which it depends on.
 
 **Early development.** Nothing is published. The package is built from this
-repository, for Linux x86_64.
+repository for Linux x86_64 and macOS arm64.
 
 ## Installation
 
@@ -27,6 +27,9 @@ the stable ABI: one wheel serves CPython 3.12 and every later version.
 
 The package is tested against RoomKit 0.119.0.dev0, the development version
 of RoomKit's repository, and against no other.
+
+For local inference on Apple Silicon, install the arm64 wheel and select a model with
+`UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
 
 ## In a RoomKit agent
 
@@ -119,8 +122,7 @@ Then check what does differ:
   issued by an authority of your own, and name that authority's
   certificate in the variable.
 
-The package was run on Linux alone: what it does on macOS and on Windows,
-where the system itself checks a certificate, was not verified.
+These certificate checks were verified on Linux.
 
 ```python
 # from roomkit.providers.openai import OpenAIAIProvider, OpenAIConfig

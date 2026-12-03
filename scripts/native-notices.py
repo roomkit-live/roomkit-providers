@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTICE_PREFIXES = ("license", "copying", "copyright", "notice")
+NOTICE_PREFIXES = ("license", "licence", "copying", "copyright", "notice")
 
 MANIFEST = "bindings/python/Cargo.toml"
 OUTPUT = "python/roomkit_providers/licenses/native_dependencies.txt"
@@ -37,7 +37,12 @@ TITLE = (
 # repository (paths relative to its root).
 CRATE_FILES: dict[str, tuple[str, ...]] = {
     # The license and copyright notices are kept in this file.
-    "r-efi-6.0.0": ("AUTHORS",),
+    "r-efi-*": ("AUTHORS",),
+    # The package and its sibling share the same upstream revision.
+    "shader-slang-sys-0.1.0": ("../shader-slang-0.1.0/LICENSE-MIT",),
+    "winapi-*-pc-windows-gnu-*": ("../winapi-0.3.9/LICENSE-MIT",),
+    # Upstream publishes its license declaration at the end of its README.
+    "eventsource-stream-0.2.3": ("README.md",),
     # RoomKit's Rust core, taken from its repository: the license is at the
     # root of the workspace its crates are members of.
     "roomkit-0.3.0": ("../../LICENSE",),
@@ -57,6 +62,26 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
 # a86ce27c).
 UPSTREAM = "bindings/python/licenses/upstream"
 UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
+    "symphonia*-0.5.5": (f"{UPSTREAM}/Symphonia-6d533f2-LICENSE.txt",),
+    "ndk-context-0.1.1": (f"{UPSTREAM}/android-ndk-rs-10f2ba3-LICENSE-MIT.txt",),
+    "async-openai-0.42.3": (f"{UPSTREAM}/async-openai-23ec44c-LICENSE.txt",),
+    "async-openai-macros-0.3.0": (f"{UPSTREAM}/async-openai-23ec44c-LICENSE.txt",),
+    "dasp_sample-0.11.0": (f"{UPSTREAM}/dasp-97c3bb9-LICENSE-MIT.txt",),
+    "ndk-0.9.0": (f"{UPSTREAM}/android-ndk-rs-10f2ba3-LICENSE-MIT.txt",),
+    "ndk-sys-0.6.0+11769913": (f"{UPSTREAM}/android-ndk-rs-10f2ba3-LICENSE-MIT.txt",),
+    "objc2-*-0.3.2": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
+    "dispatch2-0.3.1": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
+    "objc2-encode-4.1.0": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
+    "block2-0.6.2": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
+    "objc2-0.6.5": (f"{UPSTREAM}/objc2-7b1abfd-LICENSE.md",),
+    "profiling-1.0.18": (f"{UPSTREAM}/profiling-8271551-LICENSE-MIT.txt",),
+    "profiling-procmacros-1.0.18": (f"{UPSTREAM}/profiling-8271551-LICENSE-MIT.txt",),
+    "rhai_codegen-3.3.0": (f"{UPSTREAM}/rhai-aaf9090-LICENSE-MIT.txt",),
+    "spirv-0.4.0+sdk-1.4.341.0": (f"{UPSTREAM}/rspirv-8afc3d0-LICENSE.txt",),
+    "valuable-0.1.1": (f"{UPSTREAM}/valuable-9efc29b-LICENSE.txt",),
+    "vk-mem-0.5.0": (f"{UPSTREAM}/vk-mem-rs-967541e-LICENSE-MIT.txt",),
+    "xgrammar-rs-0.2.8": (f"{UPSTREAM}/xgrammar-rs-f6dbafa-LICENSE.txt",),
+    "zune-inflate-0.2.54": (f"{UPSTREAM}/zune-image-69502ce-LICENSE.md",),
     "jni-0.22.4": (f"{UPSTREAM}/jni-0.22.4-APACHE.txt", f"{UPSTREAM}/jni-0.22.4-MIT.txt"),
     "jni-macros-0.22.4": (f"{UPSTREAM}/jni-0.22.4-APACHE.txt", f"{UPSTREAM}/jni-0.22.4-MIT.txt"),
     "jni-sys-macros-0.4.1": (
@@ -167,6 +192,10 @@ def notice_files(package: dict[str, Any]) -> list[tuple[str, Path]]:
     if not own:
         own = [source / name for name in configured(CRATE_FILES, package)]
         own += [ROOT / name for name in configured(UPSTREAM_FILES, package)]
+    if not own and package["source"].startswith("git+https://github.com/trymirai/uzu?"):
+        # Uzu's workspace crates use the license at its checkout root.
+        checkout = next(parent for parent in source.parents if (parent / ".git").exists())
+        own = [checkout / "LICENSE"]
     if not own:
         raise RuntimeError(f"Inspect missing notices for {package['name']} {package['version']}")
     nested = [path for path in found if path.parent != source]

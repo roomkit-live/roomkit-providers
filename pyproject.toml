@@ -14,7 +14,7 @@ dependencies = ["roomkit>=0.117.0.dev0,<0.120"]
 # What is true of the wheel: the licenses of every crate its extension
 # links, each taken under MIT where it offers it
 # (`scripts/native-notices.py check` holds the expression to them).
-license = "MIT AND Unicode-3.0 AND Apache-2.0 AND BSD-3-Clause AND CC0-1.0 AND CDLA-Permissive-2.0 AND ISC AND Zlib"
+license = "MIT AND Unicode-3.0 AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND CC0-1.0 AND CDLA-Permissive-2.0 AND ISC AND MPL-2.0 AND NCSA AND Zlib"
 # The MIT license, the notice of the Unicode data two of the crates the
 # extension links derive a table from, and the notices of its dependencies.
 license-files = [
@@ -29,6 +29,7 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: Implementation :: CPython",
     "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS :: MacOS X",
     "Programming Language :: Rust",
     "Framework :: AsyncIO",
     "Typing :: Typed",
@@ -46,6 +47,11 @@ python-source = "python"
 module-name = "roomkit_providers._native"
 features = ["pyo3/extension-module"]
 exclude = ["docs/**", "AGENTS.md"]
+
+[tool.maturin.target.aarch64-apple-darwin]
+# pip accepts major-version wheel tags on macOS 11+. Uzu checks the Metal
+# shaders' 26.4 minimum at provider construction.
+macos-deployment-target = "26.0"
 
 [tool.ruff]
 target-version = "py312"
