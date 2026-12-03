@@ -263,18 +263,29 @@ impl Proxy {
 }
 
 /// `written` without its user information, as RoomKit's Python words a
-/// proxy it refuses: unchanged where it holds no `@`; else its scheme and
-/// `://`, where the text before its last `@` holds one, then what follows
-/// its last `@`. Read on the text as written, whatever form the proxy has
-/// (no `//`, a sign the split drops), so that no part of a password stays.
+/// proxy it refuses: unchanged where it holds no `@`; else what follows
+/// its last `@`, after the scheme and its `://` where what precedes the
+/// first `://` before that `@` is a scheme. Read on the text as written,
+/// whatever form the proxy has (no `//`, a `/`, `?`, `#` or `://` in the
+/// password), so that no part of a password stays.
 fn without_user_information(written: &str) -> String {
     let Some((before, after)) = written.rsplit_once('@') else {
         return written.to_owned();
     };
     match before.split_once("://") {
-        Some((scheme, _)) => format!("{scheme}://{after}"),
-        None => after.to_owned(),
+        Some((scheme, _)) if is_a_scheme(scheme) => format!("{scheme}://{after}"),
+        _ => after.to_owned(),
     }
+}
+
+/// Whether `text` is a URI scheme (RFC 3986): a letter, then letters,
+/// digits, `+`, `.` or `-`.
+fn is_a_scheme(text: &str) -> bool {
+    let mut bytes = text.bytes();
+    bytes
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic())
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || b"+.-".contains(&byte))
 }
 
 /// The status of a proxy's answer, as websockets reads it: a status line

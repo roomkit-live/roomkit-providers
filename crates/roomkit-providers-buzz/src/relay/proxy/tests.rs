@@ -97,6 +97,42 @@ fn no_form_of_a_proxy_puts_its_credentials_in_the_words() {
     );
 }
 
+// The scheme is kept only where what precedes the first `://` is one
+// (RFC 3986: a letter, then letters, digits, `+`, `.` or `-`), whatever
+// the password holds unencoded: a `/`, a `?`, a `#`, a `://`.
+#[test]
+fn only_a_scheme_is_kept_before_the_proxy_s_host() {
+    let refused = |written: &str| Proxy::read(written).unwrap_err();
+    for (written, words) in [
+        (
+            "http://user:se/s3cret@proxy.local:3128",
+            "http://proxy.local:3128 isn't a valid proxy: path is meaningless",
+        ),
+        (
+            "http://user:se?cret@proxy.local:3128",
+            "http://proxy.local:3128 isn't a valid proxy: query is meaningless",
+        ),
+        (
+            "http://user:se#cret@proxy.local:3128",
+            "http://proxy.local:3128 isn't a valid proxy: fragment is meaningless",
+        ),
+        (
+            "user:a://b@host",
+            "host isn't a valid proxy: scheme user isn't supported",
+        ),
+        (
+            "1http://u:p@h/x",
+            "h/x isn't a valid proxy: scheme  isn't supported",
+        ),
+        (
+            "://u:p@h/x",
+            "h/x isn't a valid proxy: scheme  isn't supported",
+        ),
+    ] {
+        assert_eq!(refused(written), words, "{written}");
+    }
+}
+
 #[test]
 fn no_debug_form_shows_the_proxy_s_password() {
     let proxy = Proxy::read("http://user:s%65cret@p.invalid:1").unwrap();
