@@ -79,7 +79,23 @@ impl Shared {
     /// Sets the status and its error, Python's `_set_status`: connected, the
     /// error is none. A change is told to a replay's listener.
     pub(crate) fn set_status(&self, status: RelayStatus, error: Option<String>) {
+        self.set_status_while(|| true, status, error);
+    }
+
+    /// Sets the status as [`set_status`](Self::set_status) does, where
+    /// `running` still holds once the status is locked: a source whose stop
+    /// is asked, then its status set [`stopped_untold`](Self::stopped_untold),
+    /// says no more, whatever the stop races with.
+    pub(crate) fn set_status_while(
+        &self,
+        running: impl FnOnce() -> bool,
+        status: RelayStatus,
+        error: Option<String>,
+    ) {
         let mut state = self.state();
+        if !running() {
+            return;
+        }
         let changed = state.status != status;
         state.status = status;
         state.error = if status == RelayStatus::Connected {
@@ -87,24 +103,38 @@ impl Shared {
         } else {
             error
         };
-        #[cfg(test)]
         let error = state.error.clone();
         drop(state);
-        #[cfg(test)]
         if changed {
-            let listener = self.listener.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Some(listener) = listener.as_ref() {
-                listener(status, error.as_deref());
-            }
+            self.told(status, error.as_deref());
         }
-        #[cfg(not(test))]
-        let _ = changed;
     }
 
-    /// Stopped, untold: Python's `BaseSourceProvider.stop`, which sets the
-    /// status without telling the listener.
+    /// Tells a replay's listener of a change of the status.
+    #[cfg(test)]
+    fn told(&self, status: RelayStatus, error: Option<&str>) {
+        let listener = self.listener.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(listener) = listener.as_ref() {
+            listener(status, error);
+        }
+    }
+
+    /// A source's status changes are told to no one but a replay's
+    /// listener.
+    #[cfg(not(test))]
+    #[expect(
+        clippy::unused_self,
+        reason = "a replay's listener is told; a host has none"
+    )]
+    const fn told(&self, _: RelayStatus, _: Option<&str>) {}
+
+    /// Stopped, untold, its error none: Python's `BaseSourceProvider.stop`,
+    /// which sets the status without telling the listener, then the end of
+    /// its `start()`, which sets it again, unchanged.
     pub(crate) fn stopped_untold(&self) {
-        self.state().status = RelayStatus::Stopped;
+        let mut state = self.state();
+        state.status = RelayStatus::Stopped;
+        state.error = None;
     }
 
     /// A message handed on: Python's `_record_message`.

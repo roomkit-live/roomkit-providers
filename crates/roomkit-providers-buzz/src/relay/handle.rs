@@ -108,8 +108,8 @@ impl Runner {
         if command != "shutdown" {
             return true;
         }
-        self.shared.stopped_untold();
         self.stop.ask();
+        self.shared.stopped_untold();
         self.goodbye(connection, false).await;
         false
     }

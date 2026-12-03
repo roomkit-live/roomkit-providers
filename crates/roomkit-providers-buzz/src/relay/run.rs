@@ -143,15 +143,15 @@ impl Runner {
             }
             backoff = (backoff * 2.0).min(MAX_BACKOFF);
         }
-        self.shared.set_status(RelayStatus::Stopped, None);
+        self.shared.stopped_untold();
     }
 
     /// Sets the status, unless a stop was asked: a stopped source says no
-    /// more until it ends.
+    /// more until it ends. The stop is read once the status is locked, so
+    /// that no status follows a stop's [`Shared::stopped_untold`].
     fn status(&self, status: RelayStatus, error: Option<String>) {
-        if !self.stop.asked() {
-            self.shared.set_status(status, error);
-        }
+        let running = || !self.stop.asked();
+        self.shared.set_status_while(running, status, error);
     }
 
     /// Who may command the agent: Python's `_resolve_owner`, the owner its

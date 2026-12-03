@@ -340,15 +340,17 @@ impl BuzzRelay {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
+        let Some(mut running) = running else {
+            self.shared.stopped_untold();
+            return;
+        };
+        // Asked before the status is set: the task, which reads the stop
+        // once the status is locked, sets none after it.
+        running.stop.ask();
         self.shared.stopped_untold();
-        if let Some(mut running) = running {
-            running.stop.ask();
-            if tokio::time::timeout(STOP_PATIENCE, &mut running.task)
-                .await
-                .is_err()
-            {
-                running.task.abort();
-            }
+        let ended = tokio::time::timeout(STOP_PATIENCE, &mut running.task).await;
+        if ended.is_err() {
+            running.task.abort();
         }
     }
 
