@@ -141,7 +141,12 @@ in place of RoomKit's `BuzzRelaySource` and `BuzzProvider`, without
 buzzkit, beside `parse_buzz_event`, `parse_buzz_reaction` and
 `default_message_parser`. The relay is a RoomKit source, which RoomKit's
 `BuzzAgent` runs, and `Buzz` the provider of RoomKit's `BuzzChannel`; each
-takes RoomKit's own configuration as well.
+takes RoomKit's own configuration as well. Three differences from RoomKit's:
+the source holds no buzzkit `client`, a host posts through `Buzz`;
+`huddle_announcement_parser` and `KIND_HUDDLE_STARTED` are not exported
+yet, and RoomKit's own work as `parser=` and `kinds=`; a `channel_id` that
+is empty or starts or ends with whitespace, and a kind outside 0 to 65535,
+are refused with `ValueError` when the source is built.
 
 PolarGrid, on the chat completions of its edges, is in Python too:
 `PolarGrid` and `PolarGridConfig` from `roomkit_providers.llm.polargrid`, in

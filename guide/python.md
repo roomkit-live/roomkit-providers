@@ -948,22 +948,27 @@ await BuzzAgent(kit, [relay]).run()
   message emitted as RoomKit's `parse_buzz_event` reads it or as the host's
   `parser` does, each reaction handed to `on_event` and each command of the
   owner to `on_owner_command`. RoomKit's `BuzzAgent` runs it as it runs
-  RoomKit's source: it takes the owner's commands over, and hears the
-  source end when the relay closes for good (1008, the community deleted).
-  RoomKit's `huddle_announcement_parser` is a `parser` it takes, with
-  `kinds=[KIND_HUDDLE_STARTED]`. Each line RoomKit's source logs is logged
-  on RoomKit's `roomkit.sources.buzz`, in its words, at its level. A start
-  cancelled without a stop closes the connection with no goodbye, as
-  RoomKit's closes its client. The configuration's `repr` shows the relay's
-  URL as RoomKit's does, without its user information.
+  RoomKit's source: it takes the owner's commands over, and hears the source
+  end when the relay closes for good (1008, the community deleted). Each
+  line RoomKit's source logs is logged on RoomKit's `roomkit.sources.buzz`,
+  in its words, at its level. What the host's `parser` or emit raises ends
+  the connection in RoomKit's words of a failure, each URL's user
+  information left out. A start cancelled without a stop closes the
+  connection with no goodbye, as RoomKit's closes its client. A stop, once
+  begun, closes the connection even when it is cut, as RoomKit's does; it
+  says the whole goodbye first, where RoomKit's, cut during the goodbye,
+  skips the rest of it. The configuration's `repr` shows the relay's URL as
+  RoomKit's does, without its user information.
 - **Where the native source differs from buzzkit's**, as the crate's
   replay names it: a connection whose frame buzzkit's reader fails on is
-  closed, where buzzkit's leaves it open; a stop during the AUTH or the
-  join says no status after it and drops the join's wait, where RoomKit's
-  reports an error, then stopped; a proxy refused is named without its user
-  information.
+  closed, where buzzkit's leaves it open; a stop during the join drops the
+  join's wait, where buzzkit waits for its answer.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
+- **No huddle names**: `huddle_announcement_parser` and
+  `KIND_HUDDLE_STARTED` are not exported here; they come with the huddle
+  work. RoomKit's own are taken as they are: `parser=` RoomKit's
+  `huddle_announcement_parser`, with `kinds=[KIND_HUDDLE_STARTED]`.
 - **Refused when built**, with `ValueError`, where RoomKit's source takes
   them: a channel id that is empty or starts or ends with whitespace, as
   the Discord gateway refuses it; a kind outside 0 to 65535.
