@@ -41,6 +41,11 @@ Server voice activity detection handles turn boundaries and spoken
 interruptions. The channel receives audio, transcripts, function calls and
 usage. Text and image injections support silent context updates.
 
+To resume a conversation, pass recent messages in `provider_config.history`
+as an array of objects with a `role` (`user` or `assistant`) and a `text` field.
+After setup, these turns seed the session without starting a spoken response.
+A function call finalizes the available input transcript before tool observers run.
+
 Set the voice and initial system instructions in the channel options.
 Pass `thinking_level` in the session’s `provider_config` to select `minimal`,
 `low`, `medium` or `high`. System instructions and tool declarations can be
@@ -208,8 +213,6 @@ The provider is held to 63 cases captured on RoomKit's Python provider
 every one replayed as Python.
 
 ## Not covered
-
-Gemini Live and the realtime voice stay RoomKit's Python's for now.
 
 One case is named: a listing that fails raises the SDK's own error in
 Python, which no provider reproduces; this one fails with a
