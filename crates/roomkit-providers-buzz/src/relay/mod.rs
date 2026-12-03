@@ -442,6 +442,20 @@ impl BuzzRelay {
     /// the relay closed with 1008 is stopped, its error the community
     /// deleted.
     pub async fn stop(&self) {
+        self.end(Stop::ask).await;
+    }
+
+    /// Closes a started source's connection without its goodbye: what
+    /// Python's `start()` does as it is cancelled, which closes its client
+    /// and says neither offline nor its leave. A binding's, whose start was
+    /// cancelled; otherwise as [`stop`](Self::stop).
+    #[doc(hidden)]
+    pub async fn close(&self) {
+        self.end(Stop::ask_close).await;
+    }
+
+    /// Ends a started source's task, asked as `ask` asks it.
+    async fn end(&self, ask: fn(&Stop)) {
         let running = self
             .running
             .lock()
@@ -453,7 +467,7 @@ impl BuzzRelay {
         };
         // Asked before the status is set: the task, which reads the stop
         // once the status is locked, sets none after it.
-        running.stop.ask();
+        ask(&running.stop);
         self.shared.stopped_untold();
         let ended = tokio::time::timeout(STOP_PATIENCE, &mut running.task).await;
         if ended.is_err() {

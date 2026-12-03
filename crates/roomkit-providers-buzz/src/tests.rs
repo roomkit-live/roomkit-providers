@@ -119,6 +119,30 @@ async fn a_dropped_source_closes_its_connection_and_sends_no_more() {
     assert_eq!(sent.error.as_deref(), Some("buzz_not_ready"));
 }
 
+// A binding whose start was cancelled closes the connection as Python's
+// cancelled start closes its client: no offline, no end of the
+// subscription, a close with 1000.
+#[tokio::test]
+async fn a_closed_source_says_no_goodbye() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (read, mut frames) = mpsc::unbounded_channel();
+    let connection = tokio::spawn(reading_relay(listener, read, true));
+    let relay = relay_at(&format!("ws://127.0.0.1:{port}"), |config| {
+        config.auto_join = false;
+        config.leave_on_stop = true;
+    });
+    let _events = relay.start().unwrap();
+    while frames.recv().await.unwrap()[1]["kind"] != 20001 {}
+    relay.close().await;
+    connection.await.unwrap();
+    let mut after = Vec::new();
+    while let Ok(frame) = frames.try_recv() {
+        after.push(frame);
+    }
+    assert_eq!(after, [json!({"close": 1000})]);
+}
+
 // The replay serves a refusal as a connection lost: a bridge nothing
 // listens on is refused in httpx's words, and Python's provider warns of
 // it, as of each request that failed.
