@@ -63,13 +63,26 @@ const MAX_LINE: usize = 8192;
 const MAX_HEADERS: usize = 128;
 
 /// A proxy, as websockets' `parse_proxy` reads it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Proxy {
     scheme: String,
     host: String,
     port: u16,
     /// The user and the password, decoded.
     credentials: Option<(String, String)>,
+}
+
+/// Its user is shown, its password never.
+impl std::fmt::Debug for Proxy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let user = self.credentials.as_ref().map(|(user, _)| user);
+        f.debug_struct("Proxy")
+            .field("scheme", &self.scheme)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &user)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The proxy the environment's `variables` name for `target`, as

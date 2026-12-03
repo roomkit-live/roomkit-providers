@@ -98,6 +98,20 @@ fn no_form_of_a_proxy_puts_its_credentials_in_the_words() {
 }
 
 #[test]
+fn no_debug_form_shows_the_proxy_s_password() {
+    let proxy = Proxy::read("http://user:s%65cret@p.invalid:1").unwrap();
+    let shown = format!("{proxy:?}");
+    assert!(
+        !shown.contains("secret") && !shown.contains("s%65cret"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("p.invalid") && shown.contains("user"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn the_connect_names_the_target_and_the_credentials() {
     let proxy = Proxy::read("http://us%40er:p%3Ass@p.invalid:3128").unwrap();
     let target = Target::read("wss://[::1]/relay").unwrap();
