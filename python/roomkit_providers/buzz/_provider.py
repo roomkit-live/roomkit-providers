@@ -13,11 +13,11 @@ here, once, for every Buzz vendor the native module holds.
   ``on_owner_command``, an exception of either logged. Each line RoomKit's
   source logs is logged in its words, at its level, on its logger
   (``roomkit.sources.buzz``), in its order among the events: the native
-  source hands on what it names. An exception of the
-  parser or of the emit ends the connection, as RoomKit's does: the source
-  stands in error and connects again. Each status the native source sets
-  is the source's, in its order among the events, told to the kit as
-  RoomKit's are. A relay that closed for good (the community deleted)
+  source hands on what it names. An exception of the parser or of the emit
+  ends the connection, as RoomKit's does: the source stands in error, in
+  RoomKit's words of a failure, and connects again. Each status the native
+  source sets is the source's, in its order among the events, told to the
+  kit as RoomKit's are. A relay that closed for good (the community deleted)
   ends the start, the listener ``_watch_end`` names told; an owner's
   ``!shutdown``, where no ``on_owner_command`` takes it, stops the source.
 - The provider is a RoomKit ``BuzzRelayProvider`` over the source's agent:
@@ -37,6 +37,7 @@ import asyncio
 import inspect
 import json
 import logging
+import weakref
 from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
@@ -45,12 +46,12 @@ from roomkit.models.delivery import InboundMessage, ProviderResult
 from roomkit.models.event import RoomEvent
 from roomkit.providers.ai import ProviderError
 from roomkit.providers.buzz import BuzzRelayProvider as RoomKitBuzzRelayProvider
-from roomkit.providers.utils import exception_text
 from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
+from ._failure import failure_text
 
 # RoomKit's loggers: a host that listens to RoomKit's source and provider
 # hears these as it hears RoomKit's.
@@ -187,10 +188,11 @@ class Source[C: BaseModel](BaseSourceProvider):
         self._on_owner_command: BuzzOwnerCommandCallback | None = None
         self._native = native
         self._end_listener: Callable[[], None] | None = None
-        # The start that owns the native source's connection: the one whose
-        # native start succeeded, until a stop closed it or the start ended.
-        # Starts and stops take turns on the native source, by a lock of the
-        # event loop that runs them.
+        # The start that owns the native source's connection: the one that
+        # asked the native source to start, from that moment, until a stop
+        # closed it, the native start failed or the start ended. Starts and
+        # stops take turns on the native source, by a lock of the event loop
+        # that runs them.
         self._running: object | None = None
         self._turns: tuple[asyncio.AbstractEventLoop, asyncio.Lock] | None = None
         self.on_owner_command = on_owner_command
@@ -244,19 +246,21 @@ class Source[C: BaseModel](BaseSourceProvider):
         try:
             with failing_as_roomkit():
                 try:
-                    while (batch := await events.next()) is not None:
+                    while (batch := await _taken(events)) is not None:
                         for item in json.loads(batch):
                             await self._handle(item, emit, turns)
                 finally:
                     events.close()
             # A start a stop ended says it stopped, unless a newer start
-            # owns the source.
+            # owns the source, or is starting it.
             if self._running in (mine, None):
                 await self._ended()
         finally:
-            # A start abandoned with its event loop is closed by the
-            # collector, its loop closed or no longer running: it waits on
-            # nothing, and leaves the connection to a stop.
+            # A start abandoned with its event loop, the loop closed, is
+            # collected with its source once nothing else holds them: the
+            # collector closes it, outside any loop, where it waits on
+            # nothing, and the source's end closes the connection. Its loop
+            # no longer running but open, it leaves the connection to a stop.
             if _running_loop() is loop:
                 await self._released(mine)
 
@@ -272,19 +276,22 @@ class Source[C: BaseModel](BaseSourceProvider):
                 )
             self._reset_stop()
             self._set_status(SourceStatus.CONNECTING)
+            # Owned from here: a start a stop ended before, whose events end
+            # while this one waits for the native start, leaves it alone.
+            self._running = mine
             try:
                 with failing_as_roomkit():
-                    started = await native.start()
+                    return await native.start()
             except asyncio.CancelledError:
                 # A start cancelled while it connects closes, as RoomKit's
                 # closes its client: no goodbye.
+                self._running = None
                 await self._closed()
                 raise
             except Exception as exc:
+                self._running = None
                 self._set_status(SourceStatus.ERROR, str(exc))
                 raise
-            self._running = mine
-            return started
 
     async def _ended(self) -> None:
         """What the start says once the native source's events ended: a
@@ -316,9 +323,12 @@ class Source[C: BaseModel](BaseSourceProvider):
     async def stop(self) -> None:
         """Stop receiving and close the relay connection, the agent's
         goodbye said: offline where it announces its presence, out of the
-        channel where it leaves on stop. A stop cut before the connection is
-        closed leaves it to the start that owns it, which closes it as it
-        ends."""
+        channel where it leaves on stop. Once it asked the native source to
+        stop, the native stop runs to its end, its goodbye said and the
+        connection closed, even where this stop is cut, as RoomKit's closes
+        its client however its stop ends. A stop cut while it waits for its
+        turn leaves the connection to the start that owns it, which closes
+        it as it ends."""
         async with self._turn():
             await super().stop()
             await self._ended_by(self._native.stop)
@@ -353,7 +363,8 @@ class Source[C: BaseModel](BaseSourceProvider):
     ) -> None:
         """Handles `item`, an event of the native source, then lets the
         source read the next; a status is the source's at once. What fails
-        the handling fails the connection, in its words."""
+        the handling fails the connection, in RoomKit's words of a
+        failure."""
         if item["kind"] == "status":
             self._statused(item["status"], item["error"])
             return
@@ -364,7 +375,7 @@ class Source[C: BaseModel](BaseSourceProvider):
         try:
             await self._handled(item, emit)
         except Exception as exc:
-            failure = exception_text(exc)
+            failure = failure_text(exc)
         finally:
             turns.handled(failure)
 
@@ -519,6 +530,36 @@ class Provider[S](RoomKitBuzzRelayProvider):
             await self._native.close()
         except RuntimeError:
             return
+
+
+async def _taken(events: _native._Stream) -> str | None:
+    """The next batch of `events`, awaited on a future of its own, which the
+    native module does not hold. The native module holds the future its
+    call settles until the call ends, which a stream's does once an event
+    comes: through it, a start abandoned with its closed event loop, and its
+    source, would outlive the host, and keep the agent connected."""
+    asked = asyncio.ensure_future(events.next())
+    waited: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
+    waiting = weakref.ref(waited)
+
+    def settled(asked: asyncio.Future[str | None]) -> None:
+        waited = waiting()
+        if waited is None or waited.done():
+            return
+        if asked.cancelled():
+            waited.cancel()
+        elif (error := asked.exception()) is not None:
+            waited.set_exception(error)
+        else:
+            waited.set_result(asked.result())
+
+    def cancelled(waited: asyncio.Future[str | None]) -> None:
+        if waited.cancelled():
+            asked.cancel()
+
+    asked.add_done_callback(settled)
+    waited.add_done_callback(cancelled)
+    return await waited
 
 
 def _running_loop() -> asyncio.AbstractEventLoop | None:

@@ -1,0 +1,473 @@
+"""The package's Buzz relay source through its life, against a local fake of
+a relay that answers whatever comes (``buzz_relay.LiveRelay``): who owns
+the connection while starts and stops take turns, what a stop cut and a
+start cancelled leave behind, the words of a failure of the host, a source
+driven by one event loop after another or abandoned with its loop, and a
+forked child."""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import gc
+import subprocess
+import sys
+import textwrap
+import threading
+import unittest
+from collections.abc import Callable
+from typing import Any
+
+from buzz_relay import LiveRelay
+from buzz_replay import fixture
+from roomkit import RoomKit
+from roomkit.channels import BuzzChannel
+from roomkit.models.delivery import InboundMessage
+from roomkit.providers.ai import ProviderError
+from roomkit.sources.base import SourceStatus
+from roomkit_providers.buzz.relay import Buzz, BuzzConfig, BuzzRelay
+
+# The agent's key of the capture: a fixed test key, no one's.
+KEY = "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+CHANNEL = "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+# How long a test waits for what it expects before it fails.
+DEADLINE = 10.0
+
+
+def source_on(url: str, **arguments: Any) -> BuzzRelay:
+    """The package's source of the agent, on the relay at `url`."""
+    config = BuzzConfig(relay_url=url, private_key=KEY)
+    return BuzzRelay(config, relay_channel_id=CHANNEL, **arguments)
+
+
+def a_message() -> dict[str, Any]:
+    """A chat message the capture recorded, signed by someone else than the
+    agent: its signature verifies, and RoomKit's parser reads it."""
+    case = next(case for case in fixture("inbound")["cases"] if case["name"] == "a_message")
+    return copy.deepcopy(case["request"]["attempts"][0]["live"][0])
+
+
+class Statuses:
+    """Each status the source tells, with its error, in order."""
+
+    def __init__(self, source: BuzzRelay) -> None:
+        self.heard: list[tuple[SourceStatus, str | None]] = []
+        self._changed = asyncio.Event()
+        self._source = source
+        source._watch_status(self._told)
+
+    def _told(self, status: SourceStatus) -> None:
+        self.heard.append((status, self._source._error))
+        self._changed.set()
+
+    async def reached(self, status: SourceStatus) -> str | None:
+        """Returns once the source told `status`: its error."""
+
+        async def told() -> str | None:
+            while True:
+                for heard, error in self.heard:
+                    if heard == status:
+                        return error
+                self._changed.clear()
+                await self._changed.wait()
+
+        return await asyncio.wait_for(told(), DEADLINE)
+
+
+class Held:
+    """The native source of a package's source, which the test holds where
+    it says: its first stream's end, until the source starts again, so that
+    the first start ends while the second waits for its native start; its
+    first stream's events, until the test lets them through (`flowing`);
+    its next start, once the native start returned, until the start is
+    cancelled (`start_held`); or its next start refused (`refused`)."""
+
+    def __init__(self, native: Any, *, flowing: bool = True) -> None:
+        self._native = native
+        self.flowing = asyncio.Event()
+        if flowing:
+            self.flowing.set()
+        # Set once the first stream's end is held; released by a new start.
+        self.ended = asyncio.Event()
+        self.release = asyncio.Event()
+        # Set once the first start closed its stream, its end released.
+        self.closed = asyncio.Event()
+        # Set once a batch waits for the events to flow.
+        self.waiting = asyncio.Event()
+        self.started = asyncio.Event()
+        self.start_held = False
+        self.refused: Exception | None = None
+        self._starts = 0
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._native, name)
+
+    async def start(self) -> Any:
+        self._starts += 1
+        if self.refused is not None:
+            raise self.refused
+        if self._starts > 1:
+            # The first start's events end now, while this one starts: it
+            # ends before this start returns.
+            self.release.set()
+            await self.closed.wait()
+        events, turns = await self._native.start()
+        self.started.set()
+        if self.start_held:
+            await asyncio.Future()
+        return (_HeldStream(events, self) if self._starts == 1 else events), turns
+
+
+class _HeldStream:
+    def __init__(self, events: Any, held: Held) -> None:
+        self._events = events
+        self._held = held
+
+    async def next(self) -> Any:
+        batch = await self._events.next()
+        if batch is None:
+            self._held.ended.set()
+            await self._held.release.wait()
+        elif not self._held.flowing.is_set():
+            self._held.waiting.set()
+            await self._held.flowing.wait()
+        return batch
+
+    def close(self) -> None:
+        self._events.close()
+        self._held.closed.set()
+
+
+async def nothing(message: InboundMessage) -> None:
+    pass
+
+
+class LifecycleTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        self.relay = await self.enterAsyncContext(LiveRelay())
+
+    # A start right after a stop, whose native start waits while the first
+    # start ends: the first start's end leaves the new connection alone,
+    # which stays connected and reads what comes.
+    async def test_a_start_right_after_a_stop_keeps_its_connection(self) -> None:
+        source = source_on(self.relay.url)
+        held = Held(source._native)
+        source._native = held
+        arrivals: list[InboundMessage] = []
+        arrived = asyncio.Event()
+
+        async def emit(message: InboundMessage) -> None:
+            arrivals.append(message)
+            arrived.set()
+
+        first = asyncio.create_task(source.start(emit))
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.subscribed(1)), DEADLINE)
+        await source.stop()
+        await asyncio.wait_for(held.ended.wait(), DEADLINE)
+        statuses = Statuses(source)
+        second = asyncio.create_task(source.start(emit))
+        await asyncio.wait_for(first, DEADLINE)
+        await statuses.reached(SourceStatus.CONNECTED)
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.subscribed(2)), DEADLINE)
+        self.assertFalse(second.done())
+        await self.relay.push(a_message())
+        await asyncio.wait_for(arrived.wait(), DEADLINE)
+        self.assertEqual(arrivals[0].content.body, "Hello, is my order shipped?")
+        self.assertEqual(source.status, SourceStatus.CONNECTED)
+        await source.stop()
+        await asyncio.wait_for(second, DEADLINE)
+        self.assertEqual(source.status, SourceStatus.STOPPED)
+
+    # A status the native source handed before a stop, read after it: the
+    # stop's STOPPED is the last status the source says, as RoomKit's.
+    async def test_a_stopped_source_says_no_status_after(self) -> None:
+        source = source_on(self.relay.url)
+        held = Held(source._native, flowing=False)
+        source._native = held
+        statuses = Statuses(source)
+        running = asyncio.create_task(source.start(nothing))
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.subscribed(1)), DEADLINE)
+        await asyncio.wait_for(held.waiting.wait(), DEADLINE)
+        await source.stop()
+        held.flowing.set()
+        held.release.set()
+        await asyncio.wait_for(running, DEADLINE)
+        self.assertEqual(statuses.heard, [(SourceStatus.CONNECTING, None)])
+        self.assertEqual(source.status, SourceStatus.STOPPED)
+
+    # A start cancelled once the native source started, before it said so,
+    # closes the connection, as RoomKit's cancelled start closes its client:
+    # no goodbye.
+    async def test_a_start_cancelled_as_it_connects_closes_the_connection(self) -> None:
+        source = source_on(self.relay.url)
+        held = Held(source._native)
+        held.start_held = True
+        source._native = held
+        running = asyncio.create_task(source.start(nothing))
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.subscribed(1)), DEADLINE)
+        running.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await running
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.ended(1)), DEADLINE)
+        connection = self.relay.connections[0]
+        self.assertEqual(connection["ended"], {"client closes": 1000})
+        published = [said[1]["content"] for said in connection["said"] if said[0] == "EVENT"]
+        self.assertNotIn("offline", published)
+
+    # A start the native source refuses stands in error, in the refusal's
+    # words, and leaves the source to the next start.
+    async def test_a_start_the_native_source_refuses_stands_in_error(self) -> None:
+        source = source_on(self.relay.url)
+        native = source._native
+        held = Held(native)
+        held.refused = ProviderError("buzz: the source is started already", provider="buzz")
+        source._native = held
+        with self.assertRaises(ProviderError):
+            await source.start(nothing)
+        self.assertEqual(source.status, SourceStatus.ERROR)
+        health = await source.healthcheck()
+        self.assertEqual(health.error, "buzz: the source is started already")
+        source._native = native
+        statuses = Statuses(source)
+        running = asyncio.create_task(source.start(nothing))
+        await statuses.reached(SourceStatus.CONNECTED)
+        await source.stop()
+        await asyncio.wait_for(running, DEADLINE)
+
+    # The native source's stop begins at the call, before its awaitable is
+    # awaited: cancelled at once, it still says the agent's goodbye and
+    # closes the connection with 1000, as RoomKit's stop closes its client
+    # however it ends.
+    async def test_a_native_stop_cancelled_at_once_says_the_goodbye(self) -> None:
+        source = source_on(self.relay.url)
+        statuses = Statuses(source)
+        running = asyncio.create_task(source.start(nothing))
+        await statuses.reached(SourceStatus.CONNECTED)
+        stopping = source._native.stop()
+        self.assertEqual(source._native.status, "stopped")
+        stopping.cancel()
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.ended(1)), DEADLINE)
+        connection = self.relay.connections[0]
+        presences = [
+            said[1]["content"]
+            for said in connection["said"]
+            if said[0] == "EVENT" and said[1]["kind"] == 20001
+        ]
+        self.assertEqual(presences[-1], "offline")
+        self.assertEqual(connection["ended"], {"client closes": 1000})
+        await asyncio.wait_for(running, DEADLINE)
+
+    # A kit closed with no grace cuts the source's stop once it began: the
+    # native stop runs to its end, the agent's goodbye said and the
+    # connection closed with 1000, as RoomKit's stop closes its client.
+    async def test_a_kit_closed_cutting_the_stop_says_the_goodbye(self) -> None:
+        source = source_on(self.relay.url)
+        kit = RoomKit(close_grace=0)
+        kit.register_channel(BuzzChannel("buzz", provider=Buzz(source)))
+        await kit.attach_source("buzz", source)
+
+        def announced() -> bool:
+            said = self.relay.connections[0]["said"] if self.relay.connections else []
+            return self.relay.subscribed(1) and any(
+                frame[0] == "EVENT" and frame[1]["kind"] == 20001 for frame in said
+            )
+
+        await asyncio.wait_for(self.relay.until(announced), DEADLINE)
+        await kit.close()
+        await asyncio.wait_for(self.relay.until(lambda: self.relay.ended(1)), DEADLINE)
+        connection = self.relay.connections[0]
+        presences = [
+            said[1]["content"]
+            for said in connection["said"]
+            if said[0] == "EVENT" and said[1]["kind"] == 20001
+        ]
+        self.assertEqual(presences[-1], "offline")
+        self.assertEqual(connection["said"][-1][0], "CLOSE")
+        self.assertEqual(connection["ended"], {"client closes": 1000})
+
+    # What the host's emit or parser raised fails the connection in
+    # RoomKit's words of a failure: a URL's user information left out, and
+    # the piece of a URL urllib cannot read masked, in the source's error
+    # and in its log.
+    async def test_a_failure_of_the_host_is_worded_as_roomkit_s(self) -> None:
+        secret = "placeholder-not-a-password"
+
+        async def emit(message: InboundMessage) -> None:
+            raise RuntimeError(f"store at postgresql://bob:{secret}@db.example/rooms refused it")
+
+        def parser(event: dict[str, Any], own_pubkey: str | None) -> InboundMessage | None:
+            raise ValueError(f"Port could not be cast to integer value as '{secret}'")
+
+        for given, expected in [
+            ({"emit": emit}, "store at postgresql://db.example/rooms refused it"),
+            (
+                {"emit": nothing, "parser": parser},
+                "Port could not be cast to integer value as '***'",
+            ),
+        ]:
+            with self.subTest(expected=expected):
+                async with LiveRelay() as relay:
+                    parsing = {"parser": given["parser"]} if "parser" in given else {}
+                    source = source_on(relay.url, **parsing)
+                    statuses = Statuses(source)
+                    with self.assertLogs("roomkit.sources.buzz", "WARNING") as logged:
+                        running = asyncio.create_task(source.start(given["emit"]))
+                        await asyncio.wait_for(relay.until(lambda: relay.subscribed(1)), DEADLINE)
+                        await relay.push(a_message())
+                        error = await statuses.reached(SourceStatus.ERROR)
+                        await source.stop()
+                        await asyncio.wait_for(running, DEADLINE)
+                self.assertEqual(error, expected)
+                self.assertIn(f"Buzz source buzz error: {expected}", logged.output[0])
+                self.assertNotIn(secret, "\n".join(logged.output))
+
+
+class _Served:
+    """A fake relay served by an event loop of its own, on a thread, which
+    outlives the loops the test drives the source by."""
+
+    def __init__(self) -> None:
+        self.loop = asyncio.new_event_loop()
+        self._thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+        self._thread.start()
+        self.relay = LiveRelay()
+        self.run(self.relay.__aenter__())
+
+    def run(self, work: Any) -> Any:
+        return asyncio.run_coroutine_threadsafe(work, self.loop).result(DEADLINE)
+
+    def until(self, holds: Callable[[], bool]) -> None:
+        self.run(asyncio.wait_for(self.relay.until(holds), DEADLINE))
+
+    def close(self) -> None:
+        self.run(self.relay.__aexit__(None, None, None))
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self._thread.join(DEADLINE)
+        self.loop.close()
+
+
+def abandoned(loop: asyncio.AbstractEventLoop) -> None:
+    """Closes `loop`, its tasks left pending: abandoned on purpose, their
+    destruction pending is no news."""
+    for task in asyncio.all_tasks(loop):
+        task._log_destroy_pending = False  # type: ignore[attr-defined]
+    loop.close()
+
+
+class LoopTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.served = _Served()
+        self.addCleanup(self.served.close)
+
+    # A source driven by one event loop, then by another, its start and its
+    # stop taking turns in each: the second loop's stop waits its turn as
+    # the first's did.
+    def test_a_source_is_driven_by_one_loop_after_another(self) -> None:
+        source = source_on(self.served.relay.url)
+
+        async def contended() -> None:
+            running = asyncio.create_task(source.start(nothing))
+            # The start takes its turn, then awaits the native start.
+            await asyncio.sleep(0)
+            await source.stop()
+            await asyncio.wait_for(running, DEADLINE)
+
+        for _ in range(2):
+            asyncio.run(contended())
+        self.assertEqual(source.status, SourceStatus.STOPPED)
+
+    # A start abandoned with its event loop, the loop closed while the
+    # source is connected, and the source dropped: the collector ends the
+    # source and its connection, as nothing holds them any more.
+    def test_a_source_dropped_with_its_closed_loop_ends_its_connection(self) -> None:
+        relay = self.served.relay
+        source = source_on(relay.url)
+        loop = asyncio.new_event_loop()
+
+        async def connected(source: BuzzRelay) -> asyncio.Task[None]:
+            running = asyncio.create_task(source.start(nothing))
+            await asyncio.wait_for(asyncio.wrap_future(self._subscribed()), DEADLINE)
+            return running
+
+        running = loop.run_until_complete(connected(source))
+        abandoned(loop)
+        del running, source
+        gc.collect()
+        self.served.until(lambda: relay.ended(1))
+        self.assertEqual(relay.connections[0]["ended"], "dropped")
+
+    def _subscribed(self) -> Any:
+        """A future of the served loop: done once the source subscribed."""
+        relay = self.served.relay
+        return asyncio.run_coroutine_threadsafe(
+            relay.until(lambda: relay.subscribed(1)), self.served.loop
+        )
+
+
+def run(script: str) -> subprocess.CompletedProcess[str]:
+    """`script` run in a new interpreter, after a send of the provider: the
+    process's first call into the native module."""
+    prelude = textwrap.dedent("""
+        import asyncio, os, socket, warnings
+        from roomkit.models.enums import ChannelType
+        from roomkit.models.event import EventSource, RoomEvent, TextContent
+        from roomkit.sources.base import SourceStatus
+        from roomkit_providers.buzz import relay
+
+        warnings.filterwarnings("ignore", category=DeprecationWarning)
+        with socket.socket() as unused:
+            unused.bind(("127.0.0.1", 0))
+            port = unused.getsockname()[1]
+        CHANNEL = "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+        KEY = "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+        config = relay.BuzzConfig(relay_url=f"ws://127.0.0.1:{port}", private_key=KEY)
+        source = relay.BuzzRelay(config, relay_channel_id=CHANNEL)
+        provider = relay.Buzz(source)
+        event_source = EventSource(channel_id="agent", channel_type=ChannelType.AI)
+        event = RoomEvent(room_id="room-1", source=event_source, content=TextContent(body="Hi"))
+        asyncio.run(provider.send(event, CHANNEL))
+
+        async def emit(message):
+            pass
+    """)
+    return subprocess.run(
+        [sys.executable, "-X", "faulthandler", "-I", "-c", prelude + textwrap.dedent(script)],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+class ForkTests(unittest.TestCase):
+    # A child forked after its parent's first call starts no source, sends
+    # nothing, builds no source and reads nothing of the native source,
+    # each refused with RuntimeError: the source's status stays as it was,
+    # its stop and the provider's close do nothing.
+    def test_a_forked_child_starts_and_sends_nothing(self) -> None:
+        result = run("""
+            pid = os.fork()
+            if pid == 0:
+                refused = 0
+                for call in (lambda: asyncio.run(source.start(emit)),
+                             lambda: asyncio.run(provider.send(event, CHANNEL)),
+                             lambda: relay.BuzzRelay(config, relay_channel_id=CHANNEL),
+                             lambda: source._native.status,
+                             lambda: source._native.error):
+                    try:
+                        call()
+                    except RuntimeError:
+                        refused += 1
+                unchanged = source.status == SourceStatus.STOPPED
+                stopped = asyncio.run(source.stop()) is None
+                quiet = stopped and asyncio.run(provider.close()) is None
+                os._exit(0 if refused == 5 and unchanged and quiet else 7)
+            _, status = os.waitpid(pid, 0)
+            print("child:", os.waitstatus_to_exitcode(status))
+        """)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("child: 0", result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
