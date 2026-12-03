@@ -51,7 +51,15 @@ while let Some(event) = events.recv().await {
   limit, 1007 for a text that is no UTF-8, 1002 for a frame that breaks
   the protocol); `tungstenite` keeps no byte of a text that is no UTF-8,
   so a character its next byte breaks is worded as an invalid start byte,
-  and a fragmented text's close carries no reason. The source's
+  and a fragmented text's close carries no reason. And `tungstenite`
+  offers no extension, where websockets offers compression
+  (`permessage-deflate; client_max_window_bits`): a relay that compresses
+  talks compressed to RoomKit's source and plain to this one, and a
+  message past the 1 MiB limit is closed on in other words, websockets'
+  `frame exceeds limit of 1048576 bytes`, the size it decompressed
+  untold, where this one says `frame with <size> bytes exceeds limit of
+  1048576 bytes`. The captured cases are plain to both: their fake relay
+  agrees to no extension. The source's
   errors and the configuration's `Debug` leave out the user information
   of the relay URL and of the proxy. `tungstenite` logs the upgrade
   request at TRACE, its `Authorization` included, as websockets logs it at

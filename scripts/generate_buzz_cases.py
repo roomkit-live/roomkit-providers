@@ -946,7 +946,9 @@ INBOUND_NOTES = {
     ),
     "expected": (
         "For a source case: connections, each connection the fake took, the Host its "
-        "upgrade named, its path, and every frame in the order the fake saw them ({relay: "
+        "upgrade named, its path, its Authorization where it sent one, the extensions it "
+        "offered (Sec-WebSocket-Extensions) where it offered any, none of which the fake "
+        "agrees to, and every frame in the order the fake saw them ({relay: "
         "frame} sent, {client: frame} received, {relay sends: raw} a raw frame sent, the "
         "close frames by who sent them, the "
         "upgrade refused, or answered with a status and a location); the relay sends AUTH "

@@ -53,12 +53,15 @@ fn answer_of(attempt: &Value) -> Option<Answer> {
 }
 
 /// What a connection asked in its upgrade: its `Host`, its path and query,
-/// and its `Authorization` where it sent one.
+/// its `Authorization` where it sent one, and the extensions it offered
+/// (`Sec-WebSocket-Extensions`) where it offered any, none of which the
+/// fake agrees to.
 #[derive(Clone, Default)]
 struct Asked {
     host: String,
     path: String,
     authorization: Option<String>,
+    extensions: Option<String>,
 }
 
 impl Asked {
@@ -68,6 +71,9 @@ impl Asked {
         recorded["frames"] = Value::Array(frames);
         if let Some(authorization) = self.authorization {
             recorded["authorization"] = Value::from(authorization);
+        }
+        if let Some(extensions) = self.extensions {
+            recorded["extensions"] = Value::from(extensions);
         }
         recorded
     }
@@ -99,6 +105,7 @@ async fn upgraded(
             host: header("host").unwrap_or_default(),
             path: path.unwrap_or_default(),
             authorization: header("authorization"),
+            extensions: header("sec-websocket-extensions"),
         };
         let Some(status) = status else {
             return Ok(response);

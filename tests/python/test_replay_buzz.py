@@ -13,7 +13,10 @@ handed on, and what each reader reads, are Python's. Every case given
 otherwise is named, with the start of each difference, as the Rust replay
 names it (``buzz_replay``). websockets' readers of a relay URL and of a
 proxy are the crate's alone: the package calls neither, and the crate's
-replay holds them.
+replay holds them. websockets offers compression in every upgrade, which
+the native source does not: Python's offer is set apart from each
+connection, as the Rust replay sets it apart, and the native source's
+offer is compared, none.
 """
 
 from __future__ import annotations
@@ -37,7 +40,8 @@ class EverySessionAndReadingIsAsPython(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("roomkit.sources.buzz", "WARNING"):
             counts, wrong = await every_inbound()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 230, "named": 4, "the crate's": 30})
+        expected = {"as Python": 230, "named": 4, "the crate's": 30}
+        self.assertEqual(counts, {**expected, "connections offering compression": 272})
 
 
 if __name__ == "__main__":

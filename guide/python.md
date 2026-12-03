@@ -986,7 +986,14 @@ await BuzzAgent(kit, [relay]).run()
   UTF-8 fails the connection with websockets' close, 1007, but
   tungstenite keeps no byte of it: a character its next byte breaks is
   worded as an invalid start byte, and a fragmented text's close carries
-  no reason.
+  no reason. tungstenite offers no extension, where websockets offers
+  compression (`permessage-deflate`): a relay that compresses talks
+  compressed to RoomKit's source and plain to the native one, and a
+  message past the 1 MiB limit is closed on in other words, websockets'
+  `frame exceeds limit of 1048576 bytes`, without the size it
+  decompressed, where the native source says `frame with <size> bytes
+  exceeds limit of 1048576 bytes`. The replay's fake relay agrees to no
+  extension, so its cases are plain to both.
 - **No `client`**: the source holds no buzzkit `BuzzClient`; a host posts
   through `Buzz`.
 - **No huddle names**: `huddle_announcement_parser` and

@@ -1,8 +1,9 @@
 //! A local fake of a Buzz relay's WebSocket, as Python's capture served
 //! it: each connection the source makes is answered as the case's next
 //! attempt says, and every frame is recorded in the order the fake saw it,
-//! with the `Host` and the path the upgrade named, and its `Authorization`
-//! where it sent one.
+//! with the `Host` and the path the upgrade named, its `Authorization`
+//! where it sent one, and the extensions it offered where it offered any:
+//! the fake agrees to none, so every frame is sent and read plain.
 //!
 //! The fake listens on its port, on another (where a redirect may send the
 //! source) and, given the TLS of a server, on a third over TLS: whatever
@@ -129,9 +130,9 @@ impl RelayFake {
 
     /// The connections the fake took, once each ended and the source
     /// stopped ([`Script::stopped`]), as the fixture writes them: their
-    /// `Host`, path, `Authorization` and frames, each event the client signed written
-    /// `<id>`, `<sig>` and `<now>` once it checked, the fake's ports
-    /// written as their placeholders.
+    /// `Host`, path, `Authorization`, offered extensions and frames, each
+    /// event the client signed written `<id>`, `<sig>` and `<now>` once it
+    /// checked, the fake's ports written as their placeholders.
     pub async fn connections<V: Verifies>(&mut self) -> Value {
         if let Some(task) = self.task.take() {
             task.await.unwrap();
