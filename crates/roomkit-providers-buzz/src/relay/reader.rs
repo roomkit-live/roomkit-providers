@@ -1,7 +1,8 @@
 //! The reader of a connection to the relay: buzzkit's `_read_loop`. It
 //! answers the NIP-42 challenge, hands each OK to the publication it
 //! answers, and each event of the subscription on; it pings the relay as
-//! websockets does.
+//! websockets does. A frame buzzkit's reader fails on ends it, as it ends
+//! buzzkit's ([`super::frame`]).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,10 +16,10 @@ use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-use super::connection::{Answer, Item, SUBSCRIPTION, Shared, Sink, closed_before_auth, wire};
+use super::connection::{Answer, Item, Shared, Sink, closed_before_auth, wire};
+use super::frame::{self, Known, Read};
 use super::socket::Socket;
 use crate::agent::Agent;
-use crate::json::truthy;
 
 /// How often the relay is pinged, and how long its pong may take:
 /// websockets' `ping_interval` and `ping_timeout`.
@@ -48,6 +49,16 @@ impl Reader {
     }
 
     pub(super) async fn run(mut self) {
+        let failure = self.read_until_ended().await;
+        if let Some(words) = &failure {
+            tracing::warn!(error = %words, "the relay sent a frame buzzkit's reader fails on: the connection's subscription ends");
+        }
+        self.settle(failure);
+    }
+
+    /// Reads the relay's frames until the connection ends, or a frame
+    /// fails the reader: the words of that failure.
+    async fn read_until_ended(&mut self) -> Option<String> {
         let first = tokio::time::Instant::now() + PING_INTERVAL;
         let mut keepalive = tokio::time::interval_at(first, PING_INTERVAL);
         let mut pinged = false;
@@ -57,7 +68,7 @@ impl Reader {
                 _ = keepalive.tick() => {
                     if pinged {
                         self.unanswered_ping().await;
-                        break;
+                        return None;
                     }
                     pinged = true;
                     let ping = Message::Ping(Vec::new().into());
@@ -66,7 +77,7 @@ impl Reader {
                 }
             };
             let text = match received {
-                None | Some(Err(_)) => break,
+                None | Some(Err(_)) => return None,
                 Some(Ok(Message::Text(text))) => text.as_str().to_owned(),
                 Some(Ok(Message::Binary(bytes))) => String::from_utf8_lossy(&bytes).into_owned(),
                 Some(Ok(Message::Close(frame))) => {
@@ -82,11 +93,10 @@ impl Reader {
                 }
                 Some(Ok(Message::Ping(_) | Message::Frame(_))) => continue,
             };
-            if self.read(&text).await.is_err() {
-                break;
+            if let Err(failure) = self.read(&text).await {
+                return failure;
             }
         }
-        self.settle();
     }
 
     /// The end of a connection whose relay answered no ping in time:
@@ -106,13 +116,15 @@ impl Reader {
         );
     }
 
-    /// Settles what waits on the connection, once it ended: the AUTH, the
+    /// Settles what waits on the connection, once it ended: the AUTH, with
+    /// the words of the `failure` that ended the reader where one did, the
     /// publications, the subscription.
-    fn settle(&self) {
+    fn settle(&self, failure: Option<String>) {
         let mut wire = wire(&self.shared);
         let code = wire.close_code;
         if let Some(auth) = wire.auth.take() {
-            drop(auth.send(Err(closed_before_auth(code))));
+            let words = failure.unwrap_or_else(|| closed_before_auth(code));
+            drop(auth.send(Err(words)));
         }
         wire.pending.clear();
         if let Some(subscribed) = wire.subscribed.take() {
@@ -120,20 +132,28 @@ impl Reader {
         }
     }
 
-    /// Reads one frame of the relay. An error ends the reader, as one
-    /// raised in buzzkit's ends its task.
-    async fn read(&mut self, text: &str) -> Result<(), ()> {
-        let Ok(Value::Array(frame)) = serde_json::from_str::<Value>(text) else {
-            return Ok(());
+    /// Reads one frame of the relay. It ends the reader where the
+    /// connection ended (`None`), or where the frame fails it (its words).
+    async fn read(&mut self, text: &str) -> Result<(), Option<String>> {
+        let known = {
+            let wire = wire(&self.shared);
+            Known {
+                subscribed: wire.subscribed.is_some(),
+                pending: !wire.pending.is_empty(),
+            }
         };
-        let at = |index: usize| frame.get(index).cloned().unwrap_or(Value::Null);
-        match frame.first().and_then(Value::as_str) {
-            Some("EVENT") if at(1) == SUBSCRIPTION => self.handed(Item::Event(at(2))),
-            Some("OK") => self.answered(&at(1), &frame),
-            Some("AUTH") => return self.challenged(&at(1)).await,
-            Some("CLOSED") if at(1) == SUBSCRIPTION => self.handed(Item::Ended),
-            Some("NOTICE") => tracing::warn!(notice = %python_str(&at(1)), "relay NOTICE"),
-            _ => {}
+        match frame::read(text, known) {
+            Read::Skipped => {}
+            Read::Event(event) => self.handed(Item::Event(event)),
+            Read::Answered {
+                id,
+                accepted,
+                message,
+            } => self.answered(&id, accepted, message),
+            Read::Challenged(challenge) => return self.challenged(&challenge).await,
+            Read::Closed => self.handed(Item::Ended),
+            Read::Notice(notice) => tracing::warn!(notice = %python_str(&notice), "relay NOTICE"),
+            Read::Failed(words) => return Err(Some(words)),
         }
         Ok(())
     }
@@ -146,11 +166,9 @@ impl Reader {
 
     /// An OK: the AUTH's settles the connection, another the publication it
     /// answers.
-    fn answered(&self, id: &Value, frame: &[Value]) {
-        let accepted = frame.get(2).is_some_and(truthy);
-        let message = frame.get(3).cloned().unwrap_or_else(|| Value::from(""));
+    fn answered(&self, id: &Value, accepted: bool, message: Value) {
+        let Some(id) = id.as_str() else { return };
         let mut wire = wire(&self.shared);
-        let id = id.as_str().unwrap_or_default();
         if wire.auth_id.as_deref() == Some(id) {
             let settled = if accepted {
                 Ok(())
@@ -169,17 +187,18 @@ impl Reader {
         }
     }
 
-    /// The relay's challenge, answered with the agent's AUTH.
-    async fn challenged(&mut self, challenge: &Value) -> Result<(), ()> {
-        let challenge = challenge.as_str().ok_or(())?;
+    /// The relay's challenge, answered with the agent's AUTH: the reader
+    /// fails where the AUTH cannot be built, as buzzkit's fails where its
+    /// native code raises, and ends where it cannot be sent.
+    async fn challenged(&mut self, challenge: &str) -> Result<(), Option<String>> {
         let agent = &self.agent;
         let auth = agent
             .signer
             .auth(challenge, &agent.ws_url, agent.auth_tag.as_deref());
-        let auth = auth.map_err(|error| tracing::warn!(%error, "the AUTH could not be built"))?;
+        let auth = auth.map_err(Some)?;
         wire(&self.shared).auth_id = Some(auth.id.to_hex());
         let frame = format!("[\"AUTH\",{}]", auth.as_json());
         let sent = self.sink.lock().await.send(Message::text(frame)).await;
-        sent.map_err(|_| ())
+        sent.map_err(|_| None)
     }
 }
