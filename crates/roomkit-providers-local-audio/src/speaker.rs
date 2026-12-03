@@ -43,13 +43,13 @@ impl Speaker {
         }
     }
 
-    /// Returns the number of bytes over the 30-second limit.
     pub(super) fn buffered(&self) -> usize {
         self.samples.len()
     }
     pub(super) fn pending(&self) -> bool {
         self.playing || self.complete
     }
+    /// Returns the number of bytes excluded by the shared queue capacity or sample alignment.
     pub(super) fn append(&mut self, bytes: &[u8], reserved: usize) -> usize {
         if bytes.is_empty() {
             return 0;
@@ -60,8 +60,11 @@ impl Speaker {
             .saturating_sub(reserved);
         let samples = bytes.as_chunks::<2>().0.iter().copied().take(available);
         let accepted = samples.len() * 2;
+        if accepted == 0 {
+            return bytes.len();
+        }
         self.samples.extend(samples.map(i16::from_le_bytes));
-        self.playing |= accepted > 0;
+        self.playing = true;
         if self.phase == Playback::Interrupted {
             self.phase = Playback::Priming;
         }

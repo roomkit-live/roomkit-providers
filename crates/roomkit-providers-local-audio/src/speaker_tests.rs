@@ -127,3 +127,15 @@ fn realtime_speaker_buffer_is_bounded() {
     assert_eq!(block[0].to_le_bytes(), *b"12");
     assert_eq!(block[1].to_le_bytes(), *b"34");
 }
+
+#[test]
+fn rejected_packets_do_not_restart_the_idle_timer() {
+    let mut s = default_speaker();
+    append(&mut s, BLOCK);
+    let reserved = s.limit - BLOCK;
+    for _ in 0..5 {
+        assert_eq!(s.append(&[9, 0], reserved), 2);
+        assert_eq!(render(&mut s).1.written, 0);
+    }
+    assert_eq!(render(&mut s).1.written, BLOCK);
+}
