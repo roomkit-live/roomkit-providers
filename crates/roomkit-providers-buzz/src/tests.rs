@@ -13,7 +13,7 @@ use roomkit_core::model::{
     ChannelId, ChannelType, EventContent, EventSource, RoomEvent, RoomId, TextContent,
 };
 use serde_json::{Value, json};
-use tokio::io::AsyncReadExt as _;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
@@ -282,6 +282,80 @@ async fn a_post_that_failed_with_no_words_is_warned_of_with_none() {
             .unwrap();
         assert_eq!(sent.error.as_deref(), Some(named));
         assert_eq!(warning.as_deref(), Some("Buzz send failed: "));
+    }
+}
+
+/// A proxy that reads one request, answers it as the bridge accepts an
+/// event, and hands the request's head.
+async fn proxy_answering(listener: &TcpListener) -> String {
+    let (mut stream, _) = listener.accept().await.unwrap();
+    let mut read = Vec::new();
+    let mut buffer = [0; 4096];
+    let head_end = loop {
+        if let Some(at) = read.windows(4).position(|w| w == b"\r\n\r\n") {
+            break at + 4;
+        }
+        let count = stream.read(&mut buffer).await.unwrap();
+        assert!(count > 0, "the request ends before its head");
+        read.extend_from_slice(&buffer[..count]);
+    };
+    let head = String::from_utf8_lossy(&read[..head_end]).into_owned();
+    let length = head.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        name.eq_ignore_ascii_case("content-length")
+            .then(|| value.trim().parse::<usize>().unwrap())
+    });
+    while read.len() < head_end + length.unwrap_or(0) {
+        let count = stream.read(&mut buffer).await.unwrap();
+        read.extend_from_slice(&buffer[..count]);
+    }
+    let body = r#"{"event_id": "posted", "accepted": true, "message": ""}"#;
+    let answer = format!(
+        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(answer.as_bytes()).await.unwrap();
+    head
+}
+
+// httpx reads a proxy's port as Python's `int` reads it, a sign, a space
+// or an underscore in it, and posts through the proxy at its number, given
+// the user information as its credentials: the client is handed the proxy
+// as httpx writes it again.
+#[tokio::test]
+async fn a_proxy_whose_port_python_reads_is_posted_through_at_its_number() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let relay_url = "ws://relay.invalid";
+    for (name, proxy) in [
+        (
+            "HTTP_PROXY",
+            format!("http://us%65r:p%40ss@127.0.0.1:+{port}"),
+        ),
+        ("ALL_PROXY", format!("http://user:p@ss@127.0.0.1:0_{port}")),
+        ("http_proxy", format!("user:p%40ss@127.0.0.1: {port}")),
+    ] {
+        let variables = vec![(name.to_owned(), proxy.clone())];
+        let mut relay = relay_at(relay_url, |_| {});
+        let read = Duration::from_secs(5);
+        relay.agent_mut().bridge = Bridge::reading_for_in(variables, relay_url, AGENT_KEY, read);
+        let provider = Buzz::new(&relay);
+        let hello = agent_says("hello");
+        let answered = tokio::time::timeout(Duration::from_secs(10), proxy_answering(&listener));
+        let (sent, head) = tokio::join!(provider.send(&hello, RELAY_CHANNEL), answered);
+        let sent = sent.unwrap();
+        let head = head.unwrap_or_else(|_| panic!("{proxy}: the proxy got no request: {sent:?}"));
+        assert!(sent.success, "{proxy}");
+        assert!(
+            head.starts_with("POST http://relay.invalid/events HTTP/1.1\r\n"),
+            "{head}"
+        );
+        let credentials = "proxy-authorization: Basic dXNlcjpwQHNz\r\n";
+        assert!(
+            head.to_ascii_lowercase()
+                .contains(&credentials.to_ascii_lowercase()),
+            "{head}"
+        );
     }
 }
 

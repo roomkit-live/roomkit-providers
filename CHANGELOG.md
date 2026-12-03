@@ -28,6 +28,9 @@ nothing has been released yet.
 - `roomkit_providers_client::proxy_variables`: the proxy variables of an
   environment as Python's `getproxies_environment` reads them, for a
   provider that picks its proxy by rules of its own (RMK-2360).
+- `roomkit_providers_client::Client::new_in`: the client `Client::new`
+  builds, its proxy variables read of the variables given in place of the
+  process's, for a provider that reads them first itself (RMK-2371).
 - GPT-Live can delegate reasoning to an application backend. Text appends use the
   model’s 450-token limit for both hosted and application reasoning.
 
@@ -46,9 +49,11 @@ nothing has been released yet.
   and redirects, as Python's websockets reaches it; a frame websockets
   cannot read fails the connection with its close, in its words. A proxy
   variable httpx refuses fails each post in httpx's words, the piece of
-  the URL they name masked as RoomKit masks it (RMK-2371). Held to the
-  cases captured on RoomKit's Python provider and source, with buzzkit
-  0.3.2: sends 77 and 2 named, sessions and readings 260 and 4 named.
+  the URL they name masked as RoomKit masks it; one it takes is handed to
+  the HTTP client as httpx writes it again, a port in its number and a
+  name in IDNA (RMK-2371). Held to the cases captured on RoomKit's Python
+  provider and source, with buzzkit 0.3.2: sends 81 and 3 named, sessions
+  and readings 260 and 4 named.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
   `default_message_parser`), RoomKit's `DiscordBotProvider` and

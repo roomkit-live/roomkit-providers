@@ -54,7 +54,7 @@ pub(super) enum Refusal {
 }
 
 /// A URL httpx takes, each part as it writes it again. It holds the user
-/// information, and is never formatted.
+/// information whole, and is never formatted.
 pub(super) struct Url {
     /// The scheme, in lower case; empty when the URL names none.
     pub(super) scheme: String,
@@ -216,21 +216,23 @@ pub(super) fn read(url: &str) -> Result<Url, Refusal> {
 impl Url {
     /// The URL httpx's `repr` of it quotes: a password written `[secure]`.
     pub(super) fn shown(&self) -> String {
-        let user = match self.userinfo.split_once(':') {
-            Some((user, _)) => format!("{user}:[secure]@"),
-            None if self.userinfo.is_empty() => String::new(),
-            None => format!("{}@", self.userinfo),
+        let userinfo = match self.userinfo.split_once(':') {
+            Some((user, _)) => format!("{user}:[secure]"),
+            None => self.userinfo.clone(),
         };
-        let host = if self.host.contains(':') {
-            format!("[{}]", self.host)
-        } else {
-            self.host.clone()
-        };
-        let port = self
-            .port
-            .as_ref()
-            .map_or(String::new(), |port| format!(":{port}"));
-        let authority = [user, host, port].concat();
+        self.written_with(&userinfo)
+    }
+
+    /// The URL as httpx writes it again (`str()`), its user information
+    /// whole: what the HTTP client is handed in place of the proxy's
+    /// variable. It may hold a password, and is never formatted.
+    pub(super) fn dialed(&self) -> String {
+        self.written_with(&self.userinfo)
+    }
+
+    /// The URL, `userinfo` written in place of its user information.
+    fn written_with(&self, userinfo: &str) -> String {
+        let authority = self.authority_with(userinfo);
         let mut url = String::new();
         if !self.scheme.is_empty() {
             url.push_str(&self.scheme);
@@ -250,5 +252,27 @@ impl Url {
             url.push_str(fragment);
         }
         url
+    }
+
+    /// The authority, `userinfo` written in place of its user information:
+    /// an IPv6 address in brackets, a port httpx kept after a colon.
+    fn authority_with(&self, userinfo: &str) -> String {
+        let mut authority = String::new();
+        if !userinfo.is_empty() {
+            authority.push_str(userinfo);
+            authority.push('@');
+        }
+        if self.host.contains(':') {
+            authority.push('[');
+            authority.push_str(&self.host);
+            authority.push(']');
+        } else {
+            authority.push_str(&self.host);
+        }
+        if let Some(port) = &self.port {
+            authority.push(':');
+            authority.push_str(port);
+        }
+        authority
     }
 }

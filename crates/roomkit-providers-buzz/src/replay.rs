@@ -8,8 +8,9 @@
 //! on; the same reading of an event by each reader.
 //!
 //! A send case that names an environment (`config.environment`) is posted
-//! as in that environment: its proxy variables are the bridge's, whose
-//! every post fails where httpx refuses one of them.
+//! as in that environment: the bridge is built of its variables, every
+//! post failing where httpx refuses one of their proxies, and sent through
+//! those it takes.
 
 mod inbound;
 
@@ -30,7 +31,7 @@ use roomkit_providers_client::harness::self_test::REQUEST;
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
-use crate::bridge::Bridge;
+use crate::bridge::{Bridge, TIMEOUT};
 use crate::{Buzz, BuzzConfig, BuzzRelay};
 
 const FIXTURE: &str = include_str!("../tests/fixtures/python_buzz_cases.json");
@@ -60,10 +61,13 @@ struct ReplayedBuzz {
     /// Whether the source's client is taken away, as the capture takes it
     /// (`no client`): a provider over a source that is gone.
     no_client: bool,
+    /// Whether the bridge was built in the case's environment, and posts:
+    /// it is aimed at the fake through the environment's proxies.
+    proxied: bool,
     /// The bridge the source was built with, where the case's environment
     /// fails each post: the one the replay points and paces, which no post
     /// reaches.
-    unposted: Option<Bridge>,
+    stand_in: Option<Bridge>,
 }
 
 impl ReplayedBuzz {
@@ -73,6 +77,14 @@ impl ReplayedBuzz {
         }
         Buzz::new(&self.relay)
     }
+
+    /// The bridge the replay points and paces.
+    fn bridge(&mut self) -> &mut Bridge {
+        match &mut self.stand_in {
+            Some(bridge) => bridge,
+            None => &mut self.relay.agent_mut().bridge,
+        }
+    }
 }
 
 impl Replays for ReplayedBuzz {
@@ -80,28 +92,33 @@ impl Replays for ReplayedBuzz {
 
     fn built(config: &Value) -> Result<Self, ProviderError> {
         let channel = ChannelId::new("buzz").expect("a channel id");
-        let mut relay = BuzzRelay::new(BuzzConfig::read(config), channel, RELAY_CHANNEL)?;
-        let refused = environment_of(config).and_then(Bridge::refused_in);
-        let unposted =
-            refused.map(|refused| std::mem::replace(&mut relay.agent_mut().bridge, refused));
+        let read = BuzzConfig::read(config);
+        let (url, key) = (read.relay_url.clone(), read.private_key.clone());
+        let mut relay = BuzzRelay::new(read, channel, RELAY_CHANNEL)?;
+        let (mut proxied, mut stand_in) = (false, None);
+        if let Some(variables) = environment_of(config) {
+            let built = Bridge::reading_for_in(variables, &url, &key, TIMEOUT);
+            proxied = built.posts();
+            let replaced = std::mem::replace(&mut relay.agent_mut().bridge, built);
+            stand_in = (!proxied).then_some(replaced);
+        }
         Ok(Self {
             relay,
             no_client: config["source"] == "no client",
-            unposted,
+            proxied,
+            stand_in,
         })
     }
 
     fn client(&mut self) -> &mut Client {
-        match &mut self.unposted {
-            Some(bridge) => bridge.client_mut(),
-            None => self.relay.agent_mut().bridge.client_mut(),
-        }
+        self.bridge().client_mut()
     }
 
     fn point_at(&mut self, fake: SocketAddr) {
-        match &mut self.unposted {
-            Some(bridge) => bridge.point_at(fake),
-            None => self.relay.agent_mut().bridge.point_at(fake),
+        if self.proxied {
+            self.bridge().aim_at(fake);
+        } else {
+            self.bridge().point_at(fake);
         }
     }
 }
@@ -169,7 +186,23 @@ const REFUSED_AS_LOST: &str = "The fake serves a connection refused as one lost 
                                refusal too where nothing listens (All connection attempts \
                                failed), held by the bridge's own test.";
 
-const BY_ITS_OWN_RULE: [Entry; 2] = [
+/// Why an IPv6 range in `NO_PROXY` is no refusal.
+const IPV6_RANGE_READ: &str = "httpx 0.29 writes an IPv6 range of NO_PROXY (fd00::/8) as \
+                               all://[fd00::/8], whose port it does not read, and fails the \
+                               client: each post fails, in its words (Invalid port). The HTTP \
+                               client reads the range as one, and the bridge posts, here through \
+                               the case's proxy, where nothing listens.";
+
+const BY_ITS_OWN_RULE: [Entry; 3] = [
+    (
+        "a_proxy_and_an_ipv6_range_in_no_proxy",
+        IPV6_RANGE_READ,
+        &["the result"],
+        Instead {
+            requests: 0,
+            does: Does::Delivers(false, Some("All connection attempts failed")),
+        },
+    ),
     (
         "a_connection_refused",
         REFUSED_AS_LOST,
@@ -208,7 +241,7 @@ async fn every_call_replays_as_python() {
     let fixture = buzz::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBuzz>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (77, 2));
+    assert_eq!((as_python, named), (81, 3));
 }
 
 // The replay compares what it says it compares: each wrong refused.

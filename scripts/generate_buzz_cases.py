@@ -413,6 +413,10 @@ async def send_run(case: Case, fake: Fake, bridge: Bridge, waits: SourceWaits) -
         waits.pace.stopping.set()
         await asyncio.wait_for(task, DEADLINE)
     script.all_asked_for()
+    # A post through a proxy nothing listens on reaches no fake: its client
+    # was built, and no request is recorded.
+    if "environment" in case.config and not exchanges:
+        bridge.timeouts.clear()
     if len(bridge.timeouts) != len(exchanges):
         raise AssertionError(
             f"{case.name}: {len(bridge.timeouts)} clients, {len(exchanges)} requests"

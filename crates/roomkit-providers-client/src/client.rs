@@ -168,6 +168,24 @@ impl Client {
         Self::with_proxies(settings, Proxies::of_the_environment()?)
     }
 
+    /// The client [`new`](Self::new) builds, whose proxy variables are read
+    /// of `variables`, the variables of an environment in its order, in
+    /// place of the process's: for a provider that reads them itself
+    /// first, so that the client reads the same. The authorities a
+    /// server's certificate is checked against are read of the
+    /// environment, as `new` reads them.
+    ///
+    /// # Errors
+    ///
+    /// The failures of [`new`](Self::new), the proxy variables being
+    /// `variables`'.
+    pub fn new_in(
+        settings: Settings,
+        variables: impl IntoIterator<Item = (String, String)>,
+    ) -> Result<Self, Failure> {
+        Self::with_proxies(settings, Proxies::read(variables)?)
+    }
+
     /// A client for a managed local service. Requests bypass every proxy.
     ///
     /// # Errors

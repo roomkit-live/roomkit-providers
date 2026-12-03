@@ -1,10 +1,12 @@
-//! What a post fails with where httpx, which buzzkit builds its client with
-//! at each post, refuses a proxy the environment names: httpx's words, as
-//! RoomKit's provider gives them (`without_refused_url_pieces`), the piece
-//! of the URL they repeat written `'***'` and a proxy whose scheme httpx
-//! refuses named without its user information. Nothing of a password is
-//! written: the one piece of a URL left is what follows the last `@` of a
-//! proxy whose scheme httpx refuses.
+//! What httpx, which buzzkit builds its client with at each post, makes of
+//! the proxies the environment names: the words each post fails with where
+//! it refuses one, as RoomKit's provider gives them
+//! (`without_refused_url_pieces`), the piece of the URL they repeat written
+//! `'***'` and a proxy whose scheme httpx refuses named without its user
+//! information; else the proxies as httpx writes them again, which the HTTP
+//! client is handed. Nothing of a password is written in the words: the
+//! one piece of a URL left is what follows the last `@` of a proxy whose
+//! scheme httpx refuses.
 //!
 //! httpx reads the proxies urllib reads of the environment
 //! ([`proxy_variables`]): `http`'s, then `https`'s, then `all`'s, each with
@@ -15,22 +17,33 @@
 use roomkit_core::rules::python_repr;
 use roomkit_providers_client::proxy_variables;
 
-use super::httpx_url::{self, Refusal};
+use super::httpx_url::{self, Refusal, Url};
 use crate::json::python_strip;
 use crate::user_information::without_user_information;
 
 /// The schemes of a proxy httpx takes.
 const PROXY_SCHEMES: [&str; 4] = ["http", "https", "socks5", "socks5h"];
 
-/// What each post fails with in the environment of `variables`, where
-/// httpx refuses a proxy they name; `None` where it takes each, or refuses
-/// one in words not written here (a port that holds a sign past ASCII).
-pub(super) fn refusal(variables: impl IntoIterator<Item = (String, String)>) -> Option<String> {
-    let named = proxy_variables(variables);
-    let exempted = named.get("no").map_or("", String::as_str);
-    if exempted.split(',').any(|entry| python_strip(entry) == "*") {
-        return None;
+/// The variables the HTTP client is built with in the environment of
+/// `variables`, an environment's in its order: each proxy httpx takes as
+/// httpx writes it again (a port in its number, a name in IDNA), with the
+/// entries of `NO_PROXY`. They are `variables` themselves where httpx reads
+/// no proxy, or where whether it takes one is not decided here (a port in
+/// digits past ASCII). They may hold a password, and are never formatted.
+///
+/// # Errors
+///
+/// The words each post fails with, where httpx refuses a proxy.
+pub(super) fn as_httpx_reads(
+    variables: Vec<(String, String)>,
+) -> Result<Vec<(String, String)>, String> {
+    let named = proxy_variables(variables.iter().cloned());
+    let exempted = named.get("no");
+    let star = |entries: &String| entries.split(',').any(|entry| python_strip(entry) == "*");
+    if exempted.is_some_and(star) {
+        return Ok(variables);
     }
+    let mut read = Vec::new();
     for scheme in ["http", "https", "all"] {
         let Some(written) = named.get(scheme) else {
             continue;
@@ -40,22 +53,25 @@ pub(super) fn refusal(variables: impl IntoIterator<Item = (String, String)>) -> 
         } else {
             format!("http://{written}")
         };
-        if let Err(said) = refused(&url) {
-            return said;
+        match taken(&url) {
+            Ok(url) => read.push((format!("{scheme}_proxy"), url.dialed())),
+            Err(Some(words)) => return Err(words),
+            Err(None) => return Ok(variables),
         }
     }
-    None
+    read.extend(exempted.map(|entries| ("no_proxy".to_owned(), entries.clone())));
+    Ok(read)
 }
 
-/// Whether httpx takes `url` as a proxy's.
+/// `url` as httpx reads it as a proxy's.
 ///
 /// # Errors
 ///
 /// The words of its refusal, or `None` where it is not decided here.
-fn refused(url: &str) -> Result<(), Option<String>> {
+fn taken(url: &str) -> Result<Url, Option<String>> {
     let read = httpx_url::read(url).map_err(words)?;
     if PROXY_SCHEMES.contains(&read.scheme.as_str()) {
-        return Ok(());
+        return Ok(read);
     }
     let named = masked(&read.shown());
     Err(Some(format!("Unknown scheme for proxy URL URL({named})")))
@@ -105,28 +121,59 @@ fn masked(url: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::refusal;
+    use super::as_httpx_reads;
 
-    fn under(name: &str, value: &str) -> Option<String> {
-        refusal([(name.to_owned(), value.to_owned())])
+    /// What the HTTP client is handed in the environment of `name` set to
+    /// `value`, or the words each post fails with.
+    fn under(name: &str, value: &str) -> Result<Vec<(String, String)>, String> {
+        as_httpx_reads(vec![(name.to_owned(), value.to_owned())])
     }
 
-    // What httpx takes is no refusal: a proxy it reads, a SOCKS one (the
-    // HTTP client refuses it in its own words), a name past ASCII that ends
-    // on the root's dot or holds an ideographic one, and a port Python's
-    // `int` may read, in digits past ASCII, which is not decided here.
+    fn handed(proxy: &str) -> Vec<(String, String)> {
+        vec![("https_proxy".to_owned(), proxy.to_owned())]
+    }
+
+    // What httpx takes is handed to the client as httpx writes it again: a
+    // port in its number, a name past ASCII in IDNA, with the root's dot it
+    // ends on; a SOCKS proxy, which the client refuses in its own words. A
+    // port in digits past ASCII is not decided here: the client reads the
+    // variable as it is.
     #[test]
-    fn a_proxy_httpx_may_take_is_refused_in_no_words_of_httpx() {
+    fn a_proxy_httpx_takes_is_handed_as_httpx_writes_it() {
         let taken = [
-            "http://user:pw@proxy.example:3128",
-            "socks5://proxy.example:1080",
-            "http://u:pw@\u{fc}.example.:3128",
-            "http://u:pw@\u{fc}\u{3002}example:3128",
-            "http://proxy.example:\u{ff13}128",
+            (
+                "http://user:pw@proxy.example:3128",
+                "http://user:pw@proxy.example:3128",
+            ),
+            (
+                "HTTP://User:p w@Proxy.Example:+80/a/../b",
+                "http://User:p%20w@proxy.example:80/b",
+            ),
+            ("http://u:pw@127.0.0.1:-0", "http://u:pw@127.0.0.1:0"),
+            ("http://u:pw@127.0.0.1:0_3128", "http://u:pw@127.0.0.1:3128"),
+            ("http://u:pw@127.0.0.1: 3128", "http://u:pw@127.0.0.1:3128"),
+            (
+                "http://u:pw@\u{fc}.example.:3128",
+                "http://u:pw@xn--tda.example.:3128",
+            ),
+            (
+                "http://u:pw@\u{fc}\u{3002}example:3128",
+                "http://u:pw@xn--tda.example:3128",
+            ),
+            ("socks5://proxy.example:1080", "socks5://proxy.example:1080"),
         ];
-        for written in taken {
-            assert_eq!(under("HTTPS_PROXY", written), None, "{written}");
+        for (written, proxy) in taken {
+            assert_eq!(
+                under("HTTPS_PROXY", written),
+                Ok(handed(proxy)),
+                "{written}"
+            );
         }
+        let undecided = "http://proxy.example:\u{ff13}128";
+        assert_eq!(
+            under("HTTPS_PROXY", undecided),
+            Ok(vec![("HTTPS_PROXY".to_owned(), undecided.to_owned())])
+        );
     }
 
     // A port Python's `int` does not read, a sign past ASCII that is no
@@ -142,8 +189,42 @@ mod tests {
             ("http://u\u{308}.example:3128", name),
         ];
         for (written, words) in refused {
-            let said = under("HTTPS_PROXY", written);
-            assert_eq!(said.as_deref(), Some(words), "{written}");
+            assert_eq!(
+                under("HTTPS_PROXY", written),
+                Err(words.to_owned()),
+                "{written}"
+            );
         }
+    }
+
+    // The client reads the proxies and NO_PROXY httpx read: under a star,
+    // none, and the variables as they are.
+    #[test]
+    fn the_client_reads_the_variables_httpx_read() {
+        let variables = vec![
+            ("REQUEST_METHOD".to_owned(), "GET".to_owned()),
+            (
+                "HTTP_PROXY".to_owned(),
+                "http://ignored.example:1".to_owned(),
+            ),
+            ("all_proxy".to_owned(), "proxy.example:+3128".to_owned()),
+            ("NO_PROXY".to_owned(), "example.org".to_owned()),
+        ];
+        let handed = vec![
+            (
+                "all_proxy".to_owned(),
+                "http://proxy.example:3128".to_owned(),
+            ),
+            ("no_proxy".to_owned(), "example.org".to_owned()),
+        ];
+        assert_eq!(as_httpx_reads(variables), Ok(handed));
+        let starred = vec![
+            (
+                "HTTPS_PROXY".to_owned(),
+                "http://proxy.example:s3'cr".to_owned(),
+            ),
+            ("no_proxy".to_owned(), "example.org, *".to_owned()),
+        ];
+        assert_eq!(as_httpx_reads(starred.clone()), Ok(starred));
     }
 }
