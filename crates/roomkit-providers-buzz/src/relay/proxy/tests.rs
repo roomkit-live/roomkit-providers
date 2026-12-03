@@ -64,6 +64,34 @@ fn a_proxy_refused_is_worded_without_its_credentials() {
     assert_eq!((proxy.host.as_str(), proxy.port), ("p.invalid", 80));
 }
 
+// The words leave out what precedes the last `@`, the scheme kept where
+// a `://` precedes it, whatever the proxy's form: one with no `//`, or
+// one whose user information holds a sign the split drops.
+#[test]
+fn no_form_of_a_proxy_puts_its_credentials_in_the_words() {
+    let refused = |written: &str| Proxy::read(written).unwrap_err();
+    assert_eq!(
+        refused("user:secret@proxy.corp:3128"),
+        "proxy.corp:3128 isn't a valid proxy: scheme user isn't supported"
+    );
+    assert_eq!(
+        refused("http:user:secret@proxy.invalid"),
+        "proxy.invalid isn't a valid proxy: hostname isn't provided"
+    );
+    assert_eq!(
+        refused("http://user:sec\tret@proxy.invalid:1/path"),
+        "http://proxy.invalid:1/path isn't a valid proxy: path is meaningless"
+    );
+    assert_eq!(
+        refused("http://user:pw@h:1/p"),
+        "http://h:1/p isn't a valid proxy: path is meaningless"
+    );
+    assert_eq!(
+        refused("http://user:sec\r\nret@proxy.invalid:1/path"),
+        "http://proxy.invalid:1/path isn't a valid proxy: path is meaningless"
+    );
+}
+
 #[test]
 fn the_connect_names_the_target_and_the_credentials() {
     let proxy = Proxy::read("http://us%40er:p%3Ass@p.invalid:3128").unwrap();

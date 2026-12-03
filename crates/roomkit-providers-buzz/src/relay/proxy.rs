@@ -134,7 +134,7 @@ impl Proxy {
         let invalid = |reason: String| {
             format!(
                 "{} isn't a valid proxy: {reason}",
-                without_user_information(written, &split)
+                without_user_information(written)
             )
         };
         if !SCHEMES.contains(&split.scheme.as_str()) {
@@ -242,11 +242,18 @@ impl Proxy {
     }
 }
 
-/// `written` without the user information its network location holds.
-fn without_user_information(written: &str, split: &Split) -> String {
-    match split.netloc.rsplit_once('@') {
-        Some((information, _)) => written.replacen(&format!("{information}@"), "", 1),
-        None => written.to_owned(),
+/// `written` without its user information, as RoomKit's Python words a
+/// proxy it refuses: unchanged where it holds no `@`; else its scheme and
+/// `://`, where the text before its last `@` holds one, then what follows
+/// its last `@`. Read on the text as written, whatever form the proxy has
+/// (no `//`, a sign the split drops), so that no part of a password stays.
+fn without_user_information(written: &str) -> String {
+    let Some((before, after)) = written.rsplit_once('@') else {
+        return written.to_owned();
+    };
+    match before.split_once("://") {
+        Some((scheme, _)) => format!("{scheme}://{after}"),
+        None => after.to_owned(),
     }
 }
 
