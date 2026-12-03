@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_buzz_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "84934f22db6b59cf6364a9cdaab345836f5b0fb1",
+ "roomkit_commit": "d81a6fe9cf1536bc4d4e8218125ecd07bc8a3995",
  "roomkit_dirty": false,
  "buzzkit_version": "0.3.1",
  "pydantic_version": "2.13.5",
@@ -33992,6 +33992,717 @@
    }
   },
   {
+   "name": "a_relay_url_with_credentials_refused",
+   "kinds": [
+    "redirect"
+   ],
+   "call": "redirect",
+   "config": {
+    "relay_url": "ws://user:s3cret@127.0.0.1:<port>/#f",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "ws://127.0.0.1:<port>/#f isn't a valid URI: fragment identifier is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "ws://127.0.0.1:<port>/#f isn't a valid URI: fragment identifier is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_relay_url_whose_password_holds_a_slash",
+   "kinds": [
+    "redirect"
+   ],
+   "call": "redirect",
+   "config": {
+    "relay_url": "wss://user:se/s3cret@relay.local",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "Port could not be cast to integer value as '***'"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "Port could not be cast to integer value as '***'"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_relay_with_an_at_sign_in_its_path_unreachable",
+   "kinds": [
+    "redirect"
+   ],
+   "call": "redirect",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>/a@b",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "refused": true
+     },
+     {
+      "refused": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "[Errno 111] Connect call failed ('127.0.0.1', <port>)"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "[Errno 111] Connect call failed ('127.0.0.1', <port>)"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_redirect_from_a_relay_url_with_credentials_refused",
+   "kinds": [
+    "redirect"
+   ],
+   "call": "redirect",
+   "config": {
+    "relay_url": "ws://user:s3cret@127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "upgrade_refused": 302,
+      "location": "/relay#f"
+     },
+     {}
+    ]
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "authorization": "Basic dXNlcjpzM2NyZXQ=",
+      "frames": [
+       {
+        "relay answers the upgrade": {
+         "status": 302,
+         "location": "/relay#f"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<port>",
+      "path": "/",
+      "authorization": "Basic dXNlcjpzM2NyZXQ=",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "ws://user:s3cret@127.0.0.1:<port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "ws://127.0.0.1:<port>/relay#f isn't a valid URI: fragment identifier is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
+   "name": "a_secure_relay_redirected_to_ws_with_credentials",
+   "kinds": [
+    "redirect"
+   ],
+   "call": "redirect",
+   "config": {
+    "relay_url": "wss://127.0.0.1:<tls port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "upgrade_refused": 301,
+      "location": "ws://user:a@s3cret@127.0.0.1:<port>/relay"
+     },
+     {}
+    ],
+    "environment": {
+     "SSL_CERT_FILE": "<authority file>"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [
+     {
+      "host": "127.0.0.1:<tls port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay answers the upgrade": {
+         "status": 301,
+         "location": "ws://user:a@s3cret@127.0.0.1:<port>/relay"
+        }
+       }
+      ]
+     },
+     {
+      "host": "127.0.0.1:<tls port>",
+      "path": "/",
+      "frames": [
+       {
+        "relay": [
+         "AUTH",
+         "roomkit-capture-challenge-2"
+        ]
+       },
+       {
+        "client": [
+         "AUTH",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 22242,
+          "tags": [
+           [
+            "challenge",
+            "roomkit-capture-challenge-2"
+           ],
+           [
+            "relay",
+            "wss://127.0.0.1:<tls port>"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 9000,
+          "tags": [
+           [
+            "h",
+            "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+           ],
+           [
+            "p",
+            "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98"
+           ],
+           [
+            "role",
+            "bot"
+           ]
+          ],
+          "content": "",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "REQ",
+         "sub",
+         {
+          "kinds": [
+           9
+          ],
+          "#h": [
+           "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
+          ]
+         }
+        ]
+       },
+       {
+        "relay": [
+         "EOSE",
+         "sub"
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "online"
+           ]
+          ],
+          "content": "online",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "EVENT",
+         {
+          "id": "<id>",
+          "pubkey": "9411af7195846a7309f45e5eaf4ba39729fc06be0501e67065fd37e601a63f98",
+          "created_at": "<now>",
+          "kind": 20001,
+          "tags": [
+           [
+            "status",
+            "offline"
+           ]
+          ],
+          "content": "offline",
+          "sig": "<sig>"
+         }
+        ]
+       },
+       {
+        "relay": [
+         "OK",
+         "<answered id>",
+         true,
+         ""
+        ]
+       },
+       {
+        "client": [
+         "CLOSE",
+         "sub"
+        ]
+       },
+       {
+        "client closes": {
+         "code": 1000,
+         "reason": ""
+        }
+       }
+      ]
+     }
+    ],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 30.0,
+      "from": "the presence heartbeat"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "cannot follow redirect to non-secure URI ws://127.0.0.1:<port>/relay"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "connected",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
    "name": "a_redirect_not_kept_for_the_next_connection",
    "kinds": [
     "redirect"
@@ -40792,7 +41503,7 @@
      ],
      [
       "error",
-      "ws://user@127.0.0.1:<port> isn't a valid URI: username provided without password"
+      "ws://127.0.0.1:<port> isn't a valid URI: username provided without password"
      ],
      [
       "reconnecting",
@@ -40800,7 +41511,7 @@
      ],
      [
       "error",
-      "ws://user@127.0.0.1:<port> isn't a valid URI: username provided without password"
+      "ws://127.0.0.1:<port> isn't a valid URI: username provided without password"
      ],
      [
       "reconnecting",

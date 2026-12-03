@@ -41,9 +41,14 @@ while let Some(event) = events.recv().await {
   as its `Authorization`, and a URL that is no ASCII is written in IDNA
   as Python's codec writes it (IDNA 2003) and quoted. An `https` proxy is
   reached over TLS, a secure relay's TLS within it; a SOCKS proxy fails
-  the connection, as websockets fails without `python-socks`. One difference: the bytes a
-  proxy sends after its 2xx are kept for the tunnel, as RFC 9110 has it,
-  where websockets drops them.
+  the connection, as websockets fails without `python-socks`. One
+  difference: the bytes a proxy sends after its 2xx are kept for the
+  tunnel, as RFC 9110 has it, where websockets drops them. The source's
+  errors and the configuration's `Debug` leave out the user information
+  of the relay URL and of the proxy. `tungstenite` logs the upgrade
+  request at TRACE, its `Authorization` included, as websockets logs it at
+  DEBUG: where the relay URL carries credentials, keep `tungstenite` above
+  TRACE.
 - `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP
   bridge (`POST /events`, NIP-98), as the source's agent.
 - The events are built, signed and verified by Block's `buzz-sdk` and

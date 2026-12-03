@@ -892,6 +892,53 @@ run(
     given=config(relay_url=SECURE_RELAY),
     environment=TRUSTED,
 )
+# A relay URL's user information is left out of the words of a failure, as
+# a proxy's is: the URL refused, or a redirect from it not followed, or to
+# a URL with credentials of its own.
+run(
+    "a_relay_url_with_credentials_refused",
+    MOVED,
+    MOVED,
+    Attempt(unreached=True),
+    Attempt(unreached=True),
+    given=config(relay_url="ws://user:s3cret@127.0.0.1:<port>/#f"),
+)
+# A password's piece urllib reads as a port, the authority ended at its "/",
+# is written *** in the words.
+run(
+    "a_relay_url_whose_password_holds_a_slash",
+    MOVED,
+    MOVED,
+    Attempt(unreached=True),
+    Attempt(unreached=True),
+    given=config(relay_url="wss://user:se/s3cret@relay.local"),
+)
+# A URL whose port reads, with an "@" in its path: a failure's words are
+# left as they are.
+run(
+    "a_relay_with_an_at_sign_in_its_path_unreachable",
+    MOVED,
+    MOVED,
+    *[Attempt(refused=True)] * 2,
+    given=config(relay_url="ws://127.0.0.1:<port>/a@b"),
+)
+run(
+    "a_redirect_from_a_relay_url_with_credentials_refused",
+    MOVED,
+    MOVED,
+    unfollowed(302, "/relay#f"),
+    Attempt(),
+    given=config(relay_url="ws://user:s3cret@127.0.0.1:<port>"),
+)
+run(
+    "a_secure_relay_redirected_to_ws_with_credentials",
+    MOVED,
+    MOVED,
+    unfollowed(301, "ws://user:a@s3cret@127.0.0.1:<port>/relay"),
+    Attempt(),
+    given=config(relay_url=SECURE_RELAY),
+    environment=TRUSTED,
+)
 run(
     "a_redirect_not_kept_for_the_next_connection",
     MOVED,

@@ -49,6 +49,7 @@ use super::socket::{Transport, connected};
 use super::uri::Target;
 use super::url::{Split, idna, unquoted};
 use crate::json::python_strip;
+use crate::user_information::without_user_information;
 
 /// What websockets raises where a SOCKS proxy is named and `python-socks`
 /// is not installed, as with `roomkit[buzz]`.
@@ -262,32 +263,6 @@ impl Proxy {
             roomkit_providers_client::USER_AGENT
         )
     }
-}
-
-/// `written` without its user information, as RoomKit's Python words a
-/// proxy it refuses: unchanged where it holds no `@`; else what follows
-/// its last `@`, after the scheme and its `://` where what precedes the
-/// first `://` before that `@` is a scheme. Read on the text as written,
-/// whatever form the proxy has (no `//`, a `/`, `?`, `#` or `://` in the
-/// password), so that no part of a password stays.
-fn without_user_information(written: &str) -> String {
-    let Some((before, after)) = written.rsplit_once('@') else {
-        return written.to_owned();
-    };
-    match before.split_once("://") {
-        Some((scheme, _)) if is_a_scheme(scheme) => format!("{scheme}://{after}"),
-        _ => after.to_owned(),
-    }
-}
-
-/// Whether `text` is a URI scheme (RFC 3986): a letter, then letters,
-/// digits, `+`, `.` or `-`.
-fn is_a_scheme(text: &str) -> bool {
-    let mut bytes = text.bytes();
-    bytes
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic())
-        && bytes.all(|byte| byte.is_ascii_alphanumeric() || b"+.-".contains(&byte))
 }
 
 /// The status of a proxy's answer, as websockets reads it: a status line

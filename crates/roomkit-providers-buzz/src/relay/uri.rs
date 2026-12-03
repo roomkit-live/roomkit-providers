@@ -2,7 +2,7 @@
 //! redirect websockets follows from it.
 //!
 //! Its user information, each part unquoted strictly, is what the upgrade's
-//! `Authorization` sends. A URI that is no ASCII is an IRI, written as a
+//! `Authorization` sends; the words of a URI refused leave it out. A URI that is no ASCII is an IRI, written as a
 //! URI as websockets writes it: its host in IDNA, its path and its query
 //! quoted, the delimiters of RFC 3987 kept.
 
@@ -12,6 +12,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
 use super::url::{Split, idna, joined, quoted, unquoted};
+use crate::user_information::without_user_information;
 
 /// What a quoted path or query keeps as it is: websockets' `DELIMS`.
 const DELIMS: &str = ":/?#[]@!$&'()*+,;=";
@@ -61,10 +62,12 @@ impl Target {
     /// # Errors
     ///
     /// websockets' words of a URI it refuses (`<uri> isn't a valid URI:
-    /// scheme isn't ws or wss`), Python's of one `urlsplit` refuses, or of
-    /// user information that does not decode.
+    /// scheme isn't ws or wss`), the URI without its user information;
+    /// Python's of one `urlsplit` refuses, or of user information that
+    /// does not decode.
     pub(crate) fn read(uri: &str) -> Result<Self, String> {
-        let invalid = |reason: &str| format!("{uri} isn't a valid URI: {reason}");
+        let shown = without_user_information(uri);
+        let invalid = |reason: &str| format!("{shown} isn't a valid URI: {reason}");
         let split = Split::of(uri, "")?;
         let secure = match split.scheme.as_str() {
             "wss" => true,
@@ -201,7 +204,23 @@ mod tests {
         );
         assert_eq!(
             refused("ws://u@h/"),
-            "ws://u@h/ isn't a valid URI: username provided without password"
+            "ws://h/ isn't a valid URI: username provided without password"
+        );
+    }
+
+    // The words leave out the user information, which websockets sends as
+    // Basic auth: by the rule a proxy's follows.
+    #[test]
+    fn a_uri_refused_is_worded_without_its_credentials() {
+        let refused = |uri: &str| Target::read(uri).unwrap_err();
+        assert_eq!(
+            refused("ws://user:s3cret@h/#f"),
+            "ws://h/#f isn't a valid URI: fragment identifier is meaningless"
+        );
+        let from = Target::read("ws://user:s3cret@h/").unwrap();
+        assert_eq!(
+            redirected("ws://user:s3cret@h/", &from, "/x#f").unwrap_err(),
+            "ws://h/x#f isn't a valid URI: fragment identifier is meaningless"
         );
     }
 

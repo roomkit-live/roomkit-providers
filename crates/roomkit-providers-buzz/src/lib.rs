@@ -51,6 +51,7 @@ mod relay;
 mod replay;
 #[cfg(test)]
 mod tests;
+mod user_information;
 
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_providers_client::Failure;

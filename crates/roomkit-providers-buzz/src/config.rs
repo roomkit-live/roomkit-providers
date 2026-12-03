@@ -5,6 +5,7 @@ use std::fmt;
 use roomkit_ai::ProviderError;
 
 use crate::refused;
+use crate::user_information::without_user_information;
 
 /// The words of an owner that is no Nostr public key: Python's validator's.
 const NOT_AN_OWNER: &str = "owner_pubkey must be a 64-character hex Nostr pubkey";
@@ -163,7 +164,7 @@ impl fmt::Debug for BuzzConfig {
     /// The configuration without its secret key.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("BuzzConfig")
-            .field("relay_url", &self.relay_url)
+            .field("relay_url", &without_user_information(&self.relay_url))
             .field("private_key", &"<hidden>")
             .field("ignore_own", &self.ignore_own)
             .field("auto_join", &self.auto_join)
@@ -250,5 +251,21 @@ mod tests {
     fn no_debug_form_shows_the_key() {
         let shown = format!("{:?}", BuzzConfig::new("wss://r", "secret-key"));
         assert!(!shown.contains("secret-key"), "{shown}");
+    }
+
+    // websockets sends a relay URL's user information as Basic auth: the
+    // debug form shows the URL as the source's errors write it.
+    #[test]
+    fn no_debug_form_shows_the_relay_url_s_credentials() {
+        let config = BuzzConfig::new("wss://user:s3cret@relay.example/", "key");
+        let shown = format!("{config:?}");
+        assert!(
+            !shown.contains("s3cret") && !shown.contains("user"),
+            "{shown}"
+        );
+        assert!(
+            shown.contains(r#"relay_url: "wss://relay.example/""#),
+            "{shown}"
+        );
     }
 }

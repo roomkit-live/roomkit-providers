@@ -3,6 +3,7 @@
 
 mod backoff;
 mod connection;
+mod failure;
 mod frame;
 mod handle;
 pub(crate) mod pace;

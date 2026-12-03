@@ -9,6 +9,7 @@ use tokio::task::JoinHandle;
 
 use super::backoff::{Backoff, LASTING_CONNECTION};
 use super::connection::{Connection, Item};
+use super::failure;
 use super::pace::Pace;
 use super::reach::Reach;
 use super::state::{RelayStatus, Shared};
@@ -220,7 +221,7 @@ impl Runner {
             Ended::StoppedItself => {}
             Ended::Lost => connection.ended().await,
             Ended::Failed(words) => {
-                self.failed(words, close_code);
+                self.failed(&words, close_code);
                 connection.ended().await;
             }
         }
@@ -257,7 +258,7 @@ impl Runner {
             }
             Err(unmade) => unmade,
         };
-        self.failed(unmade.words, unmade.close_code);
+        self.failed(&unmade.words, unmade.close_code);
         Err(unmade.close_code)
     }
 
@@ -282,7 +283,10 @@ impl Runner {
     }
 
     /// A connection that failed: an error, unless the relay was restarting.
-    fn failed(&self, words: String, close_code: Option<u16>) {
+    /// Its words leave out the credentials they would give away
+    /// ([`failure::said`]).
+    fn failed(&self, words: &str, close_code: Option<u16>) {
+        let words = failure::said(words, &self.setup.config.relay_url);
         let channel = &self.setup.channel_id;
         if close_code == Some(GRACEFUL_RESTART) {
             tracing::info!(%channel, "Buzz relay restarting (close code 1012), reconnecting");
