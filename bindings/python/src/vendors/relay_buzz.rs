@@ -203,6 +203,10 @@ impl BuzzVendor for BuzzRelayVendor {
         Box::pin(relay.relay.close())
     }
 
+    fn close_now(relay: &Held) -> Waiting<'static, ()> {
+        Box::pin(relay.relay.close_now())
+    }
+
     fn until_handled(relay: &Held, count: usize) -> Waiting<'_, ()> {
         Box::pin(relay.relay.until_handled(count))
     }

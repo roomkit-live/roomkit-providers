@@ -138,6 +138,8 @@ trait HeldRelay: Send + Sync {
 
     fn dyn_close(&self) -> Boxed<'static, ()>;
 
+    fn dyn_close_now(&self) -> Boxed<'static, ()>;
+
     fn dyn_until_handled(&self, count: usize) -> Boxed<'_, ()>;
 
     fn dyn_statuses_handed(&self) -> usize;
@@ -188,6 +190,10 @@ impl<V: BuzzVendor> HeldRelay for Holding<V> {
 
     fn dyn_close(&self) -> Boxed<'static, ()> {
         V::close(&self.relay)
+    }
+
+    fn dyn_close_now(&self) -> Boxed<'static, ()> {
+        V::close_now(&self.relay)
     }
 
     fn dyn_until_handled(&self, count: usize) -> Boxed<'_, ()> {
@@ -362,6 +368,23 @@ impl PythonBuzzRelay {
         guarded(py, &label, || {
             fork::ensure_unforked()?;
             let closed = self.held()?.dyn_close();
+            runtime::call(py, &label, async move {
+                closed.await;
+                Ok(())
+            })
+        })
+    }
+
+    /// Closes the source's connection now, as Python's stop closes its
+    /// client once cancelled: the end a stop began skips the rest of its
+    /// goodbye, ends its subscription and closes; a source no stop ended
+    /// closes as `close` does. An awaitable, done once it is closed. Begun
+    /// at the call, as `stop`.
+    fn close_now<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let label = self.label.clone();
+        guarded(py, &label, || {
+            fork::ensure_unforked()?;
+            let closed = self.held()?.dyn_close_now();
             runtime::call(py, &label, async move {
                 closed.await;
                 Ok(())

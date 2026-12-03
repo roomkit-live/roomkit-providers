@@ -954,11 +954,10 @@ await BuzzAgent(kit, [relay]).run()
   in its words, at its level. What the host's `parser` or emit raises ends
   the connection in RoomKit's words of a failure, each URL's user
   information left out. A start cancelled without a stop closes the
-  connection with no goodbye, as RoomKit's closes its client. A stop, once
-  begun, closes the connection even when it is cut, as RoomKit's does; it
-  says the whole goodbye first, where RoomKit's, cut during the goodbye,
-  skips the rest of it. The configuration's `repr` shows the relay's URL as
-  RoomKit's does, without its user information.
+  connection with no goodbye, as RoomKit's closes its client. A stop cut
+  during its goodbye skips the rest of it and closes the connection before
+  the cut goes on, as RoomKit's does. The configuration's `repr` shows the
+  relay's URL as RoomKit's does, without its user information.
 - **Where the native source differs from buzzkit's**, as the crate's
   replay names it: a connection whose frame buzzkit's reader fails on is
   closed, where buzzkit's leaves it open.
