@@ -124,6 +124,9 @@ impl AiProvider for Uzu {
     fn supports_streaming(&self) -> bool {
         true
     }
+    fn supports_response_schema(&self) -> bool {
+        true
+    }
     fn supports_structured_streaming(&self) -> bool {
         true
     }
@@ -135,7 +138,12 @@ impl AiProvider for Uzu {
     }
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     fn generate_structured_stream<'a>(&'a self, request: &'a AiContext) -> ProviderStream<'a> {
-        self.runtime.events(&self.config, request)
+        roomkit_ai::checked_stream(
+            self.runtime.events(&self.config, request),
+            request,
+            "uzu",
+            |_| None,
+        )
     }
     #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
     fn generate_structured_stream<'a>(&'a self, _: &'a AiContext) -> ProviderStream<'a> {

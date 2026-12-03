@@ -15,6 +15,7 @@ roomkit-providers-client.workspace = true
 serde = { workspace = true, features = ["derive"] }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+serde_json.workspace = true
 tracing.workspace = true
 objc2 = "0.6"
 uzu = { git = "https://github.com/trymirai/uzu", rev = "087e511bb7f2db6c992c421bdef5ded2a20d4d0d" }

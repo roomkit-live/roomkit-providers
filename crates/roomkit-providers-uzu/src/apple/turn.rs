@@ -8,24 +8,22 @@ use roomkit_providers_client::{items::Yielder, reasoning::thinking_switch};
 use uzu::{
     session::chat::{ChatSessionStream, ChatSessionStreamChunk},
     types::{
-        basic::{ReasoningEffort, SamplingMethod},
+        basic::{Grammar, ReasoningEffort, ToolCall},
         session::chat::{
-            ChatMessage, ChatModelCapabilities, ChatReply, ChatReplyConfig, ChatReplyFinishReason,
-            ChatRole,
+            ChatContentBlock, ChatMessage, ChatModelCapabilities, ChatReply, ChatReplyConfig,
+            ChatReplyFinishReason, ChatRole,
         },
     },
 };
 
+use super::tools::Tools;
 use crate::{UzuConfig, error};
 
 pub(super) fn request(
     context: &AiContext,
     config: &UzuConfig,
 ) -> Result<(Vec<ChatMessage>, ChatReplyConfig), ProviderError> {
-    schema_for_generate(context, false, false, "uzu")?;
-    if !context.tools.is_empty() {
-        return Err(error("The Uzu provider accepts text chat without tools"));
-    }
+    let schema = schema_for_generate(context, true, false, "uzu")?;
     let mut messages = Vec::with_capacity(context.messages.len() + 1);
     if let Some(prompt) = &context.system_prompt {
         messages.push(ChatMessage::system().with_text(prompt.clone()));
@@ -35,9 +33,25 @@ pub(super) fn request(
             AiRole::System => ChatMessage::system(),
             AiRole::User => ChatMessage::user(),
             AiRole::Assistant => ChatMessage::assistant(),
-            AiRole::Tool => return Err(error("Uzu does not accept tool messages")),
+            AiRole::Tool => ChatMessage::tool(),
         };
+        let mut wrote_result = false;
         match &message.content {
+            AiMessageContent::Text(text) if message.role == AiRole::Tool => {
+                native = native.with_block(ChatContentBlock::ToolCallResult {
+                    identifier: message
+                        .metadata
+                        .get("tool_call_id")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned),
+                    name: message
+                        .metadata
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .map(str::to_owned),
+                    value: serde_json::Value::String(text.clone()).into(),
+                });
+            }
             AiMessageContent::Text(text) => native = native.with_text(text.clone()),
             AiMessageContent::Parts(parts) => {
                 for part in parts {
@@ -46,39 +60,52 @@ pub(super) fn request(
                         AiContentPart::Thinking(part) => {
                             native.with_reasoning(part.thinking.clone())
                         }
-                        AiContentPart::Image(_)
-                        | AiContentPart::ToolCall(_)
-                        | AiContentPart::ToolResult(_) => {
-                            return Err(error("Uzu accepts only text and reasoning content"));
+                        AiContentPart::ToolCall(call) => native.with_tool_call(ToolCall {
+                            identifier: Some(call.id.clone()),
+                            name: call.name.clone(),
+                            arguments: serde_json::Value::Object(call.arguments.clone()).into(),
+                        }),
+                        AiContentPart::Image(_) => {
+                            return Err(error("Uzu does not support image inputs"));
+                        }
+                        AiContentPart::ToolResult(result) => {
+                            let (text, images) = result.split_for_message();
+                            if !images.is_empty() {
+                                return Err(error("Uzu does not support images in tool results"));
+                            }
+                            if !native.content.is_empty() {
+                                let next = ChatMessage::for_role(native.role.clone());
+                                messages.push(std::mem::replace(&mut native, next));
+                            }
+                            // RoomKit can group parallel results. Each Uzu tool message
+                            // carries the id and name of the call it answers.
+                            messages.push(ChatMessage::tool().with_block(
+                                ChatContentBlock::ToolCallResult {
+                                    identifier: Some(result.tool_call_id.clone()),
+                                    name: Some(result.name.clone()),
+                                    value: serde_json::Value::String(text).into(),
+                                },
+                            ));
+                            wrote_result = true;
+                            continue;
                         }
                     }
                 }
             }
         }
-        messages.push(native);
-    }
-    if !context.temperature.is_finite() || context.temperature < 0.0 {
-        return Err(error("temperature must be finite and nonnegative"));
-    }
-    let sampling = if context.temperature == 0.0 {
-        SamplingMethod::Greedy {}
-    } else {
-        SamplingMethod::Stochastic {
-            temperature: Some(context.temperature),
-            top_k: None,
-            top_p: None,
-            min_p: None,
-            repetition_penalty: None,
-            suffix_repetition_length: None,
+        if !wrote_result || !native.content.is_empty() {
+            messages.push(native);
         }
-    };
+    }
     let limit = context.max_tokens.unwrap_or(config.max_tokens);
     if limit == 0 {
         return Err(error("max_tokens must be positive"));
     }
-    let settings = ChatReplyConfig::default()
+    let settings = super::sampling::settings(context)?
         .with_token_limit(Some(limit))
-        .with_sampling_method(sampling)
+        .with_grammar(schema.map(|schema| Grammar::JsonSchema {
+            schema: serde_json::Value::Object(schema.clone()).to_string(),
+        }))
         .with_tool_turn_limit(Some(0));
     Ok((messages, settings))
 }
@@ -108,6 +135,27 @@ pub(super) fn set_reasoning(
     if effort == ReasoningEffort::Disabled && !capabilities.supports_disable_reasoning {
         return Err(error("This Uzu model requires reasoning"));
     }
+    let has_levels = capabilities
+        .reasoning_efforts
+        .iter()
+        .any(|level| !matches!(level, ReasoningEffort::Default | ReasoningEffort::Disabled));
+    if !capabilities.supports_disable_reasoning && !has_levels {
+        return Ok(()); // The model always reasons, without an adjustable effort.
+    }
+    let effort = if matches!(effort, ReasoningEffort::Disabled | ReasoningEffort::Default) {
+        effort
+    } else if has_levels {
+        if !capabilities.reasoning_efforts.contains(&effort) {
+            return Err(error(format!(
+                "Unsupported reasoning effort {effort} for this Uzu model. Available: {:?}",
+                capabilities.reasoning_efforts
+            )));
+        }
+        effort
+    } else {
+        // A toggle-only template enables thinking at its native effort.
+        ReasoningEffort::Default
+    };
     if let Some(system) = messages
         .first_mut()
         .filter(|m| m.role == (ChatRole::System {}))
@@ -129,16 +177,19 @@ fn delta(previous: &mut String, current: Option<String>) -> Result<Option<String
     Ok(delta)
 }
 
-fn done(reply: &ChatReply, reason: &ChatReplyFinishReason, model: &str) -> StreamDone {
-    let finish_reason = match reason {
+fn finish_reason(reason: &ChatReplyFinishReason) -> FinishReason {
+    match reason {
         ChatReplyFinishReason::Stop => FinishReason::Stop,
         ChatReplyFinishReason::Length | ChatReplyFinishReason::ContextLimitReached => {
             FinishReason::Length
         }
         ChatReplyFinishReason::Cancelled => FinishReason::Error,
         ChatReplyFinishReason::Rejected => FinishReason::Refusal,
-        ChatReplyFinishReason::ToolCalls => FinishReason::UnexpectedCall,
-    };
+        ChatReplyFinishReason::ToolCalls => FinishReason::ToolCalls,
+    }
+}
+
+fn done(reply: &ChatReply, finish_reason: FinishReason, model: &str) -> StreamDone {
     let mut done = StreamDone {
         finish_reason: Some(finish_reason),
         ..Default::default()
@@ -162,6 +213,8 @@ fn done(reply: &ChatReply, reason: &ChatReplyFinishReason, model: &str) -> Strea
 pub(super) async fn read(
     stream: &ChatSessionStream,
     model: &str,
+    tools: &Tools<'_>,
+    multiple: bool,
     out: &Yielder<Result<StreamEvent, ProviderError>>,
 ) -> Result<(), ProviderError> {
     let mut thinking = String::new();
@@ -183,11 +236,19 @@ pub(super) async fn read(
             ))))
             .await;
         }
-        if let Some(piece) = delta(&mut text, reply.message.text())? {
+        let visible = reply.message.text();
+        if (reply.finish_reason.is_some()
+            || !tools.hold_text(visible.as_deref().unwrap_or_default()))
+            && let Some(piece) = delta(&mut text, visible)?
+        {
             out.give(Ok(StreamEvent::TextDelta(StreamTextDelta::new(piece))))
                 .await;
         }
         if let Some(reason) = &reply.finish_reason {
+            let (reason, calls) = tools.finish(&reply.message, finish_reason(reason), multiple);
+            for call in calls {
+                out.give(Ok(StreamEvent::ToolCall(call))).await;
+            }
             out.give(Ok(StreamEvent::Done(done(reply, reason, model))))
                 .await;
             return Ok(());
@@ -200,7 +261,7 @@ pub(super) async fn read(
 mod tests {
     use super::*;
     use roomkit_ai::{AiMessage, AiRole};
-    use uzu::types::basic::SamplingPolicy;
+    use uzu::types::basic::{SamplingMethod, SamplingPolicy};
 
     #[test]
     fn effort_goes_on_the_first_system_message_with_or_without_a_prompt() {
@@ -247,6 +308,42 @@ mod tests {
                 }
             );
         }
+    }
+
+    #[test]
+    fn reasoning_uses_the_levels_the_model_advertises() {
+        let mut capabilities = ChatModelCapabilities {
+            supports_reasoning: true,
+            supports_disable_reasoning: false,
+            reasoning_efforts: vec![ReasoningEffort::Low, ReasoningEffort::XHigh],
+            supports_tools: false,
+            supports_multiple_tool_calls: false,
+            requires_tools: false,
+        };
+        let apply = |level: &str, caps: &ChatModelCapabilities| {
+            let ctx = AiContext {
+                reasoning_effort: Some(level.into()),
+                ..Default::default()
+            };
+            let mut messages = vec![];
+            set_reasoning(&mut messages, &ctx, caps)?;
+            Ok::<_, ProviderError>(messages.first().and_then(ChatMessage::reasoning_effort))
+        };
+        assert_eq!(
+            apply("xhigh", &capabilities).unwrap(),
+            Some(ReasoningEffort::XHigh)
+        );
+        assert!(apply("high", &capabilities).is_err());
+        assert!(apply("none", &capabilities).is_err());
+        capabilities.reasoning_efforts.clear();
+        assert_eq!(apply("high", &capabilities).unwrap(), None);
+        capabilities.supports_disable_reasoning = true;
+        assert_eq!(
+            apply("high", &capabilities).unwrap(),
+            Some(ReasoningEffort::Default)
+        );
+        capabilities.supports_reasoning = false;
+        assert!(apply("low", &capabilities).is_err());
     }
 
     #[test]

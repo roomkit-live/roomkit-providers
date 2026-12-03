@@ -1,5 +1,7 @@
 //! Lazy model acquisition and independent sessions over the loaded weights.
 
+mod sampling;
+mod tools;
 mod turn;
 
 use roomkit_ai::{AiContext, ModelInfo, ProviderError, ProviderStream};
@@ -11,8 +13,9 @@ use uzu::{
     session::chat::{ChatInstance, ChatSession},
     storage::DownloadPhase,
     types::{
+        basic::ReasoningEffort,
         model::Model,
-        session::chat::{ChatConfig, ChatModelCapabilities},
+        session::chat::{ChatConfig, ChatMessage, ChatModelCapabilities},
     },
 };
 
@@ -21,11 +24,12 @@ use super::{PLATFORM, UzuConfig, error};
 #[derive(Default)]
 struct Resources {
     engine: OnceCell<Engine>,
-    model: OnceCell<LoadedModel>,
+    model: OnceCell<LocalModel>,
+    instance: OnceCell<ChatInstance>,
 }
 
-struct LoadedModel {
-    instance: ChatInstance,
+struct LocalModel {
+    model: Model,
     capabilities: ChatModelCapabilities,
 }
 
@@ -45,23 +49,36 @@ impl Resources {
     async fn session(
         &self,
         config: &UzuConfig,
-    ) -> Result<(ChatSession, ChatModelCapabilities), ProviderError> {
+        context: &AiContext,
+        messages: &mut Vec<ChatMessage>,
+    ) -> Result<(ChatSession, bool), ProviderError> {
         let engine = self.engine(config).await?;
         let model = self
             .model
-            .get_or_try_init(|| load(engine, &config.model))
+            .get_or_try_init(|| describe(engine, &config.model))
             .await?;
-        // Each RoomKit request carries its own transcript. Share the weights,
-        // and create a new session with independent history and KV cache.
-        let session = engine
-            .chat_with_instance(&model.instance)
-            .await
-            .map_err(error)?;
-        Ok((session, model.capabilities.clone()))
+        let caps = &model.capabilities;
+        if !context.tools.is_empty() && !caps.supports_tools {
+            return Err(error(format!("{} does not support tools", config.model)));
+        }
+        if context.tools.is_empty() && caps.requires_tools {
+            return Err(error(format!(
+                "{} requires tool declarations",
+                config.model
+            )));
+        }
+        turn::set_reasoning(messages, context, caps)?;
+        let instance = self
+            .instance
+            .get_or_try_init(|| load(engine, &model.model))
+            .await?;
+        // Each RoomKit request carries its own transcript and gets an independent KV cache.
+        let session = engine.chat_with_instance(instance).await.map_err(error)?;
+        Ok((session, caps.supports_multiple_tool_calls))
     }
 }
 
-async fn load(engine: &Engine, id: &str) -> Result<LoadedModel, ProviderError> {
+async fn describe(engine: &Engine, id: &str) -> Result<LocalModel, ProviderError> {
     let model = engine
         .model(id.to_owned())
         .await
@@ -72,9 +89,22 @@ async fn load(engine: &Engine, id: &str) -> Result<LoadedModel, ProviderError> {
                 "No on-device Uzu chat model named '{id}'. Choose a model from list_models()."
             ))
         })?;
-    if engine.model_path(&model).await.is_none() {
-        tracing::info!(model = id, "Downloading Uzu model");
-        let download = engine.download(&model).await.map_err(error)?;
+    let capabilities = engine
+        .chat_model_info(&model)
+        .await
+        .map_err(error)?
+        .ok_or_else(|| error("Uzu model has no chat capabilities"))?
+        .capabilities;
+    Ok(LocalModel {
+        model,
+        capabilities,
+    })
+}
+
+async fn load(engine: &Engine, model: &Model) -> Result<ChatInstance, ProviderError> {
+    if engine.model_path(model).await.is_none() {
+        tracing::info!(model = %model.identifier, "Downloading Uzu model");
+        let download = engine.download(model).await.map_err(error)?;
         let mut next = 10;
         while let Some(state) = download.next().await {
             let percent = state
@@ -83,11 +113,11 @@ async fn load(engine: &Engine, id: &str) -> Result<LoadedModel, ProviderError> {
                 .checked_div(state.total_bytes)
                 .unwrap_or(0);
             if percent >= next {
-                tracing::info!(model = id, percent, "Downloading Uzu model");
+                tracing::info!(model = %model.identifier, percent, "Downloading Uzu model");
                 next = percent + 10;
             }
         }
-        let state = engine.ready_download_state(&model).await.map_err(error)?;
+        let state = engine.ready_download_state(model).await.map_err(error)?;
         if let DownloadPhase::Error { message } = state.phase {
             return Err(error(format!("Uzu model download failed: {message}")));
         }
@@ -98,20 +128,10 @@ async fn load(engine: &Engine, id: &str) -> Result<LoadedModel, ProviderError> {
             )));
         }
     }
-    let capabilities = engine
-        .chat_model_info(&model)
+    engine
+        .chat_instance(model.clone(), ChatConfig::default())
         .await
-        .map_err(error)?
-        .ok_or_else(|| error("Uzu model has no chat capabilities"))?
-        .capabilities;
-    let instance = engine
-        .chat_instance(model, ChatConfig::default())
-        .await
-        .map_err(error)?;
-    Ok(LoadedModel {
-        instance,
-        capabilities,
-    })
+        .map_err(error)
 }
 
 fn local_chat(model: &Model) -> bool {
@@ -121,6 +141,57 @@ fn local_chat(model: &Model) -> bool {
             .backends
             .first()
             .is_some_and(|b| b.identifier == "uzu")
+}
+
+async fn catalogue(engine: &Engine) -> Result<Vec<ModelInfo>, ProviderError> {
+    let models = engine.refresh_models().await.map_err(error)?;
+    let mut catalogue = Vec::new();
+    for model in models.into_iter().filter(local_chat) {
+        let id = model
+            .repo_ids()
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| model.identifier.clone());
+        let mut entry = ModelInfo::new(id);
+        entry.display_name = Some(model.name());
+        entry.supports_vision = Some(false);
+        match engine.chat_model_info(&model).await {
+            Ok(Some(info)) => {
+                entry.context_window = info.context_length.map(u64::from);
+                let caps = info.capabilities;
+                for (enabled, tag) in [
+                    (caps.supports_tools, "tools"),
+                    (caps.supports_multiple_tool_calls, "multiple_tool_calls"),
+                    (caps.supports_reasoning, "reasoning"),
+                    (caps.supports_disable_reasoning, "reasoning_toggle"),
+                ] {
+                    if enabled {
+                        entry.capabilities.push(tag.into());
+                    }
+                }
+                entry.capabilities.extend(
+                    caps.reasoning_efforts
+                        .iter()
+                        .filter(|level| {
+                            matches!(
+                                level,
+                                ReasoningEffort::Low
+                                    | ReasoningEffort::Medium
+                                    | ReasoningEffort::High
+                                    | ReasoningEffort::XHigh
+                            )
+                        })
+                        .map(|level| format!("reasoning_effort_{level}")),
+                );
+            }
+            Ok(None) => (),
+            Err(e) => {
+                tracing::warn!(model = %entry.id, "Could not read Uzu model capabilities: {e}");
+            }
+        }
+        catalogue.push(entry);
+    }
+    Ok(catalogue)
 }
 
 pub(super) struct Runtime {
@@ -145,12 +216,7 @@ impl Runtime {
             () = self.closed.cancelled() => Err(error("Uzu provider is closed")),
             result = async {
                 let engine = self.resources.read().await.engine(config).await?.clone();
-                let models = engine.refresh_models().await.map_err(error)?;
-                Ok(models.into_iter().filter(local_chat).map(|model| {
-                    let mut entry = ModelInfo::new(model.repo_ids().into_iter().next().unwrap_or_else(|| model.identifier.clone()));
-                    entry.display_name = Some(model.name());
-                    entry
-                }).collect())
+                catalogue(&engine).await
             } => result,
         }
     }
@@ -166,11 +232,11 @@ impl Runtime {
                 () = self.closed.cancelled() => Err(error("Uzu provider is closed")),
                 result = async {
                     let (mut messages, settings) = turn::request(context, config)?;
-                    let (session, capabilities) = self.resources.read().await.session(config).await?;
-                    turn::set_reasoning(&mut messages, context, &capabilities)?;
+                    let (session, multiple) = self.resources.read().await.session(config, context, &mut messages).await?;
+                    let tools = tools::Tools::declare(&context.tools, &mut messages);
                     let replies = session.reply_with_stream(messages, settings).await;
                     let _cancel = replies.cancel_token().into_inner().drop_guard();
-                    turn::read(&replies, &config.model, &out).await
+                    turn::read(&replies, &config.model, &tools, multiple, &out).await
                 } => result,
             };
             if let Err(failure) = result {

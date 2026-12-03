@@ -45,10 +45,8 @@ _SAID_LIMIT = 500
 _SECRET_MIN = 8
 _MARK = "[***]"
 
-# What crosses of a context: the members of the contract's request, but its
-# metadata. No provider reads anything of a context's metadata but the
-# credential of one request, which crosses apart; and a host may leave there
-# what has no JSON form.
+# A host may store non-JSON values and credentials in request metadata.
+# Only Uzu's explicitly scoped sampling options cross in request JSON.
 _REQUEST = {
     "messages",
     "system_prompt",
@@ -60,6 +58,8 @@ _REQUEST = {
     "tools",
     "response_schema",
 }
+
+_UZU_REQUEST = {**dict.fromkeys(_REQUEST, True), "metadata": {"uzu_sampling"}}
 
 # The events one crossing of a stream brings back, read as RoomKit's models
 # by their ``type``.
@@ -244,7 +244,8 @@ class Provider[C: BaseModel](AIProvider):
         JSON form is refused as a provider refuses a request before it
         sends it, in words that hold no key the context lends."""
         try:
-            return context.model_dump_json(include=_REQUEST)
+            fields = _UZU_REQUEST if self._label == "uzu" else _REQUEST
+            return context.model_dump_json(include=fields)
         except PydanticSerializationError as refused:
             said = _without(f"the request is refused: {refused}", request_key(context))
             raise ProviderError(

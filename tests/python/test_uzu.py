@@ -1,13 +1,23 @@
 """The embedded provider's configuration, platform check and lazy startup."""
 
 import asyncio
+import json
+import os
 import platform
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from roomkit.providers.ai import AIContext, AITool, ProviderError
+from roomkit import (
+    AIChannel,
+    ChannelCategory,
+    InboundMessage,
+    RoomKit,
+    TextContent,
+    WebSocketChannel,
+)
+from roomkit.providers.ai import AIContext, AIMessage, AITool, ProviderError, StreamThinkingDelta
 from roomkit_providers.llm.uzu import Uzu, UzuConfig
 
 
@@ -33,8 +43,33 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(provider.supports_structured_streaming)
                 try:
                     tool = AITool(name="test", description="test", parameters={})
-                    with self.assertRaisesRegex(ProviderError, "without tools"):
-                        await provider.generate(AIContext(tools=[tool]))
+                    options = AIContext(
+                        metadata={
+                            "uzu_sampling": {"top_k": 16, "seed": 42},
+                            "api_key": "private-credential",
+                            "session": object(),
+                        }
+                    )
+                    payload = json.loads(provider._request(options))
+                    self.assertEqual(
+                        payload["metadata"], {"uzu_sampling": {"top_k": 16, "seed": 42}}
+                    )
+                    self.assertTrue(provider.supports_response_schema)
+                    self.assertFalse(provider.supports_response_schema_with_tools)
+                    with self.assertRaisesRegex(ProviderError, "with tools"):
+                        await provider.generate(
+                            AIContext(
+                                tools=[tool],
+                                response_schema={
+                                    "type": "object",
+                                    "properties": {},
+                                    "additionalProperties": False,
+                                    "required": [],
+                                },
+                            )
+                        )
+                    with self.assertRaisesRegex(ProviderError, "top_p"):
+                        await provider.generate(AIContext(metadata={"uzu_sampling": {"top_p": 2}}))
                 finally:
                     await provider.close()
                 with self.assertRaisesRegex(ProviderError, "closed"):
@@ -43,3 +78,105 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(ProviderError, "Apple Silicon"):
                     Uzu(config)
             self.assertFalse(await asyncio.to_thread(cache.exists))
+
+
+@unittest.skipUnless(os.environ.get("ROOMKIT_UZU_TEST_CACHE"), "requires a cached Qwen3.5-0.8B-M")
+class UzuInferenceTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        self.provider = Uzu(UzuConfig(cache_dir=os.environ["ROOMKIT_UZU_TEST_CACHE"]))
+        self.addAsyncCleanup(self.provider.close)
+
+    async def test_roomkit_executes_the_call_and_returns_its_result(self) -> None:
+        received = []
+        answers = []
+
+        async def lookup(name, arguments):
+            received.append((name, arguments))
+            return "Ticket code: CORAL-719"
+
+        async def on_event(_connection, event):
+            if isinstance(event.content, TextContent):
+                answers.append(event.content.body)
+
+        lookup_ticket = AITool(
+            name="lookup_ticket",
+            description="Look up the private ticket code for a numeric seat.",
+            parameters={
+                "type": "object",
+                "properties": {"seat": {"type": "integer"}},
+                "required": ["seat"],
+            },
+        )
+        kit = RoomKit()
+        self.addAsyncCleanup(kit.close)
+        customer = WebSocketChannel("customer")
+        customer.register_connection("console", on_event, room_id="tickets")
+        kit.register_channel(customer)
+        kit.register_channel(
+            AIChannel(
+                "assistant",
+                provider=self.provider,
+                system_prompt="Look up the requested ticket and report its code.",
+                tools=[lookup_ticket],
+                tool_handler=lookup,
+                temperature=0,
+                max_tokens=256,
+                max_tool_rounds=3,
+            )
+        )
+        await kit.create_room(room_id="tickets")
+        await kit.attach_channel("tickets", "customer")
+        await kit.attach_channel("tickets", "assistant", category=ChannelCategory.INTELLIGENCE)
+        await kit.process_inbound(
+            InboundMessage(
+                channel_id="customer",
+                sender_id="guest",
+                content=TextContent(body="Use lookup_ticket to find the ticket code for seat 7."),
+            ),
+            room_id="tickets",
+        )
+        self.assertEqual(received, [("lookup_ticket", {"seat": 7})])
+        self.assertTrue(any("CORAL-719" in answer for answer in answers), answers)
+
+    async def test_reasoning_events_schema_and_catalogue(self) -> None:
+        model = next(
+            m for m in await self.provider.list_models() if m.id == self.provider.model_name
+        )
+        self.assertIn("tools", model.capabilities)
+        self.assertIn("reasoning_toggle", model.capabilities)
+        self.assertGreater(model.context_window, 0)
+        messages = [AIMessage(role="user", content="What is two plus two?")]
+        context = AIContext(
+            messages=messages, temperature=0, reasoning_effort="high", max_tokens=32
+        )
+        events = [event async for event in self.provider.generate_structured_stream(context)]
+        self.assertTrue(any(isinstance(e, StreamThinkingDelta) and e.thinking for e in events))
+        schema = {
+            "type": "object",
+            "properties": {"answer": {"type": "integer"}},
+            "required": ["answer"],
+            "additionalProperties": False,
+        }
+        answer = await self.provider.generate(
+            AIContext(messages=messages, temperature=0, response_schema=schema, max_tokens=64)
+        )
+        self.assertEqual(json.loads(answer.content), {"answer": 4})
+
+    async def test_seeded_stochastic_sampling(self) -> None:
+        options = {
+            "seed": 42,
+            "top_p": 0.85,
+            "top_k": 12,
+            "min_p": 0.02,
+            "repetition_penalty": 1.05,
+        }
+        context = AIContext(
+            messages=[AIMessage(role="user", content="Name one planet.")],
+            temperature=0.65,
+            max_tokens=24,
+            metadata={"uzu_sampling": options},
+        )
+        first = await self.provider.generate(context)
+        second = await self.provider.generate(context)
+        self.assertTrue(first.content.strip())
+        self.assertEqual(first.content, second.content)

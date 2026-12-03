@@ -5318,6 +5318,7 @@ dependencies = [
  "roomkit-ai",
  "roomkit-providers-client",
  "serde",
+ "serde_json",
  "tokio",
  "tokio-util",
  "tracing",

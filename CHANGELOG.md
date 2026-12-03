@@ -19,7 +19,7 @@ nothing has been released yet.
 
 ### Added
 
-- Uzu runs local chat models on Apple Silicon. The Rust and Python providers download the selected model on first use, reuse its weights across conversations and stream responses on Metal.
+- Uzu runs local chat models on Apple Silicon. The Rust and Python providers download the selected model on first use, reuse its weights across conversations and stream responses on Metal. Function calls and their results use the RoomKit tool loop. The live catalogue reports reasoning controls, supported efforts and the context window of downloaded models. Uzu also supports constrained JSON responses and per-turn sampling options.
 
 - The GPT-Live headset example can look up a demo order during a call with a local skill and the `get_order_status` tool.
 

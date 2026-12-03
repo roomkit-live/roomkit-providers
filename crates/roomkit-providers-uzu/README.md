@@ -23,6 +23,53 @@ channel = AIChannel("assistant", provider=provider)
 
 `Uzu.available_models()` offers a short Qwen selection offline. `await provider.list_models()` queries Uzu's catalogue for compatible local chat models without downloading weights. Set `cache_dir` to choose another storage directory. The first download requires internet access. Cached models can answer offline. On models with switchable reasoning, the default reserves the output budget for the visible answer. Set `enable_thinking=True` on a request to enable reasoning.
 
+### Tools and reasoning
+
+Pass standard RoomKit tools and their handler to `AIChannel`. The provider sends their parameter schemas to Uzu. RoomKit receives typed arguments and call IDs, executes the tools through its usual handlers, and sends their results back to the model.
+
+```python
+from roomkit.providers.ai import AITool
+
+lookup = AITool(
+    name="lookup_ticket",
+    description="Look up a ticket code by seat number.",
+    parameters={
+        "type": "object",
+        "properties": {"seat": {"type": "integer"}},
+        "required": ["seat"],
+    },
+)
+
+async def lookup_ticket(name, arguments):
+    return {7: "CORAL-719"}.get(arguments["seat"], "Seat unknown")
+
+channel = AIChannel(
+    "tickets", provider=provider, tools=[lookup], tool_handler=lookup_ticket,
+)
+```
+
+`await provider.list_models()` reports tool calling, multiple calls per turn, reasoning and its supported levels in `ModelInfo.capabilities`. The catalogue also reports the architectural context window when the model is downloaded.
+
+Set `enable_thinking` or `reasoning_effort` on the channel or on an individual `AIContext`. Qwen3.5-0.8B offers an on/off switch. A positive effort such as `high` enables its native reasoning. Models with adjustable effort accept their advertised levels, such as `low`, `medium` or `xhigh`. The provider rejects an unavailable level on a model with graded effort. A positive `thinking_budget` enables reasoning. Uzu 0.7.7 exposes one shared token limit for reasoning and visible output, controlled by `max_tokens`.
+
+### Generation settings
+
+A request with `response_schema` uses Uzu's JSON Schema grammar and RoomKit's output validation. Use a separate turn for a constrained JSON answer after executing tools. For repeatable sampling, set a seed and the native sampling options on the request.
+
+```python
+from roomkit.providers.ai import AIContext, AIMessage
+
+context = AIContext(
+    messages=[AIMessage(role="user", content="Name a planet.")],
+    temperature=0.7,
+    max_tokens=64,
+    metadata={"uzu_sampling": {"top_k": 20, "top_p": 0.9, "seed": 42}},
+)
+answer = await provider.generate(context)
+```
+
+`uzu_sampling` also accepts `min_p` and `repetition_penalty`. The repetition penalty uses the last 64 tokens by default, configurable with `suffix_repetition_length`. A temperature of zero selects greedy decoding. For streaming, `generate_structured_stream` exposes reasoning fragments, visible text, complete tool calls and final usage counters.
+
 ## Rust
 
 Use the `roomkit-providers-uzu` crate with RoomKit's `AiProvider` trait.
@@ -43,4 +90,4 @@ async fn ask() -> Result<String, ProviderError> {
 }
 ```
 
-Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks. This provider handles text conversations, streamed text and reasoning, token counts, and per-request sampling temperature and output limits. Tool calls, images and response schemas are unsupported.
+Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks. This provider accepts text inputs and text tool results.
