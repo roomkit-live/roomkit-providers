@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use uzu::{
     engine::{Engine, EngineConfig},
     session::chat::{ChatInstance, ChatSession},
-    storage::DownloadPhase,
+    storage::{DownloadManagerType, DownloadPhase},
     types::{
         basic::ReasoningEffort,
         model::Model,
@@ -37,7 +37,11 @@ impl Resources {
     async fn engine(&self, config: &UzuConfig) -> Result<&Engine, ProviderError> {
         self.engine
             .get_or_try_init(|| async {
-                let mut settings = EngineConfig::default().with_measure_energy(false);
+                // Catalogue lookups and inference can own separate engines in the same app.
+                // NSURLSession routes background completions by a single bundle-wide ID.
+                let mut settings = EngineConfig::default()
+                    .with_measure_energy(false)
+                    .with_download_manager_type(DownloadManagerType::Universal);
                 if let Some(path) = &config.cache_dir {
                     settings.base_path = Some(path.clone());
                 }
