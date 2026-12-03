@@ -32,7 +32,7 @@ use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, 
 use serde_json::{Map, Value};
 
 use crate::VoiceMeUpConfig;
-use crate::mms::{ConfigureMmsOptions, Mms, Untimed};
+use crate::mms::{ConfigureMmsOptions, Mms, TimedOut, Untimed};
 use crate::wrap::wrap;
 
 /// The name of the provider's failures.
@@ -179,11 +179,11 @@ impl VoiceMeUpSms {
 
     /// For a binding whose host times the first parts itself: the first
     /// part kept under `key`, taken out once its time has passed, as the
-    /// message of its text alone, its picture's fields left out; `None`
-    /// once it is no longer kept. What is done with it, the callback or the
-    /// warning, is the host's.
+    /// message of its text alone, its picture's fields left out, with its
+    /// sender; `None` once it is no longer kept. What is done with it, the
+    /// callback or the warning, is the host's.
     #[doc(hidden)]
-    pub fn take_timed_out(&self, key: &str) -> Option<Result<InboundMessage, RoomKitError>> {
+    pub fn take_timed_out(&self, key: &str) -> Option<TimedOut> {
         self.mms.take_timed_out(key)
     }
 

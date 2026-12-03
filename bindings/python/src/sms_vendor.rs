@@ -52,6 +52,17 @@ pub(crate) enum Parsed {
     Kept(String),
 }
 
+/// A first part of a split MMS whose rest did not come in time, taken out.
+#[derive(Debug)]
+pub(crate) struct TimedOut {
+    /// The message of its text alone.
+    pub(crate) message: Result<InboundMessage, RoomKitError>,
+    /// Its sender as the webhook has it, written as Python's `str()` writes
+    /// it; `None` where the webhook has none: what the warning of a text
+    /// dropped names.
+    pub(crate) sender: Option<String>,
+}
+
 /// An SMS vendor's own part: what its module of `vendors` writes.
 pub(crate) trait SmsVendor: 'static {
     /// The provider's configuration, read and written in the JSON form of
@@ -137,13 +148,9 @@ pub(crate) trait SmsVendor: 'static {
         None
     }
 
-    /// The first part kept under `key`, taken out once its time passed, as
-    /// the message of its text alone; `None` once it is no longer kept, and
-    /// for a vendor that keeps none.
-    fn timed_out(
-        provider: &Self::Provider,
-        key: &str,
-    ) -> Option<Result<InboundMessage, RoomKitError>> {
+    /// The first part kept under `key`, taken out once its time passed;
+    /// `None` once it is no longer kept, and for a vendor that keeps none.
+    fn timed_out(provider: &Self::Provider, key: &str) -> Option<TimedOut> {
         let _ = (provider, key);
         None
     }

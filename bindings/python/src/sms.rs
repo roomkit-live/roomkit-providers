@@ -32,7 +32,7 @@ use super::errors::{Failure, guarded};
 use super::fork::{self, Kept};
 use super::provider::written;
 use super::runtime;
-use super::sms_vendor::{Options, Parsed, SmsVendor, object};
+use super::sms_vendor::{Options, Parsed, SmsVendor, TimedOut, object};
 
 /// The measure a send writes of its request.
 const SEND_MS: &str = "roomkit.delivery.send_ms";
@@ -92,7 +92,7 @@ trait HeldSms: Send + Sync {
         channel_id: &ChannelId,
     ) -> Option<Result<Parsed, RoomKitError>>;
 
-    fn dyn_timed_out(&self, key: &str) -> Option<Result<InboundMessage, RoomKitError>>;
+    fn dyn_timed_out(&self, key: &str) -> Option<TimedOut>;
 
     fn dyn_close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
 }
@@ -139,7 +139,7 @@ impl<V: SmsVendor> HeldSms for Holding<V> {
         V::untimed(&self.provider, payload, channel_id)
     }
 
-    fn dyn_timed_out(&self, key: &str) -> Option<Result<InboundMessage, RoomKitError>> {
+    fn dyn_timed_out(&self, key: &str) -> Option<TimedOut> {
         V::timed_out(&self.provider, key)
     }
 
@@ -361,16 +361,21 @@ impl PythonSmsProvider {
     }
 
     /// The first part kept under `key`, taken out once its time passed: the
-    /// message of its text alone as JSON, or None once it is no longer
-    /// kept.
-    fn take_timed_out(&self, py: Python<'_>, key: &str) -> PyResult<Option<String>> {
+    /// message of its text alone as JSON, with its sender as the webhook has
+    /// it (None where it has none), or None once it is no longer kept.
+    fn take_timed_out(
+        &self,
+        py: Python<'_>,
+        key: &str,
+    ) -> PyResult<Option<(String, Option<String>)>> {
         guarded(py, &self.label, || {
             let Some(expired) = self.held()?.dyn_timed_out(key) else {
                 return Ok(None);
             };
-            let message =
-                expired.map_err(|error| raised(py, ChannelError::from(error), &self.label))?;
-            message_json(py, &message).map(Some)
+            let message = expired
+                .message
+                .map_err(|error| raised(py, ChannelError::from(error), &self.label))?;
+            Ok(Some((message_json(py, &message)?, expired.sender)))
         })
     }
 

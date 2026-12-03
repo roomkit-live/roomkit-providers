@@ -8,10 +8,10 @@ use std::net::SocketAddr;
 use roomkit::RoomKitError;
 use roomkit::providers::sms::WebhookMeta;
 use roomkit_ai::ProviderError;
-use roomkit_core::model::{ChannelId, InboundMessage, Metadata};
+use roomkit_core::model::{ChannelId, Metadata};
 use roomkit_providers_voicemeup::{Untimed, VoiceMeUpConfig, extract_voicemeup_meta};
 
-use crate::sms_vendor::{Keys, Options, Parsed, SmsVendor};
+use crate::sms_vendor::{Keys, Options, Parsed, SmsVendor, TimedOut};
 
 /// VoiceMeUp's SMS provider.
 #[derive(Debug)]
@@ -62,10 +62,11 @@ impl SmsVendor for VoiceMeUpSms {
         }))
     }
 
-    fn timed_out(
-        provider: &Self::Provider,
-        key: &str,
-    ) -> Option<Result<InboundMessage, RoomKitError>> {
-        provider.take_timed_out(key)
+    fn timed_out(provider: &Self::Provider, key: &str) -> Option<TimedOut> {
+        let taken = provider.take_timed_out(key)?;
+        Some(TimedOut {
+            message: taken.message,
+            sender: taken.sender,
+        })
     }
 }

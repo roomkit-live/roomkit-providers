@@ -230,15 +230,17 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
         given = self._native.take_timed_out(key)
         if given is None:
             return
-        message = InboundMessage.model_validate_json(given)
+        taken, sender = given
+        message = InboundMessage.model_validate_json(taken)
         on_timeout = self._mms_on_timeout
         lines, vendor = _mms_logger(self), type(self)._mms_vendor
         if on_timeout is None:
+            # The sender as the webhook has it: None where it has none.
             lines.warning(
                 "%s MMS timeout: discarding orphaned text from %s "
                 "(set on_timeout via configure_mms to handle this)",
                 vendor,
-                message.sender_id,
+                sender,
             )
             return
         lines.debug("%s MMS timeout: invoking callback for %s", vendor, key)

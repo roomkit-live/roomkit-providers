@@ -212,34 +212,39 @@ class SplitMmsLinesAreRoomKitS(unittest.IsolatedAsyncioTestCase):
     # Each line RoomKit's provider logs, on its logger, at its level, in its
     # words: a first part kept, then joined with its picture; kept, then
     # handed to the callback once its time passed; kept, then dropped with
-    # no callback.
+    # no callback, its sender written as the webhook has it, None where it
+    # has none.
     async def test_each_line_is_roomkit_s(self) -> None:
-        kept = f"VoiceMeUp MMS: buffered first part for {self.KEY}"
         handed: list[Any] = []
-        expected = {
-            "joined": [("DEBUG", f"VoiceMeUp MMS: merged text + media for {self.KEY}")],
-            "handed": [("DEBUG", f"VoiceMeUp MMS timeout: invoking callback for {self.KEY}")],
-            "dropped": [
-                (
-                    "WARNING",
-                    "VoiceMeUp MMS timeout: discarding orphaned text from 14188050723 "
-                    "(set on_timeout via configure_mms to handle this)",
-                )
-            ],
-        }
-        for name, then in expected.items():
-            on_timeout = None if name == "dropped" else handed.append
+        unsent = {name: value for name, value in self.first.items() if name != "source_number"}
+        unsent_key = self.KEY.removeprefix("14188050723")
+        dropped = (
+            "VoiceMeUp MMS timeout: discarding orphaned text from {} "
+            "(set on_timeout via configure_mms to handle this)"
+        )
+        merged = f"VoiceMeUp MMS: merged text + media for {self.KEY}"
+        invoked = f"VoiceMeUp MMS timeout: invoking callback for {self.KEY}"
+        cases = [
+            ("joined", self.first, self.KEY, merged),
+            ("handed", self.first, self.KEY, invoked),
+            ("dropped", self.first, self.KEY, dropped.format("14188050723")),
+            ("dropped, no sender", unsent, unsent_key, dropped.format("None")),
+        ]
+        for name, first, key, then in cases:
+            on_timeout = None if name.startswith("dropped") else handed.append
             self.provider.configure_mms(timeout_seconds=0.0, on_timeout=on_timeout)
             with (
                 self.subTest(name),
                 self.assertLogs("roomkit.providers.voicemeup.sms", "DEBUG") as logged,
             ):
-                self.provider.parse_inbound(self.first, "sms-main")
+                self.provider.parse_inbound(first, "sms-main")
                 if name == "joined":
                     self.provider.parse_inbound(self.picture, "sms-main")
                 await self.timers_ran()
                 lines = [(record.levelname, record.getMessage()) for record in logged.records]
-                self.assertEqual(lines, [("DEBUG", kept), *then])
+                level = "WARNING" if on_timeout is None else "DEBUG"
+                kept = f"VoiceMeUp MMS: buffered first part for {key}"
+                self.assertEqual(lines, [("DEBUG", kept), (level, then)])
 
     # What the callback raises is logged as RoomKit's logger of a task
     # logs it.
