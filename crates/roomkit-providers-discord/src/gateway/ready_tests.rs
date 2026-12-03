@@ -177,3 +177,33 @@ async fn a_guild_that_arrives_unavailable_is_not_waited_for() {
         .await
         .unwrap();
 }
+
+// A guild that arrives once the gateway is ready, a guild the bot joins,
+// starts no wait: no second ready line comes, as discord.py's client, its
+// wait over, dispatches no other `on_ready` for it.
+#[tokio::test]
+async fn a_guild_that_arrives_once_ready_brings_no_ready_line() {
+    let (fake, gateway, mut events) = started(None);
+    read_up_to(&fake, 1000).await;
+    tokio::time::pause();
+    tokio::time::advance(GUILD_READY_TIMEOUT).await;
+    assert_eq!(status_after_turns(&gateway).await, GatewayStatus::Connected);
+    tokio::time::resume();
+    ready_line(&mut events);
+    let joined = guild_created(1001, "1300000000000000999", &json!({"name": "Joined"}));
+    fake.dispatched(joined).await;
+    tokio::time::pause();
+    tokio::time::advance(GUILD_READY_TIMEOUT * 2).await;
+    status_after_turns(&gateway).await;
+    tokio::time::resume();
+    let mut lines = Vec::new();
+    while let Some(event) = events.try_recv() {
+        if let DiscordEvent::Logged(line) = event {
+            lines.push(line);
+        }
+    }
+    assert_eq!(lines, [], "a ready line for a guild joined once ready");
+    tokio::time::timeout(PATIENCE, gateway.stop())
+        .await
+        .unwrap();
+}

@@ -183,7 +183,8 @@ async def nothing_emitted(message: InboundMessage) -> None:
 async def started(gateway: bot.DiscordGateway, emit: Any, fake: GatewayFake) -> asyncio.Task[None]:
     """`gateway` started, as the kit starts a source: returns once it
     identified to `fake`, and, where `fake` makes the gateway ready, once
-    it is connected, every guild READY announced made known."""
+    it is connected: `GUILD_READY` past the guilds the fake sent with READY,
+    each of them made known."""
     running = asyncio.create_task(gateway.start(emit))
     await fake.identified()
     if fake.script.ready:
