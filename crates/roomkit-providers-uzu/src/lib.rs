@@ -44,6 +44,8 @@ pub struct UzuConfig {
     pub model: String,
     /// Directory for the registry and downloaded weights. Defaults to Uzu's cache.
     pub cache_dir: Option<String>,
+    /// Fetch missing weights during generation. Disable for applications with a model library.
+    pub download_missing: bool,
     /// Default output limit. A request's own limit takes precedence.
     pub max_tokens: u32,
 }
@@ -53,9 +55,24 @@ impl Default for UzuConfig {
         Self {
             model: DEFAULT_MODEL.into(),
             cache_dir: None,
+            download_missing: true,
             max_tokens: 1024,
         }
     }
+}
+
+/// One downloadable chat checkpoint in the Mirai registry.
+pub struct ManagedModel {
+    /// Repository used to select this model for inference.
+    pub id: String,
+    /// Exact checkpoint offered by the registry.
+    pub revision: String,
+    /// Total size of the checkpoint files.
+    pub bytes: u64,
+    /// Whether all files for this revision are present.
+    pub installed: bool,
+    /// Context capacity reported by the model.
+    pub context_window: Option<u64>,
 }
 
 /// A local model shared across independent RoomKit conversations.

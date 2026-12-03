@@ -1,5 +1,6 @@
 //! Lazy model acquisition and independent sessions over the loaded weights.
 
+mod library;
 mod sampling;
 mod tools;
 mod turn;
@@ -74,7 +75,7 @@ impl Resources {
         turn::set_reasoning(messages, context, caps)?;
         let instance = self
             .instance
-            .get_or_try_init(|| load(engine, &model.model))
+            .get_or_try_init(|| load(engine, &model.model, config.download_missing))
             .await?;
         // Each RoomKit request carries its own transcript and gets an independent KV cache.
         let session = engine.chat_with_instance(instance).await.map_err(error)?;
@@ -105,31 +106,23 @@ async fn describe(engine: &Engine, id: &str) -> Result<LocalModel, ProviderError
     })
 }
 
-async fn load(engine: &Engine, model: &Model) -> Result<ChatInstance, ProviderError> {
+async fn load(
+    engine: &Engine,
+    model: &Model,
+    download_missing: bool,
+) -> Result<ChatInstance, ProviderError> {
     if engine.model_path(model).await.is_none() {
-        tracing::info!(model = %model.identifier, "Downloading Uzu model");
-        let download = engine.download(model).await.map_err(error)?;
-        let mut next = 10;
-        while let Some(state) = download.next().await {
-            let percent = state
-                .downloaded_bytes
-                .saturating_mul(100)
-                .checked_div(state.total_bytes)
-                .unwrap_or(0);
-            if percent >= next {
-                tracing::info!(model = %model.identifier, percent, "Downloading Uzu model");
-                next = percent + 10;
+        if !download_missing {
+            // A separate library engine may have installed the model since the previous turn.
+            let state = engine.refresh_download_state(model).await.map_err(error)?;
+            if !matches!(state.phase, DownloadPhase::Downloaded {}) {
+                return Err(error(format!(
+                    "Mirai model {} is not installed. Install it in the model library before sending a message.",
+                    model.name()
+                )));
             }
-        }
-        let state = engine.ready_download_state(model).await.map_err(error)?;
-        if let DownloadPhase::Error { message } = state.phase {
-            return Err(error(format!("Uzu model download failed: {message}")));
-        }
-        if !matches!(state.phase, DownloadPhase::Downloaded {}) {
-            return Err(error(format!(
-                "Uzu model download stopped: {}",
-                state.name()
-            )));
+        } else {
+            library::download(engine, model, &CancellationToken::new(), |_, _| {}).await?;
         }
     }
     engine

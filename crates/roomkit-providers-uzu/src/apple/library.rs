@@ -1,0 +1,126 @@
+//! Explicit checkpoint acquisition, independent of chat sessions.
+use super::{DownloadPhase, Engine, Model, ProviderError, error, local_chat};
+use crate::{ManagedModel, Uzu};
+use tokio_util::sync::CancellationToken;
+
+impl Uzu {
+    /// List downloadable chat models and reconcile their checkpoint state with disk.
+    ///
+    /// # Errors
+    /// The registry or the storage manager could not be opened.
+    pub async fn managed_models(&self) -> Result<Vec<ManagedModel>, ProviderError> {
+        let resources = self.runtime.resources.read().await;
+        let engine = resources.engine(&self.config).await?;
+        let mut entries = Vec::new();
+        for model in engine
+            .models()
+            .await
+            .map_err(error)?
+            .into_iter()
+            .filter(local_chat)
+        {
+            let (Some(id), Some(revision)) = (
+                model.repo_ids().into_iter().next(),
+                model.checkpoint_version(),
+            ) else {
+                continue;
+            };
+            let Some(state) = engine.download_state(&model).await else {
+                continue;
+            };
+            let installed = engine.model_path(&model).await.is_some();
+            let context_window = if installed {
+                engine
+                    .chat_model_info(&model)
+                    .await
+                    .ok()
+                    .flatten()
+                    .and_then(|m| m.context_length.map(u64::from))
+            } else {
+                None
+            };
+            entries.push(ManagedModel {
+                id,
+                revision,
+                bytes: state.total_bytes.max(0) as u64,
+                installed,
+                context_window,
+            });
+        }
+        entries.sort_by(|left, right| left.id.cmp(&right.id));
+        Ok(entries)
+    }
+
+    /// Download the chosen revision and report received and total bytes. Cancellation pauses
+    /// the underlying transfer so a later installation can resume it.
+    ///
+    /// # Errors
+    /// The checkpoint has changed, the transfer failed or the caller cancelled it.
+    pub async fn install_model(
+        &self,
+        id: &str,
+        revision: &str,
+        cancel: &CancellationToken,
+        progress: impl Fn(u64, u64) + Send + Sync,
+    ) -> Result<(), ProviderError> {
+        let resources = self.runtime.resources.read().await;
+        let engine = resources.engine(&self.config).await?;
+        let model = engine
+            .model(id.to_owned())
+            .await
+            .map_err(error)?
+            .filter(local_chat)
+            .filter(|m| m.checkpoint_version().as_deref() == Some(revision))
+            .ok_or_else(|| error("This Mirai checkpoint changed. Refresh the model library."))?;
+        download(engine, &model, cancel, progress).await
+    }
+}
+
+pub(super) async fn download(
+    engine: &Engine,
+    model: &Model,
+    cancel: &CancellationToken,
+    progress: impl Fn(u64, u64),
+) -> Result<(), ProviderError> {
+    if cancel.is_cancelled() {
+        return Err(error("Download cancelled"));
+    }
+    let initial = engine.ready_download_state(model).await.map_err(error)?;
+    progress(
+        initial.downloaded_bytes.max(0) as u64,
+        initial.total_bytes.max(0) as u64,
+    );
+    if matches!(initial.phase, DownloadPhase::Downloaded {}) {
+        return Ok(());
+    }
+    let stream = engine.download(model).await.map_err(error)?;
+    loop {
+        let state = tokio::select! {
+            biased;
+            () = cancel.cancelled() => {
+                engine.downloader(model).pause().await.map_err(error)?;
+                return Err(error("Download cancelled"));
+            }
+            state = stream.next() => state,
+        };
+        let Some(state) = state else { break };
+        progress(
+            state.downloaded_bytes.max(0) as u64,
+            state.total_bytes.max(0) as u64,
+        );
+        if matches!(state.phase, DownloadPhase::Locked { .. }) {
+            return Err(error("Another process is downloading this model"));
+        }
+    }
+    let state = engine.ready_download_state(model).await.map_err(error)?;
+    match state.phase {
+        DownloadPhase::Downloaded {} => Ok(()),
+        DownloadPhase::Error { message } => {
+            Err(error(format!("Uzu model download failed: {message}")))
+        }
+        _ => Err(error(format!(
+            "Uzu model download stopped: {}",
+            state.name()
+        ))),
+    }
+}
