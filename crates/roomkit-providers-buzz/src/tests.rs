@@ -15,10 +15,12 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use crate::relay::pace::{Pace, Waiting};
 use crate::replay::RELAY_CHANNEL;
-use crate::{Buzz, BuzzConfig, BuzzRelay};
+use crate::{Buzz, BuzzConfig, BuzzRelay, RelayStatus};
 
 mod waits;
 
@@ -139,6 +141,46 @@ async fn a_source_is_started_once() {
     let again = relay.start().unwrap_err();
     assert_eq!(again.message, "the source is started already");
     relay.stop().await;
+}
+
+/// A relay that closes with 1008, the community deleted, once the agent
+/// sent its AUTH.
+async fn deleted_community(listener: TcpListener) {
+    let (stream, _) = listener.accept().await.unwrap();
+    let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+    let challenge = json!(["AUTH", "challenge"]).to_string();
+    socket.send(Message::text(challenge)).await.unwrap();
+    drop(socket.next().await);
+    let close = CloseFrame {
+        code: CloseCode::Policy,
+        reason: "".into(),
+    };
+    drop(socket.close(Some(close)).await);
+    while socket.next().await.is_some() {}
+}
+
+// Python's stop() sets the status alone: a source the relay ended for
+// good keeps the error it ended with, which only its own start() would
+// clear, and it has ended.
+#[tokio::test]
+async fn a_stop_after_the_community_was_deleted_keeps_its_error() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(deleted_community(listener));
+    let relay = relay_at(&format!("ws://127.0.0.1:{port}"), |config| {
+        config.auto_join = false;
+        config.announce_presence = false;
+    });
+    let (heard, mut hearing) = mpsc::unbounded_channel();
+    relay.listened(Box::new(move |status, _| {
+        let _sent = heard.send(status);
+    }));
+    let _events = relay.start().unwrap();
+    while hearing.recv().await.unwrap() != RelayStatus::Error {}
+    relay.stop().await;
+    assert_eq!(relay.status(), RelayStatus::Stopped);
+    let error = relay.error();
+    assert_eq!(error.as_deref(), Some("community deleted (close 1008)"));
 }
 
 /// A relay that authenticates the agent, then reads nothing more: it

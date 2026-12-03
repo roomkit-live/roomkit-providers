@@ -337,6 +337,10 @@ impl BuzzRelay {
     /// channel where the configuration says so, ends its subscription and
     /// closes, each answer awaited as buzzkit awaits it. It waits a minute
     /// at most, then ends the connection without waiting.
+    ///
+    /// A source that ended by itself keeps its error, as Python's does: one
+    /// the relay closed with 1008 is stopped, its error the community
+    /// deleted.
     pub async fn stop(&self) {
         let running = self
             .running
@@ -354,6 +358,9 @@ impl BuzzRelay {
         let ended = tokio::time::timeout(STOP_PATIENCE, &mut running.task).await;
         if ended.is_err() {
             running.task.abort();
+            // Aborted, the task does not reach its end, where the error is
+            // cleared.
+            self.shared.ended_untold();
         }
     }
 
@@ -423,7 +430,7 @@ impl Drop for BuzzRelay {
     /// Ends a started source's task, without its goodbye: the providers
     /// built over it send no more.
     fn drop(&mut self) {
-        self.shared.stopped_untold();
+        self.shared.ended_untold();
         let running = self
             .running
             .get_mut()

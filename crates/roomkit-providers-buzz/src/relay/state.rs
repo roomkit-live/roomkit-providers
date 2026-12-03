@@ -128,10 +128,17 @@ impl Shared {
     )]
     const fn told(&self, _: RelayStatus, _: Option<&str>) {}
 
-    /// Stopped, untold, its error none: Python's `BaseSourceProvider.stop`,
-    /// which sets the status without telling the listener, then the end of
-    /// its `start()`, which sets it again, unchanged.
+    /// Stopped, untold: Python's `BaseSourceProvider.stop`, which sets the
+    /// status alone, without telling the listener. The error stays until
+    /// the source's task ends ([`ended_untold`](Self::ended_untold)): a
+    /// source that ended by itself keeps the error it ended with.
     pub(crate) fn stopped_untold(&self) {
+        self.state().status = RelayStatus::Stopped;
+    }
+
+    /// Stopped, untold, its error none: the end of Python's `start()` once
+    /// a stop was asked, which sets the status again, unchanged.
+    pub(crate) fn ended_untold(&self) {
         let mut state = self.state();
         state.status = RelayStatus::Stopped;
         state.error = None;

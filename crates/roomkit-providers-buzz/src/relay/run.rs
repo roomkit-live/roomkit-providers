@@ -162,7 +162,7 @@ impl Runner {
                 () = self.stop.wait() => break,
             }
         }
-        self.shared.stopped_untold();
+        self.shared.ended_untold();
     }
 
     /// Whether a connection made at `made_at` lasted long enough to start
