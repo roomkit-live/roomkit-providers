@@ -6,16 +6,18 @@
 //! Two readings are not httpx's own. IDNA 2008's tables, which Python's
 //! `idna` checks a name past ASCII against, are not here: UTS 46 under the
 //! rules of a host name (STD3's signs, the hyphens, the lengths) stands for
-//! them, so a name only one of the two takes (an emoji, a sign UTS 46 maps)
-//! is read as UTS 46 reads it. And a port that holds a sign past ASCII,
-//! which Python's `int` may read as a digit or as white space, is left
-//! undecided.
+//! them, a label it writes as another (a full-width letter) refused, so
+//! that a sign UTS 46 takes as it is and IDNA 2008 refuses (a symbol, a
+//! snowman) is read as UTS 46 reads it. And a port whose signs past ASCII
+//! are all numbers, which Python's `int` reads where they are decimal
+//! digits, is left undecided.
 
 use self::host::host_of;
-use crate::json::python_strip;
+use self::port::port_of;
 use crate::relay::quoted;
 
 mod host;
+mod port;
 
 /// The most characters of a URL httpx reads.
 const LONGEST: usize = 65_536;
@@ -46,13 +48,13 @@ pub(super) enum Refusal {
     /// A URL of neither a scheme nor an authority whose path starts with
     /// this.
     RelativePath(&'static str),
-    /// A port that holds a sign past ASCII: whether httpx reads it is not
-    /// decided here.
+    /// A port whose signs past ASCII are all numbers: whether httpx reads
+    /// it is not decided here.
     Undecided,
 }
 
-/// A URL httpx takes, each part as it writes it again.
-#[derive(Debug)]
+/// A URL httpx takes, each part as it writes it again. It holds the user
+/// information, and is never formatted.
 pub(super) struct Url {
     /// The scheme, in lower case; empty when the URL names none.
     pub(super) scheme: String,
@@ -142,44 +144,6 @@ fn host_and_port(text: &str) -> (&str, &str) {
     };
     let (host, rest) = text.split_at_checked(end).unwrap_or((text, ""));
     (host, rest.strip_prefix(':').unwrap_or(rest))
-}
-
-/// The port `written` names, as httpx's `normalize_port` reads it under
-/// `scheme`, as written: none when it is empty or the scheme's own; else
-/// the number Python's `int` reads, in its digits.
-fn port_of(written: &str, scheme: &str) -> Result<Option<String>, Refusal> {
-    if written.is_empty() {
-        return Ok(None);
-    }
-    let text = python_strip(written);
-    if !text.is_ascii() {
-        return Err(Refusal::Undecided);
-    }
-    let (negative, digits) = match text.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, text.strip_prefix('+').unwrap_or(text)),
-    };
-    let well_formed = !digits.is_empty()
-        && !digits.starts_with('_')
-        && !digits.ends_with('_')
-        && !digits.contains("__")
-        && digits.bytes().all(|b| b.is_ascii_digit() || b == b'_');
-    if !well_formed {
-        return Err(Refusal::Port);
-    }
-    let digits: String = digits.chars().filter(|c| *c != '_').collect();
-    let number = match digits.trim_start_matches('0') {
-        "" => "0".to_owned(),
-        digits if negative => format!("-{digits}"),
-        digits => digits.to_owned(),
-    };
-    let own = match scheme {
-        "ftp" => "21",
-        "http" | "ws" => "80",
-        "https" | "wss" => "443",
-        _ => "",
-    };
-    Ok(Some(number).filter(|number| number != own))
 }
 
 /// `path` without its `.` and `..` segments: httpx's `normalize_path`.

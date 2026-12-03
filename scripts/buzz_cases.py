@@ -469,6 +469,50 @@ case(
     removal(),
 )
 
+# -- Through a proxy httpx takes, or refuses past ASCII ----------------------------------------
+
+# A name past ASCII that ends on a dot, the root's: httpx writes it in IDNA
+# with its dot, and posts to the bridge, which the proxy of https does not
+# serve; or names it so where it refuses the scheme.
+case(
+    "a_proxy_whose_name_past_ascii_ends_on_a_dot",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://user:pw@\u00fc.example.:3128"),
+    send(),
+    ACCEPTED,
+)
+case(
+    "a_proxy_of_another_scheme_whose_name_past_ascii_ends_on_a_dot",
+    PROXY,
+    CALL,
+    proxied(HTTP_PROXY="ftp://user:pw@\u00fc.example.:3128"),
+    send(),
+)
+# A letter IDNA 2008 does not take, which UTS 46 maps to another.
+case(
+    "a_proxy_whose_name_holds_a_full_width_letter",
+    PROXY,
+    CALL,
+    proxied(HTTPS_PROXY="http://user:pw@\uff50roxy.example:3128"),
+    send(),
+)
+# A port Python's int does not read: a sign past ASCII that is no digit.
+case(
+    "a_proxy_whose_port_holds_a_space_past_ascii",
+    PROXY,
+    CALL,
+    proxied(HTTP_PROXY="http://user:pw@proxy.example:8\u00a00"),
+    send(),
+)
+case(
+    "a_proxy_whose_port_holds_a_full_width_digit_and_a_letter",
+    PROXY,
+    CALL,
+    proxied(HTTP_PROXY="http://user:pw@proxy.example:\uff18x"),
+    send(),
+)
+
 # -- The source --------------------------------------------------------------------------------
 
 SOURCE = "send source"

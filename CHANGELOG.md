@@ -48,7 +48,7 @@ nothing has been released yet.
   variable httpx refuses fails each post in httpx's words, the piece of
   the URL they name masked as RoomKit masks it (RMK-2371). Held to the
   cases captured on RoomKit's Python provider and source, with buzzkit
-  0.3.2: sends 72 and 2 named, sessions and readings 260 and 4 named.
+  0.3.2: sends 77 and 2 named, sessions and readings 260 and 4 named.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
   `default_message_parser`), RoomKit's `DiscordBotProvider` and

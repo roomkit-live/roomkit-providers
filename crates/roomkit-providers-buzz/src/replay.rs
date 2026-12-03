@@ -208,7 +208,7 @@ async fn every_call_replays_as_python() {
     let fixture = buzz::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBuzz>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (72, 2));
+    assert_eq!((as_python, named), (77, 2));
 }
 
 // The replay compares what it says it compares: each wrong refused.
