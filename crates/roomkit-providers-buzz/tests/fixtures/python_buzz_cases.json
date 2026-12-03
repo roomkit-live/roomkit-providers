@@ -4355,6 +4355,177 @@
    }
   },
   {
+   "name": "a_proxy_whose_port_is_signed",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTP_PROXY": "http://user:pw@127.0.0.1:+0"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_whose_port_is_minus_zero",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTP_PROXY": "http://user:pw@127.0.0.1:-0"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_whose_port_holds_an_underscore",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "ALL_PROXY": "http://user:pw@127.0.0.1:0_0"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_without_a_scheme_whose_port_opens_on_a_space",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "http_proxy": "user:pw@127.0.0.1: 0"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "All connection attempts failed",
+     "metadata": {}
+    }
+   }
+  },
+  {
+   "name": "a_proxy_and_an_ipv6_range_in_no_proxy",
+   "kinds": [
+    "proxy",
+    "send"
+   ],
+   "call": "buzz_call",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7",
+    "source": "never started",
+    "environment": {
+     "HTTP_PROXY": "http://user:pw@127.0.0.1:0",
+     "no_proxy": "localhost,10.0.0.0/8,fd00::/8"
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "Invalid port: '***'",
+     "metadata": {}
+    }
+   }
+  },
+  {
    "name": "a_source_never_started",
    "kinds": [
     "send",

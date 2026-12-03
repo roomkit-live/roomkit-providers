@@ -99,10 +99,13 @@ NOT_BUZZ_CONFIG = ("source", "environment")
 # The send cases the Rust replay names, with the start of each difference:
 # a connection refused, which the fake serves as one lost once the request
 # was read (the harness's rule, every provider's), so that the provider
-# says httpx's words of a lost connection.
+# says httpx's words of a lost connection; an IPv6 range in NO_PROXY, which
+# httpx 0.29 refuses (all://[fd00::/8]) and the HTTP client reads, so that
+# the provider posts through the case's proxy.
 NAMED_SENDS = {
     "a_connection_refused": ["the result"],
     "a_reaction_and_its_connection_refused": ["the result"],
+    "a_proxy_and_an_ipv6_range_in_no_proxy": ["the result"],
 }
 
 # The source cases the Rust replay names (``replay/inbound.rs``), with the

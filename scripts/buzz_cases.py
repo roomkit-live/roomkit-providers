@@ -512,6 +512,45 @@ case(
     proxied(HTTP_PROXY="http://user:pw@proxy.example:\uff18x"),
     send(),
 )
+# A port Python's int reads, written otherwise than its number: httpx posts
+# through the proxy at the number, 0, where nothing listens.
+case(
+    "a_proxy_whose_port_is_signed",
+    PROXY,
+    CALL,
+    proxied(HTTP_PROXY="http://user:pw@127.0.0.1:+0"),
+    send(),
+)
+case(
+    "a_proxy_whose_port_is_minus_zero",
+    PROXY,
+    CALL,
+    proxied(HTTP_PROXY="http://user:pw@127.0.0.1:-0"),
+    send(),
+)
+case(
+    "a_proxy_whose_port_holds_an_underscore",
+    PROXY,
+    CALL,
+    proxied(ALL_PROXY="http://user:pw@127.0.0.1:0_0"),
+    send(),
+)
+case(
+    "a_proxy_without_a_scheme_whose_port_opens_on_a_space",
+    PROXY,
+    CALL,
+    proxied(http_proxy="user:pw@127.0.0.1: 0"),
+    send(),
+)
+# An IPv6 range in NO_PROXY: httpx writes it all://[fd00::/8], whose port
+# it does not read, and fails the client.
+case(
+    "a_proxy_and_an_ipv6_range_in_no_proxy",
+    PROXY,
+    CALL,
+    proxied(HTTP_PROXY="http://user:pw@127.0.0.1:0", no_proxy="localhost,10.0.0.0/8,fd00::/8"),
+    send(),
+)
 
 # -- The source --------------------------------------------------------------------------------
 

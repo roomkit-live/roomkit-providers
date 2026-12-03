@@ -60,7 +60,9 @@ while let Some(event) = events.recv().await {
 - `Buzz` is Python's `BuzzProvider`: it posts through the relay's HTTP
   bridge (`POST /events`, NIP-98), as the source's agent. A proxy variable
   httpx refuses fails each post in httpx's words as RoomKit's provider
-  gives them, the piece of the URL they name written `'***'`.
+  gives them, the piece of the URL they name written `'***'`; one httpx
+  takes is posted through as httpx writes it again, a port in its number
+  (`+3128`) and a name in IDNA.
 - The events are built, signed and verified by Block's `buzz-sdk` and
   `buzz-core`, at the revision buzzkit pins.
 

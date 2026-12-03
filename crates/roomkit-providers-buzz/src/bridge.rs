@@ -5,7 +5,8 @@
 //! A failure is worded as Python's provider words what buzzkit raised:
 //! the words of the exception, or the name of its type where it has none.
 //! A proxy variable httpx refuses fails each post in httpx's words, as
-//! RoomKit's provider masks them ([`refused`]).
+//! RoomKit's provider masks them; one it takes is handed to the client as
+//! httpx writes it again ([`refused`]).
 
 use std::time::Duration;
 
@@ -25,7 +26,7 @@ mod httpx_url;
 mod refused;
 
 /// buzzkit's timeout of every phase of a request to the bridge.
-const TIMEOUT: Duration = Duration::from_secs(20);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(20);
 
 /// No request is tried again: httpx's client tries none.
 const RETRY: Rule = Rule {
@@ -94,15 +95,24 @@ impl Bridge {
 
     /// The bridge of the relay `relay_url` as [`new`](Self::new) makes it,
     /// each phase of a request waited for `read` at most, in place of
-    /// buzzkit's 20 seconds. The environment is read for httpx's verdict
-    /// on its proxies, then by the client.
+    /// buzzkit's 20 seconds, in the environment now.
     pub(crate) fn reading_for(relay_url: &str, secret: &str, read: Duration) -> Self {
-        if let Some(words) = refused::refusal(environment()) {
-            return Self {
-                posting: Err(words),
-            };
-        }
-        let posting = client_reading_for(read).and_then(|client| {
+        Self::reading_for_in(environment(), relay_url, secret, read)
+    }
+
+    /// The bridge [`reading_for`](Self::reading_for) makes, in the
+    /// environment of `variables`, an environment's in its order: they are
+    /// read once, for httpx's verdict on their proxies, whose words fail
+    /// each post where it refuses one, and by the client, which is handed
+    /// the proxies as httpx writes them again.
+    pub(crate) fn reading_for_in(
+        variables: Vec<(String, String)>,
+        relay_url: &str,
+        secret: &str,
+        read: Duration,
+    ) -> Self {
+        let posting = refused::as_httpx_reads(variables).and_then(|variables| {
+            let client = client_reading_for(read, variables)?;
             let url = events_url(&format!("{}/events", to_http(relay_url)))?;
             let exit = client.exit(PROVIDER, [secret.to_owned()], [], &url);
             Ok(Posting {
@@ -113,15 +123,10 @@ impl Bridge {
         Self { posting }
     }
 
-    /// The bridge whose every post fails as buzzkit's does in the
-    /// environment of `variables`, where httpx refuses a proxy they name: a
-    /// test's, whose environment is not the process's.
+    /// Whether the bridge posts: else each post fails at once.
     #[cfg(test)]
-    pub(crate) fn refused_in(variables: Vec<(String, String)>) -> Option<Self> {
-        let words = refused::refusal(variables)?;
-        Some(Self {
-            posting: Err(words),
-        })
+    pub(crate) fn posts(&self) -> bool {
+        self.posting.is_ok()
     }
 
     /// The client the bridge's requests are sent on.
@@ -137,6 +142,18 @@ impl Bridge {
         let Posting { client, events } = self.posting.as_mut().expect("the bridge posts");
         let moved = client.pointed_at([&mut events.url], fake);
         assert!(moved, "the bridge is pointed at the fake");
+    }
+
+    /// Sends the bridge's requests to `fake`, over plain HTTP, to the path
+    /// they had, through the proxies the bridge was built with: a test's
+    /// fake of the relay, behind the proxies of a case's environment.
+    #[cfg(test)]
+    pub(crate) fn aim_at(&mut self, fake: std::net::SocketAddr) {
+        let url = &mut self.posting.as_mut().expect("the bridge posts").events.url;
+        let moved = url.set_scheme("http").is_ok()
+            && url.set_ip_host(fake.ip()).is_ok()
+            && url.set_port(Some(fake.port())).is_ok();
+        assert!(moved, "the bridge is aimed at the fake");
     }
 
     /// Posts `event`, signed by `signer`, and reads the bridge's answer:
@@ -174,9 +191,9 @@ impl Bridge {
 }
 
 /// The HTTP client a bridge posts on, each phase of a request waited for
-/// `read` at most; else the words of why the environment does not let it
-/// build.
-fn client_reading_for(read: Duration) -> Result<Client, String> {
+/// `read` at most, in the environment of `variables`; else the words of
+/// why the environment does not let it build.
+fn client_reading_for(read: Duration, variables: Vec<(String, String)>) -> Result<Client, String> {
     let unbuilt = |failure: Failure| crate::unbuilt(&failure).message;
     let settings = Settings {
         timeouts: Timeouts::new(read, read).map_err(unbuilt)?,
@@ -186,7 +203,7 @@ fn client_reading_for(read: Duration) -> Result<Client, String> {
         refused: |status, _| Failure::unbuilt(if status >= 400 { "refused" } else { "" }),
         tried_again: tried_again!("roomkit::providers::buzz"),
     };
-    Client::new(settings).map_err(unbuilt)
+    Client::new_in(settings, variables).map_err(unbuilt)
 }
 
 /// What Python's provider says of a request that got no answer: the words

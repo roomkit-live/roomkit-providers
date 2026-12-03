@@ -1,11 +1,12 @@
-//! The timeouts a client is built with, and the exit it makes.
+//! The timeouts a client is built with, the variables it reads its proxies
+//! of, and the exit it makes.
 
 use std::time::{Duration, Instant};
 
 use super::Timeouts;
-use crate::Failure;
 use crate::failure::{MESSAGE_LIMIT, told};
-use crate::testing::{client, left, usual};
+use crate::testing::{client, left, settings, usual};
+use crate::{Client, Failure};
 
 // A timeout is refused while the clock could not count a hundred years past
 // its end: the longest the clock takes now is not one a client is built
@@ -110,3 +111,19 @@ mod idle;
 mod proxies;
 #[cfg(feature = "replay")]
 mod replay;
+
+// A client built in given variables reads its proxies of them, not of the
+// process's environment: a proxy it refuses there fails the build, one it
+// takes is sent through.
+#[test]
+fn a_client_built_in_given_variables_reads_its_proxies_of_them() {
+    let variables = |proxy: &str| [("HTTPS_PROXY".to_owned(), proxy.to_owned())];
+    let built = |proxy: &str| Client::new_in(settings(usual(), 0), variables(proxy));
+    let refused = built("socks5://proxy.invalid:1080").unwrap_err();
+    assert_eq!(
+        left(&refused).message,
+        "the provider cannot be built: the environment names a SOCKS proxy, which is not supported"
+    );
+    let client = built("http://proxy.invalid:3128").unwrap();
+    assert!(format!("{client:?}").contains("Proxies { rules: 1, proxies: 1 }"));
+}
