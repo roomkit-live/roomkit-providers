@@ -322,6 +322,16 @@ The terminal prints `get_order_status(1042) -> shipped` and you should hear that
 in your language. Order **0073** is processing. An unknown four-digit number returns
 `not_found`. The two orders are local demo data. The full example’s `gpt_live --local-orders` runs the same conversation.
 
+For a photo conversation on OpenAI Realtime, use a headset and a local PNG or JPEG:
+
+```sh
+cargo run --locked -p roomkit-providers-examples --features local-audio --example realtime_voice_openai_image -- ./photo.jpg
+```
+
+Set `OPENAI_API_KEY` as for the order example. The model describes the photo,
+then you can ask a spoken follow-up in the same session. `IMAGE_PROMPT` changes
+the question and `OPENAI_REALTIME_MODEL` selects the model.
+
 The [order-status skill](rust-examples/gpt_live/skills/order-status/SKILL.md) guides the
 conversation. The [Rust handler](rust-examples/gpt_live/orders.rs) supplies the status.
 To run a standalone copy, place the skill at `skills/order-status/SKILL.md` beside the binary.

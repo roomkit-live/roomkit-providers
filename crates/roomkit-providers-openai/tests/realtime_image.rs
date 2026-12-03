@@ -1,0 +1,176 @@
+//! An image, a second image during the same response, then a follow-up on the same socket.
+#![cfg(feature = "live")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "The script pins each successful handshake and callback."
+)]
+use bytes::Bytes;
+use roomkit::{
+    model::{ChannelId, ParticipantId, RoomId},
+    voice::{VoiceSession, VoiceSessionOptions},
+};
+use roomkit_providers_client::harness::websocket::{Frame, WebSocketPeer};
+use roomkit_providers_openai::realtime::{OpenAIRealtimeProvider, OpenAiRealtimeConfig};
+use roomkit_realtime::{
+    ConnectOptions, InjectImageOptions, InjectTextOptions, RealtimeVoiceProvider,
+};
+use serde_json::{Value, json};
+use std::{sync::Arc, time::Duration};
+use tokio::{sync::mpsc, time::timeout};
+
+fn session() -> Arc<VoiceSession> {
+    Arc::new(VoiceSession::new(
+        "test".into(),
+        RoomId::new("room").unwrap(),
+        ParticipantId::new("user").unwrap(),
+        ChannelId::new("voice").unwrap(),
+        VoiceSessionOptions::default(),
+    ))
+}
+fn provider(url: &str) -> OpenAIRealtimeProvider {
+    let mut config = OpenAiRealtimeConfig::new("offline");
+    url.clone_into(&mut config.base_url);
+    OpenAIRealtimeProvider::new(config).unwrap()
+}
+fn item(content: &Value) -> Frame {
+    Frame::Client(
+        json!({"type":"conversation.item.create","item":{"type":"message","role":"user","content":content}}),
+    )
+}
+#[tokio::test]
+async fn png_jpeg_and_follow_up_use_one_conversation() {
+    let pcm = json!({"type":"audio/pcm","rate":24000});
+    let create = || Frame::Client(json!({"type":"response.create"}));
+    let png =
+        || json!({"type":"input_image","image_url":"data:image/png;base64,AQ==","detail":"low"});
+    let jpeg =
+        json!({"type":"input_image","image_url":"data:image/jpeg;base64,Ag==","detail":"low"});
+    let peer=WebSocketPeer::serving(vec![
+        Frame::Server(json!({"type":"session.created","session":{"id":"remote"}})),
+        Frame::Client(json!({"type":"session.update","session":{"type":"realtime","output_modalities":["audio"],"audio":{
+            "input":{"format":pcm,"transcription":{"model":"gpt-4o-transcribe"},"noise_reduction":{"type":"far_field"},"turn_detection":null},"output":{"format":pcm}
+        }}})),
+        Frame::Server(json!({"type":"session.updated"})),
+        item(&json!([png()])),
+        item(&json!([{"type":"input_text","text":"Describe"},jpeg])),create(),
+        item(&json!([png()])),
+        Frame::Server(json!({"type":"response.created"})),
+        Frame::Server(json!({"type":"response.output_audio_transcript.done","transcript":"I see a dog."})),
+        item(&json!([png()])),
+        Frame::Server(json!({"type":"response.done"})),
+        item(&json!([{"type":"input_text","text":"What colour?"}])),create(),
+        Frame::ClientClose(None)
+    ]).await;
+    let p = provider(&peer.url());
+    let (txt, mut transcript) = mpsc::unbounded_channel();
+    p.on_transcription(Arc::new(move |_, text, _, done| {
+        let _sent = txt.send((text, done));
+        Box::pin(async { Ok(()) })
+    }));
+    let (ended, mut ends) = mpsc::unbounded_channel();
+    p.on_response_end(Arc::new(move |_| {
+        let _sent = ended.send(());
+        Box::pin(async { Ok(()) })
+    }));
+    let s = session();
+    p.connect(
+        Arc::clone(&s),
+        &ConnectOptions {
+            input_sample_rate: 24000,
+            server_vad: false,
+            provider_config: Some(
+                [("image_detail".into(), json!("low"))]
+                    .into_iter()
+                    .collect(),
+            ),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let png = Bytes::from_static(&[1]);
+    p.inject_image(
+        &s,
+        png.clone(),
+        &InjectImageOptions {
+            silent: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    p.inject_image(
+        &s,
+        Bytes::from_static(&[2]),
+        &InjectImageOptions {
+            mime_type: "image/jpeg".into(),
+            prompt: "Describe".into(),
+            silent: false,
+        },
+    )
+    .await
+    .unwrap();
+    p.inject_image(&s, png.clone(), &InjectImageOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(2), transcript.recv())
+            .await
+            .unwrap(),
+        Some(("I see a dog.".into(), true))
+    );
+    p.inject_image(&s, png.clone(), &InjectImageOptions::default())
+        .await
+        .unwrap();
+    timeout(Duration::from_secs(2), ends.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    p.inject_text(&s, "What colour?", &InjectTextOptions::default())
+        .await
+        .unwrap();
+    p.disconnect(&s).await.unwrap();
+    p.inject_image(&s, png, &InjectImageOptions::default())
+        .await
+        .unwrap();
+    peer.finish().await.unwrap();
+}
+
+#[tokio::test]
+async fn invalid_images_and_detail_fail_before_the_network() {
+    let p = provider("ws://127.0.0.1:1");
+    let s = session();
+    assert!(
+        p.inject_image(&s, Bytes::new(), &InjectImageOptions::default())
+            .await
+            .is_err()
+    );
+    assert!(
+        p.inject_image(
+            &s,
+            Bytes::from_static(&[1]),
+            &InjectImageOptions {
+                mime_type: "image/webp".into(),
+                ..Default::default()
+            }
+        )
+        .await
+        .is_err()
+    );
+    let error = p
+        .connect(
+            s,
+            &ConnectOptions {
+                input_sample_rate: 24000,
+                provider_config: Some(
+                    [("image_detail".into(), json!("full"))]
+                        .into_iter()
+                        .collect(),
+                ),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("image_detail"));
+}

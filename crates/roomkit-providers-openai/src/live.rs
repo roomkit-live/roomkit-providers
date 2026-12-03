@@ -1,7 +1,7 @@
 //! Full-duplex GPT-Live sessions with hosted or application reasoning.
 mod append;
 mod audio;
-mod callbacks;
+pub(crate) mod callbacks;
 mod calls;
 mod catalog;
 mod config;

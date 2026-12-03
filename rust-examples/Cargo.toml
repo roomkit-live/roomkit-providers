@@ -123,3 +123,8 @@ test = true
 name = "realtime_voice_local_openai_live"
 path = "gpt_live/realtime_voice_local_openai_live.rs"
 required-features = ["local-audio"]
+
+[[example]]
+name = "realtime_voice_openai_image"
+path = "gpt_live/realtime_voice_openai_image.rs"
+required-features = ["local-audio"]

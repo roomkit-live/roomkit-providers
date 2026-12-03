@@ -64,6 +64,8 @@ mod names;
 mod openrouter;
 mod provider;
 mod qwen;
+#[cfg(feature = "live")]
+pub mod realtime;
 #[cfg(test)]
 mod replay;
 mod request;
@@ -73,6 +75,8 @@ mod stream;
 mod tests;
 mod vendor;
 mod vllm;
+#[cfg(feature = "live")]
+mod websocket;
 mod xai;
 
 pub use azure::{AzureAi, AzureAiConfig};

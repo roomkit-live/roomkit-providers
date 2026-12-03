@@ -12,21 +12,21 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 
 #[derive(Default)]
-pub(super) struct Callbacks {
-    pub(super) audio: Mutex<Vec<RealtimeAudioCallback>>,
-    pub(super) transcription: Mutex<Vec<RealtimeTranscriptionCallback>>,
-    pub(super) speech_start: Mutex<Vec<RealtimeSpeechStartCallback>>,
-    pub(super) speech_end: Mutex<Vec<RealtimeSpeechEndCallback>>,
-    pub(super) response_start: Mutex<Vec<RealtimeResponseStartCallback>>,
-    pub(super) response_end: Mutex<Vec<RealtimeResponseEndCallback>>,
-    pub(super) usage: Mutex<Vec<RealtimeUsageCallback>>,
-    pub(super) delegation: Mutex<Vec<RealtimeDelegationCallback>>,
-    pub(super) tool_call: Mutex<Vec<RealtimeToolCallCallback>>,
-    pub(super) tool_call_cancelled: Mutex<Vec<RealtimeToolCallCancelledCallback>>,
-    pub(super) error: Mutex<Vec<RealtimeErrorCallback>>,
+pub(crate) struct Callbacks {
+    pub(crate) audio: Mutex<Vec<RealtimeAudioCallback>>,
+    pub(crate) transcription: Mutex<Vec<RealtimeTranscriptionCallback>>,
+    pub(crate) speech_start: Mutex<Vec<RealtimeSpeechStartCallback>>,
+    pub(crate) speech_end: Mutex<Vec<RealtimeSpeechEndCallback>>,
+    pub(crate) response_start: Mutex<Vec<RealtimeResponseStartCallback>>,
+    pub(crate) response_end: Mutex<Vec<RealtimeResponseEndCallback>>,
+    pub(crate) usage: Mutex<Vec<RealtimeUsageCallback>>,
+    pub(crate) delegation: Mutex<Vec<RealtimeDelegationCallback>>,
+    pub(crate) tool_call: Mutex<Vec<RealtimeToolCallCallback>>,
+    pub(crate) tool_call_cancelled: Mutex<Vec<RealtimeToolCallCancelledCallback>>,
+    pub(crate) error: Mutex<Vec<RealtimeErrorCallback>>,
 }
 
-pub(super) enum Event {
+pub(crate) enum Event {
     Audio(Bytes),
     Transcript(TranscriptionRole, String, bool),
     Boundary(TranscriptionRole, bool),
@@ -38,7 +38,7 @@ pub(super) enum Event {
     Ended(Option<String>),
 }
 
-tokio::task_local! {pub(super) static IN_CALLBACK: ();}
+tokio::task_local! {pub(crate) static IN_CALLBACK: ();}
 impl Callbacks {
     pub(super) async fn run(
         &self,
@@ -48,19 +48,26 @@ impl Callbacks {
         IN_CALLBACK
             .scope((), async {
                 while let Some(event) = events.recv().await {
-                    self.fire(&connection, event).await;
+                    if let Event::Ended(cause) = event {
+                        if connection.end_once()
+                            && let Some(message) = cause
+                        {
+                            self.error(&connection.session, "connection_closed", &message);
+                        }
+                    } else {
+                        self.fire(&connection.session, event).await;
+                    }
                 }
             })
             .await;
     }
-    async fn fire(&self, connection: &super::connection::Connection, event: Event) {
-        let s = &connection.session;
+    pub(crate) async fn fire(&self, s: &Arc<VoiceSession>, event: Event) {
         macro_rules! fire {
             ($field:ident $(, $arg:expr)*) => {{
                 let callbacks = lock(&self.$field).clone();
                 for callback in callbacks {
                     if callback(Arc::clone(s) $(, $arg)*).await.is_err() {
-                        tracing::warn!(event = stringify!($field), "GPT-Live callback failed");
+                        tracing::warn!(event = stringify!($field), "OpenAI voice callback failed");
                     }
                 }
             }};
@@ -77,16 +84,10 @@ impl Callbacks {
             Event::Tool(id, name, args) => fire!(tool_call, id.clone(), name.clone(), args.clone()),
             Event::Cancelled(ids) => fire!(tool_call_cancelled, ids.clone()),
             Event::Error(code, message) => self.error(s, &code, &message),
-            Event::Ended(cause) => {
-                if connection.end_once()
-                    && let Some(message) = cause
-                {
-                    self.error(s, "connection_closed", &message);
-                }
-            }
+            Event::Ended(_) => unreachable!("lifecycle events are handled by the connection"),
         }
     }
-    fn error(&self, session: &Arc<VoiceSession>, code: &str, message: &str) {
+    pub(crate) fn error(&self, session: &Arc<VoiceSession>, code: &str, message: &str) {
         let callbacks = lock(&self.error).clone();
         for callback in callbacks {
             callback(Arc::clone(session), code.into(), message.into());
