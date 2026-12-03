@@ -23,6 +23,7 @@ pub(super) enum Action {
 pub(super) async fn open(
     config: &GeminiLiveConfig,
     setup: &Value,
+    history: &[Value],
 ) -> Result<(Socket, Option<String>)> {
     let mut socket = dial(
         config.url()?.as_str(),
@@ -49,6 +50,13 @@ pub(super) async fn open(
                 .get("sessionId")
                 .and_then(Value::as_str)
                 .map(str::to_owned);
+            if !history.is_empty() {
+                send(
+                    &mut socket,
+                    &json!({"clientContent":{"turns":history,"turnComplete":false}}),
+                )
+                .await?;
+            }
             return Ok((socket, id));
         }
     }
@@ -136,6 +144,7 @@ impl Protocol for Wire {
                     None => RealtimeToolArguments::Object(serde_json::Map::new()),
                     Some(other) => RealtimeToolArguments::Text(other.to_string()),
                 };
+                self.turn.finish_input(&mut events);
                 self.pending.insert(id.into(), name.into());
                 events.push(Event::Tool(id.into(), name.into(), args));
             }

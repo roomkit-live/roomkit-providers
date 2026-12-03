@@ -93,13 +93,30 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
     ) -> VoiceFuture<'a> {
         Box::pin(async move {
             let setup = self.config.setup(options)?;
+            let history = options
+                .provider_config
+                .as_ref()
+                .and_then(|config| config.get("history"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|message| {
+                    let role = match message.get("role")?.as_str()? {
+                        "assistant" => "model",
+                        "user" => "user",
+                        _ => return None,
+                    };
+                    let text = message.get("text")?.as_str()?.trim();
+                    (!text.is_empty()).then(|| json!({"role":role,"parts":[{"text":text}]}))
+                })
+                .collect::<Vec<_>>();
             let config = Arc::clone(&self.config);
             self.sessions
                 .start(
                     session,
                     options.input_sample_rate,
                     Arc::clone(&self.callbacks),
-                    async move { wire::open(&config, &setup).await },
+                    async move { wire::open(&config, &setup, &history).await },
                     Wire::new(Arc::clone(&self.config)),
                 )
                 .await

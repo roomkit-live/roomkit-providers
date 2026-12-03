@@ -50,15 +50,17 @@ pub(super) struct Turn {
     reasoning_in_progress: bool,
 }
 impl Turn {
+    pub(super) fn finish_input(&mut self, events: &mut Vec<Event>) {
+        self.user.finish(User, events);
+        self.user.boundary(User, false, events);
+    }
+
     pub(super) fn receive(&mut self, value: &Value, events: &mut Vec<Event>) -> Result<()> {
         let activity = value.get("voiceActivity");
         let kind = activity.and_then(|v| v.get("type").or_else(|| v.get("voiceActivityType")));
         match kind.and_then(Value::as_str) {
             Some("ACTIVITY_START") => self.user.boundary(User, true, events),
-            Some("ACTIVITY_END") => {
-                self.user.finish(User, events);
-                self.user.boundary(User, false, events);
-            }
+            Some("ACTIVITY_END") => self.finish_input(events),
             _ => {}
         }
         let Some(content) = value.get("serverContent") else {
@@ -111,8 +113,7 @@ impl Turn {
                 .and_then(Value::as_str)
                 .is_some_and(|t| !t.is_empty());
         if has_output && !self.assistant.active {
-            self.user.finish(User, events);
-            self.user.boundary(User, false, events);
+            self.finish_input(events);
             self.assistant.boundary(Assistant, true, events);
         }
         if let Some(chunk) = output {

@@ -205,6 +205,8 @@ async fn function_results_cancellation_and_context_updates() {
                 "parameters":{"type":"OBJECT","properties":{"id":{"type":"STRING"}}}}]}]
         }})),
         Frame::Server(json!({"setupComplete":{}})),
+        Frame::Client(json!({"clientContent":{"turns":[{"role":"user","parts":[{"text":"My order"}]},{"role":"model","parts":[{"text":"Ok"}]}],"turnComplete":false}})),
+        Frame::Server(json!({"serverContent":{"inputTranscription":{"text":"Find it"}}})),
         Frame::Server(json!({"toolCall":{"functionCalls":[{"name":"lookup","id":"first","args":{"id":"42"}},
             {"name":"lookup","id":"second","args":{"id":"43"}}]}})),
         Frame::Server(json!({"toolCallCancellation":{"ids":["second"]}})),
@@ -213,8 +215,17 @@ async fn function_results_cancellation_and_context_updates() {
         Frame::ClientClose(None),
     ]).await;
     let p = provider(peer.url());
+    let finalized = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let seen = Arc::clone(&finalized);
+    p.on_transcription(Arc::new(move |_, text, role, done| {
+        if done && role == User && text == "Find it" {
+            seen.store(true, std::sync::atomic::Ordering::Release);
+        }
+        Box::pin(async { Ok(()) })
+    }));
     let (call, mut calls) = mpsc::unbounded_channel();
     p.on_tool_call(Arc::new(move |_, id, name, args| {
+        assert!(finalized.load(std::sync::atomic::Ordering::Acquire));
         call.send((id, name, args)).unwrap();
         Box::pin(async { Ok(()) })
     }));
@@ -230,7 +241,9 @@ async fn function_results_cancellation_and_context_updates() {
             system_prompt: Some("Speak French".into()),
             voice: Some("Kore".into()),
             provider_config: Some(
-                [("thinking_level".into(), json!("low"))]
+                [("thinking_level".into(), json!("low")), ("history".into(),json!([
+                    {"role":"user","text":"My order"},{"role":"system","text":"ignored"},{"role":"assistant","text":"Ok"}
+                ]))]
                     .into_iter()
                     .collect(),
             ),
