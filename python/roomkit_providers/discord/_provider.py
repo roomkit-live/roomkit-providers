@@ -35,6 +35,7 @@ import inspect
 import json
 import logging
 from collections.abc import Awaitable, Callable, Coroutine
+from contextlib import suppress
 from functools import partial
 from typing import Any, ClassVar
 
@@ -198,7 +199,7 @@ class Gateway[C: BaseModel](BaseSourceProvider):
                 with failing_as_roomkit():
                     events = await native.start()
             except asyncio.CancelledError:
-                await self._closed()
+                await self._closed_quietly()
                 raise
             except Exception as exc:
                 self._set_status(SourceStatus.ERROR, str(exc))
@@ -213,15 +214,19 @@ class Gateway[C: BaseModel](BaseSourceProvider):
             if self._running is not mine:
                 return
             self._running = None
-            await self._closed()
+            await self._closed_quietly()
 
     async def stop(self) -> None:
         """Disconnect from Discord's gateway and stop receiving. A stop cut
         before the connection is closed leaves it to the start that owns
-        it, which closes it as it ends."""
+        it, which closes it as it ends. A close that fails is logged, as
+        RoomKit's stop logs it."""
         async with self._turn():
             await super().stop()
-            await self._closed()
+            try:
+                await self._closed()
+            except Exception:
+                logger.debug("Error closing Discord client", exc_info=True)
             self._running = None
         logger.info("Discord source stopped")
 
@@ -234,15 +239,20 @@ class Gateway[C: BaseModel](BaseSourceProvider):
         return self._turns[1]
 
     async def _closed(self) -> None:
-        """Close the native gateway's connection. It never raises: where
-        nothing can be closed any more, in a forked child or once the
-        interpreter is exiting, it does nothing."""
+        """Close the native gateway's connection; what the close raises,
+        once the interpreter is exiting among others, is the caller's. In a
+        forked child, where nothing can be closed any more, it does
+        nothing."""
         if _process.forked():
             return
-        try:
-            await self._native.stop()
-        except Exception:
-            logger.debug("Error closing Discord client", exc_info=True)
+        await self._native.stop()
+
+    async def _closed_quietly(self) -> None:
+        """Close the native gateway's connection as a start ends, as
+        RoomKit's start closes its client: what the close raises is
+        suppressed."""
+        with suppress(Exception):
+            await self._closed()
 
     async def _connected(self) -> None:
         """Marks the source connected once the native gateway is."""

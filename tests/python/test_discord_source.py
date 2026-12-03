@@ -627,8 +627,9 @@ class StopFails:
 
 class LoggedTests(unittest.IsolatedAsyncioTestCase):
     # Each line RoomKit's source logs, on its logger, at its level, in its
-    # words, in its order: ready, after READY and its guilds; a close that
-    # fails; stopped.
+    # words, in its order: ready, after READY and its guilds; a close of a
+    # stop that fails; stopped. A close that fails as a start ends logs
+    # nothing, as RoomKit's start suppresses what its close raises.
     async def test_each_line_is_roomkit_s(self) -> None:
         async with gateway_on() as (gateway, fake):
             arrivals = Arrivals()
@@ -639,10 +640,12 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
                 await arrivals.first()
                 native = gateway._native
                 gateway._native = StopFails(native)
+                running.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await asyncio.wait_for(running, DEADLINE)
                 await gateway.stop()
                 gateway._native = native
             await gateway.stop()
-            await asyncio.wait_for(running, DEADLINE)
         lines = [(record.levelname, record.getMessage()) for record in logged.records]
         expected = [
             ("INFO", "Discord gateway ready as roomkit-bot in 1 server(s): RoomKit"),
