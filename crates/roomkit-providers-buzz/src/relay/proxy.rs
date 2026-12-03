@@ -57,8 +57,8 @@ const UNREAD: &str = "did not receive a valid HTTP response from proxy";
 /// The schemes of a proxy websockets reads.
 const SCHEMES: [&str; 6] = ["socks5h", "socks5", "socks4a", "socks4", "https", "http"];
 
-/// The longest line of a proxy's answer websockets reads, and the most
-/// header lines.
+/// The longest line of a proxy's answer websockets reads, its CRLF among
+/// its bytes, and the most header lines.
 const MAX_LINE: usize = 8192;
 const MAX_HEADERS: usize = 128;
 
@@ -281,19 +281,22 @@ async fn answered<S: AsyncRead + Unpin>(stream: &mut S) -> Option<u16> {
     status_of(status_line)
 }
 
-/// One line, without its CRLF: `None` past the longest, or where the
-/// connection ends first.
+/// One line, without its CRLF, as websockets reads it: to its first LF,
+/// of `MAX_LINE` bytes at most with its CRLF; `None` for a longer one, one
+/// whose LF has no CR before it, or one the connection ends first.
 async fn line_of<S: AsyncRead + Unpin>(stream: &mut S) -> Option<Vec<u8>> {
     let mut line = Vec::new();
-    while !line.ends_with(b"\r\n") {
+    loop {
+        let byte = stream.read_u8().await.ok()?;
+        line.push(byte);
         if line.len() > MAX_LINE {
             return None;
         }
-        let byte = stream.read_u8().await.ok()?;
-        line.push(byte);
+        if byte == b'\n' {
+            break;
+        }
     }
-    line.truncate(line.len() - 2);
-    Some(line)
+    line.strip_suffix(b"\r\n").map(<[u8]>::to_vec)
 }
 
 /// Whether `byte` may stand in a header's value or a reason phrase.

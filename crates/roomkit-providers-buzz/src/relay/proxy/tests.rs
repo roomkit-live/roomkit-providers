@@ -3,6 +3,11 @@
 //! words of a proxy refused, the `CONNECT` it is sent, the answers that
 //! read.
 
+use std::time::Duration;
+
+use tokio::io::AsyncWriteExt as _;
+use tokio::net::{TcpListener, TcpStream};
+
 use super::{Proxy, answered, proxy_for};
 use crate::relay::uri::Target;
 
@@ -105,30 +110,104 @@ fn the_connect_names_the_target_and_the_credentials() {
     assert_eq!(request, expected);
 }
 
+/// A proxy that writes `answer` on the connection it accepts, then closes
+/// it, or keeps it open where `kept_open`.
+async fn proxy_answering(answer: Vec<u8>, kept_open: bool) -> TcpStream {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        drop(socket.write_all(&answer).await);
+        if kept_open {
+            std::future::pending::<()>().await;
+        }
+        drop(socket);
+    });
+    TcpStream::connect(address).await.unwrap()
+}
+
+/// What `answered` reads of `answer`: it must not wait for more than the
+/// proxy sent, the connection kept open or not.
+async fn read_of(answer: Vec<u8>, kept_open: bool) -> Option<u16> {
+    let mut stream = proxy_answering(answer.clone(), kept_open).await;
+    let read = tokio::time::timeout(Duration::from_secs(5), answered(&mut stream)).await;
+    let shown = String::from_utf8_lossy(&answer[..answer.len().min(40)]).into_owned();
+    read.unwrap_or_else(|_| panic!("{shown:?}: the answer is still awaited"))
+}
+
+/// A status line of `total` bytes, its CRLF among them, then the head's
+/// end.
+fn status_line_of(total: usize) -> Vec<u8> {
+    let mut line = b"HTTP/1.1 200 ".to_vec();
+    line.resize(total - 2, b'x');
+    line.extend(b"\r\n\r\n");
+    line
+}
+
+/// An answer of 200 with `count` header lines.
+fn headers_of(count: usize) -> Vec<u8> {
+    let mut answer = b"HTTP/1.1 200 OK\r\n".to_vec();
+    answer.extend(b"A: b\r\n".repeat(count));
+    answer.extend(b"\r\n");
+    answer
+}
+
 #[tokio::test]
 async fn an_answer_is_read_as_websockets_reads_a_proxy_s() {
-    use tokio::io::AsyncWriteExt as _;
-    use tokio::net::{TcpListener, TcpStream};
-
-    let cases: [(&[u8], Option<u16>); 8] = [
+    let cases: [(&[u8], Option<u16>); 10] = [
         (b"HTTP/1.1 200 Connection established\r\n\r\n", Some(200)),
         (b"HTTP/1.0 204 \r\nVia: x\r\n\r\n", Some(204)),
+        (b"HTTP/1.1 300 Multiple Choices\r\n\r\n", Some(300)),
         (b"HTTP/1.1 200\r\n\r\n", None),
         (b"HTTP/2 200 OK\r\n\r\n", None),
         (b"HTTP/1.1 700 Far\r\n\r\n", None),
+        (b"HTTP/1.1 200 O\x01K\r\n\r\n", None),
         (b"HTTP/1.1 200 OK\r\nno colon\r\n\r\n", None),
         (b"HTTP/1.1 200 OK\r\nBad Name: x\r\n\r\n", None),
         (b"HTTP/1.1 200 OK\n\n", None),
     ];
     for (answer, status) in cases {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let serving = tokio::spawn(async move {
-            let (mut socket, _) = listener.accept().await.unwrap();
-            socket.write_all(answer).await.unwrap();
-        });
-        let mut stream = TcpStream::connect(address).await.unwrap();
-        assert_eq!(answered(&mut stream).await, status, "{answer:?}");
-        serving.await.unwrap();
+        assert_eq!(read_of(answer.to_vec(), false).await, status, "{answer:?}");
+    }
+}
+
+// websockets reads a line of 8192 bytes at most, its CRLF among them, and
+// 128 header lines at most.
+#[tokio::test]
+async fn an_answer_is_bounded_as_websockets_bounds_it() {
+    assert_eq!(read_of(status_line_of(8192), false).await, Some(200));
+    assert_eq!(read_of(status_line_of(8193), false).await, None);
+    let mut endless = b"HTTP/1.1 200 ".to_vec();
+    endless.resize(1 << 20, b'x');
+    assert_eq!(read_of(endless, true).await, None);
+    assert_eq!(read_of(headers_of(128), false).await, Some(200));
+    assert_eq!(read_of(headers_of(129), false).await, None);
+}
+
+// websockets reads a line to its first LF and refuses one without its CR
+// at once: a proxy that keeps the connection open is not waited for.
+#[tokio::test]
+async fn a_line_without_its_cr_is_refused_at_once() {
+    assert_eq!(read_of(b"HTTP/1.1 200 OK\n\n".to_vec(), true).await, None);
+    let header = b"HTTP/1.1 200 OK\r\nVia: x\n\r\n".to_vec();
+    assert_eq!(read_of(header, true).await, None);
+}
+
+// Only a 2xx opens the tunnel: websockets' `200 <= status < 300`.
+#[tokio::test]
+async fn only_a_2xx_opens_the_tunnel() {
+    let proxy = Proxy::read("http://p.invalid:1").unwrap();
+    let target = Target::read("ws://relay.example/").unwrap();
+    for (status, opens) in [(199, false), (200, true), (299, true), (300, false)] {
+        let answer = format!("HTTP/1.1 {status} X\r\n\r\n").into_bytes();
+        let stream = proxy_answering(answer, true).await;
+        let through = proxy.through(stream, &target).await;
+        match through {
+            Ok(_) => assert!(opens, "{status} opens the tunnel"),
+            Err(words) => {
+                assert!(!opens, "{status}: {words}");
+                assert_eq!(words, format!("proxy rejected connection: HTTP {status}"));
+            }
+        }
     }
 }
