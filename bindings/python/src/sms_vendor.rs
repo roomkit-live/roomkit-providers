@@ -52,7 +52,8 @@ pub(crate) enum Parsed {
     Kept(String),
 }
 
-/// A first part of a split MMS whose rest did not come in time, taken out.
+/// A first part of a split MMS, taken out once its rest did not come in
+/// its time.
 #[derive(Debug)]
 pub(crate) struct TimedOut {
     /// The message of its text alone.
