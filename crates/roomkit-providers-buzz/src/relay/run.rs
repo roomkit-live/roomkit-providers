@@ -72,27 +72,60 @@ impl std::fmt::Debug for Setup {
     }
 }
 
-/// Asks a started source to stop, and tells whether it was.
+/// Asks a started source to stop, and tells whether it was, and how.
 #[derive(Clone, Debug)]
-pub(crate) struct Stop(watch::Sender<bool>);
+pub(crate) struct Stop(watch::Sender<Asked>);
+
+/// What a started source was asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    /// Nothing: it runs.
+    Nothing,
+    /// To stop, its goodbye said: Python's `stop()`.
+    Stop,
+    /// To close the connection without its goodbye: Python's `start()`
+    /// cancelled, which closes its client and says nothing.
+    Close,
+}
 
 impl Stop {
     pub(crate) fn new() -> Self {
-        Self(watch::Sender::new(false))
+        Self(watch::Sender::new(Asked::Nothing))
     }
 
     pub(crate) fn ask(&self) {
-        self.0.send_replace(true);
+        self.asking(Asked::Stop);
+    }
+
+    /// Asks the source to close its connection without its goodbye, unless
+    /// a stop was asked already.
+    pub(crate) fn ask_close(&self) {
+        self.asking(Asked::Close);
+    }
+
+    fn asking(&self, asked: Asked) {
+        self.0.send_if_modified(|was| {
+            let ask = *was == Asked::Nothing;
+            if ask {
+                *was = asked;
+            }
+            ask
+        });
     }
 
     pub(crate) fn asked(&self) -> bool {
-        *self.0.borrow()
+        *self.0.borrow() != Asked::Nothing
+    }
+
+    /// Whether the source was asked to close without its goodbye.
+    fn closes_only(&self) -> bool {
+        *self.0.borrow() == Asked::Close
     }
 
     /// Returns once a stop is asked.
     pub(crate) async fn wait(&self) {
         let mut asked = self.0.subscribe();
-        drop(asked.wait_for(|asked| *asked).await);
+        drop(asked.wait_for(|asked| *asked != Asked::Nothing).await);
     }
 }
 
@@ -390,8 +423,13 @@ impl Runner {
 
     /// What a stopped source says before it closes: offline, where it
     /// announces its presence; its leave, where it leaves on stop; the end
-    /// of its subscription, unless it stopped itself; then the close.
+    /// of its subscription, unless it stopped itself; then the close. A
+    /// source asked to close only closes, as buzzkit's `close()`.
     pub(super) async fn goodbye(&self, connection: &Connection, unsubscribe: bool) {
+        if self.stop.closes_only() {
+            connection.close().await;
+            return;
+        }
         let config = &self.setup.config;
         if config.announce_presence
             && let Ok(event) = self.agent.signer.presence("offline")
