@@ -60,6 +60,9 @@ mod key;
 pub mod multipart;
 mod object_only;
 mod proxy;
+#[cfg(feature = "realtime")]
+#[doc(hidden)]
+pub mod realtime;
 pub mod reasoning;
 pub mod retry;
 pub mod stream;

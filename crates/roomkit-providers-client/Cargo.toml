@@ -17,6 +17,12 @@ categories = ["web-programming::http-client"]
 # binding's: a client's clock is set and its waits are kept instead of
 # taken, and a provider's requests go to a loopback address. Not for a host.
 replay = []
+# Session lifecycle and authenticated WebSockets for realtime voice providers.
+realtime = [
+    "dep:bytes", "dep:futures-util", "dep:roomkit-realtime",
+    "dep:tokio-tungstenite", "tokio-tungstenite/__rustls-tls",
+    "tokio/macros", "tokio/rt", "tokio/sync",
+]
 # Test support, for the tests of a provider crate: a local fake of an
 # endpoint or of a proxy, over plain HTTP or over TLS with the certificate
 # of an authority a test makes for itself, the replay of a fixture of
@@ -43,6 +49,8 @@ harness = [
 ]
 
 [dependencies]
+bytes = { workspace = true, optional = true }
+roomkit-realtime = { workspace = true, optional = true }
 # RoomKit's core: what a provider is asked, the events of a stream and the
 # failure it answers with; and how Python writes a text, which a secret is
 # searched for as.

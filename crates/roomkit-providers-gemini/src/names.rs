@@ -30,7 +30,7 @@ pub(crate) fn check(tools: &[AiTool], provider: &str) -> Result<(), ProviderErro
     Err(ProviderError::new(message, options))
 }
 
-fn accepted(name: &str) -> bool {
+pub(crate) fn accepted(name: &str) -> bool {
     let first = |c: char| c.is_ascii_alphabetic() || c == '_';
     let sign = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-');
     name.len() <= LONGEST && name.starts_with(first) && name.chars().all(sign)

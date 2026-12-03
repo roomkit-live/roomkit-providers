@@ -104,7 +104,7 @@ async fn the_headset_skill_and_tool_complete_a_lookup_on_one_hosted_session() {
         };
         let options = order_conversation::with_orders(options)?;
         let (kit, channel, room) = call::room(
-            config,
+            call::ProviderConfig::OpenAI(Box::new(config)),
             Arc::<MockRealtimeTransport>::clone(&transport),
             options,
         )

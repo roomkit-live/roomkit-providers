@@ -1,0 +1,173 @@
+//! The Gemini Developer API's bidirectional JSON protocol.
+use super::{GeminiLiveConfig, Result};
+use crate::request::contents::function_response_body;
+use futures_util::{SinkExt, StreamExt};
+use roomkit::voice::VoiceSession;
+use roomkit_providers_client::realtime::{Event, Protocol, Socket, dial, send};
+use roomkit_realtime::RealtimeToolArguments;
+use serde_json::{Value, json};
+use std::{collections::HashMap, sync::Arc};
+use tokio_tungstenite::tungstenite::Message;
+
+use super::turn::Turn;
+
+pub(super) enum Action {
+    Send(Value),
+    ToolResult {
+        id: String,
+        text: String,
+        is_error: bool,
+    },
+}
+
+pub(super) async fn open(
+    config: &GeminiLiveConfig,
+    setup: &Value,
+) -> Result<(Socket, Option<String>)> {
+    let mut socket = dial(
+        config.url()?.as_str(),
+        "x-goog-api-key",
+        &config.api_key,
+        "Gemini Live",
+    )
+    .await?;
+    send(&mut socket, setup).await?;
+    while let Some(message) = socket.next().await.transpose()? {
+        if let Message::Close(frame) = message {
+            let _flushed = socket.flush().await;
+            let reason = frame.map_or_else(String::new, |frame| {
+                format!(" ({})", config.diagnostic(&frame.to_string()))
+            });
+            return Err(format!("Gemini Live closed before setupComplete{reason}").into());
+        }
+        if let Some(value) = payload(&message, config)? {
+            let complete = value
+                .get("setupComplete")
+                .and_then(Value::as_object)
+                .ok_or("expected Gemini Live setupComplete")?;
+            let id = complete
+                .get("sessionId")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            return Ok((socket, id));
+        }
+    }
+    Err("Gemini Live closed before setupComplete".into())
+}
+
+// Google also sends UTF-8 JSON in binary WebSocket frames.
+fn payload(message: &Message, config: &GeminiLiveConfig) -> Result<Option<Value>> {
+    let value: Value = match message {
+        Message::Text(text) => serde_json::from_str(text)?,
+        Message::Binary(bytes) => serde_json::from_slice(bytes)?,
+        Message::Ping(_) | Message::Pong(_) | Message::Close(_) | Message::Frame(_) => {
+            return Ok(None);
+        }
+    };
+    if let Some(error) = value.get("error") {
+        let message = error
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("Gemini Live API error");
+        return Err(config.diagnostic(message).into());
+    }
+    Ok(Some(value))
+}
+
+pub(super) struct Wire {
+    config: Arc<GeminiLiveConfig>,
+    turn: Turn,
+    // The function response must carry both the id and the original function name.
+    pending: HashMap<String, String>,
+}
+
+impl Wire {
+    pub(super) fn new(config: Arc<GeminiLiveConfig>) -> Self {
+        Self {
+            config,
+            turn: Turn::default(),
+            pending: HashMap::new(),
+        }
+    }
+}
+impl Protocol for Wire {
+    type Action = Action;
+
+    async fn write(&mut self, socket: &mut Socket, action: Action) -> Result<()> {
+        let message = match action {
+            Action::Send(value) => value,
+            Action::ToolResult { id, text, is_error } => {
+                let Some(name) = self.pending.remove(&id) else {
+                    return Ok(());
+                };
+                json!({"toolResponse":{"functionResponses":[{"id":id,"name":name,
+                    "response":function_response_body(&text,is_error)}]}})
+            }
+        };
+        send(socket, &message).await
+    }
+
+    fn receive(&mut self, session: &VoiceSession, message: Message) -> Result<Vec<Event>> {
+        let mut events = Vec::new();
+        let Some(value) = payload(&message, &self.config)? else {
+            return Ok(events);
+        };
+        self.turn.receive(&value, &mut events)?;
+        if let Some(calls) = value
+            .pointer("/toolCall/functionCalls")
+            .and_then(Value::as_array)
+        {
+            for call in calls {
+                let id = call
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .ok_or("missing Gemini function call id")?;
+                let name = call
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .filter(|s| !s.is_empty())
+                    .ok_or("missing Gemini function name")?;
+                if self.pending.contains_key(id) {
+                    continue;
+                }
+                let args = match call.get("args") {
+                    Some(Value::Object(args)) => RealtimeToolArguments::Object(args.clone()),
+                    None => RealtimeToolArguments::Object(serde_json::Map::new()),
+                    Some(other) => RealtimeToolArguments::Text(other.to_string()),
+                };
+                self.pending.insert(id.into(), name.into());
+                events.push(Event::Tool(id.into(), name.into(), args));
+            }
+        }
+        if let Some(ids) = value
+            .pointer("/toolCallCancellation/ids")
+            .and_then(Value::as_array)
+        {
+            let cancelled: Vec<_> = ids
+                .iter()
+                .filter_map(Value::as_str)
+                .filter(|id| self.pending.remove(*id).is_some())
+                .map(str::to_owned)
+                .collect();
+            if !cancelled.is_empty() {
+                events.push(Event::Cancelled(cancelled));
+            }
+        }
+        if let Some(meta) = value.get("usageMetadata").and_then(Value::as_object) {
+            let tokens = |field| meta.get(field).and_then(Value::as_u64).unwrap_or_default();
+            let usage = roomkit::model::Metadata::from_iter([
+                ("input_tokens".into(), json!(tokens("promptTokenCount"))),
+                (
+                    "output_tokens".into(),
+                    json!(
+                        tokens("responseTokenCount").saturating_add(tokens("thoughtsTokenCount"))
+                    ),
+                ),
+            ]);
+            session.set_last_usage(usage.clone());
+            events.push(Event::Usage(usage));
+        }
+        Ok(events)
+    }
+}

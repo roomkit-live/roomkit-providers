@@ -154,7 +154,7 @@ impl Connection {
         let (tx, rx) = mpsc::channel(256);
         let connection = Arc::clone(self);
         let worker = tokio::spawn(async move {
-            callbacks.run(connection, rx).await;
+            super::callbacks::run(&callbacks, connection, rx).await;
         });
         let mut events = Events::new(tx, config.turn_gap);
         let mut closing = self.close.subscribe();

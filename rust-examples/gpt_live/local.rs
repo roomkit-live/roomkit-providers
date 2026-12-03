@@ -1,11 +1,11 @@
 //! Talk through the system microphone and speaker until the call ends.
+use super::call::ProviderConfig;
 use roomkit::{
     ChannelError,
     model::ParticipantId,
     voice::{AudioCaptureSource, CaptureOptions},
 };
 use roomkit_providers_local_audio::{LocalAudioBackend, LocalMicSource};
-use roomkit_providers_openai::live::OpenAiLiveConfig;
 use roomkit_realtime::StartSessionOptions;
 use std::{env, sync::Arc, time::Duration};
 
@@ -37,11 +37,17 @@ fn ready(mode: &str) -> &'static str {
         "--local-mock" | "--local-replay-mock" => {
             "Offline microphone echo ready. Speak into the microphone. Press Ctrl-C to hang up."
         }
+        "--local-gemini" => {
+            "Gemini Live is ready. Speak into the microphone. Press Ctrl-C to hang up."
+        }
         _ => "GPT-Live is ready. Speak into the microphone. Press Ctrl-C to hang up.",
     }
 }
-pub(super) async fn run(config: OpenAiLiveConfig, mode: &str) -> Result<(), ChannelError> {
-    let options = super::headset::voice_options();
+pub(super) async fn run(config: ProviderConfig, mode: &str) -> Result<(), ChannelError> {
+    let mut options = super::headset::voice_options();
+    if matches!(config, ProviderConfig::Gemini(_)) {
+        options.voice = env::var("GEMINI_LIVE_VOICE").ok();
+    }
     let (backend, start_options) = headset(mode.starts_with("--local-replay")).await?;
     let (kit, channel, room) = super::call::room(config, Arc::new(backend), options).await?;
     let start = channel

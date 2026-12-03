@@ -7,24 +7,21 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use bytes::Bytes;
 pub use config::OpenAiRealtimeConfig;
 use config::Settings;
-use connection::{Action, Connection};
+use connection::Action;
 use roomkit::{
     ChannelError,
     voice::{VoiceFuture, VoiceSession},
 };
+use roomkit_providers_client::realtime::Sessions;
 use roomkit_realtime::{
     ConnectOptions, InjectImageOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider,
     VoiceInjectionResult,
 };
 use serde_json::{Value, json};
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
-};
-use tokio::sync::oneshot;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 type Result<T> = std::result::Result<T, ChannelError>;
-type Connections = Mutex<HashMap<String, Arc<Connection>>>;
+
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -32,7 +29,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// A session-oriented client for the OpenAI Realtime API.
 pub struct OpenAIRealtimeProvider {
     config: Arc<OpenAiRealtimeConfig>,
-    connections: Arc<Connections>,
+    connections: Sessions<Action, Option<String>>,
     callbacks: Arc<Callbacks>,
 }
 impl OpenAIRealtimeProvider {
@@ -44,30 +41,9 @@ impl OpenAIRealtimeProvider {
         config.url()?;
         Ok(Self {
             config: Arc::new(config),
-            connections: Arc::default(),
+            connections: Sessions::default(),
             callbacks: Arc::default(),
         })
-    }
-    fn connection(&self, s: &VoiceSession) -> Option<Arc<Connection>> {
-        lock(&self.connections)
-            .get(&s.id)
-            .filter(|c| std::ptr::eq(c.session.as_ref(), s))
-            .cloned()
-    }
-}
-struct Opening(Option<Arc<Connection>>);
-impl Drop for Opening {
-    fn drop(&mut self) {
-        if let Some(c) = &self.0 {
-            c.request_close();
-        }
-    }
-}
-impl Drop for OpenAIRealtimeProvider {
-    fn drop(&mut self) {
-        for c in lock(&self.connections).values() {
-            c.request_close();
-        }
     }
 }
 fn message(role: &str, content: &Value) -> Value {
@@ -99,39 +75,21 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
     fn connect<'a>(&'a self, s: Arc<VoiceSession>, o: &'a ConnectOptions) -> VoiceFuture<'a> {
         Box::pin(async move {
             let settings = Settings::new(o)?;
-            let (c, worker) = Connection::new(s, settings.detail.clone());
-            {
-                let mut map = lock(&self.connections);
-                if map.get(&c.session.id).is_some_and(|old| {
-                    old.session.state() != roomkit::voice::VoiceSessionState::Ended
-                }) {
-                    return Err("realtime session already connected".into());
-                }
-                map.insert(c.session.id.clone(), Arc::clone(&c));
-            }
-            let (started, ready) = oneshot::channel();
-            tokio::spawn(worker.run(
-                Arc::clone(&c),
-                settings,
-                Arc::clone(&self.config),
-                Arc::clone(&self.callbacks),
-                Arc::downgrade(&self.connections),
-                started,
-            ));
-            let mut guard = Opening(Some(c));
-            if let Err(error) = ready.await? {
-                if let Some(c) = &guard.0 {
-                    c.stop().await;
-                }
-                return Err(error);
-            }
-            guard.0 = None;
-            Ok(())
+            let config = Arc::clone(&self.config);
+            self.connections
+                .start(
+                    s,
+                    settings.detail,
+                    Arc::clone(&self.callbacks),
+                    async move { connection::open(&config, &settings.update).await },
+                    events::Turn::default(),
+                )
+                .await
         })
     }
     fn send_audio<'a>(&'a self, s: &'a VoiceSession, audio: Bytes) -> VoiceFuture<'a> {
         Box::pin(async move {
-            if let Some(c) = self.connection(s) {
+            if let Some(c) = self.connections.get(s) {
                 if !audio.len().is_multiple_of(2) {
                     return Err("incomplete PCM16 sample".into());
                 }
@@ -151,7 +109,7 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
         o: &'a InjectTextOptions,
     ) -> VoiceFuture<'a, Option<VoiceInjectionResult>> {
         Box::pin(async move {
-            let Some(c) = self.connection(s) else {
+            let Some(c) = self.connections.get(s) else {
                 return Ok(Some(VoiceInjectionResult {
                     status: InjectionStatus::NotSent,
                     reason: Some("voice_not_connected".into()),
@@ -190,7 +148,7 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
             if image.is_empty() {
                 return Err("OpenAI Realtime image data must not be empty".into());
             }
-            let Some(c) = self.connection(s) else {
+            let Some(c) = self.connections.get(s) else {
                 return Ok(());
             };
             let mut content = vec![];
@@ -198,7 +156,7 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
                 content.push(json!({"type":"input_text","text":o.prompt}));
             }
             let mut part = json!({"type":"input_image","image_url":format!("data:{};base64,{}",o.mime_type,STANDARD.encode(image))});
-            if let Some(detail) = &c.detail {
+            if let Some(detail) = &c.settings {
                 part.as_object_mut()
                     .ok_or("invalid input_image object")?
                     .insert("detail".into(), json!(detail));
@@ -221,7 +179,7 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
     }
     fn interrupt<'a>(&'a self, s: &'a VoiceSession) -> VoiceFuture<'a> {
         Box::pin(async move {
-            if let Some(c) = self.connection(s) {
+            if let Some(c) = self.connections.get(s) {
                 c.command(Action::Cancel).await?;
             }
             Ok(())
@@ -229,7 +187,7 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
     }
     fn disconnect<'a>(&'a self, s: &'a VoiceSession) -> VoiceFuture<'a> {
         Box::pin(async move {
-            if let Some(c) = self.connection(s) {
+            if let Some(c) = self.connections.get(s) {
                 c.stop().await;
             }
             Ok(())
@@ -237,10 +195,7 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
     }
     fn close(&self) -> VoiceFuture<'_> {
         Box::pin(async move {
-            let connections: Vec<_> = lock(&self.connections).values().cloned().collect();
-            for c in connections {
-                c.stop().await;
-            }
+            self.connections.close().await;
             Ok(())
         })
     }

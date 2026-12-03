@@ -13,7 +13,7 @@ use crate::models::{self, TAKES_LEVELS};
 use crate::names;
 
 pub(crate) mod contents;
-mod schema;
+pub(crate) mod schema;
 mod thinking;
 
 /// What a request asks of the model, its configuration and its catalogue

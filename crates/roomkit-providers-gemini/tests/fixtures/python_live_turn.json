@@ -1,0 +1,73 @@
+{
+ "roomkit_commit": "49f123680f443c1d81841d7a194929d2f53fc03b",
+ "roomkit_dirty": false,
+ "google_genai": "3.2.0",
+ "server_content": [
+  {
+   "inputTranscription": {
+    "text": "Hello",
+    "finished": true
+   }
+  },
+  {
+   "modelTurn": {
+    "parts": [
+     {
+      "inlineData": {
+       "mimeType": "audio/pcm",
+       "data": "AgA="
+      }
+     }
+    ]
+   }
+  },
+  {
+   "outputTranscription": {
+    "text": "Good "
+   }
+  },
+  {
+   "outputTranscription": {
+    "text": "morning"
+   }
+  },
+  {
+   "interrupted": true
+  }
+ ],
+ "callbacks": [
+  [
+   "user",
+   "Hello",
+   true
+  ],
+  [
+   "response_start"
+  ],
+  [
+   "audio",
+   "AgA="
+  ],
+  [
+   "assistant",
+   "Good ",
+   false
+  ],
+  [
+   "assistant",
+   "morning",
+   false
+  ],
+  [
+   "assistant",
+   "Good morning",
+   true
+  ],
+  [
+   "speech_start"
+  ],
+  [
+   "response_end"
+  ]
+ ]
+}

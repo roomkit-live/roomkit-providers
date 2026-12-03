@@ -22,23 +22,10 @@ impl OpenAiRealtimeConfig {
         }
     }
     pub(super) fn url(&self) -> Result<Url> {
-        let mut url = Url::parse(&self.base_url)?;
+        let mut url =
+            roomkit_providers_client::realtime::websocket_url(&self.base_url, "OpenAI Realtime")?;
         if self.model.is_empty() || self.api_key.is_empty() {
             return Err("OpenAI Realtime requires a model and API key".into());
-        }
-        let loopback = url.host_str().is_some_and(|h| {
-            h == "localhost"
-                || h.trim_matches(['[', ']'])
-                    .parse::<std::net::IpAddr>()
-                    .is_ok_and(|ip| ip.is_loopback())
-        });
-        if !(url.scheme() == "wss" || url.scheme() == "ws" && loopback)
-            || !url.username().is_empty()
-            || url.password().is_some()
-        {
-            return Err(
-                "OpenAI Realtime requires a secure WebSocket or local loopback endpoint".into(),
-            );
         }
         url.query_pairs_mut().append_pair("model", &self.model);
         Ok(url)

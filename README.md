@@ -291,7 +291,17 @@ provider.
 | `scripts/generate_python_outside_text.py` | Writes what RoomKit's Python `fence` and `identifier` make of a table of texts and names, which the contract's tests compare with |
 | `scripts/unicode_notice.py` | The notice of the Unicode License V3, which the scripts that read Python's Unicode data write as their crate's `LICENSE-UNICODE` |
 
-## Try a GPT-Live voice conversation
+## Try a Gemini Live or GPT-Live voice conversation
+
+With `GEMINI_API_KEY` set in the server environment, start a Gemini 4 Live call from the repository root.
+
+```sh
+cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-gemini
+```
+
+Open <http://127.0.0.1:8787/>, click **Start conversation** and allow microphone access. Speak into the microphone to hear Gemini’s response and see both sides of the transcript. The server defaults to `gemini-4-live` and keeps the API key on the server. Set `GEMINI_LIVE_MODEL` to override the model ID. Rust applications can use `GeminiLiveProvider` from the Gemini crate with the `live` feature. [Gemini crate guide](crates/roomkit-providers-gemini/README.md#gemini-4-live-voice)
+
+### GPT-Live in the browser
 
 With `OPENAI_API_KEY` set in the server environment, run this command from the repository root.
 
@@ -305,7 +315,13 @@ Use `--serve-mock` to hear a local microphone echo without credentials. Running 
 
 ### Local microphone and speaker
 
-Plug in a headset and export `OPENAI_API_KEY` in the same shell. On Debian or Ubuntu, the native build requires `libasound2-dev` and `pkg-config`.
+Plug in a headset. For Gemini, export `GEMINI_API_KEY` and run the following command. Set `GEMINI_LIVE_VOICE` to choose a voice for the local headset.
+
+```sh
+cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local-gemini
+```
+
+For GPT-Live, export `OPENAI_API_KEY` in the same shell. On Debian or Ubuntu, the native build requires `libasound2-dev` and `pkg-config`.
 
 ```sh
 cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local

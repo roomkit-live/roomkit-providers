@@ -27,6 +27,25 @@ fn provider() -> Result<Gemini, roomkit_ai::ProviderError> {
 }
 ```
 
+## Gemini 4 Live voice
+
+Enable the `live` Cargo feature to use `live::GeminiLiveProvider` with a
+RoomKit `RealtimeVoiceChannel`. Construct the provider with
+`GeminiLiveProvider::new(GeminiLiveConfig::new(api_key))`. Each voice session
+opens its own authenticated WebSocket to the Gemini Developer API and waits
+for Google to acknowledge setup. The default model is `gemini-4-live`.
+
+Audio is mono PCM16 little-endian. RoomKit defaults to 16 kHz input and
+24 kHz output. The provider labels each input block with its configured rate.
+Server voice activity detection handles turn boundaries and spoken
+interruptions. The channel receives audio, transcripts, function calls and
+usage. Text and image injections support silent context updates.
+
+Set the voice and initial system instructions in the channel options.
+Pass `thinking_level` in the session’s `provider_config` to select `minimal`,
+`low`, `medium` or `high`. System instructions and tool declarations can be
+updated during a call. [Google Live API guide](https://aistudio.google.com/docs/live-api/capabilities)
+
 ## What it sends
 
 - Every generation is asked as a stream,

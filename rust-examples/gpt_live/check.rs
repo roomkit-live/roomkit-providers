@@ -72,7 +72,11 @@ pub(super) async fn two_turns() -> Result<(), ChannelError> {
     let remote = tokio::spawn(async move { mock::echo(upstream.accept().await?.0).await });
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let address = listener.local_addr()?;
-    let site = tokio::spawn(server::serve(listener, config, true));
+    let site = tokio::spawn(server::serve(
+        listener,
+        super::call::ProviderConfig::OpenAI(Box::new(config)),
+        true,
+    ));
     let origin = format!("http://{address}");
     refused(request(address, "http://foreign.invalid")?).await?;
     let mut foreign_host = request(address, &origin)?;
@@ -89,6 +93,84 @@ pub(super) async fn two_turns() -> Result<(), ChannelError> {
     if remote.await?? != 2 {
         return Err("the two turns did not share one upstream call".into());
     }
+    site.abort();
+    Ok(())
+}
+
+#[cfg(test)]
+#[tokio::test]
+async fn gemini_browser_audio_and_upstream_hangup() -> Result<(), ChannelError> {
+    use roomkit_providers_gemini::live::GeminiLiveConfig;
+    use serde_json::json;
+    use tokio_tungstenite::accept_async;
+
+    let upstream = TcpListener::bind(("127.0.0.1", 0)).await?;
+    let mut config = GeminiLiveConfig::new("offline");
+    config.base_url = format!("ws://{}", upstream.local_addr()?);
+    let (played, playback) = tokio::sync::oneshot::channel();
+    let remote = tokio::spawn(async move {
+        let mut socket = accept_async(upstream.accept().await?.0).await?;
+        let setup = socket.next().await.ok_or("missing setup")??;
+        let setup: Value = serde_json::from_str(setup.to_text()?)?;
+        assert_eq!(
+            setup.pointer("/setup/model"),
+            Some(&json!("models/gemini-4-live"))
+        );
+        mock::send(&mut socket, json!({"setupComplete":{}})).await?;
+        let pcm = socket.next().await.ok_or("missing audio")??;
+        let pcm: Value = serde_json::from_str(pcm.to_text()?)?;
+        assert_eq!(
+            pcm.pointer("/realtimeInput/audio"),
+            Some(&json!({"mimeType":"audio/pcm;rate=16000","data":"AQA="}))
+        );
+        mock::send(
+            &mut socket,
+            json!({"serverContent":{"modelTurn":{"parts":[{"inlineData":{
+            "mimeType":"audio/pcm;rate=24000","data":"AgA="
+        }}]},"turnComplete":true}}),
+        )
+        .await?;
+        playback.await?;
+        socket.close(None).await?;
+        Ok::<_, ChannelError>(())
+    });
+
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+    let address = listener.local_addr()?;
+    let site = tokio::spawn(server::serve(
+        listener,
+        super::call::ProviderConfig::Gemini(config),
+        false,
+    ));
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        let (mut browser, _) =
+            connect_async(request(address, &format!("http://{address}"))?).await?;
+        started(&mut browser).await?;
+        browser.send(Message::binary(vec![1, 0])).await?;
+        let mut played = Some(played);
+        while let Some(frame) = browser.next().await.transpose()? {
+            match frame {
+                Message::Binary(pcm) => {
+                    assert_eq!(pcm.as_ref(), &[2, 0]);
+                    if let Some(signal) = played.take() {
+                        let _sent = signal.send(());
+                    }
+                }
+                Message::Text(text)
+                    if serde_json::from_str::<Value>(&text)?.get("type")
+                        == Some(&json!("session_ended")) =>
+                {
+                    assert!(played.is_none());
+                    return Ok::<_, ChannelError>(());
+                }
+                Message::Text(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
+                Message::Close(_) => break,
+            }
+        }
+        Err("browser disconnected before session_ended".into())
+    })
+    .await??;
+    remote.await??;
     site.abort();
     Ok(())
 }

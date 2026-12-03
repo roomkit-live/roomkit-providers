@@ -23,7 +23,7 @@ replay = ["roomkit-providers-client/replay"]
 live = [
     "dep:base64",
     "dep:bytes",
-    "dep:roomkit-providers-http",
+    "roomkit-providers-client/realtime",
     "dep:roomkit-realtime",
     "dep:tokio-tungstenite",
     "dep:tiktoken-rs",
@@ -48,7 +48,6 @@ base64 = { version = "0.23", optional = true }
 bytes = { workspace = true, optional = true }
 roomkit-realtime = { workspace = true, optional = true }
 tokio-tungstenite = { workspace = true, optional = true }
-roomkit-providers-http = { workspace = true, optional = true }
 # The URLs and the headers of a request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.

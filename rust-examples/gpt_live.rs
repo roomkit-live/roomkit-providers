@@ -1,5 +1,5 @@
 //! Run with no arguments to check two offline audio exchanges, or with
-//! `--serve` to talk to OpenAI in a browser using a headset.
+//! `--serve` (GPT-Live) or `--serve-gemini` (Gemini Live) to talk using a browser.
 #![expect(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -50,6 +50,8 @@ async fn main() -> Result<(), ChannelError> {
             if matches!(
                 mode.as_str(),
                 "--serve"
+                    | "--serve-gemini"
+                    | "--local-gemini"
                     | "--serve-mock"
                     | "--local"
                     | "--local-mock"
@@ -61,25 +63,27 @@ async fn main() -> Result<(), ChannelError> {
             mode
         }
         _ => {
-            return Err("usage: gpt_live [--serve | --serve-mock | --local | --local-mock | --local-orders | --local-replay | --local-replay-mock]".into());
+            return Err("usage: gpt_live [--serve | --serve-gemini | --serve-mock | --local | --local-gemini | --local-mock | --local-orders | --local-replay | --local-replay-mock]".into());
         }
     };
     #[cfg(not(feature = "local-audio"))]
     if mode.starts_with("--local") {
         return Err("build with --features local-audio to use a local headset".into());
     }
+    #[cfg(feature = "local-audio")]
+    if mode == "--local-orders" {
+        return order_conversation::run(hosted::config()?).await;
+    }
     let offline = mode.ends_with("-mock");
     let config = if offline {
         let (peer, config) = mock::endpoint().await?;
         tokio::spawn(mock::listen(peer));
-        config
+        call::ProviderConfig::OpenAI(Box::new(config))
+    } else if mode.ends_with("-gemini") {
+        call::ProviderConfig::Gemini(call::gemini_config()?)
     } else {
-        hosted::config()?
+        call::ProviderConfig::OpenAI(Box::new(hosted::config()?))
     };
-    #[cfg(feature = "local-audio")]
-    if mode == "--local-orders" {
-        return order_conversation::run(config).await;
-    }
     #[cfg(feature = "local-audio")]
     if mode.starts_with("--local") {
         return local::run(config, mode).await;

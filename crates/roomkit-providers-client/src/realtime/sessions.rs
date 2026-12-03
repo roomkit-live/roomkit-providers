@@ -1,0 +1,352 @@
+//! Session ownership, ordered writes and callback dispatch for realtime sockets.
+use super::{Callbacks, Event, IN_CALLBACK, Result, Socket, lock};
+use futures_util::{FutureExt, SinkExt, StreamExt};
+use roomkit::voice::{VoiceSession, VoiceSessionState};
+use serde_json::Value;
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{Arc, Mutex, Weak},
+    time::Duration,
+};
+use tokio::sync::{mpsc, oneshot, watch};
+use tokio_tungstenite::tungstenite::Message;
+
+pub trait Protocol: Send + 'static {
+    type Action: Send;
+    fn write(
+        &mut self,
+        socket: &mut Socket,
+        action: Self::Action,
+    ) -> impl Future<Output = Result<()>> + Send;
+    fn receive(&mut self, session: &VoiceSession, message: Message) -> Result<Vec<Event>>;
+}
+
+type Connections<A, D> = Mutex<HashMap<String, Arc<Connection<A, D>>>>;
+
+#[derive(Debug)]
+pub struct Sessions<A, D>(Arc<Connections<A, D>>);
+impl<A, D> Default for Sessions<A, D> {
+    fn default() -> Self {
+        Self(Arc::default())
+    }
+}
+impl<A, D> Drop for Sessions<A, D> {
+    fn drop(&mut self) {
+        for c in lock(&self.0).values() {
+            c.request_close();
+        }
+    }
+}
+
+struct Opening<A, D>(Option<Arc<Connection<A, D>>>);
+impl<A, D> Drop for Opening<A, D> {
+    fn drop(&mut self) {
+        if let Some(c) = &self.0 {
+            c.request_close();
+        }
+    }
+}
+impl<A: Send + 'static, D: Send + Sync + 'static> Sessions<A, D> {
+    pub fn get(&self, session: &VoiceSession) -> Option<Arc<Connection<A, D>>> {
+        lock(&self.0)
+            .get(&session.id)
+            .filter(|c| std::ptr::eq(c.session.as_ref(), session))
+            .cloned()
+    }
+
+    pub async fn start(
+        &self,
+        session: Arc<VoiceSession>,
+        settings: D,
+        callbacks: Arc<Callbacks>,
+        open: impl Future<Output = Result<(Socket, Option<String>)>> + Send + 'static,
+        protocol: impl Protocol<Action = A>,
+    ) -> Result<()> {
+        let (c, worker) = Connection::new(session, settings);
+        {
+            let mut map = lock(&self.0);
+            if map
+                .get(&c.session.id)
+                .is_some_and(|old| old.session.state() != VoiceSessionState::Ended)
+            {
+                return Err("realtime session already connected".into());
+            }
+            map.insert(c.session.id.clone(), Arc::clone(&c));
+        }
+        let (started, ready) = oneshot::channel();
+        tokio::spawn(worker.run(
+            Arc::clone(&c),
+            open,
+            protocol,
+            callbacks,
+            Arc::downgrade(&self.0),
+            started,
+        ));
+        let mut guard = Opening(Some(Arc::clone(&c)));
+        if let Err(error) = ready.await? {
+            c.stop().await;
+            return Err(error);
+        }
+        guard.0 = None;
+        Ok(())
+    }
+
+    pub async fn close(&self) {
+        let connections: Vec<_> = lock(&self.0).values().cloned().collect();
+        for c in connections {
+            c.stop().await;
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Connection<A, D> {
+    session: Arc<VoiceSession>,
+    pub settings: D,
+    ended: Mutex<bool>,
+    commands: mpsc::Sender<Command<A>>,
+    close: watch::Sender<bool>,
+    abort: watch::Sender<bool>,
+    stopped: watch::Receiver<bool>,
+    done: watch::Receiver<bool>,
+}
+struct Command<A> {
+    action: A,
+    result: oneshot::Sender<Result<()>>,
+}
+struct Worker<A> {
+    commands: mpsc::Receiver<Command<A>>,
+    closing: watch::Receiver<bool>,
+    abort: watch::Receiver<bool>,
+    stopped: watch::Sender<bool>,
+    done: watch::Sender<bool>,
+}
+impl<A, D> Connection<A, D> {
+    fn new(session: Arc<VoiceSession>, settings: D) -> (Arc<Self>, Worker<A>) {
+        let (commands, rx) = mpsc::channel(64);
+        let (close, closing) = watch::channel(false);
+        let (abort, aborting) = watch::channel(false);
+        let (stopped, wire_stopped) = watch::channel(false);
+        let (finished, done) = watch::channel(false);
+        (
+            Arc::new(Self {
+                ended: Mutex::new(false),
+                session,
+                settings,
+                commands,
+                close,
+                abort,
+                stopped: wire_stopped,
+                done,
+            }),
+            Worker {
+                commands: rx,
+                closing,
+                abort: aborting,
+                stopped,
+                done: finished,
+            },
+        )
+    }
+    pub async fn command(&self, action: A) -> Result<()> {
+        let (result, rx) = oneshot::channel();
+        self.commands
+            .send(Command { action, result })
+            .await
+            .map_err(|_| "realtime connection closed")?;
+        rx.await?
+    }
+    fn end_once(&self) {
+        let mut ended = lock(&self.ended);
+        if !*ended {
+            let _ended = self.session.set_state(VoiceSessionState::Ended);
+            *ended = true;
+        }
+    }
+    fn request_close(&self) {
+        self.abort.send_replace(true);
+        self.close.send_replace(true);
+    }
+    pub async fn stop(&self) {
+        let reentrant = IN_CALLBACK.try_with(|()| ()).is_ok();
+        if !reentrant {
+            self.abort.send_replace(true);
+        }
+        self.close.send_replace(true);
+        let mut done = if reentrant {
+            self.stopped.clone()
+        } else {
+            self.done.clone()
+        };
+        let _closed = done.wait_for(|x| *x).await;
+        if reentrant {
+            self.end_once();
+        }
+    }
+}
+pub async fn send(socket: &mut Socket, event: &Value) -> Result<()> {
+    tokio::time::timeout(
+        Duration::from_secs(15),
+        socket.send(Message::text(event.to_string())),
+    )
+    .await??;
+    Ok(())
+}
+// Callback futures belong to applications and may unwind or be cancelled.
+struct Lifetime<A, D> {
+    connection: Arc<Connection<A, D>>,
+    map: Weak<Connections<A, D>>,
+    stopped: watch::Sender<bool>,
+    done: watch::Sender<bool>,
+}
+impl<A, D> Drop for Lifetime<A, D> {
+    fn drop(&mut self) {
+        let c = &self.connection;
+        c.end_once();
+        if let Some(map) = self.map.upgrade() {
+            let mut current = lock(&map);
+            if current
+                .get(&c.session.id)
+                .is_some_and(|x| Arc::ptr_eq(x, c))
+            {
+                current.remove(&c.session.id);
+            }
+        }
+        self.stopped.send_replace(true);
+        self.done.send_replace(true);
+    }
+}
+impl<A: Send> Worker<A> {
+    async fn run<D, P: Protocol<Action = A>>(
+        mut self,
+        c: Arc<Connection<A, D>>,
+        open: impl Future<Output = Result<(Socket, Option<String>)>>,
+        mut protocol: P,
+        callbacks: Arc<Callbacks>,
+        map: Weak<Connections<A, D>>,
+        ready: oneshot::Sender<Result<()>>,
+    ) {
+        let _lifetime = Lifetime {
+            connection: Arc::clone(&c),
+            map,
+            stopped: self.stopped.clone(),
+            done: self.done.clone(),
+        };
+        let start = tokio::select! {
+            _=self.closing.changed()=>Err("connection closed during startup".into()),
+            result=tokio::time::timeout(Duration::from_secs(20),open)=>result.map_err(roomkit::ChannelError::from).and_then(std::convert::identity),
+        };
+        match start {
+            Ok((mut socket, id)) => {
+                *lock(&c.session.provider_session_id) =
+                    Some(id.unwrap_or_else(|| c.session.id.clone()));
+                if let Err(error) = c.session.set_state(VoiceSessionState::Active) {
+                    let _sent = ready.send(Err(error.into()));
+                } else if ready.send(Ok(())).is_ok() {
+                    let exchange =
+                        self.exchange(&mut socket, &c.session, &callbacks, &mut protocol);
+                    let failure = match std::panic::AssertUnwindSafe(exchange).catch_unwind().await
+                    {
+                        Ok(Ok(())) => None,
+                        Ok(Err(error)) => Some(("connection_closed", error.to_string())),
+                        Err(_) => Some((
+                            "callback_failed",
+                            "a realtime session callback panicked".into(),
+                        )),
+                    };
+                    if let Some((code, message)) = failure {
+                        // RoomKit tears down playback and outstanding tool calls when it
+                        // receives an error for an ended session.
+                        c.end_once();
+                        callbacks.error(&c.session, code, &message);
+                    }
+                }
+                let _closed =
+                    tokio::time::timeout(Duration::from_secs(1), socket.close(None)).await;
+            }
+            Err(error) => {
+                let _sent = ready.send(Err(error));
+            }
+        }
+    }
+    async fn exchange(
+        &mut self,
+        socket: &mut Socket,
+        session: &Arc<VoiceSession>,
+        callbacks: &Arc<Callbacks>,
+        protocol: &mut impl Protocol<Action = A>,
+    ) -> Result<()> {
+        let (tx, mut rx) = mpsc::channel(128);
+        let cb = Arc::clone(callbacks);
+        let s = Arc::clone(session);
+        let closing = self.closing.clone();
+        let dispatch = IN_CALLBACK.scope((), async move {
+            while let Some(event) = rx.recv().await {
+                if *closing.borrow() {
+                    break;
+                }
+                cb.fire_while(&s, event, || !*closing.borrow()).await;
+            }
+        });
+        tokio::pin!(dispatch);
+        let result = tokio::select! {
+            biased;
+            _=self.closing.changed()=>Ok(()),
+            ()=&mut dispatch=>return Ok(()),
+            result=drive(socket,session,&mut self.commands,&tx, protocol)=>result,
+        };
+        self.commands.close();
+        while self.commands.try_recv().is_ok() {}
+        drop(tx);
+        self.stopped.send_replace(true);
+        // External shutdown cancels a blocked application callback. A callback closing
+        // its own session can return as soon as the wire stops, before dispatch drains.
+        tokio::select! {
+            biased;
+            _=self.abort.wait_for(|v| *v)=>{},
+            _=tokio::time::timeout(Duration::from_secs(5),dispatch)=>{},
+        }
+        if *self.closing.borrow() {
+            Ok(())
+        } else {
+            result
+        }
+    }
+}
+async fn drive<P: Protocol>(
+    socket: &mut Socket,
+    session: &VoiceSession,
+    commands: &mut mpsc::Receiver<Command<P::Action>>,
+    callbacks: &mpsc::Sender<Event>,
+    protocol: &mut P,
+) -> Result<()> {
+    // Apply backpressure before reading another frame. A callback can still
+    // write a tool result or stop the session while its event queue is full.
+    let mut pending = VecDeque::new();
+    loop {
+        tokio::select! {
+            command = commands.recv() => {
+                let Some(command) = command else { return Ok(()); };
+                let result = protocol.write(socket, command.action).await;
+                let failed = result.is_err();
+                let _sent = command.result.send(result);
+                if failed { return Err("realtime WebSocket write failed".into()); }
+            }
+            slot = callbacks.reserve(), if !pending.is_empty() => {
+                if let Some(event) = pending.pop_front() {
+                    slot?.send(event);
+                }
+            }
+            message = socket.next(), if pending.is_empty() => {
+                match message.transpose()? {
+                    Some(Message::Close(_)) => {
+                        let _flushed = socket.flush().await;
+                        return Err("upstream closed the realtime session".into());
+                    }
+                    None => return Err("upstream closed the realtime session".into()),
+                    Some(message) => pending.extend(protocol.receive(session, message)?),
+                }
+            }
+        }
+    }
+}

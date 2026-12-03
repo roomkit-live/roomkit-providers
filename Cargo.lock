@@ -4894,6 +4894,7 @@ name = "roomkit-providers-client"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-core",
  "futures-util",
  "jiff 0.2.46",
@@ -4904,6 +4905,7 @@ dependencies = [
  "roomkit-core",
  "roomkit-providers-http",
  "roomkit-providers-python-forms",
+ "roomkit-realtime",
  "rustls",
  "serde",
  "serde_json",
@@ -4961,6 +4963,7 @@ dependencies = [
  "roomkit-ai",
  "roomkit-mcp",
  "roomkit-providers-anthropic",
+ "roomkit-providers-gemini",
  "roomkit-providers-local-audio",
  "roomkit-providers-openai",
  "roomkit-providers-sqlite",
@@ -4977,6 +4980,7 @@ name = "roomkit-providers-gemini"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "reqwest 0.13.5",
  "roomkit",
@@ -4985,9 +4989,11 @@ dependencies = [
  "roomkit-core",
  "roomkit-providers-client",
  "roomkit-providers-python-forms",
+ "roomkit-realtime",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-tungstenite 0.30.0",
  "unicode-properties",
 ]
 
@@ -5102,7 +5108,6 @@ dependencies = [
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-client",
- "roomkit-providers-http",
  "roomkit-providers-python-forms",
  "roomkit-realtime",
  "serde",

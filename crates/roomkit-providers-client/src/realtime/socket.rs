@@ -1,0 +1,74 @@
+//! Authenticated WebSocket using the same TLS roots as the HTTP providers.
+use std::sync::Arc;
+use tokio::net::TcpStream;
+use tokio_tungstenite::{
+    Connector, MaybeTlsStream, WebSocketStream, connect_async_tls_with_config,
+    tungstenite::{Error, client::IntoClientRequest, http::HeaderValue},
+};
+
+pub type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+pub async fn dial(
+    url: &str,
+    header: &'static str,
+    credential: &str,
+    provider: &str,
+) -> Result<Socket, roomkit::ChannelError> {
+    let mut request = url
+        .into_client_request()
+        .map_err(|_| format!("invalid {provider} WebSocket URL"))?;
+    let mut auth =
+        HeaderValue::from_str(credential).map_err(|_| format!("invalid {provider} API key"))?;
+    auth.set_sensitive(true);
+    request.headers_mut().insert(header, auth);
+    let connector = if request.uri().scheme_str() == Some("wss") {
+        let tls = tokio::task::spawn_blocking(roomkit_providers_http::tls_config).await??;
+        Some(Connector::Rustls(Arc::new(tls)))
+    } else {
+        None
+    };
+    let (socket, _response) = connect_async_tls_with_config(request, None, false, connector)
+        .await
+        .map_err(|error| match error {
+            Error::Http(response) => {
+                format!(
+                    "{provider} WebSocket handshake refused ({})",
+                    response.status()
+                )
+            }
+            Error::Io(io) => format!("{provider} WebSocket connection failed ({})", io.kind()),
+            Error::Tls(_) => format!("{provider} TLS handshake failed"),
+            Error::ConnectionClosed
+            | Error::AlreadyClosed
+            | Error::Capacity(_)
+            | Error::Protocol(_)
+            | Error::WriteBufferFull(_)
+            | Error::Utf8(_)
+            | Error::AttackAttempt
+            | Error::Url(_)
+            | Error::HttpFormat(_) => format!("{provider} WebSocket handshake failed"),
+        })?;
+    Ok(socket)
+}
+
+/// Parse a TLS endpoint or a cleartext loopback address for a local peer.
+pub fn websocket_url(
+    endpoint: &str,
+    provider: &str,
+) -> Result<reqwest::Url, roomkit::ChannelError> {
+    let url = reqwest::Url::parse(endpoint)?;
+    let loopback = url.host_str().is_some_and(|h| {
+        h == "localhost"
+            || h.trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+    });
+    if !(url.scheme() == "wss" || url.scheme() == "ws" && loopback)
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(
+            format!("{provider} requires a secure WebSocket or local loopback endpoint").into(),
+        );
+    }
+    Ok(url)
+}

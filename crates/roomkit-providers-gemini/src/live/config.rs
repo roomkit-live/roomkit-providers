@@ -1,0 +1,156 @@
+use super::Result;
+use roomkit_providers_client::realtime::websocket_url;
+use roomkit_realtime::{ConnectOptions, ReconfigureOptions};
+use serde_json::{Map, Value, json};
+use std::fmt;
+
+/// Server credentials and endpoint for Gemini Live on the Developer API.
+#[derive(Clone)]
+pub struct GeminiLiveConfig {
+    pub(super) api_key: String,
+    /// Model ID, optionally prefixed with `models/`.
+    pub model: String,
+    /// Complete `BidiGenerateContent` WebSocket endpoint.
+    pub base_url: String,
+}
+
+impl GeminiLiveConfig {
+    /// Select Gemini 4 Live on Google's public endpoint.
+    pub fn new(api_key: impl Into<String>) -> Self {
+        Self {
+            api_key: api_key.into(),
+            model: "gemini-4-live".into(),
+            base_url: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent".into(),
+        }
+    }
+
+    pub(super) fn diagnostic(&self, message: &str) -> String {
+        roomkit_providers_client::Secrets::of([self.api_key.clone()]).clean(message, 512)
+    }
+
+    pub(super) fn url(&self) -> Result<reqwest::Url> {
+        let model = self.model.strip_prefix("models/").unwrap_or(&self.model);
+        if self.api_key.trim().is_empty() || model.trim().is_empty() || model.contains('/') {
+            return Err("Gemini Live requires an API key and model ID".into());
+        }
+        websocket_url(&self.base_url, "Gemini Live")
+    }
+
+    pub(super) fn setup(&self, options: &ConnectOptions) -> Result<Value> {
+        if options.output_sample_rate != 24_000 || options.input_sample_rate == 0 {
+            return Err("Gemini Live requires a positive input rate and 24000 Hz output".into());
+        }
+        if !options.server_vad {
+            return Err("Gemini Live needs server VAD for RoomKit audio turns".into());
+        }
+        let mut generation = Map::from_iter([("responseModalities".into(), json!(["AUDIO"]))]);
+        if let Some(voice) = &options.voice {
+            generation.insert(
+                "speechConfig".into(),
+                json!({"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":voice}}}),
+            );
+        }
+        if let Some(temperature) = options.temperature {
+            if !(0.0..=2.0).contains(&temperature) {
+                return Err("Gemini Live temperature must be between 0 and 2".into());
+            }
+            generation.insert("temperature".into(), json!(temperature));
+        }
+        if let Some(value) = options
+            .provider_config
+            .as_ref()
+            .and_then(|pc| pc.get("thinking_level"))
+        {
+            let level = value.as_str().unwrap_or_default().to_ascii_uppercase();
+            if !matches!(level.as_str(), "MINIMAL" | "LOW" | "MEDIUM" | "HIGH") {
+                return Err(
+                    "Gemini Live thinking_level must be minimal, low, medium or high".into(),
+                );
+            }
+            generation.insert("thinkingConfig".into(), json!({"thinkingLevel":level}));
+        }
+        let mut setup = context(
+            options.system_prompt.as_deref(),
+            options.tools.as_deref(),
+            false,
+        )?;
+        let model = self.model.strip_prefix("models/").unwrap_or(&self.model);
+        setup.insert("model".into(), json!(format!("models/{model}")));
+        setup.insert("generationConfig".into(), generation.into());
+        setup.insert("inputAudioTranscription".into(), json!({}));
+        setup.insert("outputAudioTranscription".into(), json!({}));
+        Ok(json!({"setup":setup}))
+    }
+}
+
+impl fmt::Debug for GeminiLiveConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("GeminiLiveConfig")
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
+}
+
+fn context(
+    prompt: Option<&str>,
+    tools: Option<&[Value]>,
+    update: bool,
+) -> Result<Map<String, Value>> {
+    let mut body = Map::new();
+    if let Some(prompt) = prompt {
+        body.insert(
+            "systemInstruction".into(),
+            json!({"parts":[{"text":prompt}]}),
+        );
+    }
+    if let Some(tools) = tools.filter(|tools| update || !tools.is_empty()) {
+        let declarations = tools.iter().map(declaration).collect::<Result<Vec<_>>>()?;
+        let tools = if declarations.is_empty() {
+            json!([])
+        } else {
+            json!([{"functionDeclarations":declarations}])
+        };
+        body.insert(
+            "tools".into(),
+            if update {
+                json!({"tools":tools})
+            } else {
+                tools
+            },
+        );
+    }
+    Ok(body)
+}
+
+fn declaration(tool: &Value) -> Result<Value> {
+    let name = tool
+        .get("name")
+        .and_then(Value::as_str)
+        .filter(|name| crate::names::accepted(name))
+        .ok_or("invalid Gemini Live function name")?;
+    let parameters = roomkit_ai::declared_parameters(tool.get("parameters"));
+    Ok(
+        json!({"name":name, "description":tool.get("description").and_then(Value::as_str).unwrap_or_default(),
+        "parameters":crate::request::schema::declared(&parameters)}),
+    )
+}
+
+pub(super) fn update(options: &ReconfigureOptions) -> Result<Option<Value>> {
+    if options.voice.is_some()
+        || options.temperature.is_some()
+        || options
+            .provider_config
+            .as_ref()
+            .is_some_and(|pc| !pc.is_empty())
+    {
+        return Err(
+            "only system instructions and tools can be updated during a Gemini Live session".into(),
+        );
+    }
+    let body = context(
+        options.system_prompt.as_deref(),
+        options.tools.as_deref(),
+        true,
+    )?;
+    Ok((!body.is_empty()).then(|| json!({"contextUpdate":body})))
+}

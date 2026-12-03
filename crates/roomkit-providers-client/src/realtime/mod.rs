@@ -1,0 +1,14 @@
+//! Shared WebSocket transport and lifecycle for realtime voice providers.
+mod callbacks;
+mod sessions;
+mod socket;
+
+pub use callbacks::{Callbacks, Event, IN_CALLBACK};
+pub use sessions::{Connection, Protocol, Sessions, send};
+pub use socket::{Socket, dial, websocket_url};
+type Result<T> = std::result::Result<T, roomkit::ChannelError>;
+fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}

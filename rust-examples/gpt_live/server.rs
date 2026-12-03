@@ -1,4 +1,5 @@
 //! The browser and the offline check open the same voice channel.
+use super::call::ProviderConfig;
 use axum::{
     Router,
     extract::{Request, State, WebSocketUpgrade, ws::WebSocket},
@@ -8,7 +9,6 @@ use axum::{
     routing::get,
 };
 use roomkit::{ChannelError, model::ParticipantId};
-use roomkit_providers_openai::live::OpenAiLiveConfig;
 use roomkit_providers_websocket::{
     MAX_INBOUND_MESSAGE_BYTES, WebSocketConnection, WebSocketRealtimeTransport,
 };
@@ -19,13 +19,13 @@ use tokio::net::TcpListener;
 #[derive(Clone)]
 struct Site {
     authority: String,
-    config: OpenAiLiveConfig,
+    config: ProviderConfig,
     offline: bool,
 }
 
 pub(super) async fn serve(
     listener: TcpListener,
-    config: OpenAiLiveConfig,
+    config: ProviderConfig,
     offline: bool,
 ) -> Result<(), ChannelError> {
     let address = listener.local_addr()?;
@@ -81,6 +81,8 @@ fn asset(mime: &'static str, contents: &'static str) -> impl IntoResponse {
 async fn page(State(site): State<Site>) -> impl IntoResponse {
     let label = if site.offline {
         "Offline microphone echo"
+    } else if matches!(site.config, ProviderConfig::Gemini(_)) {
+        "Gemini Live voice"
     } else {
         "GPT-Live voice"
     };
@@ -111,7 +113,7 @@ async fn upgrade(
 async fn conversation(
     socket: WebSocket,
     headers: HeaderMap,
-    config: OpenAiLiveConfig,
+    config: ProviderConfig,
 ) -> Result<(), ChannelError> {
     let (kit, channel, room) = super::call::room(
         config,

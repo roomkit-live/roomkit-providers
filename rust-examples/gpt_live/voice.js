@@ -36,7 +36,7 @@ const notices = new Map([
     call.ready = true;
     status.textContent = "Listening";
   }],
-  ["session_ended", call => hangUp(call, call.ready ? "Call ended" : "Could not start GPT-Live. Check the server output and model access.")],
+  ["session_ended", call => hangUp(call, call.ready ? "Call ended" : "Could not start the call. Check the server output and model access.")],
   ["clear_audio", call => {
     for (const source of call.playing) source.stop();
     call.playing.clear();
@@ -73,7 +73,7 @@ async function start(call) {
   const socket = new WebSocket(url);
   call.socket = socket;
   socket.binaryType = "arraybuffer";
-  status.textContent = "Connecting to GPT-Live…";
+  status.textContent = "Connecting…";
   socket.onmessage = ({data}) => {
     if (call !== current) return;
     if (typeof data === "string") {
@@ -81,7 +81,7 @@ async function start(call) {
       notices.get(event.type)?.(call, event);
     } else play(call, data);
   };
-  socket.onclose = () => hangUp(call, call.ready ? "Disconnected" : "Could not start GPT-Live. Check the server output and model access.");
+  socket.onclose = () => hangUp(call, call.ready ? "Disconnected" : "Could not start the call. Check the server output and model access.");
   capture.port.onmessage = ({data}) => {
     if (call.ready && socket.readyState === WebSocket.OPEN && socket.bufferedAmount < 65536) socket.send(data);
   };

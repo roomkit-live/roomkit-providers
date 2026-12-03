@@ -15,6 +15,9 @@
 //!   [`GeminiImageConfig`]: an image generated or edited, `n` interactions
 //!   for `n` images, each an attempt told to a progress callback.
 //!
+//! The optional `live` feature adds `live::GeminiLiveProvider` for real-time
+//! voice sessions on the Gemini Developer API.
+//!
 //! Every generation is asked as a stream, a whole answer too. A stream is
 //! pulled: nothing is sent before it is polled, and dropping it stops the
 //! request and closes its connection.
@@ -36,6 +39,8 @@ mod endpoint;
 mod failure;
 mod folding;
 mod images;
+#[cfg(feature = "live")]
+pub mod live;
 mod models;
 mod names;
 mod provider;
