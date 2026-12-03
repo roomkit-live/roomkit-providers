@@ -1,6 +1,8 @@
 //! Where a relay source stands: Python's `BaseSourceProvider` status, its
 //! error and its count of messages.
 
+#[cfg(any(test, feature = "replay"))]
+use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -47,6 +49,10 @@ pub(crate) struct Shared {
     /// replay waits on before it sends the next.
     #[cfg(any(test, feature = "replay"))]
     handled: tokio::sync::watch::Sender<usize>,
+    /// How many statuses the source handed on: what a replay waits for its
+    /// host to have told before it stops the source.
+    #[cfg(any(test, feature = "replay"))]
+    statuses: AtomicUsize,
 }
 
 #[derive(Debug)]
@@ -174,6 +180,18 @@ impl Shared {
     #[cfg(any(test, feature = "replay"))]
     pub(crate) fn record_handled(&self) {
         self.handled.send_modify(|handled| *handled += 1);
+    }
+
+    /// One more status handed on.
+    #[cfg(any(test, feature = "replay"))]
+    pub(crate) fn record_status_handed(&self) {
+        self.statuses.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// How many statuses the source handed on.
+    #[cfg(any(test, feature = "replay"))]
+    pub(crate) fn statuses_handed(&self) -> usize {
+        self.statuses.load(Ordering::SeqCst)
     }
 
     /// Returns once `count` events of the source's subscriptions were
