@@ -171,16 +171,9 @@ impl Runner {
         started_at: i64,
         backoff: &mut f64,
     ) -> Option<u16> {
-        let connected = tokio::select! {
-            connected = Connection::connect(&self.agent, &self.pace, &self.reach) => connected,
-            () = self.stop.wait() => return None,
-        };
-        let connection = match connected {
+        let connection = match self.authenticated().await {
             Ok(connection) => connection,
-            Err(unmade) => {
-                self.failed(unmade.words, unmade.close_code);
-                return unmade.close_code;
-            }
+            Err(close_code) => return close_code,
         };
         self.status(RelayStatus::Connected, None);
         *backoff = INITIAL_BACKOFF;
@@ -199,6 +192,37 @@ impl Runner {
             }
         }
         close_code
+    }
+
+    /// A connection opened and authenticated: buzzkit's `connect`, raced
+    /// with a stop. `Err` holds the code the relay closed with where the
+    /// connection failed, `None` where a stop came first. A stop while the
+    /// relay authenticates the agent says its goodbye on the connection,
+    /// as Python's `stop()` publishes on the socket its `connect` still
+    /// waits on, then closes it.
+    async fn authenticated(&self) -> Result<Arc<Connection>, Option<u16>> {
+        let opened = tokio::select! {
+            opened = Connection::open(&self.agent, &self.reach) => opened,
+            () = self.stop.wait() => return Err(None),
+        };
+        let unmade = match opened {
+            Ok((connection, auth)) => {
+                let authenticated = tokio::select! {
+                    authenticated = connection.authenticated(auth, &self.pace) => authenticated,
+                    () = self.stop.wait() => {
+                        self.goodbye(&connection, false).await;
+                        return Err(None);
+                    }
+                };
+                match authenticated {
+                    Ok(()) => return Ok(connection),
+                    Err(unmade) => unmade,
+                }
+            }
+            Err(unmade) => unmade,
+        };
+        self.failed(unmade.words, unmade.close_code);
+        Err(unmade.close_code)
     }
 
     /// Subscribes to the channel and reads it, the presence heartbeat

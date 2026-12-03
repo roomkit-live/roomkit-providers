@@ -83,7 +83,11 @@ pub(super) fn wire(shared: &Shared) -> std::sync::MutexGuard<'_, Wire> {
     shared.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// A connection to the relay, authenticated.
+/// The reader's answer to the agent's AUTH, which a connection opened
+/// waits for.
+pub(crate) type Authenticating = oneshot::Receiver<Result<(), String>>;
+
+/// A connection to the relay: opened, then authenticated.
 pub(crate) struct Connection {
     sink: Sink,
     shared: Shared,
@@ -93,19 +97,17 @@ pub(crate) struct Connection {
 }
 
 impl Connection {
-    /// Opens the relay's WebSocket as `agent`, and authenticates: buzzkit's
-    /// `connect`.
+    /// Opens the relay's WebSocket as `agent`, its reader started to answer
+    /// the relay's challenge: buzzkit's `connect`, up to its wait for the
+    /// AUTH's answer ([`authenticated`](Self::authenticated)).
     ///
     /// # Errors
     ///
-    /// The words of what buzzkit raises: the WebSocket not opened, the AUTH
-    /// refused (`NIP-42 auth rejected: <reason>`), the connection closed
-    /// before it was accepted, no answer in time (`TimeoutError`).
-    pub(crate) async fn connect(
+    /// The words of what websockets raises: the WebSocket not opened.
+    pub(crate) async fn open(
         agent: &Arc<Agent>,
-        pace: &Pace,
         reach: &Reach,
-    ) -> Result<Arc<Self>, Unmade> {
+    ) -> Result<(Arc<Self>, Authenticating), Unmade> {
         let socket = dial(&agent.ws_url, reach).await.map_err(|words| Unmade {
             words,
             close_code: None,
@@ -131,18 +133,33 @@ impl Connection {
             items: tokio::sync::Mutex::new(items),
             items_sender,
         });
+        Ok((connection, auth))
+    }
+
+    /// Waits for the relay to accept the agent's AUTH (`auth`, which
+    /// [`open`](Self::open) gave), and closes the connection where it does
+    /// not: the rest of buzzkit's `connect`.
+    ///
+    /// # Errors
+    ///
+    /// The words of what buzzkit raises: the AUTH refused (`NIP-42 auth
+    /// rejected: <reason>`), the connection closed before it was accepted,
+    /// a frame its reader fails on, no answer in time (`TimeoutError`).
+    pub(crate) async fn authenticated(
+        &self,
+        auth: Authenticating,
+        pace: &Pace,
+    ) -> Result<(), Unmade> {
         let authenticated = tokio::select! {
-            settled = auth => settled.unwrap_or_else(|_| Err(connection.closed_before_auth())),
+            settled = auth => settled.unwrap_or_else(|_| Err(self.closed_before_auth())),
             () = (pace.unanswered)(Awaited::Auth, ANSWER_TIMEOUT) => Err(TIMED_OUT.to_owned()),
         };
-        match authenticated {
-            Ok(()) => Ok(connection),
-            Err(words) => {
-                let close_code = connection.close_code();
-                connection.close().await;
-                Err(Unmade { words, close_code })
-            }
-        }
+        let Err(words) = authenticated else {
+            return Ok(());
+        };
+        let close_code = self.close_code();
+        self.close().await;
+        Err(Unmade { words, close_code })
     }
 
     /// buzzkit's words of a connection closed before its AUTH was accepted.
