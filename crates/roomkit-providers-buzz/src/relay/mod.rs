@@ -10,6 +10,8 @@ pub(crate) mod pace;
 pub(crate) mod proxy;
 pub(crate) mod reach;
 mod reader;
+#[cfg(feature = "replay")]
+mod replayed;
 mod run;
 mod socket;
 pub(crate) mod state;
@@ -30,7 +32,9 @@ use tokio::task::JoinHandle;
 
 use self::pace::Pace;
 use self::reach::Reach;
-use self::run::{Runner, Setup, Stop};
+#[cfg(feature = "replay")]
+pub use self::replayed::BuzzReplay;
+use self::run::{Binding, Runner, Setup, Stop};
 pub use self::state::RelayStatus;
 pub(crate) use self::state::Shared;
 use crate::agent::Agent;
@@ -70,6 +74,26 @@ pub enum BuzzEvent {
         /// The event that gave it, verified.
         event: Value,
     },
+    /// An event the parser would read, handed on for the host's own: what
+    /// Python's source hands its `parser`, with the agent's public key.
+    /// Handed only by a source built [`with_own_parser`](BuzzRelay::with_own_parser).
+    #[doc(hidden)]
+    Unparsed {
+        /// The event, verified.
+        event: Value,
+        /// The agent's public key, in hex.
+        own_pubkey: String,
+    },
+    /// The status the source set, and its error then: what Python's
+    /// source tells its listener, in its order among the events. Handed
+    /// only by a source built [`with_statuses`](BuzzRelay::with_statuses).
+    #[doc(hidden)]
+    Status {
+        /// The status set.
+        status: RelayStatus,
+        /// The error the source holds with it.
+        error: Option<String>,
+    },
 }
 
 /// The events of a started source, in the order the relay sent them: a
@@ -77,9 +101,34 @@ pub enum BuzzEvent {
 #[derive(Debug)]
 pub struct BuzzEvents {
     received: mpsc::UnboundedReceiver<BuzzEvent>,
+    turns: Option<BuzzTurns>,
+}
+
+/// What the host of a source built [`with_host_turns`](BuzzRelay::with_host_turns)
+/// says of each event handed on, once it handled it: a binding's.
+#[doc(hidden)]
+#[derive(Clone, Debug)]
+pub struct BuzzTurns(mpsc::UnboundedSender<Option<String>>);
+
+impl BuzzTurns {
+    /// The event handed on last is handled: the source reads the next. A
+    /// `failure`, the words of what failed handling it, fails the
+    /// connection: the source stands in error, and connects again, as
+    /// Python's does where its parser or its emit raised.
+    pub fn handled(&self, failure: Option<String>) {
+        drop(self.0.send(failure));
+    }
 }
 
 impl BuzzEvents {
+    /// What the host says of each event handed on, where the source was
+    /// built [`with_host_turns`](BuzzRelay::with_host_turns).
+    #[doc(hidden)]
+    #[must_use]
+    pub fn turns(&self) -> Option<BuzzTurns> {
+        self.turns.clone()
+    }
+
     /// The next event; `None` once the source stopped.
     pub async fn recv(&mut self) -> Option<BuzzEvent> {
         self.received.recv().await
@@ -194,7 +243,7 @@ impl BuzzRelay {
             kinds: Vec::new(),
             parser,
             reactions: false,
-            owner_commands: false,
+            binding: Binding::default(),
             owner_pubkey,
         };
         Ok(Self {
@@ -245,8 +294,46 @@ impl BuzzRelay {
     /// them; none is obeyed while neither does, or where the configuration
     /// obeys none.
     #[must_use]
-    pub const fn with_owner_commands(mut self) -> Self {
-        self.setup.owner_commands = true;
+    pub fn with_owner_commands(self) -> Self {
+        self.set_owner_commands(true);
+        self
+    }
+
+    /// Hands the owner's commands on from now on, or no more: Python's
+    /// `on_owner_command` set, or set to `None`, while the source runs.
+    #[doc(hidden)]
+    pub fn set_owner_commands(&self, handed: bool) {
+        self.shared.hand_owner_commands(handed);
+    }
+
+    /// The source handing on each event its parser would read, unparsed
+    /// ([`BuzzEvent::Unparsed`]), for the host's own parser: Python's
+    /// `parser`, which a binding calls. The host counts the messages its
+    /// parser reads.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn with_own_parser(mut self) -> Self {
+        self.setup.binding.own_parser = true;
+        self
+    }
+
+    /// The source handing on each status it sets, and its error
+    /// ([`BuzzEvent::Status`]), in its order among the events: what
+    /// Python's source tells its listener, which a binding tells its own.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn with_statuses(mut self) -> Self {
+        self.setup.binding.statuses = true;
+        self
+    }
+
+    /// The source reading the next event of its subscription once the host
+    /// handled the one it handed on ([`BuzzTurns::handled`]), as Python's
+    /// loop awaits its parser, its emit and its callbacks: a binding's.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn with_host_turns(mut self) -> Self {
+        self.setup.binding.turns = true;
         self
     }
 
@@ -308,6 +395,15 @@ impl BuzzRelay {
         let runtime = tokio::runtime::Handle::try_current()
             .map_err(|_| refused("the source starts within a Tokio runtime"))?;
         let (events, received) = mpsc::unbounded_channel();
+        let (turns, handled) = if self.setup.binding.turns {
+            let (turns, handled) = mpsc::unbounded_channel();
+            (
+                Some(BuzzTurns(turns)),
+                Some(tokio::sync::Mutex::new(handled)),
+            )
+        } else {
+            (None, None)
+        };
         let stop = Stop::new();
         let runner = Runner {
             agent: Arc::clone(&self.agent),
@@ -316,13 +412,14 @@ impl BuzzRelay {
             pace: self.pace.clone(),
             reach: self.reach.clone(),
             events,
+            turns: handled,
             stop: stop.clone(),
         };
         *running = Some(Running {
             stop,
             task: runtime.spawn(runner.run()),
         });
-        Ok(BuzzEvents { received })
+        Ok(BuzzEvents { received, turns })
     }
 
     /// What a started source reads: the kinds it subscribes to.
@@ -363,6 +460,47 @@ impl BuzzRelay {
             // cleared.
             self.shared.ended_untold();
         }
+    }
+
+    /// The source as a replay of recorded cases drives it, outside this
+    /// crate's tests: its clock and its waits `replay`'s, which keeps each
+    /// wait and takes it as its script says.
+    #[cfg(feature = "replay")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn replaying(mut self, replay: &BuzzReplay) -> Self {
+        self.pace = replay.pace();
+        self
+    }
+
+    /// The source whose bridge waits `read` at most for each phase of a
+    /// request, in place of buzzkit's 20 seconds: a replay's, whose fake
+    /// stays silent. A source not started, no provider built over it yet.
+    ///
+    /// # Errors
+    ///
+    /// A provider built over the source already; an HTTP client that
+    /// cannot be built.
+    #[cfg(feature = "replay")]
+    #[doc(hidden)]
+    pub fn answered_within(mut self, read: Duration) -> Result<Self, ProviderError> {
+        let config = &self.setup.config;
+        let bridge =
+            crate::bridge::Bridge::reading_for(&config.relay_url, &config.private_key, read);
+        let bridge = bridge.map_err(|failure| crate::unbuilt(&failure))?;
+        let agent = Arc::get_mut(&mut self.agent);
+        let agent = agent.ok_or_else(|| refused("a provider is built over the source already"))?;
+        agent.bridge = bridge;
+        Ok(self)
+    }
+
+    /// Returns once the source handled `count` events of its
+    /// subscriptions since it was built: what a replay's fake waits on
+    /// before it sends the next.
+    #[cfg(feature = "replay")]
+    #[doc(hidden)]
+    pub async fn until_handled(&self, count: usize) {
+        self.shared.until_handled(count).await;
     }
 
     /// Returns once a started source's task ended: it stopped itself, or

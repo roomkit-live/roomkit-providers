@@ -1,7 +1,8 @@
 //! The behaviours the recorded cases do not hold: a provider over a
 //! source gone, a source dropped once started, a bridge nothing listens
-//! on, a relay that stops answering pings, a source started twice; and
-//! in `waits`, the waits websockets and buzzkit bound.
+//! on, a relay that stops answering pings, a source started twice, the
+//! seams a binding drives a source through; and in `waits`, the waits
+//! websockets and buzzkit bound.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +21,7 @@ use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
 use crate::relay::pace::{Pace, Waiting};
 use crate::replay::RELAY_CHANNEL;
-use crate::{Buzz, BuzzConfig, BuzzRelay, RelayStatus};
+use crate::{Buzz, BuzzConfig, BuzzEvent, BuzzRelay, RelayStatus};
 
 mod waits;
 
@@ -241,5 +242,139 @@ async fn a_relay_that_answers_no_ping_is_left() {
         Some(u16::from(frame.code))
     });
     assert_eq!(closed, Some(1011), "{read:?}");
+    relay.stop().await;
+}
+
+/// A case of the inbound fixture, by its name.
+fn inbound_case(name: &str) -> Value {
+    let fixture = include_str!("../tests/fixtures/python_buzz_inbound_cases.json");
+    let fixture: Value = serde_json::from_str(fixture).unwrap();
+    let cases = fixture["cases"].as_array().unwrap();
+    cases
+        .iter()
+        .find(|case| case["name"] == name)
+        .unwrap()
+        .clone()
+}
+
+/// The events a case's relay sends on its first connection, once settled.
+fn live_of(case: &Value) -> Vec<Value> {
+    case["request"]["attempts"][0]["live"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+/// A relay that authenticates the agent, accepts each event it publishes,
+/// and answers its REQ with `events`, then EOSE, until the agent leaves.
+async fn serving_relay(listener: TcpListener, events: Vec<Value>) {
+    let (stream, _) = listener.accept().await.unwrap();
+    let mut socket = tokio_tungstenite::accept_async(stream).await.unwrap();
+    let challenge = json!(["AUTH", "challenge"]).to_string();
+    socket.send(Message::text(challenge)).await.unwrap();
+    while let Some(Ok(message)) = socket.next().await {
+        let Message::Text(text) = message else {
+            continue;
+        };
+        let frame: Value = serde_json::from_str(text.as_str()).unwrap();
+        let mut answers = Vec::new();
+        match frame[0].as_str() {
+            Some("AUTH" | "EVENT") => answers.push(json!(["OK", frame[1]["id"], true, ""])),
+            Some("REQ") => {
+                let sent = events.iter().map(|event| json!(["EVENT", frame[1], event]));
+                answers.extend(sent);
+                answers.push(json!(["EOSE", frame[1]]));
+            }
+            _ => {}
+        }
+        for answer in answers {
+            drop(socket.send(Message::text(answer.to_string())).await);
+        }
+    }
+}
+
+/// A clock and waits that never connect again: the backoff waits for
+/// ever.
+fn never_again(now: i64) -> Pace {
+    Pace {
+        now: Arc::new(move || now),
+        backoff: Arc::new(|_| -> Waiting { Box::pin(std::future::pending()) }),
+        ..Pace::default()
+    }
+}
+
+fn status(status: RelayStatus, error: Option<&str>) -> BuzzEvent {
+    let error = error.map(str::to_owned);
+    BuzzEvent::Status { status, error }
+}
+
+// A binding's host reads with its own parser and awaits each event, as
+// Python's source awaits its parser and its emit: the next event waits
+// for its turn, and a failure the host reports fails the connection, in
+// error, as Python's raising parser does. Each status comes in its order
+// among the events.
+#[tokio::test]
+async fn a_host_reads_in_turns_with_its_own_parser_and_hears_each_status() {
+    let live = live_of(&inbound_case("the_same_message_twice"));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(serving_relay(listener, live.clone()));
+    let relay = relay_at(&format!("ws://127.0.0.1:{port}"), |config| {
+        config.auto_join = false;
+        config.announce_presence = false;
+    });
+    let relay = relay
+        .with_own_parser()
+        .with_statuses()
+        .with_host_turns()
+        .paced(never_again(0));
+    let mut events = relay.start().unwrap();
+    let turns = events.turns().unwrap();
+    assert_eq!(
+        events.recv().await,
+        Some(status(RelayStatus::Connecting, None))
+    );
+    assert_eq!(
+        events.recv().await,
+        Some(status(RelayStatus::Connected, None))
+    );
+    let Some(BuzzEvent::Unparsed { event, own_pubkey }) = events.recv().await else {
+        panic!("the event is not handed on unparsed");
+    };
+    assert_eq!(event["id"], live[0]["id"]);
+    assert_eq!(own_pubkey, relay.pubkey());
+    turns.handled(Some("the host's parser failed".to_owned()));
+    let failed = status(RelayStatus::Error, Some("the host's parser failed"));
+    assert_eq!(events.recv().await, Some(failed));
+    assert_eq!(
+        events.recv().await,
+        Some(status(RelayStatus::Reconnecting, None))
+    );
+    assert_eq!(relay.messages_received(), 0);
+    relay.stop().await;
+    assert_eq!(events.recv().await, None, "the second event was handed on");
+}
+
+// Python's `on_owner_command` may be set once the source is built: the
+// owner's `!shutdown` is then handed on, and the source goes on.
+#[tokio::test]
+async fn the_owner_s_commands_are_handed_on_once_the_host_asks_for_them() {
+    let case = inbound_case("a_shutdown_handed_to_the_callback");
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(serving_relay(listener, live_of(&case)));
+    let mut config = case["config"].clone();
+    config["relay_url"] = Value::from(format!("ws://127.0.0.1:{port}"));
+    config["announce_presence"] = Value::from(false);
+    let channel = ChannelId::new("buzz").unwrap();
+    let relay = BuzzRelay::new(BuzzConfig::read(&config), channel, RELAY_CHANNEL).unwrap();
+    let relay = relay.paced(never_again(1_767_225_600));
+    relay.set_owner_commands(true);
+    let mut events = relay.start().unwrap();
+    let Some(BuzzEvent::OwnerCommand { command, .. }) = events.recv().await else {
+        panic!("the command is not handed on");
+    };
+    assert_eq!(command, "shutdown");
+    assert_eq!(relay.status(), RelayStatus::Connected);
     relay.stop().await;
 }

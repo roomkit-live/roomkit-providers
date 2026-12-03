@@ -1,6 +1,7 @@
 //! Where a relay source stands: Python's `BaseSourceProvider` status, its
 //! error and its count of messages.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
@@ -30,15 +31,21 @@ pub enum RelayStatus {
 #[cfg(test)]
 pub(crate) type Listener = Box<dyn Fn(RelayStatus, Option<&str>) + Send + Sync>;
 
+/// A status set, and the error the source holds with it.
+pub(crate) struct Set(pub(crate) Option<String>);
+
 /// A source's status, shared by its handle and its task.
 #[derive(Default)]
 pub(crate) struct Shared {
     state: Mutex<State>,
+    /// Whether the owner's commands are handed on: Python's
+    /// `on_owner_command`, which a host may set while the source runs.
+    owner_commands: AtomicBool,
     #[cfg(test)]
     listener: Mutex<Option<Listener>>,
     /// How many events of its subscriptions the source handled: what a
     /// replay waits on before it sends the next.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "replay"))]
     handled: tokio::sync::watch::Sender<usize>,
 }
 
@@ -77,24 +84,27 @@ impl Shared {
     }
 
     /// Sets the status and its error, Python's `_set_status`: connected, the
-    /// error is none. A change is told to a replay's listener.
-    pub(crate) fn set_status(&self, status: RelayStatus, error: Option<String>) {
-        self.set_status_while(|| true, status, error);
+    /// error is none. A change is told to a replay's listener. The error it
+    /// holds then.
+    pub(crate) fn set_status(&self, status: RelayStatus, error: Option<String>) -> Option<String> {
+        let set = self.set_status_while(|| true, status, error);
+        set.and_then(|set| set.0)
     }
 
     /// Sets the status as [`set_status`](Self::set_status) does, where
     /// `running` still holds once the status is locked: a source whose stop
     /// is asked, then its status set [`stopped_untold`](Self::stopped_untold),
-    /// says no more, whatever the stop races with.
+    /// says no more, whatever the stop races with. Whether the status was
+    /// set.
     pub(crate) fn set_status_while(
         &self,
         running: impl FnOnce() -> bool,
         status: RelayStatus,
         error: Option<String>,
-    ) {
+    ) -> Option<Set> {
         let mut state = self.state();
         if !running() {
-            return;
+            return None;
         }
         let changed = state.status != status;
         state.status = status;
@@ -108,6 +118,7 @@ impl Shared {
         if changed {
             self.told(status, error.as_deref());
         }
+        Some(Set(error))
     }
 
     /// Tells a replay's listener of a change of the status.
@@ -149,15 +160,25 @@ impl Shared {
         self.state().messages_received += 1;
     }
 
+    /// Whether the owner's commands are handed on.
+    pub(crate) fn owner_commands(&self) -> bool {
+        self.owner_commands.load(Ordering::SeqCst)
+    }
+
+    /// Hands the owner's commands on from now on, or no more.
+    pub(crate) fn hand_owner_commands(&self, handed: bool) {
+        self.owner_commands.store(handed, Ordering::SeqCst);
+    }
+
     /// One more event of a subscription handled.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "replay"))]
     pub(crate) fn record_handled(&self) {
         self.handled.send_modify(|handled| *handled += 1);
     }
 
     /// Returns once `count` events of the source's subscriptions were
     /// handled.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "replay"))]
     pub(crate) async fn until_handled(&self, count: usize) {
         let mut handled = self.handled.subscribe();
         drop(handled.wait_for(|handled| *handled >= count).await);

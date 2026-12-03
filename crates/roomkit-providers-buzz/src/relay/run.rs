@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use roomkit_core::model::ChannelId;
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{Mutex, mpsc, watch};
 use tokio::task::JoinHandle;
 
 use super::backoff::{Backoff, LASTING_CONNECTION};
@@ -39,11 +39,24 @@ pub(crate) struct Setup {
     pub(crate) parser: BuzzParser,
     /// Whether reactions are handed on: Python's `on_event`.
     pub(crate) reactions: bool,
-    /// Whether the owner's commands are handed on: Python's
-    /// `on_owner_command`.
-    pub(crate) owner_commands: bool,
+    /// What a binding asks of the source beside.
+    pub(crate) binding: Binding,
     /// The owner the configuration names, read.
     pub(crate) owner_pubkey: Option<String>,
+}
+
+/// What a binding asks of a source, which a host of the crate does not.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Binding {
+    /// Whether the events the parser would read are handed on unparsed,
+    /// for the host's own: Python's `parser`.
+    pub(crate) own_parser: bool,
+    /// Whether each status set is handed on: what Python's source tells its
+    /// listener.
+    pub(crate) statuses: bool,
+    /// Whether the source reads the next event once the host handled the
+    /// one handed on: Python's loop, which awaits each.
+    pub(crate) turns: bool,
 }
 
 impl std::fmt::Debug for Setup {
@@ -54,7 +67,7 @@ impl std::fmt::Debug for Setup {
             .field("relay_channel_id", &self.relay_channel_id)
             .field("kinds", &self.kinds)
             .field("reactions", &self.reactions)
-            .field("owner_commands", &self.owner_commands)
+            .field("binding", &self.binding)
             .finish_non_exhaustive()
     }
 }
@@ -130,6 +143,9 @@ pub(crate) struct Runner {
     pub(crate) pace: Pace,
     pub(crate) reach: Reach,
     pub(crate) events: mpsc::UnboundedSender<BuzzEvent>,
+    /// What the host says of each event handed on, where it takes turns:
+    /// the words of its failure, or none.
+    pub(crate) turns: Option<Mutex<mpsc::UnboundedReceiver<Option<String>>>>,
     pub(crate) stop: Stop,
 }
 
@@ -177,7 +193,17 @@ impl Runner {
     /// that no status follows a stop's [`Shared::stopped_untold`].
     fn status(&self, status: RelayStatus, error: Option<String>) {
         let running = || !self.stop.asked();
-        self.shared.set_status_while(running, status, error);
+        if let Some(set) = self.shared.set_status_while(running, status, error) {
+            self.status_handed_on(status, set.0);
+        }
+    }
+
+    /// Hands on the status set, and its error, where the source hands its
+    /// statuses on.
+    fn status_handed_on(&self, status: RelayStatus, error: Option<String>) {
+        if self.setup.binding.statuses {
+            drop(self.events.send(BuzzEvent::Status { status, error }));
+        }
     }
 
     /// Who may command the agent: Python's `_resolve_owner`, the owner its
@@ -350,7 +376,7 @@ impl Runner {
                 return Ended::Lost;
             };
             let handled = self.handle(event, connection, owner, started_at).await;
-            #[cfg(test)]
+            #[cfg(any(test, feature = "replay"))]
             self.shared.record_handled();
             match handled {
                 Ok(true) => {}
@@ -387,9 +413,10 @@ impl Runner {
     fn end_for_deleted_community(&self) {
         let channel = &self.setup.channel_id;
         tracing::error!(%channel, "the relay closed with 1008, the community is deleted; not reconnecting");
-        self.shared.set_status(
+        let error = self.shared.set_status(
             RelayStatus::Error,
             Some("community deleted (close 1008)".to_owned()),
         );
+        self.status_handed_on(RelayStatus::Error, error);
     }
 }

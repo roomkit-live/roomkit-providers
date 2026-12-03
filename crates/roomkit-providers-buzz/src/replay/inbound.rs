@@ -352,6 +352,9 @@ fn handed_on(events: &mut BuzzEvents) -> (Vec<InboundMessage>, Vec<Value>, Vec<V
             BuzzEvent::OwnerCommand { command, event } => {
                 commands.push(json!({"command": command, "event_id": event["id"]}));
             }
+            BuzzEvent::Unparsed { .. } | BuzzEvent::Status { .. } => {
+                panic!("a source built without a binding's seams handed one of its events")
+            }
         }
     }
     (emitted, reactions, commands)
