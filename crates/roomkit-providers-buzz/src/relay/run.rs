@@ -37,6 +37,7 @@ pub(crate) struct Setup {
     pub(crate) config: BuzzConfig,
     pub(crate) channel_id: ChannelId,
     pub(crate) relay_channel_id: String,
+    /// The kinds the source subscribes to, once started.
     pub(crate) kinds: Vec<u16>,
     pub(crate) parser: BuzzParser,
     /// Whether reactions are handed on: Python's `on_event`.

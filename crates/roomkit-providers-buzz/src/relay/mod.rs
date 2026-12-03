@@ -141,6 +141,8 @@ impl Stream for BuzzEvents {
 pub struct BuzzRelay {
     agent: Arc<Agent>,
     setup: Setup,
+    /// The kinds [`with_kinds`](Self::with_kinds) names: Python's `kinds`.
+    kinds: Option<Vec<u16>>,
     shared: Arc<Shared>,
     running: Mutex<Option<Running>>,
     pace: Pace,
@@ -194,6 +196,7 @@ impl BuzzRelay {
         Ok(Self {
             agent: Arc::new(agent),
             setup,
+            kinds: None,
             shared: Arc::new(Shared::default()),
             running: Mutex::new(None),
             pace: Pace::default(),
@@ -204,10 +207,11 @@ impl BuzzRelay {
     /// The source subscribing to the events of `kinds` instead: Python's
     /// `kinds`. A parser that reads them goes with them
     /// ([`with_parser`](Self::with_parser)): the default one reads chat
-    /// messages only.
+    /// messages only. No kinds subscribe to chat messages, reactions
+    /// handed on or not, as buzzkit's `kinds or [9]`.
     #[must_use]
     pub fn with_kinds(mut self, kinds: Vec<u16>) -> Self {
-        self.setup.kinds = kinds;
+        self.kinds = Some(kinds);
         self
     }
 
@@ -317,21 +321,11 @@ impl BuzzRelay {
         Ok(BuzzEvents { received })
     }
 
-    /// What a started source reads: its kinds, chat messages where none
-    /// is named, and reactions and deletions too where it hands reactions
-    /// on.
+    /// What a started source reads: the kinds it subscribes to.
     fn started_setup(&self) -> Setup {
-        let setup = &self.setup;
-        let kinds = if setup.kinds.is_empty() && setup.reactions {
-            vec![KIND_STREAM_MESSAGE, KIND_REACTION, KIND_DELETION]
-        } else if setup.kinds.is_empty() {
-            vec![KIND_STREAM_MESSAGE]
-        } else {
-            setup.kinds.clone()
-        };
         Setup {
-            kinds,
-            ..setup.clone()
+            kinds: subscribed_kinds(self.kinds.as_deref(), self.setup.reactions),
+            ..self.setup.clone()
         }
     }
 
@@ -407,6 +401,19 @@ impl BuzzRelay {
     }
 }
 
+/// The kinds a source subscribes to, of the kinds `named` and whether it
+/// hands `reactions` on, as Python decides them: chat messages, reactions
+/// and deletions where none are named and reactions are handed on
+/// (`BuzzRelaySource`); the kinds named, chat messages where those are
+/// none (buzzkit's `kinds or [9]`).
+fn subscribed_kinds(named: Option<&[u16]>, reactions: bool) -> Vec<u16> {
+    match named {
+        None if reactions => vec![KIND_STREAM_MESSAGE, KIND_REACTION, KIND_DELETION],
+        Some(named) if !named.is_empty() => named.to_vec(),
+        None | Some(_) => vec![KIND_STREAM_MESSAGE],
+    }
+}
+
 impl Drop for BuzzRelay {
     /// Ends a started source's task, without its goodbye: the providers
     /// built over it send no more.
@@ -417,5 +424,19 @@ impl Drop for BuzzRelay {
             .get_mut()
             .unwrap_or_else(PoisonError::into_inner);
         drop(running.take());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::subscribed_kinds;
+
+    #[test]
+    fn the_kinds_subscribed_to_are_python_s() {
+        assert_eq!(subscribed_kinds(None, false), [9]);
+        assert_eq!(subscribed_kinds(None, true), [9, 7, 5]);
+        assert_eq!(subscribed_kinds(Some(&[]), false), [9]);
+        assert_eq!(subscribed_kinds(Some(&[]), true), [9]);
+        assert_eq!(subscribed_kinds(Some(&[40002]), true), [40002]);
     }
 }
