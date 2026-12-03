@@ -44,7 +44,7 @@ roomkit-core = { workspace = true }
 # the bounds of an answer, and the one exit of its failures.
 roomkit-providers-client = { workspace = true }
 # Full-duplex audio, WebSocket, and the host trust store for the live API.
-base64 = { workspace = true, optional = true }
+base64 = { version = "0.23", optional = true }
 bytes = { workspace = true, optional = true }
 roomkit-realtime = { workspace = true, optional = true }
 tokio-tungstenite = { workspace = true, optional = true }
