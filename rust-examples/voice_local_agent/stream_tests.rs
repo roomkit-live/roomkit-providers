@@ -102,6 +102,8 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
             post(move |request: String| async move {
                 let request: Value = serde_json::from_str(&request).unwrap();
                 assert_eq!(request["stream"], true);
+                assert_eq!(request["model"], "claude-haiku-5-5");
+                assert_eq!(request["output_config"]["effort"], "low");
                 ([("content-type", "text/event-stream")], answer(model))
             }),
         )
@@ -117,7 +119,7 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
     let server = tokio::spawn(async move { axum::serve(listener, router).await });
-    let mut config = AnthropicConfig::new("fixture", "local");
+    let mut config = AnthropicConfig::new("fixture", DEFAULT_MODEL);
     config.base_url = Some(format!("http://{address}"));
     let room = Conversation::open(Anthropic::new(config)?).await?;
     let mut config = ElevenLabsConfig::new("fixture");
