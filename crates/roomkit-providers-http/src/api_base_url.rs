@@ -13,7 +13,7 @@ mod loopback;
 #[cfg(test)]
 mod python_api_base_urls;
 
-use crate::public_url::{DELIMITER_LOOKALIKES, quoted};
+use crate::public_url::{DELIMITER_LOOKALIKES, NFKC_REFUSED, quoted};
 
 /// What the refusal of a URL with no scheme or no host says.
 const NO_SCHEME_OR_HOST: &str = "API base URL must have a scheme and host";
@@ -201,12 +201,11 @@ fn check_bracketed_host(hostname: &str) -> Result<(), String> {
 }
 
 /// `urlsplit`'s check of a network location past ASCII: none of its
-/// characters may normalize (NFKC) to a delimiter.
+/// characters may normalize (NFKC) to a delimiter. The refusal masks the
+/// network location, as RoomKit's Python does (RMK-2391).
 fn check_netloc(netloc: &str) -> Result<(), String> {
     if netloc.is_ascii() || !netloc.contains(DELIMITER_LOOKALIKES) {
         return Ok(());
     }
-    Err(format!(
-        "netloc '{netloc}' contains invalid characters under NFKC normalization"
-    ))
+    Err(NFKC_REFUSED.to_owned())
 }

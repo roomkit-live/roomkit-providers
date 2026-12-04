@@ -123,6 +123,9 @@ URLS = [
     "https://api.example.com\n/send",
     "\thttp://localhost:8401",
     "https://api.exa mple.com",
+    # A character NFKC turns into a delimiter: urllib's refusal names the
+    # whole authority, which RoomKit masks.
+    "https://user\uff20name@api.example.com",
 ]
 
 

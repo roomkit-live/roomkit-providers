@@ -10,8 +10,8 @@ use std::net::{IpAddr, ToSocketAddrs};
 use self::authority::Authority;
 pub(crate) use self::authority::DELIMITER_LOOKALIKES;
 use self::host::Host;
-pub(crate) use self::words::quoted;
 use self::words::tuple;
+pub(crate) use self::words::{NFKC_REFUSED, quoted};
 
 /// The names of this machine a URL may not name.
 pub(crate) const LOCALHOST_NAMES: [&str; 3] = ["localhost", "ip6-localhost", "ip6-loopback"];

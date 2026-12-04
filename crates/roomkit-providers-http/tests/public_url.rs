@@ -52,7 +52,7 @@ fn explicit_ports_are_checked_before_resolving_a_host() {
             for (port, words) in [
                 (
                     "invalid",
-                    "Port could not be cast to integer value as 'invalid'",
+                    "Port could not be cast to integer value as '***'",
                 ),
                 ("65536", "Port out of range 0-65535"),
             ] {
