@@ -62,6 +62,7 @@ impl Default for UzuConfig {
 }
 
 /// One downloadable chat checkpoint in the Mirai registry.
+#[derive(Debug)]
 pub struct ManagedModel {
     /// Repository used to select this model for inference.
     pub id: String,
