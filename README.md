@@ -379,6 +379,18 @@ Claude as it arrives, then the agent forwards it to ElevenLabs. Audio plays
 while Claude is still writing, over one WebSocket per reply. The room keeps
 the conversation history until you exit.
 
+To try RoomKit's speaking policy offline, run the [three-turn demo](rust-examples/voice_local_agent/speaking_demo.rs).
+
+```sh
+cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_local_agent -- --demo-speaking
+```
+
+The demo supplies three final transcripts and scripts the classifier's answers.
+The agent listens when asked, keeps the next speaker message in the room, and
+answers a direct question using that message as context. The terminal shows
+each decision. Only the third turn calls the mock language model and speech
+output. This mode runs without API keys, a microphone or a speaker.
+
 Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`.
 On Debian or Ubuntu the native audio build needs `pkg-config` and `libasound2-dev`. Run from the repository root:
 

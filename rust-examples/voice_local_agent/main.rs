@@ -5,6 +5,7 @@
 )]
 
 mod conversation;
+mod decisions;
 mod deepgram;
 mod device;
 mod input;
@@ -12,6 +13,7 @@ mod input_level;
 mod output;
 mod playback;
 mod recognition;
+mod speaking_demo;
 #[cfg(test)]
 mod stream_tests;
 mod timing;
@@ -35,7 +37,11 @@ const REASONING_EFFORT: &str = "low";
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
     let startup = Instant::now();
-    let input = input::from_args()?;
+    let audio = match input::from_args()? {
+        input::Input::SpeakingDemo => return speaking_demo::run().await,
+        input::Input::Microphone => None,
+        input::Input::Recording(audio) => Some(audio),
+    };
     let stt = deepgram::open()?;
 
     let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
@@ -53,9 +59,9 @@ async fn main() -> Result<(), ChannelError> {
         "LLM: {} (requested reasoning effort: {REASONING_EFFORT})",
         claude.model_name()
     );
-    let room = Conversation::open(claude).await?;
+    let room = Conversation::open(claude, None).await?;
     let session = room.session()?;
-    let (device, audio) = Device::open(Arc::clone(&session), input).await?;
+    let (device, audio) = Device::open(Arc::clone(&session), audio).await?;
     let recognition = RecognitionTiming::default();
     let turns = recognition.listen(&stt, audio);
     println!(

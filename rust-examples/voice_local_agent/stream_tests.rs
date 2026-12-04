@@ -121,7 +121,7 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     let server = tokio::spawn(async move { axum::serve(listener, router).await });
     let mut config = AnthropicConfig::new("fixture", DEFAULT_MODEL);
     config.base_url = Some(format!("http://{address}"));
-    let room = Conversation::open(Anthropic::new(config)?).await?;
+    let room = Conversation::open(Anthropic::new(config)?, None).await?;
     let mut config = ElevenLabsConfig::new("fixture");
     config.stream_input = true;
     config.output_format = "pcm_16000".into();
@@ -130,8 +130,8 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     let timing = Arc::new(ReplyTiming::new());
     let conversation::VoiceTurn { handle, text, .. } =
         room.start("Greet me".into(), Arc::clone(&timing)).await?;
-    let mut audio = tts.synthesize_stream_input(text, None, None);
     if cut {
+        let mut audio = tts.synthesize_stream_input(text, None, None);
         assert_eq!(audio.try_next().await?.unwrap().data.as_ref(), &[1, 2]);
         assert!(!handle.done());
         let speech = TranscriptionResult {
@@ -153,21 +153,24 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
         peer_done.notified().await;
     } else {
         let ongoing = &handle;
-        playback::render(audio, &timing, |mut pcm| async move {
-            assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[1, 2]);
-            assert!(!ongoing.done());
-            gates.first_audio.notify_one();
-            // The speaker still holds its first block. Wait for the peer to
-            // receive the last text and close before requesting any more PCM.
-            peer_done.notified().await;
-            assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[3, 4]);
-            assert!(pcm.recv().await.unwrap().is_final);
-            assert!(pcm.recv().await.is_none());
-            Ok(())
+        playback::deliver(&room, &handle, text, |text| {
+            let audio = tts.synthesize_stream_input(text, None, None);
+            playback::render(audio, &timing, |mut pcm| async move {
+                assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[1, 2]);
+                assert!(!ongoing.done());
+                gates.first_audio.notify_one();
+                // The speaker still holds its first block. Wait for the peer to
+                // receive the last text and close before requesting any more PCM.
+                peer_done.notified().await;
+                assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[3, 4]);
+                assert!(pcm.recv().await.unwrap().is_final);
+                assert!(pcm.recv().await.is_none());
+                Ok(())
+            })
         })
         .await?;
         assert!(
-            matches!(room.answer(&handle).await?.content, roomkit::model::EventContent::Text(t) if t.body == format!("{SPOKEN}."))
+            matches!(room.spoken(handle.wait().await?)?.expect("spoken reply").content, roomkit::model::EventContent::Text(t) if t.body == format!("{SPOKEN}."))
         );
     }
     room.close().await?;

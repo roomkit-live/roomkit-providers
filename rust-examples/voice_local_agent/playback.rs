@@ -2,11 +2,12 @@
 use super::{
     conversation::{Conversation, VoiceTurn},
     device::{Device, Heard},
+    output::Text,
     timing::ReplyTiming,
 };
 use futures_util::{StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
-    CancelOptions, ChannelError,
+    CancelOptions, ChannelError, DeliveryHandle,
     voice::{AudioChunk, TtsProvider, pipeline::DuplexTurns},
 };
 use std::future::Future;
@@ -34,13 +35,9 @@ pub(super) async fn respond(
         let text = text
             .inspect_ok(move |piece| reference.send_modify(|words| words.push_str(piece)))
             .boxed();
-        let playback = async {
-            tokio::try_join!(
-                room.answer(&handle),
-                device.speak(tts, text, voice, start, &timing)
-            )?;
-            Ok(())
-        };
+        let playback = deliver(room, &handle, text, |text| {
+            device.speak(tts, text, voice, start, &timing)
+        });
         match listen(turns, changes, || device.guard(start), playback).await {
             Ok(false) => return Ok(()),
             Ok(true) => (),
@@ -66,6 +63,29 @@ pub(super) async fn respond(
             Heard::All => (),
         }
     }
+    Ok(())
+}
+
+/// Run delivery while forwarding text to the speech output.
+pub(super) async fn deliver<F>(
+    room: &Conversation,
+    handle: &DeliveryHandle,
+    mut text: Text<'static>,
+    speak: impl FnOnce(Text<'static>) -> F,
+) -> Result<(), ChannelError>
+where
+    F: Future<Output = Result<(), ChannelError>>,
+{
+    // A silent turn closes the text stream without opening synthesis. A spoken
+    // turn starts it on the first fragment, while the room is still delivering.
+    let speech = async {
+        if let Some(first) = text.try_next().await? {
+            let text = futures_util::stream::iter([Ok(first)]).chain(text).boxed();
+            speak(text).await?;
+        }
+        Ok(())
+    };
+    tokio::try_join!(room.answer(handle), speech)?;
     Ok(())
 }
 

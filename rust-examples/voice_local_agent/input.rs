@@ -7,12 +7,19 @@ use roomkit::{ChannelError, voice::AudioChunk};
 use std::{ffi::OsStr, fs::File, io::Read, path::PathBuf, time::Duration};
 pub(super) type Audio = BoxStream<'static, Result<AudioChunk, ChannelError>>;
 
-pub(super) fn from_args() -> Result<Option<Audio>, ChannelError> {
+pub(super) enum Input {
+    Microphone,
+    Recording(Audio),
+    SpeakingDemo,
+}
+
+pub(super) fn from_args() -> Result<Input, ChannelError> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
-        [] => Ok(None),
-        [flag, path] if flag == OsStr::new("--pcm") => recording(path.into()).map(Some),
-        _ => Err("usage: voice_local_agent [--pcm 16khz-mono-s16le.pcm]".into()),
+        [] => Ok(Input::Microphone),
+        [flag] if flag == OsStr::new("--demo-speaking") => Ok(Input::SpeakingDemo),
+        [flag, path] if flag == OsStr::new("--pcm") => recording(path.into()).map(Input::Recording),
+        _ => Err("usage: voice_local_agent [--demo-speaking | --pcm 16khz-mono-s16le.pcm]".into()),
     }
 }
 
