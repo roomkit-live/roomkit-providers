@@ -299,6 +299,12 @@ RICH: list[tuple[str, str]] = [
     ("rich_deep_list", "\n".join("  " * depth + "- level" for depth in range(20))),
     ("rich_definition_like", "Term\n: definition"),
     ("rich_heading_closed", "## Closed ##\n\n#Not a heading"),
+    # A spoiler a heading leaves open is closed with the heading.
+    ("rich_heading_spoiler_open", "# ||secret\n\nafter||"),
+    ("rich_setext_spoiler_open", "Setext ||a\n===\n\nb||"),
+    # A language that leaves a code block's text no byte under the splits'
+    # 64-byte budget: the block is sent whole.
+    ("rich_code_language_leaves_no_byte", "```" + "l" * 22 + "\ncode\n```"),
 ]
 
 # Texts past a Rich Message's limits: each is split as Telegram receives it.

@@ -77607,6 +77607,144 @@
      "html": "<h2>Closed</h2><p>#Not a heading</p>"
     }
    ]
+  },
+  {
+   "name": "rich_heading_spoiler_open",
+   "markdown": "# ||secret\n\nafter||",
+   "convert": {
+    "text": "\ud83d\udccc secret\n\nafter",
+    "entities": [
+     {
+      "type": "underline",
+      "offset": 3,
+      "length": 6
+     },
+     {
+      "type": "bold",
+      "offset": 3,
+      "length": 6
+     },
+     {
+      "type": "spoiler",
+      "offset": 3,
+      "length": 13
+     }
+    ]
+   },
+   "telegramify": [
+    {
+     "type": "text",
+     "text": "\ud83d\udccc secret\n\nafter",
+     "entities": [
+      {
+       "type": "underline",
+       "offset": 3,
+       "length": 6
+      },
+      {
+       "type": "bold",
+       "offset": 3,
+       "length": 6
+      },
+      {
+       "type": "spoiler",
+       "offset": 3,
+       "length": 13
+      }
+     ]
+    }
+   ],
+   "rich": [
+    {
+     "html": "<h1><tg-spoiler>secret</tg-spoiler></h1><p>after</p>"
+    }
+   ]
+  },
+  {
+   "name": "rich_setext_spoiler_open",
+   "markdown": "Setext ||a\n===\n\nb||",
+   "convert": {
+    "text": "\ud83d\udccc Setext a\n\nb",
+    "entities": [
+     {
+      "type": "underline",
+      "offset": 3,
+      "length": 8
+     },
+     {
+      "type": "bold",
+      "offset": 3,
+      "length": 8
+     },
+     {
+      "type": "spoiler",
+      "offset": 10,
+      "length": 4
+     }
+    ]
+   },
+   "telegramify": [
+    {
+     "type": "text",
+     "text": "\ud83d\udccc Setext a\n\nb",
+     "entities": [
+      {
+       "type": "underline",
+       "offset": 3,
+       "length": 8
+      },
+      {
+       "type": "bold",
+       "offset": 3,
+       "length": 8
+      },
+      {
+       "type": "spoiler",
+       "offset": 10,
+       "length": 4
+      }
+     ]
+    }
+   ],
+   "rich": [
+    {
+     "html": "<h1>Setext <tg-spoiler>a</tg-spoiler></h1><p>b</p>"
+    }
+   ]
+  },
+  {
+   "name": "rich_code_language_leaves_no_byte",
+   "markdown": "```llllllllllllllllllllll\ncode\n```",
+   "convert": {
+    "text": "code",
+    "entities": [
+     {
+      "type": "pre",
+      "offset": 0,
+      "length": 4,
+      "language": "llllllllllllllllllllll"
+     }
+    ]
+   },
+   "telegramify": [
+    {
+     "type": "text",
+     "text": "code",
+     "entities": [
+      {
+       "type": "pre",
+       "offset": 0,
+       "length": 4,
+       "language": "llllllllllllllllllllll"
+      }
+     ]
+    }
+   ],
+   "rich": [
+    {
+     "html": "<pre><code class=\"language-llllllllllllllllllllll\">code</code></pre>"
+    }
+   ]
   }
  ],
  "rich_only": [
@@ -83611,6 +83749,145 @@
    "block_limit": 4,
    "messages": [
     "<h2>Closed</h2><p>#Not a heading</p>"
+   ]
+  },
+  {
+   "name": "rich_heading_spoiler_open@16x500",
+   "markdown": "# ||secret\n\nafter||",
+   "byte_limit": 16,
+   "block_limit": 500,
+   "messages": [
+    "<h1><tg-spoiler>secret</tg-spoiler></h1>",
+    "<p>after</p>"
+   ]
+  },
+  {
+   "name": "rich_heading_spoiler_open@40x3",
+   "markdown": "# ||secret\n\nafter||",
+   "byte_limit": 40,
+   "block_limit": 3,
+   "messages": [
+    "<h1><tg-spoiler>secret</tg-spoiler></h1>",
+    "<p>after</p>"
+   ]
+  },
+  {
+   "name": "rich_heading_spoiler_open@64x500",
+   "markdown": "# ||secret\n\nafter||",
+   "byte_limit": 64,
+   "block_limit": 500,
+   "messages": [
+    "<h1><tg-spoiler>secret</tg-spoiler></h1><p>after</p>"
+   ]
+  },
+  {
+   "name": "rich_heading_spoiler_open@120x2",
+   "markdown": "# ||secret\n\nafter||",
+   "byte_limit": 120,
+   "block_limit": 2,
+   "messages": [
+    "<h1><tg-spoiler>secret</tg-spoiler></h1><p>after</p>"
+   ]
+  },
+  {
+   "name": "rich_heading_spoiler_open@300x4",
+   "markdown": "# ||secret\n\nafter||",
+   "byte_limit": 300,
+   "block_limit": 4,
+   "messages": [
+    "<h1><tg-spoiler>secret</tg-spoiler></h1><p>after</p>"
+   ]
+  },
+  {
+   "name": "rich_setext_spoiler_open@16x500",
+   "markdown": "Setext ||a\n===\n\nb||",
+   "byte_limit": 16,
+   "block_limit": 500,
+   "messages": [
+    "<h1>Setext <tg-spoiler>a</tg-spoiler></h1>",
+    "<p>b</p>"
+   ]
+  },
+  {
+   "name": "rich_setext_spoiler_open@40x3",
+   "markdown": "Setext ||a\n===\n\nb||",
+   "byte_limit": 40,
+   "block_limit": 3,
+   "messages": [
+    "<h1>Setext <tg-spoiler>a</tg-spoiler></h1>",
+    "<p>b</p>"
+   ]
+  },
+  {
+   "name": "rich_setext_spoiler_open@64x500",
+   "markdown": "Setext ||a\n===\n\nb||",
+   "byte_limit": 64,
+   "block_limit": 500,
+   "messages": [
+    "<h1>Setext <tg-spoiler>a</tg-spoiler></h1><p>b</p>"
+   ]
+  },
+  {
+   "name": "rich_setext_spoiler_open@120x2",
+   "markdown": "Setext ||a\n===\n\nb||",
+   "byte_limit": 120,
+   "block_limit": 2,
+   "messages": [
+    "<h1>Setext <tg-spoiler>a</tg-spoiler></h1><p>b</p>"
+   ]
+  },
+  {
+   "name": "rich_setext_spoiler_open@300x4",
+   "markdown": "Setext ||a\n===\n\nb||",
+   "byte_limit": 300,
+   "block_limit": 4,
+   "messages": [
+    "<h1>Setext <tg-spoiler>a</tg-spoiler></h1><p>b</p>"
+   ]
+  },
+  {
+   "name": "rich_code_language_leaves_no_byte@16x500",
+   "markdown": "```llllllllllllllllllllll\ncode\n```",
+   "byte_limit": 16,
+   "block_limit": 500,
+   "messages": [
+    "<pre><code class=\"language-llllllllllllllllllllll\">code</code></pre>"
+   ]
+  },
+  {
+   "name": "rich_code_language_leaves_no_byte@40x3",
+   "markdown": "```llllllllllllllllllllll\ncode\n```",
+   "byte_limit": 40,
+   "block_limit": 3,
+   "messages": [
+    "<pre><code class=\"language-llllllllllllllllllllll\">code</code></pre>"
+   ]
+  },
+  {
+   "name": "rich_code_language_leaves_no_byte@64x500",
+   "markdown": "```llllllllllllllllllllll\ncode\n```",
+   "byte_limit": 64,
+   "block_limit": 500,
+   "messages": [
+    "<pre><code class=\"language-llllllllllllllllllllll\">code</code></pre>"
+   ]
+  },
+  {
+   "name": "rich_code_language_leaves_no_byte@120x2",
+   "markdown": "```llllllllllllllllllllll\ncode\n```",
+   "byte_limit": 120,
+   "block_limit": 2,
+   "messages": [
+    "<pre><code class=\"language-llllllllllllllllllllll\">code</code></pre>"
+   ]
+  },
+  {
+   "name": "rich_code_language_leaves_no_byte@300x4",
+   "markdown": "```llllllllllllllllllllll\ncode\n```",
+   "byte_limit": 300,
+   "block_limit": 4,
+   "messages": [
+    "<pre><code class=\"language-llllllllllllllllllllll\">code</code></pre>"
    ]
   },
   {
