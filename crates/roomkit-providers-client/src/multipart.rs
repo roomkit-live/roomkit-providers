@@ -177,7 +177,8 @@ fn part_of(raw: &[u8]) -> Option<Part> {
         match header.trim().to_ascii_lowercase().as_str() {
             "content-disposition" => {
                 name = parameter(value, "name");
-                filename = parameter(value, "filename");
+                filename = parameter(value, "filename")
+                    .map(|filename| python_strip(&unquoted(&filename)).to_owned());
             }
             "content-type" => content_type = Some(value.trim().to_owned()),
             _ => {}
@@ -191,13 +192,64 @@ fn part_of(raw: &[u8]) -> Option<Part> {
     })
 }
 
-/// The quoted parameter `wanted` of a `Content-Disposition`.
+/// The parameter `wanted` of a `Content-Disposition`, as the capture reads
+/// a part's (Python's `email`, `get_param`): the first named so in any
+/// case, its value unquoted. A file's name the capture reads with
+/// `get_filename`, which unquotes it once more and strips it. What a
+/// client writes reads alike; RFC 2231's `filename*`, which none writes,
+/// is not read.
 #[cfg(any(test, feature = "harness"))]
 fn parameter(value: &str, wanted: &str) -> Option<String> {
-    value.split(';').map(str::trim).find_map(|parameter| {
-        let (key, quoted) = parameter.split_once('=')?;
-        (key.trim() == wanted).then(|| quoted.trim().trim_matches('"').to_owned())
+    parameters(value).find_map(|parameter| {
+        let (key, quoted) = parameter.split_once('=').unwrap_or((parameter, ""));
+        (python_strip(key).to_lowercase() == wanted).then(|| unquoted(python_strip(quoted)))
     })
+}
+
+/// The parameters of a header's value, split as Python's `email` splits
+/// them (`_parseparam`): at a `;` past an even count of quotes, a quote a
+/// backslash leads not counted.
+#[cfg(any(test, feature = "harness"))]
+fn parameters(value: &str) -> impl Iterator<Item = &str> {
+    let mut rest = Some(value);
+    std::iter::from_fn(move || {
+        let text = rest?;
+        let (parameter, after) = text
+            .match_indices(';')
+            .find_map(|(at, _)| {
+                let (before, after) = text.split_at_checked(at)?;
+                quotes_closed(before).then_some((before, after))
+            })
+            .unwrap_or((text, ""));
+        rest = after.strip_prefix(';');
+        Some(parameter)
+    })
+}
+
+/// Whether `text` closes each quoted string it opens, as Python's `email`
+/// counts: its quotes but those a backslash leads.
+#[cfg(any(test, feature = "harness"))]
+fn quotes_closed(text: &str) -> bool {
+    (text.matches('"').count() - text.matches("\\\"").count()).is_multiple_of(2)
+}
+
+/// `value` unquoted as Python's `email.utils.unquote` unquotes it: within
+/// its quotes, `\\` read as `\` then `\"` as `"`; within `<` and `>`, as it
+/// is.
+#[cfg(any(test, feature = "harness"))]
+fn unquoted(value: &str) -> String {
+    let within = |open, close| value.strip_prefix(open)?.strip_suffix(close);
+    if let Some(quoted) = within('"', '"') {
+        return quoted.replace("\\\\", "\\").replace("\\\"", "\"");
+    }
+    within('<', '>').unwrap_or(value).to_owned()
+}
+
+/// `text` as Python's `str.strip()` takes it: without the white space at its
+/// ends, U+001C to U+001F included.
+#[cfg(any(test, feature = "harness"))]
+fn python_strip(text: &str) -> &str {
+    text.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
 /// Where `needle` first starts in `haystack`.
@@ -260,6 +312,72 @@ mod tests {
         let (content_type, body) = encoded(std::slice::from_ref(&part)).unwrap();
         let read = parsed(&body, &content_type).unwrap();
         assert_eq!(read[0].filename.as_deref(), Some("a%0D%0Ab.png"));
+    }
+
+    // A `;` or a backslash, which Python's client writes as is within the
+    // quotes, reads back as the capture reads it (Python's `email`).
+    #[test]
+    fn a_name_that_holds_a_semicolon_or_a_backslash_reads_back_whole() {
+        let part = Part::file("a;b\\c", "x;y\\z.png", "image/png", b"x".to_vec());
+        let (content_type, body) = encoded(std::slice::from_ref(&part)).unwrap();
+        assert_eq!(parsed(&body, &content_type), Some(vec![part]));
+    }
+
+    // What Python's `email` reads of each disposition (`get_param("name")`,
+    // `get_filename()`), probed on Python 3.13 with the capture's policy.
+    #[test]
+    fn a_disposition_reads_as_python_s_email_reads_it() {
+        for (disposition, name, filename) in [
+            (
+                r#"form-data; name="a;b"; filename="a;b\\c.png""#,
+                Some("a;b"),
+                Some("a;b\\c.png"),
+            ),
+            (
+                r#"form-data; name=" x "; filename=" lead .png ""#,
+                Some(" x "),
+                Some("lead .png"),
+            ),
+            (
+                r#"form-data; name="a\\b"; filename="<a.png>""#,
+                Some("a\\b"),
+                Some("a.png"),
+            ),
+            (
+                r#"form-data; name="a\\"; filename="f.png""#,
+                Some("a\"; filename=\"f.png"),
+                None,
+            ),
+            (
+                r#"form-data; NAME="x"; Filename = "y""#,
+                Some("x"),
+                Some("y"),
+            ),
+            (
+                r#"form-data; name; filename="f.png""#,
+                Some(""),
+                Some("f.png"),
+            ),
+            (
+                r#"form-data; name="x\"y"; filename="\"q\"""#,
+                Some("x\"y"),
+                Some("q"),
+            ),
+            ("form-data", None, None),
+        ] {
+            let headers = format!("Content-Disposition: {disposition}\r\n\r\nx");
+            let read = part_of(headers.as_bytes());
+            assert_eq!(
+                read.as_ref().map(|part| part.name.as_str()),
+                name,
+                "{disposition}"
+            );
+            assert_eq!(
+                read.as_ref().and_then(|part| part.filename.as_deref()),
+                filename,
+                "{disposition}"
+            );
+        }
     }
 
     #[test]
