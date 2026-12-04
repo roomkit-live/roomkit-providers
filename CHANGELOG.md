@@ -92,6 +92,11 @@ nothing has been released yet.
   provider on the shared HTTP client (RMK-2380). RoomKit's Python Buzz
   provider reads it with httpx 0.29 until buzzkit moves to httpx2 (RMK-2377);
   `guide/python.md` lists the entries the two read apart.
+- The Rust Buzz provider writes a proxy's name past ASCII with the shared
+  HTTP client's reading of Python's IDNA codec, as httpx writes it in
+  RoomKit's Python Buzz provider (RMK-2386): a symbol, an old Hangul jamo or
+  a combining mark for symbols (`☃.example`) fails each post in httpx's
+  words, where it was posted through.
 
 ### Added
 
@@ -119,6 +124,10 @@ nothing has been released yet.
 - `roomkit_providers_client::Client::new_in`: the client `Client::new`
   builds, its proxy variables read of the variables given in place of the
   process's, for a provider that reads them first itself (RMK-2371).
+- `roomkit_providers_client::idna_encoded`: a name as Python's IDNA codec
+  writes it in ASCII, or none where the codec refuses it, as far as the
+  client holds its rules, for a provider that writes a name past ASCII as
+  httpx does (RMK-2386).
 - GPT-Live can delegate reasoning to an application backend. Text appends use the
   model’s 450-token limit for both hosted and application reasoning.
 

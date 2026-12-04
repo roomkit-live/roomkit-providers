@@ -3,14 +3,15 @@
 //! post: what it refuses, in the order it checks it, and the parts it
 //! writes again of a URL it takes, each normalized as httpx normalizes it.
 //!
-//! Two readings are not httpx's own. IDNA 2008's tables, which Python's
-//! `idna` checks a name past ASCII against, are not here: UTS 46 under the
-//! rules of a host name (STD3's signs, the hyphens, the lengths) stands for
-//! them, a label it writes as another (a full-width letter) refused, so
-//! that a sign UTS 46 takes as it is and IDNA 2008 refuses (a symbol, a
-//! snowman) is read as UTS 46 reads it. And a port whose signs past ASCII
-//! are all numbers, which Python's `int` reads where they are decimal
-//! digits, is left undecided.
+//! Two readings are not httpx's own. A name past ASCII is written by the
+//! HTTP client's reading of Python's IDNA codec
+//! ([`idna_encoded`](roomkit_providers_client::idna_encoded)), which holds
+//! the codec's rules as far as the client does: a name that breaks one it
+//! does not hold (a middle dot out of its context) is written where httpx
+//! refuses it, and four marks in a label written right to left are refused
+//! where httpx writes it. And a port whose signs past ASCII are all
+//! numbers, which Python's `int` reads where they are decimal digits, is
+//! left undecided.
 
 use self::host::host_of;
 use self::port::port_of;

@@ -1037,11 +1037,23 @@ await BuzzAgent(kit, [relay]).run()
     the 'socksio' package is not installed. ...`), and posts through it
     where it is; this one fails each post in the HTTP client's words (`the
     environment names a SOCKS proxy, which is not supported`).
-  - A name past ASCII is read by UTS 46's rules, where httpx reads it by
-    IDNA 2008's. A symbol UTS 46 takes as it is (`☃.example`) is posted
-    through, where RoomKit's provider fails each post (`Invalid IDNA
-    hostname: '***'`). A label UTS 46 writes as another, a full-width
-    letter (`ｐroxy.example`), is refused as httpx refuses it.
+  - A name past ASCII is held to Python's IDNA codec as far as the HTTP
+    client holds its rules: a symbol (`☃.example`), an old Hangul jamo
+    (`ᄀ.example`) or a full-width letter (`ｐroxy.example`) fails each post
+    as in RoomKit's provider (`Invalid IDNA hostname: '***'`). The codec's
+    other rules are not held: RoomKit's provider fails each post on a name
+    that breaks one, which this one posts through (a middle dot out of its
+    context, `a·b.ü`; a character Unicode added after Python's database).
+    A label already in IDNA's ASCII form is taken as written, neither
+    decoded nor checked: one that decodes to a character the codec refuses
+    (`xn--n3h.ü`, a snowman) is posted through too, and one that does not
+    decode (`xn--zz.ü`) fails each post in the HTTP client's words.
+    RoomKit's provider posts through two names
+    written right to left that fail each post here: one with a mark a later
+    Unicode made left to right (U+1171E, U+1B3A, U+1B3C, U+1B42;
+    `אᬺ.example`), in httpx's words, and one beside a label that starts
+    with a digit (`1a.שלום.example`), in the HTTP client's words, which
+    checks the direction across the whole name.
   - `NO_PROXY` is read as httpx2 2.17 reads it, as for every other provider,
     where RoomKit's provider reads it with httpx 0.29 until buzzkit moves to
     httpx2. An entry httpx 0.29 refuses, so that RoomKit's provider fails
