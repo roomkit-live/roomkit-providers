@@ -18,6 +18,7 @@ import unittest
 from typing import Any
 
 from replay_cases import (
+    CLOCK,
     NEVER_ANSWERED,
     SILENT_UNDER_WAY,
     Replays,
@@ -27,6 +28,8 @@ from replay_cases import (
     made_wrong,
 )
 from roomkit.providers.ai import ProviderError
+from roomkit_providers import _native
+from roomkit_providers.llm._failure import ProviderFailure
 from roomkit_providers.llm.openai import OpenAI, OpenAIConfig
 
 OPENAI = Replays(
@@ -71,6 +74,20 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
                     "stream_read_timeout_after_an_event",
                 },
             },
+        )
+
+    def test_a_replay_s_timeout_is_refused_by_a_provider_that_takes_it_in_its_configuration(
+        self,
+    ) -> None:
+        """Only a vendor whose configuration states no timeout (Mistral's)
+        takes one from the replay's seam: OpenAI's states one, which the
+        replay sets there, and the seam's is refused."""
+        form = OpenAIConfig(api_key="placeholder-not-a-key", model="gpt-4o").model_dump_json()
+        with self.assertRaises(ProviderFailure) as raised:
+            _native._replaying("openai", form, "placeholder-not-a-key", "127.0.0.1", 9, CLOCK, 0.5)
+        self.assertEqual(
+            raised.exception.args[0],
+            "the provider takes a replay's timeout from its configuration, or not at all",
         )
 
     def test_every_named_case_is_a_case_of_the_fixture(self) -> None:

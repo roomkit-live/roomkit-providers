@@ -70,10 +70,12 @@ impl Mistral {
     /// A failure before any request: a key that cannot go in a header, a
     /// server URL or a model that cannot go in a URL.
     pub fn new(config: MistralConfig) -> Result<Self, ProviderError> {
-        Self::built(config).map_err(|failure| Exit::unbuilt(LABEL, &failure))
+        Self::built(config, SDK_TIMEOUT).map_err(|failure| Exit::unbuilt(LABEL, &failure))
     }
 
-    fn built(config: MistralConfig) -> Result<Self, Failure> {
+    /// The provider `config` configures, waiting up to `timeout` to connect
+    /// and for each read and write.
+    fn built(config: MistralConfig, timeout: Duration) -> Result<Self, Failure> {
         let base = config.server_url.as_deref().unwrap_or(MISTRAL_BASE_URL);
         let chat = joined(base, CHAT_PATH)?;
         let models = joined(base, MODELS_PATH)?;
@@ -88,7 +90,7 @@ impl Mistral {
         chat_headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         chat_headers.insert(ACCEPT, HeaderValue::from_static("text/event-stream"));
         let client = Client::new(Settings {
-            timeouts: Timeouts::new(SDK_TIMEOUT, SDK_TIMEOUT)?,
+            timeouts: Timeouts::new(timeout, timeout)?,
             max_retries: 0,
             retry: RETRY,
             refused: failure::status,
@@ -128,6 +130,22 @@ impl Mistral {
         let urls = [&mut self.chat, &mut self.models];
         let moved = self.client.pointed_at(urls, address);
         assert!(moved, "the endpoint is pointed at the fake");
+    }
+
+    /// The provider built again from its configuration, waiting up to
+    /// `timeout` in place of the SDK's 300 seconds: for a replay of a
+    /// recorded case whose fake goes silent, which only a timeout ends.
+    /// The configuration states none to shorten, as Python's states none.
+    /// Called before [`replaying`](Self::replaying), which it would undo.
+    ///
+    /// # Errors
+    ///
+    /// A `timeout` longer than the clock can count.
+    #[cfg(feature = "replay")]
+    #[doc(hidden)]
+    pub fn timing_out_after(self, timeout: Duration) -> Result<Self, ProviderError> {
+        let config = Arc::unwrap_or_clone(self.config);
+        Self::built(config, timeout).map_err(|failure| Exit::unbuilt(LABEL, &failure))
     }
 
     /// The provider a replay of recorded cases drives: its requests sent to

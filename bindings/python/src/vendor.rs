@@ -17,6 +17,7 @@
 //! what no key means to it ([`Vendor::keyed`]).
 
 use std::net::{IpAddr, SocketAddr};
+use std::time::Duration;
 
 use pyo3::exceptions::PyValueError;
 use pyo3::intern;
@@ -87,6 +88,22 @@ pub(crate) trait Vendor: 'static {
         fake: SocketAddr,
         clock: f64,
     ) -> Result<(Self::Provider, ReplayWaits), ProviderError>;
+
+    /// `provider` waiting up to `timeout` for each step of a request, for
+    /// a replay of a case whose fake goes silent: of a vendor whose
+    /// configuration states no timeout, as its Python model states none.
+    /// Any other vendor refuses: one whose configuration states a timeout
+    /// is given the replay's there, and one that states none and does not
+    /// say how to give it one cannot take it.
+    fn timing_out_after(
+        _provider: Self::Provider,
+        _timeout: Duration,
+    ) -> Result<Self::Provider, ProviderError> {
+        Err(ProviderError::from(
+            "the provider takes a replay's timeout from its configuration, or not at all"
+                .to_owned(),
+        ))
+    }
 }
 
 /// The entries of one vendor, as the module looks them up by its name.
@@ -107,6 +124,7 @@ type Replaying = fn(
     Option<String>,
     SocketAddr,
     f64,
+    Option<Duration>,
 ) -> PyResult<(PythonProvider, ReplayWaits)>;
 
 impl Entries {
@@ -184,9 +202,14 @@ fn replaying_of<V: Vendor>(
     key: Option<String>,
     fake: SocketAddr,
     clock: f64,
+    timeout: Option<Duration>,
 ) -> PyResult<(PythonProvider, ReplayWaits)> {
     let config = V::keyed(config_of::<V>(config_json)?, key);
     let built = V::in_host(config, || frozen_bundle(py))
+        .and_then(|provider| match timeout {
+            Some(timeout) => V::timing_out_after(provider, timeout),
+            None => Ok(provider),
+        })
         .and_then(|provider| V::replaying(provider, fake, clock));
     let (provider, waits) = built.map_err(|error| Failure::from(error).raised(py))?;
     Ok((held::<V>(py, provider)?, waits))
@@ -275,8 +298,12 @@ impl PythonReplayWaits {
 /// For the replay of the recorded cases, never for a host: the provider
 /// [`provider`] builds, sending to `host:port`, a loopback address, over
 /// plain HTTP, reading a `retry-after` date against `clock` and keeping its
-/// waits instead of taking them.
+/// waits instead of taking them. `read_timeout`, in seconds, is the timeout
+/// of a provider whose configuration states none, for a case whose fake
+/// goes silent ([`Vendor::timing_out_after`]).
 #[pyfunction]
+#[pyo3(signature = (vendor, config_json, api_key, host, port, clock, read_timeout=None))]
+#[expect(clippy::too_many_arguments, reason = "Python's call names each one")]
 fn _replaying(
     py: Python<'_>,
     vendor: &str,
@@ -285,15 +312,21 @@ fn _replaying(
     host: &str,
     port: u16,
     clock: f64,
+    read_timeout: Option<f64>,
 ) -> PyResult<(PythonProvider, PythonReplayWaits)> {
     let entries = entries(vendor)?;
     let host: IpAddr = host
         .parse()
         .map_err(|_| PyValueError::new_err("a replay's fake is named by its IP address"))?;
+    let unread = |_| PyValueError::new_err("a replay's timeout is seconds, finite, not below zero");
+    let timeout = read_timeout
+        .map(Duration::try_from_secs_f64)
+        .transpose()
+        .map_err(unread)?;
     guarded(py, entries.label, || {
         let fake = SocketAddr::new(host, port);
         let (provider, waits) =
-            (entries.replaying)(py, config_json, key_of(api_key)?, fake, clock)?;
+            (entries.replaying)(py, config_json, key_of(api_key)?, fake, clock, timeout)?;
         Ok((provider, PythonReplayWaits { waits }))
     })
 }
