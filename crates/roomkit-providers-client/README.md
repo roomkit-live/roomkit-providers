@@ -163,8 +163,12 @@ repeat nothing of the variable: a proxy that is neither `http` nor `https`,
 a proxy that does not read as a URL (an address that is none, a port that
 is no number, a control character, a name past ASCII Python's IDNA codec
 refuses: `bü_cher.example`, a full-width letter), an entry of `NO_PROXY`
-in Punycode
-(`xn--bcher-kva.example`), which Python's IDNA codec fails on.
+whose host Python's IDNA codec does not read back, a host that holds
+`xn--` and is longer than 254 characters or has a label not in that ASCII
+form that is empty, starts or ends with a hyphen, has hyphens in its third
+and fourth places, or holds a sign other than a letter, a digit or a
+hyphen (`xn--bcher-kva.example`, which Python's client writes
+`*xn--bcher-kva.example`; `https://a_b.xn--bcher-kva.example`).
 
 Where the client differs from Python's:
 

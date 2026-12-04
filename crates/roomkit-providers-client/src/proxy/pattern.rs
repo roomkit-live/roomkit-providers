@@ -76,6 +76,9 @@ fn dials(written: &str, url: &reqwest::Url) -> bool {
 /// The hosts a pattern's `host` names, and the length Python sorts the
 /// pattern by: that of the host as Python writes it, nothing for every host.
 fn hosts_of(host: &Host) -> Result<(Hosts, usize), Unread> {
+    if host.undecoded() {
+        return Err(Unread::Unbuilt);
+    }
     let name = match host {
         Host::Absent => return Ok((Hosts::Every, 0)),
         Host::V6(address, length) => return Ok((Hosts::Address(*address), *length)),
@@ -83,9 +86,6 @@ fn hosts_of(host: &Host) -> Result<(Hosts, usize), Unread> {
         Host::International(_) => return Err(Unread::Unbuilt),
         Host::Name(name) => name,
     };
-    if name.contains("xn--") && name.contains('*') {
-        return Err(Unread::Unbuilt);
-    }
     if name == "*" {
         return Ok((Hosts::Every, 0));
     }
@@ -107,9 +107,10 @@ impl Pattern {
     ///
     /// [`Unread::Invalid`] for a text Python's URL class refuses (see
     /// [`read`]), a range that does not read among them.
-    /// [`Unread::Unbuilt`] for a name in Punycode beside a star, which
-    /// Python's client fails on when it is built; and for a name that holds
-    /// a character past ASCII, which this client does not read.
+    /// [`Unread::Unbuilt`] for a host Python's IDNA codec does not read
+    /// back (see [`Host::undecoded`]), which Python's client fails on when
+    /// it is built; and for a name that holds a character past ASCII, which
+    /// this client does not read.
     pub(super) fn of(written: &str) -> Result<Self, Unread> {
         let read = read(written)?;
         let (hosts, length) = hosts_of(&read.host)?;

@@ -136,3 +136,21 @@ pub(super) fn encode_refuses(name: &str) -> bool {
     }
     written > LONGEST_WRITTEN
 }
+
+/// Whether the codec refuses to read `host` back, as httpx2's `URL.host`
+/// asks it to for a host that holds `xn--` (`idna.decode(host,
+/// display=True)`): a label in ASCII form (`xn--`) that does not decode is
+/// kept as written, any other label is held to the rules of every label.
+pub(super) fn decode_refuses(host: &str) -> bool {
+    if host.chars().count() > LONGEST_NAME {
+        return true;
+    }
+    let mut labels: Vec<&str> = host.split(DOTS).collect();
+    // A dot at the end parts no label.
+    if labels.len() > 1 && labels.last() == Some(&"") {
+        labels.pop();
+    }
+    let in_ascii_form = |label: &str| label.to_ascii_lowercase().starts_with("xn--");
+    let refused = |label: &str| !in_ascii_form(label) && breaks_a_rule(label);
+    labels.into_iter().any(refused)
+}

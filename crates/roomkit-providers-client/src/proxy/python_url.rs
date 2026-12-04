@@ -44,6 +44,21 @@ pub(super) enum Host {
     International(String),
 }
 
+impl Host {
+    /// Whether Python's IDNA codec refuses to read the host back, as
+    /// httpx2's `URL.host` reads a host that holds `xn--`: the host of a
+    /// pattern is read so, and Python's client fails on it when it is
+    /// built.
+    pub(super) fn undecoded(&self) -> bool {
+        match self {
+            Host::Name(written) | Host::Zoned(written) => {
+                written.contains("xn--") && idna_codec::decode_refuses(written)
+            }
+            Host::Absent | Host::V6(..) | Host::International(_) => false,
+        }
+    }
+}
+
 /// What Python's URL class reads of a text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Read<'t> {

@@ -21,9 +21,15 @@
 //!   others still apply, as httpx2 2.17 does.
 //!
 //! What Python's client refuses when it is built is refused when this one
-//! is: a proxy that is neither `http` nor `https`, a proxy that does not
-//! read, an entry of `NO_PROXY` its IDNA codec fails on. Nothing of a
-//! variable is repeated in the refusal: a proxy's URL may carry
+//! is: a proxy that is neither `http` nor `https`; a proxy that does not
+//! read as a URL; an entry of `NO_PROXY` whose host Python's IDNA codec
+//! does not read back, a host that holds `xn--` and is longer than 254
+//! characters or has a label not in that ASCII form that is empty, starts
+//! or ends with a hyphen, has hyphens in its third and fourth places, or
+//! holds a sign other than a letter, a digit or a hyphen
+//! (`xn--bcher-kva.example`, which Python's client writes
+//! `*xn--bcher-kva.example`; `https://a_b.xn--bcher-kva.example`). Nothing
+//! of a variable is repeated in the refusal: a proxy's URL may carry
 //! credentials.
 //!
 //! A proxy is held as its address and its credentials, apart ([`Proxy`]):
