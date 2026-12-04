@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import partial
@@ -84,6 +85,11 @@ SDK_ERRORS = {
 # The classes the HTTP client raises for a body it could not read to its end.
 TRANSPORT_ERRORS = {"RemoteProtocolError", "ReadTimeout", "ReadError", "ConnectError"}
 
+# Where a Python object lies in memory, which its text names and which
+# differs at each run: the words of an error hold MASKED_ADDRESS instead.
+ADDRESS = re.compile(r"(?<= at )0x[0-9a-f]+")
+MASKED_ADDRESS = "0xADDRESS"
+
 NOTES = {
     "environment": (
         "Every MISTRAL_* variable of the environment is removed before a case runs: the "
@@ -128,7 +134,8 @@ NOTES = {
         "ModelInfo dumped). A failure is under error, after whatever a stream gave first: "
         "its class, its message (the first argument), its text (str), the attributes of a "
         "ProviderError, and raised_from, the class of the SDK or transport error it was "
-        "raised from, if any."
+        "raised from, if any. The address of a Python object in its message or text, "
+        "which differs at each run, is written 0xADDRESS."
     ),
     "compare": (
         "On a call that fails, how a replay compares the failure. exactly lists what it "
@@ -227,6 +234,16 @@ async def run(case: Case) -> dict[str, Any]:
     return case_form(case, told, [turn])
 
 
+def mask_addresses(cases: list[dict[str, Any]]) -> None:
+    """Write each object's address in the words of an expected error as
+    ``MASKED_ADDRESS``: two runs then write the same bytes."""
+    for case in cases:
+        error = case["expected"].get("error", {})
+        for field in ("message", "text"):
+            if isinstance(error.get(field), str):
+                error[field] = ADDRESS.sub(MASKED_ADDRESS, error[field])
+
+
 def keys_stay_out_of_errors(cases: list[dict[str, Any]]) -> None:
     """Refuse a fixture whose expected error holds a key."""
     for case in cases:
@@ -242,6 +259,7 @@ def main() -> None:
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     keys_stay_out_of_errors(cases)
+    mask_addresses(cases)
     generator = "scripts/generate_mistral_cases.py"
     fixture = fixture_of(generator, mistralai, NOTES, cases, http=httpx2, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, mistralai, http=httpx2)
