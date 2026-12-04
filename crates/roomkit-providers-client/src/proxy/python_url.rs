@@ -164,9 +164,14 @@ fn host_of(written: &str) -> Result<Host, Unread> {
     }
 }
 
+/// The most digits Python's `int` reads, zeros before the number counted:
+/// the interpreter's limit on a text it converts
+/// (`sys.get_int_max_str_digits()`).
+const MOST_DIGITS: usize = 4_300;
+
 /// What Python's `int` reads of a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Int {
+pub(super) enum Int {
     /// ASCII digits alone.
     Digits,
     /// A number written otherwise: white space at its ends, a sign, single
@@ -176,20 +181,21 @@ enum Int {
     NoNumber,
 }
 
-/// What Python's `int` reads of `text`: decimal digits of any script (the
-/// general category `Nd`), parted by single underscores, after a sign,
-/// between white space.
+/// What Python's `int` reads of `text`: at most 4,300 decimal digits of any
+/// script (the general category `Nd`), parted by single underscores, after
+/// a sign, between white space.
 ///
 /// The white space Python counts and Rust does not, four ASCII controls,
 /// never reaches here: a URL that holds one is refused first. A digit
 /// Unicode added after Python's database (15.1 for Python 3.13) is read
 /// here, where Python's `int` raises.
-fn int_of(text: &str) -> Int {
+pub(super) fn int_of(text: &str) -> Int {
     let trimmed = text.trim_matches(char::is_whitespace);
     let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
     let decimal = |c: char| c.general_category() == GeneralCategory::DecimalNumber;
     let group = |group: &str| !group.is_empty() && group.chars().all(decimal);
-    if !digits.split('_').all(group) {
+    let counted = digits.chars().filter(|c| *c != '_').count();
+    if !digits.split('_').all(group) || counted > MOST_DIGITS {
         Int::NoNumber
     } else if text.bytes().all(|byte| byte.is_ascii_digit()) {
         Int::Digits

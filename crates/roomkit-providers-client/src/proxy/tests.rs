@@ -277,6 +277,33 @@ fn an_environment_that_does_not_read_is_refused_in_words_that_repeat_nothing_of_
     );
 }
 
+// Python's `int` reads no number of more than 4,300 digits, zeros before it
+// counted: a proxy whose port is written so is refused, and a range whose
+// length is written so is ignored, as by Python's client.
+#[test]
+fn a_number_of_more_than_4300_digits_does_not_read() {
+    let digits = |count: usize, number: &str| {
+        let zeros = "0".repeat(count - number.len());
+        format!("{zeros}{number}")
+    };
+    let proxy = |port: &str| {
+        let named = format!("http://proxy.example:{port}");
+        Proxies::read([("HTTPS_PROXY".to_owned(), named)]).map(|_| ())
+    };
+    assert!(proxy(&digits(4300, "3128")).is_ok());
+    assert!(proxy(&digits(4301, "3128")).is_err());
+    let exempts = |range: &str| {
+        let proxy = "http://proxy.example:3128";
+        let variables = [("ALL_PROXY", proxy), ("NO_PROXY", range)];
+        let variables = variables.map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let endpoint = reqwest::Url::parse("http://10.1.2.3/v1").unwrap();
+        let proxies = Proxies::read(variables).unwrap();
+        proxies.for_url(&endpoint).is_none()
+    };
+    assert!(exempts(&format!("10.0.0.0/{}", digits(4300, "8"))));
+    assert!(!exempts(&format!("10.0.0.0/{}", digits(4301, "8"))));
+}
+
 // The `Debug` form of the proxies says how many they are, and shows no URL.
 // An address written short in an entry that is a pattern (`http://127.1`)
 // names one host, and exempts the endpoint that dials it however the

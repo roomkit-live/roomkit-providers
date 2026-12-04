@@ -4,7 +4,7 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 
-use crate::proxy::python_url::{Host, Read, Unread};
+use crate::proxy::python_url::{Host, Int, Read, Unread, int_of};
 
 /// `path` without its `.` and `..` segments, as Python's `normalize_path`
 /// writes it.
@@ -59,8 +59,9 @@ impl Network {
 /// The range `written`, read as `read`, names, as Python's `URLPattern`
 /// reads it: one whose host is an address and whose path is more than a
 /// slash. Such a pattern is a range only as an address, a slash and the
-/// length of a prefix at its end, with no `@` nor `%` in it
-/// (`all://10.0.0.0/8`, `all://[fd00::]/8`); any other is refused.
+/// length of a prefix at its end, in at most 4,300 ASCII digits, with no
+/// `@` nor `%` in it (`all://10.0.0.0/8`, `all://[fd00::]/8`); any other is
+/// refused.
 pub(super) fn network_of(written: &str, read: &Read<'_>) -> Result<Option<Network>, Unread> {
     let address = match &read.host {
         Host::Name(name) => match name.parse::<Ipv4Addr>() {
@@ -79,7 +80,8 @@ pub(super) fn network_of(written: &str, read: &Read<'_>) -> Result<Option<Networ
         return Ok(None);
     }
     let at_the_end = format!("{}/{prefix}", read.host_written);
-    let digits = prefix.bytes().all(|b| b.is_ascii_digit());
+    // Python reads the length with `int`, after ASCII digits alone.
+    let digits = int_of(prefix) == Int::Digits;
     if written.contains(['@', '%']) || !digits || !written.ends_with(&at_the_end) {
         return Err(Unread::Invalid);
     }
