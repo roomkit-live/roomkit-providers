@@ -744,6 +744,15 @@ failing("a_frame_over_the_size_limit", size=LIMIT + 1)
 LINK = "connection"
 NOT_A_MEMBER = rejected("restricted: not a relay member")
 run("an_auth_rejected_then_accepted", LINK, LINK, Attempt(auth=NOT_A_MEMBER), Attempt())
+# A relay's words that name a port http.client finds no number are said with
+# the port masked to their end, whatever it holds: a quote (RMK-2497).
+run(
+    "an_auth_rejected_in_words_naming_a_port_that_is_no_number",
+    LINK,
+    LINK,
+    Attempt(auth=rejected("restricted: nonnumeric port: 'p'ss'")),
+    Attempt(),
+)
 run(
     "auth_rejected_until_the_longest_backoff",
     LINK,

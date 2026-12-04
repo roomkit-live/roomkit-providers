@@ -18,14 +18,18 @@ const NFKC_REFUSED: &str = " contains invalid characters under NFKC normalizatio
 /// which urllib raises: they follow the host as `repr()` writes it.
 const NOT_AN_ADDRESS: &str = " does not appear to be an IPv4 or IPv6 address";
 
-/// `words` as the source says them: a host urllib names as no address
-/// masked, the user information of each URL they write left out, then the
-/// part of a URL urllib names in refusing it. The host is masked first, as
-/// Python masks a refused piece before it leaves user information out: an
-/// `@` of a password in it would read as the end of a URL's user
-/// information.
+/// http.client's words of a port that is no number, which it follows with
+/// the port between bare quotes.
+const NONNUMERIC_PORT: &str = "nonnumeric port: '";
+
+/// `words` as the source says them: a host urllib names as no address and
+/// a port http.client names as no number masked, the user information of
+/// each URL they write left out, then the part of a URL urllib names in
+/// refusing it. The pieces are masked first, as Python masks a refused
+/// piece before it leaves user information out: an `@` of a password in
+/// one would read as the end of a URL's user information.
 pub(super) fn said(words: &str) -> String {
-    let masked = without_address_refusal(words);
+    let masked = without_nonnumeric_port(&without_address_refusal(words));
     without_urllib_refusal(&without_urls_user_information(&masked))
 }
 
@@ -67,6 +71,22 @@ fn without_address_refusal(text: &str) -> String {
     }
     said.push_str(rest);
     said
+}
+
+/// `text` with the port http.client names as no number written `'***'`:
+/// Python's `_NONNUMERIC_PORT`. A proxy written with no host has its
+/// password read as the port, which http.client writes between bare quotes,
+/// whatever it holds: a quote, a closing backslash, a line feed. Nothing
+/// follows it in the refusal, so the port runs to the last quote of the
+/// text; with no quote after the words, nothing is masked.
+fn without_nonnumeric_port(text: &str) -> String {
+    let Some((before, after)) = text.split_once(NONNUMERIC_PORT) else {
+        return text.to_owned();
+    };
+    let Some((_, rest)) = after.rsplit_once('\'') else {
+        return text.to_owned();
+    };
+    format!("{before}{NONNUMERIC_PORT}***'{rest}")
 }
 
 /// The leftmost host named as no address in `text`: what stands before its
@@ -180,6 +200,27 @@ mod tests {
                 "see h://u:'p@x' does not appear to be an IPv4 or IPv6 address",
                 "see h://u:'***' does not appear to be an IPv4 or IPv6 address",
             ),
+        ] {
+            assert_eq!(said(words), shown, "{words}");
+        }
+    }
+
+    #[test]
+    fn a_port_named_as_no_number_is_said_masked() {
+        let masked = "nonnumeric port: '***'";
+        for (words, shown) in [
+            ("nonnumeric port: 's3cret'", masked),
+            // http.client writes the port between bare quotes.
+            ("nonnumeric port: 's3c'ret'", masked),
+            (r"nonnumeric port: 's3cret\'", masked),
+            ("nonnumeric port: 's3c\nret'", masked),
+            (
+                "restricted: nonnumeric port: 'p'ss'",
+                "restricted: nonnumeric port: '***'",
+            ),
+            // No quote closes the port.
+            ("nonnumeric port: 's3cret", "nonnumeric port: 's3cret"),
+            ("nonnumeric port: s3cret", "nonnumeric port: s3cret"),
         ] {
             assert_eq!(said(words), shown, "{words}");
         }

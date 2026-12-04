@@ -143,6 +143,9 @@ def parsers_refusals() -> list[Exception]:
     httpx2's."""
     refusals = [refusal(lambda url=url: urlsplit(url).port) for url in URLLIB_REFUSED]
     refusals.append(refusal(lambda: http.client.HTTPConnection("proxy.example:s3cr")))
+    # http.client writes the port between bare quotes, whatever it holds.
+    refusals.append(refusal(lambda: http.client.HTTPConnection("proxy.example:s3c'r")))
+    refusals.append(refusal(lambda: http.client.HTTPConnection("proxy.example:s3cr\\")))
     refusals.append(refusal(lambda: http.client.HTTPConnection("[user:s3 cret]")))
     if httpx2 is not None:
         refusals += [

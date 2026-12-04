@@ -49,7 +49,7 @@ pub(super) fn set_apart(fixture: &mut Value) -> usize {
 }
 
 /// How many connections the inbound cases record.
-const OFFERING: usize = 272;
+const OFFERING: usize = 274;
 
 #[test]
 fn every_connection_python_made_offered_compression() {
