@@ -1,13 +1,14 @@
 //! Lazy model acquisition and independent sessions over the loaded weights.
 
+mod history;
 mod library;
 mod sampling;
 mod tools;
 mod turn;
 
-use roomkit_ai::{AiContext, ModelInfo, ProviderError, ProviderStream};
+use roomkit_ai::{AiContext, ModelInfo, ProviderError, ProviderStream, StreamEvent};
 use roomkit_providers_client::items::items;
-use tokio::sync::{OnceCell, RwLock};
+use tokio::sync::{Mutex, OnceCell, RwLock};
 use tokio_util::sync::CancellationToken;
 use uzu::{
     engine::{Engine, EngineConfig},
@@ -27,6 +28,8 @@ struct Resources {
     engine: OnceCell<Engine>,
     model: OnceCell<LocalModel>,
     instance: OnceCell<ChatInstance>,
+    // Keep at most one idle KV cache per loaded model. In-flight requests own their session.
+    idle: Mutex<Option<(String, ChatSession)>>,
 }
 
 struct LocalModel {
@@ -51,12 +54,12 @@ impl Resources {
             .await
     }
 
-    async fn session(
+    async fn instance(
         &self,
         config: &UzuConfig,
         context: &AiContext,
         messages: &mut Vec<ChatMessage>,
-    ) -> Result<(ChatSession, bool), ProviderError> {
+    ) -> Result<(&Engine, &ChatInstance, bool), ProviderError> {
         let engine = self.engine(config).await?;
         let model = self
             .model
@@ -77,9 +80,25 @@ impl Resources {
             .instance
             .get_or_try_init(|| load(engine, &model.model, config.download_missing))
             .await?;
-        // Each RoomKit request carries its own transcript and gets an independent KV cache.
-        let session = engine.chat_with_instance(instance).await.map_err(error)?;
-        Ok((session, caps.supports_multiple_tool_calls))
+        Ok((engine, instance, caps.supports_multiple_tool_calls))
+    }
+
+    async fn resume(
+        &self,
+        room: Option<&str>,
+        messages: &mut Vec<ChatMessage>,
+    ) -> Option<ChatSession> {
+        let room = room?;
+        let (previous, session) = self.idle.lock().await.take()?;
+        if previous != room {
+            return None;
+        }
+        let history = session.messages().await;
+        if !history::extends(messages, &history) {
+            return None;
+        }
+        messages.drain(..history.len());
+        Some(session)
     }
 }
 
@@ -243,11 +262,27 @@ impl Runtime {
                 () = self.closed.cancelled() => Err(error("Uzu provider is closed")),
                 result = async {
                     let (mut messages, settings) = turn::request(context, config)?;
-                    let (session, multiple) = self.resources.read().await.session(config, context, &mut messages).await?;
+                    let resources = self.resources.read().await;
+                    let (engine, instance, multiple) = resources.instance(config, context, &mut messages).await?;
                     let tools = tools::Tools::declare(&context.tools, &mut messages);
+                    let room = context.room.as_ref().map(|r| r.room.id.as_str())
+                        .or_else(|| context.metadata.get("uzu_session_id").and_then(|id| id.as_str()));
+                    let session = match resources.resume(room, &mut messages).await {
+                        Some(session) => session,
+                        None => engine.chat_with_instance(instance).await.map_err(error)?,
+                    };
                     let replies = session.reply_with_stream(messages, settings).await;
                     let _cancel = replies.cancel_token().into_inner().drop_guard();
-                    turn::read(&replies, &config.model, &tools, multiple, &out).await
+                    let done = turn::read(&replies, &config.model, &tools, multiple, &out).await?;
+                    if let Some(room) = room {
+                        // EOF follows SDK history finalization and its transition back to Idle.
+                        if replies.next().await.is_none() {
+                            *resources.idle.lock().await = Some((room.to_owned(), session));
+                        }
+                    }
+                    drop(resources);
+                    out.give(Ok(StreamEvent::Done(done))).await;
+                    Ok(())
                 } => result,
             };
             if let Err(failure) = result {

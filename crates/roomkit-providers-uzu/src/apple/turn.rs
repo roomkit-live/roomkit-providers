@@ -216,7 +216,7 @@ pub(super) async fn read(
     tools: &Tools<'_>,
     multiple: bool,
     out: &Yielder<Result<StreamEvent, ProviderError>>,
-) -> Result<(), ProviderError> {
+) -> Result<StreamDone, ProviderError> {
     let mut thinking = String::new();
     let mut text = String::new();
     while let Some(chunk) = stream.next().await {
@@ -249,9 +249,7 @@ pub(super) async fn read(
             for call in calls {
                 out.give(Ok(StreamEvent::ToolCall(call))).await;
             }
-            out.give(Ok(StreamEvent::Done(done(reply, reason, model))))
-                .await;
-            return Ok(());
+            return Ok(done(reply, reason, model));
         }
     }
     Err(error("Uzu ended generation without a final reply"))

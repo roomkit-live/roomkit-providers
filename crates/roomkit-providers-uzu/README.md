@@ -23,6 +23,14 @@ channel = AIChannel("assistant", provider=provider)
 
 `Uzu.available_models()` offers a short Qwen selection offline. `await provider.list_models()` queries Uzu's catalogue for compatible local chat models without downloading weights. Set `cache_dir` to choose another storage directory. The first download requires internet access. Cached models can answer offline. On models with switchable reasoning, the default reserves the output budget for the visible answer. Set `enable_thinking=True` on a request to enable reasoning.
 
+A loaded provider keeps one idle native chat session. A request in the same room
+can reuse its processed tokens when the new transcript extends that session's
+history. Incoming instructions, tools, and visible messages are checked before
+reuse. As in Uzu's native chat server, the caller can omit the same assistant's
+previous reasoning when echoing its reply. Callers without a RoomKit room
+snapshot can supply a stable, conversation-specific `metadata["uzu_session_id"]`.
+Concurrent generations get independent sessions.
+
 ### Tools and reasoning
 
 Pass standard RoomKit tools and their handler to `AIChannel`. The provider sends their parameter schemas to Uzu. RoomKit receives typed arguments and call IDs, executes the tools through its usual handlers, and sends their results back to the model.
