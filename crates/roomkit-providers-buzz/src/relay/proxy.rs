@@ -20,8 +20,8 @@
 //!   fragment, its host written in IDNA where it is no ASCII (an IRI);
 //!   one that is not is a failure of the connection, in
 //!   websockets' words, which repeat the variable. Here the words leave out
-//!   the proxy's user information: a password stays out of the source's
-//!   error;
+//!   the proxy's user information, and what stands for its host where it
+//!   names none: a password stays out of the source's error;
 //! - a SOCKS proxy fails, in Python's words, as websockets fails without
 //!   `python-socks`, which `roomkit[buzz]` does not install;
 //! - an `http` proxy is sent `CONNECT host:port`, its `Host`, the user agent
@@ -49,7 +49,7 @@ use super::socket::{Transport, connected};
 use super::uri::Target;
 use super::url::{Split, idna, unquoted};
 use crate::json::python_strip;
-use crate::user_information::without_user_information;
+use crate::user_information::without_unread_user_information;
 
 /// What websockets raises where a SOCKS proxy is named and `python-socks`
 /// is not installed, as with `roomkit[buzz]`.
@@ -145,13 +145,14 @@ impl Proxy {
     /// # Errors
     ///
     /// websockets' words of a proxy it refuses, the proxy written without
-    /// its user information; Python's of a port that does not read.
+    /// a password (`without_unread_user_information`); Python's of a port
+    /// that does not read.
     pub(crate) fn read(written: &str) -> Result<Self, String> {
         let split = Split::of(written, "")?;
         let invalid = |reason: String| {
             format!(
                 "{} isn't a valid proxy: {reason}",
-                without_user_information(written)
+                without_unread_user_information(written)
             )
         };
         if !SCHEMES.contains(&split.scheme.as_str()) {

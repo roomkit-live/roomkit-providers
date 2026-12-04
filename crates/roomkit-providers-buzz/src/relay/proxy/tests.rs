@@ -133,6 +133,46 @@ fn only_a_scheme_is_kept_before_the_proxy_s_host() {
     }
 }
 
+// Written with no host, what stands where the host would can be a user
+// and a password: the words write `***` for it, as Python's
+// `without_unread_user_information` does (RMK-2391), and keep an address.
+#[test]
+fn a_proxy_with_no_host_puts_no_password_in_the_words() {
+    let refused = |written: &str| Proxy::read(written).unwrap_err();
+    for (written, words) in [
+        (
+            "http://user:se/s3cret",
+            "http://*** isn't a valid proxy: path is meaningless",
+        ),
+        (
+            "http://user:s3cret?x",
+            "http://*** isn't a valid proxy: query is meaningless",
+        ),
+        (
+            "http://:s3cret",
+            "http://*** isn't a valid proxy: hostname isn't provided",
+        ),
+        (
+            "user:s3cret",
+            "*** isn't a valid proxy: scheme user isn't supported",
+        ),
+        (
+            "user:s3cret://x",
+            "*** isn't a valid proxy: scheme user isn't supported",
+        ),
+        (
+            "user:12/s3cret",
+            "*** isn't a valid proxy: scheme user isn't supported",
+        ),
+        (
+            "proxy.local:3128",
+            "proxy.local:3128 isn't a valid proxy: scheme proxy.local isn't supported",
+        ),
+    ] {
+        assert_eq!(refused(written), words, "{written}");
+    }
+}
+
 #[test]
 fn no_debug_form_shows_the_proxy_s_password() {
     let proxy = Proxy::read("http://user:s%65cret@p.invalid:1").unwrap();

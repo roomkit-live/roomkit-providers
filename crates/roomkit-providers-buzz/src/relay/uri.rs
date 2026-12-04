@@ -12,7 +12,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
 use super::url::{Split, idna, joined, quoted, unquoted};
-use crate::user_information::without_user_information;
+use crate::user_information::without_unread_user_information;
 
 /// What a quoted path or query keeps as it is: websockets' `DELIMS`.
 const DELIMS: &str = ":/?#[]@!$&'()*+,;=";
@@ -62,11 +62,12 @@ impl Target {
     /// # Errors
     ///
     /// websockets' words of a URI it refuses (`<uri> isn't a valid URI:
-    /// scheme isn't ws or wss`), the URI without its user information;
+    /// scheme isn't ws or wss`), the URI without a password
+    /// (`without_unread_user_information`);
     /// Python's of one `urlsplit` refuses, or of user information that
     /// does not decode.
     pub(crate) fn read(uri: &str) -> Result<Self, String> {
-        let shown = without_user_information(uri);
+        let shown = without_unread_user_information(uri);
         let invalid = |reason: &str| format!("{shown} isn't a valid URI: {reason}");
         let split = Split::of(uri, "")?;
         let secure = match split.scheme.as_str() {
@@ -222,6 +223,32 @@ mod tests {
             redirected("ws://user:s3cret@h/", &from, "/x#f").unwrap_err(),
             "ws://h/x#f isn't a valid URI: fragment identifier is meaningless"
         );
+    }
+
+    // Written with no host, by the rule a proxy's follows (RMK-2391).
+    #[test]
+    fn a_uri_with_no_host_puts_no_password_in_the_words() {
+        let refused = |uri: &str| Target::read(uri).unwrap_err();
+        for (uri, words) in [
+            (
+                "wss://user:s3cret#f",
+                "wss://*** isn't a valid URI: fragment identifier is meaningless",
+            ),
+            (
+                "ws://:s3cret/x",
+                "ws://*** isn't a valid URI: hostname isn't provided",
+            ),
+            (
+                "https://user:s3cret",
+                "https://*** isn't a valid URI: scheme isn't ws or wss",
+            ),
+            (
+                "wss://relay.local#f",
+                "wss://relay.local#f isn't a valid URI: fragment identifier is meaningless",
+            ),
+        ] {
+            assert_eq!(refused(uri), words, "{uri}");
+        }
     }
 
     #[test]

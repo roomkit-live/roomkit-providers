@@ -44,7 +44,7 @@ pub use self::replayed::BuzzReplay;
 use self::run::{Binding, Runner, Setup, Stop};
 pub use self::state::RelayStatus;
 pub(crate) use self::state::Shared;
-pub(crate) use self::url::quoted;
+pub(crate) use self::url::{Split, quoted};
 use crate::agent::Agent;
 use crate::readers::{
     BuzzParser, BuzzReaction, KIND_DELETION, KIND_REACTION, KIND_STREAM_MESSAGE,
