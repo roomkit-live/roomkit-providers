@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_twilio_sms_cases.py",
- "roomkit_version": "0.117.0.dev0",
- "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "73a2d8a1e5f1622361c5b1a817e01da90f7eb32a",
  "roomkit_dirty": false,
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -1521,7 +1521,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1552,7 +1554,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1583,7 +1587,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1615,7 +1621,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1646,7 +1654,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1677,7 +1687,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1714,7 +1726,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1746,7 +1760,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1781,7 +1797,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3541,7 +3559,8 @@
      "provider_message_id": null,
      "error": "twilio_21211",
      "metadata": {
-      "message": "The 'To' number 514 is not a valid phone number."
+      "message": "The 'To' number 514 is not a valid phone number.",
+      "retryable": false
      }
     },
     "measures": []
@@ -3615,7 +3634,8 @@
      "provider_message_id": null,
      "error": "twilio_21610",
      "metadata": {
-      "message": "Attempt to send to unsubscribed recipient"
+      "message": "Attempt to send to unsubscribed recipient",
+      "retryable": false
      }
     },
     "measures": []
@@ -3689,7 +3709,8 @@
      "provider_message_id": null,
      "error": "twilio_invalid_request",
      "metadata": {
-      "message": "Bad request."
+      "message": "Bad request.",
+      "retryable": false
      }
     },
     "measures": []
@@ -3763,7 +3784,8 @@
      "provider_message_id": null,
      "error": "twilio_21602",
      "metadata": {
-      "message": ""
+      "message": "",
+      "retryable": false
      }
     },
     "measures": []
@@ -3837,7 +3859,8 @@
      "provider_message_id": null,
      "error": "twilio_None",
      "metadata": {
-      "message": null
+      "message": null,
+      "retryable": false
      }
     },
     "measures": []
@@ -3913,7 +3936,8 @@
      "metadata": {
       "message": {
        "text": "nested"
-      }
+      },
+      "retryable": false
      }
     },
     "measures": []
@@ -3988,7 +4012,8 @@
      "provider_message_id": null,
      "error": "twilio_20003",
      "metadata": {
-      "message": "Authenticate with AC-placeholder-not-an-account-sid:placeholder-not-a-key failed."
+      "message": "Authenticate with AC-placeholder-not-an-account-sid:placeholder-not-a-key failed.",
+      "retryable": false
      }
     },
     "measures": []
@@ -4062,7 +4087,8 @@
      "provider_message_id": null,
      "error": "twilio_invalid_request",
      "metadata": {
-      "message": ""
+      "message": "",
+      "retryable": false
      }
     },
     "measures": []
@@ -4135,7 +4161,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4207,7 +4235,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4279,7 +4309,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "auth_error",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4351,7 +4383,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_403",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4423,7 +4457,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_404",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4495,7 +4531,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "rate_limit",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -4567,7 +4605,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_500",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -4639,7 +4679,157 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_503",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_request_timeout",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 408,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_408",
+     "metadata": {
+      "retryable": true
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_conflict",
+   "kinds": [
+    "send",
+    "status"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 409,
+      "headers": {
+       "content-type": "text/plain"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "http_409",
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -4711,7 +4901,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_302",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5454,7 +5646,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://twilio.example.com [type=value_error, input_value='http://twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://twilio.example.com [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5490,7 +5682,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5526,7 +5718,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error, input_value='twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5560,7 +5752,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\nfrom_number\n  Field required [type=missing, input_value={'account_sid': 'AC-place...'placeholder-not-a-key'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for TwilioConfig\nfrom_number\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null
     },
     "measures": []

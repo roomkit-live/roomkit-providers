@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_discord_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "f48bec9b8e3d22a92c595e1d47a7097e2ecab39d",
+ "roomkit_commit": "73a2d8a1e5f1622361c5b1a817e01da90f7eb32a",
  "roomkit_dirty": false,
  "discord_version": "2.7.1",
  "pydantic_version": "2.13.5",
@@ -2178,7 +2178,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_media",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3313,7 +3315,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3372,7 +3376,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3430,7 +3436,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3527,7 +3535,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3625,7 +3635,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "400 Bad Request (error code: 50006): Cannot send an empty message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3748,7 +3760,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3806,7 +3820,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3864,7 +3880,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3922,7 +3940,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3980,7 +4000,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4038,7 +4060,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4096,7 +4120,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4154,7 +4180,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4212,7 +4240,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4423,7 +4453,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_found",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4513,7 +4545,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_media",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4572,7 +4606,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_media",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4631,7 +4667,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5046,7 +5084,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_found",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5132,7 +5172,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_found",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5347,7 +5389,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "500 Internal Server Error (error code: 0): 500: Internal Server Error",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -5430,7 +5474,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "503 Service Unavailable (error code: 0): upstream connect error",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -5488,7 +5534,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_messageable",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5546,7 +5594,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_messageable",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5622,7 +5672,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_messageable",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5698,7 +5750,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_messageable",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -5799,7 +5853,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "channel_not_messageable",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -6001,7 +6057,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "403 Forbidden (error code: 50013): Missing Permissions",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -6103,7 +6161,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "400 Bad Request (error code: 50035): Invalid Form Body\nIn content: Must be 2000 or fewer in length.",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -6375,7 +6435,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "429 Too Many Requests (error code: 0): You are being rate limited.",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -6902,7 +6964,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "502 Bad Gateway (error code: 0): <html><body><h1>502 Bad Gateway</h1></body></html>",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -6994,7 +7058,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "503 Service Unavailable (error code: 0): Service Unavailable",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }

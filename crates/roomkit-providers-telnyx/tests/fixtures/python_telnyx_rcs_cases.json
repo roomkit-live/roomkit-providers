@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_telnyx_rcs_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "73c56289dc473610db0e0a27313861514983d025",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "73a2d8a1e5f1622361c5b1a817e01da90f7eb32a",
  "roomkit_dirty": false,
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -1262,7 +1262,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1294,7 +1296,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1326,7 +1330,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1359,7 +1365,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1391,7 +1399,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1423,7 +1433,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1461,7 +1473,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1494,7 +1508,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1530,7 +1546,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -3077,7 +3095,8 @@
      "provider_message_id": null,
      "error": "telnyx_40310",
      "metadata": {
-      "message": "The 'to' address should be +E.164."
+      "message": "The 'to' address should be +E.164.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3142,7 +3161,8 @@
      "provider_message_id": null,
      "error": "telnyx_40305",
      "metadata": {
-      "message": "The 'to' address should be +E.164."
+      "message": "The 'to' address should be +E.164.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3207,7 +3227,8 @@
      "provider_message_id": null,
      "error": "telnyx_invalid_request",
      "metadata": {
-      "message": "Something is wrong."
+      "message": "Something is wrong.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3272,7 +3293,8 @@
      "provider_message_id": null,
      "error": "telnyx_10015",
      "metadata": {
-      "message": ""
+      "message": "",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3337,7 +3359,8 @@
      "provider_message_id": null,
      "error": "telnyx_40310",
      "metadata": {
-      "message": "The 'to' address should be +E.164."
+      "message": "The 'to' address should be +E.164.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3402,7 +3425,8 @@
      "provider_message_id": null,
      "error": "telnyx_None",
      "metadata": {
-      "message": null
+      "message": null,
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3467,7 +3491,8 @@
      "provider_message_id": null,
      "error": "telnyx_invalid_request",
      "metadata": {
-      "message": ""
+      "message": "",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3532,7 +3557,8 @@
      "provider_message_id": null,
      "error": "telnyx_invalid_request",
      "metadata": {
-      "message": ""
+      "message": "",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3596,7 +3622,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -3659,7 +3687,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -3722,7 +3752,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -3787,7 +3819,8 @@
      "provider_message_id": null,
      "error": "telnyx_10009",
      "metadata": {
-      "message": "The key placeholder-not-a-key is not allowed."
+      "message": "The key placeholder-not-a-key is not allowed.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3851,7 +3884,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -3914,7 +3949,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "auth_error",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -3977,7 +4014,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_403",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4041,7 +4080,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_422",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4104,7 +4145,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "rate_limit",
-     "metadata": {},
+     "metadata": {
+      "retryable": true
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4167,7 +4210,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_500",
-     "metadata": {},
+     "metadata": {
+      "retryable": true
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4230,7 +4275,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_503",
-     "metadata": {},
+     "metadata": {
+      "retryable": true
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4293,7 +4340,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_302",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4892,7 +4941,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://telnyx.example.com [type=value_error, input_value='http://telnyx.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://telnyx.example.com [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4927,7 +4976,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@telnyx.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4962,7 +5011,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error, input_value='telnyx.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TelnyxRCSConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4995,7 +5044,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelnyxRCSConfig\nagent_id\n  Field required [type=missing, input_value={'api_key': 'placeholder-not-a-key'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for TelnyxRCSConfig\nagent_id\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null
     },
     "measures": []

@@ -1,11 +1,11 @@
 {
  "generator": "scripts/generate_teams_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "cc87156ae4cf512d2e6e3fe6e0e4c7aa924455b7",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "b12db754a4ddd05e4936c7d99b55b5c3f145de20",
  "roomkit_dirty": false,
  "botbuilder.core_version": "4.17.0",
  "pydantic_version": "2.13.5",
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
  "notes": {
@@ -1392,7 +1392,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [],
     "stored": {
@@ -1484,7 +1486,8 @@
      "provider_message_id": null,
      "error": "no_conversation_reference",
      "metadata": {
-      "conversation_id": "19:another@thread.tacv2"
+      "conversation_id": "19:another@thread.tacv2",
+      "retryable": false
      }
     },
     "measures": [],
