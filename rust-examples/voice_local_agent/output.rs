@@ -63,12 +63,12 @@ impl Channel for VoiceOutput {
         true
     }
 
-    async fn handle_inbound(
+    fn handle_inbound(
         &self,
         message: InboundMessage,
         context: RoomContext,
-    ) -> Result<RoomEvent, ChannelError> {
-        Ok(default_inbound_event(self, &message, &context))
+    ) -> impl Future<Output = Result<RoomEvent, ChannelError>> + Send {
+        std::future::ready(Ok(default_inbound_event(self, &message, &context)))
     }
 
     async fn deliver_stream(

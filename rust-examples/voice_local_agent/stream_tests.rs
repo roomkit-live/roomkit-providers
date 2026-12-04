@@ -1,4 +1,4 @@
-//! Hold the rest of Claude's answer until audio for its first delta is read.
+//! Hold Claude's second delta until the first reaches TTS, then hold its last until audio plays.
 use super::*;
 use axum::{
     Router,
@@ -16,29 +16,50 @@ use std::{convert::Infallible, time::Duration};
 use tokio::{net::TcpListener, sync::Notify, time::timeout};
 
 fn sse(events: &[Value]) -> String {
-    events
-        .iter()
-        .map(|e| format!("event: {}\ndata: {e}\n\n", e["type"].as_str().unwrap()))
-        .collect()
+    use std::fmt::Write;
+    let mut body = String::new();
+    for event in events {
+        let kind = event["type"].as_str().unwrap();
+        write!(body, "event: {kind}\ndata: {event}\n\n").unwrap();
+    }
+    body
 }
 
-fn answer(gate: Arc<Notify>) -> Body {
+const MORE: &str = "lo there, I can help with your question today";
+const SPOKEN: &str = "Hello there, I can help with your question today";
+
+#[derive(Default)]
+struct Gates {
+    first_text: Notify,
+    first_audio: Notify,
+}
+
+fn answer(gates: Arc<Gates>) -> Body {
     let start = sse(&[
         json!({"type":"message_start","message":{"type":"message","role":"assistant","model":"local","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}),
         json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
         json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}),
     ]);
+    let middle = sse(&[
+        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":MORE}}),
+    ]);
     let rest = sse(&[
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"lo there."}}),
+        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"."}}),
         json!({"type":"content_block_stop","index":0}),
         json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}),
         json!({"type":"message_stop"}),
     ]);
+    let first = Arc::clone(&gates);
     Body::from_stream(
-        stream::once(async { Ok::<_, Infallible>(start) }).chain(stream::once(async move {
-            gate.notified().await;
-            Ok(rest)
-        })),
+        stream::once(async { Ok::<_, Infallible>(start) })
+            .chain(stream::once(async move {
+                first.first_text.notified().await;
+                Ok(middle)
+            }))
+            .chain(stream::once(async move {
+                gates.first_audio.notified().await;
+                Ok(rest)
+            })),
     )
 }
 
@@ -49,9 +70,11 @@ async fn frame(ws: &mut WebSocket) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
-async fn synthesis(mut ws: WebSocket, cut: bool) {
+async fn synthesis(mut ws: WebSocket, cut: bool, gates: &Gates) {
     assert!(frame(&mut ws).await["voices"].is_array());
     assert_eq!(frame(&mut ws).await["inputs"][0]["text"], "Hel");
+    gates.first_text.notify_one();
+    assert_eq!(frame(&mut ws).await["inputs"][0]["text"], MORE);
     ws.send(Message::text(r#"{"audio":"AQI="}"#)).await.unwrap();
     if cut {
         assert!(matches!(
@@ -59,7 +82,7 @@ async fn synthesis(mut ws: WebSocket, cut: bool) {
             None | Some(Err(_) | Ok(Message::Close(_)))
         ));
     } else {
-        assert_eq!(frame(&mut ws).await["inputs"][0]["text"], "lo there.");
+        assert_eq!(frame(&mut ws).await["inputs"][0]["text"], ".");
         assert_eq!(frame(&mut ws).await, json!({"close_socket":true}));
         ws.send(Message::text(r#"{"audio":"AwQ=","is_final":true}"#))
             .await
@@ -68,8 +91,9 @@ async fn synthesis(mut ws: WebSocket, cut: bool) {
 }
 
 async fn run(cut: bool) -> Result<(), ChannelError> {
-    let gate = Arc::new(Notify::new());
-    let first = Arc::clone(&gate);
+    let gates = Arc::new(Gates::default());
+    let model = Arc::clone(&gates);
+    let speaker = Arc::clone(&gates);
     let peer_done = Arc::new(Notify::new());
     let done = Arc::clone(&peer_done);
     let router = Router::new()
@@ -78,14 +102,14 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
             post(move |request: String| async move {
                 let request: Value = serde_json::from_str(&request).unwrap();
                 assert_eq!(request["stream"], true);
-                ([("content-type", "text/event-stream")], answer(first))
+                ([("content-type", "text/event-stream")], answer(model))
             }),
         )
         .route(
             "/v1/text-to-dialogue/stream-input",
             get(move |upgrade: WebSocketUpgrade| async move {
                 upgrade.on_upgrade(move |ws| async move {
-                    synthesis(ws, cut).await;
+                    synthesis(ws, cut, &speaker).await;
                     done.notify_one();
                 })
             }),
@@ -103,9 +127,9 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     tts.point_at(address)?;
     let conversation::VoiceTurn { handle, text } = room.start("Greet me".into()).await?;
     let mut audio = tts.synthesize_stream_input(text, None, None);
-    assert_eq!(audio.try_next().await?.unwrap().data.as_ref(), &[1, 2]);
-    assert!(!handle.done());
     if cut {
+        assert_eq!(audio.try_next().await?.unwrap().data.as_ref(), &[1, 2]);
+        assert!(!handle.done());
         use roomkit::voice::TranscriptionResult;
         let speech = TranscriptionResult {
             is_final: true,
@@ -113,26 +137,36 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
             ..TranscriptionResult::new("Wait")
         };
         let mut turns = DuplexTurns::new(stream::iter([Ok(speech)]).boxed());
-        let (_echo, reference) = tokio::sync::watch::channel("Hel".to_owned());
+        let (_echo, reference) = tokio::sync::watch::channel(SPOKEN.to_owned());
         assert!(playback::listen(&mut turns, reference, || true, std::future::pending()).await?);
         drop(audio);
         let result = handle.cancel(roomkit::CancelOptions::default()).await?;
         assert!(handle.done());
         let partial = room.spoken(result)?.ok_or("missing interrupted answer")?;
         assert!(
-            matches!(&partial.content, roomkit::model::EventContent::Text(t) if t.body == "Hel")
+            matches!(&partial.content, roomkit::model::EventContent::Text(t) if t.body == SPOKEN)
         );
         assert_eq!(turns.next_turn().await?.as_deref(), Some("Wait"));
+        peer_done.notified().await;
     } else {
-        gate.notify_one();
-        assert_eq!(audio.try_next().await?.unwrap().data.as_ref(), &[3, 4]);
-        assert!(audio.try_next().await?.unwrap().is_final);
-        assert!(audio.try_next().await?.is_none());
+        let ongoing = &handle;
+        playback::render(audio, |mut pcm| async move {
+            assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[1, 2]);
+            assert!(!ongoing.done());
+            gates.first_audio.notify_one();
+            // The speaker still holds its first block. Wait for the peer to
+            // receive the last text and close before requesting any more PCM.
+            peer_done.notified().await;
+            assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[3, 4]);
+            assert!(pcm.recv().await.unwrap().is_final);
+            assert!(pcm.recv().await.is_none());
+            Ok(())
+        })
+        .await?;
         assert!(
-            matches!(room.answer(&handle).await?.content, roomkit::model::EventContent::Text(t) if t.body == "Hello there.")
+            matches!(room.answer(&handle).await?.content, roomkit::model::EventContent::Text(t) if t.body == format!("{SPOKEN}."))
         );
     }
-    peer_done.notified().await;
     room.close().await?;
     server.abort();
     Ok(())

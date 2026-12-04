@@ -23,7 +23,7 @@ url.workspace = true
 
 [dev-dependencies]
 axum = { workspace = true, features = ["json"] }
-tokio = { workspace = true, features = ["io-std", "io-util", "macros", "net", "process", "rt", "time"] }
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "net", "process", "rt", "time", "test-util"] }
 
 [lints]
 workspace = true

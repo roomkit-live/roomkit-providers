@@ -2,11 +2,12 @@
 //! The server chooses its prosody buffer. Flushing each token would split words.
 #[cfg(test)]
 mod tests;
+mod writer;
 use super::{AudioChunk, ChannelError, ElevenLabsTtsProvider, STANDARD};
 use base64::Engine;
 use bytes::Bytes;
 use futures_util::{
-    SinkExt, StreamExt, TryStreamExt,
+    StreamExt, TryStreamExt,
     stream::{self, BoxStream},
 };
 use roomkit_providers_client::realtime::{Socket, dial, send};
@@ -62,13 +63,13 @@ impl Wire {
             }
             Self::Speech => {
                 path.extend(["text-to-speech", voice, "stream-input"]);
-                json!({"text": " ", "voice_settings": config.body("")["voice_settings"]})
+                json!({"text": " ", "voice_settings": config.voice_settings()})
             }
         };
         drop(path);
         url.query_pairs_mut()
-            .append_pair("model_id", config.model())
-            .append_pair("output_format", &config.output_format);
+            .append_pair("model_id", config.model());
+        config.output_params(&mut url);
         let mut socket = timeout(
             Duration::from_secs(10),
             dial(url.as_str(), "xi-api-key", &config.api_key, "ElevenLabs"),
@@ -111,16 +112,25 @@ pub(super) fn synthesize<'a>(
     stream::once(async move {
         let wire = Wire::for_model(provider.config.model())
             .filter(|_| provider.config.stream_input)
-            .ok_or("ElevenLabs streaming input is disabled or unavailable for this model")?;
-        let socket = wire.connect(provider, voice).await?;
+            .ok_or_else(|| {
+                roomkit::ClassedError::new(
+                    "NotImplementedError",
+                    std::io::Error::new(
+                        std::io::ErrorKind::Unsupported,
+                        "ElevenLabs streaming input is disabled or unavailable for this model",
+                    ),
+                )
+            })?;
+        let (sink, socket) = wire.connect(provider, voice).await?.split();
         let session = Session {
             socket,
             text,
             wire,
-            voice,
+            writer: writer::Writer::start(sink, wire, voice.to_owned()),
+            writer_done: false,
             ended: false,
             final_seen: false,
-            deadline: Instant::now() + KEEP_ALIVE,
+            deadline: Instant::now() + DRAIN_TIMEOUT,
         };
         Ok::<_, ChannelError>(stream::try_unfold(
             Some(session),
@@ -139,14 +149,14 @@ pub(super) fn synthesize<'a>(
     .boxed()
 }
 
-const KEEP_ALIVE: Duration = Duration::from_secs(10);
 const DRAIN_TIMEOUT: Duration = Duration::from_secs(60);
 
 struct Session<'a> {
-    socket: Socket,
+    socket: stream::SplitStream<Socket>,
     text: Text<'a>,
     wire: Wire,
-    voice: &'a str,
+    writer: writer::Writer,
+    writer_done: bool,
     ended: bool,
     final_seen: bool,
     deadline: Instant,
@@ -160,25 +170,22 @@ impl Session<'_> {
                     Some(Message::Text(data)) => {
                         if let Some(audio) = self.decode(&data)? { return Ok(Some(audio)); }
                     }
-                    Some(Message::Ping(_)) => self.socket.flush().await?,
                     None | Some(Message::Close(_)) => return Err("ElevenLabs closed before final audio".into()),
                     _ => {}
                 },
                 text = self.text.try_next(), if !self.ended => {
-                    match text? {
-                        Some(text) if text.is_empty() => continue,
-                        Some(text) => send(&mut self.socket, &self.wire.text(&text, self.voice)).await?,
-                        None => {
-                            send(&mut self.socket, &self.wire.end()).await?;
-                            self.ended = true;
-                        }
-                    }
-                    self.deadline = Instant::now() + if self.ended { DRAIN_TIMEOUT } else { KEEP_ALIVE };
+                    let text = text?;
+                    if text.as_ref().is_some_and(String::is_empty) { continue; }
+                    self.ended = text.is_none();
+                    self.writer.submit(text).await?;
+                    if self.ended { self.deadline = Instant::now() + DRAIN_TIMEOUT; }
                 }
-                () = sleep_until(self.deadline) => {
-                    if self.ended { return Err("timed out draining ElevenLabs audio".into()); }
-                    send(&mut self.socket, &self.wire.keep_alive()).await?;
-                    self.deadline = Instant::now() + KEEP_ALIVE;
+                result = &mut self.writer.task, if !self.writer_done => {
+                    result??;
+                    self.writer_done = true;
+                }
+                () = sleep_until(self.deadline), if self.ended => {
+                    return Err("timed out draining ElevenLabs audio".into());
                 }
             }
         }
@@ -194,15 +201,16 @@ impl Session<'_> {
             Wire::Speech => "isFinal",
             Wire::Dialogue => "is_final",
         };
-        self.final_seen = event[final_key] == true;
+        self.final_seen = event.get(final_key).and_then(Value::as_bool) == Some(true);
         if self.final_seen && !self.ended {
             return Err("ElevenLabs finalized audio before the text ended".into());
         }
         if self.ended {
             self.deadline = Instant::now() + DRAIN_TIMEOUT;
         }
-        event["audio"]
-            .as_str()
+        event
+            .get("audio")
+            .and_then(Value::as_str)
             .filter(|data| !data.is_empty())
             .map(|audio| Ok(Bytes::from(STANDARD.decode(audio)?)))
             .transpose()

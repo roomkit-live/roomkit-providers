@@ -126,12 +126,7 @@ impl ElevenLabsTtsProvider {
                 path.push("stream");
             }
         }
-        url.query_pairs_mut()
-            .append_pair("output_format", &self.config.output_format);
-        if let Some(level) = self.config.latency() {
-            url.query_pairs_mut()
-                .append_pair("optimize_streaming_latency", &level.to_string());
-        }
+        self.config.output_params(&mut url);
         let mut body = self.config.body(text);
         let prior = context
             .filter(|_| self.context_level() == TtsContextLevel::SelfOnly)

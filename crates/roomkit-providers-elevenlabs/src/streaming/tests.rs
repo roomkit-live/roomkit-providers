@@ -1,4 +1,5 @@
 use super::*;
+use futures_util::SinkExt;
 use roomkit::voice::TtsProvider;
 use tokio::net::{TcpListener, TcpStream};
 use tokio_tungstenite::{WebSocketStream, accept_async};
@@ -8,6 +9,7 @@ async fn peer(model: &str) -> (ElevenLabsTtsProvider, TcpListener) {
     let mut config = super::super::ElevenLabsConfig::new("fixture");
     config.stream_input = true;
     config.model_id = model.into();
+    config.optimize_streaming_latency = Some(3);
     let mut provider = ElevenLabsTtsProvider::new(config).unwrap();
     provider.point_at(listener.local_addr().unwrap()).unwrap();
     (provider, listener)
@@ -22,9 +24,22 @@ async fn read(ws: &mut WebSocketStream<TcpStream>) -> Value {
 async fn speech_socket_keeps_fragments_verbatim_and_final_audio_once() {
     let (tts, listener) = peer("eleven_flash_v2_5").await;
     let server = async move {
-        let mut ws = accept_async(listener.accept().await.unwrap().0)
-            .await
-            .unwrap();
+        let mut ws = tokio_tungstenite::accept_hdr_async(
+            listener.accept().await.unwrap().0,
+            |request: &tokio_tungstenite::tungstenite::handshake::server::Request, response| {
+                assert!(
+                    request
+                        .uri()
+                        .query()
+                        .unwrap()
+                        .contains("optimize_streaming_latency=3")
+                );
+                assert_eq!(request.headers()["xi-api-key"], "fixture");
+                Ok(response)
+            },
+        )
+        .await
+        .unwrap();
         let open = read(&mut ws).await;
         assert_eq!(open["text"], " ");
         assert!(open["voice_settings"].is_object());
@@ -86,4 +101,58 @@ async fn input_failure_propagates_without_synthesizing_a_partial_answer_as_final
         server
     );
     assert_eq!(result.unwrap_err().to_string(), "generation failed");
+}
+
+#[tokio::test]
+async fn disabled_and_unsupported_models_keep_the_default_error_class() {
+    for (enabled, model) in [(false, "eleven_v4_turbo"), (true, "eleven_v3")] {
+        let mut config = super::super::ElevenLabsConfig::new("fixture");
+        config.stream_input = enabled;
+        config.model_id = model.into();
+        let tts = ElevenLabsTtsProvider::new(config).unwrap();
+        assert!(!tts.supports_streaming_input());
+        let error = tts
+            .synthesize_stream_input(stream::empty().boxed(), None, None)
+            .try_next()
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error
+                .downcast_ref::<roomkit::ClassedError>()
+                .unwrap()
+                .class(),
+            "NotImplementedError"
+        );
+    }
+}
+
+#[tokio::test]
+async fn holding_a_pcm_block_does_not_stop_socket_keep_alives() {
+    let (tts, listener) = peer("eleven_v4_turbo").await;
+    let peer = tokio::spawn(async move {
+        let mut ws = accept_async(listener.accept().await.unwrap().0)
+            .await
+            .unwrap();
+        read(&mut ws).await;
+        read(&mut ws).await;
+        ws.send(Message::text(r#"{"audio":"AQI="}"#)).await.unwrap();
+        read(&mut ws).await
+    });
+    let text = stream::iter([Ok("Hello".to_owned())])
+        .chain(stream::pending())
+        .boxed();
+    let mut audio = tts.synthesize_stream_input(text, None, None);
+    assert_eq!(
+        audio.try_next().await.unwrap().unwrap().data.as_ref(),
+        &[1, 2]
+    );
+    tokio::time::pause();
+    tokio::time::advance(writer::KEEP_ALIVE + Duration::from_secs(1)).await;
+    tokio::time::resume();
+    let heartbeat = timeout(Duration::from_secs(2), peer)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(heartbeat, json!({"keep_alive": true}));
+    drop(audio);
 }

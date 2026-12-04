@@ -3,14 +3,14 @@ use super::{
     conversation::{Conversation, VoiceTurn},
     device::{Device, Heard},
 };
-use futures_util::{StreamExt, TryStreamExt};
+use futures_util::{StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
     CancelOptions, ChannelError,
     model::EventContent,
-    voice::{TtsProvider, pipeline::DuplexTurns},
+    voice::{AudioChunk, TtsProvider, pipeline::DuplexTurns},
 };
 use std::future::Future;
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 pub(super) async fn respond(
     turns: &mut DuplexTurns<'_>,
@@ -77,8 +77,29 @@ pub(super) async fn listen(
     loop {
         let current = reference.borrow_and_update().clone();
         tokio::select! {
+            biased;
             changed = reference.changed(), if writing => writing = changed.is_ok(),
             cut = turns.during_playback(&current, &guard, &mut playback) => return cut,
         }
     }
+}
+
+/// Pull synthesis concurrently with the paced speaker. The small queue applies
+/// backpressure to a fast provider and drops with the turn on interruption.
+pub(super) async fn render<F>(
+    mut speech: BoxStream<'_, Result<AudioChunk, ChannelError>>,
+    play: impl FnOnce(mpsc::Receiver<AudioChunk>) -> F,
+) -> Result<(), ChannelError>
+where
+    F: Future<Output = Result<(), ChannelError>>,
+{
+    let (tx, rx) = mpsc::channel(4);
+    let receive = async move {
+        while let Some(chunk) = speech.try_next().await? {
+            tx.send(chunk).await.map_err(|_| "speaker closed")?;
+        }
+        Ok(())
+    };
+    tokio::try_join!(receive, play(rx))?;
+    Ok(())
 }
