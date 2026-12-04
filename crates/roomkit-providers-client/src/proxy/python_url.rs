@@ -66,8 +66,9 @@ pub(super) enum Port {
     Absent,
     /// That number.
     Number(u32),
-    /// A number Python's `int` reads, written otherwise than in ASCII
-    /// digits alone (`+3128`, `٣١٢٨`), which this client does not read.
+    /// A number Python's `int` reads, in the digits of its Unicode database,
+    /// written otherwise than in ASCII digits alone (`+3128`, `٣١٢٨`), which
+    /// this client does not read.
     Otherwise,
 }
 
@@ -197,6 +198,29 @@ fn host_of(written: &str) -> Result<Host, Unread> {
 /// (`sys.get_int_max_str_digits()`).
 const MOST_DIGITS: usize = 4_300;
 
+/// The decimal digits Unicode added after the database of Python 3.13
+/// (15.1), which its `int` does not read: those of Garay, Pa-O, Eastern Pwo
+/// Karen, Sunuwar, Tolong Siki, Gurung Khema, Kirat Rai and Ol Onal, and the
+/// outlined digits.
+const DIGITS_AFTER_PYTHON: [(char, char); 8] = [
+    ('\u{10d40}', '\u{10d49}'),
+    ('\u{116d0}', '\u{116e3}'),
+    ('\u{11bf0}', '\u{11bf9}'),
+    ('\u{11de0}', '\u{11de9}'),
+    ('\u{16130}', '\u{16139}'),
+    ('\u{16d70}', '\u{16d79}'),
+    ('\u{1ccf0}', '\u{1ccf9}'),
+    ('\u{1e5f1}', '\u{1e5fa}'),
+];
+
+/// Whether Python's `int` reads `c` as a decimal digit: one of the general
+/// category `Nd` in Python's Unicode database.
+fn decimal(c: char) -> bool {
+    let after_python = |&(low, high): &(char, char)| (low..=high).contains(&c);
+    c.general_category() == GeneralCategory::DecimalNumber
+        && !DIGITS_AFTER_PYTHON.iter().any(after_python)
+}
+
 /// What Python's `int` reads of a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Int {
@@ -210,17 +234,14 @@ pub(super) enum Int {
 }
 
 /// What Python's `int` reads of `text`: at most 4,300 decimal digits of any
-/// script (the general category `Nd`), parted by single underscores, after
-/// a sign, between white space.
+/// script its Unicode database holds, parted by single underscores, after a
+/// sign, between white space.
 ///
-/// The white space Python counts and Rust does not, four ASCII controls,
-/// never reaches here: a URL that holds one is refused first. A digit
-/// Unicode added after Python's database (15.1 for Python 3.13) is read
-/// here, where Python's `int` raises.
+/// The white space `int` takes is Rust's: four ASCII controls (`\x1c` to
+/// `\x1f`) are white space to Python's `str.strip`, not to `int`.
 pub(super) fn int_of(text: &str) -> Int {
     let trimmed = text.trim_matches(char::is_whitespace);
     let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
-    let decimal = |c: char| c.general_category() == GeneralCategory::DecimalNumber;
     let group = |group: &str| !group.is_empty() && group.chars().all(decimal);
     let counted = digits.chars().filter(|c| *c != '_').count();
     if !digits.split('_').all(group) || counted > MOST_DIGITS {

@@ -24,6 +24,7 @@ import base64
 import json
 import os
 import platform
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from importlib import metadata
@@ -435,7 +436,9 @@ CASES: list[Case] = [
     ),
     no_proxy(
         "an_entry_whose_port_is_no_decimal_number_is_ignored",
-        "llm.example:\u00fc, llm.example:\u00b2",
+        # The last port is in Sunuwar digits, which Unicode added after 15.1.
+        "llm.example:\u00fc, llm.example:\u00b2, "
+        "llm.example:\U00011bf8\U00011bf4\U00011bf4\U00011bf3",
         ["https://llm.example:8443/v1", HTTPS],
     ),
     no_proxy("a_port_past_the_last_is_no_endpoint_s", "llm.example:70000", BOTH),
@@ -689,6 +692,8 @@ def decided(name: str, variables: dict[str, str], urls: list[str]) -> dict[str, 
 def main() -> None:
     names = [name for name, _, _ in CASES]
     assert len(names) == len(set(names)), "two cases share a name"
+    # The client reads a port's digits as Python 3.13 does, from its Unicode database.
+    assert unicodedata.unidata_version == "15.1.0", "write the fixture with CPython 3.13"
     fixture = {
         "generator": "scripts/generate_python_proxy_cases.py",
         "roomkit_version": metadata.version("roomkit"),

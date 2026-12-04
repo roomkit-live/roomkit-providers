@@ -304,6 +304,19 @@ fn a_number_of_more_than_4300_digits_does_not_read() {
     assert!(!exempts(&format!("10.0.0.0/{}", digits(4301, "8"))));
 }
 
+// Python's `int` reads the 680 decimal digits of Python 3.13's Unicode
+// database (15.1), and no digit a later Unicode added: an entry of
+// `NO_PROXY` whose port is written in one is ignored. A newer table of the
+// general category names digits the reader must leave out.
+#[test]
+fn a_number_is_read_in_the_digits_of_python_s_unicode_database() {
+    use python_url::{Int, int_of};
+    let mut written = [0; 4];
+    let read = |c: &char| int_of(c.encode_utf8(&mut written)) != Int::NoNumber;
+    let characters = (0..=0x10_ffff).filter_map(char::from_u32);
+    assert_eq!(characters.filter(read).count(), 680);
+}
+
 // The `Debug` form of the proxies says how many they are, and shows no URL.
 // An address written short in an entry that is a pattern (`http://127.1`)
 // names one host, and exempts the endpoint that dials it however the
