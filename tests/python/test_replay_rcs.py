@@ -101,7 +101,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_telnyx(self) -> None:
         counts, wrong = await every_call(TELNYX)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 85, "named": 11})
+        self.assertEqual(counts, {"as Python": 88, "named": 11})
 
 
 class EverySignatureIsDecidedAsPython(unittest.TestCase):

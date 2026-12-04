@@ -3,17 +3,19 @@
 //! the shared client.
 //!
 //! A message is one request, tried once: the sender, the recipient, the
-//! text when there is one, every picture's URL, and the messaging profile
-//! when the configuration names one. An answer of success is read as
-//! Python reads it: the JSON object Telnyx answers, whose `data.id` is the
-//! message's. Any other status, and a request that got no answer, is a
-//! failed result in Python's words, a 400 read as Telnyx words its first
-//! error; an answer of success Python cannot read (no JSON, no object, a
-//! `data` that is no object, an `id` that is no text) is the error of the
-//! send, as Python lets its reader's error out. An answer of success read
-//! as JSON records how long its request took (`roomkit.delivery.send_ms`),
-//! as Python's does; a refusal, an answer that is no JSON and a request
-//! that got no answer record nothing.
+//! text when there is one, an SMS's cut by RFC §6.6's rule to what Telnyx
+//! takes of it (1530 GSM-7 septets, or 670 UTF-16 code units for a text
+//! sent in UCS-2) and an MMS's as the channel cut it, every picture's URL,
+//! and the messaging profile when the configuration names one. An answer
+//! of success is read as Python reads it: the JSON object Telnyx answers,
+//! whose `data.id` is the message's. Any other status, and a request that
+//! got no answer, is a failed result in Python's words, a 400 read as
+//! Telnyx words its first error; an answer of success Python cannot read
+//! (no JSON, no object, a `data` that is no object, an `id` that is no
+//! text) is the error of the send, as Python lets its reader's error out.
+//! An answer of success read as JSON records how long its request took
+//! (`roomkit.delivery.send_ms`), as Python's does; a refusal, an answer
+//! that is no JSON and a request that got no answer record nothing.
 
 use std::sync::Arc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -38,6 +40,12 @@ pub(crate) const PROVIDER: &str = "telnyx";
 
 /// The name `RoomKit` knows the provider by: Python's class.
 const NAME: &str = "TelnyxSMSProvider";
+
+/// The most GSM-7 septets Telnyx takes of an SMS text.
+const GSM7_LIMIT: usize = 1530;
+
+/// The most UTF-16 code units Telnyx takes of an SMS text sent in UCS-2.
+const UCS2_LIMIT: usize = 670;
 
 /// No answer is waited for again: the provider makes one try, as Python's.
 pub(crate) const RETRY: Rule = Rule {
@@ -296,8 +304,15 @@ impl TelnyxSms {
         to: &str,
         options: SendOptions,
     ) -> Result<ProviderResult, ProviderError> {
-        let text = sms_body(&event.content);
         let pictures = media_urls(&event.content);
+        let text = sms_body(&event.content);
+        // An MMS's text, which Telnyx documents no limit for, goes as the
+        // channel cut it.
+        let text = if pictures.is_empty() {
+            delivery::sms_cut(&text, GSM7_LIMIT, UCS2_LIMIT)
+        } else {
+            text
+        };
         if text.is_empty() && pictures.is_empty() {
             return Ok(delivery::final_refusal("empty_message"));
         }

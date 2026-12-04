@@ -103,6 +103,24 @@ case(
 case("a_long_text", SENT, SMS_SEND, CONFIG, message(text("x" * 2000)), sent_ok())
 
 BODY = "send body"
+
+# What Telnyx takes of a text (RMK-2396): 1530 GSM-7 septets, a character of
+# the extension table taking two; 670 UTF-16 units once a character is
+# outside GSM-7, but a cut to 670 that keeps GSM-7 alone is cut to 1530
+# septets instead.
+EMOJI = "\N{GRINNING FACE}"
+E_CIRCUMFLEX = "\N{LATIN SMALL LETTER E WITH CIRCUMFLEX}"
+EXTENSION = "\N{EURO SIGN}" * 400
+for name, body in [
+    ("a_text_of_1530_septets", "x" * 1530),
+    ("a_text_of_1531_septets", "x" * 1531),
+    ("a_text_outside_gsm7_of_670_units", EMOJI + "x" * 668),
+    ("a_text_outside_gsm7_of_671_units", EMOJI + "x" * 669),
+    ("extension_characters_of_1530_septets", EXTENSION + "[" * 365),
+    ("extension_characters_of_1532_septets", EXTENSION + "[" * 366),
+    ("a_text_cut_in_gsm7_before_a_character_outside_it", "x" * 1000 + E_CIRCUMFLEX),
+]:
+    case(name, BODY, SMS_SEND, CONFIG, message(text(body)), sent_ok())
 case("a_rich_message", BODY, SMS_SEND, CONFIG, message(rich("<p>Hi</p>", format="html")), sent_ok())
 case(
     "a_system_message",
@@ -135,6 +153,13 @@ case(
     message(media(picture(0), caption="Here it is.")),
     sent_ok(),
 )
+# An MMS (RMK-2396): Telnyx documents no limit for its text, which goes as the
+# channel cut it.
+for name, caption in [
+    ("an_mms_text_outside_gsm7_of_1001_characters", EMOJI + "x" * 1000),
+    ("an_mms_text_of_1601_characters", "x" * 1601),
+]:
+    case(name, MEDIA, SMS_SEND, CONFIG, message(media(picture(0), caption=caption)), sent_ok())
 case("a_text_and_two_pictures", MEDIA, SMS_SEND, CONFIG, message(pictures(2, "Look:")), sent_ok())
 case("twelve_pictures", MEDIA, SMS_SEND, CONFIG, message(pictures(12)), sent_ok())
 case(

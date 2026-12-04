@@ -274,7 +274,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_telnyx(self) -> None:
         counts, wrong = await every_send(TELNYX)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 54, "named": 8})
+        self.assertEqual(counts, {"as Python": 63, "named": 8})
 
     async def test_voicemeup(self) -> None:
         counts, wrong = await every_send(VOICEMEUP)

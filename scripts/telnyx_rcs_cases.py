@@ -111,6 +111,16 @@ case("a_long_text", SENT, RCS_SEND, CONFIG, message(text("x" * 9000)), sent_ok()
 # -- What the body is made of -----------------------------------------------------------
 
 BODY = "send body"
+
+# What Telnyx takes of an RCS text (RMK-2396): 3072 characters, whatever the
+# encoding.
+EMOJI = "\N{GRINNING FACE}"
+for name, body in [
+    ("a_text_of_3072_characters", "x" * 3072),
+    ("a_text_of_3073_characters", "x" * 3073),
+    ("a_text_outside_gsm7_of_3073_characters", EMOJI * 3073),
+]:
+    case(name, BODY, RCS_SEND, CONFIG, message(text(body)), sent_ok())
 case("a_rich_message", BODY, RCS_SEND, CONFIG, message(rich("<p>Hi</p>", format="html")), sent_ok())
 case(
     "a_rich_message_and_its_plain_text",

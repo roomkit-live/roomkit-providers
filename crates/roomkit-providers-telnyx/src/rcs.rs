@@ -3,7 +3,8 @@
 //! as a bearer), as an RCS agent, on the shared client.
 //!
 //! A message is one request, tried once: the agent, the recipient, the type
-//! `RCS`, the text when there is one, every picture's URL, the messaging
+//! `RCS`, the text when there is one, cut by RFC §6.6's rule to the 3072
+//! characters Telnyx takes of it, every picture's URL, the messaging
 //! profile when the configuration names one. The endpoint takes no setting
 //! that holds a message to RCS, so a send that allows no fallback to SMS
 //! sends the same request (RMK-2406). An answer of success is read
@@ -38,6 +39,9 @@ use crate::{TelnyxRcsConfig, TelnyxVerifyOptions};
 
 /// The name `RoomKit` knows the provider by: Python's class.
 const NAME: &str = "TelnyxRCSProvider";
+
+/// The most characters Telnyx takes of an RCS message's text.
+const TEXT_LIMIT: usize = 3072;
 
 /// The type of a message Telnyx carries over RCS.
 const RCS: &str = "RCS";
@@ -288,7 +292,7 @@ impl TelnyxRcs {
     /// The result of sending `event` to `to`, or the error of an answer of
     /// success Python cannot read.
     async fn sent(&self, event: &RoomEvent, to: &str) -> Result<RcsDeliveryResult, ProviderError> {
-        let text = sms_body(&event.content);
+        let text = delivery::cut(&sms_body(&event.content), TEXT_LIMIT);
         let pictures = media_urls(&event.content);
         if text.is_empty() && pictures.is_empty() {
             return Ok(rcs_result(delivery::final_refusal("empty_message")));
