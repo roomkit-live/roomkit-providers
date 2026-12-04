@@ -7,6 +7,9 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Discord provider writes a message's `payload_json` part with the
+  media type discord.py's client writes, `text/plain; charset=utf-8`
+  (RMK-2426); it wrote none.
 - VoiceMeUp splits a text past 1000 characters into parts that join back to
   it, byte for byte, as RoomKit's Python `VoiceMeUpSMSProvider` now does
   (RMK-2405): each part ends after its last line break, else after its last
