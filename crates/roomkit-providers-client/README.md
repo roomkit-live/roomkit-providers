@@ -193,10 +193,15 @@ Where the client differs from Python's:
   named is refused and an entry of `NO_PROXY` so named is ignored, as with
   Python's client. The codec's other rules are not held (a middle dot out
   of its context, a character Unicode added after Python's database): a
-  proxy that breaks one is read here, where Python's client refuses it. An
-  entry of `NO_PROXY` written as a URL whose name is past ASCII and keeps
-  these rules (`https://ü.example`) is refused when the provider is built,
-  where Python's client reads it, or ignores it.
+  proxy that breaks one is read here, where Python's client refuses it.
+  The direction of a label is checked with a newer Unicode than Python's:
+  in a label written right to left, four marks a later Unicode made left
+  to right (U+1171E, U+1B3A, U+1B3C, U+1B42; `אᬺ.example`) break that rule
+  here alone. A proxy so named is refused and an entry of `NO_PROXY`
+  written as a URL so named is ignored, where Python's client reads both.
+  An entry of `NO_PROXY` written as a URL whose name is past ASCII and
+  keeps these rules (`https://ü.example`) is refused when the provider is
+  built, where Python's client reads it, or ignores it.
 - **A proxy's name holds letters, digits, hyphens, dots and underscores.**
   One that holds another sign (a backslash, a percent sign, a quote) is
   refused when the provider is built. Python's client takes it, and asks

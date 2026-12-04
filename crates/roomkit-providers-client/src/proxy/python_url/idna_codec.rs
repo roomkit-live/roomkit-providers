@@ -22,8 +22,14 @@
 //! The codec refuses more, which is not refused here: a character out of
 //! its context (a middle dot between other letters than two `l`), a label
 //! already in ASCII form (`xn--`) that does not decode, a character Unicode
-//! added after Python's database (15.1 for Python 3.13). A name the codec
-//! writes is not refused here.
+//! added after Python's database (15.1 for Python 3.13).
+//!
+//! It refuses less in one case. UTS 46 checks the direction of a label
+//! with the Unicode of the URL parser's data (18), the codec with Python's
+//! database: four marks a later Unicode made left to right (U+1171E,
+//! U+1B3A, U+1B3C, U+1B42) break that rule in a label written right to
+//! left (`אᬺ.example`) here alone. Such a name is refused here, where the
+//! codec writes it.
 
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
