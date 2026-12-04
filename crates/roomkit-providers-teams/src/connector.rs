@@ -212,7 +212,7 @@ impl Connector {
             let wait = tries
                 .again(&lost, get)
                 .ok_or_else(|| CallFailed::of("ClientRequestError", given_up(&lost)))?;
-            (self.client.pace().wait)(wait).await;
+            self.client.wait(wait).await;
         }
     }
 }

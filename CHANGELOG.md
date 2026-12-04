@@ -50,6 +50,9 @@ nothing has been released yet.
 - The Python package requires RoomKit 0.118.0 or later: on RoomKit 0.117,
   whose `TeamsProvider` declares `process_inbound` abstract, the Teams
   provider could not be built (RMK-2453).
+- The Teams crate builds as a plain dependency, without its `replay`
+  feature: its connector waits between tries through the client
+  (RMK-2473).
 
 ### Added
 
