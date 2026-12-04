@@ -120,7 +120,7 @@ fn retry_after(headers: &HeaderMap, now: f64) -> Option<f64> {
         return Some(millis / 1000.0);
     }
     let after = text("retry-after")?;
-    python_float(after).or_else(|| Some(date_seconds(after)? - now))
+    python_float(after).or_else(|| Some(http_date_seconds(after)? - now))
 }
 
 fn python_float(text: &str) -> Option<f64> {
@@ -132,7 +132,7 @@ fn python_float(text: &str) -> Option<f64> {
     clippy::cast_precision_loss,
     reason = "a date's seconds since the epoch are far within an f64's exact integers"
 )]
-fn date_seconds(text: &str) -> Option<f64> {
+pub fn http_date_seconds(text: &str) -> Option<f64> {
     let text = text.trim();
     let dated = text
         .split_once(',')

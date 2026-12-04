@@ -1,6 +1,7 @@
 //! TypeSafe's Jev decision model as a RoomKit classifier.
 
 mod client;
+mod response;
 mod wire;
 
 use roomkit_ai::classifiers::{
@@ -58,12 +59,11 @@ impl JevClassifier {
         options: JevClassifierOptions,
     ) -> Result<Self, ClassifierError> {
         client::timeouts(options.timeout)?;
-        let client = match options.client {
-            Some(client) => ClientHandle::Shared(client),
-            None => {
-                let client = JevClient::new(api_key, options.model.clone(), options.timeout)?;
-                ClientHandle::Owned(Mutex::new(Some(Arc::new(client))))
-            }
+        let client = if let Some(client) = options.client {
+            ClientHandle::Shared(client)
+        } else {
+            let client = JevClient::new(api_key, options.model.clone(), options.timeout)?;
+            ClientHandle::Owned(Mutex::new(Some(Arc::new(client))))
         };
         Ok(Self {
             client,
@@ -92,7 +92,11 @@ impl Classifier for JevClassifier {
     ) -> ClassifierFuture<'a, Answers> {
         Box::pin(async move {
             let client = self.client()?;
-            let model = self.model.as_deref().unwrap_or(&client.model);
+            let model = self
+                .model
+                .as_deref()
+                .filter(|name| !name.is_empty())
+                .unwrap_or(&client.model);
             // Both the request and its answer must refer to the same questions across the await.
             let asked: Questions = questions.iter().collect();
             let body = wire::request(model, &state.snapshot(), &asked)?;
@@ -104,7 +108,7 @@ impl Classifier for JevClassifier {
                         self.timeout.as_secs_f64()
                     ))
                 })??;
-            Ok(wire::answers(&response, &asked)?)
+            Ok(response::answers(&response, &asked)?)
         })
     }
 

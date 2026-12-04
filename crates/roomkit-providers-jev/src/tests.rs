@@ -161,7 +161,7 @@ async fn close_releases_only_an_owned_client() {
     let case = fixture();
     let fake = Fake::serving(vec![Reply::json(200, case["response"].to_string())]).await;
     let key = fake.address.to_string();
-    let borrowed = shared(&fake, &key, None);
+    let borrowed = shared(&fake, &key, Some(String::new()));
     borrowed.close().await.unwrap();
     let state = SharedState::new(json!("text"));
     borrowed.classify(&state, &questions()).await.unwrap();
@@ -169,7 +169,7 @@ async fn close_releases_only_an_owned_client() {
         serde_json::from_slice::<Value>(&fake.seen()[0].body).unwrap()["model"],
         "client-model"
     );
-    let owned = JevClassifier::new(Some(&key), Default::default()).unwrap();
+    let owned = JevClassifier::new(Some(&key), JevClassifierOptions::default()).unwrap();
     owned.close().await.unwrap();
     owned.close().await.unwrap();
     assert_eq!(
@@ -205,4 +205,67 @@ async fn a_transient_refusal_retries_the_same_questions() {
     assert_eq!(seen[0].body, seen[1].body);
     assert!(!seen[0].headers.contains_key("x-typesafe-retry-count"));
     assert_eq!(seen[1].headers["x-typesafe-retry-count"], "1");
+}
+
+#[tokio::test]
+async fn a_short_credential_cannot_be_echoed_in_a_diagnostic() {
+    let key = format!("{:x}", std::process::id());
+    let fake = Fake::serving(vec![Reply::json(
+        403,
+        json!({"detail": format!("credential={key}")}).to_string(),
+    )])
+    .await;
+    let classifier = shared(&fake, &key, None);
+    let error = classifier
+        .classify(&SharedState::new(json!("text")), &questions())
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("403"));
+    assert!(!error.to_string().contains("credential="));
+}
+
+#[test]
+fn score_keys_and_required_fields_follow_the_python_sdk() {
+    let response = fixture()["response"].clone();
+    let mut alias = response.clone();
+    alias["answers"]["urgency"]["probabilities"] = json!({"01":1.0});
+    let decode =
+        |value: &Value| response::answers(&serde_json::to_vec(value).unwrap(), &questions());
+    let answers = decode(&alias).unwrap();
+    assert_eq!(
+        serde_json::to_value(answers.get("urgency").unwrap()).unwrap()["probabilities"],
+        json!([0.0, 1.0, 0.0])
+    );
+    for (parent, field) in [
+        ("", "usage"),
+        ("", "model"),
+        ("/answers/urgency", "legend"),
+        ("/answers/intent", "confidence"),
+    ] {
+        let mut invalid = response.clone();
+        invalid
+            .pointer_mut(parent)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove(field);
+        assert!(decode(&invalid).is_err(), "accepted missing {field}");
+    }
+    for field in ["probabilities", "legend"] {
+        let mut invalid = response.clone();
+        invalid["answers"]["urgency"][field] = json!({"soon":1.0});
+        assert!(decode(&invalid).is_err());
+    }
+}
+
+#[tokio::test]
+async fn service_validation_error_names_the_invalid_field() {
+    let details = json!({"detail":[{"loc":["body","state",0],"msg":"field required"}]});
+    let fake = Fake::serving(vec![Reply::json(422, details.to_string())]).await;
+    let classifier = shared(&fake, &fake.address.to_string(), None);
+    let error = classifier
+        .classify(&SharedState::new(json!("text")), &questions())
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("state.0: field required"));
 }

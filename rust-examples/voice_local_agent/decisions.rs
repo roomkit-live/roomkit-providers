@@ -3,8 +3,11 @@ use roomkit::{
     ChannelError, HookOptions, HookTrigger, RoomKit,
     model::{ChannelId, EventId, HookResult, RoomContext, hook::AllowOptions},
 };
-use roomkit_ai::{ClassifierSpeakPolicy, SpeakDecisionEvent, SpeakPolicy, speaking::SpeakMode};
-use roomkit_providers_jev::JevClassifier;
+use roomkit_ai::{
+    ClassifierSpeakPolicy, ClassifierSpeakPolicyOptions, SpeakDecisionEvent, SpeakPolicy,
+    speaking::SpeakMode,
+};
+use roomkit_providers_jev::{JevClassifier, JevClassifierOptions};
 use std::{env, sync::Arc};
 use tokio::sync::watch;
 
@@ -12,9 +15,12 @@ pub(super) fn from_env() -> Result<Option<Arc<dyn SpeakPolicy>>, ChannelError> {
     match env::var("CLASSIFIER") {
         Err(env::VarError::NotPresent) => Ok(None),
         Ok(name) if name == "jev" => {
-            let classifier = JevClassifier::new(None, Default::default())?;
-            let policy =
-                ClassifierSpeakPolicy::new(Arc::new(classifier), "Claude", Default::default())?;
+            let classifier = JevClassifier::new(None, JevClassifierOptions::default())?;
+            let policy = ClassifierSpeakPolicy::new(
+                Arc::new(classifier),
+                "Claude",
+                ClassifierSpeakPolicyOptions::default(),
+            )?;
             println!("Speaking policy | Jev | listening for Claude");
             Ok(Some(Arc::new(policy)))
         }

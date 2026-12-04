@@ -7,8 +7,8 @@ use roomkit_ai::classifiers::ClassifierError;
 use roomkit_providers_client::{
     Call, Client, Exit, Failure, Settings, Timeouts,
     endpoint::joined,
-    failure::Stated,
-    retry::{Past, Rule},
+    failure::{SECRET_MIN, Stated},
+    retry::{Past, Rule, http_date_seconds},
 };
 use serde_json::Value;
 use std::{env, fmt, time::Duration};
@@ -24,6 +24,7 @@ pub struct JevClient {
     endpoint: Url,
     headers: HeaderMap,
     exit: Exit,
+    include_error_detail: bool,
     pub(super) model: String,
 }
 
@@ -53,7 +54,7 @@ impl JevClient {
             env_value("TYPESAFE_BASE_URL").unwrap_or_else(|| "https://api.typesafe.ai".into());
         let base = roomkit_providers_http::validate_api_base_url(&base)
             .map_err(|_| ClassifierError::new("invalid TYPESAFE_BASE_URL"))?;
-        let endpoint = joined(base, "/v1/systemone").map_err(unbuilt)?;
+        let endpoint = joined(base, "/v1/systemone").map_err(|failure| unbuilt(&failure))?;
         let settings = Settings {
             timeouts: timeouts(timeout)?,
             max_retries: 0,
@@ -61,7 +62,7 @@ impl JevClient {
             refused,
             tried_again: |_, _| {},
         };
-        let http = Client::new(settings).map_err(unbuilt)?;
+        let http = Client::new(settings).map_err(|failure| unbuilt(&failure))?;
         let exit = http.exit("Jev", [key.to_owned()], [], &endpoint);
         let model = model
             .or_else(|| env_value("TYPESAFE_DEFAULT_MODEL"))
@@ -71,6 +72,7 @@ impl JevClient {
             endpoint,
             headers,
             exit,
+            include_error_detail: key.len() >= SECRET_MIN,
             model,
         })
     }
@@ -89,7 +91,13 @@ impl JevClient {
             let (failure, wait) = match self.http.answer(call).await {
                 Ok(reply) if (200..300).contains(&reply.status) => return Ok(reply.body),
                 Ok(reply) => {
-                    let failure = refused(reply.status, &reply.body);
+                    // The shared redactor only matches secrets of at least SECRET_MIN characters.
+                    let body = if self.include_error_detail {
+                        reply.body.as_slice()
+                    } else {
+                        &[]
+                    };
+                    let failure = refused(reply.status, body);
                     if !matches!(reply.status, 408 | 429 | 500..=599) {
                         return Err(self.failure(&failure));
                     }
@@ -155,7 +163,14 @@ fn retry_delay(attempt: u32, headers: &HeaderMap, now: f64) -> Duration {
             }
         }
     }
-    RETRY.delay(attempt, Some(headers), now)
+    if let Some(date) = headers
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(http_date_seconds)
+    {
+        return Duration::try_from_secs_f64((date - now).max(0.0)).unwrap_or(Duration::MAX);
+    }
+    RETRY.delay(attempt, None, now)
 }
 
 fn env_value(name: &str) -> Option<String> {
@@ -169,25 +184,27 @@ pub(super) fn timeouts(timeout: Duration) -> Result<Timeouts, ClassifierError> {
     if timeout.is_zero() {
         return Err(ClassifierError::new("timeout must be positive"));
     }
-    Timeouts::new(timeout, timeout).map_err(unbuilt)
+    Timeouts::new(timeout, timeout).map_err(|failure| unbuilt(&failure))
 }
 
-fn unbuilt(failure: Failure) -> ClassifierError {
-    ClassifierError::new(Exit::unbuilt("Jev", &failure).to_string())
+fn unbuilt(failure: &Failure) -> ClassifierError {
+    ClassifierError::new(Exit::unbuilt("Jev", failure).to_string())
 }
 
 fn refused(status: u16, body: &[u8]) -> Failure {
     let json: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
     let message = [
-        json.get("detail"),
-        json.get("message"),
-        json.pointer("/error/message"),
-        json.get("error"),
+        &json,
+        &json["error"],
+        &json["error"]["message"],
+        &json["message"],
+        &json["detail"],
+        &json["detail"]["message"],
     ]
     .into_iter()
-    .flatten()
     .find_map(Value::as_str)
-    .map(str::to_owned);
+    .map(str::to_owned)
+    .or_else(|| validation_detail(&json["detail"]));
     Failure::refused(
         status,
         body,
@@ -196,4 +213,51 @@ fn refused(status: u16, body: &[u8]) -> Failure {
             ..Default::default()
         },
     )
+}
+
+fn validation_detail(detail: &Value) -> Option<String> {
+    let messages: Vec<_> = detail
+        .as_array()?
+        .iter()
+        .filter_map(|entry| {
+            let message = entry.get("msg")?.as_str()?;
+            let path = entry
+                .get("loc")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter(|part| part.as_str() != Some("body"))
+                .map(|part| {
+                    part.as_str()
+                        .map_or_else(|| part.to_string(), str::to_owned)
+                })
+                .collect::<Vec<_>>()
+                .join(".");
+            Some(if path.is_empty() {
+                message.to_owned()
+            } else {
+                format!("{path}: {message}")
+            })
+        })
+        .collect();
+    (!messages.is_empty()).then(|| messages.join("; "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_past_retry_date_is_immediate_and_an_infinite_hint_uses_backoff() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "retry-after",
+            HeaderValue::from_static("Thu, 01 Jan 1970 00:00:00 GMT"),
+        );
+        assert_eq!(retry_delay(0, &headers, 1.0), Duration::ZERO);
+        headers.insert("retry-after", HeaderValue::from_static("inf"));
+        assert!(
+            (Duration::from_millis(375)..=Duration::from_millis(500))
+                .contains(&retry_delay(0, &headers, 1.0))
+        );
+    }
 }
