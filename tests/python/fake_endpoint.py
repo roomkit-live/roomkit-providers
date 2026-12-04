@@ -137,6 +137,10 @@ class Fake:
     def __init__(self, tls: ssl.SSLContext | None = None) -> None:
         self.seen: list[Seen] = []
         self.port = 0
+        # A port beside it that nothing listens on: bound and held, so that
+        # no other takes it, and its every connection refused.
+        self.refusing = 0
+        self._refusing: socket.socket | None = None
         self._tls = tls
         self._loop: asyncio.AbstractEventLoop | None = None
         self._told: Callable[[asyncio.AbstractEventLoop, dict[str, object]], object] | None = None
@@ -150,6 +154,9 @@ class Fake:
     async def start(self) -> Fake:
         self._server = await asyncio.start_server(self._accepted, "127.0.0.1", 0, ssl=self._tls)
         self.port = self._server.sockets[0].getsockname()[1]
+        self._refusing = socket.socket()
+        self._refusing.bind(("127.0.0.1", 0))
+        self.refusing = self._refusing.getsockname()[1]
         if self._tls is not None:
             self._loop = asyncio.get_running_loop()
             self._told = self._loop.get_exception_handler()
@@ -176,6 +183,9 @@ class Fake:
             self._loop = None
         if self._server is not None:
             self._server.close()
+        if self._refusing is not None:
+            self._refusing.close()
+            self._refusing = None
         for task in list(self._serving):
             task.cancel()
         await asyncio.gather(*self._serving, return_exceptions=True)

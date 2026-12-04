@@ -29,6 +29,7 @@ from replay_cases import (
     SHORT_TIMEOUTS,
     _requests_differ,
     _text,
+    port_of,
     reply_of,
     said,
     set_apart,
@@ -130,7 +131,7 @@ async def replay(replays: ImageReplays, case: dict[str, Any], fake: Fake) -> Rep
     built = provider._config
     key = getattr(built, type(built)._key, None)
     native, _waits = _native._image_replaying(
-        replays.vendor, built.model_dump_json(), key, "127.0.0.1", fake.port, CLOCK
+        replays.vendor, built.model_dump_json(), key, "127.0.0.1", port_of(case, fake), CLOCK
     )
     provider._hold(native)
     fake.answer(*(reply_of(exchange["response"]) for exchange in case["exchanges"]))

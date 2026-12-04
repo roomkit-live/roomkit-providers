@@ -15,7 +15,7 @@ use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::{
-    Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
+    Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
 use roomkit_providers_client::harness::{Fixture, Replays};
 use serde_json::Value;
@@ -145,7 +145,7 @@ const NAMED: Named = Named {
             },
         ),
     ],
-    by_its_own_rule: &[REFUSED],
+    by_its_own_rule: &[],
 };
 
 #[tokio::test]
@@ -153,7 +153,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<VoiceMeUpSms>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (84, 9));
+    assert_eq!((as_python, named), (85, 8));
 }
 
 // The replay compares what it says it compares: each wrong refused.

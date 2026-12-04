@@ -149,11 +149,17 @@ fn drawn_where_named<'a>(expected: &str, given: &'a str) -> Option<Vec<&'a str>>
 
 /// Where the requests the provider sent differ from Python's.
 fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
-    if replayed.seen.len() != case.exchanges.len() {
+    // A connection refused carries no request: a case refused throughout
+    // has none to compare.
+    let sent = if case.refused_throughout() {
+        0
+    } else {
+        case.exchanges.len()
+    };
+    if replayed.seen.len() != sent {
         found.push(format!(
-            "{} requests sent, where Python sent {}",
+            "{} requests sent, where Python sent {sent}",
             replayed.seen.len(),
-            case.exchanges.len()
         ));
     }
     let mut nonces = Nonces::default();

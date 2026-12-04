@@ -28,7 +28,7 @@ from unittest.mock import patch
 from email_replay import Measures, Replayed, _event
 from fake_endpoint import Fake
 from pydantic import BaseModel, ValidationError
-from replay_cases import ROOT, SHORT_TIMEOUTS, reply_of, set_apart
+from replay_cases import ROOT, SHORT_TIMEOUTS, port_of, reply_of, set_apart
 from roomkit.models.event import RoomEvent
 from roomkit.providers.ai import ProviderError
 from roomkit_providers import _native
@@ -98,7 +98,7 @@ async def replay_send(replays: HttpReplays, case: dict[str, Any], fake: Fake) ->
         config["timeout"] = short
     replayed = Replayed(key=config.get("secret") or "")
     try:
-        with replaying(replays, fake.port):
+        with replaying(replays, port_of(case, fake)):
             provider = replays.provider(replays.config(**config))
     except (ValidationError, ValueError, ProviderError) as error:
         replayed.unbuilt = error

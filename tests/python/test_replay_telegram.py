@@ -23,17 +23,11 @@ from roomkit_providers.telegram import botapi
 from sms_replay import every_case
 from telegram_replay import TelegramReplays, every_reader, every_send, received, verified
 
-# The call the Rust replay names: the fake's refused connection, which the
-# provider names RemoteProtocolError, as httpx names a connection closed
-# before its answer's head.
 BOT = TelegramReplays(
     vendor="botapi",
     provider=botapi.TelegramBot,
     config=botapi.TelegramConfig,
     module=botapi,
-    sends={
-        "the_connection_refused": ["the result"],
-    },
 )
 
 
@@ -41,7 +35,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_bot(self) -> None:
         counts, wrong = await every_send(BOT)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 123, "named": 1})
+        self.assertEqual(counts, {"as Python": 124})
 
 
 class EverySignatureWebhookAndReaderIsAsPython(unittest.TestCase):

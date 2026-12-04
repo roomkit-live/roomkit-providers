@@ -23,7 +23,15 @@ from typing import Any
 
 from fake_endpoint import Fake, Seen
 from pydantic import BaseModel, TypeAdapter, ValidationError
-from replay_cases import ROOT, SHORT_TIMEOUTS, _requests_differ, _text, reply_of, set_apart
+from replay_cases import (
+    ROOT,
+    SHORT_TIMEOUTS,
+    _requests_differ,
+    _text,
+    port_of,
+    reply_of,
+    set_apart,
+)
 from roomkit.models.enums import ChannelType
 from roomkit.models.event import EventContent, EventSource, RoomEvent
 from roomkit.providers.ai import ProviderError
@@ -102,7 +110,7 @@ async def replay(replays: EmailReplays, case: dict[str, Any], fake: Fake) -> Rep
     built = provider._config
     key = getattr(built, type(built)._key, None)
     provider._native = _native._email_replaying(
-        replays.vendor, built.model_dump_json(), key, "127.0.0.1", fake.port
+        replays.vendor, built.model_dump_json(), key, "127.0.0.1", port_of(case, fake)
     )
     measures = Measures()
     provider._telemetry = measures

@@ -13,7 +13,7 @@ use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::messenger::{
-    Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
+    Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
 use roomkit_providers_client::harness::named::{Does, Instead, Named};
 use roomkit_providers_client::harness::self_test::REQUEST;
@@ -83,7 +83,7 @@ const NAMED: Named = Named {
         },
     )],
     only_python: &[],
-    by_its_own_rule: &[REFUSED],
+    by_its_own_rule: &[],
 };
 
 #[tokio::test]
@@ -91,7 +91,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<FacebookMessenger>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (84, 2));
+    assert_eq!((as_python, named), (85, 1));
 }
 
 // The replay compares what it says it compares: each wrong refused.

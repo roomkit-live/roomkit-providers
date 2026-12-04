@@ -157,6 +157,20 @@ def turns(case: dict[str, Any]) -> list[dict[str, Any]]:
     return [*case.get("before", []), case]
 
 
+def refused_throughout(case: dict[str, Any]) -> bool:
+    """Whether every exchange of every call of `case` is a connection
+    refused: its provider is then sent where nothing listens, and no
+    request leaves."""
+    exchanges = [exchange for turn in turns(case) for exchange in turn["exchanges"]]
+    return bool(exchanges) and all(e["response"].get("failure") == REFUSED for e in exchanges)
+
+
+def port_of(case: dict[str, Any], fake: Fake) -> int:
+    """The port `case`'s provider is sent to: the fake's, or, for a case
+    refused throughout, the one beside it that nothing listens on."""
+    return fake.refusing if refused_throughout(case) else fake.port
+
+
 def goes_silent(exchange: dict[str, Any]) -> bool:
     """Whether the fake stops answering this exchange: the provider's
     timeout ends it."""
@@ -232,12 +246,11 @@ def written(call: str, given: Any) -> Any:
     return [item.model_dump(mode="json") for item in given]
 
 
-def replaying(
-    replays: Replays, provider: Any, fake: Fake, read_timeout: float | None = None
-) -> Any:
-    """Sends `provider` to `fake`, through the seam the native module keeps
-    for this replay: its configuration as written, its clock set to the
-    fixtures', and its waits kept instead of taken. Gives those waits.
+def replaying(replays: Replays, provider: Any, port: int, read_timeout: float | None = None) -> Any:
+    """Sends `provider` to the fake on `port`, through the seam the native
+    module keeps for this replay: its configuration as written, its clock
+    set to the fixtures', and its waits kept instead of taken. Gives those
+    waits.
 
     `read_timeout` is the provider's timeout, where its configuration
     states none to give it in."""
@@ -247,7 +260,7 @@ def replaying(
     # member that holds it.
     key = getattr(config, type(config)._key, None)
     provider._native, waits = _native._replaying(
-        replays.vendor, form, key, "127.0.0.1", fake.port, CLOCK, read_timeout
+        replays.vendor, form, key, "127.0.0.1", port, CLOCK, read_timeout
     )
     return waits
 
@@ -366,7 +379,8 @@ async def replay(
     replayed.supports = {
         name: getattr(provider, name) for name in case if name.startswith(SUPPORTS)
     }
-    waits = replaying(replays, provider, fake, None if stated else read_timeout)
+    port = port_of(case, fake)
+    waits = replaying(replays, provider, port, None if stated else read_timeout)
     for turn in case.get("before", []):
         earlier = Called()
         await _call(provider, case["call"], turn, fake, waits, earlier)
@@ -507,10 +521,25 @@ def _body_of(seen: Seen, sent: Any) -> Any:
     return json.loads(seen.body)
 
 
-def _requests_differ(turn: dict[str, Any], key: str, called: Called, found: list[str]) -> None:
+def _requests_differ(
+    turn: dict[str, Any],
+    key: str,
+    called: Called,
+    found: list[str],
+    *,
+    refused: bool | None = None,
+) -> None:
+    """Where the requests `called` sent differ from those of `turn`.
+    `refused` says whether the call was refused throughout, where `turn` is
+    a copy whose failures are no longer the fixture's."""
     exchanges = turn["exchanges"]
-    if len(called.seen) != len(exchanges):
-        found.append(f"{len(called.seen)} requests sent, where Python sent {len(exchanges)}")
+    # A connection refused carries no request: a call refused throughout
+    # has none to compare.
+    if refused is None:
+        refused = refused_throughout(turn)
+    sent = 0 if refused else len(exchanges)
+    if len(called.seen) != sent:
+        found.append(f"{len(called.seen)} requests sent, where Python sent {sent}")
     for at, (seen, exchange) in enumerate(zip(called.seen, exchanges, strict=False)):
         sent = exchange["request"]
         url = urlsplit(sent["url"])

@@ -30,33 +30,9 @@ use serde_json::Value;
 
 use super::compare::{differences, result_differs};
 use super::fake::Door;
-use super::named::{Does, Entry, Instead, Named};
+use super::named::Named;
 use super::self_test::Wrong;
 use super::{Called, Caller, Case, Fixture, Outcome, Replayed, Replays, judged, reply_of, served};
-
-/// Why a delivery provider's send whose connection is refused says otherwise
-/// than Python's result.
-const REFUSED_AS_CLOSED: &str = "The fake serves a refused connection as one it closes once \
-     the request is read, the request Python's fake saw being seen: the provider says what \
-     httpx says of that, \"Server disconnected without sending a response.\". Python's \
-     result says \"All connection attempts failed\", which the provider says of a connection \
-     the system refuses (the client's test of transport failures, RMK-2469).";
-
-/// The case `refused` of a delivery provider's fixture, named: one request,
-/// a failed result in httpx's words of a connection closed before its
-/// answer, for the reason `REFUSED_AS_CLOSED` gives.
-pub const REFUSED: Entry = (
-    "refused",
-    REFUSED_AS_CLOSED,
-    &["the result"],
-    Instead {
-        requests: 1,
-        does: Does::Delivers(
-            false,
-            Some("Server disconnected without sending a response."),
-        ),
-    },
-);
 
 /// A future of what a send gave.
 pub type Sent<'a> =

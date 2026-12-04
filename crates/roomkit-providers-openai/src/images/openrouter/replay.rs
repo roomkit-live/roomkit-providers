@@ -12,7 +12,7 @@ use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::images::{
     IMAGE_GENERATE, IMAGE_WITH_OPTIONS, replayed_or_named,
 };
-use roomkit_providers_client::harness::named::{Does, Instead, Named, Says, fails};
+use roomkit_providers_client::harness::named::{Does, Instead, Named, Says};
 use roomkit_providers_client::harness::{Fixture, Replays};
 use serde_json::Value;
 
@@ -40,16 +40,7 @@ impl Replays for OpenRouterImage {
 /// The cases answered otherwise than Python.
 const NAMED: Named = Named {
     questioned_otherwise: &[],
-    only_python: &[(
-        "never_connected",
-        "Python's transport raises a connection error before any connection, which reads as \
-         a request that never left: it may be tried again. The fake accepts every connection, \
-         so the one it refuses is made then closed, which the client reads as lost once sent: \
-         final. A connection that cannot be made may be tried again \
-         (a_connection_never_made_may_be_tried_again).",
-        &["the failure's retryable differs"],
-        fails(None, false, "the connection to the provider failed"),
-    )],
+    only_python: &[],
     by_its_own_rule: &[(
         "a_refusal_of_a_long_body",
         "The shared client bounds every failure's text to 500 characters, the provider's own \
@@ -73,7 +64,7 @@ async fn every_generation_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     let (as_python, named) =
         replayed_or_named::<OpenRouterImage>(&fixture, &NAMED, IMAGE_GENERATE).await;
-    assert_eq!((as_python, named), (37, 2));
+    assert_eq!((as_python, named), (38, 1));
 }
 
 #[tokio::test]

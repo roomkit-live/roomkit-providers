@@ -10,7 +10,7 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 use tokio_rustls::TlsAcceptor;
@@ -160,11 +160,12 @@ struct Told {
     turned_away: Notify,
 }
 
-/// A local port a fake listens on. Fakes that serve one after the other may
-/// share one: a port a server closed its connections on stays taken for a
-/// minute, and a test that opens hundreds of them leaves none to open.
+/// A local port a fake listens on, and one beside it that nothing listens
+/// on ([`refusing`](Self::refusing)). Fakes that serve one after the other
+/// may share one: a port a server closed its connections on stays taken for
+/// a minute, and a test that opens hundreds of them leaves none to open.
 #[derive(Clone, Debug)]
-pub struct Door(Arc<TcpListener>);
+pub struct Door(Arc<TcpListener>, Arc<TcpSocket>);
 
 impl std::fmt::Debug for Fake {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -175,9 +176,20 @@ impl std::fmt::Debug for Fake {
 }
 
 impl Door {
-    /// A port of its own on this machine.
+    /// A port of its own on this machine, and one nothing listens on.
     pub async fn open() -> Self {
-        Self(Arc::new(TcpListener::bind("127.0.0.1:0").await.unwrap()))
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let refusing = TcpSocket::new_v4().unwrap();
+        refusing.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        Self(Arc::new(listener), Arc::new(refusing))
+    }
+
+    /// A port of this machine whose every connection the system refuses
+    /// (`ECONNREFUSED`): bound and held, so that no other takes it, and
+    /// never listened on.
+    #[must_use]
+    pub fn refusing(&self) -> SocketAddr {
+        self.1.local_addr().unwrap()
     }
 }
 
