@@ -23,5 +23,5 @@ class UzuConfig(Config, vendor="uzu"):
         return value
 
 
-class Uzu(Provider[UzuConfig], config=UzuConfig):
+class Uzu(Provider[UzuConfig], config=UzuConfig, metadata=("uzu_sampling",)):
     """Download the selected model on first use and generate locally with Metal."""

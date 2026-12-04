@@ -45,8 +45,11 @@ _SAID_LIMIT = 500
 _SECRET_MIN = 8
 _MARK = "[***]"
 
-# A host may store non-JSON values and credentials in request metadata.
-# Only Uzu's explicitly scoped sampling options cross in request JSON.
+# What crosses of a context: the members of the contract's request, and of
+# its metadata only the members a provider's class statement names
+# (``metadata=``), which its provider reads. A host may leave in the
+# metadata what has no JSON form, and the credential of one request crosses
+# apart.
 _REQUEST = {
     "messages",
     "system_prompt",
@@ -58,8 +61,6 @@ _REQUEST = {
     "tools",
     "response_schema",
 }
-
-_UZU_REQUEST = {**dict.fromkeys(_REQUEST, True), "metadata": {"uzu_sampling"}}
 
 # The events one crossing of a stream brings back, read as RoomKit's models
 # by their ``type``.
@@ -124,6 +125,10 @@ class Provider[C: BaseModel](AIProvider):
         class Vendor(Provider[VendorConfig | RoomKitVendorConfig], config=VendorConfig):
             ...
 
+    A provider that reads members of a request's metadata names them there
+    (``metadata=("vendor_options",)``): they cross with the request, and no
+    other member of the metadata does.
+
     It writes no ``__init__``: the provider is built here, from its
     configuration alone, and every entry into the native module goes through
     this class.
@@ -136,7 +141,17 @@ class Provider[C: BaseModel](AIProvider):
     """The provider's curated catalogue, as a JSON list, read once when the
     class is defined: reading it later asks nothing of the native module."""
 
-    def __init_subclass__(cls, *, config: type[Config] | None = None, **kwargs: Any) -> None:
+    _crossing: ClassVar[set[str] | dict[str, Any]] = _REQUEST
+    """What crosses of a context, as pydantic's ``include`` reads it: the
+    request's members, with the metadata's the class statement names."""
+
+    def __init_subclass__(
+        cls,
+        *,
+        config: type[Config] | None = None,
+        metadata: tuple[str, ...] = (),
+        **kwargs: Any,
+    ) -> None:
         super().__init_subclass__(**kwargs)
         if config is None:
             # A class derived from a provider's is that provider's.
@@ -144,6 +159,8 @@ class Provider[C: BaseModel](AIProvider):
                 raise TypeError("a provider's class names its configuration (config=...)")
             return
         cls._configured_by = config
+        if metadata:
+            cls._crossing = {**dict.fromkeys(_REQUEST, True), "metadata": set(metadata)}
         _process.enter()
         with failing_as_roomkit():
             cls._catalogue = _native.catalogue(config._vendor)
@@ -244,8 +261,7 @@ class Provider[C: BaseModel](AIProvider):
         JSON form is refused as a provider refuses a request before it
         sends it, in words that hold no key the context lends."""
         try:
-            fields = _UZU_REQUEST if self._label == "uzu" else _REQUEST
-            return context.model_dump_json(include=fields)
+            return context.model_dump_json(include=self._crossing)
         except PydanticSerializationError as refused:
             said = _without(f"the request is refused: {refused}", request_key(context))
             raise ProviderError(

@@ -17,7 +17,15 @@ from roomkit import (
     TextContent,
     WebSocketChannel,
 )
-from roomkit.providers.ai import AIContext, AIMessage, AITool, ProviderError, StreamThinkingDelta
+from roomkit.providers.ai import (
+    AIContext,
+    AIMessage,
+    AIResponse,
+    AITool,
+    ProviderError,
+    StreamThinkingDelta,
+)
+from roomkit_providers import _native
 from roomkit_providers.llm.uzu import Uzu, UzuConfig
 
 
@@ -78,6 +86,27 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(ProviderError, "Apple Silicon"):
                     Uzu(config)
             self.assertFalse(await asyncio.to_thread(cache.exists))
+
+
+@unittest.skipUnless(hasattr(_native, "_scripted"), "needs the binding's `testing` feature")
+class SamplingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_of_the_metadata_its_sampling_options_alone_cross(self) -> None:
+        """Uzu's sampling options cross with the request, on any host: of
+        the metadata, they alone do, beside the key of one request, which
+        crosses apart and is written masked."""
+        answer = AIResponse(content="Mars").model_dump(
+            mode="json", exclude={"tasks", "observations"}
+        )
+        held = _native._scripted(json.dumps({"responses": [answer, answer]}))
+        provider = Uzu._over(held.provider())
+        options = {"top_k": 16, "seed": 42}
+        context = AIContext(
+            metadata={"uzu_sampling": options, "api_key": "placeholder-key", "session": object()}
+        )
+        await provider.generate(context)
+        [event async for event in provider.generate_structured_stream(context)]
+        for asked in json.loads(held.asked_json()):
+            self.assertEqual(asked["metadata"], {"uzu_sampling": options, "api_key": "**********"})
 
 
 @unittest.skipUnless(os.environ.get("ROOMKIT_UZU_TEST_CACHE"), "requires a cached Qwen3.5-0.8B-M")

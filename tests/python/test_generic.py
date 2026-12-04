@@ -21,7 +21,9 @@ overrides nothing shared and changes nothing shared as it is imported:
   shared makers of a webhook's readers its kind has;
 - its classes derive from the two shared classes alone, with the keywords
   those take: an SMS or an RCS provider's also states what it takes of its
-  own (`keys=`, `verify=`, and for SMS `mms=`), each a literal;
+  own (`keys=`, `verify=`, and for SMS `mms=`), and a language model's
+  provider the members of a request's metadata it reads (`metadata=`), each
+  a literal;
 - beside them, an SMS, an RCS or a Messenger vendor's module assigns its
   webhook's readers, each a call of a shared maker of literal arguments, the first
   its vendor's name;
@@ -180,9 +182,14 @@ OF_A_CONFIGURATION = {"vendor", "stands_for", "decided", "rewritten", "urls", "k
 OF_A_PROVIDER = {"config"}
 # What a provider's class statement states beside, by its kind: the
 # arguments an SMS or an RCS provider's constructor and signature check
-# take of their own, and whether an SMS provider joins a split MMS. A kind
+# take of their own, whether an SMS provider joins a split MMS, and the
+# members of a request's metadata a language model's provider reads. A kind
 # not listed states nothing beside.
-OWN_OF_A_KIND = {"sms": {"keys", "verify", "mms"}, "rcs": {"keys", "verify"}}
+OWN_OF_A_KIND = {
+    "sms": {"keys", "verify", "mms"},
+    "rcs": {"keys", "verify"},
+    "llm": {"metadata"},
+}
 OF_A_KIND_S_PROVIDER = set().union(*OWN_OF_A_KIND.values())
 # The shared makers of a vendor's webhook readers, each by the shared
 # module that defines it: a vendor's module of a kind listed in
