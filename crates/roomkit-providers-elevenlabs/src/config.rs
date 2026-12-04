@@ -43,7 +43,7 @@ impl ElevenLabsConfig {
         Self {
             api_key: api_key.into(),
             voice_id: "21m00Tcm4TlvDq8ikWAM".into(),
-            model_id: "eleven_multilingual_v2".into(),
+            model_id: "eleven_v4_turbo".into(),
             output_format: "mp3_44100_128".into(),
             stability: 0.5,
             similarity_boost: 0.75,

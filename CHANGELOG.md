@@ -19,7 +19,7 @@ nothing has been released yet.
 
 ### Added
 
-- ElevenLabs synthesizes complete audio clips and streams speech from a text string. A speaker example plays PCM as it arrives.
+- ElevenLabs synthesizes complete audio clips and streams speech using Eleven v4 Turbo by default. Its speaker example plays PCM as it arrives and accepts a model override through `ELEVENLABS_MODEL_ID`. Set `model_id` to `eleven_multilingual_v2` for the previous default.
 
 - Deepgram speech recognition transcribes audio in batches or streams through the RoomKit STT interface. A microphone example displays partial and final results.
 

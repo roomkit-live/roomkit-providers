@@ -51,7 +51,7 @@ async fn a_complete_clip_uses_the_chosen_voice_and_contains_its_text_and_audio()
                 assert_eq!(q["output_format"], "pcm_16000");
                 assert_eq!(headers["xi-api-key"], "fixture");
                 assert_eq!(body["text"], "Hello there");
-                assert_eq!(body["model_id"], "eleven_multilingual_v2");
+                assert_eq!(body["model_id"], "eleven_v4_turbo");
                 assert_eq!(body["voice_settings"]["use_speaker_boost"], true);
                 [0, 1, 2, 3].to_vec()
             },

@@ -27,8 +27,8 @@ async fn main() -> Result<(), ChannelError> {
     } else {
         &text
     };
-    let mut config = ElevenLabsConfig::new(key);
-    config.output_format = "pcm_16000".into();
+    let model = std::env::var("ELEVENLABS_MODEL_ID").ok();
+    let config = speaker_config(key, model.as_deref());
     let provider = ElevenLabsTtsProvider::new(config)?;
     let voice = std::env::var("ELEVENLABS_VOICE_ID").ok();
     let mut audio = provider.synthesize_stream(text, voice.as_deref(), None);
@@ -37,4 +37,22 @@ async fn main() -> Result<(), ChannelError> {
         output.writer.write_all(&chunk.data).await?;
     }
     output.finish().await
+}
+
+fn speaker_config(key: String, model: Option<&str>) -> ElevenLabsConfig {
+    let mut config = ElevenLabsConfig::new(key);
+    if let Some(model) = model {
+        config.model_id = model.into();
+    }
+    config.output_format = "pcm_16000".into();
+    config
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_model_override_replaces_the_provider_default() {
+        let config = super::speaker_config("offline".into(), Some("eleven_v4"));
+        assert_eq!(config.model_id, "eleven_v4");
+    }
 }

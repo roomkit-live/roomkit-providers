@@ -1,13 +1,44 @@
-# Deepgram speech recognition
+# roomkit-providers-deepgram
 
-`DeepgramSttProvider` implements RoomKit’s `SttProvider` for batch and streaming recognition.
-A stream returns partial and final transcripts. The language on a result comes from Deepgram.
+The Deepgram speech-to-text provider for RoomKit. `DeepgramSttProvider`
+implements `SttProvider`. Use `transcribe` for a recording or
+`transcribe_stream` for partial and final transcripts as someone speaks.
 
-To transcribe the default microphone, export `DEEPGRAM_API_KEY` and run the example.
+```rust
+use roomkit::{ChannelError, voice::{AudioChunk, SttAudio, SttProvider}};
+use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider};
 
-```sh
-STT_LANGUAGE=fr cargo run -p roomkit-providers-deepgram --features microphone --example stt_deepgram_mic
+async fn transcribe(pcm: Vec<u8>) -> Result<String, ChannelError> {
+    let config = DeepgramConfig::new(std::env::var("DEEPGRAM_API_KEY")?);
+    let provider = DeepgramSttProvider::new(config)?;
+    let audio = SttAudio::Chunk(AudioChunk::new(pcm.into()));
+    Ok(provider.transcribe(audio, Some("en")).await?.text)
+}
 ```
 
-Press Ctrl+C to finish and receive the final words. To use recorded input, append
-`-- --pcm speech.pcm`. The file must contain mono signed 16-bit little-endian PCM at 16 kHz.
+## Audio and transcripts
+
+The snippet takes mono signed 16-bit little-endian PCM at 16 kHz.
+`transcribe` also accepts an `AudioFrame` or an `AudioContent` with a URL
+that Deepgram can fetch. `DeepgramConfig::new` defaults to `nova-2` and
+English, with punctuation and smart formatting enabled. Pass `None`
+for the language to use the configured one.
+
+`transcribe_stream` accepts a stream of `AudioChunk`s. Check
+`TranscriptionResult.is_final` before committing the words to a transcript.
+The result carries the detected language when Deepgram reports it.
+
+## Microphone example
+
+Export `DEEPGRAM_API_KEY` and run the
+[microphone example](examples/stt_deepgram_mic/main.rs) from the repository root.
+On Debian or Ubuntu, building the `microphone` feature requires `pkg-config`
+and `libasound2-dev`.
+
+```sh
+STT_LANGUAGE=fr cargo run --locked -p roomkit-providers-deepgram --features microphone --example stt_deepgram_mic
+```
+
+The example defaults to French and prints each partial and final transcript.
+Press Ctrl+C to receive the last words. Append `-- --pcm speech.pcm` to feed
+a raw 16 kHz mono PCM16 recording through the same stream.

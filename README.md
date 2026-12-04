@@ -245,6 +245,8 @@ provider.
 | `crates/roomkit-providers-mistral` | The Mistral provider (`Mistral`): whole answers, streams and the model listing on Mistral's chat completions, its configuration (`MistralConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-ollama` | The Ollama provider (`Ollama`): whole answers, streams of JSON lines and the listing of the models a server holds, on Ollama's native API, its configuration (`OllamaConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
+| [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
+| [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-messenger` | The Facebook Messenger provider (`FacebookMessenger`): a room's message sent through the Send API, its webhook's signature checked, its webhook read (`parse_messenger_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, what its signature check decides, and what its webhook reader makes of a payload |
@@ -366,6 +368,8 @@ The [order-status skill](rust-examples/gpt_live/skills/order-status/SKILL.md) gu
 conversation. The [Rust handler](rust-examples/gpt_live/orders.rs) supplies the status.
 To run a standalone copy, place the skill at `skills/order-status/SKILL.md` beside the binary.
 
+## Standalone speech examples
+
 ### ElevenLabs speaker synthesis
 
 With `ELEVENLABS_API_KEY` exported and FFmpeg's `ffplay` on the path, speak a sentence on the default output device:
@@ -374,7 +378,7 @@ With `ELEVENLABS_API_KEY` exported and FFmpeg's `ffplay` on the path, speak a se
 cargo run -p roomkit-providers-elevenlabs --example tts_elevenlabs_speaker -- "Hello, this is RoomKit."
 ```
 
-Set `ELEVENLABS_VOICE_ID` to select a voice. The [example](crates/roomkit-providers-elevenlabs/examples/tts_elevenlabs_speaker/main.rs) also accepts `--stdout` to write raw 16 kHz mono PCM16.
+The example uses Eleven v4 Turbo for low-latency playback. Set `ELEVENLABS_MODEL_ID` to try another model or `ELEVENLABS_VOICE_ID` to select a voice. Use `--stdout` to write raw 16 kHz mono PCM16. [ElevenLabs provider and example](crates/roomkit-providers-elevenlabs/README.md)
 
 ### Deepgram microphone transcription
 
