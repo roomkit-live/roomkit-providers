@@ -86,24 +86,46 @@ pub fn final_refusal(error: impl Into<String>) -> ProviderResult {
 /// `failure`, of a send that goes out as several messages, once the
 /// messages before it went out with the results `sent`, as Python's
 /// `partly_sent`: a retry sends the whole event again, so once one went
-/// out the failure is declared not retryable, and carries what went out,
-/// the first message's id as `provider_message_id` and every id in
-/// `metadata["sent_message_ids"]`. With nothing sent, `failure` as it is.
+/// out the failure is declared not retryable, and carries what went out as
+/// [`fully_sent`] names it: the first message's id as
+/// `provider_message_id` and every id in `metadata["sent_message_ids"]`.
+/// With nothing sent, `failure` as it is.
 #[must_use]
 pub fn partly_sent(mut failure: ProviderResult, sent: &[ProviderResult]) -> ProviderResult {
     if sent.is_empty() {
         return failure;
     }
-    let ids: Vec<String> = sent
-        .iter()
-        .filter_map(|result| result.provider_message_id.clone())
-        .filter(|id| !id.is_empty())
-        .collect();
+    let ids = ids_of(sent);
     failure.provider_message_id = ids.first().cloned();
     let metadata = &mut failure.metadata;
     metadata.insert("retryable".to_owned(), Value::Bool(false));
     metadata.insert("sent_message_ids".to_owned(), Value::from(ids));
     failure
+}
+
+/// The result of a send that went out whole as the messages `sent`, in
+/// order, as Python's `fully_sent`: its first message's id as
+/// `provider_message_id`, and every id in `metadata["sent_message_ids"]`,
+/// as [`partly_sent`] names the messages a failure leaves sent. A provider
+/// that can send an event as several messages answers every success so,
+/// one message or many.
+#[must_use]
+pub fn fully_sent(sent: &[ProviderResult]) -> ProviderResult {
+    let ids = ids_of(sent);
+    let mut result = ProviderResult::new(true);
+    result.provider_message_id = ids.first().cloned();
+    result
+        .metadata
+        .insert("sent_message_ids".to_owned(), Value::from(ids));
+    result
+}
+
+/// The ids of the messages of `sent` that have one, in order.
+fn ids_of(sent: &[ProviderResult]) -> Vec<String> {
+    sent.iter()
+        .filter_map(|result| result.provider_message_id.clone())
+        .filter(|id| !id.is_empty())
+        .collect()
 }
 
 /// `value` as Python's `str()` writes what JSON reads it as, which a
@@ -367,6 +389,29 @@ mod tests {
             r#"{"description":"busy","retryable":false,"sent_message_ids":["1","3"]}"#
         );
         let no_id = partly_sent(failure(), &[sent(Some(""))]);
+        assert_eq!(no_id.provider_message_id, None);
+        assert_eq!(no_id.metadata["sent_message_ids"], json!([]));
+    }
+
+    /// Python's `fully_sent`: a send that went out whole names its first
+    /// message, and lists every id, one message or many.
+    #[test]
+    fn a_send_that_went_out_whole_names_its_first_message_and_every_id() {
+        let sent = |id: Option<&str>| ProviderResult {
+            provider_message_id: id.map(str::to_owned),
+            ..ProviderResult::new(true)
+        };
+        let whole = fully_sent(&[sent(Some("1")), sent(None), sent(Some("3"))]);
+        assert!(whole.success);
+        assert_eq!(whole.provider_message_id.as_deref(), Some("1"));
+        assert_eq!(
+            serde_json::to_value(&whole.metadata).unwrap().to_string(),
+            r#"{"sent_message_ids":["1","3"]}"#
+        );
+        let alone = fully_sent(&[sent(Some("7"))]);
+        assert_eq!(alone.provider_message_id.as_deref(), Some("7"));
+        assert_eq!(alone.metadata["sent_message_ids"], json!(["7"]));
+        let no_id = fully_sent(&[sent(None)]);
         assert_eq!(no_id.provider_message_id, None);
         assert_eq!(no_id.metadata["sent_message_ids"], json!([]));
     }

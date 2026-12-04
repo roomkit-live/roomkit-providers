@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_voicemeup_sms_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "73a2d8a1e5f1622361c5b1a817e01da90f7eb32a",
+ "roomkit_commit": "21ac398a9d59cd0768f57434e29f4fc0129832a7",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -116,7 +116,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -216,7 +220,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -316,7 +324,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -416,7 +428,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -516,7 +532,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -616,7 +636,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -716,7 +740,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -816,7 +844,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -916,7 +948,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -1017,7 +1053,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -1126,7 +1166,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -1536,7 +1580,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -1642,7 +1690,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -1762,7 +1814,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -1869,7 +1925,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -1969,7 +2029,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -2129,7 +2193,12 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -2354,9 +2423,15 @@
    "expected": {
     "result": {
      "success": true,
-     "provider_message_id": "h-3",
+     "provider_message_id": "h-1",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "h-1",
+       "h-2",
+       "h-3"
+      ]
+     }
     },
     "measures": [
      {
@@ -2530,7 +2605,12 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -2697,7 +2777,12 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -2865,7 +2950,12 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -3033,7 +3123,12 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -3870,7 +3965,11 @@
      "success": true,
      "provider_message_id": "h-1",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "h-1"
+      ]
+     }
     },
     "measures": [
      {
@@ -3978,7 +4077,11 @@
      "success": true,
      "provider_message_id": "h-2",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "h-2"
+      ]
+     }
     },
     "measures": [
      {
@@ -4078,7 +4181,9 @@
      "success": true,
      "provider_message_id": null,
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": []
+     }
     },
     "measures": [
      {
@@ -4173,7 +4278,9 @@
      "success": true,
      "provider_message_id": null,
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": []
+     }
     },
     "measures": [
      {
@@ -4273,7 +4380,9 @@
      "success": true,
      "provider_message_id": null,
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": []
+     }
     },
     "measures": [
      {
@@ -4367,7 +4476,9 @@
      "success": true,
      "provider_message_id": null,
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": []
+     }
     },
     "measures": [
      {
@@ -4456,7 +4567,9 @@
      "success": true,
      "provider_message_id": null,
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": []
+     }
     },
     "measures": [
      {
@@ -4556,7 +4669,9 @@
      "success": true,
      "provider_message_id": null,
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": []
+     }
     },
     "measures": [
      {
@@ -6653,7 +6768,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -6754,7 +6873,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -6855,7 +6978,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -6956,7 +7083,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -7058,7 +7189,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -7159,7 +7294,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {
@@ -7261,7 +7400,11 @@
      "success": true,
      "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
     },
     "measures": [
      {

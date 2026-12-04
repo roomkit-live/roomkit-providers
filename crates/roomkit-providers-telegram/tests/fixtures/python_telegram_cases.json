@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_telegram_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "b12db754a4ddd05e4936c7d99b55b5c3f145de20",
+ "roomkit_commit": "dfdce1e754dc5d44791d247da435559b96dcd066",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -79,7 +79,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -176,7 +180,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -258,7 +266,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -340,7 +352,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -452,7 +468,12 @@
      "success": true,
      "provider_message_id": "1",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "1",
+       "2"
+      ]
+     }
     },
     "measures": [
      {
@@ -618,7 +639,13 @@
      "success": true,
      "provider_message_id": "1",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "1",
+       "2",
+       "3"
+      ]
+     }
     },
     "measures": [
      {
@@ -717,7 +744,11 @@
      "success": true,
      "provider_message_id": "5",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "5"
+      ]
+     }
     },
     "measures": [
      {
@@ -911,7 +942,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -1018,7 +1053,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -1101,7 +1140,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -1250,7 +1293,11 @@
      "success": true,
      "provider_message_id": "9",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "9"
+      ]
+     }
     },
     "measures": [
      {
@@ -1367,7 +1414,12 @@
      "success": true,
      "provider_message_id": "9",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "9",
+       "10"
+      ]
+     }
     },
     "measures": [
      {
@@ -1497,7 +1549,11 @@
      "success": true,
      "provider_message_id": "11",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "11"
+      ]
+     }
     },
     "measures": [
      {
@@ -1611,7 +1667,11 @@
      "success": true,
      "provider_message_id": "12",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "12"
+      ]
+     }
     },
     "measures": [
      {
@@ -1801,7 +1861,11 @@
      "success": true,
      "provider_message_id": "13",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "13"
+      ]
+     }
     },
     "measures": [
      {
@@ -1885,7 +1949,11 @@
      "success": true,
      "provider_message_id": "14",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "14"
+      ]
+     }
     },
     "measures": [
      {
@@ -1984,7 +2052,11 @@
      "success": true,
      "provider_message_id": "15",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "15"
+      ]
+     }
     },
     "measures": [
      {
@@ -2110,7 +2182,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2193,7 +2269,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2302,7 +2382,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2378,7 +2462,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2456,7 +2544,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2533,7 +2625,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2608,7 +2704,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2683,7 +2783,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2755,7 +2859,11 @@
      "success": true,
      "provider_message_id": "7",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "7"
+      ]
+     }
     },
     "measures": [
      {
@@ -7176,7 +7284,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {

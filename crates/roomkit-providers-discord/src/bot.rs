@@ -211,7 +211,7 @@ impl DiscordBot {
             provider_message_id: Some(id),
             ..ProviderResult::new(true)
         };
-        Ok((sent, None))
+        Ok((delivery::fully_sent(&[sent]), None))
     }
 
     /// Python's `send_reaction(channel_id, message_id, emoji)`.
