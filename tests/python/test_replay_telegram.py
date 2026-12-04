@@ -24,7 +24,8 @@ from sms_replay import every_case
 from telegram_replay import TelegramReplays, every_reader, every_send, received, verified
 
 # The call the Rust replay names: the fake's refused connection, which the
-# provider names ReadError.
+# provider names RemoteProtocolError, as httpx names a connection closed
+# before its answer's head.
 BOT = TelegramReplays(
     vendor="botapi",
     provider=botapi.TelegramBot,

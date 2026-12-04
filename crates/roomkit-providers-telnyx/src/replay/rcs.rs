@@ -14,7 +14,7 @@ use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
 use roomkit_providers_client::harness::rcs::{
-    ASKED, CAPABLE, CHANNEL, Checked, Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses,
+    ASKED, CAPABLE, CHANNEL, Checked, Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses,
     replayed_or_named,
 };
 use roomkit_providers_client::harness::self_test::REQUEST;
@@ -84,24 +84,6 @@ impl Delivers for TelnyxRcs {
     }
 }
 
-/// Why a request that got no answer says the client's words.
-const TRANSPORT_WORDS: &str = "Python's result repeats what httpx says of a connection that \
-     failed (\"All connection attempts failed\", \"peer closed connection without sending \
-     complete message body\"). The shared client says the same of both, in its own words, \
-     which name no URL.";
-
-/// A named case of a request that got no answer: one request, a failed
-/// result in the client's words.
-const fn lost(name: &'static str) -> Entry {
-    let does = Does::Delivers(false, Some("the connection to the provider failed"));
-    (
-        name,
-        TRANSPORT_WORDS,
-        &["the result"],
-        Instead { requests: 1, does },
-    )
-}
-
 /// Why an answer of success Python cannot read is no error of Python's
 /// class.
 const PYTHON_READER: &str = "Python lets its own reader's error out of send and of \
@@ -158,7 +140,7 @@ const NAMED: Named = Named {
         ),
         no_json("a_capability_answer_that_is_no_json"),
     ],
-    by_its_own_rule: &[lost("refused"), lost("lost_midway")],
+    by_its_own_rule: &[REFUSED],
 };
 
 #[tokio::test]
@@ -166,7 +148,7 @@ async fn every_send_and_check_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TelnyxRcs>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (88, 11));
+    assert_eq!((as_python, named), (89, 10));
 }
 
 // The replay compares what it says it compares: each wrong refused.

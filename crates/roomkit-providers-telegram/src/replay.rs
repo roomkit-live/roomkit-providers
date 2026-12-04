@@ -169,10 +169,10 @@ impl Telegrams for TelegramBot {
 
 /// Why a connection the fake refuses is named otherwise.
 const REFUSED_BY_THE_FAKE: &str = "Python's fake raises httpx's ConnectError, which its \
-     result names. The replay's fake takes the connection and closes it unanswered: the \
-     connection was made, then lost, which the provider names ReadError, as httpx names a \
-     connection lost while its answer is read. A connection the host refuses is named \
-     ConnectError.";
+     result names. The replay's fake takes the connection and closes it once the request is \
+     read: the provider names that RemoteProtocolError, as httpx names a connection closed \
+     before its answer's head. A connection the system refuses is named ConnectError (the \
+     client's test of transport failures, RMK-2469).";
 
 /// The cases answered otherwise than Python.
 const NAMED: Named = Named {
@@ -184,7 +184,7 @@ const NAMED: Named = Named {
         &["the result"],
         Instead {
             requests: 1,
-            does: Does::Delivers(false, Some("ReadError")),
+            does: Does::Delivers(false, Some("RemoteProtocolError")),
         },
     )],
 };

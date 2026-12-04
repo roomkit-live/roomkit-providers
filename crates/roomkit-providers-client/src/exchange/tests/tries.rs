@@ -137,7 +137,9 @@ async fn the_wait_an_answer_asks_for_is_the_one_taken() {
 // connection could not be made never left; one whose answer was lost had
 // left (RFC §25.2), and how far its answer came: a body cut after the
 // head says how its head framed it, and what came of it; an error the
-// system numbers (a reset, a refusal) carries its number.
+// system numbers (a reset, a refusal) carries its number. Each is named,
+// and a delivery provider words it, as Python's: the class of what httpx2
+// raises for it on a real connection, and `str()` of it (RMK-2469).
 #[tokio::test]
 async fn a_transport_failure_says_how_far_its_request_went() {
     let reset = ErrorKind::ConnectionReset;
@@ -156,12 +158,23 @@ async fn a_transport_failure_says_how_far_its_request_went() {
         cut,
         os_error: None,
     };
+    let exit = crate::harness::exit("test", []);
+    let mut worded = Vec::new();
+    let mut word = |failure: &crate::Failure| {
+        let class = crate::failure::httpx_raised(failure.transport_of().unwrap()).class;
+        let result = crate::delivery::unanswered(&exit, failure);
+        worded.push((class, result.error.unwrap_or_default()));
+    };
     let disconnected = client.send(call(&url)).await.unwrap_err();
+    word(&disconnected);
     assert_eq!(disconnected.transport_of(), Some(transport(false, None)));
     let chunked = client.send(call(&url)).await.unwrap_err();
+    word(&chunked);
     let chunked_cut = transport(false, Some(Cut::Chunked));
     assert_eq!(chunked.transport_of(), Some(chunked_cut));
-    let was_reset = client.send(call(&url)).await.unwrap_err().transport_of();
+    let was_reset = client.send(call(&url)).await.unwrap_err();
+    word(&was_reset);
+    let was_reset = was_reset.transport_of();
     let code = was_reset.and_then(|transport| transport.os_error).unwrap();
     assert_eq!(std::io::Error::from_raw_os_error(code).kind(), reset);
     assert_eq!(
@@ -171,23 +184,17 @@ async fn a_transport_failure_says_how_far_its_request_went() {
             ..transport(false, None)
         })
     );
-    // A body whose head declares its length, cut before it is whole.
-    let cutting = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let cut_url = reqwest::Url::parse(&format!("http://{}{PATH}", cutting.local_addr().unwrap()));
-    let served = tokio::spawn(async move {
-        let (mut socket, _) = cutting.accept().await.unwrap();
-        let mut read = vec![0; 4096];
-        let _ = socket.read(&mut read).await.unwrap();
-        let head =
-            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 20\r\n\r\n";
-        socket
-            .write_all(format!("{head}{{\"error\": ").as_bytes())
-            .await
-            .unwrap();
-    });
-    let cut_url = cut_url.unwrap();
+    // A body whose head declares its length, cut before it is whole: its
+    // connection closed, then reset.
+    let (cut_url, served) = cutting_a_body(false).await;
     let length = client.send(call(&cut_url)).await.unwrap_err();
+    word(&length);
     served.await.unwrap();
+    let (reset_url, served) = cutting_a_body(true).await;
+    let length_reset = client.send(call(&reset_url)).await.unwrap_err();
+    word(&length_reset);
+    served.await.unwrap();
+    assert!(length_reset.transport_of().unwrap().os_error.is_some());
     let length_cut = Cut::Length {
         received: 10,
         expected: 20,
@@ -203,6 +210,7 @@ async fn a_transport_failure_says_how_far_its_request_went() {
     let closed = unlistened.local_addr().unwrap();
     let refused_url = reqwest::Url::parse(&format!("http://{closed}{PATH}")).unwrap();
     let refused = client.send(call(&refused_url)).await.unwrap_err();
+    word(&refused);
     let refused = refused.transport_of().unwrap();
     let code = refused.os_error.unwrap();
     let refusal = std::io::Error::from_raw_os_error(code).kind();
@@ -214,6 +222,50 @@ async fn a_transport_failure_says_how_far_its_request_went() {
             ..transport(true, None)
         }
     );
+    // What httpx2 2.17.1 raises for each on a real connection, and its
+    // words, which Python's delivery providers write (probe of RMK-2469):
+    // a reset has none.
+    let cut = "peer closed connection without sending complete message body";
+    let closed = "RemoteProtocolError";
+    assert_eq!(
+        worded,
+        [
+            (
+                closed,
+                "Server disconnected without sending a response.".to_owned()
+            ),
+            (closed, format!("{cut} (incomplete chunked read)")),
+            ("ReadError", String::new()),
+            (closed, format!("{cut} (received 10 bytes, expected 20)")),
+            ("ReadError", String::new()),
+            ("ConnectError", "All connection attempts failed".to_owned()),
+        ]
+    );
+}
+
+/// A server that answers once with a body whose head declares 20 bytes, and
+/// cuts it after 10 by closing its connection, or resetting it where
+/// `reset`; the URL it is reached at, and its task.
+async fn cutting_a_body(reset: bool) -> (reqwest::Url, tokio::task::JoinHandle<()>) {
+    let cutting = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = cutting.local_addr().unwrap();
+    let served = tokio::spawn(async move {
+        let (mut socket, _) = cutting.accept().await.unwrap();
+        let mut read = vec![0; 4096];
+        let _ = socket.read(&mut read).await.unwrap();
+        let head =
+            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: 20\r\n\r\n";
+        socket
+            .write_all(format!("{head}{{\"error\": ").as_bytes())
+            .await
+            .unwrap();
+        if reset {
+            socket.flush().await.unwrap();
+            socket.set_zero_linger().unwrap();
+        }
+    });
+    let url = reqwest::Url::parse(&format!("http://{address}{PATH}")).unwrap();
+    (url, served)
 }
 
 // A provider that reads every status itself is handed each answer whole: a

@@ -18,7 +18,7 @@ use roomkit_core::model::{Metadata, ProviderResult, python_float};
 use roomkit_core::rules::python_repr;
 use serde_json::Value;
 
-use crate::failure::retryable_status;
+use crate::failure::{httpx_raised, retryable_status};
 use crate::{Answered, Exit, Failure};
 
 mod length;
@@ -214,17 +214,23 @@ fn without_secrets(exit: &Exit, value: &mut Value) {
 
 /// The result of a delivery whose request got no answer, as Python's
 /// `handle_http_error` words what httpx raises: `timeout` for a request that
-/// outlasted its timeout, else the failure's words, as `failure` leaves
-/// through `exit`.
+/// outlasted its timeout, else `str()` of the exception ([`httpx_raised`]),
+/// empty for a reset, whose `ReadError` has no words. Where its words are
+/// not the client's to tell (a name that does not resolve, a certificate
+/// refused, a proxy's refusal), and for a failure that is no transport's,
+/// the failure's own words, as `failure` leaves through `exit`.
 #[must_use]
 pub fn unanswered(exit: &Exit, failure: &Failure) -> ProviderResult {
-    if failure
-        .transport_of()
-        .is_some_and(|transport| transport.timed_out)
-    {
+    let Some(transport) = failure.transport_of() else {
+        return failed(exit.leave(failure).message);
+    };
+    if transport.timed_out {
         return failed("timeout");
     }
-    failed(exit.leave(failure).message)
+    match httpx_raised(transport).words {
+        Some(words) => failed(words),
+        None => failed(exit.leave(failure).message),
+    }
 }
 
 /// Records how long a send's request took since `started`,

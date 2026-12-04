@@ -24,8 +24,8 @@ from roomkit_providers.messenger import facebook
 from sms_replay import every_case
 
 # A send the Rust replay names, for the same reasons as the SMS providers':
-# the client's words of a connection that failed, and the token a refusal
-# repeats handed on without it.
+# a refused connection the fake serves as one closed, and the token a
+# refusal repeats handed on without it.
 FACEBOOK = MessengerReplays(
     vendor="facebook",
     provider=facebook.FacebookMessenger,
@@ -33,7 +33,6 @@ FACEBOOK = MessengerReplays(
     module=facebook,
     sends={
         "refused": ["the result"],
-        "lost_midway": ["the result"],
         "a_refusal_that_repeats_the_token": ["the result"],
     },
 )
@@ -43,7 +42,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_facebook(self) -> None:
         counts, wrong = await every_send(FACEBOOK)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 82, "named": 3})
+        self.assertEqual(counts, {"as Python": 83, "named": 2})
 
 
 class EverySignatureAndWebhookIsAsPython(unittest.TestCase):
