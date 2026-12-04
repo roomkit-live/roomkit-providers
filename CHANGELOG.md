@@ -7,6 +7,13 @@ nothing has been released yet.
 
 ### Fixed
 
+- VoiceMeUp splits a text past 1000 characters into parts that join back to
+  it, byte for byte: each part ends after its last line break, where that
+  leaves it at least 500 characters, else after its last white space, else
+  at 1000 characters, where `textwrap` turned line breaks into spaces and
+  dropped the white space at each cut, and a text of spaces alone failed
+  with `No segments to send`, as RoomKit's Python `VoiceMeUpSMSProvider`
+  does (RMK-2405).
 - The Messenger provider sends a media as a Send API attachment, as
   RoomKit's Python provider now does (RMK-2394): a picture, a video, an
   audio file or a document is linked by its URL, a `data:` URI's bytes are

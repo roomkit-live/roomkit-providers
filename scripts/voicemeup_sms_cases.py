@@ -220,6 +220,56 @@ case(
     SMS_SEND,
     CONFIG,
     message(text(" " * 1001)),
+    queued(),
+    queued(),
+)
+# Each part keeps its 1000 characters up to the last line break that leaves
+# it at least 500, else up to its last white space, else all: joined, the
+# parts are the text (RMK-2405).
+case(
+    "a_paragraph_break_at_a_cut",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 990 + "\n\n" + "b" * 400)),
+    queued(),
+    queued(),
+)
+case(
+    "a_line_break_at_half_a_part",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 499 + "\n" + "b " * 400)),
+    queued(),
+    queued(),
+)
+case(
+    "a_line_break_early_in_a_part",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("Hi,\n" + "word " * 300)),
+    queued(),
+    queued(),
+)
+case(
+    "a_tab_at_a_cut",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 998 + "\t" + "b" * 400)),
+    queued(),
+    queued(),
+)
+case(
+    "line_breaks_of_crlf_over_1000_characters",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("\r\n".join(f"Line {at:03d}: done." for at in range(70)))),
+    queued(),
+    queued(),
 )
 case(
     "a_refusal_of_the_second_part",
@@ -496,18 +546,6 @@ annotate(
     CASES,
     "questioned",
     {
-        "lines_over_1000_characters": (
-            "A possible defect: a text of more than 1000 characters is split by "
-            "textwrap.wrap, which turns every newline into a space and every tab into spaces."
-        ),
-        "runs_of_spaces_over_1000_characters": (
-            "A possible defect: a text of more than 1000 characters loses the spaces where it "
-            "is cut, and those it starts and ends with."
-        ),
-        "spaces_alone_over_1000_characters": (
-            "A possible defect: a text of more than 1000 spaces raises RuntimeError('No "
-            "segments to send') out of send, no request sent."
-        ),
         "a_refusal_of_the_second_part": (
             "A difference to decide: a part refused after others were queued gives the "
             "refusal alone; the parts already sent are not said."

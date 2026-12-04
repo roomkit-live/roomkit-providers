@@ -4,7 +4,7 @@ reads, case by case, in three fixtures.
 
 - ``python_voicemeup_sms_cases.json``: each case builds
   ``VoiceMeUpSMSProvider`` and runs its ``send`` once against a fake of
-  VoiceMeUp's API (``httpx.MockTransport`` in place of the transport of the
+  VoiceMeUp's API (``httpx2.MockTransport`` in place of the transport of the
   client the provider makes: nothing leaves this script), and records the
   configuration, the request, each HTTP request and the answer the fake gave
   it, and what Python gave: its ``ProviderResult`` or the error it raised, and
@@ -18,9 +18,9 @@ reads, case by case, in three fixtures.
   payload, what the meta read converts to, and how ``parse_inbound`` joins the
   two webhooks of a split MMS (``voicemeup_sms_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it with a Python interpreter that has ``roomkit`` installed (its
+provider is on httpx2, in the core). Each fixture records the versions and
+the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import voicemeup_sms_inbound_cases
 import voicemeup_sms_signature_cases
 from roomkit.models.delivery import InboundMessage
@@ -103,7 +103,7 @@ def construct(config: dict[str, Any]) -> VoiceMeUpSMSProvider:
 
 
 def send(case: Case) -> dict[str, Any]:
-    return asyncio.run(send_run(case, construct))
+    return asyncio.run(send_run(case, construct, http=httpx2))
 
 
 def read(request: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
@@ -191,7 +191,7 @@ def inbound(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "VOICEMEUP_")
+    prepare(httpx2, "VOICEMEUP_")
     write_fixture(
         FIXTURES / "python_voicemeup_sms_cases.json",
         REPOSITORY,
@@ -199,6 +199,8 @@ def main() -> None:
         SEND_NOTES,
         CASES,
         send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_signature_cases.json",

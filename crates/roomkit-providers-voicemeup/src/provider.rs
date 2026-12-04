@@ -4,8 +4,8 @@
 //!
 //! A message with a picture is one request: the first picture's URL, and
 //! the text as its caption. A text is one request, or, longer than a part
-//! (1000 characters), the parts Python's `textwrap` cuts it into, sent one
-//! after the other: the first that fails ends the send, and the last
+//! (1000 characters), the parts it is cut into at a line break or a white
+//! space, which join back to it ([`split`]), sent one after the other: the first that fails ends the send, and the last
 //! result is the send's. The numbers are sent without their leading `+`.
 //! Each part is tried once. An answer of success is read as Python reads
 //! it: VoiceMeUp's JSON, whose `response_details` say whether the message
@@ -33,7 +33,7 @@ use serde_json::{Map, Value};
 
 use crate::VoiceMeUpConfig;
 use crate::mms::{ConfigureMmsOptions, Mms, TimedOut, Untimed};
-use crate::wrap::wrap;
+use crate::wrap::split;
 
 /// The name of the provider's failures.
 const PROVIDER: &str = "voicemeup";
@@ -266,7 +266,7 @@ impl VoiceMeUpSms {
             return self.part(&text, to, from, Some(picture)).await;
         }
         let mut last = None;
-        for part in &parts_of(text) {
+        for part in &parts_of(&text) {
             let result = self.part(part, to, from, None).await?;
             if !result.success {
                 return Ok(result);
@@ -320,13 +320,9 @@ impl VoiceMeUpSms {
 }
 
 /// The parts `text` is sent in, Python's `_split_message`: the text as it
-/// is when it fits in a part, else the parts `textwrap` cuts it into.
-fn parts_of(text: String) -> Vec<String> {
-    if text.chars().count() <= PART {
-        vec![text]
-    } else {
-        wrap(&text, PART)
-    }
+/// is when it fits in a part, else the parts [`split`] cuts it into.
+fn parts_of(text: &str) -> Vec<String> {
+    split(text, PART)
 }
 
 /// The result an answer of success says, as Python's `_parse_response`
@@ -452,13 +448,15 @@ mod tests {
     use super::*;
 
     /// A text that fits in a part is sent as it is, its new lines kept;
-    /// one character more and `textwrap` cuts it, as Python's does.
+    /// one character more and it is cut after its line break, kept, as
+    /// Python's is.
     #[test]
     fn a_text_of_a_part_is_sent_as_written() {
         let fits = format!("{}\n{}", "a".repeat(500), "b".repeat(499));
-        assert_eq!(parts_of(fits.clone()), vec![fits]);
+        assert_eq!(parts_of(&fits), vec![fits]);
         let over = format!("{}\n{}", "a".repeat(500), "b".repeat(500));
-        assert_eq!(parts_of(over), vec!["a".repeat(500), "b".repeat(500)]);
+        let cut = vec![format!("{}\n", "a".repeat(500)), "b".repeat(500)];
+        assert_eq!(parts_of(&over), cut);
     }
 
     /// An error whose code is `null` names no error, as Python's result

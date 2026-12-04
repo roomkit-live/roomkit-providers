@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_voicemeup_sms_cases.py",
- "roomkit_version": "0.117.0.dev0",
- "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "8527630bfb715f2e1ef022b5e25ad653f4ab673c",
  "roomkit_dirty": false,
  "httpx_version": "0.28.1",
  "pydantic_version": "2.13.5",

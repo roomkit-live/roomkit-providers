@@ -131,11 +131,12 @@ def sent(request: httpx.Request) -> dict[str, Any]:
 
 
 async def send_run(
-    case: Case, construct: Callable[[dict[str, Any]], SMSProvider]
+    case: Case, construct: Callable[[dict[str, Any]], SMSProvider], http: Any = httpx
 ) -> dict[str, Any]:
     """One send case, as the fixture writes it: the provider ``construct``
-    builds of the case's configuration."""
-    wire = Wire(case.name, case.replies, sent, http=httpx)
+    builds of the case's configuration, its client of ``http`` (httpx or
+    httpx2)."""
+    wire = Wire(case.name, case.replies, sent, http=http)
     return await sms_case(case, wire, lambda: construct(case.config))
 
 
