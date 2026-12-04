@@ -257,6 +257,11 @@ CASES: list[Case] = [
         [HTTPS],
     ),
     (
+        "a_proxy_whose_name_holds_a_full_width_letter_is_refused",
+        {"HTTPS_PROXY": "http://\uff50roxy.example:3128"},
+        [HTTPS],
+    ),
+    (
         "a_proxy_whose_host_holds_a_backslash",
         {"HTTPS_PROXY": "http://proxy.example\\.other.example:3128"},
         [HTTPS],

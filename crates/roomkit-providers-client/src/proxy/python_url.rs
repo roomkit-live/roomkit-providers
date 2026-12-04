@@ -7,6 +7,8 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
+mod idna_codec;
+
 /// The most characters of a URL Python's client reads.
 const LONGEST: usize = 65_536;
 
@@ -121,14 +123,6 @@ fn bracketed(inside: &str) -> Result<Host, Unread> {
     Ok(Host::Zoned(zoned))
 }
 
-/// Whether Python's IDNA codec refuses `name`, a name that holds a
-/// character past ASCII: one of its ASCII characters is neither a letter,
-/// a digit, a hyphen nor a dot. Any other it may read.
-fn idna_refuses(name: &str) -> bool {
-    let of_a_label = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '.');
-    name.chars().any(|c| c.is_ascii() && !of_a_label(c))
-}
-
 /// A host as Python's `encode_host` reads it: four numbers between dots
 /// must be an IPv4 address, a host in brackets an IPv6 one, a name past
 /// ASCII one its IDNA codec reads.
@@ -148,7 +142,7 @@ fn host_of(written: &str) -> Result<Host, Unread> {
     }
     if written.is_ascii() {
         Ok(Host::Name(written.to_ascii_lowercase()))
-    } else if idna_refuses(written) {
+    } else if idna_codec::encode_refuses(written) {
         Err(Unread::Invalid)
     } else {
         Ok(Host::International(written.to_owned()))

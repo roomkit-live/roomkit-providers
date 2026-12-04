@@ -161,7 +161,9 @@ An environment Python's client refuses when it is built is refused when the
 provider is built, as `the provider cannot be built: ...`, in words that
 repeat nothing of the variable: a proxy that is neither `http` nor `https`,
 a proxy that does not read as a URL (an address that is none, a port that
-is no number, a control character), an entry of `NO_PROXY` in Punycode
+is no number, a control character, a name past ASCII Python's IDNA codec
+refuses: `bü_cher.example`, a full-width letter), an entry of `NO_PROXY`
+in Punycode
 (`xn--bcher-kva.example`), which Python's IDNA codec fails on.
 
 Where the client differs from Python's:
@@ -175,8 +177,19 @@ Where the client differs from Python's:
 - **A proxy Python's client could not reach is refused when the provider is
   built**: one without a host, one whose port is past 65,535. So is a port
   of a proxy or of an entry of `NO_PROXY` written otherwise than in ASCII
-  digits (`+3128`, `٣١٢٨`), which Python's `int` reads, and an entry of
-  `NO_PROXY` written as a URL whose name is past ASCII (`https://ü.example`).
+  digits (`+3128`, `٣١٢٨`), which Python's `int` reads.
+- **A name past ASCII is held to Python's IDNA codec as far as this
+  client holds its rules**: a label that is empty, starts or ends with a
+  hyphen, or holds an ASCII sign other than a letter, a digit or a hyphen
+  (`-bücher.example`), a character IDNA 2008 takes in no label
+  (`☃.example`), one UTS 46 writes as another (`ｌlm.example`). A proxy so
+  named is refused and an entry of `NO_PROXY` so named is ignored, as with
+  Python's client. The codec's other rules are not held (a middle dot out
+  of its context, a character Unicode added after Python's database): a
+  proxy that breaks one is read here, where Python's client refuses it. An
+  entry of `NO_PROXY` written as a URL whose name is past ASCII and keeps
+  these rules (`https://ü.example`) is refused when the provider is built,
+  where Python's client reads it, or ignores it.
 - **A proxy's name holds letters, digits, hyphens, dots and underscores.**
   One that holds another sign (a backslash, a percent sign, a quote) is
   refused when the provider is built. Python's client takes it, and asks
@@ -188,9 +201,6 @@ Where the client differs from Python's:
   (`http://[fe80::1%25eth0]:3128`), which Python's client takes. Such an
   address among the entries of `NO_PROXY` (`fe80::1%eth0`) exempts no
   endpoint: the HTTP client reads no zone in an endpoint's URL.
-- **A proxy's name that IDNA 2008 forbids and UTS 46 maps** (a full-width
-  letter) is read here, as the name it maps to, where Python's client
-  refuses it when it is built.
 - **A proxy at an address of five numbers** (`http://1.2.3.4.5:80`), and one
   whose name holds a Punycode label that does not decode, are refused when
   the provider is built, where Python's client takes them as names.
