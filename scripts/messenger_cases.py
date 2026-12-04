@@ -412,6 +412,49 @@ case(
     message(),
     refused(429, graph_error(613, "Calls to this api have exceeded the rate limit.")),
 )
+# A Graph code Meta says to wait and retry on, answered under a 400: a
+# temporary failure, an application's rate limit, a user's (code 9,
+# subcode 2018352). A code that is no integer is none of them.
+case(
+    "a_temporary_failure_under_400",
+    REFUSAL,
+    MESSENGER_SEND,
+    CONFIG,
+    message(),
+    refused(400, graph_error(2, "An unexpected error has occurred. Please retry your request.")),
+)
+case(
+    "an_application_rate_limit_under_400",
+    REFUSAL,
+    MESSENGER_SEND,
+    CONFIG,
+    message(),
+    refused(400, graph_error(4, "Application request limit reached")),
+)
+case(
+    "a_user_sending_too_fast",
+    REFUSAL,
+    MESSENGER_SEND,
+    CONFIG,
+    message(),
+    refused(400, graph_error(9, "Too many messages", error_subcode=2018352)),
+)
+case(
+    "an_error_whose_code_is_true",
+    REFUSAL,
+    MESSENGER_SEND,
+    CONFIG,
+    message(),
+    refused(400, graph_error(True, "Invalid")),
+)
+case(
+    "an_error_whose_code_is_a_float",
+    REFUSAL,
+    MESSENGER_SEND,
+    CONFIG,
+    message(),
+    refused(400, graph_error(4.0, "Invalid")),
+)
 case(
     "an_error_without_a_code",
     REFUSAL,
@@ -595,18 +638,6 @@ annotate(
     CASES,
     "questioned",
     {
-        "a_message_id_that_is_no_text": (
-            "A possible defect: a 2xx answer whose message_id is a number raises pydantic's "
-            "ValidationError out of send, where every other failure is a result."
-        ),
-        "an_answer_that_is_a_list": (
-            "A possible defect: a 2xx answer that is a JSON list raises AttributeError out of "
-            "send, after the measure is written."
-        ),
-        "an_answer_that_is_no_json": (
-            "A possible defect: a 2xx answer that is no JSON raises JSONDecodeError out of "
-            "send, where every other failure is a result."
-        ),
         "a_refusal_that_repeats_the_token": (
             "A possible defect: a refusal's message is copied into the result's metadata as "
             "the Graph API wrote it, the page access token included."

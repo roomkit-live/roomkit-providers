@@ -13,12 +13,15 @@
 //! cannot be sent (a reference, a `data:` URI that does not decode, a media
 //! type holding a control character), `invalid_media`, before any request.
 //! An answer of success is read as Python reads it: the JSON object the
-//! Send API answers, whose `message_id` is the message's. Any other status is a
-//! failed result as Python's reads the Graph API's error, `graph_<code>`
-//! and its message, `http_<status>` where the body does not read; a request
-//! that got no answer is a failed result in Python's words. An answer of
-//! success read as JSON records how long its request took
-//! (`roomkit.delivery.send_ms`), as Python's does.
+//! Send API answers, whose `message_id` is the message's; one it cannot
+//! read (no JSON, no JSON object, a `message_id` that is no text) is a
+//! final `invalid_response`, as Meta may have sent the message. Any other
+//! status is a failed result as Python's reads the Graph API's error,
+//! `graph_<code>` and its message, `http_<status>` where the body does not
+//! read, declared retryable by the error's code or the answer's status
+//! (RFC §6.7); a request that got no answer is a failed result in Python's
+//! words. An answer of success read as JSON records how long its request
+//! took (`roomkit.delivery.send_ms`), as Python's does.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -31,7 +34,7 @@ use roomkit_core::model::{Metadata, ProviderResult, RoomEvent};
 use roomkit_providers_client::delivery::{
     self, json_of, python_str, record_send_ms, refused_as_said,
 };
-use roomkit_providers_client::failure::{own, past_mark};
+use roomkit_providers_client::failure::{own, past_mark, retryable_status};
 use roomkit_providers_client::multipart::{self, Part};
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{
@@ -48,6 +51,12 @@ const PROVIDER: &str = "messenger";
 
 /// The name `RoomKit` knows the provider by: Python's class.
 const NAME: &str = "FacebookMessengerProvider";
+
+/// The Graph error codes Meta says to wait and retry on, as Python's
+/// `_TRANSIENT_GRAPH_CODES`: a temporary failure (1, 2, 341, 368) and a
+/// rate limit reached (4, 17, 32, 613, the Business Use Case limits 80001
+/// and 80006, and 9, a user performing too many actions).
+const TRANSIENT_GRAPH_CODES: [i64; 11] = [1, 2, 4, 9, 17, 32, 341, 368, 613, 80001, 80006];
 
 /// No answer is waited for again: the provider makes one try, as Python's.
 const RETRY: Rule = Rule {
@@ -155,8 +164,7 @@ impl MessengerProvider for FacebookMessenger {
     ///
     /// # Errors
     ///
-    /// An answer of success Python cannot read: one that is no JSON, no
-    /// JSON object, or whose `message_id` is neither a text nor `null`.
+    /// An upload whose form cannot be written in a request.
     async fn send(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
         let sent = self.sent(event, to).await;
         sent.map_err(ChannelError::from)
@@ -187,8 +195,8 @@ impl MessengerProvider for FacebookMessenger {
 }
 
 impl FacebookMessenger {
-    /// The result of sending `event` to `to`, or the error of an answer of
-    /// success Python cannot read.
+    /// The result of sending `event` to `to`, or the error of an upload
+    /// whose form cannot be written.
     async fn sent(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ProviderError> {
         let Ok(messages) = messages_of(&event.content) else {
             return Ok(delivery::final_refusal("invalid_media"));
@@ -243,10 +251,11 @@ impl FacebookMessenger {
         if !(200..300).contains(&answered.status) {
             return Ok(graph_refused(&self.exit, &answered));
         }
-        let answer: Value = serde_json::from_slice(past_mark(&answered.body))
-            .map_err(|error| unread(&format!("the Send API's answer is no JSON: {error}")))?;
+        let Ok(answer) = serde_json::from_slice::<Value>(past_mark(&answered.body)) else {
+            return Ok(unreadable());
+        };
         record_send_ms(NAME, started);
-        result_of(&answer)
+        Ok(result_of(&answer))
     }
 
     /// The headers and the body of a form that uploads `upload`: the
@@ -270,9 +279,9 @@ impl FacebookMessenger {
             ),
         ];
         let (content_type, body) =
-            multipart::encoded(&parts).map_err(|unwritable| unread(&unwritable.to_string()))?;
+            multipart::encoded(&parts).map_err(|unwritable| unwritten(&unwritable.to_string()))?;
         let content_type = HeaderValue::from_str(&content_type)
-            .map_err(|_| unread("a form's content type cannot go in a header"))?;
+            .map_err(|_| unwritten("a form's content type cannot go in a header"))?;
         let mut headers = self.headers.clone();
         headers.insert(CONTENT_TYPE, content_type);
         Ok((headers, body))
@@ -298,48 +307,72 @@ fn headers_of(bearer: &str) -> Result<HeaderMap, Failure> {
 /// `code` as Python's `str` writes it (the status where it names none), and
 /// its `message` (an empty text for none) in the result's data; for a body
 /// Python's reader fails on (no JSON object, an error that is no object),
-/// `http_<status>`. What the server said is handed on without the token.
+/// `http_<status>`. Declared retryable for a transient status or a Graph
+/// code Meta says to retry on ([`transient`]), final otherwise. What the
+/// server said is handed on without the token.
 fn graph_refused(exit: &Exit, answered: &Answered) -> ProviderResult {
     let status = answered.status;
+    let unread =
+        || delivery::refused_with_status(status, delivery::failed(format!("http_{status}")));
     let Some(Value::Object(body)) = json_of(&answered.body) else {
-        return delivery::failed(format!("http_{status}"));
+        return unread();
     };
     let empty = serde_json::Map::new();
     let error = match body.get("error") {
         None => &empty,
         Some(Value::Object(error)) => error,
-        Some(_) => return delivery::failed(format!("http_{status}")),
+        Some(_) => return unread(),
     };
-    let code = error
-        .get("code")
-        .map_or_else(|| status.to_string(), python_str);
+    let stated = error.get("code");
+    let code = stated.map_or_else(|| status.to_string(), python_str);
     let message = error
         .get("message")
         .cloned()
         .unwrap_or_else(|| Value::from(""));
-    let data = Metadata::from_iter([("message".to_owned(), message)]);
+    let retryable = retryable_status(status) || transient(stated, status);
+    let data = Metadata::from_iter([
+        ("message".to_owned(), message),
+        ("retryable".to_owned(), Value::Bool(retryable)),
+    ]);
     refused_as_said(exit, &format!("graph_{code}"), data)
 }
 
+/// Whether a Graph error's `code`, the answer's `status` where it states
+/// none, is one Meta says to wait and retry on, as Python's `_transient`:
+/// an integer (no boolean, no float) of [`TRANSIENT_GRAPH_CODES`].
+fn transient(code: Option<&Value>, status: u16) -> bool {
+    let code = code.map_or(Some(i64::from(status)), Value::as_i64);
+    code.is_some_and(|code| TRANSIENT_GRAPH_CODES.contains(&code))
+}
+
 /// The result an answer of success says, as Python reads it: the message
-/// the Send API took, under its `message_id`.
-fn result_of(answer: &Value) -> Result<ProviderResult, ProviderError> {
+/// the Send API took, under its `message_id`; unreadable
+/// ([`unreadable`]) when the answer is no JSON object or its `message_id`
+/// is neither a text nor `null`.
+fn result_of(answer: &Value) -> ProviderResult {
     let Value::Object(answer) = answer else {
-        return Err(unread("the Send API's answer is no JSON object"));
+        return unreadable();
     };
     let id = match answer.get("message_id") {
         None | Some(Value::Null) => None,
         Some(Value::String(id)) => Some(id.clone()),
-        Some(_) => return Err(unread("the Send API's message_id is no text")),
+        Some(_) => return unreadable(),
     };
-    Ok(ProviderResult {
+    ProviderResult {
         provider_message_id: id,
         ..ProviderResult::new(true)
-    })
+    }
 }
 
-/// The error of an answer of success the provider cannot read: final.
-fn unread(message: &str) -> ProviderError {
+/// The result of an answer of success the provider cannot read, as
+/// Python's `_unreadable`: `invalid_response`, final, as Meta may have
+/// sent the message.
+fn unreadable() -> ProviderResult {
+    delivery::final_refusal("invalid_response")
+}
+
+/// The error of a form the provider cannot write.
+fn unwritten(message: &str) -> ProviderError {
     let options = ProviderErrorOptions {
         provider: PROVIDER.to_owned(),
         ..ProviderErrorOptions::default()

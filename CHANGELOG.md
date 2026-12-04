@@ -7,6 +7,13 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Messenger provider declares a Graph API refusal retryable or final,
+  as RoomKit's Python `FacebookMessengerProvider` does (RMK-2488):
+  retryable for a code Meta says to wait and retry on (1, 2, 4, 9, 17, 32,
+  341, 368, 613, 80001, 80006) or a transient status (408, 409, 429, 5xx),
+  final otherwise; it declared none. An answer of success it cannot read
+  (no JSON, no JSON object, a `message_id` that is no text) is a final
+  `invalid_response`, where `send` failed with an error.
 - The Buzz relay source words a proxy or a relay URL it refuses without the
   password of one written with no host (`http://user:s3cr/et`,
   `user:s3cret`, `wss://user:s3cret#f`), which its error and its log

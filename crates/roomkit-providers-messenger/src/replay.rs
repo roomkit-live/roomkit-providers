@@ -15,7 +15,7 @@ use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::messenger::{
     Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
-use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
+use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named};
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::webhook::{
     self, Check, Checks, FAILURE, READ_FAILURE, SIGNATURE, decided, parsed_all,
@@ -83,26 +83,6 @@ const fn lost(name: &'static str) -> Entry {
     )
 }
 
-/// Why an answer of success Python cannot read is no error of Python's
-/// class.
-const PYTHON_READER: &str = "Python lets its own reader's error out of send: json's \
-     JSONDecodeError, an AttributeError of an answer that is no dict, pydantic's \
-     ValidationError of a message_id that is no text. The provider fails with its own words, \
-     which say what it could not read.";
-
-/// A named case of an answer of success the provider cannot read, and what
-/// it says of it.
-const fn unread(name: &'static str, says: &'static str) -> Entry {
-    (name, PYTHON_READER, &["a "], fails(None, false, says))
-}
-
-/// A named case of an answer of success that is no JSON.
-const fn no_json(name: &'static str) -> Entry {
-    let says = Says::Holding("the Send API's answer is no JSON: ");
-    let does = Does::Fails(None, false, None, says);
-    (name, PYTHON_READER, &["a "], Instead { requests: 1, does })
-}
-
 /// Why a refusal that repeats the token is handed on without it.
 const KEY_REPEATED: &str = "Python's result copies the refusal's message into its data as \
      the Graph API wrote it, the page access token included. The provider hands it on with \
@@ -126,18 +106,7 @@ const NAMED: Named = Named {
             does: Does::Delivers(false, Some("graph_190")),
         },
     )],
-    only_python: &[
-        unread(
-            "a_message_id_that_is_no_text",
-            "the Send API's message_id is no text",
-        ),
-        unread(
-            "an_answer_that_is_a_list",
-            "the Send API's answer is no JSON object",
-        ),
-        no_json("an_answer_that_is_no_json"),
-        no_json("an_empty_answer"),
-    ],
+    only_python: &[],
     by_its_own_rule: &[
         lost("refused"),
         lost("lost_midway"),
@@ -171,7 +140,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<FacebookMessenger>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (70, 9));
+    assert_eq!((as_python, named), (79, 5));
 }
 
 // The replay compares what it says it compares: each wrong refused.
