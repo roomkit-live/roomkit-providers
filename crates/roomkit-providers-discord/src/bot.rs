@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use crate::gateway::DiscordGateway;
 use crate::json::id_of;
 use crate::numbers::{nonce, python_int, snowflake};
-use crate::payload::{Body, Draft, undecodable};
+use crate::payload::{Body, Draft, undecodable, url_past_content};
 use crate::rest::{Data, PROVIDER, Payload, Raised, Refusal, Rest, Route, Unanswered};
 use crate::state::{GatewayStatus, Shared, takes_messages};
 
@@ -38,7 +38,9 @@ const CHANNEL_TYPES: [u64; 12] = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 15, 16];
 /// A send answers a result. Before any request: `discord_not_connected`
 /// before the gateway is connected or once it is stopped or dropped,
 /// `invalid_recipient` for a recipient that is no Discord id,
-/// `invalid_media` for a `data:` URI that does not decode. After the
+/// `invalid_media` for a `data:` URI that does not decode,
+/// `media_url_too_long` for a media URL that alone passes the 2000
+/// characters of a message's content. After the
 /// lookup of a channel the gateway did not make known, before the send
 /// where it did: `channel_not_found` for a channel Discord does not know
 /// or does not let the bot read, `channel_not_messageable` for one that
@@ -175,6 +177,9 @@ impl DiscordBot {
         };
         if undecodable(&event.content) {
             return Ok((delivery::failed("invalid_media"), None));
+        }
+        if url_past_content(&event.content) {
+            return Ok((delivery::failed("media_url_too_long"), None));
         }
         let target = match self.target(&channel_id).await {
             Ok(target) => target,

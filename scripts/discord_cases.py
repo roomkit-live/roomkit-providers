@@ -221,6 +221,63 @@ case(
     send(media(PICTURE, caption="Look")),
     created(f"Look\n{PICTURE}"),
 )
+# Discord takes 2000 characters of content, where the caption, a newline and
+# the URL go: the caption is cut to what the URL leaves, by RFC 6.6's rule
+# (ending with "...", without it below four characters), and left out where
+# the URL leaves none.
+CAPTION = "c" * 2000
+case(
+    "a_picture_and_a_caption_past_the_room_its_url_leaves",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(PICTURE, caption=CAPTION)),
+    created(f"{CAPTION[:1965]}...\n{PICTURE}"),
+)
+
+
+def picture_url(length: int) -> str:
+    """A picture's URL ``length`` characters long."""
+    stem = "https://cdn.example.com/p/"
+    return stem + "a" * (length - len(stem) - len(".jpg")) + ".jpg"
+
+
+case(
+    "a_picture_whose_url_leaves_three_characters_of_its_caption",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(picture_url(1996), caption="Look")),
+    created(f"Loo\n{picture_url(1996)}"),
+)
+case(
+    "a_picture_whose_url_leaves_no_room_for_its_caption",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(picture_url(1999), caption="Look")),
+    created(picture_url(1999)),
+)
+case(
+    "a_picture_by_a_url_of_2000_characters_and_its_caption",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(picture_url(2000), caption="Look")),
+    created(picture_url(2000)),
+)
+# Characters are code points, not bytes: a URL of 1530 (3030 bytes) leaves
+# 469 of the content, which a caption of 469 emoji (1876 bytes) fills whole.
+WIDE_PICTURE = "https://cdn.example.com/p/" + "é" * 1500 + ".jpg"
+WIDE_CAPTION = "\U0001f600" * 469
+case(
+    "a_picture_by_a_url_beyond_ascii_and_a_caption_of_emoji_that_fills_its_room",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(WIDE_PICTURE, caption=WIDE_CAPTION)),
+    created(f"{WIDE_CAPTION}\n{WIDE_PICTURE}"),
+)
 
 
 def uploaded(filename: str, size: int, content: str = "") -> Reply:
@@ -268,6 +325,14 @@ case(
     CONFIG,
     send(media("data:;base64," + base64.b64encode(PDF).decode(), "application/pdf")),
     uploaded("attachment.bin", len(PDF)),
+)
+case(
+    "a_data_uri_and_a_caption_of_2000_characters",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PNG, "image/png"), "image/png", caption=CAPTION)),
+    uploaded("attachment.png", len(PNG), CAPTION),
 )
 UNDECODED = "data:image/png;base64,abc"
 case(
@@ -401,6 +466,29 @@ case(
     CALL,
     CONFIG,
     send(media(UNDECODED, "image/png"), to="general"),
+)
+# A URL that alone passes the 2000 characters of a content cannot be sent:
+# refused as a data: URI that does not decode is, after the recipient is read.
+case(
+    "a_picture_by_a_url_past_2000_characters",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(media(picture_url(2001), caption="Look")),
+)
+case(
+    "a_picture_by_a_url_past_2000_characters_to_a_channel_not_in_the_cache",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(media(picture_url(2001)), to=UNCACHED),
+)
+case(
+    "a_picture_by_a_url_past_2000_characters_and_no_id",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(media(picture_url(2001)), to="general"),
 )
 
 # -- Where the channel is found ---------------------------------------------------------------

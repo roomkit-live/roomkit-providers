@@ -16,6 +16,12 @@ nothing has been released yet.
   head, before an unencoded `/`, `?` or `#`, reads as a port, digits or
   nothing (`http://user:12/s3cret`, `wss://user:12/s3cret#f`), still reads
   as an address, and is repeated as written.
+- The Discord bot fits a media's caption and URL into the 2000 characters
+  Discord takes in a message: the caption is cut with `...` to what the URL
+  leaves, and left out where it leaves none, where Discord refused the
+  message (400, error code 50035). A URL that alone passes 2000 characters
+  is a failed result, `media_url_too_long`, before any request, as RoomKit's
+  Python `DiscordBotProvider` does (RMK-2392).
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another
