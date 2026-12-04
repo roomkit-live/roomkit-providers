@@ -194,17 +194,17 @@ fn unbuilt(failure: &Failure) -> ClassifierError {
 fn refused(status: u16, body: &[u8]) -> Failure {
     let json: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
     let message = [
-        &json,
-        &json["error"],
-        &json["error"]["message"],
-        &json["message"],
-        &json["detail"],
-        &json["detail"]["message"],
+        "",
+        "/error",
+        "/error/message",
+        "/message",
+        "/detail",
+        "/detail/message",
     ]
     .into_iter()
-    .find_map(Value::as_str)
+    .find_map(|path| json.pointer(path)?.as_str())
     .map(str::to_owned)
-    .or_else(|| validation_detail(&json["detail"]));
+    .or_else(|| validation_detail(json.get("detail")?));
     Failure::refused(
         status,
         body,

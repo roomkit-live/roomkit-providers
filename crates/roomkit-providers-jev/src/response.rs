@@ -10,22 +10,23 @@ use serde::{
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
-#[derive(Deserialize)]
-struct Response {
-    #[serde(rename = "model")]
-    _model: String,
-    #[serde(rename = "usage")]
-    _usage: Usage,
-    #[serde(default)]
-    answers: Map<String, Value>,
-}
-
-#[derive(Deserialize)]
-struct Usage {
-    #[serde(rename = "input_tokens")]
-    _input: Option<i64>,
-    #[serde(rename = "output_tokens")]
-    _output: Option<i64>,
+fn envelope(body: &[u8]) -> Option<Map<String, Value>> {
+    let mut object: Map<String, Value> = serde_json::from_slice(body).ok()?;
+    object.get("model")?.as_str()?;
+    let usage = object.get("usage")?.as_object()?;
+    for field in ["input_tokens", "output_tokens"] {
+        if usage
+            .get(field)
+            .is_some_and(|n| !n.is_null() && !n.is_i64() && !n.is_u64())
+        {
+            return None;
+        }
+    }
+    match object.remove("answers") {
+        Some(Value::Object(answers)) => Some(answers),
+        None => Some(Map::new()),
+        Some(_) => None,
+    }
 }
 
 #[derive(Deserialize)]
@@ -151,12 +152,17 @@ fn legend<'de, D: Deserializer<'de>>(input: D) -> Result<(), D::Error> {
 }
 
 pub(super) fn answers(body: &[u8], asked: &Questions) -> Result<Answers, ClassifierError> {
-    let response: Response = serde_json::from_slice(body)
-        .map_err(|_| ClassifierError::new("invalid Jev response envelope"))?;
+    let response =
+        envelope(body).ok_or_else(|| ClassifierError::new("invalid Jev response envelope"))?;
     let mut decoded = BTreeMap::new();
-    for (name, value) in response.answers {
-        let received: Received = serde_json::from_value(value)
-            .map_err(|_| ClassifierError::new(format!("invalid Jev answer for {name:?}")))?;
+    for (name, value) in response {
+        let received: Received = serde_json::from_value(value).map_err(|_| {
+            if asked.get(&name).is_some() {
+                ClassifierError::new(format!("invalid Jev answer for {name:?}"))
+            } else {
+                ClassifierError::new("invalid extra Jev answer")
+            }
+        })?;
         decoded.insert(name, received);
     }
     let answers: Answers = asked

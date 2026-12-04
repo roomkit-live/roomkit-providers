@@ -269,3 +269,29 @@ async fn service_validation_error_names_the_invalid_field() {
         .unwrap_err();
     assert!(error.to_string().contains("state.0: field required"));
 }
+
+#[tokio::test]
+async fn a_malformed_extra_answer_does_not_echo_its_server_supplied_name() {
+    let key = format!("credential-{}", std::process::id());
+    let mut response = fixture()["response"].clone();
+    response["answers"][&key] = json!({"type":"noul"});
+    let fake = Fake::serving(vec![Reply::json(200, response.to_string())]).await;
+    let classifier = shared(&fake, &key, None);
+    let error = classifier
+        .classify(&SharedState::new(json!("state")), &questions())
+        .await
+        .unwrap_err();
+    assert!(error.is::<ClassifierError>());
+    assert!(!error.to_string().contains(&key));
+}
+
+#[test]
+fn envelopes_and_usage_must_be_objects() {
+    let valid = fixture()["response"].clone();
+    let array = json!([valid["model"], valid["usage"], valid["answers"]]);
+    let mut bad_usage = valid;
+    bad_usage["usage"] = json!([12, 5]);
+    for invalid in [array, bad_usage] {
+        assert!(response::answers(&serde_json::to_vec(&invalid).unwrap(), &questions()).is_err());
+    }
+}
