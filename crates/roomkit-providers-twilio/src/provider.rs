@@ -4,8 +4,9 @@
 //! client.
 //!
 //! A message is one request, tried once: the recipient, the text when
-//! there is one, up to ten pictures, and the messaging service when the
-//! configuration names one, else the sender. An answer of success is read
+//! there is one, cut to what Twilio takes of it ([`fitted`]), up to ten
+//! pictures, and the messaging service when the configuration names one,
+//! else the sender. An answer of success is read
 //! as Python reads it: the JSON object Twilio answers, whose `sid` is the
 //! message's id. Any other status, and a request that got no answer, is a
 //! failed result in Python's words, a 400 read as Twilio words its error;
@@ -54,6 +55,12 @@ const FORM: &str = "application/x-www-form-urlencoded";
 
 /// The most pictures a message sends, as Twilio takes them: the first ten.
 pub(crate) const MOST_PICTURES: usize = 10;
+
+/// The most characters Twilio's API takes of a message's body, refusing a
+/// longer one (21617); on SMS, the most GSM-7 septets, or UTF-16 code units
+/// for a body sent in UCS-2. A carrier may still refuse a long UCS-2 SMS,
+/// which Twilio reports later (30019), not as the API's refusal.
+pub(crate) const BODY_LIMIT: usize = 1600;
 
 /// The keywords of [`TwilioSms::verify_signature`]: Python's
 /// `timestamp=None, url=None`.
@@ -240,8 +247,8 @@ impl TwilioSms {
         to: &str,
         options: SendOptions,
     ) -> Result<ProviderResult, ProviderError> {
-        let body = sms_body(&event.content);
         let pictures = media_urls(&event.content);
+        let body = fitted(&sms_body(&event.content), to, !pictures.is_empty());
         if body.is_empty() && pictures.is_empty() {
             return Ok(delivery::final_refusal("empty_message"));
         }
@@ -292,6 +299,19 @@ impl TwilioSms {
             None => pairs.push(("From", from)),
         }
         python_form(pairs)
+    }
+}
+
+/// `body` cut by RFC §6.6's rule to what Twilio takes of a message to `to`,
+/// an MMS when `mms`, Python's `_fitted`: 1600 characters to a `whatsapp:`
+/// address, by which the Messages API tells that channel from SMS, and on
+/// an MMS, which Twilio does not segment; on SMS, 1600 GSM-7 septets, or
+/// 1600 UTF-16 code units for a text sent in UCS-2, as the API takes it.
+fn fitted(body: &str, to: &str, mms: bool) -> String {
+    if mms || to.starts_with("whatsapp:") {
+        delivery::cut(body, BODY_LIMIT)
+    } else {
+        delivery::sms_cut(body, BODY_LIMIT, BODY_LIMIT)
     }
 }
 

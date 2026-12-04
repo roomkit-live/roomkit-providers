@@ -131,6 +131,30 @@ case("a_long_text", SENT, SMS_SEND, CONFIG, message(text("x" * 1700)), created()
 # -- What the body is made of -----------------------------------------------------------
 
 BODY = "send body"
+
+# What Twilio takes of a body (RMK-2396): 1600 GSM-7 septets, a character of
+# the extension table taking two; 1600 UTF-16 units once a character is outside
+# GSM-7, as the API takes them (past the glossary's 700), but a cut to 1600
+# that keeps GSM-7 alone is cut to 1600 septets instead; 1600 characters to a
+# whatsapp: address, whatever the encoding.
+EMOJI = "\N{GRINNING FACE}"
+EURO = "\N{EURO SIGN}"
+EXTENSION = EURO * 400
+WHATSAPP = f"whatsapp:{TO}"
+for name, body, to in [
+    ("a_text_of_1600_septets", "x" * 1600, TO),
+    ("a_text_of_1601_septets", "x" * 1601, TO),
+    ("a_text_outside_gsm7_of_701_units", EMOJI + "x" * 699, TO),
+    ("a_text_outside_gsm7_of_1600_units", EMOJI + "x" * 1598, TO),
+    ("a_text_outside_gsm7_of_1601_units", EMOJI + "x" * 1599, TO),
+    ("extension_characters_of_1600_septets", EXTENSION + "[" * 400, TO),
+    ("extension_characters_of_1602_septets", EXTENSION + "[" * 401, TO),
+    ("a_text_cut_in_gsm7_before_a_character_outside_it", EURO * 1599 + EMOJI, TO),
+    ("a_whatsapp_text_of_1600_characters", "x" * 1600, WHATSAPP),
+    ("a_whatsapp_text_of_1601_characters", "x" * 1601, WHATSAPP),
+    ("a_whatsapp_text_outside_gsm7_of_1601_characters", EMOJI * 1601, WHATSAPP),
+]:
+    case(name, BODY, SMS_SEND, CONFIG, message(text(body), to=to), created())
 case("a_rich_message", BODY, SMS_SEND, CONFIG, message(rich("<p>Hi</p>", format="html")), created())
 case(
     "a_rich_message_and_its_plain_text",
@@ -187,6 +211,13 @@ case(
     message(media(picture(0), caption="Here it is.")),
     created(),
 )
+# An MMS (RMK-2396): Twilio takes 1600 characters of its body, which it does
+# not segment, whatever the encoding: 900 emoji, 1800 UTF-16 units, go whole.
+for name, caption in [
+    ("an_mms_text_outside_gsm7_of_1800_units", EMOJI * 900),
+    ("an_mms_text_of_1601_characters", "x" * 1601),
+]:
+    case(name, MEDIA, SMS_SEND, CONFIG, message(media(picture(0), caption=caption)), created())
 case("two_pictures", MEDIA, SMS_SEND, CONFIG, message(pictures(2)), created())
 case(
     "a_text_and_two_pictures",

@@ -3,7 +3,8 @@
 //! failed delivery, in the words of Python's `roomkit.providers.http_errors`,
 //! the bodies an email takes of an event's content, the text and the
 //! pictures an SMS or an RCS message takes of it ([`sms_body`],
-//! [`media_urls`]), and an RCS send's result ([`rcs_result`]).
+//! [`media_urls`]), what a vendor takes of that text ([`cut`],
+//! [`sms_cut`]), and an RCS send's result ([`rcs_result`]).
 //!
 //! Such a provider answers a refusal with a result, never an error: it
 //! reads every answer itself ([`Client::answer`](crate::Client::answer)),
@@ -20,9 +21,11 @@ use serde_json::Value;
 use crate::failure::retryable_status;
 use crate::{Answered, Exit, Failure};
 
+mod length;
 mod rcs;
 mod sms;
 
+pub use self::length::{cut, sms_cut};
 pub use self::rcs::rcs_result;
 pub use self::sms::{media_urls, sms_body};
 

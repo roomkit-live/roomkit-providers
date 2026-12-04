@@ -96,7 +96,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_twilio(self) -> None:
         counts, wrong = await every_call(TWILIO)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 67, "named": 7})
+        self.assertEqual(counts, {"as Python": 70, "named": 7})
 
     async def test_telnyx(self) -> None:
         counts, wrong = await every_call(TELNYX)

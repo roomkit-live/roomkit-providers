@@ -6,7 +6,8 @@
 //!
 //! A message is one request, tried once: the messaging service, the
 //! recipient, prefixed `rcs:` where the send allows no fallback to SMS, the
-//! text when there is one, and up to ten pictures. Its answers are read as
+//! text when there is one, cut by RFC §6.6's rule to the 1600 characters
+//! Twilio takes of it, and up to ten pictures. Its answers are read as
 //! the SMS provider reads them; a result always says the message was
 //! carried over RCS, with no fallback, as Python's does: Twilio says which
 //! channel carried it only in its status callbacks.
@@ -32,8 +33,8 @@ use serde_json::Value;
 
 use crate::TwilioRcsConfig;
 use crate::provider::{
-    MOST_PICTURES, PROVIDER, RETRY, TwilioVerifyOptions, headers_of, refused, result_of,
-    twilio_error, unread,
+    BODY_LIMIT, MOST_PICTURES, PROVIDER, RETRY, TwilioVerifyOptions, headers_of, refused,
+    result_of, twilio_error, unread,
 };
 use crate::signature::verify_twilio_signature;
 
@@ -203,7 +204,7 @@ impl TwilioRcs {
         to: &str,
         options: SendOptions,
     ) -> Result<RcsDeliveryResult, ProviderError> {
-        let body = sms_body(&event.content);
+        let body = delivery::cut(&sms_body(&event.content), BODY_LIMIT);
         let pictures = media_urls(&event.content);
         if body.is_empty() && pictures.is_empty() {
             return Ok(rcs_result(delivery::final_refusal("empty_message")));

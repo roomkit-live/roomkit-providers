@@ -264,7 +264,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_twilio(self) -> None:
         counts, wrong = await every_send(TWILIO)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 68, "named": 7})
+        self.assertEqual(counts, {"as Python": 81, "named": 7})
 
     async def test_sinch(self) -> None:
         counts, wrong = await every_send(SINCH)
