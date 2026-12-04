@@ -279,6 +279,30 @@ case(
     message(media("data:;base64," + base64.b64encode(PDF).decode("ascii"), "application/pdf")),
     taken(),
 )
+# A URI its header does not mark ;base64 holds percent-encoded text (RFC
+# 2397), uploaded as its bytes, as parse_data_uri reads it (RMK-2407).
+case(
+    "a_data_uri_of_percent_encoded_text",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(
+        media(
+            "data:text/plain;charset=utf-8,caf%C3%A9%20au%20lait",
+            "text/plain",
+            filename="note.txt",
+        )
+    ),
+    taken(),
+)
+case(
+    "a_data_uri_of_text_that_reads_as_base64",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media("data:text/plain,abcd", "text/plain")),
+    taken(),
+)
 case(
     "an_upload_to_a_recipient_beyond_ascii",
     SENT,

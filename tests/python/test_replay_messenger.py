@@ -26,7 +26,10 @@ from sms_replay import every_case
 # A send the Rust replay names, for the same reasons as the SMS providers':
 # the client's words of a connection that failed, the token a refusal
 # repeats handed on without it, and an answer of success Python's own
-# reader raises on, which the provider fails in its own words.
+# reader raises on, which the provider fails in its own words. A data: URI
+# of text, which roomkit-rs at the pinned revision reads as base64, where
+# Python reads percent-encoded text (RFC 2397): roomkit-rs reads it so since
+# RMK-2407, and the bump of the pin to it replays these cases as Python.
 FACEBOOK = MessengerReplays(
     vendor="facebook",
     provider=facebook.FacebookMessenger,
@@ -36,6 +39,12 @@ FACEBOOK = MessengerReplays(
         "refused": ["the result"],
         "lost_midway": ["the result"],
         "a_refusal_that_repeats_the_token": ["the result"],
+        "a_data_uri_of_percent_encoded_text": [
+            "0 requests sent, where Python sent 1",
+            "the measures",
+            "the result",
+        ],
+        "a_data_uri_of_text_that_reads_as_base64": ["request 0: its body"],
         **dict.fromkeys(
             [
                 "a_message_id_that_is_no_text",
@@ -53,7 +62,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_facebook(self) -> None:
         counts, wrong = await every_send(FACEBOOK)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 70, "named": 7})
+        self.assertEqual(counts, {"as Python": 70, "named": 9})
 
 
 class EverySignatureAndWebhookIsAsPython(unittest.TestCase):
