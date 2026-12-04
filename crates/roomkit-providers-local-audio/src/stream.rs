@@ -54,7 +54,7 @@ pub(super) async fn play(
     let (stop, mut interrupted) = oneshot::channel();
     let token = Arc::new(());
     if !media.with_speaker(session, |speaker| {
-        if speaker.stream.is_some() || speaker.pending() {
+        if speaker.stream.is_some() || speaker.buffered() != 0 {
             return false;
         }
         speaker.stream = Some(Owner {
@@ -113,7 +113,7 @@ impl Playback<'_> {
                 Speaker::end(s);
             }
         });
-        while self.media.with_speaker(self.session, |s| s.pending()) {
+        while self.media.with_speaker(self.session, |s| s.buffered()) > 0 {
             sleep(Duration::from_millis(5)).await;
         }
         Ok(())
