@@ -305,13 +305,14 @@ nothing has been released yet.
   Appendix A.7), the provider of RoomKit's RCS channel. Each sends a room's
   message over RCS, falling back to SMS unless the send says not to, which
   Telnyx's `/v2/messages` takes no setting for (RMK-2406), and answers with
-  RoomKit's `RCSDeliveryResult`; Telnyx's checks a number's
-  capability; each checks a webhook's signature as the SMS provider of its
-  vendor does, and reads a webhook as Python's `parse_<vendor>_rcs_webhook`
-  does. Held to the cases captured on RoomKit's Python providers, replayed
-  as Python or named: sends and checks 67 and 7 (Twilio), 85 and 11
-  (Telnyx); signatures 29 and 2, 35 and 5; webhooks 33 and 37, none
-  named.
+  RoomKit's `RCSDeliveryResult`; each cuts a text to what its vendor takes,
+  1600 characters (Twilio) or 3072 (Telnyx), with RFC §6.6's `...`
+  (RMK-2396); Telnyx's checks a number's capability; each checks a
+  webhook's signature as the SMS provider of its vendor does, and reads a
+  webhook as Python's `parse_<vendor>_rcs_webhook` does. Held to the
+  cases captured on RoomKit's Python providers, replayed as Python or
+  named: sends and checks 70 and 7 (Twilio), 88 and 11 (Telnyx);
+  signatures 29 and 2, 35 and 5; webhooks 33 and 37, none named.
 - The SMS providers of Twilio, Sinch, Telnyx and VoiceMeUp, in Rust and in
   Python: `TwilioSms`, `SinchSms`, `TelnyxSms` and `VoiceMeUpSms` and their
   configurations, one crate each (`roomkit-providers-twilio`, `-sinch`,
@@ -328,13 +329,23 @@ nothing has been released yet.
   (strict by default), VoiceMeUp's `parse_inbound`, which joins the two
   webhooks of a split MMS (`configure_mms`), and `extract_<vendor>_meta`.
   Each writes the `roomkit.delivery.send_ms` measure where Python's does.
+  Twilio and Telnyx cut a text to what their vendor takes of an SMS, by
+  the encoding of the text sent, with RFC §6.6's `...` (RMK-2396): Twilio
+  1600 GSM-7 septets, or 1600 UTF-16 code units in UCS-2, as its API
+  takes them, and 1600 characters to a `whatsapp:` address or of an MMS;
+  Telnyx 1530 septets or 670 units, and an MMS's text as the channel cut
+  it. A character of GSM-7's extension table takes two septets, and a
+  cut to the units' limit that keeps only GSM-7 characters is cut to the
+  septets' limit instead. Twilio's API refuses a body past 1600
+  characters; a carrier may still refuse a long UCS-2 SMS that the API
+  took, which Twilio reports later (30019).
   Twilio checks a JSON body's `bodySHA256`, and Telnyx reads its timestamp
   of ASCII digits and its signature of canonical base64, where Python's
   checks are more lenient (RMK-2284). A webhook's time is held in UTC, a
   time of no zone read as UTC, until the core keeps it as written
   (RMK-2286). Held to the cases captured on RoomKit's Python providers,
-  replayed as Python or named: sends 66 and 7 (Twilio), 56 and 6 (Sinch),
-  54 and 8 (Telnyx), 65 and 11 (VoiceMeUp); signatures 29 and 2, 16 and 0,
+  replayed as Python or named: sends 81 and 7 (Twilio), 56 and 6 (Sinch),
+  63 and 8 (Telnyx), 65 and 11 (VoiceMeUp); signatures 29 and 2, 16 and 0,
   35 and 5, 2 and 0; webhooks 25 and 9, 25 and 11, 35 and 7, 23 and 23.
   Through the Python binding the same sends and signatures replay so, and
   the webhooks 31 and 3, 28 and 8, 39 and 3, 23 and 23: `extract_sms_meta`
