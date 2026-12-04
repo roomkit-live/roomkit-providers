@@ -92,8 +92,14 @@ fn split_oversized_block(
         return Ok(parts.map(|part| format!("<p>{part}</p>")).collect());
     }
     if let Some((open, content, close)) = pre_text(block) {
-        let budget = byte_limit.checked_sub(open.len() + close.len());
-        let parts = split_text_by_escaped_bytes(&unescape(content), budget)?;
+        // A long info string can leave no room for code text.
+        let Some(budget) = byte_limit
+            .checked_sub(open.len() + close.len())
+            .filter(|&budget| budget > 0)
+        else {
+            return Ok(Vec::new());
+        };
+        let parts = split_text_by_escaped_bytes(&unescape(content), Some(budget))?;
         let parts = parts.into_iter().filter(|part| !part.is_empty());
         return Ok(parts
             .map(|part| format!("{open}{}{close}", escape_text(&part)))
@@ -117,31 +123,38 @@ fn wrapped<'t>(text: &'t str, open: &str, close: &str) -> Option<&'t str> {
 }
 
 /// Python's `_extract_pre_text`: a code block's opening tags, its text and
-/// its closing tag. The pattern's greedy middle takes the longest text, so
-/// the closing tag it gives is `</pre>` alone, a language's `</code>` left
-/// in the text, as Python leaves it.
+/// its closing tags. A block with a language is matched first, closed by
+/// `</code></pre>`; then one without, closed by `</pre>` (telegramify-markdown
+/// 1.4.4).
 fn pre_text(block: &str) -> Option<(&str, &str, &str)> {
-    let rest = block.strip_prefix("<pre")?;
-    let open_end = match rest.strip_prefix("><code class=\"") {
-        Some(class) => match class.find('"') {
-            Some(quote) if quote > 0 && class[quote..].starts_with("\">") => {
-                "<pre><code class=\"".len() + quote + 2
-            }
-            _ => plain_pre(rest)?,
-        },
-        None => plain_pre(rest)?,
-    };
-    let close = "</pre>";
+    code_with_language(block).or_else(|| {
+        block.starts_with("<pre>").then_some(())?;
+        wrapped_at(block, "<pre>".len(), "</pre>")
+    })
+}
+
+/// `<pre><code class="…">`, its text and `</code></pre>`, the class not
+/// empty.
+fn code_with_language(block: &str) -> Option<(&str, &str, &str)> {
+    const OPEN: &str = "<pre><code class=\"";
+    let class = block.strip_prefix(OPEN)?;
+    let quote = class.find('"').filter(|&quote| quote > 0)?;
+    class[quote..].starts_with("\">").then_some(())?;
+    wrapped_at(block, OPEN.len() + quote + 2, "</code></pre>")
+}
+
+/// `block` as its first `open_end` bytes, what follows, and `close`, where
+/// it ends with `close` after them.
+fn wrapped_at<'b>(
+    block: &'b str,
+    open_end: usize,
+    close: &'static str,
+) -> Option<(&'b str, &'b str, &'b str)> {
     if block.len() < open_end + close.len() || !block.ends_with(close) {
         return None;
     }
     let content_end = block.len() - close.len();
     Some((&block[..open_end], &block[open_end..content_end], close))
-}
-
-/// The length of `<pre>` where `rest`, what follows `<pre`, is `>`.
-fn plain_pre(rest: &str) -> Option<usize> {
-    rest.starts_with('>').then_some("<pre>".len())
 }
 
 /// A splittable container: its opening tag, what it holds, its closing

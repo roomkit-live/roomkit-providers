@@ -1,4 +1,4 @@
-//! The rendering held to the cases captured on telegramify-markdown 1.4.2
+//! The rendering held to the cases captured on telegramify-markdown 1.4.4
 //! (`tests/fixtures/python_telegram_render_cases.json`, written by
 //! `scripts/generate_telegram_render_cases.py`): for each Markdown text,
 //! the same message text and entities (`convert`), the same messages

@@ -17,7 +17,7 @@ let provider = TelegramBot::new(config)?;
 # Ok::<(), roomkit_ai::ProviderError>(())
 ```
 
-- A text's Markdown is rendered as telegramify-markdown 1.4.2 renders it
+- A text's Markdown is rendered as telegramify-markdown 1.4.4 renders it
   (ported on pulldown-cmark; its MIT notice is
   `LICENSE-telegramify-markdown`), split under Telegram's limit, a long
   code block sent as a document; with `rich_messages`, it is sent as Bot

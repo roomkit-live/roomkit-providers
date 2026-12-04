@@ -6,8 +6,9 @@
 # the httpcore2 it pins, and pydantic 2.13.5, as the captures on httpx2
 # record them (RMK-2401; httpx2 2.17 is RoomKit's floor); httpx 0.28.1, as
 # the Messenger inbound and signature cases record it; PyNaCl 1.6.2, as
-# Telnyx's signature cases record it; telegramify-markdown 1.4.2 and
-# pyromark 0.9.13, as the Telegram render cases record them. The others are
+# Telnyx's signature cases record it; telegramify-markdown 1.4.4 and
+# pyromark 0.10.9, the newest, which an install of RoomKit's `telegram`
+# extra (telegramify-markdown>=1.4.2) takes (RMK-2468). The others are
 # RoomKit's lock at 97edd50f3.
 #
 # The scripts refuse an interpreter that has other distributions, other
@@ -32,9 +33,9 @@ pycparser==3.0
 pydantic==2.13.5
 pydantic-core==2.46.5
 pynacl==1.6.2
-pyromark==0.9.13
+pyromark==0.10.9
 pyyaml==6.0.3
-telegramify-markdown==1.4.2
+telegramify-markdown==1.4.4
 truststore==0.10.4
 typing-extensions==4.16.0
 typing-inspection==0.4.4

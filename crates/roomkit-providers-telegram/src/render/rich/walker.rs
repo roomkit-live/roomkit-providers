@@ -224,6 +224,7 @@ impl RichWalker {
                 self.leave_block();
             }
             TagEnd::TableCell => {
+                self.close_inlines();
                 let content = std::mem::take(&mut self.cell_parts);
                 self.current_row.push((content, self.in_table_head));
                 self.in_table_cell = false;
@@ -240,6 +241,7 @@ impl RichWalker {
                 self.leave_block();
             }
             TagEnd::Heading(level) => {
+                self.close_inlines();
                 self.emit(&format!("</h{}>", heading_level(level)));
                 self.leave_block();
             }
@@ -458,6 +460,15 @@ impl RichWalker {
         }
     }
 
+    /// Inline tags never outlive their leaf block: a spoiler is raw inline
+    /// HTML whose `||` pair may straddle two blocks (telegramify-markdown
+    /// 1.4.4).
+    fn close_inlines(&mut self) {
+        while !self.inline_closers.is_empty() {
+            self.close_inline();
+        }
+    }
+
     fn write_inline(&mut self, value: &str) {
         self.open_paragraph_if_pending();
         self.emit(value);
@@ -485,6 +496,7 @@ impl RichWalker {
     }
 
     fn close_paragraph(&mut self) {
+        self.close_inlines();
         self.pending_paragraph = false;
         if self.paragraph_open {
             self.push_part("</p>");

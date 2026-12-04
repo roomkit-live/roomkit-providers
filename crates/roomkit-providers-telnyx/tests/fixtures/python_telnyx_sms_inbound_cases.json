@@ -39,10 +39,10 @@
   "pydantic": "2.13.5",
   "pydantic-core": "2.46.5",
   "pynacl": "1.6.2",
-  "pyromark": "0.9.13",
+  "pyromark": "0.10.9",
   "python": "3.13.3",
   "pyyaml": "6.0.3",
-  "telegramify-markdown": "1.4.2",
+  "telegramify-markdown": "1.4.4",
   "truststore": "0.10.4",
   "typing-extensions": "4.16.0",
   "typing-inspection": "0.4.4"
