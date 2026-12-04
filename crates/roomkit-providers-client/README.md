@@ -145,7 +145,7 @@ README says what that changes for a host.
     character.
 
 Each of these is Python's reading, quirks included: the crate's tests hold
-it to what Python's client decides of a table of 142 environments
+it to what Python's client decides of a table of 153 environments
 (`tests/fixtures/python_proxy_cases.json`, written by
 `scripts/generate_python_proxy_cases.py`), which records for each proxy the
 user and the password Python's client gives it. A test sends each way of
