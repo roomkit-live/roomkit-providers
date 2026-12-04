@@ -100,7 +100,7 @@ README says what that changes for a host.
 ### Proxies
 
 `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY`, read as Python's
-`urllib` and `httpx2` read them:
+`urllib` and `httpx2` 2.17 read them:
 
 - **Names.** A variable is read in any case. A name that ends in lower case
   (`http_proxy`) wins over the others, and set to nothing it unsets them.
@@ -125,39 +125,44 @@ README says what that changes for a host.
   Python's client.
 - **`NO_PROXY`** is a list between commas, each entry trimmed:
   - a name exempts itself and what is under it (`example.com` exempts
-    `api.example.com`), and after a dot what is under it alone
-    (`.example.com` does not exempt `example.com`);
-  - an address exempts itself, and so does a range, which is read as the
-    one address it is written with (`10.0.0.0/8` exempts `10.0.0.0` and
-    nothing else);
+    `api.example.com`), and after a dot or after `*.` what is under it
+    alone (`.example.com` and `*.example.com` do not exempt `example.com`);
+  - an address exempts itself, in brackets too (`[::1]`), and a range
+    exempts its addresses (`10.0.0.0/8`, `fd00::/8`, `[fd00::]/8`);
   - `localhost` exempts itself alone;
   - an entry with a port exempts that port (`example.com:8443`), never the
     own port of an endpoint's scheme (`example.com:443` exempts no `https`
     endpoint);
-  - `*` alone exempts everything; a star anywhere else stands for nothing
-    (`*.example.com` exempts no host);
+  - `*` alone exempts everything; a star anywhere else but before a dot
+    stands for nothing (`*example.com` exempts no host);
   - an entry written as a URL is a pattern of Python's client
-    (`https://example.com`, `all://*.example.com`, `https://`).
+    (`https://example.com`, `all://*.example.com`, `https://`,
+    `https://10.0.0.0/8`);
+  - an entry that does not read is ignored, and the others still apply:
+    an address that is none, a range past its address's bits
+    (`10.0.0.0/33`), a port that is no number, a name with a path
+    (`example.com/path`), a name past ASCII (`ü.example`), a control
+    character.
 
 Each of these is Python's reading, quirks included: the crate's tests hold
-it to what Python's client decides of a table of 136 environments
+it to what Python's client decides of a table of 142 environments
 (`tests/fixtures/python_proxy_cases.json`, written by
 `scripts/generate_python_proxy_cases.py`), which records for each proxy the
 user and the password Python's client gives it. A test sends each way of
 writing them through a local proxy, which must receive the same. The proxy
 matcher of the HTTP client itself is not used: it reads these variables
-otherwise (the upper-case name first, a range as a range, no port, every
-proxy dropped under `REQUEST_METHOD`), and sends directly where a proxy's
-URL does not read. The HTTP client is handed each proxy as an address made
-of its scheme, its host and its port, with its user and its password beside
-it: no text of a variable is read as a URL a second time.
+otherwise (the upper-case name first, no port, every proxy dropped under
+`REQUEST_METHOD`), and sends directly where a proxy's URL does not read.
+The HTTP client is handed each proxy as an address made of its scheme, its
+host and its port, with its user and its password beside it: no text of a
+variable is read as a URL a second time.
 
 An environment Python's client refuses when it is built is refused when the
 provider is built, as `the provider cannot be built: ...`, in words that
 repeat nothing of the variable: a proxy that is neither `http` nor `https`,
-a proxy or an entry of `NO_PROXY` that does not read as a URL (an address
-that is none, a port that is no number, a control character, an entry past
-ASCII or in Punycode).
+a proxy that does not read as a URL (an address that is none, a port that
+is no number, a control character), an entry of `NO_PROXY` in Punycode
+(`xn--bcher-kva.example`), which Python's IDNA codec fails on.
 
 Where the client differs from Python's:
 
@@ -169,7 +174,9 @@ Where the client differs from Python's:
   variable is set at all. This client reads the variables alone.
 - **A proxy Python's client could not reach is refused when the provider is
   built**: one without a host, one whose port is past 65,535. So is a port
-  written otherwise than in digits (`+3128`), which Python reads.
+  of a proxy or of an entry of `NO_PROXY` written otherwise than in digits
+  (`+3128`), which Python reads, and an entry of `NO_PROXY` written as a URL
+  whose name is past ASCII (`https://ü.example`).
 - **A proxy's name holds letters, digits, hyphens, dots and underscores.**
   One that holds another sign (a backslash, a percent sign, a quote) is
   refused when the provider is built. Python's client takes it, and asks
@@ -178,8 +185,9 @@ Where the client differs from Python's:
   sign alike: it would end the host at a backslash, decode one after a
   percent sign, and send around a proxy whose name holds a quote.
 - **A proxy at a link-local IPv6 address with a zone is refused**
-  (`http://[fe80::1%25eth0]:3128`), which Python's client takes. So is such
-  an address among the entries of `NO_PROXY` (`fe80::1%eth0`).
+  (`http://[fe80::1%25eth0]:3128`), which Python's client takes. Such an
+  address among the entries of `NO_PROXY` (`fe80::1%eth0`) exempts no
+  endpoint: the HTTP client reads no zone in an endpoint's URL.
 - **A proxy's name that IDNA 2008 forbids and UTS 46 maps** (a full-width
   letter) is read here, as the name it maps to, where Python's client
   refuses it when it is built.
@@ -193,7 +201,7 @@ Where the client differs from Python's:
   address it stands for, in hexadecimal too: `127.1` exempts
   `http://127.1/`, as with Python's client, and `0x7f.1` or `127.1` exempt
   `http://127.0.0.1/` too, which Python's client sends through
-  the proxy.
+  the proxy. So does a range: `127.0.0.0/8` exempts `http://127.1/` here.
 
 ### Certificate authorities
 

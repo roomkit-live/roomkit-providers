@@ -13,14 +13,18 @@
 //! - a proxy written without a scheme is an `http` one; `ALL_PROXY` serves
 //!   the scheme that has no proxy of its own;
 //! - an entry of `NO_PROXY` exempts a name and what is under it, the hosts
-//!   under a name when it starts with a dot, one address, `localhost`
-//!   alone, each on one port when it names one; `*` exempts everything, and
-//!   an entry written as a URL is a pattern of Python's client.
+//!   under a name when it starts with a dot or with `*.`, an address, the
+//!   addresses of a range (`10.0.0.0/8`, `fd00::/8`), an IPv6 address in
+//!   brackets, `localhost` alone, each on one port when it names one; `*`
+//!   exempts everything, and an entry written as a URL is a pattern of
+//!   Python's client. An entry that does not read is ignored, and the
+//!   others still apply, as httpx2 2.17 does.
 //!
 //! What Python's client refuses when it is built is refused when this one
-//! is: a proxy that is neither `http` nor `https`, a text that does not
-//! read. Nothing of a variable is repeated in the refusal: a proxy's URL
-//! may carry credentials.
+//! is: a proxy that is neither `http` nor `https`, a proxy that does not
+//! read, an entry of `NO_PROXY` its IDNA codec fails on. Nothing of a
+//! variable is repeated in the refusal: a proxy's URL may carry
+//! credentials.
 //!
 //! A proxy is held as its address and its credentials, apart ([`Proxy`]):
 //! the user information of a variable is never written into a URL.
@@ -29,7 +33,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 pub(crate) use self::dialed::{Credentials, Proxy};
-use self::pattern::Pattern;
+use self::pattern::{Pattern, Unread, is_an_ipv6_address};
 pub(crate) use self::route::Route;
 use crate::failure::Failure;
 
@@ -127,26 +131,36 @@ pub fn proxy_variables(
     proxies
 }
 
-/// The pattern an entry of `NO_PROXY` stands for, as Python's
+/// The pattern an entry of `NO_PROXY` stands for, as httpx2 2.17's
 /// `get_environment_proxies` writes it: an entry written as a URL is the
-/// pattern itself, an address is one host, as is `localhost`, and any
-/// other name stands for itself and what is under it.
-fn exempted(entry: &str) -> String {
+/// pattern itself; an address or a range is itself, an IPv6 one put in
+/// brackets; `localhost`, an entry in brackets and one that starts with
+/// `*.` are each one host; any other name stands for itself and what is
+/// under it. A name with a slash stands for nothing: it is ignored.
+fn exempted(entry: &str) -> Option<String> {
     let before_a_slash = entry.split('/').next().unwrap_or(entry);
-    if entry.contains("://") {
+    let has_a_slash = entry.contains('/');
+    let one_host = entry.eq_ignore_ascii_case("localhost")
+        || entry.starts_with('[')
+        || (entry.starts_with("*.") && !has_a_slash);
+    let pattern = if entry.contains("://") {
         entry.to_owned()
     } else if before_a_slash.parse::<std::net::Ipv4Addr>().is_ok() {
         format!("all://{entry}")
-    } else if before_a_slash.parse::<std::net::Ipv6Addr>().is_ok() {
+    } else if is_an_ipv6_address(before_a_slash) {
         match entry.split_once('/') {
             Some((address, range)) => format!("all://[{address}]/{range}"),
-            None => format!("all://[{entry}]"),
+            // The `%` before a zone is written `%25` in a URL.
+            None => format!("all://[{}]", entry.replace('%', "%25")),
         }
-    } else if entry.eq_ignore_ascii_case("localhost") {
+    } else if one_host {
         format!("all://{entry}")
-    } else {
+    } else if !has_a_slash {
         format!("all://*{entry}")
-    }
+    } else {
+        return None;
+    };
+    Some(pattern)
 }
 
 /// `text` without the white space at its ends, as Python's `str.strip`
@@ -201,14 +215,24 @@ impl Proxies {
             }
         }
         for entry in exempt.into_iter().filter(|entry| !entry.is_empty()) {
-            mount(exempted(entry), None);
+            if let Some(pattern) = exempted(entry) {
+                mount(pattern, None);
+            }
         }
         let mut rules = Vec::with_capacity(mounted.len());
         for (pattern, proxy) in mounted {
-            let unread =
-                |_| Failure::unbuilt("an entry of NO_PROXY in the environment does not read");
+            let pattern = match Pattern::of(&pattern) {
+                Ok(pattern) => pattern,
+                // Python's client drops a pattern its URL class refuses,
+                // and keeps the others.
+                Err(Unread::Invalid) => continue,
+                Err(Unread::Unbuilt) => {
+                    let unread = "an entry of NO_PROXY in the environment does not read";
+                    return Err(Failure::unbuilt(unread));
+                }
+            };
             rules.push(Rule {
-                pattern: Pattern::of(&pattern).map_err(unread)?,
+                pattern,
                 proxy: proxy.as_deref().map(dialed::proxy_of).transpose()?,
             });
         }

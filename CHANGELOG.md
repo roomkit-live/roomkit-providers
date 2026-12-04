@@ -16,6 +16,10 @@ nothing has been released yet.
   its id. They pass the core's store contract on roomkit-rs 654b4298.
 - Managed llama.cpp and its GPU probe inherit only the environment needed for
   model loading, hardware selection and the local runtime.
+- The shared HTTP client reads `NO_PROXY` as httpx2 2.17, which RoomKit's
+  Python now uses (RMK-2380): a range (`10.0.0.0/8`, `fd00::/8`) exempts its
+  addresses, `[::1]` and `*.example.com` are read, and an entry that does not
+  read is ignored instead of refusing the provider.
 
 ### Added
 
@@ -473,7 +477,7 @@ nothing has been released yet.
 - `roomkit-providers-openai`: a provider goes through the proxies its
   environment names, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and
   `NO_PROXY`, read once, when it is built, as RoomKit's Python client reads
-  them on a table of 136 environments. A proxy's user and password are read
+  them on a table of 142 environments. A proxy's user and password are read
   as that client reads them and given to the proxy apart from its address,
   so that no character of theirs changes the host a request is sent to, and
   they appear in no failure. A SOCKS proxy is refused, as is a proxy whose

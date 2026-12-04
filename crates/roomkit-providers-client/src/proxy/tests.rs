@@ -89,9 +89,10 @@ const REFUSED_HERE_ALONE: [(&str, &str); 8] = [
 ];
 
 /// The endpoints this client reaches directly where Python's goes through
-/// the proxy: an address of `NO_PROXY` is compared with the address the
-/// HTTP client dials, where Python compares it with the text of the URL.
-const EXEMPTED_HERE_ALONE: [(&str, &str); 3] = [
+/// the proxy: an address or a range of `NO_PROXY` is compared with the
+/// address the HTTP client dials, where Python compares it with the text of
+/// the URL.
+const EXEMPTED_HERE_ALONE: [(&str, &str); 4] = [
     (
         "an_ipv6_endpoint_is_the_text_it_is_written_in",
         "http://[0:0:0:0:0:0:0:1]/v1",
@@ -103,6 +104,10 @@ const EXEMPTED_HERE_ALONE: [(&str, &str); 3] = [
     (
         "an_address_written_short_exempts_the_endpoint_written_as_it_is",
         "http://127.0.0.1/v1",
+    ),
+    (
+        "a_range_holds_an_endpoint_by_the_text_of_its_address",
+        "http://127.1/v1",
     ),
 ];
 
@@ -178,7 +183,7 @@ fn an_environment_names_the_proxies_python_s_client_reads_of_it() {
     }
     assert_eq!(
         (as_python, refused_here_alone, exempted_here_alone),
-        (128, 8, 3)
+        (134, 8, 4)
     );
 }
 
@@ -253,8 +258,12 @@ fn an_environment_that_does_not_read_is_refused_in_words_that_repeat_nothing_of_
         unbuilt(&[("HTTP_PROXY", &unread)]),
         "the provider cannot be built: a proxy the environment names does not read as a URL"
     );
+    let punycode = [
+        ("ALL_PROXY", "http://proxy.example"),
+        ("NO_PROXY", "*.xn--bcher-kva.example"),
+    ];
     assert_eq!(
-        unbuilt(&[("ALL_PROXY", "http://proxy.example"), ("NO_PROXY", "[::1]")]),
+        unbuilt(&punycode),
         "the provider cannot be built: an entry of NO_PROXY in the environment does not read"
     );
 }
