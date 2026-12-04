@@ -1194,6 +1194,25 @@ proxied(
     UNREACHED,
     environment={"http_proxy": "http://user:pass"},
 )
+# A proxy written with no host whose password, cut on an unencoded "/", "?"
+# or "#", has a head that reads as a port (digits, or nothing) reads as a
+# port then a path, which an address with a port and a path
+# (a_proxy_with_a_path) cannot be told from: each is written *** (RMK-2391).
+for name, written in [
+    ("a_proxy_with_no_host_and_a_port_then_a_path", "http://user:12/placeholder"),
+    ("a_proxy_with_no_host_and_no_port_then_a_path", "http://user:/placeholder"),
+    ("a_proxy_with_no_host_and_a_port_then_a_query", "http://user:12?placeholder"),
+    ("a_proxy_with_no_user_and_a_port_then_a_path", "http://:12/placeholder"),
+    ("a_proxy_with_no_host_and_a_port_then_a_fragment", "wss://user:12/placeholder#f"),
+]:
+    proxied(name, UNREACHED, UNREACHED, environment={"http_proxy": written})
+# The ":" of an IPv6 address in brackets are no port's: an IPv6 proxy with a
+# path is kept as written, with a port and a path written *** (RMK-2391).
+for name, written in [
+    ("a_proxy_at_an_ipv6_address_with_a_path", "http://[::1]/path"),
+    ("a_proxy_at_an_ipv6_address_with_a_port_and_a_path", "http://[::1]:8080/path"),
+]:
+    proxied(name, UNREACHED, UNREACHED, environment={"http_proxy": written})
 proxied(
     "a_proxy_whose_password_holds_a_fullwidth_at_sign",
     UNREACHED,

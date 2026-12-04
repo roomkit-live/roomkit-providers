@@ -24,22 +24,51 @@ pub(crate) fn without_user_information(url: &str) -> String {
 /// `url` without a password, for a refusal that repeats it whole: Python's
 /// `without_unread_user_information`. With an `@`, its user information is
 /// left out ([`without_user_information`]). With none, it is kept where it
-/// reads as an address (`http://proxy:8080/x`, `proxy:3128`), and written
-/// `***` where it can hold a password: a port that does not read, a user's
-/// password with no host (`http://user:s3cr/et`, `user:s3cret`), or no
-/// scheme before its `://` (`user:s3cret://x`). Not masked: a password with
-/// no host whose head, before an unencoded `/`, `?` or `#`, reads as a
-/// port, digits or nothing (`http://user:12/s3cret`, `http://user:/s3cret`),
-/// reads as an address, a port then a path, and is kept as written.
+/// can only be an address (`http://proxy:8080`, `http://proxy:8080/`,
+/// `http://proxy/x`, `http://[::1]/x`, `proxy:3128`), and written `***`
+/// where it can hold a password:
+///
+/// - after a scheme, `scheme://***`: a port that does not read
+///   (`http://user:s3cret`), or a `:` where the host stands, outside an
+///   IPv6 address's brackets, followed by more than a lone `/`. A password
+///   with no host, cut on an unencoded `/`, `?` or `#`, reads as a port
+///   then a path, a query or a fragment (`http://user:12/s3cret`,
+///   `http://user:/s3cret`, `http://user:12?s3cret`, `http://:12/s3cret`,
+///   `wss://user:12/s3cret#f`), which an address cannot be told from: a
+///   proxy, a relay or a redirect written with a port then a path, a query
+///   or a fragment (`http://127.0.0.1:8080/x`, which websockets refuses,
+///   `ws://127.0.0.1:7777/relay#f`, `http://[::1]:8080/x`) is written
+///   `scheme://***` too, the refusal's words kept;
+/// - `***` for a URL with no scheme before its `://` (`user:s3cret://x`),
+///   and for one with no `://` that holds a `/`, `?` or `#` or whose port
+///   does not read (`user:s3cret`).
 pub(crate) fn without_unread_user_information(url: &str) -> String {
     if url.contains('@') {
         return without_user_information(url);
     }
-    match url.split_once("://") {
-        None if !url.contains(['/', '?', '#']) && port_reads(&format!("//{url}")) => url.to_owned(),
-        Some((scheme, _)) if is_a_scheme(scheme) && !port_reads(url) => format!("{scheme}://***"),
-        Some((scheme, _)) if is_a_scheme(scheme) => url.to_owned(),
-        _ => "***".to_owned(),
+    let Some((scheme, rest)) = url.split_once("://") else {
+        let address = !url.contains(['/', '?', '#']) && port_reads(&format!("//{url}"));
+        return if address { url } else { "***" }.to_owned();
+    };
+    if !is_a_scheme(scheme) {
+        return "***".to_owned();
+    }
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let after_host = rest.get(host.len()..).unwrap_or_default();
+    let cut = past_ipv6_address(host).contains(':') && !matches!(after_host, "" | "/");
+    if cut || !port_reads(url) {
+        format!("{scheme}://***")
+    } else {
+        url.to_owned()
+    }
+}
+
+/// `host` past the IPv6 address it opens with in brackets, whose `:` are
+/// no port's: what follows its first `]`; `host` whole otherwise.
+fn past_ipv6_address(host: &str) -> &str {
+    match host.split_once(']') {
+        Some((_, after)) if host.starts_with('[') => after,
+        _ => host,
     }
 }
 

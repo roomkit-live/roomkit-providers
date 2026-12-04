@@ -136,6 +136,11 @@ fn only_a_scheme_is_kept_before_the_proxy_s_host() {
 // Written with no host, what stands where the host would can be a user
 // and a password: the words write `***` for it, as Python's
 // `without_unread_user_information` does (RMK-2391), and keep an address.
+// A password cut after a head that reads as a port reads as a port then a
+// path, which an address with a port and a path cannot be told from: both
+// are written `***`. A port then a lone `/` can only be an address: kept.
+// The `:` of an IPv6 address in brackets are no port's: kept, but with a
+// port.
 #[test]
 fn a_proxy_with_no_host_puts_no_password_in_the_words() {
     let refused = |written: &str| Proxy::read(written).unwrap_err();
@@ -171,6 +176,46 @@ fn a_proxy_with_no_host_puts_no_password_in_the_words() {
         (
             "proxy.local:3128",
             "proxy.local:3128 isn't a valid proxy: scheme proxy.local isn't supported",
+        ),
+        (
+            "http://user:12/s3cret",
+            "http://*** isn't a valid proxy: path is meaningless",
+        ),
+        (
+            "http://user:/s3cret",
+            "http://*** isn't a valid proxy: path is meaningless",
+        ),
+        (
+            "http://user:12?s3cret",
+            "http://*** isn't a valid proxy: query is meaningless",
+        ),
+        (
+            "http://:12/s3cret",
+            "http://*** isn't a valid proxy: hostname isn't provided",
+        ),
+        (
+            "wss://user:12/s3cret#f",
+            "wss://*** isn't a valid proxy: scheme wss isn't supported",
+        ),
+        (
+            "http://127.0.0.1:8080/path",
+            "http://*** isn't a valid proxy: path is meaningless",
+        ),
+        (
+            "http://proxy.local/path",
+            "http://proxy.local/path isn't a valid proxy: path is meaningless",
+        ),
+        (
+            "ftp://proxy.local:8080/",
+            "ftp://proxy.local:8080/ isn't a valid proxy: scheme ftp isn't supported",
+        ),
+        (
+            "http://[::1]/x",
+            "http://[::1]/x isn't a valid proxy: path is meaningless",
+        ),
+        (
+            "http://[::1]:8080/x",
+            "http://*** isn't a valid proxy: path is meaningless",
         ),
     ] {
         assert_eq!(refused(written), words, "{written}");

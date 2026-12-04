@@ -45,7 +45,7 @@ class EverySessionAndReadingIsAsPython(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("roomkit.sources.buzz", "WARNING"):
             counts, wrong = await every_inbound()
         self.assertEqual(wrong, [])
-        expected = {"as Python": 230, "named": 4, "the crate's": 30}
+        expected = {"as Python": 237, "named": 4, "the crate's": 30}
         self.assertEqual(counts, {**expected, "connections offering compression": 272})
 
 
