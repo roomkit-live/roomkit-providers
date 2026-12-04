@@ -7,6 +7,13 @@ nothing has been released yet.
 
 ### Fixed
 
+- `SqliteStore` reads a row whose JSON text gives a key twice as its last
+  value, in its first place, as RoomKit's Python models read it, with the
+  roomkit-rs pin moved to 235ec0be for `roomkit_core::json::read`
+  (RMK-2470): `get_event`, `list_events` and every other read of a record
+  failed on it. `PostgresStore` read it already: a JSONB object keeps one
+  value per key, and a JSONB string holding JSON text is read through a
+  JSON value.
 - `validate_public_url` and `validate_api_base_url` refuse a port that is
   no number, and an authority holding a character NFKC turns into a
   delimiter, with the URL's piece written `'***'`, as RoomKit's Python
