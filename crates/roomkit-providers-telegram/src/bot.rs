@@ -7,22 +7,23 @@
 //! document (`crate::render`), or first as Bot API 10.1 Rich Messages
 //! where the configuration asks for `rich_messages`; a rich content's
 //! buttons as an inline keyboard; a media sent by the method its MIME type
-//! calls for; a location, a video, an audio by theirs.
+//! calls for; a location, a video, an audio by theirs. A media linked by an
+//! http(s) URL is fetched by Telegram; a `data:` URI's bytes are uploaded
+//! with the message (`crate::upload`).
 
 use std::ops::Deref;
 
 use roomkit::providers::telegram::TelegramProvider;
 use roomkit::{ChannelError, RoomKitError};
 use roomkit_ai::ProviderError;
-use roomkit_core::model::{
-    EventContent, MediaContent, Metadata, ProviderResult, RichContent, RoomEvent,
-};
+use roomkit_core::model::{EventContent, Metadata, ProviderResult, RichContent, RoomEvent};
 use roomkit_providers_client::delivery;
 use roomkit_providers_client::multipart::Part;
 use serde_json::{Value, json};
 
 use crate::api::{NAME, TelegramBotApi, set};
 use crate::render::{self, MessageEntity, Piece};
+use crate::upload::{self, Unsendable, Upload};
 use crate::{TelegramConfig, mime};
 
 /// The words a webhook check is refused in with no secret: Python's
@@ -89,6 +90,9 @@ impl TelegramBot {
                   text, as Python sends it"
     )]
     async fn sent(&self, event: &RoomEvent, to: &str) -> ProviderResult {
+        if let Some(file) = FileMedia::of(&event.content) {
+            return alone(self.send_file(to, &file).await);
+        }
         match &event.content {
             EventContent::Location(location) => {
                 let payload = json!({
@@ -98,33 +102,40 @@ impl TelegramBot {
                 });
                 alone(self.api_call("sendLocation", payload).await)
             }
-            EventContent::Video(video) => {
-                let payload = json!({"chat_id": to, "video": video.url});
-                alone(self.api_call("sendVideo", payload).await)
-            }
-            EventContent::Audio(audio) => {
-                let payload = json!({"chat_id": to, "audio": audio.url});
-                alone(self.api_call("sendAudio", payload).await)
-            }
-            EventContent::Media(media) => alone(self.send_media(to, media).await),
             EventContent::Rich(rich) => alone(self.send_rich(to, rich).await),
             other => self.send_text(to, body_of(other)).await,
         }
     }
 
-    /// Python's `_send_media`: a picture by `sendPhoto`, anything else by
-    /// `sendDocument`, the caption where there is one.
-    async fn send_media(&self, to: &str, media: &MediaContent) -> ProviderResult {
-        let (method, field) = if media.mime_type.starts_with("image/") {
-            ("sendPhoto", "photo")
-        } else {
-            ("sendDocument", "document")
+    /// Python's `_send_file`: a media by the method its kind calls for, its
+    /// link for Telegram to fetch, or its `data:` URI's bytes uploaded as
+    /// the file of the method's field in a multipart request; a picture's or
+    /// a document's caption with it. A media Telegram cannot be sent is
+    /// refused with `invalid_media` before any request.
+    async fn send_file(&self, to: &str, file: &FileMedia<'_>) -> ProviderResult {
+        let upload = match upload::upload_of(file.url, file.mime_type, file.filename) {
+            Ok(upload) => upload,
+            Err(Unsendable) => return delivery::final_refusal("invalid_media"),
         };
-        let mut payload = json!({"chat_id": to, field: media.url});
-        if let Some(caption) = media.caption.as_deref().filter(|c| !c.is_empty()) {
-            set(&mut payload, "caption", json!(caption));
+        let caption = file.caption.filter(|caption| !caption.is_empty());
+        let Some(Upload {
+            filename,
+            content_type,
+            data,
+        }) = upload
+        else {
+            let mut payload = json!({"chat_id": to, file.field: file.url});
+            if let Some(caption) = caption {
+                set(&mut payload, "caption", json!(caption));
+            }
+            return self.api_call(file.method, payload).await;
+        };
+        let mut parts = vec![Part::field("chat_id", to)];
+        if let Some(caption) = caption {
+            parts.push(Part::field("caption", caption));
         }
-        self.api_call(method, payload).await
+        parts.push(Part::file(file.field, filename, content_type, data));
+        self.api_upload(file.method, parts).await
     }
 
     /// Python's `_send_rich`: the text (its plain text, else its body)
@@ -270,6 +281,64 @@ impl TelegramProvider for TelegramBot {
             return Err(ChannelError::from(RoomKitError::Type(NOT_ASCII.to_owned())));
         }
         Ok(constant_time_eq(signature.as_bytes(), secret.as_bytes()))
+    }
+}
+
+/// A media Telegram is sent as a file, linked or uploaded: Python's
+/// `_FileContent`, with the method and the field `_method_of` names.
+struct FileMedia<'a> {
+    /// The Bot API method that sends it.
+    method: &'static str,
+    /// The field the method takes the media in.
+    field: &'static str,
+    /// Its URL: a link, a `data:` URI, or a reference.
+    url: &'a str,
+    /// Its media type.
+    mime_type: &'a str,
+    /// A picture's or a document's file name.
+    filename: Option<&'a str>,
+    /// A picture's or a document's caption.
+    caption: Option<&'a str>,
+}
+
+impl<'a> FileMedia<'a> {
+    /// `content` as a file, where it is a media: a video by `sendVideo`, an
+    /// audio by `sendAudio`, a picture by `sendPhoto` and any other media by
+    /// `sendDocument` (Python's `_method_of`).
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "the content is non-exhaustive: any other, now or added later, is no file"
+    )]
+    fn of(content: &'a EventContent) -> Option<Self> {
+        let file = |method, field, url: &'a String, mime_type: &'a String| Self {
+            method,
+            field,
+            url,
+            mime_type,
+            filename: None,
+            caption: None,
+        };
+        match content {
+            EventContent::Video(video) => {
+                Some(file("sendVideo", "video", &video.url, &video.mime_type))
+            }
+            EventContent::Audio(audio) => {
+                Some(file("sendAudio", "audio", &audio.url, &audio.mime_type))
+            }
+            EventContent::Media(media) => {
+                let (method, field) = if media.mime_type.starts_with("image/") {
+                    ("sendPhoto", "photo")
+                } else {
+                    ("sendDocument", "document")
+                };
+                Some(Self {
+                    filename: media.filename.as_deref(),
+                    caption: media.caption.as_deref(),
+                    ..file(method, field, &media.url, &media.mime_type)
+                })
+            }
+            _ => None,
+        }
     }
 }
 

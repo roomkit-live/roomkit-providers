@@ -219,6 +219,63 @@ case("a_location", SENT, CALL, CONFIG, send({"type": "location", "latitude": 45.
 case("a_video", SENT, CALL, CONFIG, send({"type": "video", "url": "https://cdn.example.com/v.mp4"}), message())
 case("an_audio", SENT, CALL, CONFIG, send({"type": "audio", "url": "https://cdn.example.com/a.ogg"}), message())
 
+# -- A media held as a data: URI: its bytes uploaded, multipart (RMK-2432) ------------------
+
+PNG = "iVBORw0KGgo="
+PDF = "JVBERi0xLjQ="
+case(
+    "a_picture_of_a_data_uri",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:image/png;base64,{PNG}", "image/png", caption="Look")),
+    message(),
+)
+case(
+    "a_document_of_a_data_uri_and_its_name",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:application/pdf;base64,{PDF}", "application/pdf", filename="invoice.pdf", caption="Invoice")),
+    message(),
+)
+# A data: URI that names no type is uploaded as the media's.
+case("a_data_uri_of_no_type", SENT, CALL, CONFIG, send(media(f"data:;base64,{PDF}", "application/pdf")), message())
+# A payload is base64 where the header's last parameter says so, in any case; else
+# percent-encoded octets, a % that starts no escape kept as it is.
+case(
+    "a_data_uri_of_percent_encoded_text",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media("data:text/plain;charset=utf-8,Caf%C3%A9 %2Fmenu 100%", "text/plain")),
+    message(),
+)
+case("a_data_uri_marked_base64_in_capitals", SENT, CALL, CONFIG, send(media(f"data:image/png;BASE64,{PNG}", "image/png")), message())
+case("a_data_uri_wrapped_and_unpadded", SENT, CALL, CONFIG, send(media("data:image/png;base64,iVBO\nRw0K\r\nGgo", "image/png")), message())
+# A tab is the one control character a form part's header holds.
+case("a_data_uri_whose_type_ends_in_a_tab", SENT, CALL, CONFIG, send(media(f"data:image/png\t;base64,{PNG}", "image/png")), message())
+case(
+    "a_data_uri_whose_name_holds_a_quote",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:image/png;base64,{PNG}", "image/png", filename='say "cheese".png')),
+    message(),
+)
+case("a_video_of_a_data_uri", SENT, CALL, CONFIG, send({"type": "video", "url": "data:video/mp4;base64,AAAAGGZ0eXBtcDQy"}), message())
+case("an_audio_of_a_data_uri", SENT, CALL, CONFIG, send({"type": "audio", "url": "data:audio/ogg;base64,T2dnUw=="}), message())
+# What cannot be uploaded is refused with invalid_media before any request.
+case("a_data_uri_that_does_not_decode", SENT, CALL, CONFIG, send(media("data:image/png;base64,@@", "image/png")))
+case(
+    "a_data_uri_whose_type_holds_a_control_character",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:image/png\x01;base64,{PNG}", "image/png")),
+)
+case("a_reference", SENT, CALL, CONFIG, send(media("app-media://photo-42", "image/png")))
+
 # -- What Telegram answers a send ---------------------------------------------------
 
 ANSWER = "send answer"

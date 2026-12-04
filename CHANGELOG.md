@@ -143,13 +143,14 @@ nothing has been released yet.
   Markdown as telegramify-markdown 1.4.2 does (ported on pulldown-cmark
   0.13.6, its MIT notice kept), splits it under 4096 UTF-16 units, sends a
   long code block as a document, a rich message's buttons as an inline
-  keyboard, and the Bot API's other methods; it checks a webhook's secret
-  token. With `rich_messages`, a text goes first as Bot API 10.1 Rich
-  Messages, telegramify-markdown's rich path ported too. Held to the cases
-  captured on RoomKit's Python provider, replayed as Python or named:
-  renders 780 (each also as Rich Messages), 12 texts past a Rich Message's
-  limits and 825 splits under smaller budgets, calls 97 and 1, secret
-  tokens 9, Updates 35, readers 52.
+  keyboard, a media by its link or, for a `data:` URI, its bytes uploaded
+  with the message (RMK-2432), and the Bot API's other methods; it checks a
+  webhook's secret token. With `rich_messages`, a text goes first as Bot
+  API 10.1 Rich Messages, telegramify-markdown's rich path ported too. Held
+  to the cases captured on RoomKit's Python provider, replayed as Python or
+  named: renders 780 (each also as Rich Messages), 12 texts past a Rich
+  Message's limits and 825 splits under smaller budgets, calls 112 and 1,
+  secret tokens 9, Updates 35, readers 52.
 - The Facebook Messenger provider, in Rust and in Python:
   `FacebookMessenger` and `MessengerConfig` in `roomkit-providers-messenger`,
   and `roomkit_providers.messenger.facebook` (`FacebookMessenger`,

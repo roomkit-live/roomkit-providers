@@ -46,6 +46,7 @@ mod render_replay;
 mod replay;
 #[cfg(test)]
 mod tests;
+mod upload;
 
 pub use api::{EditMessageTextOptions, GetUpdatesOptions, SetWebhookOptions, TelegramBotApi};
 pub use bot::TelegramBot;
