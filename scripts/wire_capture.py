@@ -321,6 +321,10 @@ def response_of(reply: Reply, request: Any, http: ModuleType = httpx2) -> Any:
         raise http.ConnectError("All connection attempts failed", request=request)
     if reply.failure == "timeout":
         raise http.ReadTimeout("The read operation timed out", request=request)
+    if reply.failure == RESET:
+        # What httpx raises where the server reset the connection once it
+        # read the request, as a fake server that resets it shows.
+        raise http.ReadError("[Errno 104] Connection reset by peer", request=request)
     if reply.chunks is not None:
         body = chunked(http, reply.chunks, reply.cut)
         return http.Response(reply.status, headers=reply.headers, stream=body)

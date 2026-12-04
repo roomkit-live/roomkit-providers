@@ -21,7 +21,7 @@ import json
 from typing import Any
 
 from sms_capture import composite, media, rich, text
-from wire_capture import KEY, REFUSED, TIMED_OUT, Case, Reply, answer, page, registrar
+from wire_capture import KEY, REFUSED, RESET, TIMED_OUT, Case, Reply, answer, page, registrar
 
 CASES: list[Case] = []
 case = registrar(CASES)
@@ -124,7 +124,72 @@ case(
     message(),
 )
 case("a_template_without_a_body", SENT, CALL, CONFIG, send({"type": "template", "template_id": "c"}))
-case("a_composite", SENT, CALL, CONFIG, send(composite(text("Hello"), text("there"))))
+# -- A composite: part by part, in order, each as that part alone is sent (RMK-2462) -------
+
+case("a_composite", SENT, CALL, CONFIG, send(composite(text("Hello"), text("there"))), message(1), message(2))
+case(
+    "a_composite_of_a_text_and_a_picture",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("https://cdn.example.com/p/0.jpg", caption="Look"))),
+    message(1),
+    message(2),
+)
+case(
+    "a_composite_of_a_data_uri_picture",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("data:image/png;base64,iVBORw0KGgo=", "image/png", caption="Look"))),
+    message(1),
+    message(2),
+)
+case(
+    "a_composite_within_a_composite",
+    SENT,
+    CALL,
+    CONFIG,
+    send(
+        composite(
+            text("First"),
+            composite(text("Second"), {"type": "location", "latitude": 45.5, "longitude": -73.6}),
+            text(""),
+            {"type": "audio", "url": "https://cdn.example.com/a.ogg"},
+        )
+    ),
+    message(1),
+    message(2),
+    message(3),
+    message(4),
+)
+# Once a part went out, a failure is final and names what went out (partly_sent).
+case(
+    "a_composite_whose_second_part_is_refused",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("https://cdn.example.com/p/0.jpg"), text("Bye"))),
+    message(1),
+    refused(400, telegram_error(400, "Bad Request: wrong file identifier/HTTP URL specified")),
+)
+# What cannot be sent is refused before any message.
+case("a_composite_of_nothing", SENT, CALL, CONFIG, send(composite(text(""), rich(""))))
+case(
+    "a_composite_holding_a_reference",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("app-media://photo-42", "image/png"))),
+)
+case(
+    "a_composite_holding_a_data_uri_that_does_not_decode",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("data:image/png;base64,@@", "image/png"))),
+)
+
 # -- A text as Rich Messages (``rich_messages=True``) -----------------------------------
 
 RICH = {**CONFIG, "rich_messages": True}
@@ -150,6 +215,28 @@ case(
     send(text("A [link](https://example.com) and a | b")),
     refused(502, "Bad Gateway"),
     message(12),
+)
+# The fallback sends the text again: it follows a first Rich Message refused with an
+# HTTP status, as above, never one that may have gone out (RMK-2463; roomkit RMK-2414).
+case("rich_messages_the_first_timed_out", SENT, CALL, RICH, send(text("# Title\n\n**bold**")), TIMED_OUT)
+case("rich_messages_the_first_reset", SENT, CALL, RICH, send(text("# Title\n\n**bold**")), Reply(failure=RESET))
+case(
+    "rich_messages_the_first_unreadable",
+    SENT,
+    CALL,
+    RICH,
+    send(text("# Title\n\n**bold**")),
+    page("<html>captive portal</html>", 200),
+)
+# A later part's first Rich Message: once a message went out, its failure is final.
+case(
+    "rich_messages_a_composite_whose_second_text_timed_out",
+    SENT,
+    CALL,
+    RICH,
+    send(composite(text("# Title"), text("**bold**"))),
+    message(9),
+    TIMED_OUT,
 )
 case(
     "rich_messages_the_second_refused",
@@ -218,6 +305,63 @@ case(
 case("a_location", SENT, CALL, CONFIG, send({"type": "location", "latitude": 45.5, "longitude": -73.6}), message())
 case("a_video", SENT, CALL, CONFIG, send({"type": "video", "url": "https://cdn.example.com/v.mp4"}), message())
 case("an_audio", SENT, CALL, CONFIG, send({"type": "audio", "url": "https://cdn.example.com/a.ogg"}), message())
+
+# -- A media held as a data: URI: its bytes uploaded, multipart (RMK-2432) ------------------
+
+PNG = "iVBORw0KGgo="
+PDF = "JVBERi0xLjQ="
+case(
+    "a_picture_of_a_data_uri",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:image/png;base64,{PNG}", "image/png", caption="Look")),
+    message(),
+)
+case(
+    "a_document_of_a_data_uri_and_its_name",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:application/pdf;base64,{PDF}", "application/pdf", filename="invoice.pdf", caption="Invoice")),
+    message(),
+)
+# A data: URI that names no type is uploaded as the media's.
+case("a_data_uri_of_no_type", SENT, CALL, CONFIG, send(media(f"data:;base64,{PDF}", "application/pdf")), message())
+# A payload is base64 where the header's last parameter says so, in any case; else
+# percent-encoded octets, a % that starts no escape kept as it is.
+case(
+    "a_data_uri_of_percent_encoded_text",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media("data:text/plain;charset=utf-8,Caf%C3%A9 %2Fmenu 100%", "text/plain")),
+    message(),
+)
+case("a_data_uri_marked_base64_in_capitals", SENT, CALL, CONFIG, send(media(f"data:image/png;BASE64,{PNG}", "image/png")), message())
+case("a_data_uri_wrapped_and_unpadded", SENT, CALL, CONFIG, send(media("data:image/png;base64,iVBO\nRw0K\r\nGgo", "image/png")), message())
+# A tab is the one control character a form part's header holds.
+case("a_data_uri_whose_type_ends_in_a_tab", SENT, CALL, CONFIG, send(media(f"data:image/png\t;base64,{PNG}", "image/png")), message())
+case(
+    "a_data_uri_whose_name_holds_a_quote",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:image/png;base64,{PNG}", "image/png", filename='say "cheese".png')),
+    message(),
+)
+case("a_video_of_a_data_uri", SENT, CALL, CONFIG, send({"type": "video", "url": "data:video/mp4;base64,AAAAGGZ0eXBtcDQy"}), message())
+case("an_audio_of_a_data_uri", SENT, CALL, CONFIG, send({"type": "audio", "url": "data:audio/ogg;base64,T2dnUw=="}), message())
+# What cannot be uploaded is refused with invalid_media before any request.
+case("a_data_uri_that_does_not_decode", SENT, CALL, CONFIG, send(media("data:image/png;base64,@@", "image/png")))
+case(
+    "a_data_uri_whose_type_holds_a_control_character",
+    SENT,
+    CALL,
+    CONFIG,
+    send(media(f"data:image/png\x01;base64,{PNG}", "image/png")),
+)
+case("a_reference", SENT, CALL, CONFIG, send(media("app-media://photo-42", "image/png")))
 
 # -- What Telegram answers a send ---------------------------------------------------
 
