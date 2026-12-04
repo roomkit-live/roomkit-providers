@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_messenger_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_commit": "999f9fd8d5bbf145fdb73375f8b1613ce02bc550",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -5659,6 +5659,65 @@
      "success": false,
      "provider_message_id": null,
      "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "reset",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient": {
+        "id": "4815162342"
+       },
+       "messaging_type": "RESPONSE",
+       "message": {
+        "text": "Your order has shipped."
+       }
+      }
+     },
+     "response": {
+      "failure": "the connection is reset"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "ReadError",
      "metadata": {}
     },
     "measures": []

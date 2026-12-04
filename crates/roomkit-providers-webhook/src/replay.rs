@@ -115,7 +115,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<WebhookHttp>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (68, 4));
+    assert_eq!((as_python, named), (69, 4));
 }
 
 // The replay compares what it says it compares: each wrong refused.

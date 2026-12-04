@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_sendgrid_email_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_commit": "999f9fd8d5bbf145fdb73375f8b1613ce02bc550",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -5798,6 +5798,79 @@
      "success": false,
      "provider_message_id": null,
      "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "reset",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "Your order has shipped."
+        }
+       ]
+      }
+     },
+     "response": {
+      "failure": "the connection is reset"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "ReadError",
      "metadata": {}
     },
     "measures": []

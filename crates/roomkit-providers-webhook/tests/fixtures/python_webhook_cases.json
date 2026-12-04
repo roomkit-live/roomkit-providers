@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_webhook_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_commit": "999f9fd8d5bbf145fdb73375f8b1613ce02bc550",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -4111,6 +4111,66 @@
      "success": false,
      "provider_message_id": null,
      "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "reset",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "webhook_send",
+   "config": {
+    "webhook_url": "https://hooks.example.com/roomkit"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "user-1",
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://hooks.example.com/roomkit",
+      "headers": {
+       "content-type": "application/json",
+       "accept": "*/*",
+       "x-roomkit-signature": null
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient_id": "user-1",
+       "channel_id": "agent",
+       "room_id": "room-1",
+       "content": {
+        "type": "text",
+        "body": "Your order has shipped."
+       },
+       "metadata": {}
+      }
+     },
+     "response": {
+      "failure": "the connection is reset"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "ReadError",
      "metadata": {}
     },
     "measures": []

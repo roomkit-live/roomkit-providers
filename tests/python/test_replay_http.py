@@ -53,7 +53,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_webhook(self) -> None:
         counts, wrong = await every_send(WEBHOOK)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 68, "named": 4})
+        self.assertEqual(counts, {"as Python": 69, "named": 4})
 
 
 class EveryWebhookIsReadAsPython(unittest.TestCase):

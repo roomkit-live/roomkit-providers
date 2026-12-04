@@ -32,6 +32,7 @@ from wire_capture import (
     RCS_CAPABILITY,
     RCS_SEND,
     REFUSED,
+    RESET,
     TIMED_OUT,
     TIMEOUT,
     Case,
@@ -355,6 +356,7 @@ case(
 FAILED = "send transport"
 case("refused", FAILED, RCS_SEND, CONFIG, message(), REFUSED)
 case("timed_out", FAILED, RCS_SEND, CONFIG, message(), TIMED_OUT)
+case("reset", FAILED, RCS_SEND, CONFIG, message(), Reply(failure=RESET))
 case("lost_midway", FAILED, RCS_SEND, CONFIG, message(), half({"data": {"id": "m-1"}}, LOST))
 case("timed_out_midway", FAILED, RCS_SEND, CONFIG, message(), half({"data": {"id": "m"}}, TIMEOUT))
 

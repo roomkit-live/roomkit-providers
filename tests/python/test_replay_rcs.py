@@ -95,12 +95,12 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_twilio(self) -> None:
         counts, wrong = await every_call(TWILIO)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 71, "named": 6})
+        self.assertEqual(counts, {"as Python": 72, "named": 6})
 
     async def test_telnyx(self) -> None:
         counts, wrong = await every_call(TELNYX)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 89, "named": 10})
+        self.assertEqual(counts, {"as Python": 90, "named": 10})
 
 
 class EverySignatureIsDecidedAsPython(unittest.TestCase):

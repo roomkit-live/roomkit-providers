@@ -28,6 +28,7 @@ from wire_capture import (
     KEY,
     LOST,
     REFUSED,
+    RESET,
     SMS_SEND,
     TIMED_OUT,
     TIMEOUT,
@@ -317,6 +318,7 @@ case("a_server_error", STATUS, SMS_SEND, CONFIG, message(), page("<html>oops</ht
 FAILED = "send transport"
 case("refused", FAILED, SMS_SEND, CONFIG, message(), REFUSED)
 case("timed_out", FAILED, SMS_SEND, CONFIG, message(), TIMED_OUT)
+case("reset", FAILED, SMS_SEND, CONFIG, message(), Reply(failure=RESET))
 case("lost_midway", FAILED, SMS_SEND, CONFIG, message(), half({"data": {"id": "m-1"}}, LOST))
 case("timed_out_midway", FAILED, SMS_SEND, CONFIG, message(), half({"data": {"id": "m"}}, TIMEOUT))
 

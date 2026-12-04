@@ -19,6 +19,7 @@ from wire_capture import (
     KEY,
     LOST,
     REFUSED,
+    RESET,
     TIMED_OUT,
     TIMEOUT,
     Case,
@@ -512,6 +513,7 @@ case(
 FAILED = "send transport"
 case("refused", FAILED, EMAIL_SEND, CONFIG, mail(), REFUSED)
 case("timed_out", FAILED, EMAIL_SEND, CONFIG, mail(), TIMED_OUT)
+case("reset", FAILED, EMAIL_SEND, CONFIG, mail(), Reply(failure=RESET))
 case(
     "lost_midway",
     FAILED,
