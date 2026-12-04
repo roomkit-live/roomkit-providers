@@ -209,6 +209,8 @@ def main() -> None:
         VOICEMEUP_SIGNATURE_NOTES,
         voicemeup_sms_signature_cases.CASES,
         lambda case: signature_run(case, construct),
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_inbound_cases.json",
@@ -217,6 +219,8 @@ def main() -> None:
         INBOUND,
         voicemeup_sms_inbound_cases.CASES,
         inbound,
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

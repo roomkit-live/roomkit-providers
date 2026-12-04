@@ -127,6 +127,7 @@ def main() -> None:
         telnyx_sms_signature_cases.CASES,
         lambda case: signature_run(case, construct_verifying),
         sdk=nacl,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_telnyx_sms_inbound_cases.json",
@@ -144,6 +145,8 @@ def main() -> None:
         },
         telnyx_sms_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

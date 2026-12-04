@@ -218,14 +218,20 @@ def main() -> None:
     write_fixture(
         FIXTURES / "python_telegram_signature_cases.json", REPOSITORY, GENERATOR, SIGNATURE,
         telegram_inbound_cases.SIGNATURES, signature,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_telegram_inbound_cases.json", REPOSITORY, GENERATOR, INBOUND,
         telegram_inbound_cases.CASES, lambda case: inbound_run(case, parsed),
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_telegram_reader_cases.json", REPOSITORY, GENERATOR, READERS,
         telegram_inbound_cases.READERS, reader,
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

@@ -103,6 +103,8 @@ def main() -> None:
         SIGNATURE_NOTES,
         [rcs_account(found) for found in twilio_sms_signature_cases.CASES],
         signature,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_inbound_cases.json",
@@ -117,6 +119,8 @@ def main() -> None:
         },
         twilio_rcs_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

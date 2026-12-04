@@ -192,6 +192,8 @@ def main() -> None:
         INBOUND_NOTES,
         webhook_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

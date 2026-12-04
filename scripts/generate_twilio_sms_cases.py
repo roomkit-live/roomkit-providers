@@ -116,6 +116,8 @@ def main() -> None:
         TWILIO_SIGNATURE_NOTES,
         twilio_sms_signature_cases.CASES,
         signature,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_twilio_sms_inbound_cases.json",
@@ -132,6 +134,8 @@ def main() -> None:
         },
         twilio_sms_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 
