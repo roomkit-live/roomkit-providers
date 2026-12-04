@@ -64,6 +64,7 @@ def _replaying(
     host: str,
     port: int,
     clock: float,
+    read_timeout: float | None = None,
 ) -> tuple[_Provider, _ReplayWaits]: ...
 
 class _ImageCall:

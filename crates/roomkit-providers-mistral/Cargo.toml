@@ -15,8 +15,10 @@ categories = ["api-bindings"]
 [features]
 # For a replay of recorded cases outside this crate's tests, a binding's:
 # a provider's requests are sent to a local fake of its endpoint, its clock
-# is set and its waits are kept instead of taken. Not for a host: nothing
-# of it shows in the documentation.
+# is set and its waits are kept instead of taken. Its timeout can be
+# replaced too (`Mistral::timing_out_after`), the one item that leaves the
+# endpoint as it is: a replay calls it before `replaying`, which sends to
+# the fake. Not for a host: nothing of it shows in the documentation.
 replay = ["roomkit-providers-client/replay"]
 
 [dependencies]

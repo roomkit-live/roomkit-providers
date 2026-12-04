@@ -2,6 +2,7 @@
 //! names `RoomKit` knows it by.
 
 use std::net::SocketAddr;
+use std::time::Duration;
 
 use roomkit_ai::ProviderError;
 use roomkit_providers_mistral::{MistralConfig, ReplayWaits};
@@ -41,5 +42,14 @@ impl Vendor for Mistral {
         clock: f64,
     ) -> Result<(Self::Provider, ReplayWaits), ProviderError> {
         provider.replaying(fake, clock)
+    }
+
+    // Python's configuration states no timeout: a replay gives the provider
+    // its own.
+    fn timing_out_after(
+        provider: Self::Provider,
+        timeout: Duration,
+    ) -> Result<Self::Provider, ProviderError> {
+        provider.timing_out_after(timeout)
     }
 }

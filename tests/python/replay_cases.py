@@ -19,6 +19,7 @@ the cases of its own fixture.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import copy
@@ -93,6 +94,11 @@ NEVER_ANSWERED, SILENT_UNDER_WAY = "never answered", "silent under way"
 #   processor shared with thirty-two busy processes, none 250 ms late), and
 #   each silence of these cases costs the test that long.
 SHORT_TIMEOUTS = {NEVER_ANSWERED: 0.05, SILENT_UNDER_WAY: 1.0}
+
+# How long a case set apart may run past its silences before the replay
+# stops it and says so: a provider that did not take the short timeout
+# waits its own, minutes long. Ample for a busy machine.
+PAST_SILENCES = 10.0
 
 
 @dataclass(frozen=True)
@@ -178,6 +184,14 @@ def set_apart(case: dict[str, Any]) -> str | None:
     return NEVER_ANSWERED if never else SILENT_UNDER_WAY
 
 
+def bound(case: dict[str, Any], short: float) -> float:
+    """How long the replay waits for `case`, set apart and given the
+    timeout `short`, before it stops it: each silence of its fake ends at
+    that timeout, the rest takes a moment."""
+    exchanges = [exchange for turn in turns(case) for exchange in turn["exchanges"]]
+    return sum(map(goes_silent, exchanges)) * short + PAST_SILENCES
+
+
 def cases_set_apart(replays: Replays) -> dict[str, set[str]]:
     """The cases of the provider's fixture that are set apart, by how."""
     apart: dict[str, set[str]] = {NEVER_ANSWERED: set(), SILENT_UNDER_WAY: set()}
@@ -216,17 +230,22 @@ def written(call: str, given: Any) -> Any:
     return [item.model_dump(mode="json") for item in given]
 
 
-def replaying(replays: Replays, provider: Any, fake: Fake) -> Any:
+def replaying(
+    replays: Replays, provider: Any, fake: Fake, read_timeout: float | None = None
+) -> Any:
     """Sends `provider` to `fake`, through the seam the native module keeps
     for this replay: its configuration as written, its clock set to the
-    fixtures', and its waits kept instead of taken. Gives those waits."""
+    fixtures', and its waits kept instead of taken. Gives those waits.
+
+    `read_timeout` is the provider's timeout, where its configuration
+    states none to give it in."""
     config = provider._config
     form = config.model_dump_json()
     # A configuration that states no key has none to give; one names the
     # member that holds it.
     key = getattr(config, type(config)._key, None)
     provider._native, waits = _native._replaying(
-        replays.vendor, form, key, "127.0.0.1", fake.port, CLOCK
+        replays.vendor, form, key, "127.0.0.1", fake.port, CLOCK, read_timeout
     )
     return waits
 
@@ -326,11 +345,15 @@ async def replay(
     provider, each answered with its own exchanges.
 
     `read_timeout` replaces the configuration's timeout, for a case whose
-    fake goes silent: nothing else ends a silence."""
+    fake goes silent: nothing else ends a silence. A configuration that
+    states no timeout, as its Python model states none (Mistral's), would
+    drop the member unread, as pydantic drops any member it does not know:
+    its provider is given the timeout through the seam instead."""
     config = dict(case["config"])
     if replays.prepared is not None:
         config = replays.prepared(config)
-    if read_timeout is not None:
+    stated = "timeout" in replays.config.model_fields
+    if read_timeout is not None and stated:
         config["timeout"] = read_timeout
     replayed = Replayed(key=config.get("api_key") or "")
     try:
@@ -341,7 +364,7 @@ async def replay(
     replayed.supports = {
         name: getattr(provider, name) for name in case if name.startswith(SUPPORTS)
     }
-    waits = replaying(replays, provider, fake)
+    waits = replaying(replays, provider, fake, None if stated else read_timeout)
     for turn in case.get("before", []):
         earlier = Called()
         await _call(provider, case["call"], turn, fake, waits, earlier)
@@ -840,7 +863,23 @@ async def every_case(replays: Replays) -> tuple[dict[tuple[str, str], int], list
         for case in cases:
             name, call = case["name"], case["call"]
             short = SHORT_TIMEOUTS.get(set_apart(case))
-            replayed = await replay(replays, case, fake, read_timeout=short)
+            replaying_case = replay(replays, case, fake, read_timeout=short)
+            if short is None:
+                replayed = await replaying_case
+            else:
+                limit = bound(case, short)
+                try:
+                    async with asyncio.timeout(limit) as within:
+                        replayed = await replaying_case
+                except TimeoutError:
+                    # Another deadline than this one (the fake's) is the
+                    # replay's own failure.
+                    if not within.expired():
+                        raise
+                    given = f"given a timeout of {short:g} s"
+                    wrong.append(f"{name}: not ended in {limit:g} s, {given}")
+                    counts[call, "as Python" if name not in stated else "named"] += 1
+                    continue
             as_python, told = judged(replays, case, stated.get(name), replayed)
             if told:
                 wrong.append(f"{name}: {told}")
