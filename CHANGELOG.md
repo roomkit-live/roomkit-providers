@@ -7,6 +7,15 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Buzz relay source words a proxy or a relay URL it refuses without the
+  password of one written with no host (`http://user:s3cr/et`,
+  `user:s3cret`, `wss://user:s3cret#f`), which its error and its log
+  repeated as written, as RoomKit's Python source words it (RMK-2391):
+  what follows a scheme's `://` is written `***` (`http://***`), and a URL
+  with no scheme is written `***` whole. A password with no host whose
+  head, before an unencoded `/`, `?` or `#`, reads as a port, digits or
+  nothing (`http://user:12/s3cret`, `wss://user:12/s3cret#f`), still reads
+  as an address, and is repeated as written.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another

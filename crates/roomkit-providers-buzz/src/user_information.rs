@@ -4,6 +4,8 @@
 //! written, a password among the rest. The rules are RoomKit's, which the
 //! Python provider follows word for word (`roomkit.providers.utils`).
 
+use crate::relay::Split;
+
 /// `url` as written, without its user information: unchanged where it
 /// holds no `@`; else what follows its last `@`, after the scheme and its
 /// `://` where what precedes the first `://` before that `@` is a scheme.
@@ -17,6 +19,33 @@ pub(crate) fn without_user_information(url: &str) -> String {
         Some((scheme, _)) if is_a_scheme(scheme) => format!("{scheme}://{after}"),
         _ => after.to_owned(),
     }
+}
+
+/// `url` without a password, for a refusal that repeats it whole: Python's
+/// `without_unread_user_information`. With an `@`, its user information is
+/// left out ([`without_user_information`]). With none, it is kept where it
+/// reads as an address (`http://proxy:8080/x`, `proxy:3128`), and written
+/// `***` where it can hold a password: a port that does not read, a user's
+/// password with no host (`http://user:s3cr/et`, `user:s3cret`), or no
+/// scheme before its `://` (`user:s3cret://x`). Not masked: a password with
+/// no host whose head, before an unencoded `/`, `?` or `#`, reads as a
+/// port, digits or nothing (`http://user:12/s3cret`, `http://user:/s3cret`),
+/// reads as an address, a port then a path, and is kept as written.
+pub(crate) fn without_unread_user_information(url: &str) -> String {
+    if url.contains('@') {
+        return without_user_information(url);
+    }
+    match url.split_once("://") {
+        None if !url.contains(['/', '?', '#']) && port_reads(&format!("//{url}")) => url.to_owned(),
+        Some((scheme, _)) if is_a_scheme(scheme) && !port_reads(url) => format!("{scheme}://***"),
+        Some((scheme, _)) if is_a_scheme(scheme) => url.to_owned(),
+        _ => "***".to_owned(),
+    }
+}
+
+/// Whether `urlsplit` reads `url`'s port, or finds none.
+fn port_reads(url: &str) -> bool {
+    Split::of(url, "").and_then(|split| split.port()).is_ok()
 }
 
 /// `text` with the user information of each URL it writes left out, as
