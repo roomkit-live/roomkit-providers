@@ -15,6 +15,7 @@ use std::{
 
 #[derive(Clone)]
 pub(super) struct Diagnostics {
+    closing: Arc<std::sync::atomic::AtomicBool>,
     turn: Arc<Mutex<Option<(Arc<ReplyTiming>, u64)>>>,
     fault: tokio::sync::watch::Receiver<Option<&'static str>>,
 }
@@ -27,12 +28,16 @@ impl Diagnostics {
         use roomkit::voice::VoiceBackend;
         let (fault, failure) = tokio::sync::watch::channel(None);
         let metrics = Self {
+            closing: Arc::default(),
             turn: Arc::default(),
             fault: failure,
         };
+        let closing = Arc::clone(&metrics.closing);
         let disconnect = fault.clone();
         let _remove = backend.on_client_disconnected(Arc::new(move |_| {
-            disconnect.send_replace(Some("local audio disconnected"));
+            if !closing.load(std::sync::atomic::Ordering::Acquire) {
+                disconnect.send_replace(Some("local audio disconnected"));
+            }
         }));
         Self::monitor_answer(kit, fault)?;
         let begin = metrics.clone();
@@ -66,16 +71,19 @@ impl Diagnostics {
             },
         )?;
         let speaker = metrics.clone();
-        let device = Arc::downgrade(backend);
-        let _remove = backend.on_audio_played(Arc::new(move |session, frame| {
-            let Some(backend) = device.upgrade() else {
-                return;
-            };
+        let _remove = backend.on_audio_played(Arc::new(move |_, frame| {
             let mut turn = speaker.turn.lock().unwrap_or_else(PoisonError::into_inner);
             let Some((t, start)) = turn.as_ref() else {
                 return;
             };
-            if backend.rendered_samples(&session) <= *start || !t.has_pcm() {
+            if frame
+                .metadata
+                .get("rendered_samples")
+                .and_then(serde_json::Value::as_u64)
+                .unwrap_or(0)
+                <= *start
+                || !t.has_pcm()
+            {
                 return;
             }
             t.rendered();
@@ -84,7 +92,6 @@ impl Diagnostics {
                 .get("playback_ended")
                 .and_then(serde_json::Value::as_bool)
                 == Some(true)
-                && !backend.is_playing(&session)
             {
                 println!("{t}");
                 turn.take();
@@ -106,7 +113,7 @@ impl Diagnostics {
         Ok(metrics)
     }
 
-    fn monitor_answer(
+    pub(super) fn monitor_answer(
         kit: &RoomKit,
         fault: tokio::sync::watch::Sender<Option<&'static str>>,
     ) -> Result<(), ChannelError> {
@@ -131,6 +138,10 @@ impl Diagnostics {
         let mut fault = self.fault.clone();
         let message = fault.wait_for(Option::is_some).await?;
         Err(message.unwrap_or("local voice session ended").into())
+    }
+    pub(super) fn closing(&self) {
+        self.closing
+            .store(true, std::sync::atomic::Ordering::Release);
     }
     pub(super) fn check(&self) -> Result<(), ChannelError> {
         self.fault

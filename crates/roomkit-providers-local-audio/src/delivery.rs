@@ -35,6 +35,7 @@ pub(super) struct Playback {
     pub(super) owner: Recipient,
     pub(super) data: Bytes,
     pub(super) played: Played,
+    pub(super) rendered_samples: u64,
     pub(super) paused: bool,
 }
 
@@ -104,6 +105,7 @@ pub(super) async fn playback(mut rx: mpsc::Receiver<Playback>, observers: &Obser
         owner: Recipient(session, active, _),
         data,
         played,
+        rendered_samples,
         paused,
     }) = rx.recv().await
     {
@@ -118,6 +120,7 @@ pub(super) async fn playback(mut rx: mpsc::Receiver<Playback>, observers: &Obser
             timestamp_ms: None,
             metadata: [
                 ("played_bytes".into(), (played.written * 2).into()),
+                ("rendered_samples".into(), rendered_samples.into()),
                 ("playback_ended".into(), played.ended.into()),
                 ("capture_paused".into(), paused.into()),
                 ("reference_continues".into(), true.into()),

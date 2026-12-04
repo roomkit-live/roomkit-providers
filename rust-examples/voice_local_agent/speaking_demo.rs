@@ -120,6 +120,8 @@ impl TtsProvider for Speech {
 }
 async fn replay(assistant: Assistant<MockAiProvider>) -> Result<Vec<String>, ChannelError> {
     let kit = RoomKit::new(Default::default());
+    let (fault, failure) = tokio::sync::watch::channel(None);
+    super::diagnostics::Diagnostics::monitor_answer(&kit, fault)?;
     let id = ChannelId::new("phone")?;
     let ai = ChannelId::new("claude")?;
     let room = RoomId::new("demo")?;
@@ -160,6 +162,9 @@ async fn replay(assistant: Assistant<MockAiProvider>) -> Result<Vec<String>, Cha
     input.finish_input();
     input.wait().await?;
     kit.close().await?;
+    if let Some(error) = *failure.borrow() {
+        return Err(error.into());
+    }
     Ok(std::mem::take(
         &mut *speech.0.lock().unwrap_or_else(PoisonError::into_inner),
     ))
@@ -175,6 +180,20 @@ fn judgments(values: &[(&str, f64)]) -> Script {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_voice_session_reports_an_empty_generated_answer() {
+        let model = MockAiProvider::new(MockAiProviderOptions {
+            responses: vec![String::new(); 3],
+            streaming: true,
+            ..Default::default()
+        });
+        let result = replay(Assistant::Fixed(model, None)).await;
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "the assistant returned no spoken answer"
+        );
+    }
 
     #[tokio::test]
     async fn the_next_speak_decision_does_not_hide_an_empty_model_reply() -> Result<(), ChannelError>

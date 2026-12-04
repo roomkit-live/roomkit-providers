@@ -72,12 +72,14 @@ pub(super) async fn run(
             stopped = tokio::signal::ctrl_c() => stopped.map_err(Into::into),
         }
     }.await;
+    diagnostics.closing();
     let closed = kit.close().await;
     diagnostics.finish();
     if let Some(models) = models {
         models.close().await;
     }
     live.and(closed.map_err(Into::into))
+        .and(diagnostics.check())
 }
 
 async fn feed(recording: Option<Audio>, input: &VoiceChannelSession) -> Result<(), ChannelError> {

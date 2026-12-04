@@ -478,9 +478,8 @@ Speaker timing uses the native audio callback and counts samples rendered for th
 
 The `Input` line measures sound in the local PCM fed to recognition, after
 echo cancellation when enabled. Each Deepgram endpoint starts a new measurement
-window. The first offset is relative to the start of the current wait for a
-turn. A negative offset means the meter picked up sound before listening
-resumed. The next two values show the time from first to last sound and the
+window. The first offset measures when sound began relative to the previous
+utterance boundary, or to initial listening for the first turn. The next two values show the time from first to last sound and the
 quiet audio between the last sound and the endpoint.
 The meter checks 10 ms blocks at -40 dBFS RMS. Background noise and residual
 echo can cross that threshold, and quiet speech can fall below it.

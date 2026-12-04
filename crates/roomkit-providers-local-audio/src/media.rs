@@ -297,6 +297,7 @@ impl Media {
             return;
         };
         let played = owner.speaker.render(output);
+        let rendered_samples = owner.speaker.rendered_samples;
         let recipient = owner.recipient();
         let quiet = owner.muted || owner.gated;
         let paused = quiet || (self.half_duplex && state.playing());
@@ -324,6 +325,7 @@ impl Media {
                 owner: recipient,
                 data,
                 played,
+                rendered_samples,
                 paused,
             };
             if let Err(mpsc::error::TrySendError::Full(_)) = self.playback.try_send(event) {
