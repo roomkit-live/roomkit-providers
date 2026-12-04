@@ -8,9 +8,9 @@ leaves this script), and records what ``generate_openai_image_cases.py``
 records: the configuration, the request, each HTTP request and the answer the
 fake gave it, and what Python gave, the images or the error.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``meta`` extra
-installed. The fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``. The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

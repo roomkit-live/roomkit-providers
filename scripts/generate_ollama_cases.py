@@ -22,9 +22,9 @@ The provider takes no transport: the ollama SDK builds its own httpx client.
 The fake sits under every httpx client at once (``under_every_client``):
 nothing of how the SDK builds its client is changed.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``ollama``
-extra installed. The fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/ollama_capture_requirements.txt``. The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

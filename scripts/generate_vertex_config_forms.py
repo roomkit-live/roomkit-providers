@@ -7,7 +7,8 @@ which it converts where the crate refuses them.
 A key is a placeholder text here: the configuration holds it as a secret and
 reads nothing of it; the provider reads it.
 
-Run it with a Python interpreter that has ``roomkit`` installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``.
 """
 
 from __future__ import annotations

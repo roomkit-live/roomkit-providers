@@ -23,9 +23,9 @@ each request. The fake sits under every httpx client at once
 lives as long as the process, is emptied before each case; the waits of its
 retries are recorded and none is taken.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``polargrid``
-extra installed. The fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/polargrid_capture_requirements.txt``. The fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

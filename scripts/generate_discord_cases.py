@@ -32,10 +32,10 @@ IDENTIFY names (``<sys.platform>``). discord.py's waits are recorded, not
 taken (``discord_fake.Waits``). No id is minted and no clock is read in what
 the provider gives: the objects the fake serves carry the fixture's clock.
 
-Run it where no network is reachable, with the interpreter of a RoomKit
-checkout that has its ``discord`` extra (discord.py, aiohttp) installed::
+Run it where no network is reachable, in the environment its ``PINS_FILE``
+pins, ``scripts/discord_capture_requirements.txt``::
 
-    scripts/no-network.sh <roomkit>/.venv/bin/python scripts/generate_discord_cases.py
+    scripts/no-network.sh <venv>/bin/python scripts/generate_discord_cases.py
 """
 
 from __future__ import annotations

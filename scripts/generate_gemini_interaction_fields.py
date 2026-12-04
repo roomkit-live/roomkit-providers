@@ -17,7 +17,8 @@ provider writes them the same way from this file:
   came;
 - ``steps``, ``usage``: what an interaction's steps and usage hold.
 
-Run it with a Python interpreter that has ``google-genai`` installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``.
 """
 
 from __future__ import annotations

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Record the Python GPT-Live provider against a local WebSocket peer.
 
-Run with a checkout of RoomKit installed editable and websockets available.
-The two delegation modes, a startup rejection and a transport close exercise
-the same public provider API as an application. The fixture contains synthetic
-audio only. The byte tokenizer matches the two reference sessions.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``. The two delegation modes, a
+startup rejection and a transport close exercise the same public provider API
+as an application. The fixture contains synthetic audio only. The byte
+tokenizer matches the two reference sessions.
 """
 
 from __future__ import annotations

@@ -17,9 +17,9 @@ The configuration checks its URL by resolving its host: ``socket.getaddrinfo``
 is replaced by the table ``ANSWERS``, which the send fixture carries, so a
 replay resolves from it too and no lookup leaves this script.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

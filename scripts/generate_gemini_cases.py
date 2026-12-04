@@ -24,9 +24,9 @@ SDK runs on. The fake sits under every httpx client at once
 (``under_every_client``): nothing of how the provider or the SDK builds its
 client is changed.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``gemini``
-extra installed. The fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``. The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

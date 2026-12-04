@@ -13,9 +13,9 @@ once (``generate_gemini_cases.under_every_client``). The ``n`` interactions of
 a request reach the fake in the order they start, and each takes the next
 answer.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``gemini`` extra
-installed. The fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``. The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

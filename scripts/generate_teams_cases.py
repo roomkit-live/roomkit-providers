@@ -21,9 +21,9 @@ case, in fixtures.
   request and the answer the fake gave it, what the call gave and the
   conversation references the provider kept (``teams_send_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``teams``
-extra installed. Each fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/teams_capture_requirements.txt``. Each fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

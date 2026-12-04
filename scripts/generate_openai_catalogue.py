@@ -12,7 +12,8 @@ contract's ``ModelInfo``; ``images.json`` holds OpenAI's image models and
 ``openrouter_images.json`` OpenRouter's, ``xai_images.json`` xAI's and
 ``meta_images.json`` Meta's, read by the contract's ``ImageCatalogEntry``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``
 (``make python-openai-catalogue``).
 """
 

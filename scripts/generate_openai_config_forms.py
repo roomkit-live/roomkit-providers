@@ -15,8 +15,8 @@ The fixture holds, each decided by Python:
 The Rust test ``python_config_forms`` reads and writes each with
 ``OpenAiConfig`` and requires the same.
 
-Run it with a Python interpreter that has ``roomkit`` installed
-(``make python-openai-config``).
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt`` (``make python-openai-config``).
 """
 
 from __future__ import annotations

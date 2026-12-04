@@ -17,8 +17,8 @@ case by case, in four fixtures:
 
 Python's ``mimetypes`` is kept to its own table (the host's ``mime.types``
 files are not read), as the port reads it: a file part's type is then the
-same on any machine. Run it with a Python interpreter that has ``roomkit``
-and its ``telegram`` extra installed.
+same on any machine. Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``.
 """
 
 from __future__ import annotations

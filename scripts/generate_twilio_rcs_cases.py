@@ -16,9 +16,9 @@ case by case, in three fixtures.
 - ``python_twilio_rcs_inbound_cases.json``: what ``parse_twilio_rcs_webhook``
   makes of a webhook's form (``twilio_rcs_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

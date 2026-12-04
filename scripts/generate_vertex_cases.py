@@ -20,8 +20,8 @@ the transport adapter of ``requests``. The clock google-auth reads is stopped, s
 assertion is signed alike at every run, and the key is the test key of the
 fixtures.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``gemini``
-extra installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``.
 """
 
 from __future__ import annotations

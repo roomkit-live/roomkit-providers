@@ -18,8 +18,9 @@ blocks under budgets far below Telegram's (``_bin_blocks`` over
 ``_walk_blocks_from_markdown``), so that every way a block is cut shows on
 short texts.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``telegram``
-extra installed. The fixture records the versions it was written with.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. The fixture records the
+versions it was written with.
 """
 
 from __future__ import annotations

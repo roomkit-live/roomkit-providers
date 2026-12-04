@@ -18,9 +18,10 @@ The Rust provider replays the table: the same requests sent, the same result
 read. ``NOTES`` says how each part is written and how a replay compares what
 no two runs give alike.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``openai``
-extra installed (``make python-openai-chat-cases``). The fixture records the
-versions and the commit of ``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``
+(``make python-openai-chat-cases``). The fixture records the versions and the
+commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

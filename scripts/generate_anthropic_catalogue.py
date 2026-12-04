@@ -8,7 +8,8 @@ it takes images. The file is each model of
 ``roomkit.providers.anthropic.models.MODELS`` dumped with
 ``model_dump(mode="json")``, read by the contract's ``ModelInfo``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/anthropic_capture_requirements.txt``
 (``make python-anthropic-catalogue``).
 """
 

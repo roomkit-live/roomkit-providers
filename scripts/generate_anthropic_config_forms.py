@@ -15,7 +15,8 @@ The fixture holds, each decided by Python:
   model. A base URL that Python's URL reader refuses, the configuration with
   it, is ``refused``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/anthropic_capture_requirements.txt``
 (``make python-anthropic-config``).
 """
 

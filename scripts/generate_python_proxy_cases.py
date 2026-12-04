@@ -12,10 +12,10 @@ reads the same environments and requires the same answers.
 Nothing is sent: a client is built, asked which transport it takes for a
 URL, and dropped.
 
-Run it with a Python interpreter that has ``roomkit`` installed with its
-``openai`` extra (``make python-proxy-cases``). The fixture records the
-versions it was written from. The interpreter has no ``socksio``, which
-RoomKit does not install: a SOCKS proxy is refused there.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/client_capture_requirements.txt`` (``make python-proxy-cases``). The
+fixture records the versions it was written from. The interpreter has no
+``socksio``, which RoomKit does not install: a SOCKS proxy is refused there.
 """
 
 from __future__ import annotations

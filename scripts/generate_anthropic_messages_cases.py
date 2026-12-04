@@ -24,9 +24,10 @@ The provider takes no transport and builds a client of the anthropic SDK per
 key, so the fake sits under every client at once (``under_every_client``):
 nothing of how the provider or the SDK builds a client is changed.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``anthropic``
-extra installed (``make python-anthropic-messages-cases``). The fixture
-records the versions and the commit of ``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/anthropic_capture_requirements.txt``
+(``make python-anthropic-messages-cases``). The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

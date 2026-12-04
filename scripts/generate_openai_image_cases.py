@@ -21,9 +21,9 @@ The id of each attempt is drawn by ``uuid4``: here it is drawn in order,
 ``00000000-0000-4000-8000-000000000001`` first, and a replay names the ids its
 provider draws in the order they come.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``openai`` extra
-installed. The fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``. The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

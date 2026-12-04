@@ -9,8 +9,8 @@ any other text Python's ``base64.b64decode`` takes, as it is. The table holds
 texts that are no path: what ``b64decode``'s lenient reading takes, and what
 it refuses.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``ollama``
-extra installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/ollama_capture_requirements.txt``.
 """
 
 from __future__ import annotations

@@ -13,8 +13,8 @@
 The tables are read from the module as Python built it, not from its source:
 a key the source writes twice holds the value Python kept. Characters past
 ASCII are written as ``\\u{...}`` escapes, so that none is lost or hidden in
-the file. Run it with the interpreter the Telegram cases are captured with,
-which has ``telegramify-markdown`` installed.
+the file. Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``.
 """
 
 from __future__ import annotations

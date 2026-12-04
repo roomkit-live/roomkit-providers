@@ -16,9 +16,9 @@ case by case, in three fixtures.
   ``extract_twilio_meta`` and ``extract_sms_meta`` make of a webhook's form,
   and what the meta read converts to (``twilio_sms_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

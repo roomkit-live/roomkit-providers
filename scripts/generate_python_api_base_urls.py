@@ -12,9 +12,9 @@ It reads a URL as ``urllib.parse.urlparse`` does and asks no resolver: a
 name is this machine only when it is one of three names, and an address only
 when ``socket.inet_aton`` or ``ipaddress`` reads it as a loopback one.
 
-Run it with a Python interpreter that has ``roomkit`` installed
-(``make python-api-base-urls``). The fixture records the RoomKit and Python
-versions it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/http_capture_requirements.txt`` (``make python-api-base-urls``). The
+fixture records the RoomKit and Python versions it was written from.
 """
 
 from __future__ import annotations

@@ -18,9 +18,9 @@ case by case, in three fixtures.
 - ``python_telnyx_rcs_inbound_cases.json``: what ``parse_telnyx_rcs_webhook``
   makes of a webhook's JSON, strict and not (``telnyx_rcs_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit``, its ``httpx`` extra and
-PyNaCl installed. Each fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations

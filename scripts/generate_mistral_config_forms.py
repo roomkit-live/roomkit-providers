@@ -3,7 +3,8 @@
 crate: what ``model_dump(mode="json")`` writes of each example, which inputs
 Python refuses, and which it converts where the crate refuses them.
 
-Run it with a Python interpreter that has ``roomkit`` installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/mistral_capture_requirements.txt``.
 """
 
 from __future__ import annotations

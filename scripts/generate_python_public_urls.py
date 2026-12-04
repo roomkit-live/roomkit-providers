@@ -11,11 +11,12 @@ answers, and a name the table does not hold stops the script. The fixture
 carries that table, so the Rust test resolves from it too and needs no
 network either.
 
-Run it with a Python interpreter that has ``roomkit`` installed
-(``make python-public-urls``). The fixture records the RoomKit and Python
-versions it was written from: the address policy follows Python's
-``ipaddress`` module. It also records, from Python's Unicode data, the
-characters ``urlsplit`` refuses in an authority, which the crate lists.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/http_capture_requirements.txt`` (``make python-public-urls``). The
+fixture records the RoomKit and Python versions it was written from: the
+address policy follows Python's ``ipaddress`` module. It also records, from
+Python's Unicode data, the characters ``urlsplit`` refuses in an authority,
+which the crate lists.
 
 That list is derived from Unicode data, under the Unicode License V3. The
 script writes that license's notice as the license file the crate ships

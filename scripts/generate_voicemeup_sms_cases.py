@@ -18,9 +18,9 @@ reads, case by case, in three fixtures.
   payload, what the meta read converts to, and how ``parse_inbound`` joins the
   two webhooks of a split MMS (``voicemeup_sms_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
