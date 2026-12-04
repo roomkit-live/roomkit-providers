@@ -76,14 +76,16 @@ pub(super) async fn deliver<F>(
 where
     F: Future<Output = Result<(), ChannelError>>,
 {
-    // A silent turn closes the text stream without opening synthesis. A spoken
-    // turn starts it on the first fragment, while the room is still delivering.
+    // An unconditional reply can open the TTS connection during generation.
+    // With a speaking policy, wait for text so silent turns never start synthesis.
     let speech = async {
-        if let Some(first) = text.try_next().await? {
-            let text = futures_util::stream::iter([Ok(first)]).chain(text).boxed();
-            speak(text).await?;
+        if room.has_speak_policy() {
+            let Some(first) = text.try_next().await? else {
+                return Ok(());
+            };
+            text = futures_util::stream::iter([Ok(first)]).chain(text).boxed();
         }
-        Ok(())
+        speak(text).await
     };
     tokio::try_join!(room.answer(handle), speech)?;
     Ok(())

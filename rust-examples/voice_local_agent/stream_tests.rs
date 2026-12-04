@@ -30,6 +30,7 @@ const SPOKEN: &str = "Hello there, I can help with your question today";
 
 #[derive(Default)]
 struct Gates {
+    synthesis_open: Notify,
     first_text: Notify,
     first_audio: Notify,
 }
@@ -50,16 +51,20 @@ fn answer(gates: Arc<Gates>) -> Body {
         json!({"type":"message_stop"}),
     ]);
     let first = Arc::clone(&gates);
+    let opening = Arc::clone(&gates);
     Body::from_stream(
-        stream::once(async { Ok::<_, Infallible>(start) })
-            .chain(stream::once(async move {
-                first.first_text.notified().await;
-                Ok(middle)
-            }))
-            .chain(stream::once(async move {
-                gates.first_audio.notified().await;
-                Ok(rest)
-            })),
+        stream::once(async move {
+            opening.synthesis_open.notified().await;
+            Ok::<_, Infallible>(start)
+        })
+        .chain(stream::once(async move {
+            first.first_text.notified().await;
+            Ok(middle)
+        }))
+        .chain(stream::once(async move {
+            gates.first_audio.notified().await;
+            Ok(rest)
+        })),
     )
 }
 
@@ -72,6 +77,7 @@ async fn frame(ws: &mut WebSocket) -> Value {
 
 async fn synthesis(mut ws: WebSocket, cut: bool, gates: &Gates) {
     assert!(frame(&mut ws).await["voices"].is_array());
+    gates.synthesis_open.notify_one();
     assert_eq!(frame(&mut ws).await["inputs"][0]["text"], "Hel");
     gates.first_text.notify_one();
     assert_eq!(frame(&mut ws).await["inputs"][0]["text"], MORE);

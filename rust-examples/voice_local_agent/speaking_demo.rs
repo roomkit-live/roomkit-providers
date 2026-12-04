@@ -42,15 +42,15 @@ pub(super) async fn run() -> Result<(), ChannelError> {
     room.close().await?;
     result?;
     let calls = model.calls();
-    if calls.len() != 1
-        || ![CONTEXT, QUESTION].iter().all(|text| {
-            calls[0]
-                .messages
-                .iter()
-                .any(|m| m.role == AiRole::User && m.text().contains(*text))
-        })
-    {
-        return Err("expected one model call containing the context from the silent turn".into());
+    let [call] = calls.as_slice() else {
+        return Err("expected one model call for the direct question".into());
+    };
+    if ![CONTEXT, QUESTION].iter().all(|text| {
+        call.messages
+            .iter()
+            .any(|m| m.role == AiRole::User && m.text().contains(*text))
+    }) {
+        return Err("the model did not receive both the earlier context and the question".into());
     }
     if synthesized != [REPLY] {
         return Err("expected synthesis only for the answer to the direct question".into());

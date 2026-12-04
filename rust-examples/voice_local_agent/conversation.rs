@@ -72,6 +72,10 @@ impl Conversation {
         })
     }
 
+    pub(super) fn has_speak_policy(&self) -> bool {
+        self.decisions.is_some()
+    }
+
     pub(super) fn session(&self) -> Result<Arc<VoiceSession>, ChannelError> {
         Ok(Arc::new(VoiceSession::new(
             "local".into(),
