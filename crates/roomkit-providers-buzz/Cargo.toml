@@ -40,7 +40,7 @@ buzz-core = { git = "https://github.com/block/buzz", rev = "5fdb2e53659ee2900254
 buzz-sdk = { git = "https://github.com/block/buzz", rev = "5fdb2e53659ee29002545f1022c138fe0b8282f9" }
 # The Nostr events, keys and tags buzz-core and buzz-sdk are written on, at
 # the version they resolve to, so that their types are the same.
-nostr = { version = "0.44", features = ["nip44", "nip98"] }
+nostr = { version = "0.45", features = ["nip44", "nip98"] }
 # The NIP-98 header: its event in base64, the SHA-256 of the body it
 # signs, and its nonce, a UUID.
 base64 = { workspace = true }
