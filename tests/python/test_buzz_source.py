@@ -80,11 +80,22 @@ MASKED_URLS = [
     "user:12?secret",
     "wss://user:secret#f",
     "wss://user:s3cret#f",
-    # ...and kept where it reads as an address, a port then a path.
+    # ...and where its head reads as a port then a path, which an address
+    # with a port and a path cannot be told from...
     "http://user:12/s3cret",
     "http://user:/s3cret",
+    "http://user:12?s3cret",
+    "http://:12/s3cret",
     "wss://user:12/s3cret#f",
     "http://proxy:8080/x",
+    "http://[::1]:8080/x",
+    "ws://[::1]:7777/relay#f",
+    # ...and kept where it can only be an address, the ":" of an IPv6
+    # address in brackets no port's.
+    "http://proxy:8080/",
+    "http://proxy/x",
+    "http://[::1]/x",
+    "ws://[::1]/relay#f",
 ]
 # The proxies RoomKit's tests have an HTTP client refuse (RMK-2384,
 # RMK-2391), each refusal repeating a piece of the URL, of the password.

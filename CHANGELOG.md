@@ -71,6 +71,18 @@ nothing has been released yet.
   each is now `invalid_media` before any request, and a missing padding is
   repaired where it was refused. A URI not marked `;base64` is read as
   percent-encoded text (RFC 2397) once the roomkit-rs pin reaches RMK-2407.
+  with no scheme is written `***` whole. So is a password with no host
+  whose head, before an unencoded `/`, `?` or `#`, reads as a port, digits
+  or nothing (`http://user:12/s3cret`, `http://user:12?s3cret`,
+  `http://:12/s3cret`, `wss://user:12/s3cret#f`): it reads as a port then
+  a path, a query or a fragment, which an address with a port then a path,
+  a query or a fragment cannot be told from, whether a proxy's, a relay's
+  or a redirect's, so `http://127.0.0.1:8080/path`, which websockets
+  refuses, `ws://127.0.0.1:7777/relay#f` and a redirect to
+  `http://127.0.0.1:8080/relay` are written `http://***` or `ws://***`
+  too, the refusal's words kept. The `:` of an IPv6 address in brackets
+  are no port's: `http://[::1]/x` is kept, `http://[::1]:8080/x` written
+  `http://***`.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another
@@ -161,7 +173,7 @@ nothing has been released yet.
   name in IDNA (RMK-2371). The source offers no compression, where
   websockets offers `permessage-deflate` (RMK-2373). Held to the cases
   captured on RoomKit's Python provider and source, with buzzkit 0.3.2:
-  sends 81 and 3 named, sessions and readings 260 and 4 named, websockets'
+  sends 81 and 3 named, sessions and readings 267 and 4 named, websockets'
   offer of compression set apart from each connection.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,

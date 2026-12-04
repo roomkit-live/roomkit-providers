@@ -246,6 +246,22 @@ mod tests {
                 "wss://relay.local#f",
                 "wss://relay.local#f isn't a valid URI: fragment identifier is meaningless",
             ),
+            (
+                "wss://user:12/s3cret#f",
+                "wss://*** isn't a valid URI: fragment identifier is meaningless",
+            ),
+            (
+                "ws://127.0.0.1:7777/relay#f",
+                "ws://*** isn't a valid URI: fragment identifier is meaningless",
+            ),
+            (
+                "ws://[::1]/relay#f",
+                "ws://[::1]/relay#f isn't a valid URI: fragment identifier is meaningless",
+            ),
+            (
+                "ws://[::1]:7777/relay#f",
+                "ws://*** isn't a valid URI: fragment identifier is meaningless",
+            ),
         ] {
             assert_eq!(refused(uri), words, "{uri}");
         }

@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_buzz_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "f48bec9b8e3d22a92c595e1d47a7097e2ecab39d",
+ "roomkit_commit": "5c382207738a3e88ef1aee35e83044786476a9d6",
  "roomkit_dirty": false,
  "buzzkit_version": "0.3.2",
  "pydantic_version": "2.13.5",
@@ -39289,7 +39289,7 @@
      ],
      [
       "error",
-      "http://127.0.0.1:<port>/relay isn't a valid URI: scheme isn't ws or wss"
+      "http://*** isn't a valid URI: scheme isn't ws or wss"
      ],
      [
       "reconnecting",
@@ -46300,7 +46300,7 @@
      ],
      [
       "error",
-      "http://127.0.0.1:<proxy port>/path isn't a valid proxy: path is meaningless"
+      "http://*** isn't a valid proxy: path is meaningless"
      ],
      [
       "reconnecting",
@@ -46308,7 +46308,7 @@
      ],
      [
       "error",
-      "http://127.0.0.1:<proxy port>/path isn't a valid proxy: path is meaningless"
+      "http://*** isn't a valid proxy: path is meaningless"
      ],
      [
       "reconnecting",
@@ -46771,6 +46771,545 @@
      [
       "error",
       "Port could not be cast to integer value as '***'"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_with_no_host_and_a_port_then_a_path",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://user:12/placeholder"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_with_no_host_and_no_port_then_a_path",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://user:/placeholder"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_with_no_host_and_a_port_then_a_query",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://user:12?placeholder"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: query is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: query is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_with_no_user_and_a_port_then_a_path",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://:12/placeholder"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: hostname isn't provided"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: hostname isn't provided"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_with_no_host_and_a_port_then_a_fragment",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "wss://user:12/placeholder#f"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "wss://*** isn't a valid proxy: scheme wss isn't supported"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "wss://*** isn't a valid proxy: scheme wss isn't supported"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_at_an_ipv6_address_with_a_path",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://[::1]/path"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "http://[::1]/path isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "http://[::1]/path isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_at_an_ipv6_address_with_a_port_and_a_path",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://[::1]:8080/path"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: path is meaningless"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "http://*** isn't a valid proxy: path is meaningless"
      ],
      [
       "reconnecting",
