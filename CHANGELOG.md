@@ -47,6 +47,20 @@ nothing has been released yet.
   `empty_message`. A media Meta cannot be sent is `invalid_media` before
   any request: a reference (RFC §6.4), a `data:` URI that does not decode,
   or a media type holding a control character.
+- The Discord bot sends a composite part by part, a message each, in order,
+  each part as it is sent alone, where a composite holding a media failed
+  with `empty_message` and nothing sent. The result names the first
+  message, a reply is the first message's, a part Discord refuses ends the
+  send with its failure, and a composite's media that does not decode or
+  whose URL passes 2000 characters fails before any request, as RoomKit's
+  Python `DiscordBotProvider` does (RMK-2398).
+- The Discord bot reads a `data:` URI as every provider reads one, through
+  RoomKit's `parse_data_uri`, as RoomKit's Python `DiscordBotProvider`
+  does (RMK-2407). Its own decoder uploaded a payload with the signs
+  outside base64 skipped, cut at a padding within it, or an empty file;
+  each is now `invalid_media` before any request, and a missing padding is
+  repaired where it was refused. A URI not marked `;base64` is read as
+  percent-encoded text (RFC 2397) once the roomkit-rs pin reaches RMK-2407.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another

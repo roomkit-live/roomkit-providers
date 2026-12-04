@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use crate::gateway::DiscordGateway;
 use crate::json::id_of;
 use crate::numbers::{nonce, python_int, snowflake};
-use crate::payload::{Body, Draft, undecodable, url_past_content};
+use crate::payload::{Body, Draft, media_in, undecodable, url_past_content};
 use crate::rest::{Data, PROVIDER, Payload, Raised, Refusal, Rest, Route, Unanswered};
 use crate::state::{GatewayStatus, Shared, takes_messages};
 
@@ -35,12 +35,18 @@ const CHANNEL_TYPES: [u64; 12] = [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 15, 16];
 /// sends while the gateway is connected, and looks a channel up among
 /// those the gateway made known before it asks Discord for it.
 ///
+/// A text is sent as a message's content, a rich text as its embed, a media
+/// as its file or its URL after its caption; a composite part by part, a
+/// message each, in order. The result names the first message; a message
+/// Discord refuses ends the send with its failure; a reply is the first
+/// message's.
+///
 /// A send answers a result. Before any request: `discord_not_connected`
 /// before the gateway is connected or once it is stopped or dropped,
 /// `invalid_recipient` for a recipient that is no Discord id,
 /// `invalid_media` for a `data:` URI that does not decode,
 /// `media_url_too_long` for a media URL that alone passes the 2000
-/// characters of a message's content. After the
+/// characters of a message's content (a composite's media alike). After the
 /// lookup of a channel the gateway did not make known, before the send
 /// where it did: `channel_not_found` for a channel Discord does not know
 /// or does not let the bot read, `channel_not_messageable` for one that
@@ -175,10 +181,11 @@ impl DiscordBot {
         let Some(channel_id) = snowflake(to) else {
             return Ok((delivery::final_refusal("invalid_recipient"), None));
         };
-        if undecodable(&event.content) {
+        let media = media_in(&event.content);
+        if media.iter().any(|media| undecodable(media)) {
             return Ok((delivery::final_refusal("invalid_media"), None));
         }
-        if url_past_content(&event.content) {
+        if media.iter().any(|media| url_past_content(media)) {
             return Ok((delivery::final_refusal("media_url_too_long"), None));
         }
         let target = match self.target(&channel_id).await {
@@ -193,16 +200,47 @@ impl DiscordBot {
         if !target.messageable {
             return Ok((delivery::final_refusal("channel_not_messageable"), None));
         }
-        let Some(draft) = Draft::of(event) else {
+        let drafts = Draft::all_of(&event.content);
+        if drafts.is_empty() {
             return Ok((delivery::final_refusal("empty_message"), None));
-        };
-        let reference = reference_of(event, &target);
-        let payload = payload_of(draft.body(reference, &nonce()))?;
+        }
+        let mut reference = reference_of(event, &target);
+        let mut sent = Vec::new();
+        for draft in drafts {
+            let id = match self
+                .posted(&target, draft.body(reference.take(), &nonce()))
+                .await?
+            {
+                Ok(id) => id,
+                // A retry would send the messages before it again.
+                Err((failed, warning)) => {
+                    return Ok((delivery::partly_sent(failed, &sent), warning));
+                }
+            };
+            sent.push(ProviderResult {
+                provider_message_id: Some(id),
+                ..ProviderResult::new(true)
+            });
+        }
+        Ok((delivery::fully_sent(&sent), None))
+    }
+
+    /// Posts the message `body` to `target`: the id Discord gave it, or the
+    /// failed result of a refusal or of a request that got no answer, which
+    /// ends a send (Python's `_send_all`).
+    async fn posted(
+        &self,
+        target: &Target,
+        body: Body,
+    ) -> Result<Result<String, Warned>, ChannelError> {
+        let payload = payload_of(body)?;
         let started = Instant::now();
         let answered = self.rest.request(&Route::send(&target.id), &payload).await;
         let data = match answered {
             Ok(data) => data,
-            Err(raised) => return self.as_result(Looked::Raised(raised), Stage::Send),
+            Err(raised) => {
+                return self.as_result(Looked::Raised(raised), Stage::Send).map(Err);
+            }
         };
         let id = data
             .get("id")
@@ -212,11 +250,7 @@ impl DiscordBot {
             return Err(self.raised(Looked::Unread("the message sent")));
         };
         record_send_ms(NAME, started);
-        let sent = ProviderResult {
-            provider_message_id: Some(id),
-            ..ProviderResult::new(true)
-        };
-        Ok((delivery::fully_sent(&[sent]), None))
+        Ok(Ok(id))
     }
 
     /// Python's `send_reaction(channel_id, message_id, emoji)`.

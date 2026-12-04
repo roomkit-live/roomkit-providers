@@ -234,9 +234,9 @@ pub const NONCE: [Wrong; 2] = [
 ];
 
 /// A message sent again with a nonce drawn anew, which Discord would not
-/// know for the same message (`enforce_nonce`): every request of a case
+/// know for the same message (`enforce_nonce`): every request of a message
 /// carries the nonce of its first. For a case whose second request sends a
-/// message as JSON.
+/// message again, as JSON.
 pub const NONCE_SENT_AGAIN: [Wrong; 1] = [("a nonce drawn anew", "request 1: its body", |r| {
     let body = String::from_utf8(r.seen[1].body.clone()).unwrap();
     let mut body: Value = serde_json::from_str(&body).unwrap();
@@ -244,6 +244,23 @@ pub const NONCE_SENT_AGAIN: [Wrong; 1] = [("a nonce drawn anew", "request 1: its
     body["nonce"] = Value::from(drawn.wrapping_add(1).to_string());
     r.seen[1].body = body.to_string().into_bytes();
 })];
+
+/// A message sent after one Discord took, with the nonce of that one,
+/// which Discord answers with the message it took (`enforce_nonce`): the
+/// next message is not sent. For a case whose second request sends the
+/// next message, as JSON.
+pub const NONCE_OF_THE_MESSAGE_TAKEN: [Wrong; 1] = [(
+    "the nonce of the message taken",
+    "request 1: its body",
+    |r| {
+        let first = String::from_utf8(r.seen[0].body.clone()).unwrap();
+        let first: Value = serde_json::from_str(&first).unwrap();
+        let body = String::from_utf8(r.seen[1].body.clone()).unwrap();
+        let mut body: Value = serde_json::from_str(&body).unwrap();
+        body["nonce"] = first["nonce"].clone();
+        r.seen[1].body = body.to_string().into_bytes();
+    },
+)];
 
 /// A wait read from the answer's body (Discord's `retry_after`) taken
 /// short: it is compared exactly, as one read from the headers. For a case
