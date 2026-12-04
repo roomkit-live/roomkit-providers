@@ -24,6 +24,7 @@ import base64
 import json
 import os
 import platform
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from importlib import metadata
@@ -252,6 +253,16 @@ CASES: list[Case] = [
         [HTTPS],
     ),
     (
+        "a_proxy_whose_name_past_ascii_idna_refuses_is_refused",
+        {"HTTPS_PROXY": "http://b\u00fc_cher.example:3128"},
+        [HTTPS],
+    ),
+    (
+        "a_proxy_whose_name_holds_a_full_width_letter_is_refused",
+        {"HTTPS_PROXY": "http://\uff50roxy.example:3128"},
+        [HTTPS],
+    ),
+    (
         "a_proxy_whose_host_holds_a_backslash",
         {"HTTPS_PROXY": "http://proxy.example\\.other.example:3128"},
         [HTTPS],
@@ -276,7 +287,7 @@ CASES: list[Case] = [
     no_proxy(
         "a_name_of_one_label_exempts_what_ends_with_it", "example", [*NAMES, "https://anexample/v1"]
     ),
-    no_proxy("a_star_before_a_dot_exempts_nothing", "*.llm.example", NAMES),
+    no_proxy("a_star_before_a_dot_exempts_what_is_under_the_name_alone", "*.llm.example", NAMES),
     no_proxy("a_star_before_a_name_exempts_nothing", "*llm.example", NAMES),
     no_proxy("a_star_inside_a_name_exempts_nothing", "llm.*", NAMES),
     no_proxy(
@@ -319,14 +330,24 @@ CASES: list[Case] = [
         ],
     ),
     no_proxy(
-        "a_range_exempts_the_one_address_it_is_written_with",
+        "a_range_exempts_its_addresses",
         "10.0.0.0/8",
         ["http://10.0.0.0/v1", "http://10.1.2.3/v1", "http://11.0.0.1/v1"],
     ),
     no_proxy(
-        "a_range_written_with_a_host_exempts_that_host",
+        "a_range_written_with_a_host_exempts_its_network",
         "192.168.1.7/24",
-        ["http://192.168.1.7/v1", "http://192.168.1.8/v1"],
+        ["http://192.168.1.7/v1", "http://192.168.1.8/v1", "http://192.168.2.1/v1"],
+    ),
+    no_proxy(
+        "a_range_holds_an_endpoint_by_the_text_of_its_address",
+        "127.0.0.0/8",
+        ["http://127.0.0.2/v1", "http://127.1/v1"],
+    ),
+    no_proxy(
+        "a_range_written_as_a_url_holds_on_its_scheme",
+        "https://10.0.0.0/8",
+        ["https://10.1.2.3/v1", "http://10.1.2.3/v1"],
     ),
     no_proxy(
         "the_loopback_address_is_not_the_name_localhost",
@@ -340,11 +361,25 @@ CASES: list[Case] = [
     ),
     no_proxy("an_ipv6_address_exempts_itself", "::1", ["http://[::1]:8000/v1", "http://[::2]/v1"]),
     no_proxy(
-        "an_ipv6_range_exempts_the_one_address_it_is_written_with",
+        "an_ipv6_range_exempts_its_addresses",
         "fd00::/8",
-        ["http://[fd00::]/v1", "http://[fd00::1]/v1"],
+        ["http://[fd00::]/v1", "http://[fd00::1]/v1", "http://[fc00::1]/v1"],
     ),
-    no_proxy("an_ipv6_address_in_brackets_is_refused", "[::1]", [HTTP]),
+    no_proxy(
+        "an_ipv6_range_in_brackets_exempts_its_addresses",
+        "[fd00::]/8",
+        ["http://[fd00::1]/v1", "http://[fc00::1]/v1"],
+    ),
+    no_proxy(
+        "an_ipv6_address_in_brackets_exempts_itself",
+        "[::1]",
+        ["http://[::1]/v1", "http://[::2]/v1", HTTP],
+    ),
+    no_proxy(
+        "an_ipv6_address_with_a_zone_exempts_no_endpoint_written_without_it",
+        "fe80::1%eth0, [fe80::2%25eth0]",
+        ["http://[fe80::1]/v1", "http://[fe80::2]/v1"],
+    ),
     no_proxy("an_address_that_is_none_is_a_name", "10.0.0.999", ["http://10.0.0.1/v1"]),
     # NO_PROXY: localhost.
     no_proxy(
@@ -392,8 +427,20 @@ CASES: list[Case] = [
         "llm.example:08443",
         ["https://llm.example:8443/v1"],
     ),
-    no_proxy("a_port_that_is_no_number_is_refused", "llm.example:port", BOTH),
+    no_proxy("an_entry_whose_port_is_no_number_is_ignored", "llm.example:port", BOTH),
     no_proxy("a_port_with_a_sign", "llm.example:+8443", ["https://llm.example:8443/v1"]),
+    no_proxy(
+        "a_port_in_digits_of_another_script",
+        "llm.example:\u0668\u0664\u0664\u0663",
+        ["https://llm.example:8443/v1"],
+    ),
+    no_proxy(
+        "an_entry_whose_port_is_no_decimal_number_is_ignored",
+        # The last port is in Sunuwar digits, which Unicode added after 15.1.
+        "llm.example:\u00fc, llm.example:\u00b2, "
+        "llm.example:\U00011bf8\U00011bf4\U00011bf4\U00011bf3",
+        ["https://llm.example:8443/v1", HTTPS],
+    ),
     no_proxy("a_port_past_the_last_is_no_endpoint_s", "llm.example:70000", BOTH),
     # NO_PROXY: an entry written as a URL.
     no_proxy(
@@ -437,14 +484,35 @@ CASES: list[Case] = [
     no_proxy(
         "an_entry_for_an_address_in_brackets", "all://[::1]", ["http://[::1]/v1", "http://[::2]/v1"]
     ),
-    no_proxy("an_entry_whose_address_is_none_is_refused", "https://10.0.0.999", BOTH),
+    no_proxy("an_entry_whose_address_is_none_is_ignored", "https://10.0.0.999", BOTH),
+    no_proxy(
+        "an_entry_written_as_a_url_past_ascii",
+        "https://b\u00fccher.example",
+        ["https://xn--bcher-kva.example/v1"],
+    ),
+    no_proxy(
+        "an_entry_written_as_a_url_whose_name_idna_refuses_is_ignored",
+        "https://-b\u00fccher.example, HTTP://user@\uff4clm.example, https://\u2603.example, "
+        "other.example",
+        [
+            "https://xn--bcher-kva.example/v1",
+            HTTPS,
+            "https://xn--n3h.example/v1",
+            "https://other.example/v1",
+        ],
+    ),
     no_proxy(
         "an_entry_with_user_information_exempts_its_host_alone",
         "user@llm.example",
         ["https://llm.example/v1", "https://api.llm.example/v1"],
     ),
     no_proxy(
-        "an_entry_s_path_is_not_part_of_it",
+        "an_address_with_a_path_is_ignored_whatever_its_port",
+        "https://10.0.0.1:+8443/path",
+        ["https://10.0.0.1:8443/v1"],
+    ),
+    no_proxy(
+        "an_entry_with_a_path_is_ignored",
         "llm.example/path",
         ["https://llm.example/v1", "https://api.llm.example/v1"],
     ),
@@ -465,9 +533,49 @@ CASES: list[Case] = [
         [HTTPS, "https://other.example/v1"],
     ),
     no_proxy("an_entry_no_host_spells_exempts_nothing", "<local>", BOTH),
-    no_proxy("an_entry_that_is_not_ascii_is_refused", "b\u00fccher.example", BOTH),
+    no_proxy("an_entry_that_is_not_ascii_is_ignored", "b\u00fccher.example", BOTH),
     no_proxy("an_entry_in_punycode_is_refused", "xn--bcher-kva.example", BOTH),
-    no_proxy("an_entry_with_a_control_character_is_refused", "llm.example\x7f", BOTH),
+    no_proxy(
+        "an_entry_in_punycode_after_a_star_and_a_dot_is_refused", "*.xn--bcher-kva.example", BOTH
+    ),
+    no_proxy(
+        "an_entry_in_punycode_with_an_empty_label_is_refused",
+        "https://.xn--bcher-kva.example",
+        BOTH,
+    ),
+    no_proxy(
+        "an_entry_in_punycode_with_an_underscore_is_refused",
+        "https://a_b.xn--bcher-kva.example",
+        BOTH,
+    ),
+    no_proxy(
+        "an_entry_in_punycode_with_a_hyphen_at_a_label_s_start_is_refused",
+        "https://-a.xn--bcher-kva.example",
+        BOTH,
+    ),
+    no_proxy(
+        "an_entry_in_punycode_is_measured_once_percent_encoded",
+        # 250 characters as written, 256 once httpx2 encodes each space as `%20`.
+        "https://xn--   a." + ".".join(["a" * 60] * 3 + ["a" * 58]),
+        BOTH,
+    ),
+    no_proxy(
+        "an_entry_whose_zone_is_in_punycode_is_refused",
+        "[fe80::1%25xn--a]",
+        ["http://[fe80::1]/v1"],
+    ),
+    no_proxy(
+        "a_label_in_punycode_that_does_not_decode_is_read",
+        "https://xn--*.example",
+        ["https://xn--bcher-kva.example/v1"],
+    ),
+    no_proxy("an_entry_with_a_control_character_is_ignored", "llm.example\x7f", BOTH),
+    no_proxy(
+        "the_entries_that_are_ignored_leave_the_others",
+        "b\u00fccher.example, 10.0.0.0/33, fe80::%eth0/10, [llm.example], llm.example:port, "
+        "other.example",
+        [HTTPS, "https://other.example/v1"],
+    ),
     (
         "the_lower_case_no_proxy_wins",
         {**ALL, "no_proxy": "llm.example", "NO_PROXY": "other.example"},
@@ -590,6 +698,8 @@ def decided(name: str, variables: dict[str, str], urls: list[str]) -> dict[str, 
 def main() -> None:
     names = [name for name, _, _ in CASES]
     assert len(names) == len(set(names)), "two cases share a name"
+    # The client reads a port's digits as Python 3.13 does, from its Unicode database.
+    assert unicodedata.unidata_version == "15.1.0", "write the fixture with CPython 3.13"
     fixture = {
         "generator": "scripts/generate_python_proxy_cases.py",
         "roomkit_version": metadata.version("roomkit"),

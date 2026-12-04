@@ -14,7 +14,7 @@
 
 use std::net::IpAddr;
 
-use super::pattern::{self, Host, Read, Unread};
+use super::python_url::{self, Host, Read, Unread};
 use crate::failure::Failure;
 
 /// What a proxy is given as Basic credentials: the user information of its
@@ -85,39 +85,42 @@ fn of_a_host_name(sign: char) -> bool {
 ///
 /// # Errors
 ///
-/// A proxy this client does not dial: one without a host, one whose port
-/// is past the last, and one whose name holds another sign than a host
-/// name's, as the variable writes it or as the HTTP client writes it
-/// again. The HTTP client reads an address twice, with two readers that
-/// do not take every other sign alike: it would end the host at one,
-/// decode another, and send around a proxy whose name it does not read.
+/// A proxy this client does not dial: one without a host, one with the
+/// zone of an IPv6 address, one whose port is past the last, and one whose
+/// name holds another sign than a host name's, as the variable writes it
+/// or as the HTTP client writes it again. The HTTP client reads an address
+/// twice, with two readers that do not take every other sign alike: it
+/// would end the host at one, decode another, and send around a proxy
+/// whose name it does not read.
 fn address_of(read: &Read<'_>) -> Result<reqwest::Url, Unread> {
     let of_its_scheme = match read.scheme.as_str() {
         "https" => "https://proxy.invalid/",
         _ => "http://proxy.invalid/",
     };
-    let mut address = reqwest::Url::parse(of_its_scheme).map_err(|_| Unread)?;
+    let mut address = reqwest::Url::parse(of_its_scheme).map_err(|_| Unread::Unbuilt)?;
     match &read.host {
         Host::Name(name) | Host::International(name) => {
             let written = |sign: char| !sign.is_ascii() || of_a_host_name(sign);
             if !name.chars().all(written) {
-                return Err(Unread);
+                return Err(Unread::Unbuilt);
             }
-            address.set_host(Some(name)).map_err(|_| Unread)?;
+            address.set_host(Some(name)).map_err(|_| Unread::Unbuilt)?;
             let dialed = address.host_str().unwrap_or_default();
             if !dialed.chars().all(of_a_host_name) {
-                return Err(Unread);
+                return Err(Unread::Unbuilt);
             }
         }
         Host::V6(dialed, _) => {
             let dialed = IpAddr::V6(*dialed);
-            address.set_ip_host(dialed).map_err(|()| Unread)?;
+            address.set_ip_host(dialed).map_err(|()| Unread::Unbuilt)?;
         }
-        Host::Absent => return Err(Unread),
+        // Python's client takes the zone of a link-local address, which
+        // the HTTP client here does not read.
+        Host::Zoned(_) | Host::Absent => return Err(Unread::Unbuilt),
     }
-    let port = read.port.map(u16::try_from).transpose();
-    let port = port.map_err(|_| Unread)?;
-    address.set_port(port).map_err(|()| Unread)?;
+    let port = read.port.number()?.map(u16::try_from).transpose();
+    let port = port.map_err(|_| Unread::Unbuilt)?;
+    address.set_port(port).map_err(|()| Unread::Unbuilt)?;
     Ok(address)
 }
 
@@ -131,7 +134,7 @@ fn address_of(read: &Read<'_>) -> Result<reqwest::Url, Unread> {
 /// `http` nor `https`, and a proxy Python's client could not reach.
 pub(super) fn proxy_of(written: &str) -> Result<Proxy, Failure> {
     let unread = |_| Failure::unbuilt("a proxy the environment names does not read as a URL");
-    let read = pattern::read(written).map_err(unread)?;
+    let read = python_url::read(written).map_err(unread)?;
     match read.scheme.as_str() {
         "http" | "https" => {}
         "socks5" | "socks5h" => {

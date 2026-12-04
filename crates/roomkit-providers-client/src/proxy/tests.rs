@@ -48,9 +48,10 @@ struct Dialed {
 }
 
 /// The cases Python's client reads and this one refuses when it is built,
-/// each with the reason: a proxy Python's client could not reach, or a
-/// port its number parser alone reads.
-const REFUSED_HERE_ALONE: [(&str, &str); 8] = [
+/// each with the reason: a proxy Python's client could not reach, a port
+/// its number parser alone reads, a name it holds to rules this one does
+/// not hold in full.
+const REFUSED_HERE_ALONE: [(&str, &str); 10] = [
     (
         "a_proxy_without_a_host",
         "Python's client takes it, and connects to no host",
@@ -86,12 +87,21 @@ const REFUSED_HERE_ALONE: [(&str, &str); 8] = [
         "a_port_with_a_sign",
         "Python reads a port with `int`, which takes a sign",
     ),
+    (
+        "a_port_in_digits_of_another_script",
+        "Python reads a port with `int`, which takes the digits of every script",
+    ),
+    (
+        "an_entry_written_as_a_url_past_ascii",
+        "Python's client holds the name to IDNA 2008, whose every rule this client does not hold",
+    ),
 ];
 
 /// The endpoints this client reaches directly where Python's goes through
-/// the proxy: an address of `NO_PROXY` is compared with the address the
-/// HTTP client dials, where Python compares it with the text of the URL.
-const EXEMPTED_HERE_ALONE: [(&str, &str); 3] = [
+/// the proxy: an address or a range of `NO_PROXY` is compared with the
+/// address the HTTP client dials, where Python compares it with the text of
+/// the URL.
+const EXEMPTED_HERE_ALONE: [(&str, &str); 4] = [
     (
         "an_ipv6_endpoint_is_the_text_it_is_written_in",
         "http://[0:0:0:0:0:0:0:1]/v1",
@@ -103,6 +113,10 @@ const EXEMPTED_HERE_ALONE: [(&str, &str); 3] = [
     (
         "an_address_written_short_exempts_the_endpoint_written_as_it_is",
         "http://127.0.0.1/v1",
+    ),
+    (
+        "a_range_holds_an_endpoint_by_the_text_of_its_address",
+        "http://127.1/v1",
     ),
 ];
 
@@ -178,7 +192,7 @@ fn an_environment_names_the_proxies_python_s_client_reads_of_it() {
     }
     assert_eq!(
         (as_python, refused_here_alone, exempted_here_alone),
-        (128, 8, 3)
+        (145, 10, 4)
     );
 }
 
@@ -253,10 +267,54 @@ fn an_environment_that_does_not_read_is_refused_in_words_that_repeat_nothing_of_
         unbuilt(&[("HTTP_PROXY", &unread)]),
         "the provider cannot be built: a proxy the environment names does not read as a URL"
     );
+    let punycode = [
+        ("ALL_PROXY", "http://proxy.example"),
+        ("NO_PROXY", "*.xn--bcher-kva.example"),
+    ];
     assert_eq!(
-        unbuilt(&[("ALL_PROXY", "http://proxy.example"), ("NO_PROXY", "[::1]")]),
+        unbuilt(&punycode),
         "the provider cannot be built: an entry of NO_PROXY in the environment does not read"
     );
+}
+
+// Python's `int` reads no number of more than 4,300 digits, zeros before it
+// counted: a proxy whose port is written so is refused, and a range whose
+// length is written so is ignored, as by Python's client.
+#[test]
+fn a_number_of_more_than_4300_digits_does_not_read() {
+    let digits = |count: usize, number: &str| {
+        let zeros = "0".repeat(count - number.len());
+        format!("{zeros}{number}")
+    };
+    let proxy = |port: &str| {
+        let named = format!("http://proxy.example:{port}");
+        Proxies::read([("HTTPS_PROXY".to_owned(), named)]).map(|_| ())
+    };
+    assert!(proxy(&digits(4300, "3128")).is_ok());
+    assert!(proxy(&digits(4301, "3128")).is_err());
+    let exempts = |range: &str| {
+        let proxy = "http://proxy.example:3128";
+        let variables = [("ALL_PROXY", proxy), ("NO_PROXY", range)];
+        let variables = variables.map(|(name, value)| (name.to_owned(), value.to_owned()));
+        let endpoint = reqwest::Url::parse("http://10.1.2.3/v1").unwrap();
+        let proxies = Proxies::read(variables).unwrap();
+        proxies.for_url(&endpoint).is_none()
+    };
+    assert!(exempts(&format!("10.0.0.0/{}", digits(4300, "8"))));
+    assert!(!exempts(&format!("10.0.0.0/{}", digits(4301, "8"))));
+}
+
+// Python's `int` reads the 680 decimal digits of Python 3.13's Unicode
+// database (15.1), and no digit a later Unicode added: an entry of
+// `NO_PROXY` whose port is written in one is ignored. A newer table of the
+// general category names digits the reader must leave out.
+#[test]
+fn a_number_is_read_in_the_digits_of_python_s_unicode_database() {
+    use python_url::{Int, int_of};
+    let mut written = [0; 4];
+    let read = |c: &char| int_of(c.encode_utf8(&mut written)) != Int::NoNumber;
+    let characters = (0..=0x10_ffff).filter_map(char::from_u32);
+    assert_eq!(characters.filter(read).count(), 680);
 }
 
 // The `Debug` form of the proxies says how many they are, and shows no URL.

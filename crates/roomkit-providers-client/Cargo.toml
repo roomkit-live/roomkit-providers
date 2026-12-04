@@ -97,6 +97,10 @@ tokio-tungstenite = { workspace = true, optional = true }
 # The line a provider logs when a request is tried again, written once here
 # and logged under the provider's own target.
 tracing = { workspace = true }
+# The general category of a character: the decimal digits Python's `int`
+# reads in a proxy variable's port, and the characters IDNA 2008 takes in no
+# name.
+unicode-properties = { workspace = true }
 # The parser the client reads a URL with: named here to hold, at compile
 # time, that the client's URL type is this one.
 url = { workspace = true }

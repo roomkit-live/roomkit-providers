@@ -16,6 +16,18 @@ nothing has been released yet.
   its id. They pass the core's store contract on roomkit-rs 654b4298.
 - Managed llama.cpp and its GPU probe inherit only the environment needed for
   model loading, hardware selection and the local runtime.
+- The shared HTTP client reads `NO_PROXY` as httpx2 2.17, which RoomKit's
+  Python now uses (RMK-2380): a range (`10.0.0.0/8`, `fd00::/8`) exempts its
+  addresses, `[::1]` and `*.example.com` are read, and an entry that does not
+  read is ignored instead of refusing the provider. A name past ASCII is held
+  to Python's IDNA codec as far as the client holds its rules, and a number to
+  Python's `int`: a proxy the codec refuses (`http://bü_cher.example`, a
+  full-width letter) or whose port passes 4,300 digits is refused, where it
+  was read.
+- The Rust Buzz provider reads `NO_PROXY` as httpx2 2.17 does, as every
+  provider on the shared HTTP client (RMK-2380). RoomKit's Python Buzz
+  provider reads it with httpx 0.29 until buzzkit moves to httpx2 (RMK-2377);
+  `guide/python.md` lists the entries the two read apart.
 
 ### Added
 
@@ -475,7 +487,7 @@ nothing has been released yet.
 - `roomkit-providers-openai`: a provider goes through the proxies its
   environment names, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and
   `NO_PROXY`, read once, when it is built, as RoomKit's Python client reads
-  them on a table of 136 environments. A proxy's user and password are read
+  them on a table of 155 environments. A proxy's user and password are read
   as that client reads them and given to the proxy apart from its address,
   so that no character of theirs changes the host a request is sent to, and
   they appear in no failure. A SOCKS proxy is refused, as is a proxy whose

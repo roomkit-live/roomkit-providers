@@ -1042,14 +1042,25 @@ await BuzzAgent(kit, [relay]).run()
     through, where RoomKit's provider fails each post (`Invalid IDNA
     hostname: '***'`). A label UTS 46 writes as another, a full-width
     letter (`ｐroxy.example`), is refused as httpx refuses it.
-  - An entry of `NO_PROXY` httpx refuses and the HTTP client does not read
-    either (`[::1]`, `ü.example`, `a:b:c`) fails each post in the client's
-    words (`the provider cannot be built: an entry of NO_PROXY in the
-    environment does not read`), where RoomKit's provider fails in httpx's
-    (`Invalid port: '***'`, `Invalid IDNA hostname: '***'`). An IPv6
-    range (`fd00::/8`), which httpx 0.29 writes `all://[fd00::/8]` and
-    refuses, so that RoomKit's provider fails each post (`Invalid port:
-    '***'`), is read by the HTTP client as a range: this one posts.
+  - `NO_PROXY` is read as httpx2 2.17 reads it, as for every other provider,
+    where RoomKit's provider reads it with httpx 0.29 until buzzkit moves to
+    httpx2. An entry httpx 0.29 refuses, so that RoomKit's provider fails
+    each post (`Invalid port: '***'`, `Invalid IDNA hostname: '***'`), is
+    read or ignored here, and this one posts: an address in brackets
+    (`[::1]`) and a range (`fd00::/8`) exempt their addresses, an entry that
+    does not read (`ü.example`, `a:b:c`) is ignored. An entry neither
+    refuses may exempt other endpoints: `*.llm.example` exempts what is
+    under the name, which httpx 0.29 sends through the proxy; `10.0.0.0/8`
+    exempts its addresses, where httpx 0.29 exempts `10.0.0.0` alone; an
+    entry with a path (`llm.example/path`) is ignored, where httpx 0.29
+    exempts the name and what is under it. An entry httpx 0.29 reads and
+    this one does not fails each post here in the client's words (`the
+    provider cannot be built: an entry of NO_PROXY in the environment does
+    not read`), where RoomKit's provider posts: a name in Punycode
+    (`xn--bcher-kva.example`), a host in Punycode with a label IDNA does not
+    read back (`https://.xn--bcher-kva.example`), an entry written as a URL
+    whose name is past ASCII (`https://bücher.example`), a port written
+    otherwise than in ASCII digits (`llm.example:+8443`).
 
 ## What is private
 
