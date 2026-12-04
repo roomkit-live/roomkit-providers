@@ -31,6 +31,7 @@ from typing import Any
 import httpx
 import twilio_rcs_inbound_cases
 import twilio_sms_signature_cases
+from capture_pins import pins_header
 from generate_twilio_sms_cases import TWILIO_SIGNATURE_NOTES
 from rcs_capture import INBOUND_NOTES, send_notes, send_run
 from roomkit.providers.twilio import TwilioRCSConfig, TwilioRCSProvider
@@ -40,6 +41,8 @@ from twilio_rcs_cases import CASES, SERVICE
 from wire_capture import Case, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-twilio/tests/fixtures"
 GENERATOR = "scripts/generate_twilio_rcs_cases.py"
 
@@ -85,9 +88,16 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "TWILIO_")
     write_fixture(
-        FIXTURES / "python_twilio_rcs_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_twilio_rcs_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_signature_cases.json",
@@ -96,6 +106,7 @@ def main() -> None:
         SIGNATURE_NOTES,
         [rcs_account(found) for found in twilio_sms_signature_cases.CASES],
         signature,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_inbound_cases.json",
@@ -110,6 +121,7 @@ def main() -> None:
         },
         twilio_rcs_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        pinned=pinned,
     )
 
 

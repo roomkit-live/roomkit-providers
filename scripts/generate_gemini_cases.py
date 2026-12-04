@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from capture_pins import pins_header
 from gemini_cases import CASES
 from google import genai
 from google.genai import _api_client as sdk
@@ -69,6 +70,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-gemini/tests/fixtures/python_gemini_cases.json"
 
 # The tags of a model's catalogue entry the provider reads.
@@ -259,6 +262,7 @@ def keys_stay_out_of_errors(cases: list[dict[str, Any]]) -> None:
 def main() -> None:
     # The SDK reads a key, a base URL and more from the environment when a
     # client is given none: a case is what its configuration says.
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "GOOGLE_")
     for name in [name for name in os.environ if name.startswith("GEMINI_")]:
         del os.environ[name]
@@ -267,7 +271,7 @@ def main() -> None:
     cases = [asyncio.run(run(case)) for case in CASES]
     keys_stay_out_of_errors(cases)
     generator = "scripts/generate_gemini_cases.py"
-    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx)
+    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, genai, http=httpx)
 
 

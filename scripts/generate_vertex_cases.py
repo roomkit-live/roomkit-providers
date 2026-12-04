@@ -43,6 +43,7 @@ from urllib.parse import parse_qsl
 import httpx
 import requests
 import requests.adapters
+from capture_pins import pins_header
 from google import genai
 from google.auth import _exponential_backoff as auth_backoff
 from google.auth import _helpers as auth_clock
@@ -71,6 +72,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-gemini/tests/fixtures"
 FIXTURE = FIXTURES / "python_vertex_cases.json"
 TEST_KEY = FIXTURES / "test-only-rsa-pkcs8.der"
@@ -373,6 +376,7 @@ async def run_in(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "GOOGLE_")
     for prefix in ("GEMINI_", "CLOUDSDK_", "GCE_", "NO_GCE_CHECK"):
         for name in [name for name in os.environ if name.startswith(prefix)]:
@@ -381,7 +385,7 @@ def main() -> None:
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_vertex_cases.py"
-    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx)
+    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, genai, http=httpx)
 
 

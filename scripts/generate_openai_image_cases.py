@@ -36,6 +36,7 @@ from typing import Any
 
 import httpx2
 import openai
+from capture_pins import pins_header
 from openai import _base_client as sdk
 from openai_image_cases import CASES
 from roomkit.providers.image import base as image_base
@@ -57,6 +58,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-openai/tests/fixtures/python_image_cases.json"
 
 NOTES = {
@@ -188,10 +191,13 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "OPENAI_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
-    fixture = fixture_of("scripts/generate_openai_image_cases.py", openai, NOTES, cases)
+    fixture = fixture_of(
+        "scripts/generate_openai_image_cases.py", openai, NOTES, cases, pinned=pinned
+    )
     write(FIXTURE, REPOSITORY, fixture, openai)
 
 

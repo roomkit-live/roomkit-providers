@@ -252,6 +252,10 @@ python-msrv:
 api-snapshot:
 	MATURIN="$(MATURIN)" $(PYTHON) scripts/api-snapshot.py
 
+# Each capture below runs in the environment its script names
+# (scripts/<family>_capture_requirements.txt, whose comment says how to build
+# it) and refuses another: PYTHON is that environment's interpreter.
+
 # Rewrites the fixture of what RoomKit's Python decides of a table of URLs,
 # and the license file of the Unicode data the fixture's list of characters
 # comes from. The script answers its own lookups: nothing is asked of the

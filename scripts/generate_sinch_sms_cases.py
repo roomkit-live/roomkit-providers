@@ -29,6 +29,7 @@ from typing import Any
 import httpx
 import sinch_sms_inbound_cases
 import sinch_sms_signature_cases
+from capture_pins import pins_header
 from roomkit.providers.sinch import SinchConfig, SinchSMSProvider, parse_sinch_webhook
 from roomkit.providers.sms.meta import extract_sinch_meta, extract_sms_meta
 from sinch_sms_cases import CASES
@@ -47,6 +48,8 @@ from sms_capture import (
 from wire_capture import Case, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-sinch/tests/fixtures"
 GENERATOR = "scripts/generate_sinch_sms_cases.py"
 
@@ -89,9 +92,16 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "SINCH_")
     write_fixture(
-        FIXTURES / "python_sinch_sms_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_sinch_sms_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_sinch_sms_signature_cases.json",
@@ -100,6 +110,7 @@ def main() -> None:
         SINCH_SIGNATURE_NOTES,
         sinch_sms_signature_cases.CASES,
         lambda case: signature_run(case, construct),
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_sinch_sms_inbound_cases.json",
@@ -116,6 +127,7 @@ def main() -> None:
         },
         sinch_sms_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        pinned=pinned,
     )
 
 

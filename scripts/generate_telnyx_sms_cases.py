@@ -33,6 +33,7 @@ import nacl
 import roomkit.providers.telnyx._signature as telnyx_signature
 import telnyx_sms_inbound_cases
 import telnyx_sms_signature_cases
+from capture_pins import pins_header
 from roomkit.providers.sms.meta import extract_sms_meta, extract_telnyx_meta
 from roomkit.providers.telnyx import TelnyxConfig, TelnyxSMSProvider, parse_telnyx_webhook
 from sms_capture import (
@@ -51,6 +52,8 @@ from telnyx_sms_cases import CASES
 from wire_capture import Case, Clock, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-telnyx/tests/fixtures"
 GENERATOR = "scripts/generate_telnyx_sms_cases.py"
 
@@ -107,10 +110,17 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "TELNYX_")
     telnyx_signature.time = Clock()  # type: ignore[assignment]
     write_fixture(
-        FIXTURES / "python_telnyx_sms_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_telnyx_sms_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_telnyx_sms_signature_cases.json",
@@ -120,6 +130,7 @@ def main() -> None:
         telnyx_sms_signature_cases.CASES,
         lambda case: signature_run(case, construct_verifying),
         sdk=nacl,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_telnyx_sms_inbound_cases.json",
@@ -137,6 +148,7 @@ def main() -> None:
         },
         telnyx_sms_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        pinned=pinned,
     )
 
 

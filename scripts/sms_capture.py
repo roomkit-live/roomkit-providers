@@ -334,13 +334,15 @@ def write_fixture(
     cases: list[Case],
     run: Callable[[Case], dict[str, Any]],
     sdk: Any = httpx,
+    pinned: dict[str, Any] | None = None,
 ) -> None:
     """Run ``cases`` and write the fixture of what they gave at ``path``,
     the note on questioned cases added where one is. ``sdk`` is the package
-    whose version the fixture names beside httpx's."""
+    whose version the fixture names beside httpx's, ``pinned`` the
+    environment it ran in (``capture_pins.pins_header``)."""
     unique_names(cases)
     written = [run(case) for case in cases]
     if any("questioned" in case for case in written) and "questioned" not in notes:
         notes = {**notes, "questioned": QUESTIONED_NOTE}
-    fixture = fixture_of(generator, sdk, notes, written, http=httpx)
+    fixture = fixture_of(generator, sdk, notes, written, http=httpx, pinned=pinned)
     write(path, repository, fixture, sdk, http=httpx)

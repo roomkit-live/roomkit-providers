@@ -10,11 +10,15 @@ from importlib.metadata import version
 from pathlib import Path
 from unittest.mock import patch
 
+from capture_pins import pins_header
 from roomkit.providers.gemini.realtime import GeminiLiveProvider
 from roomkit.voice.base import VoiceSession, VoiceSessionState
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from wire_capture import roomkit_source
+
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 
 FIXTURE = (
     Path(__file__).resolve().parents[1]
@@ -23,7 +27,7 @@ FIXTURE = (
 MODEL = "gemini-4-live"
 
 
-async def capture() -> dict:
+async def capture(pinned: dict) -> dict:
     server_content = []
     observed = []
     heard = asyncio.Event()
@@ -83,14 +87,16 @@ async def capture() -> dict:
         "roomkit_commit": commit,
         "roomkit_dirty": dirty,
         "google_genai": version("google-genai"),
+        **pinned,
         "server_content": server_content,
         "callbacks": observed,
     }
 
 
 async def main() -> None:
+    pinned = pins_header(PINS_FILE)
     async with asyncio.timeout(10):
-        data = await capture()
+        data = await capture(pinned)
     FIXTURE.write_text(json.dumps(data, indent=1) + "\n")
 
 

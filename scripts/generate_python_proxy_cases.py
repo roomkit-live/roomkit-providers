@@ -33,8 +33,11 @@ from typing import Any
 import httpcore2
 import httpx2
 import openai
+from capture_pins import pins_header
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/client_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-client/tests/fixtures/python_proxy_cases.json"
 
 PROXY = "http://proxy.example:3128"
@@ -588,6 +591,7 @@ def decided(name: str, variables: dict[str, str], urls: list[str]) -> dict[str, 
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     names = [name for name, _, _ in CASES]
     assert len(names) == len(set(names)), "two cases share a name"
     fixture = {
@@ -596,6 +600,7 @@ def main() -> None:
         "openai_version": metadata.version("openai"),
         "httpx2_version": metadata.version("httpx2"),
         "python_version": platform.python_version(),
+        **pinned,
         "cases": [decided(*case) for case in CASES],
     }
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)

@@ -33,10 +33,13 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from roomkit.providers import validate_public_url
 from unicode_notice import UNICODE_NOTICE
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/http_capture_requirements.txt"
 CRATE = REPOSITORY / "crates/roomkit-providers-http"
 FIXTURE = CRATE / "tests/fixtures/python_public_urls.json"
 LICENSE = CRATE / "LICENSE-UNICODE"
@@ -534,6 +537,7 @@ def decided(name: str, url: str, options: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     socket.getaddrinfo = answers
     cases = [decided(*case) for case in [*URLS, *address_cases()]]
     commit, dirty = roomkit_source()
@@ -546,6 +550,7 @@ def main() -> None:
         "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
         "unicode_version": unicodedata.unidata_version,
+        **pinned,
         "delimiter_lookalikes": delimiter_lookalikes(),
         "answers": ANSWERS,
         "cases": cases,

@@ -34,6 +34,7 @@ from typing import Any
 import httpx
 import voicemeup_sms_inbound_cases
 import voicemeup_sms_signature_cases
+from capture_pins import pins_header
 from roomkit.models.delivery import InboundMessage
 from roomkit.providers.sms.meta import extract_sms_meta, extract_voicemeup_meta
 from roomkit.providers.voicemeup import VoiceMeUpConfig, VoiceMeUpSMSProvider
@@ -54,6 +55,8 @@ from voicemeup_sms_inbound_cases import STEPS
 from wire_capture import Case, case_form, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-voicemeup/tests/fixtures"
 GENERATOR = "scripts/generate_voicemeup_sms_cases.py"
 
@@ -191,6 +194,7 @@ def inbound(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "VOICEMEUP_")
     write_fixture(
         FIXTURES / "python_voicemeup_sms_cases.json",
@@ -199,6 +203,7 @@ def main() -> None:
         SEND_NOTES,
         CASES,
         send,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_signature_cases.json",
@@ -207,6 +212,7 @@ def main() -> None:
         VOICEMEUP_SIGNATURE_NOTES,
         voicemeup_sms_signature_cases.CASES,
         lambda case: signature_run(case, construct),
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_inbound_cases.json",
@@ -215,6 +221,7 @@ def main() -> None:
         INBOUND,
         voicemeup_sms_inbound_cases.CASES,
         inbound,
+        pinned=pinned,
     )
 
 

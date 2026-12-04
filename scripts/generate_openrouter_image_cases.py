@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from capture_pins import pins_header
 from generate_openai_image_cases import NOTES as IMAGE_NOTES
 from generate_openai_image_cases import DrawnIds
 from openrouter_image_cases import CASES
@@ -45,6 +46,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-openai/tests/fixtures"
 FIXTURE = FIXTURES / "python_openrouter_image_cases.json"
 
@@ -127,11 +130,12 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "OPENROUTER_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_openrouter_image_cases.py"
-    fixture = fixture_of(generator, httpx, NOTES, cases, http=httpx)
+    fixture = fixture_of(generator, httpx, NOTES, cases, http=httpx, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, httpx, http=httpx)
 
 

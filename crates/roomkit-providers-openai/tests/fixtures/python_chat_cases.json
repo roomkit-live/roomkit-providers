@@ -3,9 +3,9 @@
  "roomkit_version": "0.117.0.dev0",
  "roomkit_commit": "651ae82c198066cc771ad2fcfdc6995fdad25c99",
  "roomkit_dirty": false,
- "openai_version": "3.57.0",
- "pydantic_version": "2.13.5",
- "httpx2_version": "2.13.1",
+ "openai_version": "3.60.0",
+ "pydantic_version": "2.14.4",
+ "httpx2_version": "2.16.2",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
  "notes": {
@@ -68,6 +68,29 @@
   "redirect_308",
   "redirects_past_the_hop_limit"
  ],
+ "pins_file": "scripts/openai_capture_requirements.txt",
+ "pins": {
+  "annotated-types": "0.8.0",
+  "anyio": "4.15.1",
+  "certifi": "2026.10.23",
+  "h11": "0.16.0",
+  "httpcore": "1.0.9",
+  "httpcore2": "2.16.2",
+  "httpx": "0.29.0",
+  "httpx2": "2.16.2",
+  "idna": "3.18",
+  "jiter": "0.16.0",
+  "openai": "3.60.0",
+  "pydantic": "2.14.4",
+  "pydantic-core": "2.50.5",
+  "python": "3.13.3",
+  "pyyaml": "6.0.3",
+  "sniffio": "1.3.1",
+  "truststore": "0.10.4",
+  "typing-extensions": "4.16.0",
+  "typing-inspection": "0.4.4",
+  "websockets": "16.1.1"
+ },
  "cases": [
   {
    "name": "plain_answer",
@@ -33875,7 +33898,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for AIResponse\nusage.output_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='five', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+     "text": "1 validation error for AIResponse\nusage.output_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='five', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing",
      "raised_from": null
     }
    },
@@ -33972,8 +33995,8 @@
     ],
     "error": {
      "class": "ProviderError",
-     "message": "1 validation error for StreamDone\nusage.output_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='five', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
-     "text": "openai: 1 validation error for StreamDone\nusage.output_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='five', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+     "message": "1 validation error for StreamDone\nusage.output_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='five', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing",
+     "text": "openai: 1 validation error for StreamDone\nusage.output_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='five', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing",
      "before_request": false,
      "context_overflow": null,
      "provider": "openai",
@@ -34086,7 +34109,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "2 validation errors for AIResponse\nusage.input_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=12.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_from_float\nusage.output_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=5.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_from_float",
+     "text": "2 validation errors for AIResponse\nusage.input_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=12.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_from_float\nusage.output_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=5.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_from_float",
      "raised_from": null
     }
    },
@@ -34183,8 +34206,8 @@
     ],
     "error": {
      "class": "ProviderError",
-     "message": "2 validation errors for StreamDone\nusage.input_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=12.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_from_float\nusage.output_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=5.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_from_float",
-     "text": "openai: 2 validation errors for StreamDone\nusage.input_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=12.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_from_float\nusage.output_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=5.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_from_float",
+     "message": "2 validation errors for StreamDone\nusage.input_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=12.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_from_float\nusage.output_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=5.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_from_float",
+     "text": "openai: 2 validation errors for StreamDone\nusage.input_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=12.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_from_float\nusage.output_tokens\n  Input should be a valid integer, got a number with a fractional part [type=int_from_float, input_value=5.5, input_type=float]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_from_float",
      "before_request": false,
      "context_overflow": null,
      "provider": "openai",
@@ -35342,7 +35365,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for AIResponse\nusage.reasoning_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+     "text": "1 validation error for AIResponse\nusage.reasoning_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing",
      "raised_from": null
     }
    },
@@ -35439,8 +35462,8 @@
     ],
     "error": {
      "class": "ProviderError",
-     "message": "1 validation error for StreamDone\nusage.reasoning_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
-     "text": "openai: 1 validation error for StreamDone\nusage.reasoning_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/int_parsing",
+     "message": "1 validation error for StreamDone\nusage.reasoning_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing",
+     "text": "openai: 1 validation error for StreamDone\nusage.reasoning_tokens\n  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='many', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/int_parsing",
      "before_request": false,
      "context_overflow": null,
      "provider": "openai",
@@ -37515,8 +37538,8 @@
     "events": [],
     "error": {
      "class": "ProviderError",
-     "message": "1 validation error for StreamToolCallDelta\nid\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
-     "text": "openai: 1 validation error for StreamToolCallDelta\nid\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "message": "1 validation error for StreamToolCallDelta\nid\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type",
+     "text": "openai: 1 validation error for StreamToolCallDelta\nid\n  Input should be a valid string [type=string_type, input_value=7, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type",
      "before_request": false,
      "context_overflow": null,
      "provider": "openai",
@@ -44617,7 +44640,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for ModelInfo\nid\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "text": "1 validation error for ModelInfo\nid\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.14/v/string_type",
      "raised_from": null
     }
    },

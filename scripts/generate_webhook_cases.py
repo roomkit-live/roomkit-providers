@@ -31,6 +31,7 @@ from typing import Any
 
 import httpx
 import webhook_inbound_cases
+from capture_pins import pins_header
 from roomkit.models.delivery import ProviderResult
 from roomkit.providers.http import HTTPProviderConfig, WebhookHTTPProvider, parse_http_webhook
 from sms_capture import given, inbound_run, write_fixture
@@ -47,6 +48,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-webhook/tests/fixtures"
 GENERATOR = "scripts/generate_webhook_cases.py"
 
@@ -171,11 +174,20 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "ROOMKIT_WEBHOOK_")
     socket.getaddrinfo = resolved  # type: ignore[assignment]
     FIXTURES.mkdir(parents=True, exist_ok=True)
     notes = {**SEND_NOTES, "answers": ANSWERS}
-    write_fixture(FIXTURES / "python_webhook_cases.json", REPOSITORY, GENERATOR, notes, CASES, send)
+    write_fixture(
+        FIXTURES / "python_webhook_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        notes,
+        CASES,
+        send,
+        pinned=pinned,
+    )
     write_fixture(
         FIXTURES / "python_webhook_inbound_cases.json",
         REPOSITORY,
@@ -183,6 +195,7 @@ def main() -> None:
         INBOUND_NOTES,
         webhook_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        pinned=pinned,
     )
 
 

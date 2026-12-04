@@ -50,6 +50,7 @@ import teams_inbound_cases
 import teams_send_cases
 import teams_signature_cases
 import urllib3
+from capture_pins import pins_header
 from roomkit.models.event import ChannelData
 from roomkit.providers.teams import (
     BotFrameworkTeamsProvider,
@@ -74,6 +75,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/teams_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-teams/tests/fixtures"
 GENERATOR = "scripts/generate_teams_cases.py"
 
@@ -412,6 +415,7 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     write_fixture(
         FIXTURES / "python_teams_config_cases.json",
         REPOSITORY,
@@ -420,6 +424,7 @@ def main() -> None:
         teams_config_cases.CASES,
         configured,
         sdk=botbuilder.core,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_teams_signature_cases.json",
@@ -429,6 +434,7 @@ def main() -> None:
         teams_signature_cases.CASES,
         signature,
         sdk=botbuilder.core,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_teams_inbound_cases.json",
@@ -438,6 +444,7 @@ def main() -> None:
         teams_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
         sdk=botbuilder.core,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_teams_cases.json",
@@ -447,6 +454,7 @@ def main() -> None:
         teams_send_cases.CASES,
         sent_case,
         sdk=botbuilder.core,
+        pinned=pinned,
     )
 
 

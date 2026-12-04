@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from capture_pins import pins_header
 from elasticemail_email_cases import CASES
 from roomkit.providers.elasticemail import ElasticEmailConfig, ElasticEmailProvider
 from wire_capture import (
@@ -35,6 +36,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURE = (
     REPOSITORY
     / "crates/roomkit-providers-elasticemail/tests/fixtures/python_elasticemail_email_cases.json"
@@ -89,11 +92,12 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "ELASTICEMAIL_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_elasticemail_email_cases.py"
-    fixture = fixture_of(generator, httpx, NOTES, cases, http=httpx)
+    fixture = fixture_of(generator, httpx, NOTES, cases, http=httpx, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, httpx, http=httpx)
 
 

@@ -25,10 +25,13 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from roomkit.providers.url_safety import validate_api_base_url
 from wire_capture import roomkit_source
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/http_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-http/tests/fixtures/python_api_base_urls.json"
 
 URLS = [
@@ -132,6 +135,7 @@ def decided(url: str) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     commit, dirty = roomkit_source()
     fixture = {
         "generator": "scripts/generate_python_api_base_urls.py",
@@ -139,6 +143,7 @@ def main() -> None:
         "roomkit_commit": commit,
         "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
+        **pinned,
         "cases": [decided(url) for url in URLS],
     }
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)

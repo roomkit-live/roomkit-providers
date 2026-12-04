@@ -1,0 +1,39 @@
+# The environment of the captures of the OpenAI crate and of the providers
+# on OpenAI's SDK: chat, images (OpenAI, Meta, xAI, OpenRouter), the config
+# forms, the catalogues, GPT-Live and llama.cpp. The client crate's proxies
+# have their own (client_capture_requirements.txt).
+#
+# Every distribution but RoomKit itself, at one version, and the Python the
+# captures run on. Pinned as the fixtures record them: openai 3.60.0, httpx2
+# 2.16.2, pydantic 2.14.4 and httpx 0.29.0, as the latest captures recorded
+# them (the Meta, xAI and OpenRouter image cases); websockets 16.1.1, as the
+# GPT-Live cases record it. The others are RoomKit's lock at 7f25b8f52, the
+# commit those image cases name.
+#
+# The scripts refuse an interpreter that has other distributions, other
+# versions or another Python (scripts/capture_pins.py), and write these pins
+# in their fixtures' header. A pin moves here, with the fixtures recaptured,
+# in one commit. Build the environment, RoomKit from a checkout, with:
+#
+#     uv venv --python 3.13.3 <venv> && uv pip install --python <venv> --link-mode=copy --no-deps -r scripts/openai_capture_requirements.txt -e <roomkit>
+#
+# python==3.13.3
+annotated-types==0.8.0
+anyio==4.15.1
+certifi==2026.10.23
+h11==0.16.0
+httpcore==1.0.9
+httpcore2==2.16.2
+httpx==0.29.0
+httpx2==2.16.2
+idna==3.18
+jiter==0.16.0
+openai==3.60.0
+pydantic==2.14.4
+pydantic-core==2.50.5
+pyyaml==6.0.3
+sniffio==1.3.1
+truststore==0.10.4
+typing-extensions==4.16.0
+typing-inspection==0.4.4
+websockets==16.1.1

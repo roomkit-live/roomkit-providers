@@ -106,7 +106,7 @@ from buzz_fake import (
 )
 from buzz_inbound_cases import ReaderCase, SourceCase
 from buzz_reach import Authority, Ports, ProxyFake
-from capture_pins import pinned
+from capture_pins import pins_header
 from roomkit.models.event import ChannelData
 from roomkit.providers.buzz import BuzzConfig, BuzzProvider
 from roomkit.sources.base import SourceStatus
@@ -983,16 +983,15 @@ INBOUND_NOTES = {
 
 
 def fixture(
-    notes: dict[str, str], written: list[dict[str, Any]], pins: dict[str, str]
+    notes: dict[str, str], written: list[dict[str, Any]], pinned: dict[str, Any]
 ) -> dict[str, Any]:
     """The fixture of ``written``, the note on questioned cases added where
-    one is, and the ``pins`` it was written with."""
+    one is, and the environment it was written in (``pinned``)."""
     if any("questioned" in case for case in written):
         notes = {**notes, "questioned": QUESTIONED_NOTE}
     whole = fixture_of(GENERATOR, buzzkit, notes, written, http=httpx)
     whole["websockets_version"] = websockets.__version__
-    whole["pins_file"] = PINS_FILE
-    whole["pins"] = pins
+    whole.update(pinned)
     cases = whole.pop("cases")
     return {**whole, "cases": cases}
 
@@ -1018,7 +1017,7 @@ def patched(window: Window) -> tuple[SourceWaits, ClientWaits, Bridge]:
 
 
 async def main() -> None:
-    pins = pinned(REPOSITORY / PINS_FILE)
+    pinned = pins_header(PINS_FILE)
     quiet()
     window = Window()
     fake = Fake(window)
@@ -1026,7 +1025,7 @@ async def main() -> None:
     waits, client_waits, bridge = patched(window)
     try:
         written = [await send_run(case, fake, bridge, waits) for case in buzz_cases.CASES]
-        send_fixture = fixture(SEND_NOTES, written, pins)
+        send_fixture = fixture(SEND_NOTES, written, pinned)
         read = []
         for case in buzz_inbound_cases.CASES:
             if isinstance(case, SourceCase) and case.environment:
@@ -1035,7 +1034,7 @@ async def main() -> None:
                 read.append(await source_run(case, fake, waits, client_waits))
             else:
                 read.append(reader_run(case))
-        inbound_fixture = fixture(INBOUND_NOTES, read, pins)
+        inbound_fixture = fixture(INBOUND_NOTES, read, pinned)
     finally:
         await fake.close()
     write(FIXTURES / "python_buzz_cases.json", REPOSITORY, send_fixture, buzzkit, http=httpx)

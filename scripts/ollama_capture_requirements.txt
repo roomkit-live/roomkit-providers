@@ -1,0 +1,32 @@
+# The environment of the Ollama crate's captures: the cases, the images, the
+# config forms and the catalogue.
+#
+# Every distribution but RoomKit itself, at one version, and the Python the
+# captures run on. Pinned as the fixtures record them: ollama 0.6.3, httpx
+# 0.28.1 and pydantic 2.13.5, as the cases record them. The others are
+# RoomKit's lock at d08b9cd0a, the latest capture's commit.
+#
+# The scripts refuse an interpreter that has other distributions, other
+# versions or another Python (scripts/capture_pins.py), and write these pins
+# in their fixtures' header. A pin moves here, with the fixtures recaptured,
+# in one commit. Build the environment, RoomKit from a checkout, with:
+#
+#     uv venv --python 3.13.3 <venv> && uv pip install --python <venv> --link-mode=copy --no-deps -r scripts/ollama_capture_requirements.txt -e <roomkit>
+#
+# python==3.13.3
+annotated-types==0.8.0
+anyio==4.15.1
+certifi==2026.10.23
+h11==0.16.0
+httpcore==1.0.9
+httpcore2==2.13.1
+httpx==0.28.1
+httpx2==2.13.1
+idna==3.18
+ollama==0.6.3
+pydantic==2.13.5
+pydantic-core==2.46.5
+pyyaml==6.0.3
+truststore==0.10.4
+typing-extensions==4.16.0
+typing-inspection==0.4.4

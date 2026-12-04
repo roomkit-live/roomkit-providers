@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from capture_pins import pins_header
 from generate_gemini_cases import KEPT_HEADERS, SDK_ERRORS, TRANSPORT_ERRORS, under_every_client
 from generate_openai_image_cases import NOTES as IMAGE_NOTES
 from generate_openai_image_cases import DrawnIds
@@ -53,6 +54,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-gemini/tests/fixtures/python_image_cases.json"
 
 NOTES = {
@@ -133,6 +136,7 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "GOOGLE_")
     for name in [name for name in os.environ if name.startswith("GEMINI_")]:
         del os.environ[name]
@@ -140,7 +144,7 @@ def main() -> None:
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_gemini_image_cases.py"
-    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx)
+    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, genai, http=httpx)
 
 

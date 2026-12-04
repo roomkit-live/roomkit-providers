@@ -44,6 +44,7 @@ import anthropic
 import httpx2
 from anthropic import _base_client as sdk
 from anthropic_messages_cases import CASES, REQUEST_KEYS
+from capture_pins import pins_header
 from roomkit.providers.ai import AIContext, tool_calls
 from roomkit.providers.ai.reasoning import reasoning_floor
 from roomkit.providers.anthropic import AnthropicAIProvider, AnthropicConfig
@@ -68,6 +69,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/anthropic_capture_requirements.txt"
 FIXTURE = (
     REPOSITORY / "crates/roomkit-providers-anthropic/tests/fixtures/python_messages_cases.json"
 )
@@ -373,6 +376,7 @@ def keys_stay_out_of_errors(cases: list[dict[str, Any]]) -> None:
 def main() -> None:
     # The SDK reads a base URL, default headers and more from the environment
     # when a client is given none: a case is what its configuration says.
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "ANTHROPIC_")
     # The SDK dumps an event whose member is of another type than its model
     # says, and pydantic warns of it: a warning is no part of what a case returns.
@@ -381,7 +385,7 @@ def main() -> None:
     cases = [asyncio.run(run(case)) for case in CASES]
     keys_stay_out_of_errors(cases)
     generator = "scripts/generate_anthropic_messages_cases.py"
-    fixture = fixture_of(generator, anthropic, NOTES, cases)
+    fixture = fixture_of(generator, anthropic, NOTES, cases, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, anthropic, REQUEST_KEYS)
 
 

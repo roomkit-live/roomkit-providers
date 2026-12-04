@@ -30,6 +30,7 @@ from typing import Any
 import httpx
 import messenger_inbound_cases
 import messenger_signature_cases
+from capture_pins import pins_header
 from messenger_cases import CASES
 from roomkit.providers.messenger import (
     FacebookMessengerProvider,
@@ -48,6 +49,8 @@ from sms_capture import (
 from wire_capture import Case, Wire, case_form, error_form, messenger_case, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-messenger/tests/fixtures"
 GENERATOR = "scripts/generate_messenger_cases.py"
 
@@ -126,9 +129,16 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx, "MESSENGER_")
     write_fixture(
-        FIXTURES / "python_messenger_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_messenger_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_messenger_signature_cases.json",
@@ -137,6 +147,7 @@ def main() -> None:
         MESSENGER_SIGNATURE_NOTES,
         messenger_signature_cases.CASES,
         signature,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_messenger_inbound_cases.json",
@@ -145,6 +156,7 @@ def main() -> None:
         INBOUND_NOTES,
         messenger_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        pinned=pinned,
     )
 
 

@@ -31,11 +31,14 @@ import platform
 from pathlib import Path
 from typing import Any
 
+from capture_pins import pins_header
 from telegramify_markdown import convert, telegramify, telegramify_rich
 from telegramify_markdown.rich import _bin_blocks, _walk_blocks_from_markdown
 from telegram_render_cases import all_cases, rich_only_cases, split_cases
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-telegram/tests/fixtures/python_telegram_render_cases.json"
 GENERATOR = "scripts/generate_telegram_render_cases.py"
 CODE_BLOCK_FILE_LINES = 40
@@ -132,6 +135,7 @@ async def cases() -> list[dict[str, Any]]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     fixture = {
         "generator": GENERATOR,
         "versions": {
@@ -139,6 +143,7 @@ def main() -> None:
             "telegramify-markdown": importlib.metadata.version("telegramify-markdown"),
             "pyromark": importlib.metadata.version("pyromark"),
         },
+        **pinned,
         "notes": NOTES,
         "cases": asyncio.run(cases()),
         "rich_only": [

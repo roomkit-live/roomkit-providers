@@ -39,6 +39,7 @@ from typing import Any
 
 import httpx2
 import mistralai
+from capture_pins import pins_header
 from mistral_cases import CASES
 from mistralai.client.utils import retries as sdk
 from roomkit.providers.ai import AIContext, tool_calls
@@ -63,6 +64,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/mistral_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-mistral/tests/fixtures/python_mistral_cases.json"
 
 # The headers of a request the fixture keeps.
@@ -234,12 +237,13 @@ def keys_stay_out_of_errors(cases: list[dict[str, Any]]) -> None:
 def main() -> None:
     # The SDK reads a key and more from the environment: a case is what its
     # configuration says.
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "MISTRAL_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     keys_stay_out_of_errors(cases)
     generator = "scripts/generate_mistral_cases.py"
-    fixture = fixture_of(generator, mistralai, NOTES, cases, http=httpx2)
+    fixture = fixture_of(generator, mistralai, NOTES, cases, http=httpx2, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, mistralai, http=httpx2)
 
 

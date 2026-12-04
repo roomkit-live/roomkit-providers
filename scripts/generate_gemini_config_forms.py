@@ -14,10 +14,13 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from pydantic import ValidationError
 from roomkit.providers.gemini import GeminiConfig
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-gemini/tests/fixtures/python_config_forms.json"
 
 KEY = "placeholder-not-a-key"
@@ -82,6 +85,7 @@ def refused(given: Any) -> bool:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     for name, given in REJECTED:
         if not refused(given):
             raise AssertionError(f"Python's GeminiConfig takes the input {name}")
@@ -89,6 +93,7 @@ def main() -> None:
         "generator": "scripts/generate_gemini_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": "GeminiConfig",
         "examples": [
             {"name": name, "given": given, "form": dumped(given)} for name, given in EXAMPLES
