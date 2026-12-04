@@ -21,10 +21,18 @@ nothing has been released yet.
   `user:s3cret`, `wss://user:s3cret#f`), which its error and its log
   repeated as written, as RoomKit's Python source words it (RMK-2391):
   what follows a scheme's `://` is written `***` (`http://***`), and a URL
-  with no scheme is written `***` whole. A password with no host whose
-  head, before an unencoded `/`, `?` or `#`, reads as a port, digits or
-  nothing (`http://user:12/s3cret`, `wss://user:12/s3cret#f`), still reads
-  as an address, and is repeated as written.
+  with no scheme is written `***` whole. So is a password with no host
+  whose head, before an unencoded `/`, `?` or `#`, reads as a port, digits
+  or nothing (`http://user:12/s3cret`, `http://user:12?s3cret`,
+  `http://:12/s3cret`, `wss://user:12/s3cret#f`): it reads as a port then
+  a path, a query or a fragment, which an address with a port then a path,
+  a query or a fragment cannot be told from, whether a proxy's, a relay's
+  or a redirect's, so `http://127.0.0.1:8080/path`, which websockets
+  refuses, `ws://127.0.0.1:7777/relay#f` and a redirect to
+  `http://127.0.0.1:8080/relay` are written `http://***` or `ws://***`
+  too, the refusal's words kept. The `:` of an IPv6 address in brackets
+  are no port's: `http://[::1]/x` is kept, `http://[::1]:8080/x` written
+  `http://***`.
 - The Discord bot fits a media's caption and URL into the 2000 characters
   Discord takes in a message: the caption is cut with `...` to what the URL
   leaves, and left out where it leaves none, where Discord refused the
@@ -83,18 +91,6 @@ nothing has been released yet.
   each is now `invalid_media` before any request, and a missing padding is
   repaired where it was refused. A URI not marked `;base64` is read as
   percent-encoded text (RFC 2397) once the roomkit-rs pin reaches RMK-2407.
-  with no scheme is written `***` whole. So is a password with no host
-  whose head, before an unencoded `/`, `?` or `#`, reads as a port, digits
-  or nothing (`http://user:12/s3cret`, `http://user:12?s3cret`,
-  `http://:12/s3cret`, `wss://user:12/s3cret#f`): it reads as a port then
-  a path, a query or a fragment, which an address with a port then a path,
-  a query or a fragment cannot be told from, whether a proxy's, a relay's
-  or a redirect's, so `http://127.0.0.1:8080/path`, which websockets
-  refuses, `ws://127.0.0.1:7777/relay#f` and a redirect to
-  `http://127.0.0.1:8080/relay` are written `http://***` or `ws://***`
-  too, the refusal's words kept. The `:` of an IPv6 address in brackets
-  are no port's: `http://[::1]/x` is kept, `http://[::1]:8080/x` written
-  `http://***`.
 - The Discord bot names a `data:` URI's file from its media type: without a
   file name, it is `attachment.<subtype>` of the URI's own type, else of
   the media's `mime_type`, else of `image/png`, where a URI that declared
