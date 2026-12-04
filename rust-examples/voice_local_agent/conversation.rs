@@ -2,6 +2,7 @@
 use super::{
     assistant::Assistant,
     decisions::Decisions,
+    models::Models,
     output::{Text, VoiceOutput},
     timing::ReplyTiming,
 };
@@ -30,18 +31,20 @@ pub(super) struct Conversation {
     assistant: ChannelId,
     output: VoiceOutput,
     decisions: Option<Decisions>,
+    routed_models: Option<Models>,
 }
 
 impl Conversation {
     pub(super) async fn open(
         models: Assistant<impl AiProvider + 'static>,
+        input_type: ChannelType,
     ) -> Result<Self, ChannelError> {
         let kit = RoomKit::new(roomkit::RoomKitOptions::default());
         let input = ChannelId::new("transcript")?;
         let assistant = ChannelId::new("claude")?;
-        let output = VoiceOutput::new(input.clone());
+        let output = VoiceOutput::new(input.clone(), input_type);
         kit.register_channel(output.clone())?;
-        let decisions = models.register(&kit, &assistant)?;
+        let (decisions, routed_models) = models.register(&kit, &assistant)?;
         let room = RoomId::new("local-voice")?;
         kit.create_room(CreateRoomOptions {
             room_id: Some(room.clone()),
@@ -59,6 +62,7 @@ impl Conversation {
             assistant,
             output,
             decisions,
+            routed_models,
         })
     }
 
@@ -186,7 +190,11 @@ impl Conversation {
     }
 
     pub(super) async fn close(self) -> Result<(), ChannelError> {
-        self.kit.close().await?;
+        let result = self.kit.close().await;
+        if let Some(models) = self.routed_models {
+            models.close().await;
+        }
+        result?;
         Ok(())
     }
 }
@@ -203,7 +211,8 @@ mod tests {
             responses: vec!["One two three four five six.".into(), "Hello.".into()],
             ..Default::default()
         });
-        let room = Conversation::open(Assistant::Fixed(mock.clone(), None)).await?;
+        let room =
+            Conversation::open(Assistant::Fixed(mock.clone(), None), ChannelType::VOICE).await?;
         let session = room.session()?;
         let first = room.reply("Count aloud".into()).await?;
         room.interrupted(&first, 1200, None, &session).await?;
@@ -231,7 +240,8 @@ mod tests {
             responses: vec!["Unheard reply.".into(), "Hello.".into()],
             ..Default::default()
         });
-        let room = Conversation::open(Assistant::Fixed(mock.clone(), None)).await?;
+        let room =
+            Conversation::open(Assistant::Fixed(mock.clone(), None), ChannelType::VOICE).await?;
         let answer = room.reply("Count".into()).await?;
         room.superseded(&answer).await?;
         room.reply("Say hello".into()).await?;
@@ -253,7 +263,8 @@ mod tests {
             responses: vec!["Hello Ada.".into(), "Your name is Ada.".into()],
             ..Default::default()
         });
-        let room = Conversation::open(Assistant::Fixed(mock.clone(), None)).await?;
+        let room =
+            Conversation::open(Assistant::Fixed(mock.clone(), None), ChannelType::VOICE).await?;
         assert_eq!(
             room.reply("My name is Ada.".into()).await?.content,
             EventContent::Text(TextContent::new("Hello Ada."))

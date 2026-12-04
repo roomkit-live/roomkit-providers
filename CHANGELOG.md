@@ -146,6 +146,10 @@ nothing has been released yet.
 
 ### Added
 
+- The local voice agent accepts typed turns with `--text`. Set
+  `MODEL_ROUTING_CONFIG` to choose llama.cpp, Anthropic or OpenAI for each
+  route and customize the rule Jev applies to typed or spoken requests.
+
 - The local voice agent can route complex turns to a second Claude model with
   `ANTHROPIC_COMPLEX_MODEL`, using the same Jev call that decides whether to speak.
 

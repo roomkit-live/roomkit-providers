@@ -1,10 +1,11 @@
 //! Exercise Jev's batched judgments through room delivery and streamed synthesis.
-use super::{Assistant, Conversation, ReplyTiming, playback};
+use super::{Assistant, Conversation, ReplyTiming, models::Models, playback};
 use futures_util::TryStreamExt;
 use roomkit::ChannelError;
+use roomkit::model::ChannelType;
 use roomkit_ai::{
     AiRole, MockAiProvider, MockAiProviderOptions, MockClassifier, MockClassifierOptions,
-    classifiers::{Script, ScriptedAnswer},
+    classifiers::{Question, Script, ScriptedAnswer},
 };
 use std::sync::Arc;
 
@@ -52,14 +53,21 @@ async fn one_decision_per_turn_routes_speech_and_keeps_silent_context() -> Resul
     });
     let simple = model("Hello.");
     let complex = model("The train is quicker.");
-    let room = Conversation::open(Assistant::Routed {
-        simple: simple.clone(),
-        complex: complex.clone(),
-        classifier: Arc::new(classifier.clone()),
-    })
+    let instructions = "Use complex for any question about trains.";
+    let room = Conversation::open(
+        Assistant::<MockAiProvider>::Routed {
+            models: Models {
+                simple: Arc::new(simple.clone()),
+                complex: Arc::new(complex.clone()),
+            },
+            instructions: instructions.into(),
+            classifier: Arc::new(classifier.clone()),
+        },
+        ChannelType::VOICE,
+    )
     .await?;
     let context = "The meeting is at the library.";
-    assert_eq!(speak(&room, "Hi Claude.").await?.as_deref(), Some("Hello."));
+    super::text::turn(&room, "Hi Claude.".into()).await?;
     assert_eq!(speak(&room, "Listen for now.").await?, None);
     assert_eq!(speak(&room, context).await?, None);
     assert_eq!(
@@ -73,7 +81,7 @@ async fn one_decision_per_turn_routes_speech_and_keeps_silent_context() -> Resul
     assert_eq!(calls.len(), 4);
     assert!(
         calls.iter().all(
-            |(_, batch)| batch.get("complexity").is_some() && batch.get("directness").is_some()
+            |(_, batch)| matches!(batch.get("complexity"), Some(Question::Choice(q)) if q.instructions == instructions) && batch.get("directness").is_some()
         )
     );
     assert_eq!(simple.calls().len(), 1);
@@ -98,11 +106,17 @@ async fn a_failed_judgment_after_a_complex_turn_uses_the_default_model() -> Resu
         ],
         ..Default::default()
     });
-    let room = Conversation::open(Assistant::Routed {
-        simple: model("Default answer."),
-        complex: model("Complex answer."),
-        classifier: Arc::new(classifier.clone()),
-    })
+    let room = Conversation::open(
+        Assistant::<MockAiProvider>::Routed {
+            models: Models {
+                simple: Arc::new(model("Default answer.")),
+                complex: Arc::new(model("Complex answer.")),
+            },
+            instructions: super::models::DEFAULT_INSTRUCTIONS.into(),
+            classifier: Arc::new(classifier.clone()),
+        },
+        ChannelType::CLI,
+    )
     .await?;
     assert_eq!(
         speak(&room, "Compare the plans.").await?.as_deref(),

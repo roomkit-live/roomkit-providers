@@ -11,6 +11,7 @@ mod deepgram;
 mod device;
 mod input;
 mod input_level;
+mod models;
 mod output;
 mod playback;
 mod recognition;
@@ -20,12 +21,14 @@ mod routing_tests;
 mod speaking_demo;
 #[cfg(test)]
 mod stream_tests;
+mod text;
 mod timing;
 
 use assistant::Assistant;
 use conversation::Conversation;
 use device::Device;
 use recognition::RecognitionTiming;
+use roomkit::model::ChannelType;
 use roomkit::{
     ChannelError,
     voice::{TtsProvider, pipeline::DuplexTurns},
@@ -41,6 +44,7 @@ const REASONING_EFFORT: &str = "low";
 async fn main() -> Result<(), ChannelError> {
     let startup = Instant::now();
     let audio = match input::from_args()? {
+        input::Input::Text => return text::run().await,
         input::Input::SpeakingDemo => return speaking_demo::run().await,
         input::Input::Microphone => None,
         input::Input::Recording(audio) => Some(audio),
@@ -57,7 +61,7 @@ async fn main() -> Result<(), ChannelError> {
     let tts = ElevenLabsTtsProvider::new(config)?;
     let voice = env::var("ELEVENLABS_VOICE_ID").ok();
 
-    let room = Conversation::open(assistant).await?;
+    let room = Conversation::open(assistant, ChannelType::VOICE).await?;
     let session = room.session()?;
     let (device, audio) = Device::open(Arc::clone(&session), audio).await?;
     let recognition = RecognitionTiming::default();

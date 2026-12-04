@@ -74,7 +74,7 @@ impl fmt::Display for ReplyTiming {
         let speaker = self.speaker.get();
         write!(
             f,
-            "Timing | turn ready -> Claude text {} | text -> ElevenLabs PCM {} | PCM -> speaker {} | turn ready -> speaker {}",
+            "Timing | turn ready -> model text {} | text -> ElevenLabs PCM {} | PCM -> speaker {} | turn ready -> speaker {}",
             span(Some(&self.ready), text),
             span(text, pcm),
             span(pcm, speaker),
@@ -98,7 +98,7 @@ mod tests {
         t.rendered();
         assert_eq!(
             t.to_string(),
-            "Timing | turn ready -> Claude text 420 ms | text -> ElevenLabs PCM 255 ms | PCM -> speaker 30 ms | turn ready -> speaker 705 ms"
+            "Timing | turn ready -> model text 420 ms | text -> ElevenLabs PCM 255 ms | PCM -> speaker 30 ms | turn ready -> speaker 705 ms"
         );
     }
 

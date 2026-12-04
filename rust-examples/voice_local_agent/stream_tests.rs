@@ -10,6 +10,7 @@ use axum::{
     routing::{get, post},
 };
 use futures_util::{StreamExt, TryStreamExt, stream};
+use roomkit::model::ChannelType;
 use roomkit::voice::{TranscriptionResult, TtsProvider};
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use serde_json::{Value, json};
@@ -128,7 +129,11 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     let server = tokio::spawn(async move { axum::serve(listener, router).await });
     let mut config = AnthropicConfig::new("fixture", DEFAULT_MODEL);
     config.base_url = Some(format!("http://{address}"));
-    let room = Conversation::open(Assistant::Fixed(Anthropic::new(config)?, None)).await?;
+    let room = Conversation::open(
+        Assistant::Fixed(Anthropic::new(config)?, None),
+        ChannelType::VOICE,
+    )
+    .await?;
     let mut config = ElevenLabsConfig::new("fixture");
     config.stream_input = true;
     config.output_format = "pcm_16000".into();

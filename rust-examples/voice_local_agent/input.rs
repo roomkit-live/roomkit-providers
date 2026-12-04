@@ -9,6 +9,7 @@ pub(super) type Audio = BoxStream<'static, Result<AudioChunk, ChannelError>>;
 
 pub(super) enum Input {
     Microphone,
+    Text,
     Recording(Audio),
     SpeakingDemo,
 }
@@ -17,9 +18,13 @@ pub(super) fn from_args() -> Result<Input, ChannelError> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
         [] => Ok(Input::Microphone),
+        [flag] if flag == OsStr::new("--text") => Ok(Input::Text),
         [flag] if flag == OsStr::new("--demo-speaking") => Ok(Input::SpeakingDemo),
         [flag, path] if flag == OsStr::new("--pcm") => recording(path.into()).map(Input::Recording),
-        _ => Err("usage: voice_local_agent [--demo-speaking | --pcm 16khz-mono-s16le.pcm]".into()),
+        _ => Err(
+            "usage: voice_local_agent [--text | --demo-speaking | --pcm 16khz-mono-s16le.pcm]"
+                .into(),
+        ),
     }
 }
 

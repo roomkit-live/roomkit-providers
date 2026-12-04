@@ -1,0 +1,12 @@
+{
+  "simple": {
+    "provider": "llamacpp",
+    "model": "/path/to/chat-model.gguf",
+    "binary": "llama-server"
+  },
+  "complex": {
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5"
+  },
+  "instructions": "Choose simple for greetings, factual lookups and direct recall. Choose complex whenever the user asks for advice, an explanation, a diagnosis, a comparison or a plan, including short or implicit requests."
+}

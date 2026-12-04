@@ -5181,6 +5181,7 @@ dependencies = [
  "roomkit-providers-elevenlabs",
  "roomkit-providers-gemini",
  "roomkit-providers-jev",
+ "roomkit-providers-llamacpp",
  "roomkit-providers-local-audio",
  "roomkit-providers-openai",
  "roomkit-providers-sqlite",

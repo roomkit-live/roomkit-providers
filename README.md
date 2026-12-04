@@ -423,7 +423,36 @@ trade-offs of taking the train or driving to the meeting.” Simple requests
 use `ANTHROPIC_MODEL` (Haiku by default). Complex requests use the second
 model. Both see the same room history. A silent turn skips generation and
 synthesis. If a speaking turn has no complexity judgment, it uses the
-default model.
+simple model. A failed judgment while the agent is listening keeps it silent.
+
+To choose a provider independently for each route, copy
+[`routing.local.json`](rust-examples/voice_local_agent/routing.local.json) and set
+the GGUF path for your local llama.cpp model. This configuration sends greetings
+and factual questions to the local model and requests for advice or explanations
+to Sonnet. Both routes accept `llamacpp`, `anthropic` or `openai`.
+Set `TYPESAFE_API_KEY` for Jev and the API key of each hosted provider used
+(`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). Jev receives the conversation for its
+decision, including turns answered locally. The first local turn starts
+`llama-server` and loads the model. Set `"gpu_layers": 0` on a local route to run it on the CPU.
+
+```sh
+export MODEL_ROUTING_CONFIG=/path/to/routing.local.json
+cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent -- --text
+```
+
+Type one turn per line and press Ctrl+D to exit. Try “What's the capital of
+France?” and “My team keeps missing deadlines. What would you change?”
+The terminal prints the selected provider and model before each reply.
+Run the same command without `-- --text` to use the microphone and ElevenLabs.
+Both inputs use the same room delivery and routing code. Text mode needs only
+the classifier and selected models' credentials.
+
+The JSON file takes precedence over `ANTHROPIC_MODEL` and
+`ANTHROPIC_COMPLEX_MODEL`. Its optional `instructions` field replaces Jev's
+rule for choosing between `simple` and `complex`. For example, “Use complex
+for any support question about billing” lets an application set its own
+threshold. When omitted, the rule sends requests for advice, explanations,
+diagnosis, comparisons and plans to the complex model.
 
 When `Listening` appears, speak normally. By default, Nova-3 detects the pause at
 the end of your utterance after 600 ms of silence, or a 1.2 s gap after the last
@@ -436,7 +465,7 @@ Interrupting also stops the model turn and synthesis. Claude's next turn sees ho
 
 The example requests low reasoning effort for spoken replies. It prints the
 selected model, effort and local setup time at startup. At each turn, the
-timestamp beside Claude is the wait from when the conversation loop picks up the
+timestamp beside the assistant is the wait from when the conversation loop picks up the
 completed transcript (`turn ready`) to the first text. A turn received during
 the previous reply can spend time in the queue before this clock starts.
 The timing line also shows the wait from that text to the first ElevenLabs

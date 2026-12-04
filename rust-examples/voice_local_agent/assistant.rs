@@ -2,6 +2,7 @@
 use super::{
     DEFAULT_MODEL, REASONING_EFFORT,
     decisions::Decisions,
+    models::{DEFAULT_INSTRUCTIONS, Models, RoutingConfig},
     routing::{self, VoiceRouter},
 };
 use roomkit::{ChannelError, RoomKit, model::ChannelId};
@@ -11,55 +12,68 @@ use roomkit_ai::{
 };
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_jev::{JevClassifier, JevClassifierOptions};
-use std::{env, sync::Arc};
+use std::{env, path::Path, sync::Arc};
 
 pub(super) enum Assistant<P> {
     Fixed(P, Option<Arc<dyn SpeakPolicy>>),
     Routed {
-        simple: P,
-        complex: P,
+        models: Models,
+        instructions: String,
         classifier: Arc<dyn Classifier>,
     },
 }
 
 impl Assistant<Anthropic> {
     pub(super) fn from_env() -> Result<Self, ChannelError> {
-        let key = env::var("ANTHROPIC_API_KEY")?;
-        let make_model = |name: String| Anthropic::new(AnthropicConfig::new(key.clone(), name));
-        let simple =
-            make_model(env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into()))?;
-        let complex = setting("ANTHROPIC_COMPLEX_MODEL")?;
         let classifier = setting("CLASSIFIER")?;
         if classifier.as_deref().is_some_and(|name| name != "jev") {
             return Err(
                 "set CLASSIFIER=jev to enable the speaking policy, or leave it unset".into(),
             );
         }
+        if let Some(path) = setting("MODEL_ROUTING_CONFIG")? {
+            let (models, instructions) = RoutingConfig::read(Path::new(&path))?;
+            return Self::routed(models, instructions);
+        }
+        let key = env::var("ANTHROPIC_API_KEY")?;
+        let make_model = |name: String| Anthropic::new(AnthropicConfig::new(key.clone(), name));
+        let simple =
+            make_model(env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into()))?;
+        if let Some(name) = setting("ANTHROPIC_COMPLEX_MODEL")? {
+            let models = Models {
+                simple: Arc::new(simple),
+                complex: Arc::new(make_model(name)?),
+            };
+            return Self::routed(models, DEFAULT_INSTRUCTIONS.into());
+        }
         println!(
             "LLM: {} (requested reasoning effort: {REASONING_EFFORT})",
             simple.model_name()
         );
-        if complex.is_none() && classifier.is_none() {
-            return Ok(Self::Fixed(simple, None));
-        }
-        let jev = Arc::new(JevClassifier::new(None, JevClassifierOptions::default())?);
-        println!("Speaking policy | Jev | listening for Claude");
-        if let Some(name) = complex {
-            let complex = make_model(name)?;
-            println!(
-                "Routing | simple: {} | complex: {}",
-                simple.model_name(),
-                complex.model_name()
-            );
-            Ok(Self::Routed {
-                simple,
-                complex,
-                classifier: jev,
-            })
-        } else {
-            Ok(Self::Fixed(simple, Some(policy(jev, None)?)))
-        }
+        let policy = classifier.map(|_| policy(jev()?, None)).transpose()?;
+        Ok(Self::Fixed(simple, policy))
     }
+
+    fn routed(models: Models, instructions: String) -> Result<Self, ChannelError> {
+        println!(
+            "Routing | simple: {} {} | complex: {} {} | requested reasoning effort: {REASONING_EFFORT}",
+            models.simple.dyn_name(),
+            models.simple.dyn_model_name(),
+            models.complex.dyn_name(),
+            models.complex.dyn_model_name(),
+        );
+        Ok(Self::Routed {
+            models,
+            instructions,
+            classifier: jev()?,
+        })
+    }
+}
+
+fn jev() -> Result<Arc<dyn Classifier>, ChannelError> {
+    let classifier = JevClassifier::new(None, JevClassifierOptions::default())?;
+    println!("Speaking policy | Jev | listening for Claude");
+    Ok(Arc::new(classifier))
 }
 
 fn setting(name: &str) -> Result<Option<String>, ChannelError> {
@@ -99,7 +113,7 @@ impl<P: AiProvider + 'static> Assistant<P> {
         self,
         kit: &RoomKit,
         id: &ChannelId,
-    ) -> Result<Option<Decisions>, ChannelError> {
+    ) -> Result<(Option<Decisions>, Option<Models>), ChannelError> {
         match self {
             Self::Fixed(model, policy) => {
                 let decisions = policy
@@ -107,18 +121,17 @@ impl<P: AiProvider + 'static> Assistant<P> {
                     .map(|_| Decisions::observe(kit, id))
                     .transpose()?;
                 kit.register_channel(AiChannel::new(id.clone(), model, options(policy))?)?;
-                Ok(decisions)
+                Ok((decisions, None))
             }
             Self::Routed {
-                simple,
-                complex,
+                models,
+                instructions,
                 classifier,
             } => {
-                let policy = policy(classifier, Some(routing::questions()?))?;
+                let policy = policy(classifier, Some(routing::questions(instructions)?))?;
                 let decisions = Decisions::observe(kit, id)?;
                 let router = VoiceRouter {
-                    simple: Arc::new(simple),
-                    complex: Arc::new(complex),
+                    models: models.clone(),
                     decisions: decisions.clone(),
                 };
                 kit.register_channel(AiChannel::routed(
@@ -126,7 +139,7 @@ impl<P: AiProvider + 'static> Assistant<P> {
                     router,
                     options(Some(policy)),
                 )?)?;
-                Ok(Some(decisions))
+                Ok((Some(decisions), Some(models)))
             }
         }
     }

@@ -36,7 +36,7 @@ impl<W: Write> SpokenReply<W> {
         if !text.is_empty() {
             if !self.started {
                 let ms = self.timing.first_text().as_millis();
-                write!(self.terminal, "[+{ms} ms] Claude: ")?;
+                write!(self.terminal, "[+{ms} ms] Assistant: ")?;
                 self.started = true;
             }
             self.terminal.write_all(text.as_bytes())?;
@@ -58,13 +58,15 @@ impl<W: Write> Drop for SpokenReply<W> {
 #[derive(Clone)]
 pub(super) struct VoiceOutput {
     id: ChannelId,
+    kind: ChannelType,
     pending: Arc<Mutex<Option<SpokenReply<io::Stdout>>>>,
 }
 
 impl VoiceOutput {
-    pub(super) fn new(id: ChannelId) -> Self {
+    pub(super) fn new(id: ChannelId, kind: ChannelType) -> Self {
         Self {
             id,
+            kind,
             pending: Arc::default(),
         }
     }
@@ -102,7 +104,7 @@ impl Channel for VoiceOutput {
         self.id.clone()
     }
     fn channel_type(&self) -> ChannelType {
-        ChannelType::VOICE
+        self.kind.clone()
     }
     fn supports_streaming_delivery(&self) -> bool {
         true
@@ -174,7 +176,10 @@ mod tests {
             started: false,
         };
         assert!(reply.send("Hel".into()).await?);
-        let prefix = format!("[+{} ms] Claude: ", reply.timing.first_text().as_millis());
+        let prefix = format!(
+            "[+{} ms] Assistant: ",
+            reply.timing.first_text().as_millis()
+        );
         assert_eq!(
             reply.terminal.get_ref().as_slice(),
             format!("{prefix}Hel").as_bytes()
