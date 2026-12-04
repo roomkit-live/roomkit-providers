@@ -421,7 +421,14 @@ fn reference_of(event: &RoomEvent, target: &Target) -> Option<Value> {
     }))
 }
 
-/// The request of a message's body.
+/// What aiohttp's `ValueError` says of a part header holding a control
+/// character but a tab, which discord.py's form refuses before any request.
+const FORBIDDEN_IN_HEADER: &str =
+    "Forbidden control character detected in headers. Potential header injection attack.";
+
+/// The request of a message's body: its form written as discord.py's
+/// (aiohttp's, `quote_fields=False`) is, a file name holding a control
+/// character but a tab refused with aiohttp's `ValueError`.
 fn payload_of(body: Body) -> Result<Payload, ChannelError> {
     match body {
         Body::Json(text) => Ok(Payload {
@@ -443,9 +450,10 @@ fn payload_of(body: Body) -> Result<Payload, ChannelError> {
                     file.data,
                 ),
             ];
-            let (content_type, body) = multipart::encoded(&parts).map_err(|unwritable| {
-                ChannelError::from(RoomKitError::Value(unwritable.to_string()))
-            })?;
+            let (content_type, body) = multipart::encoded_with(&parts, multipart::Quoting::Aiohttp)
+                .map_err(|_| {
+                    ChannelError::from(RoomKitError::Value(FORBIDDEN_IN_HEADER.to_owned()))
+                })?;
             Ok(Payload {
                 content_type: Some(content_type),
                 body: Some(body),
@@ -493,14 +501,17 @@ impl DiscordProvider for DiscordBot {
 
 #[cfg(test)]
 mod tests {
+    use roomkit::RoomKitError;
     use roomkit::providers::discord::DiscordProvider;
     use roomkit_ai::ProviderError;
     use roomkit_core::model::{ChannelId, EventContent, TextContent};
     use roomkit_providers_client::harness::discord::{self, GatewayFake, Session, event};
     use roomkit_providers_client::harness::fake::{Fake, Reply};
+    use roomkit_providers_client::multipart;
     use serde_json::json;
 
-    use super::DiscordBot;
+    use super::{DiscordBot, FORBIDDEN_IN_HEADER, payload_of};
+    use crate::payload::{Body, File};
     use crate::state::GatewayStatus;
     use crate::testing::answer;
     use crate::{DiscordConfig, DiscordGateway};
@@ -525,6 +536,41 @@ mod tests {
         cache.ready(&json!({"user": {"id": "1"}, "guilds": [{"id": "100", "unavailable": true}]}));
         let channels = json!([{"id": id, "type": 0, "name": "general"}]);
         cache.guild_created(&json!({"id": "100", "channels": channels}));
+    }
+
+    // A file's name is written as discord.py's form (aiohttp's,
+    // `quote_fields=False`) writes it: a quote and a backslash escaped with
+    // a backslash, a tab as is. Any other control character is refused, in
+    // aiohttp's words, before any request.
+    #[test]
+    fn a_file_name_is_written_as_discord_py_writes_it() {
+        let payload = |filename: &str| {
+            let file = File {
+                filename: filename.to_owned(),
+                data: b"x".to_vec(),
+            };
+            let payload_json = "{}".to_owned();
+            payload_of(Body::Multipart { payload_json, file })
+        };
+        for (filename, written) in [
+            ("a\"b.png", r#""a\"b.png""#),
+            ("a\tb.png", "\"a\tb.png\""),
+            ("a\\b.png", r#""a\\b.png""#),
+            ("café;%22.png", r#""café;%22.png""#),
+        ] {
+            let payload = payload(filename).unwrap();
+            let (body, content_type) = (payload.body.unwrap(), payload.content_type.unwrap());
+            let parts = multipart::parsed(&body, &content_type).unwrap();
+            assert_eq!(parts[1].filename.as_deref(), Some(written), "{filename:?}");
+        }
+        for filename in ["a\u{7f}b.png", "a\u{1b}b.png", "a\r\nb.png", "a\u{0}b.png"] {
+            let refused = payload(filename).unwrap_err();
+            let value = refused.downcast_ref::<RoomKitError>();
+            assert!(
+                matches!(value, Some(RoomKitError::Value(said)) if said == FORBIDDEN_IN_HEADER),
+                "{filename:?}: {refused:?}"
+            );
+        }
     }
 
     // Python's send reads `data['retry_after']` of a 429 from Discord's

@@ -21,6 +21,12 @@ nothing has been released yet.
   does not resolve, a certificate refused or a proxy's refusal, where it
   said `All connection attempts failed`. A delivery provider keeps the
   client's words for those three.
+- The Discord bot writes a file's name as discord.py's form (aiohttp's,
+  `quote_fields=False`) writes it (RMK-2443): a quote escaped as `\"`
+  where it was `%22`, a tab sent as is where it was `%09`; a name holding
+  any other control character (a DEL, an escape, a line break) is refused
+  before any request with aiohttp's `ValueError` words, where the bot sent
+  it or percent-encoded it.
 - The Telegram rendering follows telegramify-markdown 1.4.4, the version
   an install of RoomKit's `telegram` extra takes (RMK-2468): a rich
   message closes a spoiler left open at the end of its paragraph, heading

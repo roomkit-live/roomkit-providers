@@ -51,9 +51,24 @@ impl Part {
     }
 }
 
+/// How a part's name and file name are written within their quotes, as
+/// the Python client a provider mirrors writes them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Quoting {
+    /// httpx2's (HTML's form encoding): a quote as `%22`, a backslash
+    /// doubled, and a control character but the escape as `%XX`.
+    Httpx,
+    /// aiohttp's form with `quote_fields=False`, as discord.py builds it:
+    /// a quote and a backslash escaped with a backslash, a tab as is, and
+    /// any other control character refused, as aiohttp refuses one in a
+    /// header.
+    Aiohttp,
+}
+
 /// Why a body cannot be written: a part's media type holds a character
 /// that would end its header and start another, which Python's client
-/// refuses in a header's value.
+/// refuses in a header's value; or, under [`Quoting::Aiohttp`], its name
+/// or file name holds a control character but a tab.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unwritable;
 
@@ -66,13 +81,27 @@ impl std::fmt::Display for Unwritable {
 impl std::error::Error for Unwritable {}
 
 /// The `Content-Type` of a multipart body, and the body of `parts`, in
-/// order, under a boundary drawn at random, as Python's client draws one.
+/// order, under a boundary drawn at random, as Python's client draws one:
+/// [`encoded_with`] httpx2's quoting.
 ///
 /// # Errors
 ///
-/// [`Unwritable`] for a part whose name, file name or media type holds a
-/// control character.
+/// [`Unwritable`] for a part whose media type holds a control character
+/// but a tab.
 pub fn encoded(parts: &[Part]) -> Result<(String, Vec<u8>), Unwritable> {
+    encoded_with(parts, Quoting::Httpx)
+}
+
+/// The `Content-Type` of a multipart body, and the body of `parts`, in
+/// order, their names and file names written as `quoting` says, under a
+/// boundary drawn at random, as Python's client draws one.
+///
+/// # Errors
+///
+/// [`Unwritable`] for a part whose media type holds a control character
+/// but a tab, or whose name or file name holds one under
+/// [`Quoting::Aiohttp`].
+pub fn encoded_with(parts: &[Part], quoting: Quoting) -> Result<(String, Vec<u8>), Unwritable> {
     let boundary = boundary();
     let mut body = Vec::new();
     for part in parts {
@@ -87,10 +116,10 @@ pub fn encoded(parts: &[Part]) -> Result<(String, Vec<u8>), Unwritable> {
         let _ = write!(
             head,
             "Content-Disposition: form-data; name=\"{}\"",
-            quoted(&part.name)
+            quoting.quoted(&part.name)?
         );
         if let Some(filename) = &part.filename {
-            let _ = write!(head, "; filename=\"{}\"", quoted(filename));
+            let _ = write!(head, "; filename=\"{}\"", quoting.quoted(filename)?);
         }
         head.push_str("\r\n");
         if let Some(content_type) = &part.content_type {
@@ -105,9 +134,20 @@ pub fn encoded(parts: &[Part]) -> Result<(String, Vec<u8>), Unwritable> {
     Ok((format!("multipart/form-data; boundary={boundary}"), body))
 }
 
-/// A name or a file name within its quotes, as Python's client writes it
-/// (HTML's form encoding): a quote as `%22`, a backslash doubled, and a
-/// control character but the escape as `%XX`.
+impl Quoting {
+    /// `name` as written within its quotes.
+    fn quoted(self, name: &str) -> Result<String, Unwritable> {
+        match self {
+            Self::Httpx => Ok(quoted(name)),
+            Self::Aiohttp if name.chars().any(forbidden) => Err(Unwritable),
+            Self::Aiohttp => Ok(name.replace('\\', "\\\\").replace('"', "\\\"")),
+        }
+    }
+}
+
+/// A name or a file name within its quotes, as httpx2 writes it (HTML's
+/// form encoding): a quote as `%22`, a backslash doubled, and a control
+/// character but the escape as `%XX`.
 fn quoted(name: &str) -> String {
     let mut quoted = String::with_capacity(name.len());
     for c in name.chars() {
@@ -341,7 +381,7 @@ mod tests {
         assert!(encoded(&[part("image/png;\tq=1")]).is_ok());
     }
 
-    // A name and a file name are written as Python's client writes them: a
+    // A name and a file name are written as httpx2 writes them: a
     // quote, a backslash and a control character encoded, never a line
     // break that would start a header.
     #[test]
@@ -351,6 +391,32 @@ mod tests {
         let (content_type, body) = encoded(std::slice::from_ref(&part)).unwrap();
         let read = parsed(&body, &content_type).unwrap();
         assert_eq!(read[0].filename.as_deref(), Some("\"a%0D%0Ab.png\""));
+    }
+
+    // Under aiohttp's quoting (discord.py's form), a quote and a backslash
+    // are escaped with a backslash and a tab kept, in a name as in a file
+    // name; any other control character is refused, as aiohttp refuses it.
+    #[test]
+    fn a_name_is_written_as_aiohttp_writes_it() {
+        let quoting = Quoting::Aiohttp;
+        assert_eq!(
+            quoting.quoted("a\"b\\c\td;é%22"),
+            Ok("a\\\"b\\\\c\td;é%22".to_owned())
+        );
+        for refused in ["\u{0}", "\u{8}", "\n", "\r", "\u{1b}", "\u{1f}", "\u{7f}"] {
+            assert_eq!(
+                quoting.quoted(&format!("a{refused}b")),
+                Err(Unwritable),
+                "{refused:?}"
+            );
+        }
+        let part = Part::file("files[0]", "a\"b.png", "image/png", b"x".to_vec());
+        let (content_type, body) = encoded_with(std::slice::from_ref(&part), quoting).unwrap();
+        let read = parsed(&body, &content_type).unwrap();
+        assert_eq!(read[0].name.as_deref(), Some(r#""files[0]""#));
+        assert_eq!(read[0].filename.as_deref(), Some(r#""a\"b.png""#));
+        let named = Part::field("a\u{7f}", "x");
+        assert_eq!(encoded_with(&[named], quoting), Err(Unwritable));
     }
 
     // A `;` or a backslash, which Python's client writes as is within the

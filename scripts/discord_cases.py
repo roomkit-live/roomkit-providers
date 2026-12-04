@@ -9,6 +9,8 @@ provider, ``DiscordBotProvider``, each a call of the provider once its
   Discord id and no reply), what
   it refuses before any request (an empty message, a source not connected,
   a recipient that is no Discord id, a ``data:`` URI that does not decode),
+  the ``ValueError`` aiohttp raises of a file name holding a control
+  character but a tab,
   where it finds the channel (the gateway's cache, else
   ``GET /channels/{id}``) and a channel that takes no message (a category,
   a forum, a media channel), what it gives of Discord's refusals, of
@@ -321,6 +323,32 @@ case(
     CONFIG,
     send(media(data_uri(PDF, "application/pdf"), "application/pdf", filename="receipt.pdf")),
     uploaded("receipt.pdf", len(PDF)),
+)
+# discord.py writes its form through aiohttp (quote_fields=False): a file
+# name's quote is escaped with a backslash, a tab sent as is, and any other
+# control character refused with a ValueError before any request (RMK-2443).
+case(
+    "a_data_uri_whose_filename_holds_a_quote",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PDF, "application/pdf"), "application/pdf", filename='a "b".pdf')),
+    uploaded('a "b".pdf', len(PDF)),
+)
+case(
+    "a_data_uri_whose_filename_holds_a_tab",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PDF, "application/pdf"), "application/pdf", filename="a\tb.pdf")),
+    uploaded("a\tb.pdf", len(PDF)),
+)
+case(
+    "a_data_uri_whose_filename_holds_a_delete",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PDF, "application/pdf"), "application/pdf", filename="a\x7fb.pdf")),
 )
 case(
     "a_data_uri_without_a_type",

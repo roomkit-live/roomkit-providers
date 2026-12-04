@@ -171,6 +171,11 @@ const RAISED_VALUE_ERROR: &str = "Python's send_reaction raises a ValueError of 
      no Discord id, which no provider reproduces. The bot fails with its words, before any \
      request.";
 
+/// Why a file name aiohttp refuses is an error no provider reproduces.
+const RAISED_FORBIDDEN_IN_HEADER: &str = "Python's send raises aiohttp's ValueError of a file \
+     name holding a control character but a tab, which no provider reproduces. The bot fails \
+     with its words, before any request.";
+
 /// Why a reaction whose answer was cut is an error no provider reproduces.
 const RAISED_CUT: &str = "Python's send_reaction raises aiohttp's ClientPayloadError, which \
      no provider reproduces. The bot fails with the shared client's words of a connection \
@@ -201,9 +206,9 @@ const fn refusal(requests: usize, status: u16, said: &'static str) -> Instead {
     Instead { requests, does }
 }
 
-/// The `ValueError` of an id that is no Discord id, `said`, before any
-/// request.
-const fn not_an_id(said: &'static str) -> Instead {
+/// The `ValueError` Python raises, `said`, before any request: of an id
+/// that is no Discord id, or of a file name aiohttp refuses.
+const fn value_error(said: &'static str) -> Instead {
     let does = Does::Fails(None, false, None, Says::Exactly(said));
     Instead { requests: 0, does }
 }
@@ -215,7 +220,7 @@ const fn cut(requests: usize) -> Instead {
     Instead { requests, does }
 }
 
-const ONLY_PYTHON: [Entry; 11] = [
+const ONLY_PYTHON: [Entry; 12] = [
     (
         "a_reaction_s_message_read_cut",
         RAISED_CUT,
@@ -260,31 +265,39 @@ const ONLY_PYTHON: [Entry; 11] = [
         "a_reaction_in_a_channel_of_no_id",
         RAISED_VALUE_ERROR,
         &["a ValueError no provider reproduces"],
-        not_an_id("not a Discord id: 'general'"),
+        value_error("not a Discord id: 'general'"),
     ),
     (
         "a_reaction_in_a_channel_of_a_signed_id",
         RAISED_VALUE_ERROR,
         &["a ValueError no provider reproduces"],
-        not_an_id("not a Discord id: '+1300000000000000111'"),
+        value_error("not a Discord id: '+1300000000000000111'"),
     ),
     (
         "a_reaction_to_a_message_of_no_id",
         RAISED_VALUE_ERROR,
         &["a ValueError no provider reproduces"],
-        not_an_id("not a Discord id: 'abc'"),
+        value_error("not a Discord id: 'abc'"),
     ),
     (
         "a_reaction_to_a_message_id_past_64_bits",
         RAISED_VALUE_ERROR,
         &["a ValueError no provider reproduces"],
-        not_an_id("not a Discord id: '18446744073709551616'"),
+        value_error("not a Discord id: '18446744073709551616'"),
     ),
     (
         "a_reaction_of_no_id_with_no_source_started",
         RAISED_VALUE_ERROR,
         &["a ValueError no provider reproduces"],
-        not_an_id("not a Discord id: 'general'"),
+        value_error("not a Discord id: 'general'"),
+    ),
+    (
+        "a_data_uri_whose_filename_holds_a_delete",
+        RAISED_FORBIDDEN_IN_HEADER,
+        &["a ValueError no provider reproduces"],
+        value_error(
+            "Forbidden control character detected in headers. Potential header injection attack.",
+        ),
     ),
 ];
 
@@ -321,7 +334,7 @@ async fn every_call_replays_as_python() {
     let fixture = discord::read(&reset_as_on(FIXTURE, &host_reset()));
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (112, 13));
+    assert_eq!((as_python, named), (114, 14));
 }
 
 // The fixture's words of a reset, captured on Linux, are replayed in the
