@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_discord_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "1c1f0e1214042e69b5c2b5658f998d69c3af7899",
+ "roomkit_commit": "8a26c1dd51aea75759115b54acb18cbd39e5691f",
  "roomkit_dirty": false,
  "discord_version": "2.7.1",
  "pydantic_version": "2.13.5",
@@ -7327,6 +7327,11 @@
        "body": "Here it is"
       },
       {
+       "type": "media",
+       "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+       "mime_type": "image/png"
+      },
+      {
        "type": "composite",
        "parts": [
         {
@@ -7398,6 +7403,11 @@
       {
        "type": "text",
        "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
       },
       {
        "type": "media",

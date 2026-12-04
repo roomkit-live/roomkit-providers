@@ -586,21 +586,32 @@ case(
     CONFIG,
     send(media(picture_url(2001)), to="general"),
 )
-# A composite's media alike, in a composite of its own included: refused
-# before any part is sent, and before the channel is looked up.
+# A composite's media alike, after one that can be sent, in a composite of
+# its own included: refused before any part is sent, and before the channel
+# is looked up.
 case(
     "a_composite_whose_data_uri_does_not_decode",
     BEFORE,
     CALL,
     CONFIG,
-    send(composite(text("Here it is"), composite(media(UNDECODED, "image/png"))), to=UNCACHED),
+    send(
+        composite(
+            text("Here it is"),
+            media(data_uri(PNG, "image/png"), "image/png"),
+            composite(media(UNDECODED, "image/png")),
+        ),
+        to=UNCACHED,
+    ),
 )
 case(
     "a_composite_whose_picture_url_passes_2000_characters",
     BEFORE,
     CALL,
     CONFIG,
-    send(composite(text("Here it is"), media(picture_url(2001))), to=UNCACHED),
+    send(
+        composite(text("Here it is"), media(PICTURE), media(picture_url(2001))),
+        to=UNCACHED,
+    ),
 )
 
 # -- Where the channel is found ---------------------------------------------------------------
