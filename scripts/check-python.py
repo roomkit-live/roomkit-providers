@@ -3,7 +3,8 @@
 
 The package depends on RoomKit: each artifact is installed in a new
 environment beside the RoomKit of the interpreter that runs this, which
-must have one.
+must have one, and beside what the tests read that neither brings
+(`TEST_REQUIREMENTS`).
 
 The wheel this script builds carries the scripted provider the tests of the
 generic layer are written against (the binding's `testing` feature). The
@@ -45,6 +46,11 @@ EXAMPLES = [("local_server.py",), ("roomkit_agent.py",), ("anthropic_agent.py",)
 # What builds the scripted provider into a wheel, beside the features
 # pyproject.toml names, which a command's own replace.
 TESTING = "pyo3/extension-module,testing"
+# What the tests read that neither the package nor RoomKit installs:
+# websockets, which buzzkit brings to a Buzz host, for the Buzz source's
+# words of a URL websockets refuses, held to RoomKit's (InvalidProxy came
+# with websockets 15).
+TEST_REQUIREMENTS = ("websockets>=15",)
 
 
 def run(*arguments: str, cwd: Path) -> None:
@@ -201,7 +207,8 @@ def install_and_test(label: str, package: Path, scripted: bool, root: Path, work
     environment = work / label
     run("uv", "venv", "--python", sys.executable, str(environment), cwd=work)
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    run("uv", "pip", "install", "--python", str(python), str(package), requirement, cwd=work)
+    installed = (str(package), requirement, *TEST_REQUIREMENTS)
+    run("uv", "pip", "install", "--python", str(python), *installed, cwd=work)
     check_scripted(python, work, scripted)
     run_tests(python, root, work)
     run_examples(python, root, work)

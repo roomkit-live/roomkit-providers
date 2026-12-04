@@ -1,7 +1,8 @@
-//! ElevenLabs HTTP text-to-speech for RoomKit (RFC §12.2 and §12.2.2).
+//! ElevenLabs text-to-speech for RoomKit (RFC §12.2 and §12.2.2).
 mod catalog;
 mod config;
 mod stitching;
+mod streaming;
 mod voices;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use bytes::Bytes;
@@ -26,7 +27,7 @@ use std::{
 use tokio::sync::OnceCell;
 use url::Url;
 
-/// Standalone ElevenLabs synthesis from a complete text string.
+/// Standalone ElevenLabs synthesis from complete or streaming text.
 #[derive(Debug)]
 pub struct ElevenLabsTtsProvider {
     config: ElevenLabsConfig,
@@ -125,12 +126,7 @@ impl ElevenLabsTtsProvider {
                 path.push("stream");
             }
         }
-        url.query_pairs_mut()
-            .append_pair("output_format", &self.config.output_format);
-        if let Some(level) = self.config.latency() {
-            url.query_pairs_mut()
-                .append_pair("optimize_streaming_latency", &level.to_string());
-        }
+        self.config.output_params(&mut url);
         let mut body = self.config.body(text);
         let prior = context
             .filter(|_| self.context_level() == TtsContextLevel::SelfOnly)
@@ -258,6 +254,19 @@ impl TtsProvider for ElevenLabsTtsProvider {
             Ok(audio)
         })
     }
+    fn supports_streaming_input(&self) -> bool {
+        self.config.stream_input && streaming::Wire::for_model(self.config.model()).is_some()
+    }
+
+    fn synthesize_stream_input<'a>(
+        &'a self,
+        text: BoxStream<'a, Result<String, ChannelError>>,
+        voice: Option<&'a str>,
+        _context: Option<&'a TtsContext>,
+    ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
+        streaming::synthesize(self, text, self.voice(voice))
+    }
+
     fn synthesize_stream<'a>(
         &'a self,
         text: &'a str,

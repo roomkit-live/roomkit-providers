@@ -5156,9 +5156,11 @@ dependencies = [
  "futures-util",
  "reqwest 0.13.5",
  "roomkit",
+ "roomkit-providers-client",
  "roomkit-providers-http",
  "serde_json",
  "tokio",
+ "tokio-tungstenite 0.30.0",
  "url",
 ]
 

@@ -7,9 +7,12 @@ abandoned with its loop, and a forked child."""
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import copy
 import gc
+import http.client
+import inspect
 import subprocess
 import sys
 import textwrap
@@ -17,29 +20,146 @@ import threading
 import unittest
 import weakref
 from collections.abc import Callable
+from types import ModuleType
 from typing import Any
+from urllib.parse import urlsplit
 
 from buzz_relay import KIND_PRESENCE, LiveRelay
 from buzz_replay import fixture
 from roomkit import RoomKit
 from roomkit.channels import BuzzChannel
 from roomkit.models.delivery import InboundMessage
+from roomkit.providers import _url_refusal as roomkit_url_refusal
+from roomkit.providers import utils as roomkit_utils
 from roomkit.providers.ai import ProviderError
 from roomkit.sources.base import SourceStatus
 from roomkit.sources.buzz import _failure_text as roomkit_failure_text
+from roomkit_providers.buzz import _url_refusal
 from roomkit_providers.buzz._failure import failure_text
 from roomkit_providers.buzz.relay import Buzz, BuzzConfig, BuzzRelay
 
 try:
-    from websockets.exceptions import InvalidProxy, InvalidURI
+    from websockets.exceptions import InvalidProxy, InvalidURI, SecurityError
 except ImportError:  # websockets comes with buzzkit, not with this package
-    InvalidProxy = InvalidURI = None  # type: ignore[assignment,misc]
+    InvalidProxy = InvalidURI = SecurityError = None  # type: ignore[assignment,misc]
+try:
+    import httpx2
+except ImportError:  # RoomKit installs it only after 0.118
+    httpx2 = None  # type: ignore[assignment]
 
 # The agent's key of the capture: a fixed test key, no one's.
 KEY = "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
 CHANNEL = "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d"
 # How long a test waits for what it expects before it fails.
 DEADLINE = 10.0
+
+# The URLs RoomKit's tests of its masking name (RMK-2391): a proxy's and a
+# relay's, a configuration's relay URL among them, with user information or
+# none, and with no host, where a password cannot be told from an address.
+MASKED_URLS = [
+    "http://user:secret@127.0.0.1:9/path",
+    "http://secret@127.0.0.1:9",
+    "user:secret@proxy.local:3128",
+    "http://user:se/secret@proxy.local:3128",
+    "http://user:se\tcret@proxy.local:3128/p",
+    "user:secret://x@proxy.local:3128",
+    "http://u:a@secret@proxy.local:3128",
+    "proxy.local:3128",
+    "ws://user:secret@relay.local/#f",
+    "wss://user:se#secret@relay.local",
+    "wss://relay.local#f",
+    "wss://user:secret@relay.example/r",
+    "wss://relay.example:7443/a@b",
+    "ws://127.0.0.1:7777/p?q=1",
+    "wss://u:p@h:x/y",
+    # No host: written *** where the password can be read as one...
+    "http://user:se/secret",
+    "http://user:s3cr/et",
+    "user:secret",
+    "user:s3cret",
+    "user:secret://x",
+    "user:12/secret",
+    "user:12?secret",
+    "wss://user:secret#f",
+    "wss://user:s3cret#f",
+    # ...and kept where it reads as an address, a port then a path.
+    "http://user:12/s3cret",
+    "http://user:/s3cret",
+    "wss://user:12/s3cret#f",
+    "http://proxy:8080/x",
+]
+# The proxies RoomKit's tests have an HTTP client refuse (RMK-2384,
+# RMK-2391), each refusal repeating a piece of the URL, of the password.
+REFUSED_PROXIES = [
+    "http://user:s3cr/et@proxy.example:3128",
+    "http://proxy.example:s3'cr",
+    "http://user:pw@1.2.3.999:3128",
+    "http://user:pw@[s3cr::zz]:3128",
+    "http://user:pw@s3cr\u00e9t\u200d\u0301.example:3128",
+    "http://user:s3cr\tet@proxy.example:3128",
+    "ftp://user:s3cr@proxy.example:3128",
+    "ftp://user:12/cr3t@proxy.example:3128",
+    "ftp://user:12#cr3t@proxy.example:3128",
+    "ftp://user:12?cr3t@proxy.example:3128",
+    "ftp://user:/cr3t@proxy.example:3128",
+    "user:pa://cr3t@proxy.example:3128",
+    "ftp://us'er:12/cr3t@proxy.example:3128",
+]
+# The URLs urllib refuses by naming their authority, or their port.
+URLLIB_REFUSED = [
+    "wss://user:se'cret\uff20x@relay.local",
+    "http://user:se'c\uff1aret@proxy.local:3128",
+    "wss://user:se\uff20cret@relay.local\\",
+    "http://user:se\uff20cret@proxy.local:3128",
+    "http://user:s3cret@proxy:s3cr",
+]
+
+
+def refusal(read: Callable[[], object]) -> Exception:
+    """What `read` raises: a URL parser's own refusal."""
+    try:
+        read()
+    except Exception as refused:
+        return refused
+    raise AssertionError("the parser took the URL")
+
+
+def parsers_refusals() -> list[Exception]:
+    """The refusals of `URLLIB_REFUSED` and `REFUSED_PROXIES` as the parsers
+    raise them: urllib's, http.client's and, where RoomKit installs it,
+    httpx2's."""
+    refusals = [refusal(lambda url=url: urlsplit(url).port) for url in URLLIB_REFUSED]
+    refusals.append(refusal(lambda: http.client.HTTPConnection("proxy.example:s3cr")))
+    if httpx2 is not None:
+        refusals += [
+            refusal(lambda url=url: httpx2.AsyncClient(proxy=url)) for url in REFUSED_PROXIES
+        ]
+        refusals.append(refusal(lambda: httpx2.URL("http://proxy.example", host="s3cr\tet")))
+    return refusals
+
+
+def said(value: object) -> object:
+    """`value`, an exception as its class and its words: two copies of one
+    refusal compare equal."""
+    return (type(value), str(value)) if isinstance(value, Exception) else value
+
+
+def definitions(module: ModuleType) -> dict[str, str]:
+    """What `module` defines at its top, each name as the syntax tree of its
+    code, docstrings left out: the code of two modules compares equal name by
+    name, whatever their comments and docstrings say."""
+    found: dict[str, str] = {}
+    for node in ast.parse(inspect.getsource(module)).body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            if ast.get_docstring(node) is not None:
+                node.body = node.body[1:]
+            found[node.name] = ast.dump(node)
+        elif isinstance(node, ast.Assign | ast.AnnAssign):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    found[target.id] = ast.dump(node)
+    return found
 
 
 def source_on(url: str, **arguments: Any) -> BuzzRelay:
@@ -357,7 +477,8 @@ class LifecycleTests(unittest.IsolatedAsyncioTestCase):
 
 class FailureWordsTests(unittest.TestCase):
     """The package's words of a failure are RoomKit's source's, as its own
-    private ``_failure_text`` writes them in the RoomKit installed: a change
+    private ``_failure_text`` writes them in the RoomKit installed, and its
+    copy of the rule (``_url_refusal``) is RoomKit's private one: a change
     there turns these red until the package's copy follows."""
 
     def assert_worded_as_roomkit(self, failures: list[Exception]) -> None:
@@ -377,17 +498,69 @@ class FailureWordsTests(unittest.TestCase):
                 ),
                 ConnectionRefusedError("connection refused"),
                 TimeoutError(),
+                # A parser's refusal in another failure's words: its pieces
+                # are masked before the URLs' user information, or a password
+                # holding "://" leaves its head ("user:pa").
+                RuntimeError(
+                    "emit failed: Unknown scheme for proxy URL "
+                    "URL('user:pa://cr3t@proxy.example:3128')"
+                ),
+                *parsers_refusals(),
             ]
         )
 
     @unittest.skipIf(InvalidProxy is None, "websockets is not installed")
     def test_a_url_websockets_refuses_is_worded_as_roomkit_s(self) -> None:
-        assert InvalidProxy is not None and InvalidURI is not None
+        assert InvalidProxy is not None and InvalidURI is not None and SecurityError is not None
         self.assert_worded_as_roomkit(
             [
-                InvalidProxy("http://user:s3cret@proxy.example:8080", "scheme isn't supported"),
-                InvalidURI("ws://user:s3cret@relay.example/a b", "invalid path"),
+                *(InvalidProxy(url, "scheme isn't supported") for url in MASKED_URLS),
+                *(InvalidURI(url, "fragment identifier is meaningless") for url in MASKED_URLS),
+                InvalidProxy(
+                    proxy="http://user:secret@127.0.0.1:9/path", msg="path is meaningless"
+                ),
+                InvalidURI(uri="wss://user:secret#f", msg="fragment identifier is meaningless"),
+                SecurityError("cannot follow redirect to non-secure URI ws://user:secret@h/x"),
+                SecurityError("cannot follow redirect to non-secure URI ws://u:a@secret@h/x"),
             ]
+        )
+
+    # Each step of the rule, on the URLs and the refusals above, whatever
+    # websockets and httpx2 the environment has: a URL with no host among
+    # them, which websockets repeats whole. A refusal of a class the rule
+    # copies that repeats no piece, and a failure of another class, are not
+    # copied.
+    def test_the_rule_is_roomkit_s(self) -> None:
+        refusals = parsers_refusals()
+        texts = [str(refused) for refused in refusals]
+        texts += [f"{url} isn't a valid proxy: scheme isn't supported" for url in MASKED_URLS]
+        steps: dict[str, list[Any]] = {
+            "without_user_information": MASKED_URLS,
+            "without_unread_user_information": MASKED_URLS,
+            "without_urls_user_information": texts,
+            "without_refused_url_pieces": texts,
+            "masked_url_refusal": [*refusals, ValueError("boom"), OSError("boom")],
+        }
+        for step, given in steps.items():
+            ours, theirs = getattr(_url_refusal, step), getattr(roomkit_url_refusal, step)
+            for value in given:
+                with self.subTest(step=step, value=value):
+                    self.assertEqual(said(ours(value)), said(theirs(value)))
+
+    # The copy's code is RoomKit's, name by name, docstrings left out: a
+    # change of RoomKit's rule turns this red, whichever case it concerns.
+    # `_url_refusals` is the one change, httpx2 looked up as httpx is: it is
+    # compared on the classes it names.
+    def test_the_copy_is_roomkit_s_code(self) -> None:
+        theirs = definitions(roomkit_url_refusal)
+        theirs["exception_text"] = definitions(roomkit_utils)["exception_text"]
+        for name, code in definitions(_url_refusal).items():
+            if name == "_url_refusals":
+                continue
+            with self.subTest(name=name):
+                self.assertEqual(code, theirs.get(name), f"{name} is not RoomKit's")
+        self.assertEqual(
+            set(_url_refusal._url_refusals()), set(roomkit_url_refusal._url_refusals())
         )
 
 

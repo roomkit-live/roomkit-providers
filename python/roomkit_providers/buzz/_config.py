@@ -8,10 +8,9 @@ import os
 from collections.abc import Iterator
 from typing import Any, Self
 
-from roomkit.providers.utils import without_user_information
-
 from ..llm._config import Config as _Shared
 from ..llm._config import Veiled
+from ._url_refusal import without_user_information
 
 __all__ = ["Config", "Veiled"]
 

@@ -3,6 +3,10 @@ use serde_json::{Value, json};
 
 /// Voice, model, formatting and continuity settings for standalone synthesis.
 #[derive(Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "matches the independent Python configuration options"
+)]
 pub struct ElevenLabsConfig {
     /// ElevenLabs credential. Excluded from diagnostic output.
     pub api_key: String,
@@ -22,6 +26,8 @@ pub struct ElevenLabsConfig {
     pub use_speaker_boost: bool,
     /// When enabled, use a model which renders inline expression tags.
     pub expressive: bool,
+    /// Accept incremental text over one WebSocket per response.
+    pub stream_input: bool,
     /// Allow earlier turns of the same voice to guide synthesis.
     pub use_context: bool,
     /// Optional latency level accepted by v2 model families.
@@ -50,6 +56,7 @@ impl ElevenLabsConfig {
             style: 0.0,
             use_speaker_boost: true,
             expressive: false,
+            stream_input: false,
             use_context: true,
             optimize_streaming_latency: None,
         }
@@ -78,7 +85,16 @@ impl ElevenLabsConfig {
         })
     }
 
-    pub(super) fn body(&self, text: &str) -> Value {
+    pub(super) fn output_params(&self, url: &mut url::Url) {
+        url.query_pairs_mut()
+            .append_pair("output_format", &self.output_format);
+        if let Some(level) = self.latency() {
+            url.query_pairs_mut()
+                .append_pair("optimize_streaming_latency", &level.to_string());
+        }
+    }
+
+    pub(super) fn voice_settings(&self) -> Value {
         let mut settings = serde_json::Map::from_iter([
             ("stability".into(), self.stability.into()),
             ("similarity_boost".into(), self.similarity_boost.into()),
@@ -87,7 +103,11 @@ impl ElevenLabsConfig {
             settings.insert("style".into(), self.style.into());
             settings.insert("use_speaker_boost".into(), self.use_speaker_boost.into());
         }
-        json!({"text":text, "model_id":self.model(), "voice_settings":settings})
+        Value::Object(settings)
+    }
+
+    pub(super) fn body(&self, text: &str) -> Value {
+        json!({"text":text, "model_id":self.model(), "voice_settings":self.voice_settings()})
     }
 
     pub(super) fn format(&self) -> (&'static str, &'static str, u32) {

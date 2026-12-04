@@ -21,7 +21,9 @@ overrides nothing shared and changes nothing shared as it is imported:
   shared makers of a webhook's readers its kind has;
 - its classes derive from the two shared classes alone, with the keywords
   those take: an SMS or an RCS provider's also states what it takes of its
-  own (`keys=`, `verify=`, and for SMS `mms=`), each a literal;
+  own (`keys=`, `verify=`, and for SMS `mms=`), and a language model's
+  provider the members of a request's metadata it reads (`metadata=`), each
+  a literal;
 - beside them, an SMS, an RCS or a Messenger vendor's module assigns its
   webhook's readers, each a call of a shared maker of literal arguments, the first
   its vendor's name;
@@ -98,6 +100,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/buzz/_config.py",
     "python/roomkit_providers/buzz/_failure.py",
     "python/roomkit_providers/buzz/_provider.py",
+    "python/roomkit_providers/buzz/_url_refusal.py",
     "bindings/python/src/buzz.rs",
     "bindings/python/src/buzz_vendor.rs",
     "bindings/python/src/discord.rs",
@@ -162,6 +165,11 @@ WRITTEN_ONCE = {
 }
 # How a class's name is read: no shared module reads one.
 NAMES_OF_A_CLASS = {"__name__", "__qualname__", "__module__", "__class__"}
+# The one read of a class's name in the shared part, and why it tells no
+# provider from another: RoomKit's exception_text, copied with its code
+# (test_buzz_source.py holds the copy to RoomKit's), writes a failure that
+# says nothing as its exception's class, never a provider's.
+READ_BY_ROOMKIT_S_COPY = "python/roomkit_providers/buzz/_url_refusal.py: __name__"
 
 # The two classes a vendor's own derive from, each by the shared module that
 # defines it, and the keywords each takes in a class statement.
@@ -180,9 +188,14 @@ OF_A_CONFIGURATION = {"vendor", "stands_for", "decided", "rewritten", "urls", "k
 OF_A_PROVIDER = {"config"}
 # What a provider's class statement states beside, by its kind: the
 # arguments an SMS or an RCS provider's constructor and signature check
-# take of their own, and whether an SMS provider joins a split MMS. A kind
+# take of their own, whether an SMS provider joins a split MMS, and the
+# members of a request's metadata a language model's provider reads. A kind
 # not listed states nothing beside.
-OWN_OF_A_KIND = {"sms": {"keys", "verify", "mms"}, "rcs": {"keys", "verify"}}
+OWN_OF_A_KIND = {
+    "sms": {"keys", "verify", "mms"},
+    "rcs": {"keys", "verify"},
+    "llm": {"metadata"},
+}
 OF_A_KIND_S_PROVIDER = set().union(*OWN_OF_A_KIND.values())
 # The shared makers of a vendor's webhook readers, each by the shared
 # module that defines it: a vendor's module of a kind listed in
@@ -625,7 +638,8 @@ class GenericTests(unittest.TestCase):
 
     def test_nothing_shared_reads_the_name_of_a_class(self) -> None:
         """A provider is told from another by nothing: no shared module of
-        the package reads a class's name, and none of the binding a type's."""
+        the package reads a class's name, but for RoomKit's copied words of
+        a failure, and none of the binding a type's."""
         read = []
         for name in sorted(SHARED_MODULES):
             path = ROOT / name
@@ -638,7 +652,7 @@ class GenericTests(unittest.TestCase):
                 for node in ast.walk(tree)
                 if isinstance(node, ast.Attribute) and node.attr in NAMES_OF_A_CLASS
             ]
-        self.assertEqual(read, [])
+        self.assertEqual(read, [READ_BY_ROOMKIT_S_COPY])
 
     def test_a_vendor_s_module_is_imports_and_class_statements(self) -> None:
         """Nothing runs when a vendor's module is imported but its imports
