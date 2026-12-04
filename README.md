@@ -374,7 +374,8 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 
 The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
 to transcribe live microphone audio, Claude Sonnet 5.5 to answer in a RoomKit room, and
-Eleven v4 Turbo to stream the reply to your speaker. The room keeps the
+Eleven v4 Turbo to speak it. Claude’s first text fragment goes straight to
+ElevenLabs. Audio plays while Claude is still writing, over one WebSocket per reply. The room keeps the
 conversation history until you exit.
 
 Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`.
@@ -391,7 +392,7 @@ Claude answers and ElevenLabs plays. Speak over the reply to stop playback and
 use your words as the next turn. With speakers,
 WebRTC cancels the rendered audio and the agent checks partial words for
 residual echo. With headphones, set `AEC=0` to interrupt on speech onset.
-Claude's next turn sees how far the interrupted reply played. Press Ctrl+C to quit.
+Interrupting also stops the model turn and synthesis. Claude's next turn sees how far the interrupted reply played. Press Ctrl+C to quit.
 
 Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
 `AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone

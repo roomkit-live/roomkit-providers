@@ -19,6 +19,8 @@ nothing has been released yet.
 
 ### Added
 
+- The local voice agent sends Claude’s first text delta to ElevenLabs over a WebSocket and plays audio while the model is still generating.
+
 - The local Rust voice agent keeps Deepgram listening during ElevenLabs playback, cancels spoken replies on barge-in, and records the rendered portion in the room.
 
 - ElevenLabs synthesizes complete audio clips and streams speech using Eleven v4 Turbo by default. Its speaker example plays PCM as it arrives and accepts a model override through `ELEVENLABS_MODEL_ID`. Set `model_id` to `eleven_multilingual_v2` for the previous default.

@@ -1,7 +1,8 @@
-//! ElevenLabs HTTP text-to-speech for RoomKit (RFC §12.2 and §12.2.2).
+//! ElevenLabs text-to-speech for RoomKit (RFC §12.2 and §12.2.2).
 mod catalog;
 mod config;
 mod stitching;
+mod streaming;
 mod voices;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use bytes::Bytes;
@@ -26,7 +27,7 @@ use std::{
 use tokio::sync::OnceCell;
 use url::Url;
 
-/// Standalone ElevenLabs synthesis from a complete text string.
+/// Standalone ElevenLabs synthesis from complete or streaming text.
 #[derive(Debug)]
 pub struct ElevenLabsTtsProvider {
     config: ElevenLabsConfig,
@@ -258,6 +259,19 @@ impl TtsProvider for ElevenLabsTtsProvider {
             Ok(audio)
         })
     }
+    fn supports_streaming_input(&self) -> bool {
+        self.config.stream_input && streaming::Wire::for_model(self.config.model()).is_some()
+    }
+
+    fn synthesize_stream_input<'a>(
+        &'a self,
+        text: BoxStream<'a, Result<String, ChannelError>>,
+        voice: Option<&'a str>,
+        _context: Option<&'a TtsContext>,
+    ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
+        streaming::synthesize(self, text, self.voice(voice))
+    }
+
     fn synthesize_stream<'a>(
         &'a self,
         text: &'a str,

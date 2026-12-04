@@ -29,6 +29,16 @@ Pass `Some(voice_id)` to override the voice for one call. Use
 A stream can use a `TtsContext` to continue from a previous turn. Call
 `release_context` when the session ends.
 
+## Stream text from a model
+
+Set `config.stream_input = true` and pass the model’s text stream to
+`synthesize_stream_input(text_stream, voice, None)`. The v4 models use the
+Text to Dialogue WebSocket. The multilingual, Flash and Turbo v2 families
+use the Text to Speech WebSocket. Each response has one connection. Dropping
+the audio stream closes it. Check `supports_streaming_input()` when choosing
+a model at runtime. The [local voice agent](../../rust-examples/voice_local_agent/main.rs)
+shows the microphone-to-speaker path.
+
 ## Speaker example
 
 Export `ELEVENLABS_API_KEY`, install FFmpeg's `ffplay`, and run the

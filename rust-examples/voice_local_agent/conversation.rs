@@ -1,8 +1,9 @@
 //! Use one room for the conversation so the assistant sees previous turns.
+use super::output::{Text, VoiceOutput};
 use roomkit::voice::{VoiceSession, VoiceSessionOptions};
 use roomkit::{
-    AttachChannelOptions, ChannelError, CommitEventOptions, CreateRoomOptions,
-    ProcessInboundOptions, RoomKit, TransportChannel, TransportChannelOptions,
+    AttachChannelOptions, ChannelError, CommitEventOptions, CreateRoomOptions, DeliveryHandle,
+    InboundResult, ProcessInboundOptions, RoomKit,
     model::{
         ChannelId, ChannelType, EventContent, EventSource, EventStatus, InboundMessage,
         ParticipantId, RoomEvent, RoomId, TextContent, Visibility,
@@ -11,11 +12,17 @@ use roomkit::{
 use roomkit_ai::{AiChannel, AiChannelOptions, AiProvider};
 use std::sync::Arc;
 
+pub(super) struct VoiceTurn {
+    pub handle: DeliveryHandle,
+    pub text: Text<'static>,
+}
+
 pub(super) struct Conversation {
     kit: RoomKit,
     room: RoomId,
     input: ChannelId,
     assistant: ChannelId,
+    output: VoiceOutput,
 }
 
 impl Conversation {
@@ -27,11 +34,8 @@ impl Conversation {
             system_prompt: Some("You are a voice assistant. Reply in the user's language, in one or two short sentences suitable for speaking aloud.".into()),
             ..Default::default()
         })?;
-        kit.register_channel(TransportChannel::new(
-            input.clone(),
-            ChannelType::VOICE,
-            TransportChannelOptions::default(),
-        ))?;
+        let output = VoiceOutput::new(input.clone());
+        kit.register_channel(output.clone())?;
         kit.register_channel(agent)?;
         let room = RoomId::new("local-voice")?;
         kit.create_room(CreateRoomOptions {
@@ -48,6 +52,7 @@ impl Conversation {
             room,
             input,
             assistant,
+            output,
         })
     }
 
@@ -107,7 +112,8 @@ impl Conversation {
         Ok(())
     }
 
-    pub(super) async fn reply(&self, text: String) -> Result<RoomEvent, ChannelError> {
+    pub(super) async fn start(&self, text: String) -> Result<VoiceTurn, ChannelError> {
+        let pieces = self.output.listen();
         let message = InboundMessage::new(self.input.clone(), "speaker", TextContent::new(text));
         let result = self
             .kit
@@ -115,6 +121,7 @@ impl Conversation {
                 message,
                 ProcessInboundOptions {
                     room_id: Some(self.room.clone()),
+                    defer_delivery: true,
                     ..Default::default()
                 },
             )
@@ -122,12 +129,33 @@ impl Conversation {
         if let Some(error) = result.error {
             return Err(error.message.into());
         }
-        result
-            .response_events
-            .into_iter()
-            .filter(|event| event.source.channel_id == self.assistant)
-            .find(|event| matches!(&event.content, EventContent::Text(t) if !t.body.trim().is_empty()))
+        Ok(VoiceTurn {
+            handle: result.delivery.ok_or("voice turn has no delivery")?,
+            text: pieces,
+        })
+    }
+
+    pub(super) async fn answer(&self, handle: &DeliveryHandle) -> Result<RoomEvent, ChannelError> {
+        let result = handle.wait().await;
+        self.output.finish();
+        self.spoken(result?)?
             .ok_or_else(|| "the assistant returned no spoken answer".into())
+    }
+
+    pub(super) fn spoken(&self, result: InboundResult) -> Result<Option<RoomEvent>, ChannelError> {
+        if let Some(error) = result.error {
+            return Err(error.message.into());
+        }
+        Ok(result.response_events.into_iter().filter(|event| event.source.channel_id == self.assistant)
+            .find(|event| matches!(&event.content, EventContent::Text(t) if !t.body.trim().is_empty())))
+    }
+
+    #[cfg(test)]
+    async fn reply(&self, text: String) -> Result<RoomEvent, ChannelError> {
+        use futures_util::TryStreamExt;
+        let VoiceTurn { handle, text } = self.start(text).await?;
+        let (answer, _) = tokio::try_join!(self.answer(&handle), text.try_collect::<Vec<_>>())?;
+        Ok(answer)
     }
 
     pub(super) async fn close(self) -> Result<(), ChannelError> {

@@ -7,13 +7,16 @@
 mod conversation;
 mod device;
 mod input;
+mod output;
+mod playback;
+#[cfg(test)]
+mod stream_tests;
 
 use conversation::Conversation;
-use device::{Device, Heard};
+use device::Device;
 use roomkit::{
     ChannelError,
-    model::EventContent,
-    voice::{SttProvider, TtsProvider, VoiceSession, pipeline::DuplexTurns},
+    voice::{SttProvider, TtsProvider, pipeline::DuplexTurns},
 };
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointing};
@@ -33,6 +36,7 @@ async fn main() -> Result<(), ChannelError> {
     let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| "claude-sonnet-5-5".into());
     let claude = Anthropic::new(AnthropicConfig::new(env::var("ANTHROPIC_API_KEY")?, model))?;
     let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
+    config.stream_input = true;
     config.output_format = "pcm_16000".into();
     if let Ok(model) = env::var("ELEVENLABS_MODEL_ID") {
         config.model_id = model;
@@ -46,7 +50,7 @@ async fn main() -> Result<(), ChannelError> {
     let turns = DuplexTurns::new(stt.transcribe_stream(audio, None));
     println!("Listening. Speak over the reply to interrupt. Press Ctrl+C to quit.");
     let result = tokio::select! {
-        result = converse(turns, &room, &device, &session, &tts, voice.as_deref()) => result,
+        result = converse(turns, &room, &device, &tts, voice.as_deref()) => result,
         failed = device.failed() => failed,
         stopped = tokio::signal::ctrl_c() => stopped.map_err(Into::into),
     };
@@ -58,39 +62,13 @@ async fn converse(
     mut turns: DuplexTurns<'_>,
     room: &Conversation,
     device: &Device,
-    session: &VoiceSession,
     tts: &impl TtsProvider,
     voice: Option<&str>,
 ) -> Result<(), ChannelError> {
     while let Some(words) = turns.next_turn().await? {
         println!("You: {words}");
-        let (answer, superseded) = turns.during_reply(room.reply(words)).await?;
-        let EventContent::Text(text) = &answer.content else {
-            return Err("expected a spoken answer".into());
-        };
-        println!("Claude: {}", text.body);
-        let start = device.begin();
-        if superseded {
-            room.superseded(&answer).await?;
-            continue;
-        }
-        if turns
-            .during_playback(
-                &text.body,
-                || device.guard(start),
-                device.speak(tts, &text.body, voice, start),
-            )
-            .await?
-        {
-            match device.interrupt(start) {
-                Heard::Nothing => room.superseded(&answer).await?,
-                Heard::Part { ms, percentage } => {
-                    println!("Interrupted after {ms} ms.");
-                    room.interrupted(&answer, ms, percentage, session).await?;
-                }
-                Heard::All => (),
-            }
-        }
+        let (turn, superseded) = turns.during_reply(room.start(words)).await?;
+        playback::respond(&mut turns, room, device, tts, voice, turn, superseded).await?;
     }
     Ok(())
 }

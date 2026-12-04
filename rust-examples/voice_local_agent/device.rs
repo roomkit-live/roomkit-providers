@@ -1,5 +1,5 @@
 //! Keep capture, echo cancellation and interruptible speaker playback on one native transport.
-use super::input::Audio;
+use super::{input::Audio, output::Text};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use roomkit::{
     ChannelError,
@@ -109,6 +109,10 @@ impl Device {
         self.guard_echo && self.samples() > start
     }
 
+    pub(super) fn session(&self) -> &VoiceSession {
+        &self.session
+    }
+
     pub(super) fn samples(&self) -> u64 {
         self.backend.rendered_samples(&self.session)
     }
@@ -124,11 +128,17 @@ impl Device {
     pub(super) async fn speak(
         &self,
         tts: &impl TtsProvider,
-        text: &str,
+        text: Text<'_>,
         voice: Option<&str>,
         start: u64,
     ) -> Result<(), ChannelError> {
-        let mut speech = tts.synthesize_stream(text, voice, None);
+        let buffered;
+        let mut speech = if tts.supports_streaming_input() {
+            tts.synthesize_stream_input(text, voice, None)
+        } else {
+            buffered = text.try_collect::<Vec<_>>().await?.concat();
+            tts.synthesize_stream(&buffered, voice, None)
+        };
         let mut converter = PcmStream::new(self.rate)?;
         let mut sent = start;
         while let Some(chunk) = speech.try_next().await? {

@@ -22,6 +22,8 @@ pub struct ElevenLabsConfig {
     pub use_speaker_boost: bool,
     /// When enabled, use a model which renders inline expression tags.
     pub expressive: bool,
+    /// Accept incremental text over one WebSocket per response.
+    pub stream_input: bool,
     /// Allow earlier turns of the same voice to guide synthesis.
     pub use_context: bool,
     /// Optional latency level accepted by v2 model families.
@@ -50,6 +52,7 @@ impl ElevenLabsConfig {
             style: 0.0,
             use_speaker_boost: true,
             expressive: false,
+            stream_input: false,
             use_context: true,
             optimize_streaming_latency: None,
         }
