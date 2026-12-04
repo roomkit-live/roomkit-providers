@@ -18,10 +18,13 @@ use roomkit::{
     ChannelError,
     voice::{SttProvider, TtsProvider, pipeline::DuplexTurns},
 };
+use roomkit_ai::AiProvider;
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointing};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use std::{env, sync::Arc};
+
+const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
 
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
@@ -33,7 +36,7 @@ async fn main() -> Result<(), ChannelError> {
     config.utterance_end_ms = Some(1200);
     let stt = DeepgramSttProvider::new(config)?;
 
-    let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| "claude-sonnet-5-5".into());
+    let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
     let claude = Anthropic::new(AnthropicConfig::new(env::var("ANTHROPIC_API_KEY")?, model))?;
     let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
     config.stream_input = true;
@@ -44,6 +47,10 @@ async fn main() -> Result<(), ChannelError> {
     let tts = ElevenLabsTtsProvider::new(config)?;
     let voice = env::var("ELEVENLABS_VOICE_ID").ok();
 
+    println!(
+        "LLM: {} (reasoning effort: API default)",
+        claude.model_name()
+    );
     let room = Conversation::open(claude).await?;
     let session = room.session()?;
     let (device, audio) = Device::open(Arc::clone(&session), input).await?;

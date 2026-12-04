@@ -374,9 +374,10 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 
 The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
 to transcribe live microphone audio, Claude Sonnet 5.5 to answer in a RoomKit room, and
-Eleven v4 Turbo to speak it. Claude’s first text fragment goes straight to
-ElevenLabs. Audio plays while Claude is still writing, over one WebSocket per reply. The room keeps the
-conversation history until you exit.
+Eleven v4 Turbo to speak it. The terminal displays each text fragment from
+Claude as it arrives, then the agent forwards it to ElevenLabs. Audio plays
+while Claude is still writing, over one WebSocket per reply. The room keeps
+the conversation history until you exit.
 
 Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`.
 On Debian or Ubuntu the native audio build needs `pkg-config` and `libasound2-dev`. Run from the repository root:
@@ -393,6 +394,10 @@ use your words as the next turn. With speakers,
 WebRTC cancels the rendered audio and the agent checks partial words for
 residual echo. With headphones, set `AEC=0` to interrupt on speech onset.
 Interrupting also stops the model turn and synthesis. Claude's next turn sees how far the interrupted reply played. Press Ctrl+C to quit.
+
+At startup the example prints the selected Claude model. It leaves reasoning
+effort at the Anthropic API default. Set `ANTHROPIC_MODEL=claude-haiku-5-5`
+to try Haiku 5.5.
 
 Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
 `AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone

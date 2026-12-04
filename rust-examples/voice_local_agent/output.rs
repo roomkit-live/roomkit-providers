@@ -1,5 +1,8 @@
 //! The room's voice channel delivers spoken text as the agent writes it.
-use std::sync::{Arc, Mutex, PoisonError};
+use std::{
+    io::{self, Write},
+    sync::{Arc, Mutex, PoisonError},
+};
 
 use futures_util::{
     StreamExt,
@@ -16,10 +19,43 @@ use tokio::sync::mpsc;
 
 pub(super) type Text<'a> = BoxStream<'a, Result<String, ChannelError>>;
 
+/// Flush each visible delta before queuing it for synthesis.
+struct SpokenReply<W: Write> {
+    tx: mpsc::Sender<String>,
+    terminal: W,
+    started: bool,
+}
+
+impl<W: Write> SpokenReply<W> {
+    async fn send(&mut self, text: String) -> io::Result<bool> {
+        if self.tx.is_closed() {
+            return Ok(false);
+        }
+        if !text.is_empty() {
+            if !self.started {
+                self.terminal.write_all(b"Claude: ")?;
+                self.started = true;
+            }
+            self.terminal.write_all(text.as_bytes())?;
+            self.terminal.flush()?;
+        }
+        Ok(self.tx.send(text).await.is_ok())
+    }
+}
+
+impl<W: Write> Drop for SpokenReply<W> {
+    fn drop(&mut self) {
+        // Cancellation can drop delivery between any two deltas.
+        if self.started {
+            let _closed_line = writeln!(self.terminal).and_then(|()| self.terminal.flush());
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(super) struct VoiceOutput {
     id: ChannelId,
-    pending: Arc<Mutex<Option<mpsc::Sender<String>>>>,
+    pending: Arc<Mutex<Option<SpokenReply<io::Stdout>>>>,
 }
 
 impl VoiceOutput {
@@ -32,7 +68,12 @@ impl VoiceOutput {
 
     pub(super) fn listen(&self) -> Text<'static> {
         let (tx, rx) = mpsc::channel(16);
-        *self.pending.lock().unwrap_or_else(PoisonError::into_inner) = Some(tx);
+        let reply = SpokenReply {
+            tx,
+            terminal: io::stdout(),
+            started: false,
+        };
+        *self.pending.lock().unwrap_or_else(PoisonError::into_inner) = Some(reply);
         stream::unfold(
             rx,
             |mut rx| async move { rx.recv().await.map(|s| (Ok(s), rx)) },
@@ -44,7 +85,7 @@ impl VoiceOutput {
         self.take();
     }
 
-    fn take(&self) -> Option<mpsc::Sender<String>> {
+    fn take(&self) -> Option<SpokenReply<io::Stdout>> {
         self.pending
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -78,16 +119,16 @@ impl Channel for VoiceOutput {
         _: ChannelBinding,
         _: RoomContext,
     ) -> Result<ChannelOutput, ChannelError> {
-        if let Some(tx) = self.take() {
+        if let Some(mut reply) = self.take() {
             loop {
                 let item = tokio::select! {
-                    () = tx.closed() => break,
+                    () = reply.tx.closed() => break,
                     next = stream.next() => next.transpose()?,
                 };
                 match item {
                     None => break,
                     Some(StreamItem::Text(text)) if !text.is_empty() => {
-                        if tx.send(text).await.is_err() {
+                        if !reply.send(text).await? {
                             break;
                         }
                     }
@@ -105,10 +146,41 @@ impl Channel for VoiceOutput {
         _: RoomContext,
     ) -> Result<ChannelOutput, ChannelError> {
         if let EventContent::Text(text) = event.content
-            && let Some(tx) = self.take()
+            && let Some(mut reply) = self.take()
         {
-            drop(tx.send(text.body).await);
+            reply.send(text.body).await?;
         }
         Ok(ChannelOutput::empty())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::FutureExt;
+
+    #[tokio::test]
+    async fn fragments_are_visible_before_playback_and_a_cut_ends_the_line() -> io::Result<()> {
+        let (tx, mut rx) = mpsc::channel(1);
+        let mut output = Vec::new();
+        let mut reply = SpokenReply {
+            tx,
+            terminal: io::BufWriter::new(&mut output),
+            started: false,
+        };
+        assert!(reply.send("Hel".into()).await?);
+        assert_eq!(reply.terminal.get_ref().as_slice(), b"Claude: Hel");
+        assert_eq!(rx.try_recv().unwrap(), "Hel");
+        assert!(reply.send("lo!".into()).await?);
+        assert_eq!(reply.terminal.get_ref().as_slice(), b"Claude: Hello!");
+        // Synthesis is still holding the previous fragment in its queue.
+        assert!(reply.send(" More".into()).now_or_never().is_none());
+        assert_eq!(reply.terminal.get_ref().as_slice(), b"Claude: Hello! More");
+        assert_eq!(rx.try_recv().unwrap(), "lo!");
+        drop(rx);
+        assert!(!reply.send(" Never spoken.".into()).await?);
+        drop(reply);
+        assert_eq!(output, b"Claude: Hello! More\n");
+        Ok(())
     }
 }

@@ -6,7 +6,6 @@ use super::{
 use futures_util::{StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
     CancelOptions, ChannelError,
-    model::EventContent,
     voice::{AudioChunk, TtsProvider, pipeline::DuplexTurns},
 };
 use std::future::Future;
@@ -31,11 +30,7 @@ pub(super) async fn respond(
             .inspect_ok(move |piece| reference.send_modify(|words| words.push_str(piece)))
             .boxed();
         let playback = async {
-            let (answer, ()) =
-                tokio::try_join!(room.answer(&handle), device.speak(tts, text, voice, start))?;
-            if let EventContent::Text(text) = answer.content {
-                println!("Claude: {}", text.body);
-            }
+            tokio::try_join!(room.answer(&handle), device.speak(tts, text, voice, start))?;
             Ok(())
         };
         match listen(turns, changes, || device.guard(start), playback).await {
