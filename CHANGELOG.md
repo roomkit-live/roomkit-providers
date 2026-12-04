@@ -83,6 +83,11 @@ nothing has been released yet.
   too, the refusal's words kept. The `:` of an IPv6 address in brackets
   are no port's: `http://[::1]/x` is kept, `http://[::1]:8080/x` written
   `http://***`.
+- The Discord bot names a `data:` URI's file from its media type: without a
+  file name, it is `attachment.<subtype>` of the URI's own type, else of
+  the media's `mime_type`, else of `image/png`, where a URI that declared
+  no type was uploaded as `attachment.bin`, as RoomKit's Python
+  `DiscordBotProvider` does (RMK-2419).
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another

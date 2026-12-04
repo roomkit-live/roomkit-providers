@@ -328,7 +328,25 @@ case(
     CALL,
     CONFIG,
     send(media("data:;base64," + base64.b64encode(PDF).decode(), "application/pdf")),
-    uploaded("attachment.bin", len(PDF)),
+    uploaded("attachment.pdf", len(PDF)),
+)
+# The file is named by the URI's own type, else the media's mime_type, else
+# image/png, as parse_data_uri types its bytes (RMK-2419).
+case(
+    "a_data_uri_without_a_type_or_a_mime_type",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media("data:;base64," + base64.b64encode(PNG).decode(), "")),
+    uploaded("attachment.png", len(PNG)),
+)
+case(
+    "a_data_uri_whose_type_is_not_its_mime_type",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PNG, "image/png"), "image/jpeg")),
+    uploaded("attachment.png", len(PNG)),
 )
 case(
     "a_data_uri_and_a_caption_of_2000_characters",
