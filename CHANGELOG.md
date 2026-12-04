@@ -17,6 +17,13 @@ nothing has been released yet.
   Until the roomkit-rs pin moves (RMK-2458), a `data:` URI not marked
   base64 is refused with `invalid_media` too, where Python attaches its
   percent-encoded bytes.
+- The Elastic Email provider sends a media and a composite as one email,
+  as RoomKit's Python `ElasticEmailProvider` does (RMK-2415): written as
+  SendGrid's, but a `data:` picture attached as any other file, shown in no
+  body. A message that carries a file sends its form as
+  `multipart/form-data`, each file under the field `filefoobarname`, its
+  name the part's file name. A media type holding a control character is
+  refused with `invalid_media`, final, before any request.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another

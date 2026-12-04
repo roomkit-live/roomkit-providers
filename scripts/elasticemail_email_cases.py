@@ -1,10 +1,11 @@
 """The cases ``generate_elasticemail_email_cases.py`` runs on RoomKit's Python
 Elastic Email provider: what it sends of a message to Elastic Email's v2 API
 (``POST /v2/email/send``, a form: the key, the sender, the recipient, the
-subject, the body as text and as HTML, whether the message is transactional),
-what it reads of the answer (``success``, the transaction id, the error), what
-it refuses before any request, and the result it gives for a refusal or a
-failure of the transport.
+subject, the body as text and as HTML, whether the message is transactional;
+``multipart/form-data`` with the files attached), what it reads of the
+answer (``success``, the transaction id, the error), what it refuses before
+any request, and the result it gives for a refusal or a failure of the
+transport.
 
 A request is written as ``sendgrid_email_cases`` writes one.
 """
@@ -14,7 +15,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sendgrid_email_cases import mail, rich, text
+from sendgrid_email_cases import PDF, PICTURE, PNG, composite, mail, media, rich, text
 from wire_capture import (
     EMAIL_SEND,
     KEY,
@@ -122,21 +123,186 @@ case(
     mail({"type": "system", "body": "The room was closed."}),
     answer(sent_ok()),
 )
+# A part without text is left out, as every transport leaves it (RMK-2415).
 case(
     "a_template_without_a_body",
-    SENT,
+    "refused body",
     EMAIL_SEND,
     CONFIG,
     mail({"type": "template", "template_id": "code"}),
-    answer(sent_ok()),
 )
 case("an_empty_text", "refused body", EMAIL_SEND, CONFIG, mail(text("")))
 case(
     "a_media",
-    "refused body",
+    SENT,
     EMAIL_SEND,
     CONFIG,
     mail({"type": "media", "url": "https://example.com/a.png", "mime_type": "image/png"}),
+    answer(sent_ok()),
+)
+
+# -- A media and a composite (RMK-2415) --------------------------------------------------
+#
+# One email, the parts in order, as SendGrid's: a link written in the bodies,
+# never fetched; a data: URI's bytes attached as a file of a multipart form, a
+# picture among them as any other file, shown in no body.
+
+case(
+    "a_linked_picture_and_its_caption",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail({**PICTURE, "caption": "Look <\"here\"> & 'there'\nnow"}),
+    answer(sent_ok()),
+)
+case(
+    "a_linked_document",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("HTTPS://cdn.example.com/report.pdf", "application/pdf", filename="report.pdf")),
+    answer(sent_ok()),
+)
+case(
+    "a_picture_as_a_data_uri",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:image/png;base64,{PNG}", "image/png")),
+    answer(sent_ok()),
+)
+case(
+    "a_picture_as_a_data_uri_with_its_name_and_caption",
+    SENT,
+    EMAIL_SEND,
+    NAMED,
+    mail(
+        media(f"data:image/PNG;base64,{PNG}", "image/png", filename="é.png", caption="Vu"),
+        subject="Photos",
+    ),
+    answer(sent_ok()),
+)
+case(
+    "a_document_as_a_data_uri",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:application/pdf;base64,{PDF}", "application/pdf", caption="Your report")),
+    answer(sent_ok()),
+)
+case(
+    "a_data_uri_without_a_type",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:;base64,{PDF}", "application/pdf", filename="report.pdf")),
+    answer(sent_ok()),
+)
+# A type with spaces around it, as the URI writes it: sent as written in its
+# part's header, whose value a reader takes without the spaces around it.
+case(
+    "a_picture_of_a_spaced_type",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data: image/png ;base64,{PNG}", "image/png")),
+    answer(sent_ok()),
+)
+# A payload not marked base64 is percent-encoded text (RFC 2397).
+case(
+    "a_data_uri_of_percent_encoded_text",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:text/plain,hello%20world", "text/plain")),
+    answer(sent_ok()),
+)
+case(
+    "a_data_uri_of_text_that_also_reads_as_base64",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:text/plain,abcd", "text/plain")),
+    answer(sent_ok()),
+)
+case(
+    "a_file_whose_name_needs_quoting",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:text/plain;base64,{PDF}", "text/plain", filename='a "b"\\c\t.txt')),
+    answer(sent_ok()),
+)
+case(
+    "a_composite_in_order",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(
+        composite(
+            text("Here it is:\nall of it"),
+            media(f"data:image/png;base64,{PNG}", "image/png"),
+            {"type": "tool_call", "tool_name": "lookup", "tool_id": "t1"},
+            composite(
+                {**PICTURE, "filename": "b.png"},
+                media(f"data:application/pdf;base64,{PDF}", "application/pdf"),
+            ),
+            rich("<b>Thanks</b>", format="html"),
+            {"type": "template", "template_id": "bye", "body": "Bye"},
+        )
+    ),
+    answer(sent_ok()),
+)
+case(
+    "a_composite_of_texts_and_a_document",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(
+        composite(
+            text("Look:"),
+            media(f"data:application/pdf;base64,{PDF}", "application/pdf", filename="r.pdf"),
+            text("here"),
+        )
+    ),
+    answer(sent_ok()),
+)
+case(
+    "a_composite_of_nothing_to_send",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(composite({"type": "tool_call", "tool_name": "t", "tool_id": "1"}, text(""))),
+)
+# A reference (RFC 6.4) only the application resolves.
+case(
+    "a_reference",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(composite(text("Here it is"), media("media-store://pictures/0", "image/png"))),
+)
+case(
+    "a_data_uri_that_does_not_decode",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(composite(text("Here it is"), media("data:image/png;base64,@@", "image/png"))),
+)
+# A media type no form part's header can hold.
+case(
+    "a_control_character_in_the_uri_s_type",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:image/png\x01;base64,{PNG}", "image/png")),
+)
+case(
+    "a_control_character_in_the_declared_type",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:;base64,{PNG}", "image/png\x7f")),
 )
 
 # -- What Elastic Email answers -------------------------------------------------------------

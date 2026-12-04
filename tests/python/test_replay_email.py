@@ -55,7 +55,7 @@ ELASTICEMAIL = EmailReplays(
     vendor="elasticemail",
     provider=ElasticEmail,
     config=ElasticEmailConfig,
-    named={**TRANSPORT_AND_KEY, **{name: ["a "] for name in READER}},
+    named={**TRANSPORT_AND_KEY, **NOT_BASE64, **{name: ["a "] for name in READER}},
 )
 
 
@@ -68,7 +68,7 @@ class EveryCaseReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_elastic_email(self) -> None:
         counts, wrong = await every_case(ELASTICEMAIL)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 43, "named": 10})
+        self.assertEqual(counts, {"as Python": 58, "named": 12})
 
 
 class TheReplayComparesWhatItSays(unittest.IsolatedAsyncioTestCase):

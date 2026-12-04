@@ -374,18 +374,23 @@ def multipart_form(content: bytes, content_type: str) -> list[dict[str, Any]]:
     """The parts of a ``multipart/form-data`` body, in order: each its
     name, its file name and media type when it is a file, and its value,
     under ``text`` when it reads as UTF-8 text and is no file, else its
-    bytes under ``base64``."""
+    bytes under ``base64``. A file's name is written as sent, between its
+    quotes, and its media type as its header holds it, its case kept, the
+    whitespace around the value aside as a header's reader drops it: the
+    email parser would unescape the one and lower the case of the other,
+    which a replay reading the body sent would not see."""
     message = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
         b"Content-Type: " + content_type.encode() + b"\r\n\r\n" + content
     )
     parts = []
     for item in message.iter_parts():
         written: dict[str, Any] = {"name": item.get_param("name", header="content-disposition")}
-        filename = item.get_filename()
+        filename = item.get_param("filename", header="content-disposition", unquote=False)
         data = item.get_payload(decode=True) or b""
-        if filename is not None:
-            written["filename"] = filename
-            written["content_type"] = item.get_content_type()
+        if isinstance(filename, str):
+            quoted = len(filename) >= 2 and filename[0] == filename[-1] == '"'
+            written["filename"] = filename[1:-1] if quoted else filename
+            written["content_type"] = str(item["content-type"]).strip()
             written["base64"] = base64.b64encode(data).decode()
         else:
             written["text"] = data.decode("utf-8")

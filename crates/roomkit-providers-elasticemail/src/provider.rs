@@ -2,16 +2,19 @@
 //! Email's v2 API (`POST /v2/email/send`, a form), on the shared client.
 //!
 //! A message is one request, tried once, its key in the form as the v2 API
-//! takes it. An answer of success is read as Python reads it: its JSON
-//! `success`, true as Python's truth reads it, takes the message under its
-//! transaction id; else the message failed, for the error it names. Any
-//! other status, and a request that got no answer, is a failed result in
-//! Python's words. An answer of success Python cannot read (no JSON, no
-//! object, a member of the wrong type) is the error of the send, as Python
-//! lets its reader's error out. An answer of success read as JSON records
-//! how long its request took (`roomkit.delivery.send_ms`), as Python's
-//! does; a refusal, an answer that is no JSON and a request that got no
-//! answer record nothing.
+//! takes it. A message that carries a file sends its form as
+//! `multipart/form-data`, the fields as before, then each file under the
+//! field Elastic Email's own v2 client names, `filefoobarname`. An answer
+//! of success is read as Python reads it: its JSON `success`, true as
+//! Python's truth reads it, takes the message under its transaction id;
+//! else the message failed, for the error it names. Any other status, and a
+//! request that got no answer, is a failed result in Python's words. An
+//! answer of success Python cannot read (no JSON, no object, a member of
+//! the wrong type) is the error of the send, as Python lets its reader's
+//! error out. An answer of success read as JSON records how long its
+//! request took (`roomkit.delivery.send_ms`), as Python's does; a refusal,
+//! an answer that is no JSON and a request that got no answer record
+//! nothing.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -21,8 +24,10 @@ use roomkit::ChannelError;
 use roomkit::providers::email::{EmailProvider, SendOptions};
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::{ProviderResult, RoomEvent};
-use roomkit_providers_client::delivery::{self, email_body, python_form, record_send_ms};
+use roomkit_providers_client::delivery::{self, python_form, record_send_ms};
+use roomkit_providers_client::email::{Email, email_of};
 use roomkit_providers_client::failure::{own, past_mark};
+use roomkit_providers_client::multipart::{self, Part};
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, tried_again};
 use serde_json::{Map, Value};
@@ -41,8 +46,13 @@ const RETRY: Rule = Rule {
     past_it: Past::Final,
 };
 
-/// The type of the body every request sends.
+/// The type of the body a request without a file sends.
 const FORM: &str = "application/x-www-form-urlencoded";
+
+/// The form field Elastic Email's own v2 client names every file it
+/// attaches under (`ApiUtilities.HttpPostFile`), as Python's provider
+/// does: the file's name is its part's file name.
+const FILE_FIELD: &str = "filefoobarname";
 
 /// Elastic Email's provider: Python's `ElasticEmailProvider`.
 #[derive(Clone)]
@@ -134,8 +144,13 @@ impl EmailProvider for ElasticEmail {
     /// The sender is `options.from_`, the configuration's when it is `None`
     /// or empty; the subject `options.subject`, empty when `None`.
     ///
-    /// An event with nothing to send (no text, no rich text) sends no
-    /// request: its result says `empty_message`.
+    /// The event is one email, every part of a composite in its place, in
+    /// order: a media given by a link written in the bodies, a `data:`
+    /// URI's bytes attached, a picture among them as any other file. An
+    /// event with nothing to send sends no request: its result says
+    /// `empty_message`; nor does a media no email can carry (a reference,
+    /// a `data:` URI that does not decode, or one whose media type holds a
+    /// control character): `invalid_media`. Both are final.
     ///
     /// # Errors
     ///
@@ -162,15 +177,19 @@ impl ElasticEmail {
         to: &str,
         options: SendOptions,
     ) -> Result<ProviderResult, ProviderError> {
-        let (text, html) = email_body(&event.content);
-        if text.is_empty() && html.is_empty() {
+        let Ok(email) = email_of(&event.content, false) else {
+            return Ok(delivery::final_refusal("invalid_media"));
+        };
+        if email.text.is_empty() && email.html.is_empty() {
             return Ok(delivery::final_refusal("empty_message"));
         }
-        let body = self.form_of(to, &options, &text, &html);
+        let Some((headers, body)) = self.request_of(to, &options, &email) else {
+            return Ok(delivery::final_refusal("invalid_media"));
+        };
         let call = Call {
             url: &self.email_send,
-            headers: &self.headers,
-            body: Some(body.as_bytes()),
+            headers: &headers,
+            body: Some(&body),
             token: None,
         };
         let started = Instant::now();
@@ -187,11 +206,49 @@ impl ElasticEmail {
         result_of(&self.exit, &answer)
     }
 
+    /// The headers and the body of the request `email` sends: its form,
+    /// alone as a urlencoded body, or with the email's files as a multipart
+    /// one, as httpx writes `data` with `files`. `None` for a file whose
+    /// media type no part's header can hold.
+    fn request_of(
+        &self,
+        to: &str,
+        options: &SendOptions,
+        email: &Email,
+    ) -> Option<(HeaderMap, Vec<u8>)> {
+        let form = self.form_of(to, options, &email.text, &email.html);
+        if email.files.is_empty() {
+            return Some((self.headers.clone(), python_form(form).into_bytes()));
+        }
+        let fields = form
+            .into_iter()
+            .map(|(name, value)| Part::field(name, value));
+        let files = email.files.iter().map(|file| {
+            Part::file(
+                FILE_FIELD,
+                &file.filename,
+                &file.mime_type,
+                file.data.clone(),
+            )
+        });
+        let parts: Vec<Part> = fields.chain(files).collect();
+        let (content_type, body) = multipart::encoded(&parts).ok()?;
+        let mut headers = self.headers.clone();
+        headers.insert(CONTENT_TYPE, HeaderValue::from_str(&content_type).ok()?);
+        Some((headers, body))
+    }
+
     /// The form a message sends, as Python's provider writes its `data`:
     /// the key, the sender (the configuration's when `options` names none or
     /// an empty one), the recipient, the subject, both bodies, whether it is
     /// transactional, and the sender's name when it is no empty text.
-    fn form_of(&self, to: &str, options: &SendOptions, text: &str, html: &str) -> String {
+    fn form_of<'a>(
+        &'a self,
+        to: &'a str,
+        options: &'a SendOptions,
+        text: &'a str,
+        html: &'a str,
+    ) -> Vec<(&'a str, &'a str)> {
         let from = options.from_.as_deref().filter(|from| !from.is_empty());
         let from = from.unwrap_or(&self.config.from_email);
         let transactional = if self.config.is_transactional {
@@ -212,7 +269,7 @@ impl ElasticEmail {
         if let Some(name) = name.filter(|name| !name.is_empty()) {
             pairs.push(("fromName", name));
         }
-        python_form(pairs)
+        pairs
     }
 }
 
