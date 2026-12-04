@@ -177,9 +177,11 @@ impl TelegramBot {
     /// converts to (`sendRichMessage`), each that goes out pushed to
     /// `sent`: a success once every one went out.
     /// `None`, for the text to be sent with entities, where it converts to
-    /// none or fails to, or where its first send fails; a later send's
-    /// failure is the result, so that neither the fallback nor a retry
-    /// sends a message twice.
+    /// none or fails to, or where its first send is refused with an HTTP
+    /// status ([`was_refused`]). Any other failure is the result: of the
+    /// first send, one that may have delivered it (a timeout, a lost
+    /// connection, an answer the provider cannot read); of a later one,
+    /// any. So neither the fallback nor a retry sends a message twice.
     async fn send_rich_messages(
         &self,
         to: &str,
@@ -194,7 +196,7 @@ impl TelegramBot {
             let payload = json!({"chat_id": to, "rich_message": {"html": html}});
             let result = self.api_call("sendRichMessage", payload).await;
             if !result.success {
-                return (index > 0).then_some(result);
+                return (index > 0 || !was_refused(&result)).then_some(result);
             }
             sent.push(result);
         }
@@ -319,6 +321,15 @@ fn upload_of(content: &EventContent) -> Result<Option<Upload>, Unsendable> {
     FileMedia::of(content).map_or(Ok(None), |file| {
         upload::upload_of(file.url, file.mime_type, file.filename)
     })
+}
+
+/// Python's `_was_refused`: whether a failed call was refused with an HTTP
+/// status, by Telegram (`telegram_<code>`) or a server in front of it
+/// (`http_<status>`), unlike a timeout, a lost connection or an answer the
+/// provider cannot read, any of which may have delivered it.
+fn was_refused(result: &ProviderResult) -> bool {
+    let error = result.error.as_deref().unwrap_or_default();
+    error.starts_with("telegram_") || error.starts_with("http_")
 }
 
 /// Python's `_kept`: `result`'s failure, or `None` once it is pushed to

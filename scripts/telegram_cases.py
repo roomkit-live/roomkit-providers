@@ -21,7 +21,7 @@ import json
 from typing import Any
 
 from sms_capture import composite, media, rich, text
-from wire_capture import KEY, REFUSED, TIMED_OUT, Case, Reply, answer, page, registrar
+from wire_capture import KEY, REFUSED, RESET, TIMED_OUT, Case, Reply, answer, page, registrar
 
 CASES: list[Case] = []
 case = registrar(CASES)
@@ -215,6 +215,28 @@ case(
     send(text("A [link](https://example.com) and a | b")),
     refused(502, "Bad Gateway"),
     message(12),
+)
+# The fallback sends the text again: it follows a first Rich Message refused with an
+# HTTP status, as above, never one that may have gone out (RMK-2463; roomkit RMK-2414).
+case("rich_messages_the_first_timed_out", SENT, CALL, RICH, send(text("# Title\n\n**bold**")), TIMED_OUT)
+case("rich_messages_the_first_reset", SENT, CALL, RICH, send(text("# Title\n\n**bold**")), Reply(failure=RESET))
+case(
+    "rich_messages_the_first_unreadable",
+    SENT,
+    CALL,
+    RICH,
+    send(text("# Title\n\n**bold**")),
+    page("<html>captive portal</html>", 200),
+)
+# A later part's first Rich Message: once a message went out, its failure is final.
+case(
+    "rich_messages_a_composite_whose_second_text_timed_out",
+    SENT,
+    CALL,
+    RICH,
+    send(composite(text("# Title"), text("**bold**"))),
+    message(9),
+    TIMED_OUT,
 )
 case(
     "rich_messages_the_second_refused",

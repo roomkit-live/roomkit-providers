@@ -147,11 +147,13 @@ nothing has been released yet.
   with the message (RMK-2432), a composite part by part, in order
   (RMK-2462), and the Bot API's other methods; it checks a webhook's
   secret token. With `rich_messages`, a text goes first as Bot API 10.1
-  Rich Messages, telegramify-markdown's rich path ported too. Held to the
-  cases captured on RoomKit's Python provider, replayed as Python or named:
-  renders 780 (each also as Rich Messages), 12 texts past a Rich Message's
-  limits and 825 splits under smaller budgets, calls 119 and 1, secret
-  tokens 9, Updates 35, readers 52.
+  Rich Messages, telegramify-markdown's rich path ported too, and is sent
+  again with entities only where Telegram refused the first Rich Message
+  with an HTTP status, never where it may have gone out (RMK-2463). Held
+  to the cases captured on RoomKit's Python provider, replayed as Python or
+  named: renders 780 (each also as Rich Messages), 12 texts past a Rich
+  Message's limits and 825 splits under smaller budgets, calls 123 and 1,
+  secret tokens 9, Updates 35, readers 52.
 - The Facebook Messenger provider, in Rust and in Python:
   `FacebookMessenger` and `MessengerConfig` in `roomkit-providers-messenger`,
   and `roomkit_providers.messenger.facebook` (`FacebookMessenger`,
