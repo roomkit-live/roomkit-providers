@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_twilio_sms_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_commit": "999f9fd8d5bbf145fdb73375f8b1613ce02bc550",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -6167,6 +6167,74 @@
      "success": false,
      "provider_message_id": null,
      "error": "timeout",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "reset",
+   "kinds": [
+    "send",
+    "transport"
+   ],
+   "call": "sms_send",
+   "config": {
+    "account_sid": "AC-placeholder-not-an-account-sid",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.twilio.com/2010-04-01/Accounts/AC-placeholder-not-an-account-sid/Messages.json",
+      "headers": {
+       "authorization": "Basic AC-placeholder-not-an-account-sid:<config key>",
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "To",
+         "+15145559999"
+        ],
+        [
+         "Body",
+         "Your order has shipped."
+        ],
+        [
+         "From",
+         "+15145551234"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "failure": "the connection is reset"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "ReadError",
      "metadata": {}
     },
     "measures": []

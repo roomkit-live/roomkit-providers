@@ -31,6 +31,7 @@ from wire_capture import (
     KEY,
     LOST,
     REFUSED,
+    RESET,
     SMS_SEND,
     TIMED_OUT,
     TIMEOUT,
@@ -396,6 +397,7 @@ case(
 FAILED = "send transport"
 case("refused", FAILED, SMS_SEND, CONFIG, message(), REFUSED)
 case("timed_out", FAILED, SMS_SEND, CONFIG, message(), TIMED_OUT)
+case("reset", FAILED, SMS_SEND, CONFIG, message(), Reply(failure=RESET))
 case("lost_midway", FAILED, SMS_SEND, CONFIG, message(), half({"sid": "SM0001"}, LOST))
 case("timed_out_midway", FAILED, SMS_SEND, CONFIG, message(), half({"sid": "SM0001"}, TIMEOUT))
 
