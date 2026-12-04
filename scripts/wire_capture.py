@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import platform
+import socket
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from dataclasses import dataclass, field, replace
@@ -47,6 +48,11 @@ from roomkit.providers.image import (
 from roomkit.providers.messenger import MessengerProvider
 from roomkit.providers.rcs import RCSProvider
 from roomkit.providers.sms import SMSProvider
+
+try:
+    import httpx
+except ImportError:  # The client capture's environment has httpx2 alone.
+    httpx = None
 
 KEY = "placeholder-not-a-key"
 REQUEST_KEY = "placeholder-not-a-key-either"
@@ -156,6 +162,15 @@ class Case:
 
 REFUSED = Reply(failure="connection refused")
 TIMED_OUT = Reply(failure="timeout")
+
+# What each client's transport sends with, kept as this module is imported,
+# before a generator puts the wire in its place: a connection refused is
+# made through it, to a port nothing listens on (`refused_where_nothing_listens`).
+REAL_SENDS = {
+    module: module.AsyncHTTPTransport.handle_async_request
+    for module in (httpx2, httpx)
+    if module is not None
+}
 
 
 def registrar(cases: list[Case]) -> Callable[..., None]:
@@ -324,9 +339,27 @@ def answered(reply: Reply) -> dict[str, Any]:
     return {**written, "json": reply.body}
 
 
+async def refused_where_nothing_listens(request: Any, http: ModuleType) -> None:
+    """Sends ``request`` to a port of this machine nothing listens on,
+    through ``http``'s own transport: the system refuses the connection, and
+    the transport raises what the client raises of that, as the Buzz and
+    Discord captures have theirs refused."""
+    with socket.socket() as held:
+        # Bound and held, never listened on: no other takes the port.
+        held.bind(("127.0.0.1", 0))
+        port = held.getsockname()[1]
+        url = request.url.copy_with(scheme="http", host="127.0.0.1", port=port)
+        moved = http.Request(request.method, url, headers=request.headers, content=request.content)
+        moved.extensions = request.extensions
+        async with http.AsyncHTTPTransport() as transport:
+            await REAL_SENDS[http](transport, moved)
+    raise AssertionError("a connection was made where nothing listens")
+
+
 def response_of(reply: Reply, request: Any, http: ModuleType = httpx2) -> Any:
     """The response the fake gives for ``reply`` as ``http``'s client reads
-    it, or the failure it raises."""
+    it, or the failure it raises: a connection refused in the words httpx
+    raises of one, for a client that sends without awaiting (``Wire.answer``)."""
     if reply.failure == "connection refused":
         raise http.ConnectError("All connection attempts failed", request=request)
     if reply.failure == "timeout":
@@ -482,17 +515,28 @@ class Wire:
     http: ModuleType = httpx2
 
     async def __call__(self, request: Any) -> Any:
-        return self.answer(request)
+        reply = self.recorded(request)
+        if reply.failure == REFUSED.failure:
+            await refused_where_nothing_listens(request, self.http)
+        return response_of(reply, request, self.http)
 
     def answer(self, request: Any) -> Any:
         """What ``__call__`` answers, for a client that sends without
-        awaiting: google-auth's, on ``requests``."""
+        awaiting: google-auth's and MSAL's, on ``requests``. A connection
+        refused is raised in httpx2's words of one (``response_of``): a real
+        one would be said in urllib3's, which name its port."""
+        return response_of(self.recorded(request), request, self.http)
+
+    def recorded(self, request: Any) -> Reply:
+        """The reply to ``request``, the case's next, its exchange
+        recorded: the request as the client held it, one refused as it
+        asked for the connection."""
         asked = len(self.exchanges)
         if asked >= len(self.replies):
             raise AssertionError(f"{self.name}: a request more than the case answers")
         reply = self.replies[asked]
         self.exchanges.append({"request": self.sent(request), "response": answered(reply)})
-        return response_of(reply, request, self.http)
+        return reply
 
     def record_waits(self, clients: Any, sdk: ModuleType) -> None:
         """Record the wait the SDK computes before each next try, and take

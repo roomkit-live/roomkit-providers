@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_webhook_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "999f9fd8d5bbf145fdb73375f8b1613ce02bc550",
+ "roomkit_commit": "3b1f66b82b27f2d88b26007d3b45c0da0ac77546",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
