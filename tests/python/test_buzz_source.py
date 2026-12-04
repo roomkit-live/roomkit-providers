@@ -121,6 +121,10 @@ URLLIB_REFUSED = [
     "wss://user:se\uff20cret@relay.local\\",
     "http://user:se\uff20cret@proxy.local:3128",
     "http://user:s3cret@proxy:s3cr",
+    # Credentials in brackets, or a password's tail after an "@" and a "[",
+    # repeated as a host in which no address reads (RMK-2484).
+    "ws://[user:s3cret]",
+    "wss://user:se@[c:s3c'ret]/",
 ]
 
 
@@ -139,6 +143,7 @@ def parsers_refusals() -> list[Exception]:
     httpx2's."""
     refusals = [refusal(lambda url=url: urlsplit(url).port) for url in URLLIB_REFUSED]
     refusals.append(refusal(lambda: http.client.HTTPConnection("proxy.example:s3cr")))
+    refusals.append(refusal(lambda: http.client.HTTPConnection("[user:s3 cret]")))
     if httpx2 is not None:
         refusals += [
             refusal(lambda url=url: httpx2.AsyncClient(proxy=url)) for url in REFUSED_PROXIES
