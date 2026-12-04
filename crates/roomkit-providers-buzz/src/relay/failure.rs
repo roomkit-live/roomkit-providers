@@ -4,101 +4,204 @@
 //! already worded without its user information where it is refused
 //! (`Target::read`, `Proxy::read`).
 
-use crate::user_information::without_urls_user_information;
+use unicode_properties::{GeneralCategoryGroup, UnicodeGeneralCategory};
 
-/// urllib's words of a port that is no number, which it follows with the
-/// port.
-const PORT_NOT_A_NUMBER: &str = "Port could not be cast to integer value as";
+use crate::user_information::{without_urls_user_information, without_user_information};
 
-/// urllib's words of a network location NFKC gives a delimiter, which
-/// follow the network location itself.
-const NFKC_REFUSED: &str = " contains invalid characters under NFKC normalization";
+/// The words of a URL parser's refusal that repeat the piece of the URL it
+/// cannot read, which follows them as `repr()` writes it: urllib's port
+/// that is no number, httpx's port (0.27 to 0.29), http.client's host where
+/// a sign of it is a control character, httpx's address and its IDNA host.
+/// httpx's words of a character it does not print are read apart
+/// ([`NON_PRINTABLE`]).
+const REFUSED_PIECES: [&str; 6] = [
+    "Port could not be cast to integer value as ",
+    "Invalid port: ",
+    "URL can't contain control characters. ",
+    "Invalid IPv4 address: ",
+    "Invalid IPv6 address: ",
+    "Invalid IDNA hostname: ",
+];
+
+/// httpx's words of a character of the URL it does not print, which
+/// `, ` and the character follow, the name of the URL's component it
+/// stands in and ` component` between them where httpx names one.
+const NON_PRINTABLE: &str = "Invalid non-printable ASCII character in URL";
 
 /// `ipaddress`'s words of a host in brackets in which no address reads,
 /// which urllib raises: they follow the host as `repr()` writes it.
 const NOT_AN_ADDRESS: &str = " does not appear to be an IPv4 or IPv6 address";
 
+/// urllib's words of a network location NFKC gives a delimiter, which
+/// follow the network location between bare quotes.
+const NFKC_REFUSED: &str = " contains invalid characters under NFKC normalization";
+
 /// http.client's words of a port that is no number, which it follows with
 /// the port between bare quotes.
 const NONNUMERIC_PORT: &str = "nonnumeric port: '";
 
-/// `words` as the source says them: a host urllib names as no address and
-/// a port http.client names as no number masked, the user information of
-/// each URL they write left out, then the part of a URL urllib names in
-/// refusing it. The pieces are masked first, as Python masks a refused
-/// piece before it leaves user information out: an `@` of a password in
-/// one would read as the end of a URL's user information.
+/// httpx's words of a proxy whose scheme it does not take, which the
+/// proxy's `repr()` and a closing parenthesis follow.
+const UNKNOWN_PROXY_SCHEME: &str = "Unknown scheme for proxy URL URL(";
+
+/// `words` as the source says them: the pieces of a URL a parser names in
+/// refusing it masked, then the user information of each URL they write
+/// left out.
 pub(super) fn said(words: &str) -> String {
-    let masked = without_nonnumeric_port(&without_address_refusal(words));
-    without_urllib_refusal(&without_urls_user_information(&masked))
+    without_urls_user_information(&without_refused_url_pieces(words))
 }
 
-/// `text` without the part of a URL urllib names when it cannot read it:
-/// Python's `_without_urllib_refusal`. urllib reads the relay URL, a
-/// redirect's and a proxy. A `/`, `?` or `#` in a password ends the
-/// authority there, and a proxy written with no host reads its password as
-/// the port: urllib names that piece where it is no number (`Port could
-/// not be cast to integer value as 'se'`). A sign NFKC turns into a
-/// delimiter (a fullwidth `＠`) makes it name the whole network location,
-/// the password with it. Those two messages are rewritten, whichever URL
-/// they name; any other text is left alone.
-fn without_urllib_refusal(text: &str) -> String {
-    if text.starts_with(PORT_NOT_A_NUMBER) {
-        return format!("{PORT_NOT_A_NUMBER} '***'");
-    }
-    if text.starts_with("netloc ") && text.ends_with(NFKC_REFUSED) {
-        return format!("netloc '***'{NFKC_REFUSED}");
-    }
-    text.to_owned()
+/// `text` with each piece of a URL a parser repeats in refusing it written
+/// `'***'`, the parser's words kept, wherever they stand and whatever URL
+/// they name: Python's `without_refused_url_pieces`, its rules in its
+/// order. An unencoded `/`, `?`, `#` or `@` in a password moves where the
+/// parser cuts the URL, and the piece it refuses may be part of the
+/// password. The pieces are masked before a URL's user information is left
+/// out: an `@` of a password in one would read as the end of a URL's user
+/// information.
+fn without_refused_url_pieces(text: &str) -> String {
+    let text = substituted(text, refused_piece);
+    let text = substituted(&text, refused_host);
+    let text = substituted(&text, refused_network_location);
+    let text = substituted(&text, nonnumeric_port);
+    substituted(&text, refused_proxy_scheme)
 }
 
-/// `text` with each host urllib names as no address written `'***'`:
-/// Python's `_NOT_AN_ADDRESS`. Credentials in brackets
-/// (`ws://[user:s3cret]`), or a password's tail after an unencoded `@` and
-/// `[` (`ws://user:p@[ss:s3cret]`), read as a host in brackets, which
-/// urllib repeats where no address reads in it (`'user:s3cret' does not
-/// appear to be an IPv4 or IPv6 address`). Wherever the words stand, the
-/// leftmost string written as `repr()` writes one that ends right before
-/// them is masked, as Python's pattern finds it.
-fn without_address_refusal(text: &str) -> String {
+/// `text` with what `matched` finds replaced, as Python's `re.sub`
+/// replaces what a pattern matches: the leftmost match first, then the
+/// leftmost past its end. `matched` reads the head of the text it is
+/// given: the length of the match there and what replaces it.
+fn substituted(text: &str, matched: fn(&str) -> Option<(usize, String)>) -> String {
     let mut said = String::with_capacity(text.len());
     let mut rest = text;
-    while let Some((before, after)) = refused_host(rest) {
-        said.push_str(before);
-        said.push_str("'***'");
-        said.push_str(NOT_AN_ADDRESS);
-        rest = after;
+    while let Some((at, length, written)) = rest.char_indices().find_map(|(at, _)| {
+        let (length, written) = matched(rest.get(at..)?)?;
+        Some((at, length, written))
+    }) {
+        said.push_str(rest.get(..at).unwrap_or_default());
+        said.push_str(&written);
+        rest = rest.get(at + length..).unwrap_or_default();
     }
     said.push_str(rest);
     said
 }
 
-/// `text` with the port http.client names as no number written `'***'`:
-/// Python's `_NONNUMERIC_PORT`. A proxy written with no host has its
-/// password read as the port, which http.client writes between bare quotes,
-/// whatever it holds: a quote, a closing backslash, a line feed. Nothing
-/// follows it in the refusal, so the port runs to the last quote of the
-/// text; with no quote after the words, nothing is masked.
-fn without_nonnumeric_port(text: &str) -> String {
-    let Some((before, after)) = text.split_once(NONNUMERIC_PORT) else {
-        return text.to_owned();
-    };
-    let Some((_, rest)) = after.rsplit_once('\'') else {
-        return text.to_owned();
-    };
-    format!("{before}{NONNUMERIC_PORT}***'{rest}")
+/// At the head of `text`, the words of a refusal that repeat a piece of a
+/// URL, then that piece: Python's `_REFUSED_URL_PIECE`. The words are
+/// kept, the piece written `'***'`.
+fn refused_piece(text: &str) -> Option<(usize, String)> {
+    let words = refusal_words(text)?;
+    let (_, piece) = repr_at(text.get(words..)?)?;
+    Some((words + piece, format!("{}'***'", text.get(..words)?)))
 }
 
-/// The leftmost host named as no address in `text`: what stands before its
-/// `repr()`, and what follows the [`NOT_AN_ADDRESS`] words after it.
-fn refused_host(text: &str) -> Option<(&str, &str)> {
-    text.char_indices()
-        .filter(|&(_, sign)| sign == '\'' || sign == '"')
-        .find_map(|(start, quote)| {
-            let host = text.get(start..)?;
-            let after = host.get(repr_length(host, quote)?..)?;
-            Some((text.get(..start)?, after.strip_prefix(NOT_AN_ADDRESS)?))
-        })
+/// The length of the words at the head of `text` that a piece of a URL
+/// follows in a refusal: one of [`REFUSED_PIECES`], or [`NON_PRINTABLE`]
+/// then `, `, a component's name and ` component` between them where it
+/// names one. The name is what Python's `\w+` reads ([`is_python_word`]).
+fn refusal_words(text: &str) -> Option<usize> {
+    if let Some(words) = REFUSED_PIECES
+        .iter()
+        .find(|words| text.starts_with(**words))
+    {
+        return Some(words.len());
+    }
+    let after = text.strip_prefix(NON_PRINTABLE)?;
+    let rest = match after.strip_prefix(' ') {
+        Some(named) => {
+            let name = named
+                .find(|sign: char| !is_python_word(sign))
+                .unwrap_or(named.len());
+            if name == 0 {
+                return None;
+            }
+            named.get(name..)?.strip_prefix(" component, ")?
+        }
+        None => after.strip_prefix(", ")?,
+    };
+    Some(text.len() - rest.len())
+}
+
+/// Whether Python's `\w` reads `sign`: a letter or a number of any script
+/// (Unicode's `L` and `N` categories, what `str.isalnum()` takes), or `_`.
+fn is_python_word(sign: char) -> bool {
+    sign == '_'
+        || matches!(
+            sign.general_category_group(),
+            GeneralCategoryGroup::Letter | GeneralCategoryGroup::Number
+        )
+}
+
+/// At the head of `text`, a host urllib names as no address: Python's
+/// `_NOT_AN_ADDRESS`. Credentials in brackets (`ws://[user:s3cret]`), or a
+/// password's tail after an unencoded `@` and `[` (`ws://user:p@[ss:s3cret]`),
+/// read as a host in brackets, which urllib repeats as `repr()` writes it
+/// where no address reads in it (`'user:s3cret' does not appear to be an
+/// IPv4 or IPv6 address`).
+fn refused_host(text: &str) -> Option<(usize, String)> {
+    let (_, host) = repr_at(text)?;
+    text.get(host..)?.strip_prefix(NOT_AN_ADDRESS)?;
+    Some((
+        host + NOT_AN_ADDRESS.len(),
+        format!("'***'{NOT_AN_ADDRESS}"),
+    ))
+}
+
+/// At the head of `text`, urllib's refusal of a network location NFKC
+/// gives a delimiter (a fullwidth `＠`): Python's `_NFKC_REFUSED_NETLOC`.
+/// urllib writes the network location, a password with it, between bare
+/// quotes, whatever it holds: up to the last quote [`NFKC_REFUSED`]
+/// follows on its line, as Python's `.*` reads no line feed.
+fn refused_network_location(text: &str) -> Option<(usize, String)> {
+    const NETLOC: &str = "netloc '";
+    let line = text.strip_prefix(NETLOC)?.split('\n').next()?;
+    let closing = line.rfind(&format!("'{NFKC_REFUSED}"))?;
+    Some((
+        NETLOC.len() + closing + 1 + NFKC_REFUSED.len(),
+        format!("{NETLOC}***'{NFKC_REFUSED}"),
+    ))
+}
+
+/// At the head of `text`, http.client's refusal of a port that is no
+/// number: Python's `_NONNUMERIC_PORT`. A proxy written with no host has
+/// its password read as the port, which http.client writes between bare
+/// quotes, whatever it holds: a quote, a closing backslash, a line feed.
+/// Nothing follows it in the refusal, so the port runs to the last quote
+/// of the text; with no quote after the words, nothing is masked.
+fn nonnumeric_port(text: &str) -> Option<(usize, String)> {
+    let closing = text.strip_prefix(NONNUMERIC_PORT)?.rfind('\'')?;
+    Some((
+        NONNUMERIC_PORT.len() + closing + 1,
+        format!("{NONNUMERIC_PORT}***'"),
+    ))
+}
+
+/// At the head of `text`, httpx's refusal of a proxy whose scheme it does
+/// not take, which names the proxy as `repr()` writes it: Python's
+/// `_UNKNOWN_PROXY_SCHEME`. httpx masks a password it read as one, not the
+/// rest of a password an unencoded `/`, `?` or `#` cut the authority on
+/// (`ftp://user:s3/cret@proxy`): the proxy is named without its user
+/// information ([`without_user_information`]), read between its quotes as
+/// written, its escapes with it.
+fn refused_proxy_scheme(text: &str) -> Option<(usize, String)> {
+    let proxy = text.strip_prefix(UNKNOWN_PROXY_SCHEME)?;
+    let (quote, length) = repr_at(proxy)?;
+    proxy.get(length..)?.strip_prefix(')')?;
+    let named = without_user_information(proxy.get(1..length - 1)?);
+    Some((
+        UNKNOWN_PROXY_SCHEME.len() + length + 1,
+        format!("{UNKNOWN_PROXY_SCHEME}{quote}{named}{quote})"),
+    ))
+}
+
+/// The string `repr()` writes at the head of `text`, in either quote: its
+/// quote and its length ([`repr_length`]).
+fn repr_at(text: &str) -> Option<(char, usize)> {
+    let quote = text
+        .chars()
+        .next()
+        .filter(|sign| matches!(sign, '\'' | '"'))?;
+    Some((quote, repr_length(text, quote)?))
 }
 
 /// The length of the string `repr()` writes at the head of `text`, which
@@ -139,7 +242,7 @@ mod tests {
             (refused, refused),
             (
                 "proxy rejected connection: Port could not be cast to integer value as 'se'",
-                "proxy rejected connection: Port could not be cast to integer value as 'se'",
+                "proxy rejected connection: Port could not be cast to integer value as '***'",
             ),
             (
                 "cannot follow redirect to non-secure URI ws://u:a@s3cret@h/x",
@@ -223,6 +326,130 @@ mod tests {
             ("nonnumeric port: s3cret", "nonnumeric port: s3cret"),
         ] {
             assert_eq!(said(words), shown, "{words}");
+        }
+    }
+
+    // Python's `_REFUSED_URL_PIECE`: each refusal that repeats a piece of a
+    // URL, wherever its words stand, the piece in either quote.
+    #[test]
+    fn a_refused_piece_of_a_url_is_said_masked_wherever_it_stands() {
+        for (words, shown) in [
+            ("relay: Invalid port: 's3cr'", "relay: Invalid port: '***'"),
+            (
+                "Port could not be cast to integer value as 'se', then 'x'",
+                "Port could not be cast to integer value as '***', then 'x'",
+            ),
+            (
+                r"relay: URL can't contain control characters. 'h:s3\x01' (found at least '\x01')",
+                r"relay: URL can't contain control characters. '***' (found at least '\x01')",
+            ),
+            (
+                "relay: Invalid IPv4 address: '1.2.3.s3c'",
+                "relay: Invalid IPv4 address: '***'",
+            ),
+            (
+                "relay: Invalid IPv6 address: \"[::s3'c]\"",
+                "relay: Invalid IPv6 address: '***'",
+            ),
+            (
+                "relay: Invalid IDNA hostname: 'xn--s3c'",
+                "relay: Invalid IDNA hostname: '***'",
+            ),
+            (
+                r"relay: Invalid non-printable ASCII character in URL, '\x01' at position 3.",
+                "relay: Invalid non-printable ASCII character in URL, '***' at position 3.",
+            ),
+            (
+                r"relay: Invalid non-printable ASCII character in URL path component, '\x01' at 3.",
+                "relay: Invalid non-printable ASCII character in URL path component, '***' at 3.",
+            ),
+            // The component's name is what Python's `\w+` reads: letters
+            // and numbers of any script, `_`, no mark.
+            (
+                "relay: Invalid non-printable ASCII character in URL chemin_\u{e9} component, 'x'",
+                "relay: Invalid non-printable ASCII character in URL chemin_\u{e9} component, '***'",
+            ),
+            (
+                "relay: Invalid non-printable ASCII character in URL a\u{93e} component, 'x'",
+                "relay: Invalid non-printable ASCII character in URL a\u{93e} component, 'x'",
+            ),
+            // Masked before a URL's user information is left out.
+            ("Invalid port: 'ws://u:p@h'", "Invalid port: '***'"),
+            // No string as repr() writes one follows the words.
+            ("Invalid port: s3cr", "Invalid port: s3cr"),
+            (
+                "relay: Invalid port: 's3\\\ncr'",
+                "relay: Invalid port: 's3\\\ncr'",
+            ),
+        ] {
+            assert_eq!(said(words), shown, "{words}");
+        }
+    }
+
+    // Python's `_NFKC_REFUSED_NETLOC`: wherever the words stand, up to the
+    // last quote they follow on the line.
+    #[test]
+    fn a_network_location_refused_under_nfkc_is_said_masked_wherever_it_stands() {
+        let refused = "contains invalid characters under NFKC normalization";
+        let masked = format!("netloc '***' {refused}");
+        for (words, shown) in [
+            (
+                format!("relay: netloc 'u:p\u{ff20}h' {refused}"),
+                format!("relay: {masked}"),
+            ),
+            (
+                format!("netloc 'a' {refused}, then"),
+                format!("{masked}, then"),
+            ),
+            (
+                format!("netloc 'a' {refused}\nnetloc 'b' {refused}"),
+                format!("{masked}\n{masked}"),
+            ),
+            // No line feed within, and the network location between quotes.
+            (
+                format!("netloc 'a\nb' {refused}"),
+                format!("netloc 'a\nb' {refused}"),
+            ),
+            (format!("netloc x {refused}"), format!("netloc x {refused}")),
+        ] {
+            assert_eq!(said(&words), shown, "{words}");
+        }
+    }
+
+    // Python's `_UNKNOWN_PROXY_SCHEME`: httpx masks a password it read as
+    // one, not the rest of one an unencoded `/`, `?` or `#` cut the
+    // authority on; the proxy is named without its user information.
+    #[test]
+    fn a_proxy_whose_scheme_is_refused_is_said_without_its_user_information() {
+        let refused = "Unknown scheme for proxy URL URL(";
+        for (words, shown) in [
+            (
+                format!("{refused}'ftp://user:s3/cret@proxy:3128')"),
+                format!("{refused}'ftp://proxy:3128')"),
+            ),
+            (
+                format!("post: {refused}'user:s3cret@proxy') then"),
+                format!("post: {refused}'proxy') then"),
+            ),
+            (
+                format!("{refused}\"ftp://u:s3'c/ret@proxy\")"),
+                format!("{refused}\"ftp://proxy\")"),
+            ),
+            (
+                format!(r"{refused}'ftp://u:s3\'c/ret@p')"),
+                format!("{refused}'ftp://p')"),
+            ),
+            (
+                format!("{refused}'ftp://proxy.example:3128')"),
+                format!("{refused}'ftp://proxy.example:3128')"),
+            ),
+            // No parenthesis closes the proxy.
+            (
+                format!("{refused}'u:s3/c@p'"),
+                format!("{refused}'u:s3/c@p'"),
+            ),
+        ] {
+            assert_eq!(said(&words), shown, "{words}");
         }
     }
 }

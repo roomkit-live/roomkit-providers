@@ -4336,6 +4336,7 @@ dependencies = [
  "tokio-tungstenite",
  "tracing",
  "unicode-normalization",
+ "unicode-properties",
  "uuid",
 ]
 
