@@ -8,7 +8,8 @@ it takes images. The file is each model of
 ``roomkit.providers.anthropic.models.MODELS`` dumped with
 ``model_dump(mode="json")``, read by the contract's ``ModelInfo``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/anthropic_capture_requirements.txt``
 (``make python-anthropic-catalogue``).
 """
 
@@ -18,16 +19,21 @@ import json
 from pathlib import Path
 
 import roomkit
+from capture_pins import pins_header
 from roomkit.providers.anthropic.models import MODELS
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/anthropic_capture_requirements.txt"
 CATALOGUE = REPOSITORY / "crates/roomkit-providers-anthropic/catalog/models.json"
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     catalogue = {
         "generator": "scripts/generate_anthropic_catalogue.py",
         "roomkit_version": roomkit.__version__,
+        **pinned,
         "models": [model.model_dump(mode="json") for model in MODELS],
     }
     CATALOGUE.parent.mkdir(parents=True, exist_ok=True)

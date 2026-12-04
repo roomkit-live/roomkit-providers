@@ -3,7 +3,8 @@
 crate: what ``model_dump(mode="json")`` writes of each example, which inputs
 Python refuses, and which it converts where the crate refuses them.
 
-Run it with a Python interpreter that has ``roomkit`` installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/polargrid_capture_requirements.txt``.
 """
 
 from __future__ import annotations
@@ -14,10 +15,13 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from pydantic import ValidationError
 from roomkit.providers.polargrid import PolarGridConfig
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/polargrid_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-polargrid/tests/fixtures/python_config_forms.json"
 
 KEY = "placeholder-not-a-key"
@@ -88,6 +92,7 @@ def refused(given: Any) -> bool:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     for name, given in REJECTED:
         if not refused(given):
             raise AssertionError(f"Python's PolarGridConfig takes the input {name}")
@@ -95,6 +100,7 @@ def main() -> None:
         "generator": "scripts/generate_polargrid_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": "PolarGridConfig",
         "examples": [
             {"name": name, "given": given, "form": dumped(given)} for name, given in EXAMPLES

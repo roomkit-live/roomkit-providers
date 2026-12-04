@@ -12,7 +12,8 @@ contract's ``ModelInfo``; ``images.json`` holds OpenAI's image models and
 ``openrouter_images.json`` OpenRouter's, ``xai_images.json`` xAI's and
 ``meta_images.json`` Meta's, read by the contract's ``ImageCatalogEntry``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``
 (``make python-openai-catalogue``).
 """
 
@@ -22,6 +23,7 @@ import json
 from pathlib import Path
 
 import roomkit
+from capture_pins import pins_header
 from roomkit.providers.cerebras.models import MODELS as CEREBRAS
 from roomkit.providers.deepseek.models import MODELS as DEEPSEEK
 from roomkit.providers.kimi.models import MODELS as KIMI
@@ -37,6 +39,8 @@ from roomkit.providers.xai.image_models import MODELS as XAI_IMAGES
 from roomkit.providers.xai.models import MODELS as XAI
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 CATALOGUES = REPOSITORY / "crates/roomkit-providers-openai/catalog"
 
 # The file of each vendor's catalogue. OpenAI's keeps the name it had when
@@ -64,11 +68,13 @@ FILES = {
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     CATALOGUES.mkdir(parents=True, exist_ok=True)
     for name, models in FILES.items():
         catalogue = {
             "generator": "scripts/generate_openai_catalogue.py",
             "roomkit_version": roomkit.__version__,
+            **pinned,
             "models": [model.model_dump(mode="json") for model in models],
         }
         written = CATALOGUES / name

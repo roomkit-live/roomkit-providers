@@ -895,10 +895,11 @@ def fixture_of(
     notes: dict[str, str],
     cases: list[dict[str, Any]],
     http: ModuleType = httpx2,
+    pinned: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The fixture: where it comes from, its notes, and its cases. ``sdk``
     is the package of the vendor's SDK, ``http`` the HTTP module it runs
-    on."""
+    on, ``pinned`` the environment it ran in (``capture_pins.pins_header``)."""
     commit, dirty = roomkit_source()
     return {
         "generator": generator,
@@ -912,6 +913,7 @@ def fixture_of(
         "clock": CLOCK,
         "notes": notes,
         "questioned": [case["name"] for case in cases if "questioned" in case],
+        **(pinned or {}),
         "cases": cases,
     }
 

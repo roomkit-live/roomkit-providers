@@ -11,11 +11,12 @@ answers, and a name the table does not hold stops the script. The fixture
 carries that table, so the Rust test resolves from it too and needs no
 network either.
 
-Run it with a Python interpreter that has ``roomkit`` installed
-(``make python-public-urls``). The fixture records the RoomKit and Python
-versions it was written from: the address policy follows Python's
-``ipaddress`` module. It also records, from Python's Unicode data, the
-characters ``urlsplit`` refuses in an authority, which the crate lists.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/http_capture_requirements.txt`` (``make python-public-urls``). The
+fixture records the RoomKit and Python versions it was written from: the
+address policy follows Python's ``ipaddress`` module. It also records, from
+Python's Unicode data, the characters ``urlsplit`` refuses in an authority,
+which the crate lists.
 
 That list is derived from Unicode data, under the Unicode License V3. The
 script writes that license's notice as the license file the crate ships
@@ -33,10 +34,13 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from roomkit.providers import validate_public_url
 from unicode_notice import UNICODE_NOTICE
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/http_capture_requirements.txt"
 CRATE = REPOSITORY / "crates/roomkit-providers-http"
 FIXTURE = CRATE / "tests/fixtures/python_public_urls.json"
 LICENSE = CRATE / "LICENSE-UNICODE"
@@ -534,6 +538,7 @@ def decided(name: str, url: str, options: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     socket.getaddrinfo = answers
     cases = [decided(*case) for case in [*URLS, *address_cases()]]
     commit, dirty = roomkit_source()
@@ -546,6 +551,7 @@ def main() -> None:
         "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
         "unicode_version": unicodedata.unidata_version,
+        **pinned,
         "delimiter_lookalikes": delimiter_lookalikes(),
         "answers": ANSWERS,
         "cases": cases,

@@ -18,9 +18,9 @@ case by case, in three fixtures.
 - ``python_telnyx_rcs_inbound_cases.json``: what ``parse_telnyx_rcs_webhook``
   makes of a webhook's JSON, strict and not (``telnyx_rcs_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit``, httpx2 (a core dependency) and
-PyNaCl installed. Each fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ import nacl
 import roomkit.providers.telnyx._signature as telnyx_signature
 import telnyx_rcs_inbound_cases
 import telnyx_sms_signature_cases
+from capture_pins import pins_header
 from generate_telnyx_sms_cases import TELNYX_SIGNATURE_NOTES
 from rcs_capture import INBOUND_NOTES, send_notes, send_run
 from roomkit.providers.telnyx import TelnyxRCSConfig, TelnyxRCSProvider
@@ -44,6 +45,8 @@ from telnyx_rcs_cases import AGENT, CASES
 from wire_capture import Case, Clock, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-telnyx/tests/fixtures"
 GENERATOR = "scripts/generate_telnyx_rcs_cases.py"
 
@@ -90,6 +93,7 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx2, "TELNYX_")
     telnyx_signature.time = Clock()  # type: ignore[assignment]
     write_fixture(
@@ -101,6 +105,7 @@ def main() -> None:
         send,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_telnyx_rcs_signature_cases.json",
@@ -111,6 +116,7 @@ def main() -> None:
         lambda case: signature_run(case, construct_verifying),
         sdk=nacl,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_telnyx_rcs_inbound_cases.json",
@@ -128,6 +134,7 @@ def main() -> None:
         lambda case: inbound_run(case, read),
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
 
 

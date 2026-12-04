@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Record the Python GPT-Live provider against a local WebSocket peer.
 
-Run with a checkout of RoomKit installed editable and websockets available.
-The two delegation modes, a startup rejection and a transport close exercise
-the same public provider API as an application. The fixture contains synthetic
-audio only. The byte tokenizer matches the two reference sessions.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``. The two delegation modes, a
+startup rejection and a transport close exercise the same public provider API
+as an application. The fixture contains synthetic audio only. The byte
+tokenizer matches the two reference sessions.
 """
 
 from __future__ import annotations
@@ -21,11 +22,15 @@ from typing import Any
 from unittest.mock import patch
 
 import websockets
+from capture_pins import pins_header
 from roomkit.providers.openai.live import HostedReasoning, OpenAILiveProvider
 from roomkit.providers.openai.live_append import BYTES, tokenizer
 from roomkit.voice.base import VoiceSession, VoiceSessionState
 from websockets.asyncio.server import ServerConnection, serve
 from wire_capture import roomkit_source
+
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 
 type Event = dict[str, Any]
 
@@ -259,6 +264,7 @@ async def capture(name: str, url: str, connected: asyncio.Future[Wire]) -> Event
 
 
 async def main() -> None:
+    pinned = pins_header(PINS_FILE)
     commit, dirty = roomkit_source()
     if not commit or dirty:
         raise RuntimeError("use an editable checkout with clean RoomKit sources")
@@ -285,6 +291,7 @@ async def main() -> None:
         "websockets_version": websockets.__version__,
         "tokenizer": "utf8-bytes",
         "source": "loopback",
+        **pinned,
         "cases": cases,
     }
     FIXTURE.write_text(json.dumps(fixture, indent=2, allow_nan=False) + "\n")

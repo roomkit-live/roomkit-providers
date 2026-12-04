@@ -17,8 +17,8 @@ case by case, in four fixtures:
 
 Python's ``mimetypes`` is kept to its own table (the host's ``mime.types``
 files are not read), as the port reads it: a file part's type is then the
-same on any machine. Run it with a Python interpreter that has ``roomkit``
-and its ``telegram`` extra installed.
+same on any machine. Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from typing import Any
 import httpx2
 import telegram_cases
 import telegram_inbound_cases
+from capture_pins import pins_header
 from roomkit.models.delivery import ProviderResult
 from roomkit.providers.telegram import (
     TelegramBotProvider,
@@ -55,6 +56,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-telegram/tests/fixtures"
 GENERATOR = "scripts/generate_telegram_cases.py"
 
@@ -206,6 +209,7 @@ def reader(case: Case) -> dict[str, Any]:
 
 def main() -> None:
     # The port reads Python's own table of media types: no host file.
+    pinned = pins_header(PINS_FILE)
     mimetypes.knownfiles[:] = []
     mimetypes.init()
     prepare(httpx2, "TELEGRAM_")
@@ -214,24 +218,28 @@ def main() -> None:
         telegram_cases.CASES, run,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_telegram_signature_cases.json", REPOSITORY, GENERATOR, SIGNATURE,
         telegram_inbound_cases.SIGNATURES, signature,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_telegram_inbound_cases.json", REPOSITORY, GENERATOR, INBOUND,
         telegram_inbound_cases.CASES, lambda case: inbound_run(case, parsed),
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_telegram_reader_cases.json", REPOSITORY, GENERATOR, READERS,
         telegram_inbound_cases.READERS, reader,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
 
 

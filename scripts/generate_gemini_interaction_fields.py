@@ -17,7 +17,8 @@ provider writes them the same way from this file:
   came;
 - ``steps``, ``usage``: what an interaction's steps and usage hold.
 
-Run it with a Python interpreter that has ``google-genai`` installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``.
 """
 
 from __future__ import annotations
@@ -30,10 +31,13 @@ from pathlib import Path
 from typing import Any
 
 import pydantic
+from capture_pins import pins_header
 from google import genai
 from google.genai._gaos.types import interactions
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 WRITTEN = REPOSITORY / "crates/roomkit-providers-gemini/catalog/interaction_fields.json"
 
 
@@ -93,6 +97,7 @@ class Walk:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     walk = Walk()
     fields = interactions.Interaction.model_fields
     steps = walk.holds(fields["steps"].annotation, fields["steps"].metadata)
@@ -100,6 +105,7 @@ def main() -> None:
     written = {
         "generator": "scripts/generate_gemini_interaction_fields.py",
         "google.genai_version": genai.__version__,
+        **pinned,
         "steps": steps,
         "usage": usage,
         "unions": dict(sorted(walk.unions.items())),

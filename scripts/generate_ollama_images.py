@@ -9,8 +9,8 @@ any other text Python's ``base64.b64decode`` takes, as it is. The table holds
 texts that are no path: what ``b64decode``'s lenient reading takes, and what
 it refuses.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``ollama``
-extra installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/ollama_capture_requirements.txt``.
 """
 
 from __future__ import annotations
@@ -22,10 +22,13 @@ from pathlib import Path
 
 import ollama
 import roomkit
+from capture_pins import pins_header
 from ollama._types import Image
 from pydantic_core import PydanticSerializationError
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/ollama_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-ollama/tests/fixtures/python_images.json"
 
 TEXTS = [
@@ -82,6 +85,7 @@ def made(text: str) -> dict[str, str]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     for text in TEXTS:
         if Path(text).is_file():
             raise AssertionError(f"{text!r} names a file that exists here")
@@ -90,6 +94,7 @@ def main() -> None:
         "roomkit_version": roomkit.__version__,
         "ollama_version": importlib.metadata.version(ollama.__name__),
         "python_version": platform.python_version(),
+        **pinned,
         "images": [{"given": text, **made(text)} for text in TEXTS],
     }
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)

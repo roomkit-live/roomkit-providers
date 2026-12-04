@@ -15,8 +15,8 @@ The fixture holds, each decided by Python:
 The Rust test ``python_config_forms`` reads and writes each with
 ``OpenAiConfig`` and requires the same.
 
-Run it with a Python interpreter that has ``roomkit`` installed
-(``make python-openai-config``).
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt`` (``make python-openai-config``).
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from pydantic import ValidationError
 from roomkit.providers.azure import AzureAIConfig
 from roomkit.providers.cerebras import CerebrasConfig
@@ -43,6 +44,8 @@ from roomkit.providers.vendor_endpoint import OPENAI_BASE_URL, is_vendor_endpoin
 from roomkit.providers.xai import XAIConfig
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-openai/tests/fixtures/python_config_forms.json"
 
 KEY = "placeholder-not-a-key"
@@ -399,9 +402,11 @@ def vendor_fixture(
     extra: dict[str, Any],
     extra_rejected: dict[str, Any],
     thinking_field: bool,
+    pinned: dict[str, Any],
 ) -> dict[str, Any]:
     """The fixture of a vendor's configuration, the way OpenAI's is written
-    but for its base URLs, which the vendor's provider reads otherwise."""
+    but for its base URLs, which the vendor's provider reads otherwise, and
+    the environment it was written in (``pinned``)."""
 
     def dumped(given: Any) -> Any:
         return config_class.model_validate(given).model_dump(mode="json")
@@ -427,6 +432,7 @@ def vendor_fixture(
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": config_class.__name__,
         "examples": [
             {"name": name, "given": given, "form": dumped(given)}
@@ -505,9 +511,9 @@ VENDORS: list[tuple[str, Any, str, dict[str, Any], dict[str, Any], bool]] = [
 ]
 
 
-def write_vendor_fixtures() -> None:
+def write_vendor_fixtures(pinned: dict[str, Any]) -> None:
     for vendor, config_class, model, extra, extra_rejected, thinking_field in VENDORS:
-        fixture = vendor_fixture(config_class, model, extra, extra_rejected, thinking_field)
+        fixture = vendor_fixture(config_class, model, extra, extra_rejected, thinking_field, pinned)
         path = FIXTURE.with_name(f"python_{vendor}_config_forms.json")
         path.write_text(json.dumps(fixture, indent=4) + "\n", encoding="utf-8")
         print(
@@ -654,7 +660,7 @@ AZURE_CONVERTED: list[tuple[str, dict[str, Any]]] = [
 ]
 
 
-def write_azure_fixture() -> None:
+def write_azure_fixture(pinned: dict[str, Any]) -> None:
     def dumped(given: Any) -> Any:
         return AzureAIConfig.model_validate(given).model_dump(mode="json")
 
@@ -672,6 +678,7 @@ def write_azure_fixture() -> None:
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": "AzureAIConfig",
         "examples": [
             {"name": name, "given": given, "form": dumped(given)}
@@ -778,7 +785,7 @@ VLLM_CONVERTED: list[tuple[str, dict[str, Any]]] = [
 ]
 
 
-def write_vllm_fixture() -> None:
+def write_vllm_fixture(pinned: dict[str, Any]) -> None:
     def dumped(given: Any) -> Any:
         return VLLMConfig.model_validate(given).model_dump(mode="json")
 
@@ -796,6 +803,7 @@ def write_vllm_fixture() -> None:
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": "VLLMConfig",
         "examples": [
             {"name": name, "given": given, "form": dumped(given)} for name, given in vllm_examples()
@@ -814,6 +822,7 @@ def write_vllm_fixture() -> None:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     for name, given in REJECTED:
         if not refuses(given):
             raise AssertionError(f"Python takes the input {name}")
@@ -821,6 +830,7 @@ def main() -> None:
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": "OpenAIConfig",
         "examples": [
             {"name": name, "given": given, "form": form(given)} for name, given in EXAMPLES
@@ -840,9 +850,9 @@ def main() -> None:
         f"{len(REJECTED)} rejected, {len(CONVERTED)} converted, {len(ENDPOINTS)} base URLs "
         f"({own} OpenAI's), from roomkit {roomkit.__version__}"
     )
-    write_vendor_fixtures()
-    write_azure_fixture()
-    write_vllm_fixture()
+    write_vendor_fixtures(pinned)
+    write_azure_fixture(pinned)
+    write_vllm_fixture(pinned)
 
 
 if __name__ == "__main__":

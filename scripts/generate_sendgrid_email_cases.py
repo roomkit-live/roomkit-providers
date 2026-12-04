@@ -8,9 +8,9 @@ records the configuration, the request, each HTTP request and the answer the
 fake gave it, and what Python gave: its ``ProviderResult`` or the error it
 raised, and the measures it wrote on the telemetry a channel hands it.
 
-Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
-installed. The fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. The fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+from capture_pins import pins_header
 from roomkit.providers.sendgrid import SendGridConfig, SendGridProvider
 from sendgrid_email_cases import CASES
 from wire_capture import (
@@ -35,6 +36,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURE = (
     REPOSITORY / "crates/roomkit-providers-sendgrid/tests/fixtures/python_sendgrid_email_cases.json"
 )
@@ -81,11 +84,12 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx2, "SENDGRID_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_sendgrid_email_cases.py"
-    fixture = fixture_of(generator, httpx2, NOTES, cases, http=httpx2)
+    fixture = fixture_of(generator, httpx2, NOTES, cases, http=httpx2, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, httpx2, http=httpx2)
 
 

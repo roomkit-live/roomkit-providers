@@ -7,7 +7,8 @@ which it converts where the crate refuses them.
 A key is a placeholder text here: the configuration holds it as a secret and
 reads nothing of it; the provider reads it.
 
-Run it with a Python interpreter that has ``roomkit`` installed.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``.
 """
 
 from __future__ import annotations
@@ -18,10 +19,13 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from pydantic import ValidationError
 from roomkit.providers.gemini.vertex import GeminiVertexConfig
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-gemini/tests/fixtures/python_vertex_config_forms.json"
 
 VERTEX = {"project": "proj-1", "location": "northamerica-northeast1"}
@@ -98,6 +102,7 @@ def refused(given: Any) -> bool:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     for name, given in REJECTED:
         if not refused(given):
             raise AssertionError(f"Python's GeminiVertexConfig takes the input {name}")
@@ -108,6 +113,7 @@ def main() -> None:
         "generator": "scripts/generate_vertex_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": "GeminiVertexConfig",
         "examples": [
             {"name": name, "given": given, "form": dumped(given)} for name, given in EXAMPLES

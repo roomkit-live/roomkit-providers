@@ -15,7 +15,8 @@ The fixture holds, each decided by Python:
   model. A base URL that Python's URL reader refuses, the configuration with
   it, is ``refused``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/anthropic_capture_requirements.txt``
 (``make python-anthropic-config``).
 """
 
@@ -27,11 +28,14 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
+from capture_pins import pins_header
 from pydantic import ValidationError
 from roomkit.providers.anthropic import AnthropicConfig
 from roomkit.providers.vendor_endpoint import ANTHROPIC_BASE_URL, is_vendor_endpoint
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/anthropic_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-anthropic/tests/fixtures/python_config_forms.json"
 
 KEY = "placeholder-not-a-key"
@@ -286,6 +290,7 @@ def endpoint(base_url: str) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     for name, given in REJECTED:
         if not refuses(given):
             raise AssertionError(f"Python takes the input {name}")
@@ -293,6 +298,7 @@ def main() -> None:
         "generator": "scripts/generate_anthropic_config_forms.py",
         "roomkit_version": roomkit.__version__,
         "python_version": platform.python_version(),
+        **pinned,
         "model": "AnthropicConfig",
         "examples": [
             {"name": name, "given": given, "form": form(given)} for name, given in EXAMPLES

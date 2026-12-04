@@ -23,9 +23,9 @@ each request. The fake sits under every httpx client at once
 lives as long as the process, is emptied before each case; the waits of its
 retries are recorded and none is taken.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``polargrid``
-extra installed. The fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/polargrid_capture_requirements.txt``. The fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -41,6 +41,7 @@ from typing import Any
 
 import httpx
 import polargrid
+from capture_pins import pins_header
 from polargrid import client as sdk
 from polargrid_cases import CASES
 from roomkit.providers.ai import AIContext, tool_calls
@@ -65,6 +66,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/polargrid_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-polargrid/tests/fixtures"
 FIXTURE = FIXTURES / "python_polargrid_cases.json"
 
@@ -278,12 +281,13 @@ def keys_stay_out_of_errors(cases: list[dict[str, Any]]) -> None:
 def main() -> None:
     # The SDK reads a key from the environment when it is given none: a case
     # is what its configuration says.
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "POLARGRID_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     keys_stay_out_of_errors(cases)
     generator = "scripts/generate_polargrid_cases.py"
-    fixture = fixture_of(generator, polargrid, NOTES, cases, http=httpx)
+    fixture = fixture_of(generator, polargrid, NOTES, cases, http=httpx, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, polargrid, http=httpx)
 
 

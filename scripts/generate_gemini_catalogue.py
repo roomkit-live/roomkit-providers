@@ -8,7 +8,8 @@ endpoint leaves out from it. The file is each model of
 ``roomkit.providers.gemini.models.MODELS`` dumped with
 ``model_dump(mode="json")``, read by the contract's ``ModelInfo``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/gemini_capture_requirements.txt``
 (``make python-gemini-catalogue``).
 """
 
@@ -18,10 +19,13 @@ import json
 from pathlib import Path
 
 import roomkit
+from capture_pins import pins_header
 from roomkit.providers.gemini.image_models import MODELS as IMAGE_MODELS
 from roomkit.providers.gemini.models import MODELS
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/gemini_capture_requirements.txt"
 CATALOGUES = REPOSITORY / "crates/roomkit-providers-gemini/catalog"
 
 # The conversational models, and the image models, disjoint from them (RFC
@@ -30,11 +34,13 @@ FILES = {"models.json": MODELS, "images.json": IMAGE_MODELS}
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     CATALOGUES.mkdir(parents=True, exist_ok=True)
     for name, models in FILES.items():
         catalogue = {
             "generator": "scripts/generate_gemini_catalogue.py",
             "roomkit_version": roomkit.__version__,
+            **pinned,
             "models": [model.model_dump(mode="json") for model in models],
         }
         written = CATALOGUES / name

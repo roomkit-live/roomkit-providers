@@ -32,10 +32,10 @@ IDENTIFY names (``<sys.platform>``). discord.py's waits are recorded, not
 taken (``discord_fake.Waits``). No id is minted and no clock is read in what
 the provider gives: the objects the fake serves carry the fixture's clock.
 
-Run it where no network is reachable, with the interpreter of a RoomKit
-checkout that has its ``discord`` extra (discord.py, aiohttp) installed::
+Run it where no network is reachable, in the environment its ``PINS_FILE``
+pins, ``scripts/discord_capture_requirements.txt``::
 
-    scripts/no-network.sh <roomkit>/.venv/bin/python scripts/generate_discord_cases.py
+    scripts/no-network.sh <venv>/bin/python scripts/generate_discord_cases.py
 """
 
 from __future__ import annotations
@@ -56,6 +56,7 @@ import discord.http
 import discord_cases
 import discord_inbound_cases
 import yarl
+from capture_pins import pins_header
 from discord_fake import GATEWAY, Fake, Session, Waits, timeouts_of, written_request
 from roomkit.models.event import ChannelData
 from roomkit.providers.discord import DiscordBotProvider, DiscordConfig
@@ -75,6 +76,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/discord_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-discord/tests/fixtures"
 GENERATOR = "scripts/generate_discord_cases.py"
 
@@ -466,13 +469,17 @@ async def inbound_runs(cases: list[Case], fake: Fake, sessions: Sessions) -> lis
 
 
 def fixture(
-    notes: dict[str, str], written: list[dict[str, Any]], sessions: Sessions
+    notes: dict[str, str],
+    written: list[dict[str, Any]],
+    sessions: Sessions,
+    pinned: dict[str, Any],
 ) -> dict[str, Any]:
     """The fixture of ``written``, its session record before its cases,
-    the note on questioned cases added where one is."""
+    the note on questioned cases added where one is, and the environment it
+    was written in (``pinned``)."""
     if any("questioned" in case for case in written):
         notes = {**notes, "questioned": QUESTIONED_NOTE}
-    whole = fixture_of(GENERATOR, discord, notes, written, http=aiohttp)
+    whole = fixture_of(GENERATOR, discord, notes, written, http=aiohttp, pinned=pinned)
     cases = whole.pop("cases")
     return {**whole, "session": sessions.record, "cases": cases}
 
@@ -485,6 +492,7 @@ def quiet() -> None:
 
 
 async def main() -> None:
+    pinned = pins_header(PINS_FILE)
     quiet()
     unique_names(discord_cases.CASES)
     unique_names(discord_inbound_cases.CASES)
@@ -496,10 +504,10 @@ async def main() -> None:
     try:
         sends = Sessions()
         written = [await send_run(case, fake, sends) for case in discord_cases.CASES]
-        send_fixture = fixture(SEND_NOTES, written, sends)
+        send_fixture = fixture(SEND_NOTES, written, sends, pinned)
         inbound = Sessions()
         read = await inbound_runs(discord_inbound_cases.CASES, fake, inbound)
-        inbound_fixture = fixture(INBOUND_NOTES, read, inbound)
+        inbound_fixture = fixture(INBOUND_NOTES, read, inbound, pinned)
     finally:
         await fake.close()
     write(FIXTURES / "python_discord_cases.json", REPOSITORY, send_fixture, discord, http=aiohttp)

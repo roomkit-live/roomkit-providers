@@ -12,10 +12,10 @@ reads the same environments and requires the same answers.
 Nothing is sent: a client is built, asked which transport it takes for a
 URL, and dropped.
 
-Run it with a Python interpreter that has ``roomkit`` installed with its
-``openai`` extra (``make python-proxy-cases``). The fixture records the
-versions it was written from. The interpreter has no ``socksio``, which
-RoomKit does not install: a SOCKS proxy is refused there.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/client_capture_requirements.txt`` (``make python-proxy-cases``). The
+fixture records the versions it was written from. The interpreter has no
+``socksio``, which RoomKit does not install: a SOCKS proxy is refused there.
 """
 
 from __future__ import annotations
@@ -34,8 +34,11 @@ from typing import Any
 import httpcore2
 import httpx2
 import openai
+from capture_pins import pins_header
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/client_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-client/tests/fixtures/python_proxy_cases.json"
 
 PROXY = "http://proxy.example:3128"
@@ -696,6 +699,7 @@ def decided(name: str, variables: dict[str, str], urls: list[str]) -> dict[str, 
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     names = [name for name, _, _ in CASES]
     assert len(names) == len(set(names)), "two cases share a name"
     # The client reads a port's digits as Python 3.13 does, from its Unicode database.
@@ -706,6 +710,7 @@ def main() -> None:
         "openai_version": metadata.version("openai"),
         "httpx2_version": metadata.version("httpx2"),
         "python_version": platform.python_version(),
+        **pinned,
         "cases": [decided(*case) for case in CASES],
     }
     FIXTURE.parent.mkdir(parents=True, exist_ok=True)

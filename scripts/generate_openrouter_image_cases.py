@@ -11,9 +11,9 @@ images or the error.
 The ``n`` requests of a request reach the fake in the order they start, and
 each takes the next answer.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``openrouter``
-extra installed. The fixture records the versions and the commit of
-``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``. The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+from capture_pins import pins_header
 from generate_openai_image_cases import NOTES as IMAGE_NOTES
 from generate_openai_image_cases import DrawnIds
 from openrouter_image_cases import CASES
@@ -45,6 +46,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-openai/tests/fixtures"
 FIXTURE = FIXTURES / "python_openrouter_image_cases.json"
 
@@ -127,11 +130,12 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx2, "OPENROUTER_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_openrouter_image_cases.py"
-    fixture = fixture_of(generator, httpx2, NOTES, cases, http=httpx2)
+    fixture = fixture_of(generator, httpx2, NOTES, cases, http=httpx2, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, httpx2, http=httpx2)
 
 

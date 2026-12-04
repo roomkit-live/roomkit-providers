@@ -140,13 +140,14 @@ A crate that decides something as RoomKit's Python decides it is held to a
 fixture Python wrote. `make all` and CI only read a fixture: they need no
 Python. A fixture records the RoomKit version it was written from.
 
-A capture runs in RoomKit's environment, with the extra its target names,
-unless its fixtures depend on versions other than those RoomKit's lock pins.
-Such a capture runs in an environment pinned next to its script, whose
-comment says how to build it: the Buzz capture's is
-`scripts/buzz_capture_requirements.txt`.
-The script refuses any other interpreter (`scripts/capture_pins.py`) and
-writes the pins in its fixtures' header.
+A capture runs in an environment pinned next to the scripts, not in
+RoomKit's lock: the captures that share one have their file,
+`scripts/<family>_capture_requirements.txt`, which holds every distribution
+at one version and the Python, and whose comment says how to build it. A
+script names its file (`PINS_FILE`), refuses any other interpreter
+(`scripts/capture_pins.py`) and writes the pins in its fixtures' header.
+The versions the fixtures record are pinned as recorded: a pin moves with
+the fixtures it changes, recaptured in the same commit.
 
 `roomkit-providers-client` is checked for the proxies it reads from the
 environment: `make python-proxy-cases` rewrites

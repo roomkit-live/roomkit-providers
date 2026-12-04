@@ -16,9 +16,9 @@ and reads, case by case, in three fixtures.
 - ``python_messenger_inbound_cases.json``: what ``parse_messenger_webhook``
   makes of a webhook's JSON (``messenger_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` installed (its
-provider is on httpx2, in the core). Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from typing import Any
 import httpx2
 import messenger_inbound_cases
 import messenger_signature_cases
+from capture_pins import pins_header
 from messenger_cases import CASES
 from roomkit.providers.messenger import (
     FacebookMessengerProvider,
@@ -48,6 +49,8 @@ from sms_capture import (
 from wire_capture import Case, Wire, case_form, error_form, messenger_case, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-messenger/tests/fixtures"
 GENERATOR = "scripts/generate_messenger_cases.py"
 
@@ -126,6 +129,7 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx2, "MESSENGER_")
     write_fixture(
         FIXTURES / "python_messenger_cases.json",
@@ -136,6 +140,7 @@ def main() -> None:
         send,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_messenger_signature_cases.json",
@@ -144,6 +149,7 @@ def main() -> None:
         MESSENGER_SIGNATURE_NOTES,
         messenger_signature_cases.CASES,
         signature,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_messenger_inbound_cases.json",
@@ -152,6 +158,7 @@ def main() -> None:
         INBOUND_NOTES,
         messenger_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        pinned=pinned,
     )
 
 

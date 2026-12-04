@@ -8,9 +8,9 @@ leaves this script), and records what ``generate_openai_image_cases.py``
 records: the configuration, the request, each HTTP request and the answer the
 fake gave it, and what Python gave, the images or the error.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``xai`` extra
-installed. The fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/openai_capture_requirements.txt``. The fixture records the versions
+and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from typing import Any
 
 import httpx2
 import openai
+from capture_pins import pins_header
 from generate_openai_image_cases import NOTES as IMAGE_NOTES
 from generate_openai_image_cases import DrawnIds, comparison, sent
 from openai import _base_client as sdk
@@ -31,6 +32,8 @@ from wire_capture import Case, Wire, answered_texts, case_form, fixture_of, imag
 from xai_image_cases import CASES
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-openai/tests/fixtures/python_xai_image_cases.json"
 
 NOTES = {
@@ -64,10 +67,11 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(sdk, "OPENAI_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
-    fixture = fixture_of("scripts/generate_xai_image_cases.py", openai, NOTES, cases)
+    fixture = fixture_of("scripts/generate_xai_image_cases.py", openai, NOTES, cases, pinned=pinned)
     write(FIXTURE, REPOSITORY, fixture, openai)
 
 

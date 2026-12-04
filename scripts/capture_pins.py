@@ -3,10 +3,13 @@ the scripts: every distribution the capture's interpreter has, RoomKit
 aside, each at one version, and the Python that runs it, written
 ``# python==X.Y.Z`` since a requirements file has no line for it.
 
-A capture that reads its pins refuses to run in an interpreter that has
-other distributions, other versions or another Python, and writes the pins
-in its fixtures' header: what a fixture records then depends on the pins and
-the RoomKit it ran against, not on the machine.
+The captures that run in one environment share its file,
+``scripts/<family>_capture_requirements.txt``, which each names as its
+``PINS_FILE``. A capture refuses to run in an interpreter that has other
+distributions, other versions or another Python (``pins_header``, the first
+call of its ``main``), and writes the pins in its fixtures' header: what a
+fixture records then depends on the pins and the RoomKit it ran against, not
+on the machine.
 """
 
 from __future__ import annotations
@@ -15,6 +18,9 @@ import platform
 import re
 from importlib import metadata
 from pathlib import Path
+from typing import Any
+
+REPOSITORY = Path(__file__).resolve().parent.parent
 
 PYTHON = re.compile(r"#\s*python==(\S+)\s*$")
 PIN = re.compile(r"([A-Za-z0-9][A-Za-z0-9._-]*)==(\S+)$")
@@ -87,3 +93,11 @@ def pinned(requirements: Path) -> dict[str, str]:
             + "\n".join(differences)
         )
     return pins
+
+
+def pins_header(pins_file: str) -> dict[str, Any]:
+    """The members of a fixture's header that say its environment: the
+    requirements file, named from the repository's root, and the pins it
+    holds, once this interpreter is checked to be that environment
+    (``pinned``)."""
+    return {"pins_file": pins_file, "pins": pinned(REPOSITORY / pins_file)}

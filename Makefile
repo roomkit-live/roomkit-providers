@@ -252,6 +252,10 @@ python-msrv:
 api-snapshot:
 	MATURIN="$(MATURIN)" $(PYTHON) scripts/api-snapshot.py
 
+# Each capture below runs in the environment its script names
+# (scripts/<family>_capture_requirements.txt, whose comment says how to build
+# it) and refuses another: PYTHON is that environment's interpreter.
+
 # Rewrites the fixture of what RoomKit's Python decides of a table of URLs,
 # and the license file of the Unicode data the fixture's list of characters
 # comes from. The script answers its own lookups: nothing is asked of the
@@ -265,8 +269,9 @@ python-api-base-urls:
 	$(PYTHON) scripts/generate_python_api_base_urls.py
 
 # Rewrites the fixture of which proxy the client of RoomKit's Python providers
-# takes for a table of environments. PYTHON needs roomkit's `openai` extra.
-# The script builds clients and sends nothing.
+# takes for a table of environments. PYTHON is the environment
+# scripts/client_capture_requirements.txt pins. The script builds clients and
+# sends nothing.
 python-proxy-cases:
 	$(PYTHON) scripts/generate_python_proxy_cases.py
 
@@ -280,14 +285,16 @@ python-openai-catalogue:
 	$(PYTHON) scripts/generate_openai_catalogue.py
 
 # Rewrites the fixture of what RoomKit's Python OpenAI provider sends and
-# reads on Chat Completions, case by case. PYTHON needs roomkit's `openai`
-# extra. The script answers its own requests: nothing is sent to a network.
+# reads on Chat Completions, case by case. PYTHON is the environment
+# scripts/openai_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-openai-chat-cases:
 	$(PYTHON) scripts/generate_openai_chat_cases.py
 
 # Rewrites the fixture of what RoomKit's Python OpenAI image provider sends
-# and reads, case by case. PYTHON needs roomkit's `openai` extra. The script
-# answers its own requests: nothing is sent to a network.
+# and reads, case by case. PYTHON is the environment
+# scripts/openai_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-openai-image-cases:
 	$(PYTHON) scripts/generate_openai_image_cases.py
 
@@ -300,40 +307,46 @@ python-openai-live-cases:
 	$(PYTHON) scripts/generate_openai_live_cases.py
 
 # Rewrites the fixture of what RoomKit's Python OpenRouter image provider
-# sends and reads, case by case. PYTHON needs roomkit's `openrouter` extra.
-# The script answers its own requests: nothing is sent to a network.
+# sends and reads, case by case. PYTHON is the environment
+# scripts/openai_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-openrouter-image-cases:
 	$(PYTHON) scripts/generate_openrouter_image_cases.py
 
 # Rewrites the fixture of what RoomKit's Python xAI image provider sends and
-# reads, case by case. PYTHON needs roomkit's `xai` extra. The script answers
-# its own requests: nothing is sent to a network.
+# reads, case by case. PYTHON is the environment
+# scripts/openai_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-xai-image-cases:
 	$(PYTHON) scripts/generate_xai_image_cases.py
 
 # Rewrites the fixture of what RoomKit's Python Meta image provider sends and
-# reads, case by case. PYTHON needs roomkit's `meta` extra. The script answers
-# its own requests: nothing is sent to a network.
+# reads, case by case. PYTHON is the environment
+# scripts/openai_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-meta-image-cases:
 	$(PYTHON) scripts/generate_meta_image_cases.py
 
 # Rewrites the fixture of what RoomKit's Python SendGrid provider sends and
-# reads, case by case. PYTHON needs roomkit's `httpx` extra. The script
-# answers its own requests: nothing is sent to a network.
+# reads, case by case. PYTHON is the environment
+# scripts/messaging_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-sendgrid-email-cases:
 	$(PYTHON) scripts/generate_sendgrid_email_cases.py
 
 # Rewrites the fixture of what RoomKit's Python Elastic Email provider sends
-# and reads, case by case. PYTHON needs roomkit's `httpx` extra. The script
-# answers its own requests: nothing is sent to a network.
+# and reads, case by case. PYTHON is the environment
+# scripts/messaging_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-elasticemail-email-cases:
 	$(PYTHON) scripts/generate_elasticemail_email_cases.py
 
 # Rewrite the three fixtures of what RoomKit's Python SMS providers send,
 # verify and read, case by case: a send against a fake of the vendor's API,
 # a webhook's signature checked, a webhook's payload parsed and read. PYTHON
-# needs roomkit's `httpx` extra, and PyNaCl for Telnyx's signatures. The
-# scripts answer their own requests: nothing is sent to a network.
+# is the environment scripts/messaging_capture_requirements.txt pins, PyNaCl
+# for Telnyx's signatures among them. The scripts answer their own requests:
+# nothing is sent to a network.
 python-twilio-sms-cases:
 	$(PYTHON) scripts/generate_twilio_sms_cases.py
 
@@ -356,8 +369,9 @@ python-anthropic-catalogue:
 	$(PYTHON) scripts/generate_anthropic_catalogue.py
 
 # Rewrites the fixture of what RoomKit's Python Anthropic provider sends and
-# reads on the Messages API, case by case. PYTHON needs roomkit's `anthropic`
-# extra. The script answers its own requests: nothing is sent to a network.
+# reads on the Messages API, case by case. PYTHON is the environment
+# scripts/anthropic_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-anthropic-messages-cases:
 	$(PYTHON) scripts/generate_anthropic_messages_cases.py
 
@@ -371,20 +385,22 @@ python-gemini-catalogue:
 	$(PYTHON) scripts/generate_gemini_catalogue.py
 
 # Rewrites the fixture of what RoomKit's Python Gemini provider sends and
-# reads on the Developer API, case by case. PYTHON needs roomkit's `gemini`
-# extra. The script answers its own requests: nothing is sent to a network.
+# reads on the Developer API, case by case. PYTHON is the environment
+# scripts/gemini_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-gemini-cases:
 	$(PYTHON) scripts/generate_gemini_cases.py
 
 # Rewrites the fixture of what RoomKit's Python Gemini image provider sends
-# and reads on the Interactions API, case by case. PYTHON needs roomkit's
-# `gemini` extra. The script answers its own requests: nothing is sent to a
-# network.
+# and reads on the Interactions API, case by case. PYTHON is the environment
+# scripts/gemini_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-gemini-image-cases:
 	$(PYTHON) scripts/generate_gemini_image_cases.py
 
 # Rewrites how google-genai writes an interaction's steps and usage back, which
-# the Gemini image provider writes them as. PYTHON needs google-genai.
+# the Gemini image provider writes them as. PYTHON is the environment
+# scripts/gemini_capture_requirements.txt pins.
 python-gemini-interaction-fields:
 	$(PYTHON) scripts/generate_gemini_interaction_fields.py
 
@@ -398,9 +414,9 @@ python-mistral-catalogue:
 	$(PYTHON) scripts/generate_mistral_catalogue.py
 
 # Rewrites the fixture of what RoomKit's Python Mistral provider sends and
-# reads on Mistral's chat completions, case by case. PYTHON needs roomkit's
-# `mistral` extra. The script answers its own requests: nothing is sent to a
-# network.
+# reads on Mistral's chat completions, case by case. PYTHON is the
+# environment scripts/mistral_capture_requirements.txt pins. The script
+# answers its own requests: nothing is sent to a network.
 python-mistral-cases:
 	$(PYTHON) scripts/generate_mistral_cases.py
 
@@ -414,14 +430,15 @@ python-ollama-catalogue:
 	$(PYTHON) scripts/generate_ollama_catalogue.py
 
 # Rewrites the fixture of what the ollama SDK sends of an image text, or
-# refuses. PYTHON needs roomkit's `ollama` extra.
+# refuses. PYTHON is the environment scripts/ollama_capture_requirements.txt
+# pins.
 python-ollama-images:
 	$(PYTHON) scripts/generate_ollama_images.py
 
 # Rewrites the fixture of what RoomKit's Python Ollama provider sends and
-# reads on Ollama's native API, case by case. PYTHON needs roomkit's
-# `ollama` extra. The script answers its own requests: nothing is sent to a
-# network.
+# reads on Ollama's native API, case by case. PYTHON is the environment
+# scripts/ollama_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-ollama-cases:
 	$(PYTHON) scripts/generate_ollama_cases.py
 
@@ -437,8 +454,8 @@ python-polargrid-catalogue:
 
 # Rewrites the fixture of what RoomKit's Python PolarGrid provider sends and
 # reads on an edge's chat completions and on the autorouter, case by case.
-# PYTHON needs roomkit's `polargrid` extra. The script answers its own
-# requests: nothing is sent to a network.
+# PYTHON is the environment scripts/polargrid_capture_requirements.txt pins.
+# The script answers its own requests: nothing is sent to a network.
 python-polargrid-cases:
 	$(PYTHON) scripts/generate_polargrid_cases.py
 
@@ -449,8 +466,9 @@ python-vertex-config:
 
 # Rewrites the fixture of what RoomKit's Python Gemini provider on Vertex AI
 # sends and reads: google-auth's token request for a service-account key,
-# then Vertex AI's, case by case. PYTHON needs roomkit's `gemini` extra. The
-# script answers its own requests: nothing is sent to a network.
+# then Vertex AI's, case by case. PYTHON is the environment
+# scripts/gemini_capture_requirements.txt pins. The script answers its own
+# requests: nothing is sent to a network.
 python-vertex-cases:
 	$(PYTHON) scripts/generate_vertex_cases.py
 

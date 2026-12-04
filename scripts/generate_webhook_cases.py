@@ -17,9 +17,9 @@ The configuration checks its URL by resolving its host: ``socket.getaddrinfo``
 is replaced by the table ``ANSWERS``, which the send fixture carries, so a
 replay resolves from it too and no lookup leaves this script.
 
-Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from typing import Any
 
 import httpx2
 import webhook_inbound_cases
+from capture_pins import pins_header
 from roomkit.models.delivery import ProviderResult
 from roomkit.providers.http import HTTPProviderConfig, WebhookHTTPProvider, parse_http_webhook
 from sms_capture import given, inbound_run, write_fixture
@@ -47,6 +48,8 @@ from wire_capture import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-webhook/tests/fixtures"
 GENERATOR = "scripts/generate_webhook_cases.py"
 
@@ -171,6 +174,7 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx2, "ROOMKIT_WEBHOOK_")
     socket.getaddrinfo = resolved  # type: ignore[assignment]
     FIXTURES.mkdir(parents=True, exist_ok=True)
@@ -184,6 +188,7 @@ def main() -> None:
         send,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_webhook_inbound_cases.json",
@@ -194,6 +199,7 @@ def main() -> None:
         lambda case: inbound_run(case, read),
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
 
 

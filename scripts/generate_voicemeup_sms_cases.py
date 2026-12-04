@@ -18,9 +18,9 @@ reads, case by case, in three fixtures.
   payload, what the meta read converts to, and how ``parse_inbound`` joins the
   two webhooks of a split MMS (``voicemeup_sms_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` installed (its
-provider is on httpx2, in the core). Each fixture records the versions and
-the commit of ``roomkit`` it was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ from typing import Any
 import httpx2
 import voicemeup_sms_inbound_cases
 import voicemeup_sms_signature_cases
+from capture_pins import pins_header
 from roomkit.models.delivery import InboundMessage
 from roomkit.providers.sms.meta import extract_sms_meta, extract_voicemeup_meta
 from roomkit.providers.voicemeup import VoiceMeUpConfig, VoiceMeUpSMSProvider
@@ -54,6 +55,8 @@ from voicemeup_sms_inbound_cases import STEPS
 from wire_capture import Case, case_form, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-voicemeup/tests/fixtures"
 GENERATOR = "scripts/generate_voicemeup_sms_cases.py"
 
@@ -191,6 +194,7 @@ def inbound(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx2, "VOICEMEUP_")
     write_fixture(
         FIXTURES / "python_voicemeup_sms_cases.json",
@@ -201,6 +205,7 @@ def main() -> None:
         send,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_signature_cases.json",
@@ -211,6 +216,7 @@ def main() -> None:
         lambda case: signature_run(case, construct),
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_inbound_cases.json",
@@ -221,6 +227,7 @@ def main() -> None:
         inbound,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
 
 

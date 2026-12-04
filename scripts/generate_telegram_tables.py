@@ -13,8 +13,8 @@
 The tables are read from the module as Python built it, not from its source:
 a key the source writes twice holds the value Python kept. Characters past
 ASCII are written as ``\\u{...}`` escapes, so that none is lost or hidden in
-the file. Run it with the interpreter the Telegram cases are captured with,
-which has ``telegramify-markdown`` installed.
+the file. Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ import mimetypes
 import platform
 from pathlib import Path
 
+from capture_pins import pins_header
 from telegramify_markdown.latex_escape.const import (
     COMBINING,
     FRAC_MAP,
@@ -36,6 +37,8 @@ from telegramify_markdown.latex_escape.const import (
 )
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 TARGET = REPOSITORY / "crates/roomkit-providers-telegram/src/render/latex/tables.rs"
 MIME = REPOSITORY / "crates/roomkit-providers-telegram/src/mime/tables.rs"
 CASEFOLD = REPOSITORY / "crates/roomkit-providers-telegram/src/inbound/casefold.rs"
@@ -190,6 +193,8 @@ def latex() -> None:
 
 
 def main() -> None:
+    # The tables are Rust sources, with no header to write the pins in.
+    pins_header(PINS_FILE)
     latex()
     mime()
     casefold()

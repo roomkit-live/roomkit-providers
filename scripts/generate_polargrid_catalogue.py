@@ -6,7 +6,8 @@ what the endpoint leaves out (the context window, the display name) from it.
 The file is each model of ``roomkit.providers.polargrid.models.MODELS`` dumped
 with ``model_dump(mode="json")``, read by the contract's ``ModelInfo``.
 
-Run it with a Python interpreter that has ``roomkit`` installed
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/polargrid_capture_requirements.txt``
 (``make python-polargrid-catalogue``).
 """
 
@@ -16,17 +17,22 @@ import json
 from pathlib import Path
 
 import roomkit
+from capture_pins import pins_header
 from polargrid.client import DEFAULT_REGION, POLARGRID_REGIONS
 from roomkit.providers.polargrid.models import CURATED_BY_ID, MODELS, REGION_ALIASES, REGIONS
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/polargrid_capture_requirements.txt"
 CATALOGUE = REPOSITORY / "crates/roomkit-providers-polargrid/catalog/models.json"
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     catalogue = {
         "generator": "scripts/generate_polargrid_catalogue.py",
         "roomkit_version": roomkit.__version__,
+        **pinned,
         "models": [model.model_dump(mode="json") for model in MODELS],
         # Every model the provider knows, a pilot and a speech model among
         # them: what a listing backfills its entries from.

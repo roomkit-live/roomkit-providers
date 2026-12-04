@@ -8,12 +8,16 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import httpx2
+from capture_pins import pins_header
 from roomkit import __version__
 from roomkit.providers.ai import AIContext, AIMessage, AITool
 from roomkit.providers.llamacpp import LlamaCppAIProvider, LlamaCppConfig
 from roomkit.providers.llamacpp._builds import ASSETS, BUILD
 from roomkit.providers.llamacpp.binary import LlamaBinary
 from roomkit.providers.openai import OpenAIAIProvider
+
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/openai_capture_requirements.txt"
 
 ROOT = Path(__file__).resolve().parents[1] / "crates/roomkit-providers-llamacpp"
 
@@ -23,6 +27,7 @@ def write(path: Path, value: object) -> None:
 
 
 async def main() -> None:
+    pinned = pins_header(PINS_FILE)
     default = LlamaCppConfig(model="example/model:Q4_K_M")
     config = LlamaCppConfig(model=default.model, enable_thinking=False, port=18080)
     sent = []
@@ -75,6 +80,7 @@ async def main() -> None:
             ROOT / "tests/fixtures/python.json",
             {
                 "roomkit_version": __version__,
+                **pinned,
                 "defaults": default.model_dump(mode="json"),
                 "catalogue": provider.available_models(),
                 "launch": args,

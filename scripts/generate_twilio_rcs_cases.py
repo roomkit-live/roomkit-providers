@@ -16,9 +16,9 @@ case by case, in three fixtures.
 - ``python_twilio_rcs_inbound_cases.json``: what ``parse_twilio_rcs_webhook``
   makes of a webhook's form (``twilio_rcs_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it in the environment its ``PINS_FILE`` pins,
+``scripts/messaging_capture_requirements.txt``. Each fixture records the
+versions and the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ from typing import Any
 import httpx2
 import twilio_rcs_inbound_cases
 import twilio_sms_signature_cases
+from capture_pins import pins_header
 from generate_twilio_sms_cases import TWILIO_SIGNATURE_NOTES
 from rcs_capture import INBOUND_NOTES, send_notes, send_run
 from roomkit.providers.twilio import TwilioRCSConfig, TwilioRCSProvider
@@ -40,6 +41,8 @@ from twilio_rcs_cases import CASES, SERVICE
 from wire_capture import Case, prepare
 
 REPOSITORY = Path(__file__).resolve().parent.parent
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/messaging_capture_requirements.txt"
 FIXTURES = REPOSITORY / "crates/roomkit-providers-twilio/tests/fixtures"
 GENERATOR = "scripts/generate_twilio_rcs_cases.py"
 
@@ -85,6 +88,7 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
+    pinned = pins_header(PINS_FILE)
     prepare(httpx2, "TWILIO_")
     write_fixture(
         FIXTURES / "python_twilio_rcs_cases.json",
@@ -95,6 +99,7 @@ def main() -> None:
         send,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_signature_cases.json",
@@ -105,6 +110,7 @@ def main() -> None:
         signature,
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_inbound_cases.json",
@@ -121,6 +127,7 @@ def main() -> None:
         lambda case: inbound_run(case, read),
         sdk=httpx2,
         http=httpx2,
+        pinned=pinned,
     )
 
 
