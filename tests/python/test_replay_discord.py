@@ -56,7 +56,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_bot(self) -> None:
         counts, wrong = await every_send()
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 108, "named": 8})
+        self.assertEqual(counts, {"as Python": 113, "named": 10})
 
     def test_a_reset_is_replayed_in_the_host_s_words(self) -> None:
         captured = '{"error": "[Errno 104] Connection reset by peer", "note": "errno 104"}'

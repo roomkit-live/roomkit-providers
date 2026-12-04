@@ -338,7 +338,7 @@ case(
     send(media(data_uri(PNG, "image/png"), "image/png", caption=CAPTION)),
     uploaded("attachment.png", len(PNG), CAPTION),
 )
-UNDECODED = "data:image/png;base64,abc"
+UNDECODED = "data:image/png;base64,QUJDM"
 case(
     "a_data_uri_that_does_not_decode",
     SENT_KIND,
@@ -346,6 +346,56 @@ case(
     CONFIG,
     send(media(UNDECODED, "image/png", caption="Look")),
 )
+# A data: URI is read as every provider reads one (parse_data_uri): base64
+# where the header's last parameter says so, in any case, its missing
+# padding repaired; percent-encoded text otherwise (RFC 2397). A base64
+# payload past repair is refused before any request.
+case(
+    "a_data_uri_of_percent_encoded_text",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(
+        media(
+            "data:text/plain;charset=utf-8,caf%C3%A9%20au%20lait",
+            "text/plain",
+            filename="note.txt",
+        )
+    ),
+    uploaded("note.txt", len("café au lait".encode())),
+)
+case(
+    "a_data_uri_of_text_that_reads_as_base64",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media("data:text/plain,abcd", "text/plain")),
+    uploaded("attachment.plain", len(b"abcd")),
+)
+case(
+    "a_data_uri_whose_marker_is_upper_case",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PNG, "image/png").replace(";base64,", ";BASE64,"), "image/png")),
+    uploaded("attachment.png", len(PNG)),
+)
+case(
+    "a_data_uri_missing_its_padding",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(data_uri(PNG, "image/png").rstrip("="), "image/png")),
+    uploaded("attachment.png", len(PNG)),
+)
+for name, payload in {
+    "a_data_uri_of_a_sign_outside_base64": "QUJD!!MTIz",
+    "a_data_uri_padded_within": "QU=JD",
+    "a_data_uri_of_no_payload": "",
+}.items():
+    case(
+        name, SENT_KIND, CALL, CONFIG, send(media(f"data:image/png;base64,{payload}", "image/png"))
+    )
 case(
     "a_data_uri_sent_again_after_a_server_error",
     SENT_KIND,

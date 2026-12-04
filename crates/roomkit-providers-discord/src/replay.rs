@@ -288,7 +288,13 @@ const ONLY_PYTHON: [Entry; 11] = [
     ),
 ];
 
-const BY_ITS_OWN_RULE: [Entry; 2] = [
+/// Why a `data:` URI of text is uploaded otherwise than Python.
+const TEXT_DATA_URI: &str = "roomkit-rs, at the revision this workspace pins, reads every \
+     data: URI's payload as base64, where RoomKit's Python reads one its header does not mark \
+     ;base64 as percent-encoded text (RFC 2397). roomkit-rs reads it so since RMK-2407: the \
+     bump of the pin to it replays these cases as Python.";
+
+const BY_ITS_OWN_RULE: [Entry; 4] = [
     (
         "the_connection_refused",
         REFUSED_AS_LOST,
@@ -307,6 +313,28 @@ const BY_ITS_OWN_RULE: [Entry; 2] = [
             does: Does::Delivers(false, Some("599  (error code: 0)")),
         },
     ),
+    (
+        "a_data_uri_of_percent_encoded_text",
+        TEXT_DATA_URI,
+        &[
+            "0 requests sent, where Python sent 1",
+            "the measures",
+            "the result",
+        ],
+        Instead {
+            requests: 0,
+            does: Does::Delivers(false, Some("invalid_media")),
+        },
+    ),
+    (
+        "a_data_uri_of_text_that_reads_as_base64",
+        TEXT_DATA_URI,
+        &["request 0: its body"],
+        Instead {
+            requests: 1,
+            does: Does::Delivers(true, None),
+        },
+    ),
 ];
 
 /// The cases answered otherwise than Python.
@@ -321,7 +349,7 @@ async fn every_call_replays_as_python() {
     let fixture = discord::read(&reset_as_on(FIXTURE, &host_reset()));
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (103, 13));
+    assert_eq!((as_python, named), (108, 15));
 }
 
 // The fixture's words of a reset, captured on Linux, are replayed in the

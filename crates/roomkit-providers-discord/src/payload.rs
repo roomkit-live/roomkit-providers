@@ -1,6 +1,7 @@
 //! What a room's event is sent to Discord as: Python's `_messages_of`,
 //! then the body discord.py writes of each `channel.send(**kwargs)`.
 
+use roomkit_ai::image::{ParseDataUriOptions, parse_data_uri};
 use roomkit_core::model::{EventContent, MediaContent, RichContent};
 use serde_json::{Map, Value, json};
 
@@ -182,8 +183,7 @@ pub(crate) fn media_in(content: &EventContent) -> Vec<&MediaContent> {
 /// send refuses with `invalid_media` before any request (Python's
 /// `_undecodable_media`).
 pub(crate) fn undecodable(media: &MediaContent) -> bool {
-    let uri = media.url.strip_prefix("data:");
-    uri.is_some_and(|uri| python_b64decode(payload_of(uri)).is_none())
+    media.url.starts_with("data:") && data_uri_bytes(&media.url).is_none()
 }
 
 /// Whether `media` is sent by a URL that alone passes the characters a
@@ -216,21 +216,22 @@ fn cut(text: &str, limit: usize) -> String {
     }
 }
 
-/// The payload of a `data:` URI past `data:`, `uri`: what follows its first
-/// comma, nothing where it has none (Python's `uri.partition(",")`).
-fn payload_of(uri: &str) -> &str {
-    uri.split_once(',').map_or("", |(_, payload)| payload)
+/// The bytes of the `data:` URI `url`, read as every provider reads one
+/// (`parse_data_uri`), `None` where it does not read (Python's
+/// `_data_uri_bytes`).
+fn data_uri_bytes(url: &str) -> Option<Vec<u8>> {
+    let (_, data) = parse_data_uri(url, ParseDataUriOptions::default()).ok()?;
+    Some(data)
 }
 
 /// The file a `data:` URI decodes to: its bytes, under the media's file
 /// name, else `attachment.<subtype>` of the URI's media type (`bin` for a
 /// type with no subtype). `None` for a URL that is no `data:` URI, and for
-/// a payload Python's `base64.b64decode` refuses (Python's
-/// `_decode_data_uri`).
+/// one that does not read (Python's `_decode_data_uri`).
 fn file_of(media: &MediaContent) -> Option<File> {
     let uri = media.url.strip_prefix("data:")?;
     let header = uri.split_once(',').map_or(uri, |(header, _)| header);
-    let data = python_b64decode(payload_of(uri))?;
+    let data = data_uri_bytes(&media.url)?;
     let named = media.filename.as_deref().filter(|name| !name.is_empty());
     let filename = named.map_or_else(|| default_filename(header), str::to_owned);
     Some(File { filename, data })
@@ -244,100 +245,27 @@ fn default_filename(header: &str) -> String {
     format!("attachment.{subtype}")
 }
 
-/// The bytes Python's `base64.b64decode(text)` reads: what is not of the
-/// alphabet is skipped, decoding stops at the padding that ends a group,
-/// and a group left unfinished is refused (`binascii.a2b_base64` out of
-/// its strict mode). `None` where Python raises: a text past ASCII, or an
-/// unfinished group.
-fn python_b64decode(text: &str) -> Option<Vec<u8>> {
-    if !text.is_ascii() {
-        return None;
-    }
-    let mut decoded = Vec::with_capacity(text.len() / 4 * 3);
-    let (mut quad, mut left, mut pads) = (0_u8, 0_u8, 0_u8);
-    for byte in text.bytes() {
-        if byte == b'=' {
-            if quad >= 2 {
-                pads += 1;
-                if quad + pads >= 4 {
-                    return Some(decoded);
-                }
-            }
-            continue;
-        }
-        let Some(value) = sextet(byte) else {
-            continue;
-        };
-        pads = 0;
-        match quad {
-            0 => left = value,
-            1 => {
-                decoded.push((left << 2) | (value >> 4));
-                left = value & 0x0f;
-            }
-            2 => {
-                decoded.push((left << 4) | (value >> 2));
-                left = value & 0x03;
-            }
-            _ => {
-                decoded.push((left << 6) | value);
-                left = 0;
-            }
-        }
-        quad = (quad + 1) % 4;
-    }
-    (quad == 0).then_some(decoded)
-}
-
-/// The six bits a sign of the base64 alphabet stands for.
-fn sextet(sign: u8) -> Option<u8> {
-    match sign {
-        b'A'..=b'Z' => Some(sign - b'A'),
-        b'a'..=b'z' => Some(sign - b'a' + 26),
-        b'0'..=b'9' => Some(sign - b'0' + 52),
-        b'+' => Some(62),
-        b'/' => Some(63),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use roomkit_core::model::{CompositeContent, EventContent, MediaContent, TextContent};
 
-    use super::{default_filename, media_in, python_b64decode, undecodable};
+    use super::{default_filename, media_in, undecodable};
 
-    // What Python's `base64.b64decode` gives of each, or `None` where it
-    // raises `binascii.Error`.
-    #[test]
-    fn base64_is_read_as_python_reads_it() {
-        let read: [(&str, Option<&[u8]>); 9] = [
-            ("aGk=", Some(b"hi")),
-            ("aGk", None),
-            ("abc", None),
-            ("a", None),
-            ("aG k=", Some(b"hi")),
-            ("aGk=trailing", Some(b"hi")),
-            ("aGVsbG8", None),
-            ("", Some(b"")),
-            ("a=b=c=d", Some(b"i\xb7")),
-        ];
-        for (text, bytes) in read {
-            assert_eq!(python_b64decode(text).as_deref(), bytes, "{text:?}");
-        }
-        assert_eq!(python_b64decode("\u{e9}"), None);
-    }
-
-    // Python's `_undecodable_media`: a media whose `data:` URI's payload
-    // `base64.b64decode` refuses; a URI of no comma holds an empty payload,
-    // which decodes.
+    // Python's `_undecodable_media`: a media whose `data:` URI
+    // `parse_data_uri` refuses. Its missing padding is repaired; a sign
+    // outside the alphabet, a padding within, no payload are refused.
     #[test]
     fn a_data_uri_that_does_not_decode_is_told_apart() {
         for (url, refused) in [
-            ("data:image/png;base64,abc", true),
-            ("data:image/png;base64,aGk=\u{e9}", true),
+            ("data:image/png;base64,abc", false),
             ("data:image/png;base64,aGk=", false),
-            ("data:image/png;base64", false),
+            ("data:image/png;base64,aG\nk=", false),
+            ("data:image/png;base64,aGk=\u{e9}", true),
+            ("data:image/png;base64,QUJD!!MTIz", true),
+            ("data:image/png;base64,QU=JD", true),
+            ("data:image/png;base64,QUJDM", true),
+            ("data:image/png;base64,", true),
+            ("data:image/png;base64", true),
             ("https://cdn.example.com/abc", false),
         ] {
             let media = MediaContent::new(url, "image/png").unwrap();
