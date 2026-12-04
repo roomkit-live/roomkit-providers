@@ -20,9 +20,9 @@ what it emitted, as RoomKit's ``InboundMessage``, and what it handed
 The comparison is the Rust replay's (``harness::discord`` of
 ``crates/roomkit-providers-client``), in its words: the requests, the
 waits, the result, the measures, and an error no provider reproduces. A
-nonce the bot draws is named ``<nonce>`` where Python's is, the same in
-each request of a case; the bot's User-Agent is the package's, where the
-fixture holds discord.py's.
+nonce the bot draws is named ``<nonce>`` where Python's is, one per
+message (``named_nonces``); the bot's User-Agent is the package's, where
+the fixture holds discord.py's.
 """
 
 from __future__ import annotations
@@ -248,7 +248,8 @@ async def replay_send(case: dict[str, Any], session: dict[str, Any], fake: Fake)
         if running is not None:
             await stopped(gateway, running)
     await fake.served()
-    replayed.seen = named_nonces(list(fake.seen))
+    statuses = [exchange["response"].get("status") for exchange in served["exchanges"]]
+    replayed.seen = named_nonces(list(fake.seen), statuses)
     return replayed
 
 
@@ -265,22 +266,33 @@ def served_as_the_rust_replay(case: dict[str, Any]) -> dict[str, Any]:
     return case
 
 
-def named_nonces(seen: list[Seen]) -> list[Seen]:
+def named_nonces(seen: list[Seen], statuses: list[int | None]) -> list[Seen]:
     """The requests `seen`, the nonce each body carries named ``<nonce>``
-    where it is a number of 64 bits, written with no leading zero, the same
-    in each request: a message sent again carries the nonce it was sent
-    with. Any other is left as sent, and compared as it is."""
-    drawn: bytes | None = None
+    where it is the message's, as the Rust replay names it: a number of 64
+    bits, written with no leading zero, the first seen since Discord took
+    the last message, an answer of success (`statuses`, the case's answers
+    in order). A message sent again carries the nonce it was sent with; a
+    composite's next part carries one drawn anew, never that of a message
+    taken, which Discord would answer with that message (``enforce_nonce``).
+    Any other is left as sent, and compared as it is."""
+    current: bytes | None = None
+    taken: set[bytes] = set()
     named = []
-    for request in seen:
+    for at, request in enumerate(seen):
         body = request.body
         for found in reversed(list(NONCE_MEMBER.finditer(body))):
             digits = found.group(1)
-            number = int(digits) < 1 << 64 and not (len(digits) > 1 and digits.startswith(b"0"))
-            drawn = drawn if drawn is not None else digits
-            if number and digits == drawn:
+            if int(digits) >= 1 << 64 or (len(digits) > 1 and digits.startswith(b"0")):
+                continue
+            if current is None and digits not in taken:
+                current = digits
+            if digits == current:
                 body = body[: found.start(1)] + NONCE + body[found.end(1) :]
         named.append(dataclasses.replace(request, body=body))
+        status = statuses[at] if at < len(statuses) else None
+        if current is not None and status is not None and 200 <= status < 300:
+            taken.add(current)
+            current = None
     return named
 
 

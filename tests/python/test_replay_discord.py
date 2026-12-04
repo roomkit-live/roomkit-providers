@@ -27,10 +27,11 @@ from discord_replay import (
     every_dispatch,
     every_send,
     fixture,
+    named_nonces,
     reset_as_on,
     started,
 )
-from fake_endpoint import Fake
+from fake_endpoint import Fake, Seen
 from pydantic import ValidationError
 from roomkit.models.delivery import InboundMessage
 from roomkit.models.event import TextContent
@@ -62,6 +63,34 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
         on_macos = reset_as_on(captured, "[Errno 54] Connection reset by peer")
         expected = '{"error": "[Errno 54] Connection reset by peer", "note": "errno 104"}'
         self.assertEqual(on_macos, expected)
+
+
+class NoncesAreNamedPerMessage(unittest.TestCase):
+    """A nonce is named where it is the message's, as the Rust replay names
+    it: the one a message is sent again with, and a composite's next part's,
+    drawn anew once Discord took the first; never that of a message taken,
+    which Discord would answer with that message."""
+
+    @staticmethod
+    def sent(nonce: str) -> Seen:
+        body = b'{"content":"x","nonce":"%s","enforce_nonce":true}' % nonce.encode()
+        return Seen("POST", "/api/v10/channels/1/messages", {}, [], body)
+
+    def named(self, nonces: list[str], statuses: list[int | None]) -> list[bool]:
+        seen = named_nonces([self.sent(nonce) for nonce in nonces], statuses)
+        return [b'"nonce":"<nonce>"' in request.body for request in seen]
+
+    def test_a_message_sent_again_keeps_its_nonce(self) -> None:
+        self.assertEqual(self.named(["11", "11"], [500, 200]), [True, True])
+
+    def test_a_composite_s_next_part_draws_its_own(self) -> None:
+        self.assertEqual(self.named(["11", "22"], [200, 200]), [True, True])
+
+    def test_the_nonce_of_a_message_taken_is_not_named(self) -> None:
+        self.assertEqual(self.named(["11", "11"], [200, 200]), [True, False])
+
+    def test_another_nonce_for_a_message_sent_again_is_not_named(self) -> None:
+        self.assertEqual(self.named(["11", "22"], [500, 200]), [True, False])
 
 
 class EveryDispatchIsReadAsPython(unittest.IsolatedAsyncioTestCase):
