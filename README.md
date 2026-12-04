@@ -420,6 +420,13 @@ finalized word when the endpoint arrived. Waiting before speaking is excluded
 from this figure. Both lines use input sample time and are shown for endpoints
 read directly from recognition. The word gap requires a word timestamp.
 
+To compare pause thresholds, run with `DEEPGRAM_ENDPOINTING_MS=300` and
+`DEEPGRAM_TRACE_ENDPOINTS=1`. The trace prints the provider signal for each
+boundary, including boundaries the room may later discard as echo. A `speech_final` result comes from
+endpointing. `UtteranceEnd` marks a gap after finalized words. The defaults
+are 600 ms for silence and 1200 ms for the word gap. Adjust the latter independently with `DEEPGRAM_UTTERANCE_END_MS`.
+Shorter intervals can also split an intentional pause within a sentence.
+
 Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
 `AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone
 supports, such as 48000. Use `DEEPGRAM_MODEL`, `ANTHROPIC_MODEL`,
@@ -427,6 +434,9 @@ supports, such as 48000. Use `DEEPGRAM_MODEL`, `ANTHROPIC_MODEL`,
 
 Append `-- --pcm question.pcm` to send one recording and hear its reply.
 The file must contain little-endian signed 16-bit mono PCM at 16 kHz.
+The player adds one second of quiet to the input. When comparing longer
+endpoint delays, include enough trailing silence in the recording for a live
+boundary to arrive before the stream closes.
 
 ### ElevenLabs speaker synthesis
 

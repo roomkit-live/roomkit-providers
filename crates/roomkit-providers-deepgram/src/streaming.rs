@@ -134,7 +134,9 @@ fn decode(
             is_final: false,
             ..TranscriptionResult::new("")
         })),
-        Some("UtteranceEnd") => Ok(word_gap(&message, pending_word_end)),
+        Some("UtteranceEnd") => {
+            Ok(word_gap(&message, pending_word_end).inspect(|_| trace_endpoint("UtteranceEnd")))
+        }
         Some("Results") => {
             let final_words = message.get("is_final").and_then(Value::as_bool) == Some(true);
             let speech_end = message.get("speech_final").and_then(Value::as_bool) == Some(true);
@@ -158,6 +160,9 @@ fn decode(
                                 .and_then(Value::as_f64);
                         }
                     }
+                    if speech_end {
+                        trace_endpoint("speech_final");
+                    }
                     r.is_speech_end = speech_end;
                     r
                 }))
@@ -172,6 +177,10 @@ fn decode(
         .into()),
         _ => Ok(None),
     }
+}
+
+fn trace_endpoint(signal: &'static str) {
+    tracing::debug!(target: "roomkit_providers_deepgram::endpoint", signal, "Deepgram endpoint");
 }
 
 // PCM input has at most two channels. Deepgram sends [index, count] and
