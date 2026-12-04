@@ -35,6 +35,15 @@ nothing has been released yet.
   keys, where an empty one was written `{}`. They refuse an event whose
   channel data holds a member's key with a value the member does not take,
   nothing written, as roomkit-rs's stores do (RMK-2471).
+- The Buzz relay source says a relay URL or a proxy whose credentials read
+  as a host in brackets without them, as RoomKit's Python source does
+  (RMK-2484): urllib refuses such a host where no address reads in it in
+  words that repeat it (`ws://[user:s3cret]` gave `'user:s3cret' does not
+  appear to be an IPv4 or IPv6 address`, `ws://user:p@[ss:s3cret]`
+  `'ss:s3cret' …`), which its error and its log now write `'***' does not
+  appear to be an IPv4 or IPv6 address`. The Python package's copy of
+  RoomKit's masking follows RoomKit's, http.client's refusal of a control
+  character in such a host among it.
 - The Messenger provider declares a Graph API refusal retryable or final,
   as RoomKit's Python `FacebookMessengerProvider` does (RMK-2488):
   retryable for a code Meta says to wait and retry on (1, 2, 4, 9, 17, 32,
@@ -238,7 +247,7 @@ nothing has been released yet.
   name in IDNA (RMK-2371). The source offers no compression, where
   websockets offers `permessage-deflate` (RMK-2373). Held to the cases
   captured on RoomKit's Python provider and source, with buzzkit 0.3.2:
-  sends 81 and 3 named, sessions and readings 275 and 4 named, websockets'
+  sends 81 and 3 named, sessions and readings 277 and 4 named, websockets'
   offer of compression set apart from each connection.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,

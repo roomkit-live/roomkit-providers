@@ -1001,6 +1001,17 @@ run(
     Attempt(unreached=True),
     given=config(relay_url="wss://user:p\uff20ss@relay.local"),
 )
+# An unencoded "@" and "[" in a password leave its tail as a host in
+# brackets, which urllib names where no address reads in it: written ***
+# too (RMK-2484).
+run(
+    "a_relay_url_whose_password_holds_an_at_sign_and_a_bracket",
+    MOVED,
+    MOVED,
+    Attempt(unreached=True),
+    Attempt(unreached=True),
+    given=config(relay_url="wss://user:p@[ss:placeholder]"),
+)
 # A URL whose port reads, with an "@" in its path: a failure's words are
 # left as they are.
 run(
@@ -1218,6 +1229,14 @@ proxied(
     UNREACHED,
     UNREACHED,
     environment={"http_proxy": "http://user:p\uff20ss@127.0.0.1:<proxy port>"},
+)
+# Credentials in brackets read as the proxy's host, which urllib names
+# where no address reads in it: written *** (RMK-2484).
+proxied(
+    "a_proxy_whose_credentials_are_in_brackets",
+    UNREACHED,
+    UNREACHED,
+    environment={"http_proxy": "http://[user:placeholder]"},
 )
 proxied(
     "a_socks_proxy",

@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_buzz_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_commit": "6dc71c5ebfdcf218e2363f4abb9e8a667ecfae9c",
  "roomkit_dirty": false,
  "buzzkit_version": "0.3.2",
  "pydantic_version": "2.13.5",
@@ -40241,6 +40241,78 @@
    }
   },
   {
+   "name": "a_relay_url_whose_password_holds_an_at_sign_and_a_bracket",
+   "kinds": [
+    "redirect"
+   ],
+   "call": "redirect",
+   "config": {
+    "relay_url": "wss://user:p@[ss:placeholder]",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ]
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "'***' does not appear to be an IPv4 or IPv6 address"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "'***' does not appear to be an IPv4 or IPv6 address"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": []
+   }
+  },
+  {
    "name": "a_relay_with_an_at_sign_in_its_path_unreachable",
    "kinds": [
     "redirect"
@@ -47387,6 +47459,83 @@
      [
       "error",
       "netloc '***' contains invalid characters under NFKC normalization"
+     ],
+     [
+      "reconnecting",
+      null
+     ]
+    ],
+    "health": {
+     "status": "stopped",
+     "error": null,
+     "messages_received": 0
+    },
+    "emitted": [],
+    "events": [],
+    "owner_commands": [],
+    "proxied": []
+   }
+  },
+  {
+   "name": "a_proxy_whose_credentials_are_in_brackets",
+   "kinds": [
+    "proxy"
+   ],
+   "call": "proxy",
+   "config": {
+    "relay_url": "ws://127.0.0.1:<port>",
+    "private_key": "704a811c0ff7b229a1eff7c93f1ee8bc56df68bef79381b079d24f45b582d0f7"
+   },
+   "ends": "stop",
+   "request": {
+    "source": {
+     "channel_id": "buzz",
+     "relay_channel_id": "6f1c2b9e-4d3a-4f5b-8c7d-0e1f2a3b4c5d",
+     "kinds": null,
+     "on_event": null,
+     "on_owner_command": null
+    },
+    "attempts": [
+     {
+      "unreached": true
+     },
+     {
+      "unreached": true
+     }
+    ],
+    "environment": {
+     "http_proxy": "http://[user:placeholder]"
+    },
+    "proxy": []
+   },
+   "expected": {
+    "connections": [],
+    "waits": [
+     {
+      "seconds": 1.0,
+      "from": "the reconnection backoff"
+     },
+     {
+      "seconds": 2.0,
+      "from": "the reconnection backoff"
+     }
+    ],
+    "statuses": [
+     [
+      "connecting",
+      null
+     ],
+     [
+      "error",
+      "'***' does not appear to be an IPv4 or IPv6 address"
+     ],
+     [
+      "reconnecting",
+      null
+     ],
+     [
+      "error",
+      "'***' does not appear to be an IPv4 or IPv6 address"
      ],
      [
       "reconnecting",

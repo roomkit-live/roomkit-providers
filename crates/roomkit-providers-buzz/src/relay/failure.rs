@@ -14,10 +14,19 @@ const PORT_NOT_A_NUMBER: &str = "Port could not be cast to integer value as";
 /// follow the network location itself.
 const NFKC_REFUSED: &str = " contains invalid characters under NFKC normalization";
 
-/// `words` as the source says them: the user information of each URL they
-/// write left out, then the part of a URL urllib names in refusing it.
+/// `ipaddress`'s words of a host in brackets in which no address reads,
+/// which urllib raises: they follow the host as `repr()` writes it.
+const NOT_AN_ADDRESS: &str = " does not appear to be an IPv4 or IPv6 address";
+
+/// `words` as the source says them: a host urllib names as no address
+/// masked, the user information of each URL they write left out, then the
+/// part of a URL urllib names in refusing it. The host is masked first, as
+/// Python masks a refused piece before it leaves user information out: an
+/// `@` of a password in it would read as the end of a URL's user
+/// information.
 pub(super) fn said(words: &str) -> String {
-    without_urllib_refusal(&without_urls_user_information(words))
+    let masked = without_address_refusal(words);
+    without_urllib_refusal(&without_urls_user_information(&masked))
 }
 
 /// `text` without the part of a URL urllib names when it cannot read it:
@@ -37,6 +46,56 @@ fn without_urllib_refusal(text: &str) -> String {
         return format!("netloc '***'{NFKC_REFUSED}");
     }
     text.to_owned()
+}
+
+/// `text` with each host urllib names as no address written `'***'`:
+/// Python's `_NOT_AN_ADDRESS`. Credentials in brackets
+/// (`ws://[user:s3cret]`), or a password's tail after an unencoded `@` and
+/// `[` (`ws://user:p@[ss:s3cret]`), read as a host in brackets, which
+/// urllib repeats where no address reads in it (`'user:s3cret' does not
+/// appear to be an IPv4 or IPv6 address`). Wherever the words stand, the
+/// leftmost string written as `repr()` writes one that ends right before
+/// them is masked, as Python's pattern finds it.
+fn without_address_refusal(text: &str) -> String {
+    let mut said = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some((before, after)) = refused_host(rest) {
+        said.push_str(before);
+        said.push_str("'***'");
+        said.push_str(NOT_AN_ADDRESS);
+        rest = after;
+    }
+    said.push_str(rest);
+    said
+}
+
+/// The leftmost host named as no address in `text`: what stands before its
+/// `repr()`, and what follows the [`NOT_AN_ADDRESS`] words after it.
+fn refused_host(text: &str) -> Option<(&str, &str)> {
+    text.char_indices()
+        .filter(|&(_, sign)| sign == '\'' || sign == '"')
+        .find_map(|(start, quote)| {
+            let host = text.get(start..)?;
+            let after = host.get(repr_length(host, quote)?..)?;
+            Some((text.get(..start)?, after.strip_prefix(NOT_AN_ADDRESS)?))
+        })
+}
+
+/// The length of the string `repr()` writes at the head of `text`, which
+/// opens with `quote`: up to the next `quote` no backslash escapes. A
+/// backslash escapes any sign but a line feed, as Python's `\\.` does;
+/// `None` where no such string stands there.
+fn repr_length(text: &str, quote: char) -> Option<usize> {
+    let mut signs = text.char_indices().skip(1);
+    while let Some((at, sign)) = signs.next() {
+        if sign == quote {
+            return Some(at + sign.len_utf8());
+        }
+        if sign == '\\' && !matches!(signs.next(), Some((_, escaped)) if escaped != '\n') {
+            return None;
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -65,6 +124,61 @@ mod tests {
             (
                 "cannot follow redirect to non-secure URI ws://u:a@s3cret@h/x",
                 "cannot follow redirect to non-secure URI ws://h/x",
+            ),
+        ] {
+            assert_eq!(said(words), shown, "{words}");
+        }
+    }
+
+    #[test]
+    fn a_host_named_as_no_address_is_said_masked() {
+        let masked = "'***' does not appear to be an IPv4 or IPv6 address";
+        for (words, shown) in [
+            (
+                "'user:s3cret' does not appear to be an IPv4 or IPv6 address",
+                masked,
+            ),
+            // repr() writes a host that holds a quote between the other.
+            (
+                "\"user:s3c'ret\" does not appear to be an IPv4 or IPv6 address",
+                masked,
+            ),
+            (
+                r"'u:s3\'c\\ret' does not appear to be an IPv4 or IPv6 address",
+                masked,
+            ),
+            (
+                "proxy: 'u:s3cret' does not appear to be an IPv4 or IPv6 address, then 'x'",
+                "proxy: '***' does not appear to be an IPv4 or IPv6 address, then 'x'",
+            ),
+            // A quote before the host's that opens no string ending there.
+            (
+                "can't: 'u:s3cret' does not appear to be an IPv4 or IPv6 address",
+                "can't: '***' does not appear to be an IPv4 or IPv6 address",
+            ),
+            (
+                "'a' does not appear to be an IPv4 or IPv6 address; \
+                 'b' does not appear to be an IPv4 or IPv6 address",
+                "'***' does not appear to be an IPv4 or IPv6 address; \
+                 '***' does not appear to be an IPv4 or IPv6 address",
+            ),
+            // No string as repr() writes one ends before the words.
+            (
+                "u:s3cret' does not appear to be an IPv4 or IPv6 address",
+                "u:s3cret' does not appear to be an IPv4 or IPv6 address",
+            ),
+            (
+                "'u:s3\\\ncret' does not appear to be an IPv4 or IPv6 address",
+                "'u:s3\\\ncret' does not appear to be an IPv4 or IPv6 address",
+            ),
+            (
+                "IPvFuture address is invalid",
+                "IPvFuture address is invalid",
+            ),
+            // Masked before a URL's user information is left out.
+            (
+                "see h://u:'p@x' does not appear to be an IPv4 or IPv6 address",
+                "see h://u:'***' does not appear to be an IPv4 or IPv6 address",
             ),
         ] {
             assert_eq!(said(words), shown, "{words}");

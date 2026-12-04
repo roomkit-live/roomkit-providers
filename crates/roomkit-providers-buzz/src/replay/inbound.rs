@@ -466,7 +466,7 @@ async fn every_session_and_every_reading_is_as_python() {
             .cloned()
     };
     let (as_python, named) = webhook::replayed_or_named(&checks, &NAMED, found);
-    assert_eq!((as_python, named), (275, 4));
+    assert_eq!((as_python, named), (277, 4));
 }
 
 /// Sessions that are not Python's: a frame less, an event of the client
