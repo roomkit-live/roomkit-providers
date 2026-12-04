@@ -1,5 +1,5 @@
 //! Feed audio and read hypotheses concurrently until Deepgram drains `CloseStream`.
-use super::{DeepgramSttProvider, transcript};
+use super::{DeepgramSttProvider, audio::Pcm, transcript};
 use futures_util::{
     SinkExt, StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -24,9 +24,10 @@ pub(super) fn recognize<'a>(
         let Some(first) = audio.try_next().await? else {
             return Ok::<Results<'_>, ChannelError>(stream::empty().boxed());
         };
+        let pcm = Pcm::chunk(&first)?;
         let url = provider
             .config
-            .stream_url(&provider.streaming_url, language, first.sample_rate);
+            .stream_url(&provider.streaming_url, language, pcm);
         let auth = format!("Token {}", provider.config.api_key);
         let mut socket = dial(url.as_str(), "authorization", &auth, "Deepgram").await?;
         let ended = first.is_final;
@@ -37,6 +38,7 @@ pub(super) fn recognize<'a>(
         let state = Session {
             socket,
             audio,
+            pcm,
             ended,
             diarize: provider.supports_diarization(),
         };
@@ -63,6 +65,7 @@ async fn send_audio(socket: &mut Socket, chunk: AudioChunk) -> Result<(), Channe
 struct Session<'a> {
     socket: Socket,
     audio: Audio<'a>,
+    pcm: Pcm,
     ended: bool,
     diarize: bool,
 }
@@ -90,6 +93,9 @@ impl Session<'_> {
                 next = self.audio.next(), if !self.ended => {
                     match next.transpose()? {
                         Some(chunk) => {
+                            if Pcm::chunk(&chunk)? != self.pcm {
+                                return Err("Deepgram STT requires a fixed sample format per stream".into());
+                            }
                             self.ended = chunk.is_final;
                             send_audio(&mut self.socket, chunk).await?;
                         }

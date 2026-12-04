@@ -29,6 +29,12 @@ async fn a_partial_arrives_before_input_ends_and_the_final_after_close_stream() 
             assert_eq!(request.headers()["authorization"], "Token fixture");
             let uri = request.uri().to_string();
             assert!(uri.contains("language=fr"));
+            assert!(uri.contains("channels=2"));
+            assert!(uri.contains("multichannel=false"));
+            assert!(uri.contains("mip_opt_out=true"));
+            assert!(uri.contains("redact=ssn"));
+            assert!(uri.contains("extra=context%3Atest"));
+            assert!(!uri.contains("filler_words"));
             assert!(uri.contains("sample_rate=24000"));
             assert!(uri.contains("diarize_model=latest"));
             assert!(!uri.contains("diarize="));
@@ -38,7 +44,7 @@ async fn a_partial_arrives_before_input_ends_and_the_final_after_close_stream() 
         .unwrap();
         assert_eq!(
             socket.next().await.unwrap().unwrap().into_data(),
-            &[1, 2][..]
+            &[1, 2, 3, 4][..]
         );
         for (text, final_) in [("bon", false), ("bonjour", true)] {
             if final_ {
@@ -56,10 +62,15 @@ async fn a_partial_arrives_before_input_ends_and_the_final_after_close_stream() 
     });
     let mut config = DeepgramConfig::new("fixture");
     config.diarize_model = Some("latest".into());
+    config.mip_opt_out = true;
+    config.redact = vec!["ssn".into()];
+    config.extra = vec!["context:test".into()];
+    config.filler_words = true;
     let mut provider = DeepgramSttProvider::new(config).unwrap();
     provider.streaming_url = url;
     let (tx, rx) = mpsc::channel(1);
-    let mut chunk = AudioChunk::new(Bytes::from_static(&[1, 2]));
+    let mut chunk = AudioChunk::new(Bytes::from_static(&[1, 2, 3, 4]));
+    chunk.channels = 2;
     chunk.sample_rate = 24_000;
     tx.send(Ok(chunk)).await.unwrap();
     let audio = stream::unfold(rx, |mut rx| async {
@@ -125,10 +136,16 @@ async fn batch_sends_urls_to_the_service_and_pcm_with_its_format() {
     let service = Router::new().route("/v1/listen", post(
         |Query(q): Query<HashMap<String,String>>, headers: HeaderMap, body: Bytes| async move {
             assert_eq!(headers["authorization"], "Token fixture");
+            assert_eq!(q["multichannel"], "false");
+            assert_eq!(q["mip_opt_out"], "true");
+            assert_eq!(q["redact"], "ssn");
+            assert_eq!(q["extra"], "context:test");
+            assert_eq!(q["filler_words"], "true");
+            assert_eq!(q["profanity_filter"], "true");
             if q["language"] == "fr" {
                 assert_eq!(q["sample_rate"], "16000");
-                assert_eq!(q["channels"], "1");
-                assert_eq!(body.as_ref(), [1,2]);
+                assert_eq!(q["channels"], "2");
+                assert_eq!(body.as_ref(), [1,2,3,4]);
             } else {
                 assert_eq!(q["language"], "en");
                 assert_eq!(serde_json::from_slice::<Value>(&body).unwrap(), json!({"url":"https://example.com/audio.wav"}));
@@ -138,9 +155,18 @@ async fn batch_sends_urls_to_the_service_and_pcm_with_its_format() {
         }
     ));
     let handler = tokio::spawn(async move { axum::serve(server, service).await.unwrap() });
-    let mut provider = DeepgramSttProvider::new(DeepgramConfig::new("fixture")).unwrap();
+    let mut config = DeepgramConfig::new("fixture");
+    config.mip_opt_out = true;
+    config.multichannel = true;
+    config.redact = vec!["ssn".into()];
+    config.extra = vec!["context:test".into()];
+    config.filler_words = true;
+    config.profanity_filter = true;
+    let mut provider = DeepgramSttProvider::new(config).unwrap();
     provider.batch_url = url;
-    let pcm = SttAudio::Chunk(AudioChunk::new(Bytes::from_static(&[1, 2])));
+    let mut stereo = AudioChunk::new(Bytes::from_static(&[1, 2, 3, 4]));
+    stereo.channels = 2;
+    let pcm = SttAudio::Chunk(stereo);
     let content = SttAudio::Content(AudioContent::new("https://example.com/audio.wav").unwrap());
     for (audio, language) in [(pcm, Some("fr")), (content, None)] {
         let result = provider.transcribe(audio, language).await.unwrap();
@@ -149,4 +175,62 @@ async fn batch_sends_urls_to_the_service_and_pcm_with_its_format() {
         assert!(result.is_final);
     }
     handler.abort();
+}
+
+#[tokio::test]
+async fn unsupported_audio_fails_before_any_request() {
+    use roomkit::voice::{AudioFrame, AudioFrameOptions};
+
+    let mut provider = DeepgramSttProvider::new(DeepgramConfig::new("fixture")).unwrap();
+    provider.batch_url = Url::parse("http://127.0.0.1:0").unwrap();
+    provider.streaming_url = Url::parse("ws://127.0.0.1:0").unwrap();
+    let mut compressed = AudioChunk::new(Bytes::from_static(&[1, 2]));
+    compressed.format = "mp3".into();
+    let frame = AudioFrame::new(
+        Bytes::from_static(&[0; 4]),
+        AudioFrameOptions {
+            sample_width: 4,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    for audio in [SttAudio::Chunk(compressed.clone()), SttAudio::Frame(frame)] {
+        let err = provider.transcribe(audio, None).await.unwrap_err();
+        assert!(err.to_string().contains("16-bit PCM"), "{err}");
+    }
+    let mut out = provider.transcribe_stream(stream::iter([Ok(compressed)]).boxed(), None);
+    let err = out.try_next().await.unwrap_err();
+    assert!(err.to_string().contains("16-bit PCM"), "{err}");
+}
+
+#[tokio::test]
+async fn a_format_change_ends_the_stream_before_the_second_chunk_is_sent() {
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut provider = DeepgramSttProvider::new(DeepgramConfig::new("fixture")).unwrap();
+    provider.streaming_url =
+        Url::parse(&format!("ws://{}/v1/listen", server.local_addr().unwrap())).unwrap();
+    let fake = tokio::spawn(async move {
+        let (tcp, _) = server.accept().await.unwrap();
+        let mut socket = tokio_tungstenite::accept_async(tcp).await.unwrap();
+        assert_eq!(
+            socket.next().await.unwrap().unwrap().into_data(),
+            &[1, 2][..]
+        );
+        assert!(!matches!(socket.next().await, Some(Ok(Message::Binary(_)))));
+    });
+    let first = AudioChunk::new(Bytes::from_static(&[1, 2]));
+    let mut second = AudioChunk::new(Bytes::from_static(&[0; 4]));
+    second.channels = 2;
+    let mut output =
+        provider.transcribe_stream(stream::iter([Ok(first), Ok(second)]).boxed(), None);
+    let err = timeout(Duration::from_secs(3), output.try_next())
+        .await
+        .unwrap()
+        .unwrap_err();
+    assert!(err.to_string().contains("fixed sample format"), "{err}");
+    drop(output);
+    timeout(Duration::from_secs(3), fake)
+        .await
+        .unwrap()
+        .unwrap();
 }

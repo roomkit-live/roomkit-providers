@@ -45,7 +45,7 @@ pub struct DeepgramConfig {
     pub diarize: bool,
     /// Return attributed speaker segments using this diarization model.
     pub diarize_model: Option<String>,
-    /// Filler-word preference.
+    /// Include filler words in prerecorded transcripts.
     pub filler_words: bool,
     /// Transcribe multiple channels.
     pub multichannel: bool,
@@ -127,16 +127,30 @@ impl DeepgramConfig {
         if let Some(model) = &self.diarize_model {
             pairs.append_pair("diarize_model", model);
         }
+        if self.mip_opt_out {
+            pairs.append_pair("mip_opt_out", "true");
+        }
+        for (key, values) in [("redact", &self.redact), ("extra", &self.extra)] {
+            for value in values {
+                pairs.append_pair(key, value);
+            }
+        }
         drop(pairs);
         url
     }
 
-    pub(crate) fn stream_url(&self, base: &Url, language: Option<&str>, sample_rate: u32) -> Url {
+    pub(crate) fn stream_url(
+        &self,
+        base: &Url,
+        language: Option<&str>,
+        pcm: crate::audio::Pcm,
+    ) -> Url {
         let mut url = self.url(base, language);
         let mut pairs = url.query_pairs_mut();
         pairs
             .append_pair("encoding", "linear16")
-            .append_pair("sample_rate", &sample_rate.to_string());
+            .append_pair("sample_rate", &pcm.rate.to_string())
+            .append_pair("channels", &pcm.channels.to_string());
         for (key, value) in [
             ("numerals", self.numerals),
             ("profanity_filter", self.profanity_filter),
@@ -167,14 +181,10 @@ impl DeepgramConfig {
         if let Some(ms) = self.utterance_end_ms {
             pairs.append_pair("utterance_end_ms", &ms.to_string());
         }
-        if self.mip_opt_out {
-            pairs.append_pair("mip_opt_out", "true");
-        }
         for (key, values) in [
             ("keywords", &self.keywords),
             ("keyterm", &self.keyterm),
             ("search", &self.search),
-            ("redact", &self.redact),
             ("replace", &self.replace),
         ] {
             for value in values {
