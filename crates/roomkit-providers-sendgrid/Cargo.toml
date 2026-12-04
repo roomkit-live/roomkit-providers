@@ -35,6 +35,8 @@ roomkit-providers-http = { workspace = true }
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.
 reqwest = { workspace = true, features = ["rustls-no-provider"] }
+# The bytes of an attached file, as the body writes them.
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 

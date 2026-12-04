@@ -26,8 +26,20 @@ TRANSPORT_AND_KEY = {
     "lost_midway": ["the result"],
     "a_refusal_that_repeats_the_key": ["the result"],
 }
+# A data: URI not marked base64, which the pinned roomkit-rs cannot read:
+# refused, where Python attaches its bytes (RMK-2458).
+NOT_BASE64 = {
+    name: ["0 requests sent", "the measures", "the result"]
+    for name in (
+        "a_data_uri_of_percent_encoded_text",
+        "a_data_uri_of_text_that_also_reads_as_base64",
+    )
+}
 SENDGRID = EmailReplays(
-    vendor="sendgrid", provider=SendGrid, config=SendGridConfig, named=TRANSPORT_AND_KEY
+    vendor="sendgrid",
+    provider=SendGrid,
+    config=SendGridConfig,
+    named={**TRANSPORT_AND_KEY, **NOT_BASE64},
 )
 # And the answers of success Python's own reader raises on.
 READER = [
@@ -51,7 +63,7 @@ class EveryCaseReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_sendgrid(self) -> None:
         counts, wrong = await every_case(SENDGRID)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 57, "named": 3})
+        self.assertEqual(counts, {"as Python": 73, "named": 5})
 
     async def test_elastic_email(self) -> None:
         counts, wrong = await every_case(ELASTICEMAIL)

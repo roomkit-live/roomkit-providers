@@ -7,6 +7,16 @@ nothing has been released yet.
 
 ### Fixed
 
+- The SendGrid provider sends a media and a composite as one email, as
+  RoomKit's Python `SendGridProvider` does (RMK-2415): every part in its
+  place, in order; a link written in the bodies, never fetched; a `data:`
+  URI's bytes attached, a picture among them shown in the HTML by its
+  `cid:`. Each failed with `empty_message`. A reference or a `data:` URI
+  that does not decode is refused with `invalid_media`, a template without
+  a body with `empty_message`, both final, where it was sent as `None`.
+  Until the roomkit-rs pin moves (RMK-2458), a `data:` URI not marked
+  base64 is refused with `invalid_media` too, where Python attaches its
+  percent-encoded bytes.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another
