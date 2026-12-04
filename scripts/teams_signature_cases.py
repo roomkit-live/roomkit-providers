@@ -5,18 +5,20 @@ Emulator's tokens, the keys Microsoft publishes, and the claims PyJWT reads.
 
 Each case serves its own documents in place of Microsoft's (the OpenID
 configurations and the JWKS they name) and is decided at one instant,
-``NOW``. The tokens are signed with keys made when the cases are loaded.
+``NOW``. The tokens are signed with test-only keys the Teams crate's
+fixtures hold, never a key of any bot: two runs write the same bytes.
 """
 
 from __future__ import annotations
 
 import base64
 import json
+from pathlib import Path
 from typing import Any
 
 import jwt
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec, padding
 from jwt.algorithms import ECAlgorithm, RSAAlgorithm
 from wire_capture import Case, registrar
 
@@ -36,10 +38,19 @@ EMULATOR_CONFIGURATION = (
 CHANNEL_KEYS = "https://login.botframework.com/v1/.well-known/keys"
 EMULATOR_KEYS = "https://login.microsoftonline.com/common/discovery/v2.0/keys"
 
-KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-OTHER = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-SHORT = rsa.generate_private_key(public_exponent=65537, key_size=1024)
-CURVE = ec.generate_private_key(ec.SECP256R1())
+FIXTURES = Path(__file__).resolve().parent.parent / "crates/roomkit-providers-teams/tests/fixtures"
+
+
+def test_key(name: str) -> Any:
+    """The test-only private key ``FIXTURES`` holds as ``name`` (PKCS #8, DER)."""
+    return serialization.load_der_private_key((FIXTURES / name).read_bytes(), password=None)
+
+
+# Two RSA keys of 2048 bits, one of 1024, and one on the P-256 curve.
+KEY = test_key("test-only-rsa-pkcs8.der")
+OTHER = test_key("test-only-rsa-other-pkcs8.der")
+SHORT = test_key("test-only-rsa-1024-pkcs8.der")
+CURVE = test_key("test-only-ec-p256-pkcs8.der")
 
 
 def published(key: Any, kid: str, **fields: Any) -> dict[str, Any]:
