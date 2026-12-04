@@ -41,11 +41,10 @@ from collections.abc import Awaitable, Callable
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
-from roomkit.models.delivery import InboundMessage, ProviderResult
-from roomkit.models.event import RoomEvent
+from roomkit.models import InboundMessage, ProviderResult, RoomEvent
 from roomkit.providers.ai import ProviderError
 from roomkit.providers.buzz import BuzzRelayProvider as RoomKitBuzzRelayProvider
-from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
+from roomkit.sources import BaseSourceProvider, EmitCallback, SourceStatus
 
 from .. import _native, _process
 from .._unheld import held, unheld

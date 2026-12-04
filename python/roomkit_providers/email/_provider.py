@@ -17,10 +17,9 @@ from contextlib import suppress
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel
-from roomkit.models.delivery import ProviderResult
-from roomkit.models.event import RoomEvent
+from roomkit.models import ProviderResult, RoomEvent
 from roomkit.providers.email import EmailProvider as RoomKitEmailProvider
-from roomkit.telemetry.noop import NoopTelemetryProvider
+from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit

@@ -27,13 +27,12 @@ from contextlib import suppress
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
-from roomkit.models.delivery import InboundMessage, ProviderResult
-from roomkit.models.event import RoomEvent
+from roomkit.models import InboundMessage, ProviderResult, RoomEvent
 from roomkit.providers.http import HTTPProvider as RoomKitHTTPProvider
-from roomkit.providers.utils import extract_event_text
-from roomkit.telemetry.noop import NoopTelemetryProvider
+from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
+from .._event_text import extract_event_text
 from ..llm._failure import failing_as_roomkit
 from ._config import Config, Veiled
 

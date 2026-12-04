@@ -11,8 +11,8 @@ repository for Linux x86_64 and macOS arm64.
 
 ## Installation
 
-The package asks for `roomkit>=0.117.0.dev0,<0.120`: RoomKit 0.117 or 0.118,
-which PyPI holds, or its repository's main. Install RoomKit first, then build a
+The package asks for `roomkit>=0.118.0,<0.120`: RoomKit 0.118, which PyPI
+holds, or its repository's main. Install RoomKit first, then build a
 wheel and install it:
 
 ```sh

@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 # A provider is a RoomKit provider: RoomKit's interface, models and
 # exceptions. The range is the one the package is tested against.
-dependencies = ["roomkit>=0.117.0.dev0,<0.120"]
+dependencies = ["roomkit>=0.118.0,<0.120"]
 # What is true of the wheel: the licenses of every crate its extension
 # links, each taken under MIT where it offers it
 # (`scripts/native-notices.py check` holds the expression to them).
