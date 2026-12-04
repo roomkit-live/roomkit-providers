@@ -123,6 +123,11 @@ impl Session<'_> {
 fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, ChannelError> {
     let message: Value = serde_json::from_str(text)?;
     match message.get("type").and_then(Value::as_str) {
+        Some("SpeechStarted") => Ok(Some(TranscriptionResult {
+            is_speech_start: true,
+            is_final: false,
+            ..TranscriptionResult::new("")
+        })),
         Some("Results") => {
             let final_words = message.get("is_final").and_then(Value::as_bool) == Some(true);
             let speech_end = message.get("speech_final").and_then(Value::as_bool) == Some(true);
@@ -155,6 +160,14 @@ fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, Chan
 mod tests {
     use super::decode;
     use serde_json::json;
+
+    #[test]
+    fn speech_started_precedes_words() {
+        let message = r#"{"type":"SpeechStarted","channel":[0],"timestamp":0.3}"#;
+        let event = decode(message, false).unwrap().unwrap();
+        assert!(event.is_speech_start);
+        assert!(!event.is_final && !event.is_speech_end && event.text.is_empty());
+    }
 
     #[test]
     fn a_pause_can_follow_a_final_segment_without_repeating_words() {

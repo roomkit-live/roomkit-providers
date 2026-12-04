@@ -5,26 +5,24 @@
 )]
 
 mod conversation;
+mod device;
 mod input;
-#[path = "../../crates/roomkit-providers-elevenlabs/examples/tts_elevenlabs_speaker/output.rs"]
-mod output;
-mod utterance;
 
 use conversation::Conversation;
-use futures_util::TryStreamExt;
+use device::{Device, Heard};
 use roomkit::{
     ChannelError,
-    voice::{SttProvider, TtsProvider},
+    model::EventContent,
+    voice::{SttProvider, TtsProvider, VoiceSession, pipeline::DuplexTurns},
 };
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointing};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
-use std::env;
-use tokio::io::AsyncWriteExt;
+use std::{env, sync::Arc};
 
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
-    let input = input::Input::from_args()?;
+    let input = input::from_args()?;
     let mut config = DeepgramConfig::new(env::var("DEEPGRAM_API_KEY")?);
     config.model = env::var("DEEPGRAM_MODEL").unwrap_or_else(|_| "nova-3".into());
     config.language = env::var("STT_LANGUAGE").unwrap_or_else(|_| "fr".into());
@@ -42,35 +40,56 @@ async fn main() -> Result<(), ChannelError> {
     let voice = env::var("ELEVENLABS_VOICE_ID").ok();
 
     let room = Conversation::open(claude).await?;
+    let session = room.session()?;
+    let (device, audio) = Device::open(Arc::clone(&session), input).await?;
+    let turns = DuplexTurns::new(stt.transcribe_stream(audio, None));
+    println!("Listening. Speak over the reply to interrupt. Press Ctrl+C to quit.");
     let result = tokio::select! {
-        result = converse(input, &room, &stt, &tts, voice.as_deref()) => result,
+        result = converse(turns, &room, &device, &session, &tts, voice.as_deref()) => result,
+        failed = device.failed() => failed,
         stopped = tokio::signal::ctrl_c() => stopped.map_err(Into::into),
     };
-    let closed = room.close().await;
-    result.and(closed)
+    let closed = device.close().await;
+    result.and(closed).and(room.close().await)
 }
 
 async fn converse(
-    mut input: input::Input,
+    mut turns: DuplexTurns<'_>,
     room: &Conversation,
-    stt: &impl SttProvider,
+    device: &Device,
+    session: &VoiceSession,
     tts: &impl TtsProvider,
     voice: Option<&str>,
 ) -> Result<(), ChannelError> {
-    while let Some(audio) = input.next_turn()? {
-        println!("Listening. Pause to send your turn. Press Ctrl+C to quit.");
-        let Some(words) = utterance::listen(stt.transcribe_stream(audio, None)).await? else {
-            return Err("Deepgram closed the stream before the end of a spoken turn".into());
-        };
+    while let Some(words) = turns.next_turn().await? {
         println!("You: {words}");
-        let reply = room.reply(words).await?;
-        println!("Claude: {reply}");
-        let mut speech = tts.synthesize_stream(&reply, voice, None);
-        let mut speaker = output::Output::open(false)?;
-        while let Some(chunk) = speech.try_next().await? {
-            speaker.writer.write_all(&chunk.data).await?;
+        let (answer, superseded) = turns.during_reply(room.reply(words)).await?;
+        let EventContent::Text(text) = &answer.content else {
+            return Err("expected a spoken answer".into());
+        };
+        println!("Claude: {}", text.body);
+        let start = device.begin();
+        if superseded {
+            room.superseded(&answer).await?;
+            continue;
         }
-        speaker.finish().await?;
+        if turns
+            .during_playback(
+                &text.body,
+                || device.guard(start),
+                device.speak(tts, &text.body, voice, start),
+            )
+            .await?
+        {
+            match device.interrupt(start) {
+                Heard::Nothing => room.superseded(&answer).await?,
+                Heard::Part { ms, percentage } => {
+                    println!("Interrupted after {ms} ms.");
+                    room.interrupted(&answer, ms, percentage, session).await?;
+                }
+                Heard::All => (),
+            }
+        }
     }
     Ok(())
 }

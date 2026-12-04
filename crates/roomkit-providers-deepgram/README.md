@@ -27,7 +27,8 @@ for the language to use the configured one.
 `transcribe_stream` accepts a stream of `AudioChunk`s. Check
 `TranscriptionResult.is_final` before committing the words to a transcript.
 A single utterance can contain several final segments. For a voice agent,
-collect those segments until `is_speech_end` is true. Deepgram raises this
+listen for `is_speech_start` to detect speech before any words are available,
+and collect final segments until `is_speech_end` is true. Deepgram raises this
 flag on `speech_final`, including a boundary with no new words. Set
 `DeepgramConfig.endpointing` to choose how much silence ends the utterance.
 The result carries the detected language when Deepgram reports it.

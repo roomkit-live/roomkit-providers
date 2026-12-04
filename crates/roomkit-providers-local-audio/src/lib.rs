@@ -144,6 +144,13 @@ impl LocalAudioBackend {
     pub fn on_audio_played(&self, callback: AudioPlayedCallback) -> Box<dyn FnOnce() + Send> {
         self.observers.played.add(callback)
     }
+    /// Cumulative mono response samples rendered for this session, excluding device silence.
+    #[doc(hidden)]
+    pub fn rendered_samples(&self, session: &VoiceSession) -> u64 {
+        self.media().map_or(0, |media| {
+            media.with_speaker(session, |s| s.rendered_samples)
+        })
+    }
     /// Gate microphone delivery for this participant independently of explicit mute.
     pub fn set_input_gated(&self, session: &VoiceSession, gated: bool) {
         if let Some(m) = self.media() {

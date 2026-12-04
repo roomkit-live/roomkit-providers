@@ -139,3 +139,18 @@ fn rejected_packets_do_not_restart_the_idle_timer() {
     }
     assert_eq!(render(&mut s).1.written, BLOCK);
 }
+
+#[test]
+fn rendered_count_excludes_padding_and_flushed_audio() {
+    let mut speaker = default_speaker();
+    append(&mut speaker, 3);
+    speaker.end();
+    assert_eq!(speaker.render(&mut [0; 2]).written, 2);
+    speaker.interrupt();
+    assert_eq!(render(&mut speaker).0, [0; BLOCK]);
+    assert_eq!(speaker.rendered_samples, 2);
+    append(&mut speaker, 1);
+    speaker.end();
+    assert_eq!(render(&mut speaker).1.written, 1);
+    assert_eq!(speaker.rendered_samples, 3);
+}

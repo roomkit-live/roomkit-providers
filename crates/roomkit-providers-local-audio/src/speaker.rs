@@ -19,6 +19,7 @@ pub(super) struct Speaker {
     complete: bool,
     pub(super) playing: bool,
     pub(super) underruns: u64,
+    pub(super) rendered_samples: u64,
 }
 
 pub(super) struct Played {
@@ -40,6 +41,7 @@ impl Speaker {
             complete: false,
             playing: false,
             underruns: 0,
+            rendered_samples: 0,
         }
     }
 
@@ -113,6 +115,7 @@ impl Speaker {
             self.phase = Playback::Draining;
         }
         played.written = output.len().min(self.samples.len());
+        self.rendered_samples = self.rendered_samples.saturating_add(played.written as u64);
         for (dest, sample) in output.iter_mut().zip(self.samples.drain(..played.written)) {
             *dest = sample;
         }
