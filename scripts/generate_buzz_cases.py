@@ -147,7 +147,7 @@ class Pace:
             self.heartbeats += 1
             await self.beats.acquire()
             return
-        if caller != "start":
+        if caller != "_wait_to_reconnect":
             raise AssertionError(f"a wait of {seconds} s from {caller}")
         self.waits.append({"seconds": float(seconds), "from": "the reconnection backoff"})
         self.backoffs += 1
@@ -163,7 +163,8 @@ class Pace:
 
 class SourceWaits:
     """The ``asyncio`` module as ``roomkit.sources.buzz`` reads it: its
-    ``sleep`` recorded in the case's ``Pace`` and not taken."""
+    ``sleep`` and the reconnection backoff's ``wait_for`` recorded in the
+    case's ``Pace`` and not taken."""
 
     def __init__(self) -> None:
         self.pace = Pace(1)
@@ -173,6 +174,23 @@ class SourceWaits:
 
     def sleep(self, delay: float, result: Any = None) -> Any:
         return self.pace.taken(sys._getframe(1).f_code.co_name, delay)
+
+    # asyncio.wait_for's own signature, which the source calls.
+    async def wait_for(self, awaited: Any, timeout: float) -> Any:  # noqa: ASYNC109
+        """The source's backoff, a wait for its stop (RMK-2408): over at the
+        stop, as the source's own is, or once ``Pace`` let the backoff
+        elapse, which raises ``TimeoutError`` as ``asyncio.wait_for``
+        does."""
+        stopped = asyncio.ensure_future(awaited)
+        paced = asyncio.ensure_future(self.pace.taken(sys._getframe(1).f_code.co_name, timeout))
+        done, pending = await asyncio.wait({stopped, paced}, return_when=asyncio.FIRST_COMPLETED)
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
+        if stopped in done:
+            return stopped.result()
+        paced.result()
+        raise TimeoutError
 
 
 class ClientWaits:
