@@ -304,6 +304,14 @@ case(
     taken(),
 )
 case(
+    "a_data_uri_of_plain_text",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media("data:text/plain,hello", "text/plain")),
+    taken(),
+)
+case(
     "an_upload_to_a_recipient_beyond_ascii",
     SENT,
     MESSENGER_SEND,

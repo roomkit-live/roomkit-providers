@@ -192,10 +192,7 @@ impl<P: Buzzes + Sync> Kind<P> for BuzzCall {
                     thread_id,
                 } => {
                     let mut event = delivery::event_of((**content).clone());
-                    if let Some(thread_id) = thread_id {
-                        let thread_id = Value::from(thread_id.as_str());
-                        event.channel_data.insert("thread_id".to_owned(), thread_id);
-                    }
+                    event.channel_data.thread_id.clone_from(thread_id);
                     provider.sent(&event, to).await
                 }
                 Asked::SendReaction {

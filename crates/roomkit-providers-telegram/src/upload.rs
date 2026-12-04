@@ -6,10 +6,6 @@
 
 use roomkit_core::rules::transcript::parse_data_uri;
 
-/// The type a `data:` URI declaring none is read as, with no fallback:
-/// Python's `parse_data_uri`'s.
-const DEFAULT_TYPE: &str = "image/png";
-
 /// The file a media is uploaded as.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Upload {
@@ -60,79 +56,14 @@ fn is_link(url: &str) -> bool {
     head.starts_with("http://") || head.starts_with("https://")
 }
 
-/// The media type and the bytes of the `data:` URI `url`, its type the
-/// header's, else `fallback`, else `image/png`: a payload in base64 where
-/// the header's last parameter says so, in any case, white space around it
-/// aside; else percent-encoded octets. `None` where Python's
-/// `parse_data_uri` raises: no `data:` URI, no payload, a base64 payload
-/// that does not decode.
+/// The media type and the bytes of the `data:` URI `url`, as the core's
+/// `parse_data_uri` reads them, Python's: its type the header's, else
+/// `fallback`, else `image/png`; a payload in base64 where the header's
+/// last parameter says so, else percent-encoded octets. `None` where
+/// Python's raises: no `data:` URI, no payload, a base64 payload that does
+/// not decode.
 fn data_uri(url: &str, fallback: &str) -> Option<(String, Vec<u8>)> {
-    let rest = url.strip_prefix("data:")?;
-    let (header, payload) = rest.split_once(',').unwrap_or((rest, ""));
-    if is_base64(header) {
-        // The core reads a base64 payload as Python's `_base64_payload`.
-        return parse_data_uri(url, Some(fallback)).ok();
-    }
-    if payload.is_empty() {
-        return None;
-    }
-    let declared = header.split(';').next().unwrap_or_default();
-    let kind = [declared, fallback]
-        .into_iter()
-        .find(|kind| !kind.is_empty())
-        .unwrap_or(DEFAULT_TYPE);
-    Some((kind.to_owned(), percent_decoded(payload)))
-}
-
-/// Whether a `data:` URI's header, past `data:`, says its payload is
-/// base64: Python's `is_base64_data_uri`.
-fn is_base64(header: &str) -> bool {
-    let last = header.split(';').skip(1).last();
-    last.is_some_and(|parameter| {
-        parameter
-            .trim_matches(python_space)
-            .eq_ignore_ascii_case("base64")
-    })
-}
-
-/// Whether `c` is white space as Python's `str.strip()` reads it: Unicode's,
-/// and the separators U+001C to U+001F, which Rust's `char::is_whitespace`
-/// does not count.
-fn python_space(c: char) -> bool {
-    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
-}
-
-/// The octets a percent-encoded `payload` writes: its UTF-8 bytes, each `%`
-/// and two hex digits read as the byte they name, any other `%` kept as
-/// written, as Python's `urllib.parse.unquote_to_bytes` reads them.
-fn percent_decoded(payload: &str) -> Vec<u8> {
-    let bytes = payload.as_bytes();
-    let mut decoded = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
-        let escape = bytes.get(at + 1..at + 3).filter(|_| byte == b'%');
-        if let Some(named) = escape.and_then(hex_byte) {
-            decoded.push(named);
-            at += 3;
-        } else {
-            decoded.push(byte);
-            at += 1;
-        }
-    }
-    decoded
-}
-
-/// The byte two ASCII hex digits name, `None` for anything else.
-fn hex_byte(digits: &[u8]) -> Option<u8> {
-    let [high, low] = digits else {
-        return None;
-    };
-    let value = |digit: u8| {
-        char::from(digit)
-            .to_digit(16)
-            .and_then(|v| u8::try_from(v).ok())
-    };
-    Some(value(*high)? << 4 | value(*low)?)
+    parse_data_uri(url, Some(fallback)).ok()
 }
 
 /// Whether `c` is a control character a form part's header cannot hold,

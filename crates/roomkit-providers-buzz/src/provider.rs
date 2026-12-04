@@ -207,7 +207,7 @@ fn text_of(content: &EventContent) -> &str {
 /// The event `channel_data.thread_id` names, where it is one: 64 hex
 /// digits, in either case.
 fn reply_root(event: &RoomEvent) -> Option<&str> {
-    let thread_id = event.channel_data.get("thread_id")?.as_str()?;
+    let thread_id = event.channel_data.thread_id.as_deref()?;
     let hex = thread_id.bytes().all(|byte| byte.is_ascii_hexdigit());
     (thread_id.len() == 64 && hex).then_some(thread_id)
 }

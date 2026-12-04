@@ -305,6 +305,14 @@ case(
     accepted(),
 )
 case(
+    "a_data_uri_of_plain_text",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:text/plain,hello", "text/plain")),
+    accepted(),
+)
+case(
     "a_composite_in_order",
     SENT,
     EMAIL_SEND,

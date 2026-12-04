@@ -70,7 +70,7 @@ impl BotFrameworkTeams {
     ) -> ProviderResult {
         let text = text_of(&event.content);
         // Python's `event.channel_data.thread_id`, when it is not empty.
-        let thread = event.channel_data.get("thread_id").and_then(Value::as_str);
+        let thread = event.channel_data.thread_id.as_deref();
         let thread = thread.filter(|thread| !thread.is_empty());
         let started = Instant::now();
         match self.posted(reference, text, thread).await {
