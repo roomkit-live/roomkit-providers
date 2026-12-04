@@ -23,7 +23,7 @@ use roomkit_core::model::{Metadata, ProviderResult};
 use roomkit_providers_client::delivery::{
     self, json_of, python_str, record_send_ms, refused_as_said,
 };
-use roomkit_providers_client::failure::own;
+use roomkit_providers_client::failure::{own, retryable_status};
 use roomkit_providers_client::multipart::{self, Part};
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{
@@ -474,7 +474,7 @@ impl TelegramBotApi {
             return refused_by(&self.exit, &answered);
         }
         let Some(answer) = json_of(&answered.body) else {
-            return delivery::failed("invalid_response");
+            return unreadable();
         };
         record_send_ms(NAME, started);
         result_of(answer, shape, want_result)
@@ -495,6 +495,12 @@ fn json_headers(base: &HeaderMap) -> HeaderMap {
     headers
 }
 
+/// Python's `_unreadable`: a success whose body the provider cannot read,
+/// final, since Telegram may have sent the message (RFC §6.7).
+fn unreadable() -> ProviderResult {
+    delivery::final_refusal("invalid_response")
+}
+
 /// The result of a request that got no answer: `timeout`, or the name of
 /// what httpx raises, never its words (they name the URL, which holds the
 /// token).
@@ -511,8 +517,15 @@ fn unanswered(failure: &Failure) -> ProviderResult {
 /// Python's `_parse_error`: an answer whose status is no success, read as
 /// the Bot API's error (`telegram_<error_code>`, the status where it names
 /// none, and its `description`), or `http_<status>` where its body is no
-/// JSON object.
+/// JSON object; declared retryable by the status.
 fn refused_by(exit: &Exit, answered: &Answered) -> ProviderResult {
+    let status = answered.status;
+    delivery::refused_with_status(status, said_by(exit, answered))
+}
+
+/// What `answered`, an answer whose status is no success, says of the
+/// refusal, as `refused_by` reads it.
+fn said_by(exit: &Exit, answered: &Answered) -> ProviderResult {
     let status = answered.status;
     let Some(Value::Object(body)) = json_of(&answered.body) else {
         return delivery::failed(format!("http_{status}"));
@@ -558,26 +571,32 @@ fn valid(result: &Value, shape: Shape) -> bool {
 /// The result an answer of success says, as Python's `_request` reads it.
 fn result_of(answer: Value, shape: Option<Shape>, want_result: bool) -> ProviderResult {
     let Value::Object(mut answer) = answer else {
-        return delivery::failed("invalid_response");
+        return unreadable();
     };
     if answer.get("ok") != Some(&Value::Bool(true)) {
         let code = answer.get("error_code").filter(|code| is_int(Some(code)));
         let Some(code) = code else {
-            return delivery::failed("invalid_response");
+            return unreadable();
         };
         let description = answer
             .get("description")
             .and_then(Value::as_str)
             .unwrap_or("");
+        // Telegram's error_code is the HTTP status it stands for.
+        let status = code.as_u64().and_then(|code| u16::try_from(code).ok());
+        let retryable = status.is_some_and(retryable_status);
         let mut result = delivery::failed(format!("telegram_{code}"));
-        result.metadata = Metadata::from_iter([("description".to_owned(), json!(description))]);
+        result.metadata = Metadata::from_iter([
+            ("description".to_owned(), json!(description)),
+            ("retryable".to_owned(), json!(retryable)),
+        ]);
         return result;
     }
     let Some(result) = answer.remove("result") else {
-        return delivery::failed("invalid_response");
+        return unreadable();
     };
     if shape.is_some_and(|shape| !valid(&result, shape)) {
-        return delivery::failed("invalid_response");
+        return unreadable();
     }
     let message_id = result.as_object().map_or_else(String::new, |m| {
         m.get("message_id").map_or_else(String::new, python_str)

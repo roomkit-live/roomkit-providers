@@ -12,7 +12,7 @@ use roomkit_ai::ProviderError;
 use roomkit_core::model::{ProviderResult, RoomEvent};
 use roomkit_core::rules::python_repr;
 use roomkit_providers_client::delivery::{self, python_str, record_send_ms};
-use roomkit_providers_client::failure::{MESSAGE_LIMIT, told};
+use roomkit_providers_client::failure::{MESSAGE_LIMIT, retryable_status, told};
 use roomkit_providers_client::{Exit, Failure, multipart};
 use serde_json::{Value, json};
 
@@ -296,23 +296,31 @@ impl DiscordBot {
     /// warning Python logs of it: a `DiscordException` in its words,
     /// cleaned of the token; a request that got no answer in aiohttp's,
     /// the name of its class where it has none (Python's `_error_text`),
-    /// which the warning leaves out. What else it raised is an error.
+    /// which the warning leaves out. A refusal Discord answered declares
+    /// whether a retry may mend it by its status, as Python's `_failed`;
+    /// the others declare nothing. What else it raised is an error.
     fn as_result(&self, looked: Looked, stage: Stage) -> Result<Warned, ChannelError> {
-        let (said, error) = match looked {
-            Looked::Raised(Raised::Refused(Refusal { said, .. })) | Looked::Invalid(said) => {
+        let (said, failed) = match looked {
+            Looked::Raised(Raised::Refused(Refusal { said, status })) => {
                 let said = self.rest.exit.out_of(&said);
-                (said.clone(), said)
+                let failed = delivery::refused_with_status(status, delivery::failed(&*said));
+                (said, failed)
+            }
+            Looked::Invalid(said) => {
+                let said = self.rest.exit.out_of(&said);
+                let failed = delivery::failed(&*said);
+                (said, failed)
             }
             Looked::Raised(Raised::Unanswered(unanswered)) => {
-                let error = unanswered.error().to_owned();
-                (unanswered.said, error)
+                let failed = delivery::failed(unanswered.error());
+                (unanswered.said, failed)
             }
             other @ (Looked::Raised(Raised::Unread(_)) | Looked::Unread(_)) => {
                 return Err(self.raised(other));
             }
         };
         let warning = stage.warning(&said);
-        Ok((delivery::failed(error), Some(warning)))
+        Ok((failed, Some(warning)))
     }
 
     /// What discord.py raised, as an error.
@@ -322,7 +330,7 @@ impl DiscordBot {
                 Raised::Unanswered(Unanswered { failure, .. }) | Raised::Unread(failure),
             ) => failure,
             Looked::Raised(Raised::Refused(Refusal { status, said })) => {
-                let retryable = status == 429 || status >= 500;
+                let retryable = retryable_status(status);
                 Failure::said(vec![told(said, MESSAGE_LIMIT)], retryable, Some(status))
             }
             Looked::Invalid(said) => Failure::said(vec![told(said, MESSAGE_LIMIT)], false, None),
@@ -446,6 +454,7 @@ impl DiscordProvider for DiscordBot {
 #[cfg(test)]
 mod tests {
     use roomkit::providers::discord::DiscordProvider;
+    use roomkit_ai::ProviderError;
     use roomkit_core::model::{ChannelId, EventContent, TextContent};
     use roomkit_providers_client::harness::discord::{self, GatewayFake, Session, event};
     use roomkit_providers_client::harness::fake::{Fake, Reply};
@@ -529,6 +538,50 @@ mod tests {
             let said = warned.split_once(": ").unwrap().1;
             assert_eq!(sent.error.as_deref(), Some(said));
             assert_eq!(warning.as_deref(), Some(warned));
+        }
+    }
+
+    // Python's `_failed` declares a refused send retryable by its status,
+    // the rule every provider shares: a conflict or a timeout Discord
+    // answered may pass on a retry, as a rate limit or a server error.
+    #[tokio::test]
+    async fn a_refused_send_is_declared_retryable_by_its_status() {
+        let cases = [
+            (408, true),
+            (409, true),
+            (503, true),
+            (403, false),
+            (404, false),
+        ];
+        for (status, retryable) in cases {
+            let said = json!({"message": "refused", "code": 0});
+            let replies = vec![
+                answer(200, &[], &json!({"id": "123", "type": 0})),
+                answer(status, &[], &said),
+            ];
+            let fake = Fake::serving(replies).await;
+            let gateway = gateway();
+            gateway.shared().set_status(GatewayStatus::Connected);
+            let mut bot = DiscordBot::new(&gateway).unwrap();
+            bot.point_at(fake.address);
+            let sent = DiscordProvider::send(&bot, &hello(), "123").await.unwrap();
+            assert_eq!(sent.metadata["retryable"], json!(retryable), "{status}");
+        }
+    }
+
+    // A reaction Discord refuses is an error retryable by the same rule.
+    #[tokio::test]
+    async fn a_refused_reaction_is_an_error_retryable_by_its_status() {
+        for (status, retryable) in [(408, true), (409, true), (403, false)] {
+            let said = json!({"message": "refused", "code": 0});
+            let fake = Fake::serving(vec![answer(status, &[], &said)]).await;
+            let gateway = gateway();
+            gateway.shared().set_status(GatewayStatus::Connected);
+            let mut bot = DiscordBot::new(&gateway).unwrap();
+            bot.point_at(fake.address);
+            let raised = bot.send_reaction("123", "456", "👍").await.unwrap_err();
+            let error = raised.downcast_ref::<ProviderError>().unwrap();
+            assert_eq!(error.retryable, retryable, "{status}");
         }
     }
 
