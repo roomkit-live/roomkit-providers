@@ -271,3 +271,5 @@ fn prebuffer_must_fit_in_the_speaker_queue() {
 
 #[path = "tests/shared_capture.rs"]
 mod shared_capture;
+
+mod streamed_audio;

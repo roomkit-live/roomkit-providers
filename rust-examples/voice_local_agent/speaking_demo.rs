@@ -1,19 +1,26 @@
 //! Three final STT transcripts in one room. Only the direct question goes to synthesis.
-use super::{
-    assistant::Assistant, conversation::Conversation, output::Text, playback, timing::ReplyTiming,
-};
+use super::assistant::Assistant;
+#[cfg(test)]
+use super::{conversation::Conversation, playback, timing::ReplyTiming};
+use futures_util::stream::BoxStream;
 use futures_util::{StreamExt, TryStreamExt, stream};
+#[cfg(test)]
 use roomkit::model::ChannelType;
+use roomkit::model::{AudioContent, ChannelId, ParticipantId, RoomId};
 use roomkit::{
-    ChannelError,
-    voice::{TranscriptionResult, pipeline::DuplexTurns},
+    ChannelError, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware,
+    voice::{
+        AudioChunk, SttAudio, SttProvider, TranscriptionResult, TtsContext, TtsProvider,
+        VoiceFuture, VoiceSession,
+    },
 };
 use roomkit_ai::{
     AiRole, ClassifierSpeakPolicy, ClassifierSpeakPolicyOptions, MockAiProvider,
     MockAiProviderOptions, MockClassifier, MockClassifierOptions,
     classifiers::{Script, ScriptedAnswer},
 };
-use std::sync::Arc;
+use roomkit_realtime::MockRealtimeTransport;
+use std::sync::{Arc, Mutex, PoisonError};
 
 const CONTEXT: &str = "The meeting is in the library.";
 const QUESTION: &str = "Claude, where is the meeting?";
@@ -38,16 +45,8 @@ pub(super) async fn run() -> Result<(), ChannelError> {
         streaming: true,
         ..Default::default()
     });
-    let room = Conversation::open(
-        Assistant::Fixed(model.clone(), Some(Arc::new(policy))),
-        ChannelType::VOICE,
-    )
-    .await?;
-    let mut synthesized = Vec::new();
     println!("Offline demo | scripted STT, classifier, language model and speech output");
-    let result = replay(&room, &mut synthesized).await;
-    room.close().await?;
-    result?;
+    let synthesized = replay(Assistant::Fixed(model.clone(), Some(Arc::new(policy)))).await?;
     let calls = model.calls();
     let [call] = calls.as_slice() else {
         return Err("expected one model call for the direct question".into());
@@ -66,26 +65,104 @@ pub(super) async fn run() -> Result<(), ChannelError> {
     Ok(())
 }
 
-async fn replay(room: &Conversation, synthesized: &mut Vec<String>) -> Result<(), ChannelError> {
-    let transcripts = ["Only listen for now.", CONTEXT, QUESTION];
-    let results = transcripts.map(|text| {
-        Ok(TranscriptionResult {
-            is_final: true,
-            is_speech_end: true,
-            ..TranscriptionResult::new(text)
-        })
-    });
-    let mut turns = DuplexTurns::new(stream::iter(results).boxed());
-    while let Some(words) = turns.next_turn().await? {
-        println!("You: {words}");
-        let turn = room.start(words, Arc::new(ReplyTiming::new())).await?;
-        playback::deliver(room, &turn.handle, turn.text, |text: Text<'static>| async {
-            synthesized.push(text.try_collect::<Vec<_>>().await?.concat());
-            Ok(())
-        })
-        .await?;
+struct Recognizer;
+impl SttProvider for Recognizer {
+    fn supports_streaming(&self) -> bool {
+        true
     }
-    Ok(())
+    fn transcribe<'a>(
+        &'a self,
+        _: SttAudio,
+        _: Option<&'a str>,
+    ) -> VoiceFuture<'a, TranscriptionResult> {
+        unreachable!()
+    }
+    fn transcribe_stream<'a>(
+        &'a self,
+        audio: BoxStream<'a, Result<AudioChunk, ChannelError>>,
+        _: Option<&'a str>,
+    ) -> BoxStream<'a, Result<TranscriptionResult, ChannelError>> {
+        audio
+            .and_then(|chunk| async move {
+                Ok(TranscriptionResult::new(String::from_utf8(
+                    chunk.data.to_vec(),
+                )?))
+            })
+            .boxed()
+    }
+}
+#[derive(Default)]
+struct Speech(Mutex<Vec<String>>);
+impl TtsProvider for Speech {
+    fn supports_streaming_input(&self) -> bool {
+        true
+    }
+    fn synthesize<'a>(&'a self, _: &'a str, _: Option<&'a str>) -> VoiceFuture<'a, AudioContent> {
+        unreachable!()
+    }
+    fn synthesize_stream_input<'a>(
+        &'a self,
+        text: BoxStream<'a, Result<String, ChannelError>>,
+        _: Option<&'a str>,
+        _: Option<&'a TtsContext>,
+    ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
+        stream::once(async move {
+            let answer = text.try_collect::<Vec<_>>().await?.concat();
+            println!("Assistant: {answer}");
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push(answer);
+            Ok(AudioChunk::new(vec![0, 0].into()))
+        })
+        .boxed()
+    }
+}
+async fn replay(assistant: Assistant<MockAiProvider>) -> Result<Vec<String>, ChannelError> {
+    let kit = RoomKit::new(Default::default());
+    let id = ChannelId::new("phone")?;
+    let ai = ChannelId::new("claude")?;
+    let room = RoomId::new("demo")?;
+    let speech = Arc::new(Speech::default());
+    let voice = VoiceChannel::new(
+        id.clone(),
+        VoiceChannelOptions {
+            stt: Some(Arc::new(Recognizer)),
+            tts: Some(Arc::<Speech>::clone(&speech)),
+            backend: Some(Arc::new(MockRealtimeTransport::new())),
+            enable_barge_in: false,
+            ..Default::default()
+        },
+    )?;
+    kit.register_channel(framework_aware(voice.clone()))?;
+    assistant.register(&kit, &ai)?;
+    kit.create_room(roomkit::CreateRoomOptions {
+        room_id: Some(room.clone()),
+        ..Default::default()
+    })
+    .await?;
+    kit.attach_channel(&room, &ai, Default::default()).await?;
+    let binding = kit.attach_channel(&room, &id, Default::default()).await?;
+    let session = Arc::new(VoiceSession::new(
+        "demo".into(),
+        room.clone(),
+        ParticipantId::new("listener")?,
+        id,
+        Default::default(),
+    ));
+    let input = voice.bind_session(session, &room, binding)?;
+    for words in ["Only listen for now.", CONTEXT, QUESTION] {
+        println!("You: {words}");
+        input
+            .feed_audio(AudioChunk::new(words.as_bytes().into()))
+            .await?;
+    }
+    input.finish_input();
+    input.wait().await?;
+    kit.close().await?;
+    Ok(std::mem::take(
+        &mut *speech.0.lock().unwrap_or_else(PoisonError::into_inner),
+    ))
 }
 
 fn judgments(values: &[(&str, f64)]) -> Script {

@@ -375,7 +375,7 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 
 The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
 to transcribe live microphone audio, Claude Haiku 5.5 to answer in a RoomKit room, and
-Eleven v4 Turbo to speak it. The terminal displays each text fragment from
+Eleven v4 Turbo to speak it. The microphone and speaker attach to the room through [`VoiceChannel`](rust-examples/voice_local_agent/voice.rs). It groups stable transcript segments at the recognizer’s speech boundary and interrupts playback when the caller speaks. The terminal displays each text fragment from
 Claude as it arrives, then the agent forwards it to ElevenLabs. Audio plays
 while Claude is still writing, over one WebSocket per reply. The room keeps
 the conversation history until you exit.

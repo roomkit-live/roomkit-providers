@@ -9,9 +9,14 @@ use axum::{
     },
     routing::{get, post},
 };
+use futures_util::stream::BoxStream;
 use futures_util::{StreamExt, TryStreamExt, stream};
-use roomkit::model::ChannelType;
-use roomkit::voice::{TranscriptionResult, TtsProvider};
+use roomkit::model::{ChannelId, EventContent, ParticipantId, RoomId};
+use roomkit::voice::TranscriptionResult;
+use roomkit::voice::{
+    AudioChunk, SttAudio, SttProvider, VoiceAudio, VoiceBackend, VoiceFuture, VoiceSession,
+};
+use roomkit::{CreateRoomOptions, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware};
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use serde_json::{Value, json};
 use std::{convert::Infallible, time::Duration};
@@ -32,7 +37,7 @@ const SPOKEN: &str = "Hello there, I can help with your question today";
 
 #[derive(Default)]
 struct Gates {
-    synthesis_open: Notify,
+    rendered: Notify,
     first_text: Notify,
     first_audio: Notify,
 }
@@ -53,20 +58,17 @@ fn answer(gates: Arc<Gates>) -> Body {
         json!({"type":"message_stop"}),
     ]);
     let first = Arc::clone(&gates);
-    let opening = Arc::clone(&gates);
+
     Body::from_stream(
-        stream::once(async move {
-            opening.synthesis_open.notified().await;
-            Ok::<_, Infallible>(start)
-        })
-        .chain(stream::once(async move {
-            first.first_text.notified().await;
-            Ok(middle)
-        }))
-        .chain(stream::once(async move {
-            gates.first_audio.notified().await;
-            Ok(rest)
-        })),
+        stream::once(async move { Ok::<_, Infallible>(start) })
+            .chain(stream::once(async move {
+                first.first_text.notified().await;
+                Ok(middle)
+            }))
+            .chain(stream::once(async move {
+                gates.first_audio.notified().await;
+                Ok(rest)
+            })),
     )
 }
 
@@ -79,7 +81,7 @@ async fn frame(ws: &mut WebSocket) -> Value {
 
 async fn synthesis(mut ws: WebSocket, cut: bool, gates: &Gates) {
     assert!(frame(&mut ws).await["voices"].is_array());
-    gates.synthesis_open.notify_one();
+
     assert_eq!(frame(&mut ws).await["inputs"][0]["text"], "Hel");
     gates.first_text.notify_one();
     assert_eq!(frame(&mut ws).await["inputs"][0]["text"], MORE);
@@ -98,7 +100,90 @@ async fn synthesis(mut ws: WebSocket, cut: bool, gates: &Gates) {
     }
 }
 
-async fn run(cut: bool) -> Result<(), ChannelError> {
+struct Recognizer;
+impl SttProvider for Recognizer {
+    fn supports_streaming(&self) -> bool {
+        true
+    }
+    fn supports_speech_end(&self) -> bool {
+        true
+    }
+    fn keeps_stream_across_turns(&self) -> bool {
+        true
+    }
+    fn transcribe<'a>(
+        &'a self,
+        _: SttAudio,
+        _: Option<&'a str>,
+    ) -> VoiceFuture<'a, TranscriptionResult> {
+        unreachable!()
+    }
+    fn transcribe_stream<'a>(
+        &'a self,
+        audio: BoxStream<'a, Result<AudioChunk, ChannelError>>,
+        _: Option<&'a str>,
+    ) -> BoxStream<'a, Result<TranscriptionResult, ChannelError>> {
+        audio
+            .map_ok(|chunk| {
+                if chunk.data.as_ref() == [1] {
+                    TranscriptionResult {
+                        is_speech_end: true,
+                        ..TranscriptionResult::new("Greet me")
+                    }
+                } else {
+                    TranscriptionResult {
+                        is_final: false,
+                        is_speech_start: true,
+                        ..TranscriptionResult::new("")
+                    }
+                }
+            })
+            .boxed()
+    }
+}
+struct Speaker {
+    gates: Arc<Gates>,
+    cut: bool,
+    heard: bool,
+    samples: std::sync::atomic::AtomicU64,
+}
+impl VoiceBackend for Speaker {
+    fn name(&self) -> &str {
+        "speaker"
+    }
+    fn rendered_audio(&self, _: &VoiceSession) -> Option<Duration> {
+        Some(Duration::from_millis(
+            self.samples.load(std::sync::atomic::Ordering::Relaxed),
+        ))
+    }
+    fn disconnect<'a>(&'a self, _: &'a VoiceSession) -> VoiceFuture<'a> {
+        Box::pin(async { Ok(()) })
+    }
+    fn send_audio<'a>(&'a self, _: &'a VoiceSession, audio: VoiceAudio<'a>) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            let VoiceAudio::Stream(mut pcm) = audio else {
+                return Err("expected streamed PCM".into());
+            };
+            let first = pcm.try_next().await?.ok_or("missing first audio")?;
+            assert_eq!(first.data.as_ref(), &[1, 2]);
+            if self.heard {
+                self.samples
+                    .store(120, std::sync::atomic::Ordering::Relaxed);
+            }
+            self.gates.rendered.notify_one();
+            if !self.cut {
+                self.gates.first_audio.notify_one();
+                assert_eq!(pcm.try_next().await?.unwrap().data.as_ref(), &[3, 4]);
+                while pcm.try_next().await?.is_some() {}
+            } else {
+                std::future::pending::<()>().await;
+            }
+            Ok(())
+        })
+    }
+}
+
+async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
     let gates = Arc::new(Gates::default());
     let model = Arc::clone(&gates);
     let speaker = Arc::clone(&gates);
@@ -129,70 +214,86 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     let server = tokio::spawn(async move { axum::serve(listener, router).await });
     let mut config = AnthropicConfig::new("fixture", DEFAULT_MODEL);
     config.base_url = Some(format!("http://{address}"));
-    let room = Conversation::open(
-        Assistant::Fixed(Anthropic::new(config)?, None),
-        ChannelType::VOICE,
-    )
-    .await?;
+    let kit = RoomKit::new(Default::default());
+    let room = RoomId::new("voice")?;
+    let id = ChannelId::new("mic")?;
+    let ai = ChannelId::new("assistant")?;
+    Assistant::Fixed(Anthropic::new(config)?, None).register(&kit, &ai)?;
     let mut config = ElevenLabsConfig::new("fixture");
     config.stream_input = true;
     config.output_format = "pcm_16000".into();
     let mut tts = ElevenLabsTtsProvider::new(config)?;
     tts.point_at(address)?;
-    let timing = Arc::new(ReplyTiming::new());
-    let conversation::VoiceTurn { handle, text, .. } =
-        room.start("Greet me".into(), Arc::clone(&timing)).await?;
+    let voice = VoiceChannel::new(
+        id.clone(),
+        VoiceChannelOptions {
+            stt: Some(Arc::new(Recognizer)),
+            tts: Some(Arc::new(tts)),
+            backend: Some(Arc::new(Speaker {
+                gates: gates.clone(),
+                cut,
+                heard,
+                samples: Default::default(),
+            })),
+            ..Default::default()
+        },
+    )?;
+    kit.register_channel(framework_aware(voice.clone()))?;
+    kit.create_room(CreateRoomOptions {
+        room_id: Some(room.clone()),
+        ..Default::default()
+    })
+    .await?;
+    kit.attach_channel(&room, &ai, Default::default()).await?;
+    let binding = kit.attach_channel(&room, &id, Default::default()).await?;
+    let session = Arc::new(VoiceSession::new(
+        "mic".into(),
+        room.clone(),
+        ParticipantId::new("speaker")?,
+        id,
+        Default::default(),
+    ));
+    let input = voice.bind_session(session, &room, binding)?;
+    input.feed_audio(AudioChunk::new(vec![1].into())).await?;
+    gates.rendered.notified().await;
     if cut {
-        let mut audio = tts.synthesize_stream_input(text, None, None);
-        assert_eq!(audio.try_next().await?.unwrap().data.as_ref(), &[1, 2]);
-        assert!(!handle.done());
-        let speech = TranscriptionResult {
-            is_final: true,
-            is_speech_end: true,
-            ..TranscriptionResult::new("Wait")
-        };
-        let mut turns = DuplexTurns::new(stream::iter([Ok(speech)]).boxed());
-        let (_echo, reference) = tokio::sync::watch::channel(SPOKEN.to_owned());
-        assert!(playback::listen(&mut turns, reference, || true, std::future::pending()).await?);
-        drop(audio);
-        let result = handle.cancel(roomkit::CancelOptions::default()).await?;
-        assert!(handle.done());
-        let partial = room.spoken(result)?.ok_or("missing interrupted answer")?;
-        assert!(
-            matches!(&partial.content, roomkit::model::EventContent::Text(t) if t.body == SPOKEN)
-        );
-        assert_eq!(turns.next_turn().await?.as_deref(), Some("Wait"));
-        peer_done.notified().await;
+        input.feed_audio(AudioChunk::new(vec![2].into())).await?;
+    }
+    peer_done.notified().await;
+    input.finish_input();
+    input.wait().await?;
+    let events = kit.get_timeline(&room, Default::default()).await?;
+    let answer = events
+        .iter()
+        .find(|e| e.source.channel_id == ai)
+        .ok_or("expected an answer in the room")?;
+    let expected = if cut {
+        SPOKEN.to_owned()
     } else {
-        let ongoing = &handle;
-        playback::deliver(&room, &handle, text, |text| {
-            let audio = tts.synthesize_stream_input(text, None, None);
-            playback::render(audio, &timing, |mut pcm| async move {
-                assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[1, 2]);
-                assert!(!ongoing.done());
-                gates.first_audio.notify_one();
-                // The speaker still holds its first block. Wait for the peer to
-                // receive the last text and close before requesting any more PCM.
-                peer_done.notified().await;
-                assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[3, 4]);
-                assert!(pcm.recv().await.unwrap().is_final);
-                assert!(pcm.recv().await.is_none());
-                Ok(())
-            })
-        })
-        .await?;
+        format!("{SPOKEN}.")
+    };
+    assert!(matches!(&answer.content, EventContent::Text(t) if t.body==expected));
+    if cut && heard {
+        let internal = &events;
         assert!(
-            matches!(room.spoken(handle.wait().await?)?.expect("spoken reply").content, roomkit::model::EventContent::Text(t) if t.body == format!("{SPOKEN}."))
+            internal
+                .iter()
+                .any(|e| e.metadata.get("played_ms") == Some(&json!(120)))
+        );
+    } else if cut {
+        assert_eq!(
+            answer.metadata.get("cancellation_reason"),
+            Some(&json!(roomkit::SUPERSEDED))
         );
     }
-    room.close().await?;
+    kit.close().await?;
     server.abort();
     Ok(())
 }
 
 #[tokio::test]
 async fn first_audio_arrives_while_the_model_is_waiting_to_finish() {
-    timeout(Duration::from_secs(5), run(false))
+    timeout(Duration::from_secs(5), run(false, true))
         .await
         .unwrap()
         .unwrap();
@@ -200,7 +301,15 @@ async fn first_audio_arrives_while_the_model_is_waiting_to_finish() {
 
 #[tokio::test]
 async fn cutting_first_audio_closes_the_socket_and_the_pending_generation() {
-    timeout(Duration::from_secs(5), run(true))
+    timeout(Duration::from_secs(5), run(true, true))
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+#[tokio::test]
+async fn an_answer_cut_before_the_speaker_renders_is_superseded() {
+    timeout(Duration::from_secs(5), run(true, false))
         .await
         .unwrap()
         .unwrap();

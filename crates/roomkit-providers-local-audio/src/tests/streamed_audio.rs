@@ -1,0 +1,75 @@
+//! The streaming transport owns resampling, backpressure and device drain.
+use super::*;
+use futures_util::{FutureExt, StreamExt, stream};
+use roomkit::voice::AudioChunk;
+
+#[tokio::test]
+async fn a_split_sample_is_rendered_before_the_stream_completes() {
+    let backend = backend();
+    let session = session();
+    let media = attach(&backend, &session).await;
+    let chunks = [vec![1], vec![0, 2, 0, 3, 0]].map(|data| {
+        let mut chunk = AudioChunk::new(data.into());
+        chunk.sample_rate = media.output_rate;
+        Ok(chunk)
+    });
+    let speech = backend.send_audio(&session, VoiceAudio::Stream(stream::iter(chunks).boxed()));
+    tokio::pin!(speech);
+    assert!((&mut speech).now_or_never().is_none());
+    let mut samples = [0; 8];
+    media.render(&mut samples, None);
+    assert_eq!(&samples[..3], &[1, 2, 3]);
+    timeout(Duration::from_secs(1), speech)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(backend.rendered_samples(&session), 3);
+    backend.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn interrupting_a_waiting_stream_releases_the_next_owner() {
+    let backend = backend();
+    let session = session();
+    let media = attach(&backend, &session).await;
+    let pending = backend.send_audio(&session, VoiceAudio::Stream(stream::pending().boxed()));
+    tokio::pin!(pending);
+    assert!((&mut pending).now_or_never().is_none());
+    backend.interrupt(&session);
+    let mut chunk = AudioChunk::new(vec![7, 0].into());
+    chunk.sample_rate = media.output_rate;
+    let next = backend.send_audio(
+        &session,
+        VoiceAudio::Stream(stream::iter([Ok(chunk)]).boxed()),
+    );
+    tokio::pin!(next);
+    assert!((&mut next).now_or_never().is_none());
+    pending.await.unwrap();
+    let mut samples = [0; 8];
+    media.render(&mut samples, None);
+    assert_eq!(samples[0], 7);
+    timeout(Duration::from_secs(1), next)
+        .await
+        .unwrap()
+        .unwrap();
+    backend.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn an_incomplete_sample_fails_and_discards_unplayed_audio() {
+    let backend = backend();
+    let session = session();
+    let media = attach(&backend, &session).await;
+    let chunk = AudioChunk::new(vec![1, 0, 2].into());
+    let result = backend
+        .send_audio(
+            &session,
+            VoiceAudio::Stream(stream::iter([Ok(chunk)]).boxed()),
+        )
+        .await;
+    assert!(result.unwrap_err().to_string().contains("incomplete PCM16"));
+    let mut samples = [0; 8];
+    media.render(&mut samples, None);
+    assert_eq!(samples, [0; 8]);
+    backend.close().await.unwrap();
+}

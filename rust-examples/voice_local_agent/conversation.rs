@@ -6,22 +6,18 @@ use super::{
     output::{Text, VoiceOutput},
     timing::ReplyTiming,
 };
-use roomkit::voice::{VoiceSession, VoiceSessionOptions};
 use roomkit::{
-    AttachChannelOptions, ChannelError, CommitEventOptions, CreateRoomOptions, DeliveryHandle,
-    InboundResult, ProcessInboundOptions, RoomKit,
-    model::{
-        ChannelId, ChannelType, EventContent, EventSource, EventStatus, InboundMessage,
-        ParticipantId, RoomEvent, RoomId, TextContent, Visibility,
-    },
+    AttachChannelOptions, ChannelError, CreateRoomOptions, DeliveryHandle, InboundResult,
+    ProcessInboundOptions, RoomKit,
+    model::{ChannelId, ChannelType, EventContent, InboundMessage, RoomEvent, RoomId, TextContent},
 };
+
 use roomkit_ai::AiProvider;
 use std::sync::Arc;
 
 pub(super) struct VoiceTurn {
     pub handle: DeliveryHandle,
     pub text: Text<'static>,
-    pub timing: Arc<ReplyTiming>,
 }
 
 pub(super) struct Conversation {
@@ -70,62 +66,6 @@ impl Conversation {
         self.decisions.is_some()
     }
 
-    pub(super) fn session(&self) -> Result<Arc<VoiceSession>, ChannelError> {
-        Ok(Arc::new(VoiceSession::new(
-            "local".into(),
-            self.room.clone(),
-            ParticipantId::new("speaker")?,
-            self.input.clone(),
-            VoiceSessionOptions::default(),
-        )))
-    }
-
-    pub(super) async fn superseded(&self, answer: &RoomEvent) -> Result<(), ChannelError> {
-        let mut metadata = answer.metadata.clone();
-        metadata.insert("cancellation_reason".into(), roomkit::SUPERSEDED.into());
-        self.kit
-            .update_event(
-                &self.room,
-                &answer.id,
-                roomkit::UpdateEventOptions {
-                    metadata: Some(metadata),
-                    ..Default::default()
-                },
-            )
-            .await?
-            .ok_or("the superseded answer was not in the room")?;
-        Ok(())
-    }
-
-    pub(super) async fn interrupted(
-        &self,
-        answer: &RoomEvent,
-        played_ms: u64,
-        percentage: Option<f64>,
-        session: &VoiceSession,
-    ) -> Result<(), ChannelError> {
-        let mut record = RoomEvent::new(
-            self.room.clone(),
-            EventSource::new(self.input.clone(), ChannelType::VOICE),
-            answer.content.clone(),
-        );
-        record.visibility = Visibility::Internal;
-        record.status = EventStatus::Delivered;
-        record.metadata = serde_json::from_value(serde_json::json!({
-            "interrupted": true, "played_ms": played_ms, "voice_session_id": session.id,
-            "answer_channel_id": answer.source.channel_id, "answer_responds_to": answer.responds_to
-        }))?;
-        if let Some(share) = percentage {
-            record
-                .metadata
-                .insert("played_percentage".into(), share.into());
-        }
-        self.kit
-            .commit_event(&self.room, record, CommitEventOptions::default())
-            .await?;
-        Ok(())
-    }
-
     pub(super) async fn start(
         &self,
         text: String,
@@ -150,7 +90,6 @@ impl Conversation {
         Ok(VoiceTurn {
             handle: result.delivery.ok_or("voice turn has no delivery")?,
             text: pieces,
-            timing,
         })
     }
 
@@ -203,59 +142,6 @@ impl Conversation {
 mod tests {
     use super::*;
     use roomkit_ai::{AiRole, MockAiProvider, MockAiProviderOptions};
-
-    #[tokio::test]
-    async fn interrupting_records_the_audio_heard_and_marks_the_next_model_turn()
-    -> Result<(), ChannelError> {
-        let mock = MockAiProvider::new(MockAiProviderOptions {
-            responses: vec!["One two three four five six.".into(), "Hello.".into()],
-            ..Default::default()
-        });
-        let room =
-            Conversation::open(Assistant::Fixed(mock.clone(), None), ChannelType::VOICE).await?;
-        let session = room.session()?;
-        let first = room.reply("Count aloud".into()).await?;
-        room.interrupted(&first, 1200, None, &session).await?;
-        room.reply("Wait, say hello".into()).await?;
-        let calls = mock.calls();
-        assert_eq!(calls.len(), 2);
-        assert!(calls[1].messages.iter().any(|m| {
-            m.role == AiRole::Assistant
-                && m.text()
-                    .contains("The person cut you off during this answer, 1.2 s in")
-        }));
-        assert!(
-            calls[1]
-                .messages
-                .iter()
-                .any(|m| m.role == AiRole::User
-                    && m.text().contains("Cut answers, from the runtime"))
-        );
-        room.close().await
-    }
-
-    #[tokio::test]
-    async fn an_unplayed_answer_is_superseded_in_the_next_model_turn() -> Result<(), ChannelError> {
-        let mock = MockAiProvider::new(MockAiProviderOptions {
-            responses: vec!["Unheard reply.".into(), "Hello.".into()],
-            ..Default::default()
-        });
-        let room =
-            Conversation::open(Assistant::Fixed(mock.clone(), None), ChannelType::VOICE).await?;
-        let answer = room.reply("Count".into()).await?;
-        room.superseded(&answer).await?;
-        room.reply("Say hello".into()).await?;
-        let calls = mock.calls();
-        assert_eq!(calls.len(), 2);
-        assert!(
-            calls[1]
-                .messages
-                .iter()
-                .all(|m| !m.text().contains("Unheard reply.")
-                    && !m.text().contains("The person cut you off"))
-        );
-        room.close().await
-    }
 
     #[tokio::test]
     async fn the_next_spoken_turn_uses_the_same_rooms_history() -> Result<(), ChannelError> {

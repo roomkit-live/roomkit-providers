@@ -4930,7 +4930,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=235ec0be21e34e412d7aa1cb562095f1e33ec714#235ec0be21e34e412d7aa1cb562095f1e33ec714"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1#11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1"
 dependencies = [
  "bytes",
  "futures-core",
@@ -4952,7 +4952,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=235ec0be21e34e412d7aa1cb562095f1e33ec714#235ec0be21e34e412d7aa1cb562095f1e33ec714"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1#11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -4992,7 +4992,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=235ec0be21e34e412d7aa1cb562095f1e33ec714#235ec0be21e34e412d7aa1cb562095f1e33ec714"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1#11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -5006,7 +5006,7 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=235ec0be21e34e412d7aa1cb562095f1e33ec714#235ec0be21e34e412d7aa1cb562095f1e33ec714"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1#11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1"
 dependencies = [
  "jsonschema",
  "nix 0.31.4",
@@ -5272,6 +5272,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "bytes",
  "cpal 0.17.3",
+ "futures-util",
  "roomkit",
  "roomkit-realtime",
  "serde_json",
@@ -5614,7 +5615,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=235ec0be21e34e412d7aa1cb562095f1e33ec714#235ec0be21e34e412d7aa1cb562095f1e33ec714"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1#11aa4b2c7717982cbb7ed3a915ab0bbc7c38edd1"
 dependencies = [
  "bytes",
  "futures-core",

@@ -1,13 +1,12 @@
 //! Per-reply wall-clock measurements shared by room delivery and playback.
-use std::{fmt, future::Future, sync::OnceLock, time::Duration};
-use tokio::{sync::Notify, time::Instant};
+use std::{fmt, sync::OnceLock, time::Duration};
+use tokio::time::Instant;
 
 pub(super) struct ReplyTiming {
     ready: Instant,
     text: OnceLock<Instant>,
     pcm: OnceLock<Instant>,
     speaker: OnceLock<Instant>,
-    pcm_ready: Notify,
 }
 
 impl ReplyTiming {
@@ -17,7 +16,6 @@ impl ReplyTiming {
             text: OnceLock::new(),
             pcm: OnceLock::new(),
             speaker: OnceLock::new(),
-            pcm_ready: Notify::new(),
         }
     }
 
@@ -26,38 +24,11 @@ impl ReplyTiming {
     }
 
     pub(super) fn received_pcm(&self) {
-        self.pcm.get_or_init(|| {
-            self.pcm_ready.notify_one();
-            Instant::now()
-        });
+        self.pcm.get_or_init(Instant::now);
     }
 
     pub(super) fn rendered(&self) {
         self.speaker.get_or_init(Instant::now);
-    }
-
-    pub(super) async fn observe_speaker<T>(
-        &self,
-        playback: impl Future<Output = T>,
-        has_rendered: impl Fn() -> bool,
-    ) -> T {
-        let first_render = async {
-            self.pcm_ready.notified().await;
-            while !has_rendered() {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-            self.rendered();
-        };
-        tokio::pin!(playback);
-        tokio::select! {
-            () = first_render => playback.await,
-            result = &mut playback => {
-                if has_rendered() {
-                    self.rendered();
-                }
-                result
-            }
-        }
     }
 }
 
@@ -100,25 +71,5 @@ mod tests {
             t.to_string(),
             "Timing | turn ready -> model text 420 ms | text -> ElevenLabs PCM 255 ms | PCM -> speaker 30 ms | turn ready -> speaker 705 ms"
         );
-    }
-
-    #[tokio::test]
-    async fn an_empty_or_unplayed_response_does_not_create_a_speaker_time() {
-        let t = ReplyTiming::new();
-        t.observe_speaker(std::future::ready(()), || false).await;
-        assert_eq!(t.to_string().matches("n/a").count(), 4);
-        t.received_pcm();
-        t.observe_speaker(std::future::ready(()), || false).await;
-        assert!(t.speaker.get().is_none());
-    }
-
-    #[tokio::test]
-    async fn observes_first_render_while_playback_is_still_running() {
-        let t = ReplyTiming::new();
-        t.received_pcm();
-        let playing = t.observe_speaker(std::future::pending::<()>(), || true);
-        let mut playing = std::pin::pin!(playing);
-        assert!(futures_util::poll!(&mut playing).is_pending());
-        assert!(t.speaker.get().is_some());
     }
 }

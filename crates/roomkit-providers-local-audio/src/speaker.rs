@@ -18,6 +18,7 @@ pub(super) struct Speaker {
     phase: Playback,
     complete: bool,
     pub(super) playing: bool,
+    pub(super) stream: Option<super::stream::Owner>,
     pub(super) underruns: u64,
     pub(super) rendered_samples: u64,
 }
@@ -40,6 +41,7 @@ impl Speaker {
             phase: Playback::Priming,
             complete: false,
             playing: false,
+            stream: None,
             underruns: 0,
             rendered_samples: 0,
         }
@@ -82,6 +84,7 @@ impl Speaker {
     }
 
     pub(super) fn interrupt(&mut self) {
+        self.stream.take();
         self.samples.clear();
         self.idle_samples = 0;
         self.phase = Playback::Interrupted;

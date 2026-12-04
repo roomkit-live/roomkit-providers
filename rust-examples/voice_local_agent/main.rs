@@ -26,16 +26,15 @@ mod timing;
 
 use assistant::Assistant;
 use conversation::Conversation;
-use device::Device;
-use recognition::RecognitionTiming;
-use roomkit::model::ChannelType;
-use roomkit::{
-    ChannelError,
-    voice::{TtsProvider, pipeline::DuplexTurns},
-};
+use roomkit::ChannelError;
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
-use std::{env, sync::Arc, time::Instant};
+#[cfg(test)]
+use std::sync::Arc;
+use std::{env, time::Instant};
 use timing::ReplyTiming;
+
+mod diagnostics;
+mod voice;
 
 const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 const REASONING_EFFORT: &str = "low";
@@ -58,50 +57,9 @@ async fn main() -> Result<(), ChannelError> {
     if let Ok(model) = env::var("ELEVENLABS_MODEL_ID") {
         config.model_id = model;
     }
-    let tts = ElevenLabsTtsProvider::new(config)?;
-    let voice = env::var("ELEVENLABS_VOICE_ID").ok();
-
-    let room = Conversation::open(assistant, ChannelType::VOICE).await?;
-    let session = room.session()?;
-    let (device, audio) = Device::open(Arc::clone(&session), audio).await?;
-    let recognition = RecognitionTiming::default();
-    let turns = recognition.listen(&stt, audio);
-    println!(
-        "Listening (local setup {} ms). Speak over the reply to interrupt. Press Ctrl+C to quit.",
-        startup.elapsed().as_millis()
-    );
-    let result = tokio::select! {
-        result = converse(turns, &recognition, &room, &device, &tts, voice.as_deref()) => result,
-        failed = device.failed() => failed,
-        stopped = tokio::signal::ctrl_c() => stopped.map_err(Into::into),
-    };
-    let closed = device.close().await;
-    result.and(closed).and(room.close().await)
-}
-
-async fn converse(
-    mut turns: DuplexTurns<'_>,
-    recognition: &RecognitionTiming,
-    room: &Conversation,
-    device: &Device,
-    tts: &impl TtsProvider,
-    voice: Option<&str>,
-) -> Result<(), ChannelError> {
-    while let Some((words, endpoint)) = recognition.next_turn(&mut turns).await? {
-        let timing = Arc::new(ReplyTiming::new());
-        println!("You: {words}");
-        if let Some(endpoint) = endpoint {
-            endpoint.report();
-        }
-        let reply = async {
-            let (turn, superseded) = turns
-                .during_reply(room.start(words, Arc::clone(&timing)))
-                .await?;
-            playback::respond(&mut turns, room, device, tts, voice, turn, superseded).await
-        }
-        .await;
-        println!("{timing}");
-        reply?;
+    if let Ok(voice) = env::var("ELEVENLABS_VOICE_ID") {
+        config.voice_id = voice;
     }
-    Ok(())
+    let tts = ElevenLabsTtsProvider::new(config)?;
+    voice::run(assistant, stt, tts, audio, startup).await
 }

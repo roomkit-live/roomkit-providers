@@ -204,6 +204,9 @@ impl Media {
             }
         }
     }
+    pub(super) fn failures(&self) -> watch::Receiver<bool> {
+        self.failure.subscribe()
+    }
     pub(super) fn fail(&self) {
         lock(&self.state).failed = true;
         self.failure.send_replace(true);
@@ -349,6 +352,14 @@ impl Media {
         }
     }
     pub(super) fn append(&self, session: &VoiceSession, bytes: &[u8]) -> usize {
+        self.append_owned(session, bytes, None)
+    }
+    pub(super) fn append_owned(
+        &self,
+        session: &VoiceSession,
+        bytes: &[u8],
+        token: Option<&Arc<()>>,
+    ) -> usize {
         let mut state = lock(&self.state);
         let reserved = state
             .peers
@@ -356,7 +367,12 @@ impl Media {
             .filter(|p| !std::ptr::eq(p.session.as_ref(), session))
             .map(|p| p.speaker.buffered())
             .sum();
-        Self::speaker(&mut state, session).map_or(0, |s| s.append(bytes, reserved))
+        Self::speaker(&mut state, session).map_or(0, |s| {
+            if token.is_some_and(|t| !s.stream.as_ref().is_some_and(|o| o.matches(t))) {
+                return bytes.len();
+            }
+            s.append(bytes, reserved)
+        })
     }
     fn speaker<'a>(state: &'a mut State, session: &VoiceSession) -> Option<&'a mut Speaker> {
         if state.failed {

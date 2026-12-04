@@ -109,8 +109,16 @@ impl SttProvider for DeepgramSttProvider {
     fn supports_streaming(&self) -> bool {
         true
     }
-    fn keeps_stream_across_turns(&self) -> bool {
+    fn supports_speech_end(&self) -> bool {
         self.config.is_flux()
+            || !matches!(
+                self.config.endpointing,
+                Endpointing::Enabled(false) | Endpointing::Milliseconds(0)
+            )
+            || self.config.utterance_end_ms.is_some_and(|ms| ms > 0)
+    }
+    fn keeps_stream_across_turns(&self) -> bool {
+        self.supports_speech_end()
     }
     fn supports_language_override(&self) -> bool {
         self.config.model != "flux-general-en"

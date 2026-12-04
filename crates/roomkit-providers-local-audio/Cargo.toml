@@ -17,9 +17,10 @@ webrtc-aec = ["dep:sonora"]
 sonora = { workspace = true, optional = true }
 bytes = { workspace = true }
 cpal = { workspace = true }
+futures-util = { workspace = true }
 roomkit = { workspace = true }
 serde_json = { workspace = true }
-tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing = { workspace = true }
 
 [dev-dependencies]

@@ -16,6 +16,7 @@ mod shared;
 pub use microphone::LocalMicSource;
 mod options;
 mod speaker;
+mod stream;
 use delivery::Observers;
 use hardware::Running;
 use media::Media;
@@ -166,6 +167,15 @@ impl VoiceBackend for LocalAudioBackend {
     fn feeds_aec_reference(&self) -> bool {
         self.options.aec.is_some()
     }
+    fn rendered_audio(&self, session: &VoiceSession) -> Option<std::time::Duration> {
+        let media = self.media()?;
+        let samples = media.with_speaker(session, |s| s.rendered_samples);
+        let rate = u64::from(media.output_rate);
+        Some(std::time::Duration::new(
+            samples / rate,
+            u32::try_from((samples % rate) * 1_000_000_000 / rate).ok()?,
+        ))
+    }
     fn capabilities(&self) -> VoiceCapability {
         VoiceCapability::INTERRUPTION
     }
@@ -200,12 +210,18 @@ impl VoiceBackend for LocalAudioBackend {
         audio: VoiceAudio<'a>,
     ) -> VoiceFuture<'a> {
         Box::pin(async move {
-            if let VoiceAudio::Bytes(data) = audio
-                && let Some(media) = self.media()
-            {
-                let dropped = media.append(session, &data);
-                if dropped > 0 {
-                    tracing::warn!(dropped, "local speaker dropped excess PCM bytes");
+            match audio {
+                VoiceAudio::Bytes(data) => {
+                    if let Some(media) = self.media() {
+                        let dropped = media.append(session, &data);
+                        if dropped > 0 {
+                            tracing::warn!(dropped, "local speaker dropped excess PCM bytes");
+                        }
+                    }
+                }
+                VoiceAudio::Stream(chunks) => {
+                    let media = self.media().ok_or("local speaker is closed")?;
+                    stream::play(&media, session, chunks).await?;
                 }
             }
             Ok(())
