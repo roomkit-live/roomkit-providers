@@ -7,6 +7,13 @@ nothing has been released yet.
 
 ### Fixed
 
+- `validate_public_url` and `validate_api_base_url` refuse a port that is
+  no number, and an authority holding a character NFKC turns into a
+  delimiter, with the URL's piece written `'***'`, as RoomKit's Python
+  does since RMK-2391 (RMK-2457): `Port could not be cast to integer value
+  as '***'`, `netloc '***' contains invalid characters under NFKC
+  normalization`. They repeated it, and a URL without a host has its
+  password read as the port.
 - The SQLite and Postgres stores write an event's `channel_data` as
   RoomKit's Python `ChannelData`, with the roomkit-rs pin moved to
   ceaf8a4e (RMK-2458, roomkit-rs RMK-2424): `provider`, `external_id`,

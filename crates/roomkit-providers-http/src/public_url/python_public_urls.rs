@@ -101,12 +101,6 @@ const OTHER_WORDS: &[(&str, &str)] = &[
     // Python's words come from an address check its `urlsplit` runs on the
     // name once the user information holds a pair of brackets.
     ("bracket_pair_in_the_user", "Invalid IPv6 URL"),
-    // Python escapes a character past ASCII that is not printable; this
-    // crate writes it as it is.
-    (
-        "port_no_break_space",
-        "Port could not be cast to integer value as '\u{a0}'",
-    ),
 ];
 
 /// The cases Python refuses and this crate takes. Each is a host the

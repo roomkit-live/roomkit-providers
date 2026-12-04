@@ -2,6 +2,17 @@
 
 use std::fmt::Write as _;
 
+/// urllib's refusal of a port that is no number, the port masked as
+/// RoomKit's Python masks it (RMK-2391): a URL without a host has its
+/// password read as the port.
+pub(crate) const PORT_NOT_A_NUMBER: &str = "Port could not be cast to integer value as '***'";
+
+/// urllib's refusal of an authority holding a character NFKC turns into a
+/// delimiter, the authority, a password included, masked as RoomKit's
+/// Python masks it (RMK-2391).
+pub(crate) const NFKC_REFUSED: &str =
+    "netloc '***' contains invalid characters under NFKC normalization";
+
 /// `text` as Python's `repr` of a `str` writes it, for the texts a refusal
 /// names: in single quotes, double ones when it holds a single quote and no
 /// double one; its backslashes and its quote escaped; a control character
@@ -9,8 +20,8 @@ use std::fmt::Write as _;
 ///
 /// A character past ASCII is written as it is. Python escapes those its
 /// `str.isprintable()` refuses, a no-break space among them: such a
-/// character in a port's text or in a scheme's name is the one place these
-/// words can differ from Python's.
+/// character in a scheme's name is the one place these words can differ
+/// from Python's.
 pub(crate) fn quoted(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'

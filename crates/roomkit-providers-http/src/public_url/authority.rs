@@ -4,7 +4,7 @@
 
 use std::net::Ipv6Addr;
 
-use super::words::quoted;
+use super::words::{NFKC_REFUSED, PORT_NOT_A_NUMBER};
 
 /// What the refusal of a URL without a scheme or without a host says.
 pub(super) const NO_SCHEME_OR_HOST: &str = "URL must have a scheme and host";
@@ -72,10 +72,9 @@ impl<'u> Authority<'u> {
             None => named_host(userinfo, host_port)?,
         };
         if authority.contains(DELIMITER_LOOKALIKES) {
-            // Python writes the authority between quotes, as it is.
-            return Err(format!(
-                "netloc '{authority}' contains invalid characters under NFKC normalization"
-            ));
+            // urllib writes the authority, a password included: RoomKit's
+            // Python masks it (RMK-2391).
+            return Err(NFKC_REFUSED.to_owned());
         }
         Ok(Self {
             scheme,
@@ -101,10 +100,9 @@ impl<'u> Authority<'u> {
             return Ok(None);
         };
         if !text.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err(format!(
-                "Port could not be cast to integer value as {}",
-                quoted(text)
-            ));
+            // urllib repeats the port, which may be a password a host-less
+            // URL put there: RoomKit's Python masks it (RMK-2391).
+            return Err(PORT_NOT_A_NUMBER.to_owned());
         }
         let number = text.bytes().fold(0_u32, |number, digit| {
             number
