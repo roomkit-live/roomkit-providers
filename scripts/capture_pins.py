@@ -47,10 +47,25 @@ def pins_of(requirements: Path) -> dict[str, str]:
     return dict(sorted(pins.items()))
 
 
-def installed() -> dict[str, str]:
-    """The distributions this interpreter has, RoomKit aside, by name, and
-    its Python under ``python``."""
-    have = {normalized(each.metadata["Name"]): each.version for each in metadata.distributions()}
+def installed(path: list[str] | None = None) -> dict[str, str]:
+    """The distributions this interpreter has on ``path`` (``sys.path``
+    unless given), RoomKit aside, by name, and its Python under ``python``.
+    A name found twice is refused, naming where each lies: Python imports
+    the first, which a directory put before the environment's own
+    (``PYTHONPATH``) can hold at a version the pins do not."""
+    found = metadata.distributions() if path is None else metadata.distributions(path=path)
+    have: dict[str, str] = {}
+    where: dict[str, list[str]] = {}
+    for each in found:
+        name = normalized(each.metadata["Name"])
+        have.setdefault(name, each.version)
+        where.setdefault(name, []).append(f"{each.version} in {each.locate_file('')}")
+    twice = {name: places for name, places in where.items() if len(places) > 1}
+    if twice:
+        raise SystemExit(
+            "a distribution is installed more than once:\n"
+            + "\n".join(f"  {name}: {', '.join(places)}" for name, places in sorted(twice.items()))
+        )
     have.pop("roomkit", None)
     have["python"] = platform.python_version()
     return have
