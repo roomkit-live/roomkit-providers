@@ -22,6 +22,32 @@
   "a_picture_by_its_url"
  ],
  "websockets_version": "17.4",
+ "pins_file": "scripts/buzz_capture_requirements.txt",
+ "pins": {
+  "annotated-types": "0.8.0",
+  "anyio": "4.15.1",
+  "buzzkit": "0.3.2",
+  "certifi": "2026.10.23",
+  "cffi": "2.1.1",
+  "cryptography": "50.0.0",
+  "h11": "0.16.0",
+  "httpcore": "1.0.9",
+  "httpcore2": "2.17.1",
+  "httpx": "0.29.0",
+  "httpx2": "2.17.1",
+  "idna": "3.18",
+  "numpy": "2.4.6",
+  "pycparser": "3.12",
+  "pydantic": "2.13.5",
+  "pydantic-core": "2.46.5",
+  "python": "3.12.12",
+  "pyyaml": "6.0.3",
+  "soxr": "1.1.0",
+  "truststore": "0.10.4",
+  "typing-extensions": "4.16.0",
+  "typing-inspection": "0.4.4",
+  "websockets": "17.4"
+ },
  "cases": [
   {
    "name": "a_text",

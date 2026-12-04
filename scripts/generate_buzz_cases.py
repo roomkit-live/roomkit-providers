@@ -55,11 +55,18 @@ certificate its own authority signed (``buzz_reach.Authority``), trusted
 where the case names ``SSL_CERT_FILE``, and a proxy (``buzz_reach.ProxyFake``)
 that answers each CONNECT as the case says.
 
-Run it where no network is reachable, with the interpreter of a RoomKit
-checkout that has its ``buzz`` extra (buzzkit, httpx, websockets)
-installed::
+What a case records depends on the versions it runs on: websockets 17
+refuses a relay URL whose credentials do not decode, which 16 connects to.
+The script runs in the environment ``buzz_capture_requirements.txt`` pins,
+not in RoomKit's lock: it refuses another interpreter, naming each
+difference, and writes the pins in both fixtures' header. Build that
+environment, with RoomKit from a checkout, then run the script where no
+network is reachable::
 
-    scripts/no-network.sh <roomkit>/.venv/bin/python scripts/generate_buzz_cases.py
+    uv venv --python 3.12.12 <venv>
+    uv pip install --python <venv> --link-mode=copy --no-deps \
+        -r scripts/buzz_capture_requirements.txt -e <roomkit>
+    scripts/no-network.sh <venv>/bin/python scripts/generate_buzz_cases.py
 
 Two runs write byte-identical fixtures.
 """
@@ -99,6 +106,7 @@ from buzz_fake import (
 )
 from buzz_inbound_cases import ReaderCase, SourceCase
 from buzz_reach import Authority, Ports, ProxyFake
+from capture_pins import pinned
 from roomkit.models.event import ChannelData
 from roomkit.providers.buzz import BuzzConfig, BuzzProvider
 from roomkit.sources.base import SourceStatus
@@ -116,6 +124,8 @@ from wire_capture import Case, Clock, case_form, delivered_event, error_form, fi
 REPOSITORY = Path(__file__).resolve().parent.parent
 FIXTURES = REPOSITORY / "crates/roomkit-providers-buzz/tests/fixtures"
 GENERATOR = "scripts/generate_buzz_cases.py"
+# The environment the script runs in (``capture_pins``).
+PINS_FILE = "scripts/buzz_capture_requirements.txt"
 
 # How long the generator waits for what a case expects of the source.
 DEADLINE = 10.0
@@ -972,13 +982,17 @@ INBOUND_NOTES = {
 }
 
 
-def fixture(notes: dict[str, str], written: list[dict[str, Any]]) -> dict[str, Any]:
+def fixture(
+    notes: dict[str, str], written: list[dict[str, Any]], pins: dict[str, str]
+) -> dict[str, Any]:
     """The fixture of ``written``, the note on questioned cases added where
-    one is."""
+    one is, and the ``pins`` it was written with."""
     if any("questioned" in case for case in written):
         notes = {**notes, "questioned": QUESTIONED_NOTE}
     whole = fixture_of(GENERATOR, buzzkit, notes, written, http=httpx)
     whole["websockets_version"] = websockets.__version__
+    whole["pins_file"] = PINS_FILE
+    whole["pins"] = pins
     cases = whole.pop("cases")
     return {**whole, "cases": cases}
 
@@ -1004,6 +1018,7 @@ def patched(window: Window) -> tuple[SourceWaits, ClientWaits, Bridge]:
 
 
 async def main() -> None:
+    pins = pinned(REPOSITORY / PINS_FILE)
     quiet()
     window = Window()
     fake = Fake(window)
@@ -1011,7 +1026,7 @@ async def main() -> None:
     waits, client_waits, bridge = patched(window)
     try:
         written = [await send_run(case, fake, bridge, waits) for case in buzz_cases.CASES]
-        send_fixture = fixture(SEND_NOTES, written)
+        send_fixture = fixture(SEND_NOTES, written, pins)
         read = []
         for case in buzz_inbound_cases.CASES:
             if isinstance(case, SourceCase) and case.environment:
@@ -1020,7 +1035,7 @@ async def main() -> None:
                 read.append(await source_run(case, fake, waits, client_waits))
             else:
                 read.append(reader_run(case))
-        inbound_fixture = fixture(INBOUND_NOTES, read)
+        inbound_fixture = fixture(INBOUND_NOTES, read, pins)
     finally:
         await fake.close()
     write(FIXTURES / "python_buzz_cases.json", REPOSITORY, send_fixture, buzzkit, http=httpx)
