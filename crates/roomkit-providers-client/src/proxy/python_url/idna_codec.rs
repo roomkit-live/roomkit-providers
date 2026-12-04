@@ -1,6 +1,6 @@
-//! What Python's IDNA codec, the `idna` package httpx2 writes a name past
-//! ASCII with, refuses of a name: IDNA 2008's rules, as far as this client
-//! holds them.
+//! A name past ASCII as Python's IDNA codec, the `idna` package httpx2 and
+//! httpx write such a name with, writes it in ASCII, or refuses it: IDNA
+//! 2008's rules, as far as this client holds them.
 //!
 //! A name is refused here when one of its labels, between dots (`.`, `。`,
 //! `．`, `｡`):
@@ -20,9 +20,12 @@
 //! ASCII.
 //!
 //! The codec refuses more, which is not refused here: a character out of
-//! its context (a middle dot between other letters than two `l`), a label
-//! already in ASCII form (`xn--`) that does not decode, a character Unicode
-//! added after Python's database (15.1 for Python 3.13).
+//! its context (a middle dot between other letters than two `l`), a
+//! character Unicode added after Python's database (15.1 for Python 3.13),
+//! and a label already in ASCII form (`xn--`) that it refuses. Such a label
+//! is taken here as written, neither decoded nor checked, its length aside:
+//! one that does not decode (`xn--zz`), or that decodes to a character the
+//! codec refuses (`xn--n3h`, `☃`).
 //!
 //! It refuses less in one case. UTS 46 checks the direction of a label
 //! with the Unicode of the URL parser's data (18), the codec with Python's
@@ -104,12 +107,13 @@ fn never_taken(c: char) -> bool {
     !letter_digit_or_mark && !TAKEN_BEYOND_LETTERS.contains(&c)
 }
 
-/// The length the codec writes `label` in, in ASCII; none when it refuses
-/// it. A label already in ASCII form (`xn--`) is taken as written.
-fn written_length(label: &str) -> Option<usize> {
+/// `label` as the codec writes it in ASCII; none when it refuses it. A
+/// label already in ASCII form (`xn--`) is taken as written, neither
+/// decoded nor checked, its length aside.
+fn written(label: &str) -> Option<String> {
     if label.is_ascii() {
         let refused = !label.starts_with("xn--") && breaks_a_rule(label);
-        return (!refused && label.len() <= LONGEST_LABEL).then_some(label.len());
+        return (!refused && label.len() <= LONGEST_LABEL).then(|| label.to_owned());
     }
     // UTS 46 writes a character IDNA 2008 refuses as another, or refuses
     // it: a label it writes otherwise is refused.
@@ -117,30 +121,52 @@ fn written_length(label: &str) -> Option<usize> {
     if breaks_a_rule(label) || label.chars().any(never_taken) || unwritten {
         return None;
     }
-    let length = url::quirks::domain_to_ascii(label).len();
-    (length <= LONGEST_LABEL).then_some(length)
+    let ascii = url::quirks::domain_to_ascii(label);
+    (ascii.len() <= LONGEST_LABEL).then_some(ascii)
 }
 
-/// Whether the codec refuses to write `name`, a name past ASCII, as httpx2
-/// asks it to: in lower case, as Python writes it.
-pub(super) fn encode_refuses(name: &str) -> bool {
+/// `name` as Python's IDNA codec writes it in ASCII
+/// (`idna.encode(name.lower())`), which httpx2 and httpx ask it to for a
+/// name past ASCII: in lower case, each label on its own, one past ASCII in
+/// its ASCII form (`xn--`), the dots between them `.`, a dot at its end
+/// kept. None where the codec refuses it, as far as this client holds its
+/// rules: the crate's README says which it does not hold.
+///
+/// Any name is taken, and one in ASCII is held to the codec's rules too:
+/// `a_b.example` is refused here, which httpx writes, as it asks the codec
+/// only for a name past ASCII.
+///
+/// ```
+/// use roomkit_providers_client::idna_encoded;
+///
+/// let rooted = idna_encoded("B\u{fc}cher.example.");
+/// assert_eq!(rooted.as_deref(), Some("xn--bcher-kva.example."));
+/// let right_to_left = idna_encoded("1a.\u{5e9}\u{5dc}\u{5d5}\u{5dd}.example");
+/// assert_eq!(right_to_left.as_deref(), Some("1a.xn--9dbne9b.example"));
+/// assert_eq!(idna_encoded("\u{2603}.example"), None);
+/// assert_eq!(idna_encoded("a_b.example"), None);
+/// ```
+#[must_use]
+pub fn idna_encoded(name: &str) -> Option<String> {
     let name = name.to_lowercase();
     if name.chars().count() > LONGEST_NAME {
-        return true;
+        return None;
     }
     let mut labels: Vec<&str> = name.split(DOTS).collect();
     // A dot at the end parts no label.
-    if labels.len() > 1 && labels.last() == Some(&"") {
+    let rooted = labels.len() > 1 && labels.last() == Some(&"");
+    if rooted {
         labels.pop();
     }
-    let mut written = labels.len().saturating_sub(1);
-    for label in labels {
-        let Some(length) = written_length(label) else {
-            return true;
-        };
-        written += length;
+    let ascii: Vec<String> = labels.into_iter().map(written).collect::<Option<_>>()?;
+    let mut encoded = ascii.join(".");
+    if encoded.len() > LONGEST_WRITTEN {
+        return None;
     }
-    written > LONGEST_WRITTEN
+    if rooted {
+        encoded.push('.');
+    }
+    Some(encoded)
 }
 
 /// Whether the codec refuses to read `host` back, as httpx2's `URL.host`
@@ -159,4 +185,40 @@ pub(super) fn decode_refuses(host: &str) -> bool {
     let in_ascii_form = |label: &str| label.to_ascii_lowercase().starts_with("xn--");
     let refused = |label: &str| !in_ascii_form(label) && breaks_a_rule(label);
     labels.into_iter().any(refused)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::idna_encoded;
+
+    // The lengths the codec holds a name to, each at its limit and past it:
+    // the name once written in ASCII (253, its dot at the end aside), a
+    // label past ASCII once written in its ASCII form (63), a label in
+    // ASCII (63). Python's verdicts: httpx 0.29's `encode_host`, idna 3.18.
+    #[test]
+    fn a_name_is_written_to_the_codec_s_lengths_and_refused_past_them() {
+        let a63 = "a".repeat(63);
+        let name = |last: usize| format!("\u{fc}.{a63}.{a63}.{a63}.{}", "a".repeat(last));
+        let written = |last: usize| format!("xn--tda.{a63}.{a63}.{a63}.{}", "a".repeat(last));
+        let label = |before: usize| format!("{}\u{fc}.example", "a".repeat(before));
+        let cases = [
+            (name(53), Some(written(53))),
+            (name(54), None),
+            (format!("{}.", name(53)), Some(format!("{}.", written(53)))),
+            (format!("{}.", name(54)), None),
+            (
+                label(55),
+                Some(format!("xn--{}-8yf.example", "a".repeat(55))),
+            ),
+            (label(56), None),
+            (
+                format!("\u{fc}.{}", "b".repeat(63)),
+                Some(format!("xn--tda.{}", "b".repeat(63))),
+            ),
+            (format!("\u{fc}.{}", "b".repeat(64)), None),
+        ];
+        for (host, encoded) in cases {
+            assert_eq!(idna_encoded(&host), encoded, "{host}");
+        }
+    }
 }

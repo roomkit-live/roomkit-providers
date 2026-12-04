@@ -193,12 +193,19 @@ Where the client differs from Python's:
   named is refused and an entry of `NO_PROXY` so named is ignored, as with
   Python's client. The codec's other rules are not held (a middle dot out
   of its context, a character Unicode added after Python's database): a
-  proxy that breaks one is read here, where Python's client refuses it.
+  proxy that breaks one is read here, where Python's client refuses it. A
+  label already in IDNA's ASCII form is taken as written, neither decoded
+  nor checked: one that decodes to a character the codec refuses
+  (`xn--n3h.ü`) is read here too.
   The direction of a label is checked with a newer Unicode than Python's:
   in a label written right to left, four marks a later Unicode made left
   to right (U+1171E, U+1B3A, U+1B3C, U+1B42; `אᬺ.example`) break that rule
   here alone. A proxy so named is refused and an entry of `NO_PROXY`
   written as a URL so named is ignored, where Python's client reads both.
+  A proxy whose name holds a label written right to left beside one that
+  starts with a digit (`1a.שלום.example`, or `1a.xn--9dbne9b.example`) is
+  refused too, where Python's client reads it: the URL parser of the HTTP
+  client checks the direction across the whole name.
   An entry of `NO_PROXY` written as a URL whose name is past ASCII and
   keeps these rules (`https://ü.example`) is refused when the provider is
   built, where Python's client reads it, or ignores it.

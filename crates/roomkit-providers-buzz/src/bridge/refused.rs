@@ -135,9 +135,10 @@ mod tests {
 
     // What httpx takes is handed to the client as httpx writes it again: a
     // port in its number, a name past ASCII in IDNA, with the root's dot it
-    // ends on; a SOCKS proxy, which the client refuses in its own words. A
-    // port in digits past ASCII is not decided here: the client reads the
-    // variable as it is.
+    // ends on, each label on its own (a label of digits and letters beside
+    // one written right to left); a SOCKS proxy, which the client refuses
+    // in its own words. A port in digits past ASCII is not decided here:
+    // the client reads the variable as it is.
     #[test]
     fn a_proxy_httpx_takes_is_handed_as_httpx_writes_it() {
         let taken = [
@@ -160,6 +161,10 @@ mod tests {
                 "http://u:pw@\u{fc}\u{3002}example:3128",
                 "http://u:pw@xn--tda.example:3128",
             ),
+            (
+                "http://u:pw@1a.\u{5e9}\u{5dc}\u{5d5}\u{5dd}.example:3128",
+                "http://u:pw@1a.xn--9dbne9b.example:3128",
+            ),
             ("socks5://proxy.example:1080", "socks5://proxy.example:1080"),
         ];
         for (written, proxy) in taken {
@@ -177,7 +182,8 @@ mod tests {
     }
 
     // A port Python's `int` does not read, a sign past ASCII that is no
-    // number in it; a label IDNA 2008 refuses that UTS 46 writes as another.
+    // number in it; a label IDNA 2008 refuses: one UTS 46 writes as another,
+    // a symbol, an old Hangul jamo, a combining mark for symbols.
     #[test]
     fn a_proxy_httpx_refuses_past_ascii_is_refused_in_its_words() {
         let port = "Invalid port: '***'";
@@ -187,6 +193,9 @@ mod tests {
             ("http://proxy.example:\u{ff18}x", port),
             ("http://\u{ff50}roxy.example:3128", name),
             ("http://u\u{308}.example:3128", name),
+            ("http://\u{2603}.example:3128", name),
+            ("http://\u{1100}.example:3128", name),
+            ("http://a\u{20d0}.example:3128", name),
         ];
         for (written, words) in refused {
             assert_eq!(

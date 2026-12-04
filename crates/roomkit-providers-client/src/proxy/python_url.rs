@@ -9,6 +9,8 @@ use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
 mod idna_codec;
 
+pub use self::idna_codec::idna_encoded;
+
 /// The most characters of a URL Python's client reads.
 const LONGEST: usize = 65_536;
 
@@ -214,7 +216,7 @@ fn host_of(written: &str) -> Result<Host, Unread> {
     }
     if written.is_ascii() {
         Ok(Host::Name(written.to_ascii_lowercase()))
-    } else if idna_codec::encode_refuses(written) {
+    } else if idna_encoded(written).is_none() {
         Err(Unread::Invalid)
     } else {
         Ok(Host::International(written.to_owned()))
