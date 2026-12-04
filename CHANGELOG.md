@@ -80,6 +80,23 @@ nothing has been released yet.
   backslash in it is masked too. The Python package's copy of RoomKit's
   masking follows RoomKit's, which masked such a port only up to a quote
   in it.
+- The Buzz relay source masks the piece of a URL a parser repeats in
+  refusing it wherever its words stand, in the order of RoomKit's Python
+  source (RMK-2508). urllib's `Port could not be cast to integer value as
+  '…'` was masked only at the head of the words (`proxy rejected
+  connection: Port could not be cast to integer value as 'se'` was said as
+  written). Other refusals were said as written anywhere:
+  httpx's `Invalid port: '…'`, `Invalid IPv4 address: '…'`, `Invalid
+  IPv6 address: '…'`, `Invalid IDNA hostname: '…'` and `Invalid
+  non-printable ASCII character in URL…, '…'`, and http.client's `URL
+  can't contain control characters. '…'`. Each piece is now said `'***'`.
+  The proxy httpx names in `Unknown scheme for proxy URL URL('…')` is said
+  without its user information (`URL('ftp://user:s3/cret@proxy:3128')`
+  gives `URL('ftp://proxy:3128')`). urllib's `netloc '…' contains invalid
+  characters under NFKC normalization` is masked mid-text too, between
+  its quotes on one line. It was masked only at the head of the words,
+  and there also with no quotes or across a line feed, which RoomKit's
+  Python leaves as written.
 - The Messenger provider declares a Graph API refusal retryable or final,
   as RoomKit's Python `FacebookMessengerProvider` does (RMK-2488):
   retryable for a code Meta says to wait and retry on (1, 2, 4, 9, 17, 32,

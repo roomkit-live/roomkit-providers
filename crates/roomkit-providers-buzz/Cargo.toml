@@ -57,6 +57,9 @@ tokio-rustls = { workspace = true }
 idna = { workspace = true }
 # NFKC, which Python's `urlsplit` checks a network location under.
 unicode-normalization = { workspace = true }
+# The letters and numbers Python's `\w` reads, which name a URL's component
+# in httpx's refusal of a character it does not print.
+unicode-properties = { workspace = true }
 # The URL and the headers of a bridge's request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.
