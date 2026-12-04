@@ -14,7 +14,7 @@
 
 use std::net::IpAddr;
 
-use super::pattern::{self, Host, Read, Unread};
+use super::python_url::{self, Host, Read, Unread};
 use crate::failure::Failure;
 
 /// What a proxy is given as Basic credentials: the user information of its
@@ -134,7 +134,7 @@ fn address_of(read: &Read<'_>) -> Result<reqwest::Url, Unread> {
 /// `http` nor `https`, and a proxy Python's client could not reach.
 pub(super) fn proxy_of(written: &str) -> Result<Proxy, Failure> {
     let unread = |_| Failure::unbuilt("a proxy the environment names does not read as a URL");
-    let read = pattern::read(written).map_err(unread)?;
+    let read = python_url::read(written).map_err(unread)?;
     match read.scheme.as_str() {
         "http" | "https" => {}
         "socks5" | "socks5h" => {

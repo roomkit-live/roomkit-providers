@@ -4,7 +4,7 @@
 
 use std::net::{IpAddr, Ipv4Addr};
 
-use super::{Host, Read, Unread};
+use crate::proxy::python_url::{Host, Read, Unread};
 
 /// `path` without its `.` and `..` segments, as Python's `normalize_path`
 /// writes it.

@@ -33,12 +33,14 @@ use std::collections::HashMap;
 use std::fmt;
 
 pub(crate) use self::dialed::{Credentials, Proxy};
-use self::pattern::{Pattern, Unread, is_an_ipv6_address};
+use self::pattern::Pattern;
+use self::python_url::{Unread, is_an_ipv6_address};
 pub(crate) use self::route::Route;
 use crate::failure::Failure;
 
 mod dialed;
 mod pattern;
+mod python_url;
 mod route;
 
 /// What marks a CGI program, whose `HTTP_PROXY` a request could set.
