@@ -1,4 +1,5 @@
 //! The room's voice channel delivers spoken text as the agent writes it.
+use super::timing::ReplyTiming;
 use std::{
     io::{self, Write},
     sync::{Arc, Mutex, PoisonError},
@@ -24,6 +25,7 @@ struct SpokenReply<W: Write> {
     tx: mpsc::Sender<String>,
     terminal: W,
     started: bool,
+    timing: Arc<ReplyTiming>,
 }
 
 impl<W: Write> SpokenReply<W> {
@@ -33,7 +35,8 @@ impl<W: Write> SpokenReply<W> {
         }
         if !text.is_empty() {
             if !self.started {
-                self.terminal.write_all(b"Claude: ")?;
+                let ms = self.timing.first_text().as_millis();
+                write!(self.terminal, "[+{ms} ms] Claude: ")?;
                 self.started = true;
             }
             self.terminal.write_all(text.as_bytes())?;
@@ -66,12 +69,13 @@ impl VoiceOutput {
         }
     }
 
-    pub(super) fn listen(&self) -> Text<'static> {
+    pub(super) fn listen(&self, timing: Arc<ReplyTiming>) -> Text<'static> {
         let (tx, rx) = mpsc::channel(16);
         let reply = SpokenReply {
             tx,
             terminal: io::stdout(),
             started: false,
+            timing,
         };
         *self.pending.lock().unwrap_or_else(PoisonError::into_inner) = Some(reply);
         stream::unfold(
@@ -166,21 +170,32 @@ mod tests {
         let mut reply = SpokenReply {
             tx,
             terminal: io::BufWriter::new(&mut output),
+            timing: Arc::new(ReplyTiming::new()),
             started: false,
         };
         assert!(reply.send("Hel".into()).await?);
-        assert_eq!(reply.terminal.get_ref().as_slice(), b"Claude: Hel");
+        let prefix = format!("[+{} ms] Claude: ", reply.timing.first_text().as_millis());
+        assert_eq!(
+            reply.terminal.get_ref().as_slice(),
+            format!("{prefix}Hel").as_bytes()
+        );
         assert_eq!(rx.try_recv().unwrap(), "Hel");
         assert!(reply.send("lo!".into()).await?);
-        assert_eq!(reply.terminal.get_ref().as_slice(), b"Claude: Hello!");
+        assert_eq!(
+            reply.terminal.get_ref().as_slice(),
+            format!("{prefix}Hello!").as_bytes()
+        );
         // Synthesis is still holding the previous fragment in its queue.
         assert!(reply.send(" More".into()).now_or_never().is_none());
-        assert_eq!(reply.terminal.get_ref().as_slice(), b"Claude: Hello! More");
+        assert_eq!(
+            reply.terminal.get_ref().as_slice(),
+            format!("{prefix}Hello! More").as_bytes()
+        );
         assert_eq!(rx.try_recv().unwrap(), "lo!");
         drop(rx);
         assert!(!reply.send(" Never spoken.".into()).await?);
         drop(reply);
-        assert_eq!(output, b"Claude: Hello! More\n");
+        assert_eq!(output, format!("{prefix}Hello! More\n").as_bytes());
         Ok(())
     }
 }

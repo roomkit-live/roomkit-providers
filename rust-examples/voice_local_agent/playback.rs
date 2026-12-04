@@ -2,6 +2,7 @@
 use super::{
     conversation::{Conversation, VoiceTurn},
     device::{Device, Heard},
+    timing::ReplyTiming,
 };
 use futures_util::{StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
@@ -20,7 +21,11 @@ pub(super) async fn respond(
     turn: VoiceTurn,
     superseded: bool,
 ) -> Result<(), ChannelError> {
-    let VoiceTurn { handle, text } = turn;
+    let VoiceTurn {
+        handle,
+        text,
+        timing,
+    } = turn;
     let start = device.begin();
     if superseded {
         drop(text);
@@ -30,20 +35,23 @@ pub(super) async fn respond(
             .inspect_ok(move |piece| reference.send_modify(|words| words.push_str(piece)))
             .boxed();
         let playback = async {
-            tokio::try_join!(room.answer(&handle), device.speak(tts, text, voice, start))?;
+            tokio::try_join!(
+                room.answer(&handle),
+                device.speak(tts, text, voice, start, &timing)
+            )?;
             Ok(())
         };
         match listen(turns, changes, || device.guard(start), playback).await {
             Ok(false) => return Ok(()),
             Ok(true) => (),
             Err(error) => {
-                device.interrupt(start);
+                device.interrupt(start, &timing);
                 handle.cancel(CancelOptions::default()).await?;
                 return Err(error);
             }
         }
     }
-    let heard = device.interrupt(start);
+    let heard = device.interrupt(start, &timing);
     let (result, _) = turns
         .during_reply(async { Ok(handle.cancel(CancelOptions::default()).await?) })
         .await?;
@@ -83,6 +91,7 @@ pub(super) async fn listen(
 /// backpressure to a fast provider and drops with the turn on interruption.
 pub(super) async fn render<F>(
     mut speech: BoxStream<'_, Result<AudioChunk, ChannelError>>,
+    timing: &ReplyTiming,
     play: impl FnOnce(mpsc::Receiver<AudioChunk>) -> F,
 ) -> Result<(), ChannelError>
 where
@@ -91,6 +100,9 @@ where
     let (tx, rx) = mpsc::channel(4);
     let receive = async move {
         while let Some(chunk) = speech.try_next().await? {
+            if !chunk.data.is_empty() {
+                timing.received_pcm();
+            }
             tx.send(chunk).await.map_err(|_| "speaker closed")?;
         }
         Ok(())

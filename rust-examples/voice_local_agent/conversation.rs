@@ -1,5 +1,8 @@
 //! Use one room for the conversation so the assistant sees previous turns.
-use super::output::{Text, VoiceOutput};
+use super::{
+    output::{Text, VoiceOutput},
+    timing::ReplyTiming,
+};
 use roomkit::voice::{VoiceSession, VoiceSessionOptions};
 use roomkit::{
     AttachChannelOptions, ChannelError, CommitEventOptions, CreateRoomOptions, DeliveryHandle,
@@ -15,6 +18,7 @@ use std::sync::Arc;
 pub(super) struct VoiceTurn {
     pub handle: DeliveryHandle,
     pub text: Text<'static>,
+    pub timing: Arc<ReplyTiming>,
 }
 
 pub(super) struct Conversation {
@@ -113,8 +117,12 @@ impl Conversation {
         Ok(())
     }
 
-    pub(super) async fn start(&self, text: String) -> Result<VoiceTurn, ChannelError> {
-        let pieces = self.output.listen();
+    pub(super) async fn start(
+        &self,
+        text: String,
+        timing: Arc<ReplyTiming>,
+    ) -> Result<VoiceTurn, ChannelError> {
+        let pieces = self.output.listen(Arc::clone(&timing));
         let message = InboundMessage::new(self.input.clone(), "speaker", TextContent::new(text));
         let result = self
             .kit
@@ -133,6 +141,7 @@ impl Conversation {
         Ok(VoiceTurn {
             handle: result.delivery.ok_or("voice turn has no delivery")?,
             text: pieces,
+            timing,
         })
     }
 
@@ -154,7 +163,7 @@ impl Conversation {
     #[cfg(test)]
     async fn reply(&self, text: String) -> Result<RoomEvent, ChannelError> {
         use futures_util::TryStreamExt;
-        let VoiceTurn { handle, text } = self.start(text).await?;
+        let VoiceTurn { handle, text, .. } = self.start(text, Arc::new(ReplyTiming::new())).await?;
         let (answer, _) = tokio::try_join!(self.answer(&handle), text.try_collect::<Vec<_>>())?;
         Ok(answer)
     }

@@ -127,7 +127,9 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     config.output_format = "pcm_16000".into();
     let mut tts = ElevenLabsTtsProvider::new(config)?;
     tts.point_at(address)?;
-    let conversation::VoiceTurn { handle, text } = room.start("Greet me".into()).await?;
+    let timing = Arc::new(ReplyTiming::new());
+    let conversation::VoiceTurn { handle, text, .. } =
+        room.start("Greet me".into(), Arc::clone(&timing)).await?;
     let mut audio = tts.synthesize_stream_input(text, None, None);
     if cut {
         assert_eq!(audio.try_next().await?.unwrap().data.as_ref(), &[1, 2]);
@@ -151,7 +153,7 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
         peer_done.notified().await;
     } else {
         let ongoing = &handle;
-        playback::render(audio, |mut pcm| async move {
+        playback::render(audio, &timing, |mut pcm| async move {
             assert_eq!(pcm.recv().await.unwrap().data.as_ref(), &[1, 2]);
             assert!(!ongoing.done());
             gates.first_audio.notify_one();

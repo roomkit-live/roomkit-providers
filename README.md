@@ -396,7 +396,20 @@ residual echo. With headphones, set `AEC=0` to interrupt on speech onset.
 Interrupting also stops the model turn and synthesis. Claude's next turn sees how far the interrupted reply played. Press Ctrl+C to quit.
 
 The example requests low reasoning effort for spoken replies. It prints the
-selected model and requested effort at startup.
+selected model, effort and local setup time at startup. At each turn, the
+timestamp beside Claude is the wait from when the conversation loop picks up the
+completed transcript (`turn ready`) to the first text. A turn received during
+the previous reply can spend time in the queue before this clock starts.
+The timing line also shows the wait from that text to the first ElevenLabs
+audio, from that audio to the first observed speaker render, and the total from
+turn pickup to that render. A missing milestone reads `n/a`.
+Speaker timing uses the native rendered-sample counter, polled every 5 ms
+until playback starts. Hardware output latency is outside this measurement.
+
+The Deepgram line estimates the wait before the turn was accepted, on the
+input audio clock. It counts the audio fed past Deepgram's last finalized word
+when the endpoint arrived. It is shown when a matching word timestamp is
+available and the turn was read directly from recognition.
 
 Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
 `AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone

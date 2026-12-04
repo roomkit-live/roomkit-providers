@@ -9,26 +9,31 @@ mod device;
 mod input;
 mod output;
 mod playback;
+mod recognition;
 #[cfg(test)]
 mod stream_tests;
+mod timing;
 
 use conversation::Conversation;
 use device::Device;
+use recognition::RecognitionTiming;
 use roomkit::{
     ChannelError,
-    voice::{SttProvider, TtsProvider, pipeline::DuplexTurns},
+    voice::{TtsProvider, pipeline::DuplexTurns},
 };
 use roomkit_ai::AiProvider;
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointing};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
-use std::{env, sync::Arc};
+use std::{env, sync::Arc, time::Instant};
+use timing::ReplyTiming;
 
 const DEFAULT_MODEL: &str = "claude-haiku-5-5";
 const REASONING_EFFORT: &str = "low";
 
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
+    let startup = Instant::now();
     let input = input::from_args()?;
     let mut config = DeepgramConfig::new(env::var("DEEPGRAM_API_KEY")?);
     config.model = env::var("DEEPGRAM_MODEL").unwrap_or_else(|_| "nova-3".into());
@@ -55,10 +60,14 @@ async fn main() -> Result<(), ChannelError> {
     let room = Conversation::open(claude).await?;
     let session = room.session()?;
     let (device, audio) = Device::open(Arc::clone(&session), input).await?;
-    let turns = DuplexTurns::new(stt.transcribe_stream(audio, None));
-    println!("Listening. Speak over the reply to interrupt. Press Ctrl+C to quit.");
+    let recognition = RecognitionTiming::default();
+    let turns = recognition.listen(&stt, audio);
+    println!(
+        "Listening (local setup {} ms). Speak over the reply to interrupt. Press Ctrl+C to quit.",
+        startup.elapsed().as_millis()
+    );
     let result = tokio::select! {
-        result = converse(turns, &room, &device, &tts, voice.as_deref()) => result,
+        result = converse(turns, &recognition, &room, &device, &tts, voice.as_deref()) => result,
         failed = device.failed() => failed,
         stopped = tokio::signal::ctrl_c() => stopped.map_err(Into::into),
     };
@@ -68,15 +77,30 @@ async fn main() -> Result<(), ChannelError> {
 
 async fn converse(
     mut turns: DuplexTurns<'_>,
+    recognition: &RecognitionTiming,
     room: &Conversation,
     device: &Device,
     tts: &impl TtsProvider,
     voice: Option<&str>,
 ) -> Result<(), ChannelError> {
-    while let Some(words) = turns.next_turn().await? {
+    while let Some((words, gap)) = recognition.next_turn(&mut turns).await? {
+        let timing = Arc::new(ReplyTiming::new());
         println!("You: {words}");
-        let (turn, superseded) = turns.during_reply(room.start(words)).await?;
-        playback::respond(&mut turns, room, device, tts, voice, turn, superseded).await?;
+        if let Some(gap) = gap {
+            println!(
+                "Deepgram | audio fed past last word at endpoint {} ms",
+                gap.as_millis()
+            );
+        }
+        let reply = async {
+            let (turn, superseded) = turns
+                .during_reply(room.start(words, Arc::clone(&timing)))
+                .await?;
+            playback::respond(&mut turns, room, device, tts, voice, turn, superseded).await
+        }
+        .await;
+        println!("{timing}");
+        reply?;
     }
     Ok(())
 }
