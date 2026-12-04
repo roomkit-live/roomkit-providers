@@ -214,11 +214,13 @@ fn without_secrets(exit: &Exit, value: &mut Value) {
 
 /// The result of a delivery whose request got no answer, as Python's
 /// `handle_http_error` words what httpx raises: `timeout` for a request that
-/// outlasted its timeout, else `str()` of the exception ([`httpx_raised`]),
-/// empty for a reset, whose `ReadError` has no words. Where its words are
-/// not the client's to tell (a name that does not resolve, a certificate
-/// refused, a proxy's refusal), and for a failure that is no transport's,
-/// the failure's own words, as `failure` leaves through `exit`.
+/// outlasted its timeout, else the exception's words, or its class's name
+/// where it has none, a reset's `ReadError`
+/// ([`Raised::exception_text`](crate::failure::Raised::exception_text)).
+/// Where its words are not the client's to tell (a name that does not
+/// resolve, a certificate refused, a proxy's refusal), and for a failure
+/// that is no transport's, the failure's own words, as `failure` leaves
+/// through `exit`.
 #[must_use]
 pub fn unanswered(exit: &Exit, failure: &Failure) -> ProviderResult {
     let Some(transport) = failure.transport_of() else {
@@ -227,8 +229,8 @@ pub fn unanswered(exit: &Exit, failure: &Failure) -> ProviderResult {
     if transport.timed_out {
         return failed("timeout");
     }
-    match httpx_raised(transport).words {
-        Some(words) => failed(words),
+    match httpx_raised(transport).exception_text() {
+        Some(text) => failed(text),
         None => failed(exit.leave(failure).message),
     }
 }

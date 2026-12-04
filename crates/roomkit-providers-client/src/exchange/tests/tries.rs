@@ -10,6 +10,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use crate::harness::fake::{Body, Ending, Fake, Reply};
+use crate::harness::tls::Authority;
 use crate::testing::{client, left, url_on, usual};
 use crate::{Call, Client, Cut, Pace};
 
@@ -137,9 +138,11 @@ async fn the_wait_an_answer_asks_for_is_the_one_taken() {
 // connection could not be made never left; one whose answer was lost had
 // left (RFC §25.2), and how far its answer came: a body cut after the
 // head says how its head framed it, and what came of it; an error the
-// system numbers (a reset, a refusal) carries its number. Each is named,
-// and a delivery provider words it, as Python's: the class of what httpx2
-// raises for it on a real connection, and `str()` of it (RMK-2469).
+// system numbers (a reset, a refusal) carries its number; a connection
+// lost during its TLS greeting says so. Each is named, and a delivery
+// provider words it, as Python's: the class of what httpx2 raises for it on
+// a real connection, and `str()` of it, or the class's name where it has
+// none (RMK-2469).
 #[tokio::test]
 async fn a_transport_failure_says_how_far_its_request_went() {
     let reset = ErrorKind::ConnectionReset;
@@ -157,6 +160,7 @@ async fn a_transport_failure_says_how_far_its_request_went() {
         timed_out: false,
         cut,
         os_error: None,
+        greeting_lost: false,
     };
     let exit = crate::harness::exit("test", []);
     let mut worded = Vec::new();
@@ -222,11 +226,16 @@ async fn a_transport_failure_says_how_far_its_request_went() {
             ..transport(true, None)
         }
     );
+    for failure in greetings_failed(&client).await {
+        word(&failure);
+    }
     // What httpx2 2.17.1 raises for each on a real connection, and its
     // words, which Python's delivery providers write (probe of RMK-2469):
-    // a reset has none.
+    // a reset, and a greeting lost, have none, and are written by their
+    // class's name. A certificate refused keeps the client's words.
     let cut = "peer closed connection without sending complete message body";
     let closed = "RemoteProtocolError";
+    let untrusted = "the provider's certificate is not trusted";
     assert_eq!(
         worded,
         [
@@ -235,12 +244,72 @@ async fn a_transport_failure_says_how_far_its_request_went() {
                 "Server disconnected without sending a response.".to_owned()
             ),
             (closed, format!("{cut} (incomplete chunked read)")),
-            ("ReadError", String::new()),
+            ("ReadError", "ReadError".to_owned()),
             (closed, format!("{cut} (received 10 bytes, expected 20)")),
-            ("ReadError", String::new()),
+            ("ReadError", "ReadError".to_owned()),
             ("ConnectError", "All connection attempts failed".to_owned()),
+            ("ConnectError", "ConnectError".to_owned()),
+            ("ConnectError", "ConnectError".to_owned()),
+            ("ConnectError", untrusted.to_owned()),
         ]
     );
+}
+
+/// What `client` fails with, sending to a TLS greeting its peer resets, to
+/// one it closes, once its hello is read, then to a server whose
+/// certificate it does not trust: each a request that never left, the
+/// first two with their greeting lost.
+async fn greetings_failed(client: &Client) -> Vec<crate::Failure> {
+    let headers = HeaderMap::new();
+    let mut failed = Vec::new();
+    for reset in [true, false] {
+        let (url, served) = ending_a_greeting(reset).await;
+        let call = Call {
+            url: &url,
+            headers: &headers,
+            body: Some(b"{}"),
+            token: None,
+        };
+        let lost = client.send(call).await.unwrap_err();
+        served.await.unwrap();
+        let transport = lost.transport_of().unwrap();
+        assert!(transport.unsent && transport.greeting_lost);
+        assert_eq!(transport.os_error.is_some(), reset);
+        failed.push(lost);
+    }
+    let untrusted = Authority::new().serving(&["127.0.0.1"]);
+    let untrusted = Fake::serving_tls(vec![Reply::json(200, "{}")], untrusted).await;
+    let url = format!("https://{}{PATH}", untrusted.address);
+    let url = reqwest::Url::parse(&url).unwrap();
+    let call = Call {
+        url: &url,
+        headers: &headers,
+        body: Some(b"{}"),
+        token: None,
+    };
+    let refused = client.send(call).await.unwrap_err();
+    let transport = refused.transport_of().unwrap();
+    assert!(transport.unsent && !transport.greeting_lost && transport.os_error.is_none());
+    failed.push(refused);
+    failed
+}
+
+/// A server that reads the hello of a client's TLS greeting, then resets
+/// its connection where `reset`, else closes it; the HTTPS URL it is
+/// reached at, and its task.
+async fn ending_a_greeting(reset: bool) -> (reqwest::Url, tokio::task::JoinHandle<()>) {
+    let greeting = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = greeting.local_addr().unwrap();
+    let served = tokio::spawn(async move {
+        let (mut socket, _) = greeting.accept().await.unwrap();
+        let mut hello = vec![0; 4096];
+        let _ = socket.read(&mut hello).await.unwrap();
+        if reset {
+            socket.set_zero_linger().unwrap();
+        }
+    });
+    let url = reqwest::Url::parse(&format!("https://{address}{PATH}")).unwrap();
+    (url, served)
 }
 
 /// A server that answers once with a body whose head declares 20 bytes, and
@@ -330,6 +399,7 @@ async fn a_request_that_outlasts_its_timeout_says_it_timed_out() {
         timed_out: true,
         cut: None,
         os_error: None,
+        greeting_lost: false,
     };
     assert_eq!(failed.transport_of(), Some(timed_out));
 }
