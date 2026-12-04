@@ -241,7 +241,7 @@ fn options() -> Result<LocalAudioOptions, ChannelError> {
         Ok("0") => None,
         #[cfg(feature = "webrtc-aec")]
         Ok("webrtc") | Err(env::VarError::NotPresent) => Some(Arc::new(
-            roomkit_providers_local_audio::WebRtcAecProvider::new(None),
+            roomkit_providers_local_audio::WebRtcAecProvider::for_speech_recognition(None),
         )),
         #[cfg(not(feature = "webrtc-aec"))]
         Err(env::VarError::NotPresent) => None,

@@ -44,6 +44,7 @@ impl Default for Streams {
 #[derive(Default, Debug)]
 pub struct WebRtcAecProvider {
     delay_ms: Option<u16>,
+    speech_recognition: bool,
     streams: Mutex<Streams>,
 }
 impl WebRtcAecProvider {
@@ -53,6 +54,14 @@ impl WebRtcAecProvider {
         Self {
             delay_ms,
             ..Self::default()
+        }
+    }
+    /// Local speaker and microphone tuning for the speech recognizer.
+    #[doc(hidden)]
+    pub fn for_speech_recognition(delay_ms: Option<u16>) -> Self {
+        Self {
+            speech_recognition: true,
+            ..Self::new(delay_ms)
         }
     }
     fn apply<T>(
@@ -91,7 +100,7 @@ impl WebRtcAecProvider {
             .as_ref()
             .is_none_or(|b| b.rate != f.sample_rate)
         {
-            stream.blocks = Some(Blocks::new(f.sample_rate));
+            stream.blocks = Some(Blocks::new(f.sample_rate, self.speech_recognition));
         }
         let result = run(stream.blocks.as_mut()?);
         match result {

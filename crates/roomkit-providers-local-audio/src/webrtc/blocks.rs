@@ -1,5 +1,8 @@
 //! WebRTC processes two synchronized streams of ten-millisecond blocks.
-use sonora::{AudioProcessing, Config, StreamConfig, config::EchoCanceller};
+use sonora::{
+    AudioProcessing, Config, StreamConfig,
+    config::{EchoCanceller, EchoCanceller3Config},
+};
 use std::collections::VecDeque;
 
 #[derive(Debug)]
@@ -13,10 +16,19 @@ pub(super) struct Blocks {
     delayed: bool,
 }
 impl Blocks {
-    pub(super) fn new(rate: u32) -> Self {
+    pub(super) fn new(rate: u32, speech_recognition: bool) -> Self {
         let format = StreamConfig::new(rate, 1);
         let n = format.num_frames();
-        let ap = AudioProcessing::builder()
+        let mut builder = AudioProcessing::builder();
+        if speech_recognition {
+            // Before adaptation, assuming full speaker level at the microphone
+            // suppresses the first consonants of a caller speaking over a reply.
+            // Start the echo path estimate at -20 dB; the filter still adapts.
+            let mut tuning = EchoCanceller3Config::default();
+            tuning.ep_strength.default_gain = 0.1;
+            builder = builder.echo_canceller3_config(tuning);
+        }
+        let ap = builder
             .config(Config {
                 echo_canceller: Some(EchoCanceller::default()),
                 ..Default::default()

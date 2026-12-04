@@ -29,8 +29,11 @@ fn samples(data: &Bytes) -> impl Iterator<Item = i16> {
 fn suppresses_delayed_echo_and_preserves_simultaneous_near_end_voice() {
     // Known 40 ms acoustic path. First adapt on the far-end noise alone,
     // then project the output onto an independent 217 Hz near-end voice.
-    for rate in [24_000, 48_000] {
-        let engine = WebRtcAecProvider::new(Some(40));
+    for (rate, engine) in [
+        (24_000, WebRtcAecProvider::new(Some(40))),
+        (48_000, WebRtcAecProvider::new(Some(40))),
+        (16_000, WebRtcAecProvider::for_speech_recognition(Some(40))),
+    ] {
         engine.set_active(true);
         let n = rate as usize / 100;
         let mut history = VecDeque::from(vec![0i16; n * 4]);
@@ -119,4 +122,55 @@ fn stream_activation_overrides_the_default_until_the_next_global_change() {
     assert_eq!(engine.process(raw.clone(), "B"), raw);
     engine.set_active(true);
     assert_ne!(engine.process(raw.clone(), "B"), raw);
+}
+
+#[test]
+fn the_recognizer_keeps_the_first_consonant_during_a_spoken_reply() {
+    // A weak 40 ms echo follows a voiced reply. The caller starts with a
+    // 2.6 kHz component over a stronger 173 Hz fundamental half a second in.
+    let rate = 16_000;
+    let engine = WebRtcAecProvider::for_speech_recognition(Some(40));
+    engine.set_active(true);
+    let mut delay = VecDeque::from(vec![0i16; 640]);
+    let mut noise = 2329u32;
+    let (mut sine, mut cosine, mut measured) = (0.0, 0.0, 0);
+    for block in 0..125 {
+        let mut far = Vec::new();
+        let mut mic = Vec::new();
+        for i in 0..160 {
+            let t = TAU * f64::from(block * 160 + i) / f64::from(rate);
+            noise = noise.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let voiced =
+                0.12 * (128.0 * t).sin() + 0.10 * (267.0 * t).sin() + 0.06 * (758.0 * t).sin();
+            let hiss = f64::from((noise >> 16) as i16) / 400_000.0;
+            let render = if block >= 50 && block % 32 < 23 {
+                (32_768.0 * (voiced + hiss)) as i16
+            } else {
+                0
+            };
+            far.push(render);
+            delay.push_back(render);
+            let near = if block >= 100 {
+                32_768.0 * (0.25 * (173.0 * t).sin() + 0.018 * (2603.0 * t).sin())
+            } else {
+                0.0
+            };
+            mic.push(delay.pop_front().unwrap() / 40 + near as i16);
+        }
+        engine.feed_reference(&frame(far, rate), "room");
+        let out = engine.process(frame(mic, rate), "room");
+        if block >= 102 {
+            for (i, sample) in samples(&out.data).enumerate() {
+                let t = TAU * 2603.0 * (f64::from(block * 160) + i as f64) / f64::from(rate);
+                sine += f64::from(sample) * t.sin();
+                cosine += f64::from(sample) * t.cos();
+                measured += 1;
+            }
+        }
+    }
+    let gain = 2.0 * sine.hypot(cosine) / (32768.0 * 0.018 * f64::from(measured));
+    assert!(
+        gain > 0.35,
+        "gain of the caller's initial high frequencies: {gain}"
+    );
 }
