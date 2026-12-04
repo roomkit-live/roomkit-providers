@@ -265,15 +265,16 @@ impl VoiceMeUpSms {
         if let Some(picture) = pictures.first() {
             return self.part(&text, to, from, Some(picture)).await;
         }
-        let mut last = None;
+        let mut sent = Vec::new();
         for part in &parts_of(text) {
             let result = self.part(part, to, from, None).await?;
             if !result.success {
-                return Ok(result);
+                // A retry would send the parts before it again.
+                return Ok(delivery::partly_sent(result, &sent));
             }
-            last = Some(result);
+            sent.push(result);
         }
-        last.ok_or_else(|| unread("No segments to send"))
+        sent.pop().ok_or_else(|| unread("No segments to send"))
     }
 
     /// The result of one request: `message` sent to `to` from `from`, with

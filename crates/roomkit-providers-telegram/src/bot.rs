@@ -171,47 +171,39 @@ impl TelegramBot {
         if pieces.is_empty() {
             return self.send_message(to, text).await;
         }
-        let mut anchor = String::new();
+        let mut sent = Vec::new();
         for piece in pieces {
             let result = self.send_piece(to, piece).await;
             if !result.success {
-                return result;
+                // A retry would send the pieces before it again.
+                return delivery::partly_sent(result, &sent);
             }
-            if anchor.is_empty() {
-                anchor = result.provider_message_id.unwrap_or_default();
-            }
+            sent.push(result);
         }
-        ProviderResult {
-            provider_message_id: Some(anchor),
-            ..ProviderResult::new(true)
-        }
+        first_of(&sent)
     }
 
     /// Python's `_send_rich_message`: the text sent as the Rich Messages it
     /// converts to (`sendRichMessage`), the result naming the first one.
     /// `None`, for the text to be sent with entities, where it converts to
     /// none or fails to, or where the first send fails and nothing went
-    /// out; a later send's failure is the result, nothing sent twice.
+    /// out; a later send's failure is the result, final, so that neither
+    /// the fallback nor a retry sends a message twice.
     async fn send_rich_messages(&self, to: &str, text: &str) -> Option<ProviderResult> {
         let messages = render::telegramify_rich(text).ok()?;
         if messages.is_empty() {
             return None;
         }
-        let mut anchor = String::new();
-        for (index, html) in messages.iter().enumerate() {
+        let mut sent = Vec::new();
+        for html in &messages {
             let payload = json!({"chat_id": to, "rich_message": {"html": html}});
             let result = self.api_call("sendRichMessage", payload).await;
             if !result.success {
-                return (index > 0).then_some(result);
+                return (!sent.is_empty()).then(|| delivery::partly_sent(result, &sent));
             }
-            if anchor.is_empty() {
-                anchor = result.provider_message_id.unwrap_or_default();
-            }
+            sent.push(result);
         }
-        Some(ProviderResult {
-            provider_message_id: Some(anchor),
-            ..ProviderResult::new(true)
-        })
+        Some(first_of(&sent))
     }
 
     /// Python's `_send_box`: a text message with its entities, or a file
@@ -276,6 +268,19 @@ impl TelegramProvider for TelegramBot {
             return Err(ChannelError::from(RoomKitError::Type(NOT_ASCII.to_owned())));
         }
         Ok(constant_time_eq(signature.as_bytes(), secret.as_bytes()))
+    }
+}
+
+/// The success of a send split in the messages `sent`, as Python's
+/// `_first_id` names it: the first message's id.
+fn first_of(sent: &[ProviderResult]) -> ProviderResult {
+    let first = sent
+        .iter()
+        .filter_map(|result| result.provider_message_id.as_deref())
+        .find(|id| !id.is_empty());
+    ProviderResult {
+        provider_message_id: first.map(str::to_owned),
+        ..ProviderResult::new(true)
     }
 }
 
