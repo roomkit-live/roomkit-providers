@@ -103,7 +103,7 @@ def construct(config: dict[str, Any]) -> VoiceMeUpSMSProvider:
 
 
 def send(case: Case) -> dict[str, Any]:
-    return asyncio.run(send_run(case, construct, http=httpx2))
+    return asyncio.run(send_run(case, construct))
 
 
 def read(request: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:

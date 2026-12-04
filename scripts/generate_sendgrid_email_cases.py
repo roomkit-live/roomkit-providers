@@ -2,13 +2,13 @@
 """Write what RoomKit's Python SendGrid provider sends and reads, case by case.
 
 Each case builds ``SendGridProvider`` and runs its ``send`` once against a
-fake of SendGrid's Mail Send API (``httpx.MockTransport`` in place of the
+fake of SendGrid's Mail Send API (``httpx2.MockTransport`` in place of the
 transport of the client the provider makes: nothing leaves this script), and
 records the configuration, the request, each HTTP request and the answer the
 fake gave it, and what Python gave: its ``ProviderResult`` or the error it
 raised, and the measures it wrote on the telemetry a channel hands it.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
+Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
 installed. The fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """
@@ -19,7 +19,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 from roomkit.providers.sendgrid import SendGridConfig, SendGridProvider
 from sendgrid_email_cases import CASES
 from wire_capture import (
@@ -39,7 +39,7 @@ FIXTURE = (
     REPOSITORY / "crates/roomkit-providers-sendgrid/tests/fixtures/python_sendgrid_email_cases.json"
 )
 
-# The headers the provider decides: the key, the body's type, and what httpx
+# The headers the provider decides: the key, the body's type, and what httpx2
 # accepts by default.
 KEPT_HEADERS = ("authorization", "content-type", "accept")
 
@@ -67,7 +67,7 @@ NOTES = {
 }
 
 
-def sent(request: httpx.Request) -> dict[str, Any]:
+def sent(request: httpx2.Request) -> dict[str, Any]:
     """``request`` as the fixture writes it."""
     headers = {name: request.headers.get(name) for name in KEPT_HEADERS}
     headers["authorization"] = named_key(headers["authorization"])
@@ -76,17 +76,17 @@ def sent(request: httpx.Request) -> dict[str, Any]:
 
 async def run(case: Case) -> dict[str, Any]:
     """One case, as the fixture writes it."""
-    wire = Wire(case.name, case.replies, sent, http=httpx)
+    wire = Wire(case.name, case.replies, sent, http=httpx2)
     return await email_case(case, wire, lambda: SendGridProvider(SendGridConfig(**case.config)))
 
 
 def main() -> None:
-    prepare(httpx, "SENDGRID_")
+    prepare(httpx2, "SENDGRID_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_sendgrid_email_cases.py"
-    fixture = fixture_of(generator, httpx, NOTES, cases, http=httpx)
-    write(FIXTURE, REPOSITORY, fixture, httpx, http=httpx)
+    fixture = fixture_of(generator, httpx2, NOTES, cases, http=httpx2)
+    write(FIXTURE, REPOSITORY, fixture, httpx2, http=httpx2)
 
 
 if __name__ == "__main__":

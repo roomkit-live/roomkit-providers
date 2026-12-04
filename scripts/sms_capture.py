@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import httpx2
 from roomkit.models.delivery import InboundMessage
 from roomkit.providers.sms import SMSProvider, WebhookMeta
 from wire_capture import (
@@ -123,7 +124,7 @@ def written_authorization(value: str | None) -> str | None:
     return "Basic " + named_key(decoded)
 
 
-def sent(request: httpx.Request) -> dict[str, Any]:
+def sent(request: httpx2.Request) -> dict[str, Any]:
     """``request`` as the fixture writes it."""
     headers = {name: request.headers.get(name) for name in KEPT_HEADERS}
     headers["authorization"] = written_authorization(headers["authorization"])
@@ -131,12 +132,11 @@ def sent(request: httpx.Request) -> dict[str, Any]:
 
 
 async def send_run(
-    case: Case, construct: Callable[[dict[str, Any]], SMSProvider], http: Any = httpx
+    case: Case, construct: Callable[[dict[str, Any]], SMSProvider]
 ) -> dict[str, Any]:
     """One send case, as the fixture writes it: the provider ``construct``
-    builds of the case's configuration, its client of ``http`` (httpx or
-    httpx2)."""
-    wire = Wire(case.name, case.replies, sent, http=http)
+    builds of the case's configuration, its client on httpx2."""
+    wire = Wire(case.name, case.replies, sent, http=httpx2)
     return await sms_case(case, wire, lambda: construct(case.config))
 
 

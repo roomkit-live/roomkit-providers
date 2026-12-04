@@ -4,7 +4,7 @@ case by case, in three fixtures.
 
 - ``python_twilio_rcs_cases.json``: each case builds ``TwilioRCSProvider`` and
   runs its ``send`` once against a fake of Twilio's Messages API
-  (``httpx.MockTransport`` in place of the transport of the client the provider
+  (``httpx2.MockTransport`` in place of the transport of the client the provider
   makes: nothing leaves this script), and records the configuration, the
   request, each HTTP request and the answer the fake gave it, and what Python
   gave: its ``RCSDeliveryResult`` or the error it raised, and the measures it
@@ -16,7 +16,7 @@ case by case, in three fixtures.
 - ``python_twilio_rcs_inbound_cases.json``: what ``parse_twilio_rcs_webhook``
   makes of a webhook's form (``twilio_rcs_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
+Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
 installed. Each fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """
@@ -28,7 +28,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import twilio_rcs_inbound_cases
 import twilio_sms_signature_cases
 from generate_twilio_sms_cases import TWILIO_SIGNATURE_NOTES
@@ -85,9 +85,16 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "TWILIO_")
+    prepare(httpx2, "TWILIO_")
     write_fixture(
-        FIXTURES / "python_twilio_rcs_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_twilio_rcs_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_signature_cases.json",

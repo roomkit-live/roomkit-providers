@@ -3,7 +3,7 @@
 
 Each case runs ``OpenRouterImageProvider`` once, ``n`` requests to OpenRouter's
 Image API (``POST /api/v1/images``), against a fake of the wire
-(``httpx.MockTransport``: nothing leaves this script), and records what
+(``httpx2.MockTransport``: nothing leaves this script), and records what
 ``generate_openai_image_cases.py`` records: the configuration, the request,
 each HTTP request and the answer the fake gave it, and what Python gave, the
 images or the error.
@@ -22,7 +22,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 from generate_openai_image_cases import NOTES as IMAGE_NOTES
 from generate_openai_image_cases import DrawnIds
 from openrouter_image_cases import CASES
@@ -52,7 +52,7 @@ FIXTURE = FIXTURES / "python_openrouter_image_cases.json"
 # accepts, OpenRouter's attribution and a configured one.
 KEPT_HEADERS = ("authorization", "content-type", "accept", "http-referer", "x-title", "x-team")
 
-# The classes httpx raises for a request it could not make or an answer it
+# The classes httpx2 raises for a request it could not make or an answer it
 # could not read to its end.
 TRANSPORT_ERRORS = {"RemoteProtocolError", "ReadTimeout", "ReadError", "ConnectError"}
 
@@ -73,7 +73,7 @@ NOTES = {
 }
 
 
-def sent(request: httpx.Request) -> dict[str, Any]:
+def sent(request: httpx2.Request) -> dict[str, Any]:
     """``request`` as the fixture writes it."""
     headers = {name: request.headers.get(name) for name in KEPT_HEADERS}
     headers["authorization"] = named_key(headers["authorization"])
@@ -107,8 +107,8 @@ def comparison(expected: dict[str, Any], replies: list[str]) -> dict[str, Any] |
 async def run(case: Case) -> dict[str, Any]:
     """One case, as the fixture writes it."""
     image_base.uuid4 = DrawnIds()
-    wire = Wire(case.name, case.replies, sent, http=httpx)
-    transport = httpx.MockTransport(wire)
+    wire = Wire(case.name, case.replies, sent, http=httpx2)
+    transport = httpx2.MockTransport(wire)
     provider = OpenRouterImageProvider(OpenRouterImageConfig(**case.config), transport=transport)
     try:
         expected = await image_outcome(provider, case.call, case.request)
@@ -127,12 +127,12 @@ async def run(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "OPENROUTER_")
+    prepare(httpx2, "OPENROUTER_")
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_openrouter_image_cases.py"
-    fixture = fixture_of(generator, httpx, NOTES, cases, http=httpx)
-    write(FIXTURE, REPOSITORY, fixture, httpx, http=httpx)
+    fixture = fixture_of(generator, httpx2, NOTES, cases, http=httpx2)
+    write(FIXTURE, REPOSITORY, fixture, httpx2, http=httpx2)
 
 
 if __name__ == "__main__":

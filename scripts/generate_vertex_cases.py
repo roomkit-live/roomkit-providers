@@ -11,11 +11,11 @@ script), and records:
 - ``request``: the contract's JSON form of the request;
 - ``exchanges``: each HTTP request Python sent, in order, and the response
   the fake gave it: the token request google-auth sends on ``requests``,
-  then the generation google-genai sends on ``httpx``;
+  then the generation google-genai sends on ``httpx2``;
 - ``expected``: what Python returned, or the error it raised, and
   ``compare``, how a replay compares that error.
 
-The fake sits under every client at once: httpx's network transport and
+The fake sits under every client at once: httpx2's network transport and
 the transport adapter of ``requests``. The clock google-auth reads is stopped, so an
 assertion is signed alike at every run, and the key is the test key of the
 fixtures.
@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl
 
-import httpx
+import httpx2
 import requests
 import requests.adapters
 from google import genai
@@ -204,12 +204,12 @@ def environment_of(case: Case) -> Iterator[str]:
             metadata_server._GCE_METADATA_HOST = host
 
 
-def from_requests(sent: requests.PreparedRequest, timeout: Any) -> httpx.Request:
+def from_requests(sent: requests.PreparedRequest, timeout: Any) -> httpx2.Request:
     """A request google-auth sends on ``requests``, as it goes on the wire
-    (the session's own headers merged in), written as httpx writes one."""
+    (the session's own headers merged in), written as httpx2 writes one."""
     data = sent.body
     content = data.encode() if isinstance(data, str) else data
-    request = httpx.Request(sent.method, sent.url, headers=dict(sent.headers), content=content)
+    request = httpx2.Request(sent.method, sent.url, headers=dict(sent.headers), content=content)
     request.extensions["timeout"] = {
         "connect": timeout,
         "read": timeout,
@@ -219,7 +219,7 @@ def from_requests(sent: requests.PreparedRequest, timeout: Any) -> httpx.Request
     return request
 
 
-def to_requests(answered: httpx.Response, sent: requests.PreparedRequest) -> requests.Response:
+def to_requests(answered: httpx2.Response, sent: requests.PreparedRequest) -> requests.Response:
     response = requests.Response()
     response.status_code = answered.status_code
     response.headers.update(answered.headers)
@@ -231,13 +231,13 @@ def to_requests(answered: httpx.Response, sent: requests.PreparedRequest) -> req
 
 @contextmanager
 def under_every_client(wire: Wire) -> Iterator[None]:
-    """While it lasts, ``wire`` answers every request httpx and requests
+    """While it lasts, ``wire`` answers every request httpx2 and requests
     would put on the network, and google-auth's clock is stopped."""
-    send = httpx.AsyncHTTPTransport.handle_async_request
+    send = httpx2.AsyncHTTPTransport.handle_async_request
     adapter_send = requests.adapters.HTTPAdapter.send
     utcnow = auth_clock.utcnow
 
-    async def answered(transport: httpx.AsyncHTTPTransport, request: httpx.Request) -> Any:
+    async def answered(transport: httpx2.AsyncHTTPTransport, request: httpx2.Request) -> Any:
         await request.aread()
         return await wire(request)
 
@@ -245,9 +245,9 @@ def under_every_client(wire: Wire) -> Iterator[None]:
         request = from_requests(prepared, kwargs.get("timeout"))
         try:
             return to_requests(wire.answer(request), prepared)
-        except httpx.ConnectError as failed:
+        except httpx2.ConnectError as failed:
             raise requests.exceptions.ConnectionError(str(failed)) from None
-        except httpx.ReadTimeout as failed:
+        except httpx2.ReadTimeout as failed:
             raise requests.exceptions.ReadTimeout(str(failed)) from None
 
     def stopped() -> datetime.datetime:
@@ -272,20 +272,20 @@ def under_every_client(wire: Wire) -> Iterator[None]:
             return getattr(random_of_the_backoff, name)
 
     time_of_the_backoff, random_of_the_backoff = auth_backoff.time, auth_backoff.random
-    httpx.AsyncHTTPTransport.handle_async_request = answered
+    httpx2.AsyncHTTPTransport.handle_async_request = answered
     requests.adapters.HTTPAdapter.send = asked
     auth_clock.utcnow = stopped
     auth_backoff.time, auth_backoff.random = Waits(), Centred()
     try:
         yield
     finally:
-        httpx.AsyncHTTPTransport.handle_async_request = send
+        httpx2.AsyncHTTPTransport.handle_async_request = send
         requests.adapters.HTTPAdapter.send = adapter_send
         auth_clock.utcnow = utcnow
         auth_backoff.time, auth_backoff.random = time_of_the_backoff, random_of_the_backoff
 
 
-def body_of(request: httpx.Request) -> Any:
+def body_of(request: httpx2.Request) -> Any:
     if not request.content:
         return None
     kind = request.headers.get("content-type", "")
@@ -294,7 +294,7 @@ def body_of(request: httpx.Request) -> Any:
     return json.loads(request.content)
 
 
-def sent(request: httpx.Request) -> dict[str, Any]:
+def sent(request: httpx2.Request) -> dict[str, Any]:
     """``request`` as the fixture writes it."""
     return {
         "method": request.method,
@@ -329,7 +329,7 @@ def words_of(error: dict[str, Any], replies: tuple[Reply, ...]) -> str:
 async def run_turn(
     provider: GeminiVertexProvider, case: Case, turn: Turn, minted: MintedIds
 ) -> dict[str, Any]:
-    wire = Wire(case.name, turn.replies, sent, http=httpx)
+    wire = Wire(case.name, turn.replies, sent, http=httpx2)
     context = AIContext.model_validate(turn.request)
     with under_every_client(wire):
         expected = await outcome(provider, case.call, context)
@@ -347,7 +347,7 @@ async def run(case: Case) -> dict[str, Any]:
 
 async def run_in(case: Case) -> dict[str, Any]:
     minted = tool_calls.uuid4 = MintedIds()
-    wire = Wire(case.name, case.replies, sent, http=httpx)
+    wire = Wire(case.name, case.replies, sent, http=httpx2)
     try:
         with under_every_client(wire):
             provider = GeminiVertexProvider(GeminiVertexConfig(**built(case.config)))
@@ -381,8 +381,8 @@ def main() -> None:
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_vertex_cases.py"
-    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx)
-    write(FIXTURE, REPOSITORY, fixture, genai, http=httpx)
+    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx2)
+    write(FIXTURE, REPOSITORY, fixture, genai, http=httpx2)
 
 
 if __name__ == "__main__":

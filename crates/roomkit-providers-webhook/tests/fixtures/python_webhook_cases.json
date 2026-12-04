@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_webhook_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "97edd50f349bc451566a8147b25cd7f85efa1f33",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "d869a307f8067a822a58f61120c5f4dd42315514",
  "roomkit_dirty": false,
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -1885,7 +1885,7 @@
     "error": {
      "class": "UnicodeEncodeError",
      "message": "ascii",
-     "text": "'ascii' codec can't encode character '\\xe9' in position 3: ordinal not in range(128)",
+     "text": "'ascii' codec can't encode character '\\xe9' in position 3: ordinal not in range(128) (header 'X-Team')",
      "raised_from": null
     },
     "measures": []
@@ -4517,7 +4517,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host '127.0.0.1' resolves to loopback address 127.0.0.1 [type=value_error, input_value='http://127.0.0.1:8080/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host '127.0.0.1' resolves to loopback address 127.0.0.1 [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4550,7 +4550,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL must not point to localhost (host='localhost') [type=value_error, input_value='https://localhost/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL must not point to localhost (host='localhost') [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4583,7 +4583,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host 'inside.example' resolves to private address 10.0.0.5 [type=value_error, input_value='https://inside.example/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host 'inside.example' resolves to private address 10.0.0.5 [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4616,7 +4616,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host 'nowhere.example' did not resolve to any address [type=value_error, input_value='https://nowhere.example/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL host 'nowhere.example' did not resolve to any address [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4649,7 +4649,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL scheme must be one of ('http', 'https'), got 'ftp' [type=value_error, input_value='ftp://hooks.example.com/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL scheme must be one of ('http', 'https'), got 'ftp' [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4682,7 +4682,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL must have a scheme and host [type=value_error, input_value='hooks.example.com/hook', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Value error, webhook_url rejected: URL must have a scheme and host [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -4713,7 +4713,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Field required [type=missing, input_value={}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for HTTPProviderConfig\nwebhook_url\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null
     },
     "measures": []

@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_twilio_sms_cases.py",
- "roomkit_version": "0.117.0.dev0",
- "roomkit_commit": "abe0d8f0d41e5b6d884273d8da9260d1a08795a0",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "d869a307f8067a822a58f61120c5f4dd42315514",
  "roomkit_dirty": false,
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -5454,7 +5454,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://twilio.example.com [type=value_error, input_value='http://twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://twilio.example.com [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5490,7 +5490,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5526,7 +5526,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error, input_value='twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5560,7 +5560,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioConfig\nfrom_number\n  Field required [type=missing, input_value={'account_sid': 'AC-place...'placeholder-not-a-key'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for TwilioConfig\nfrom_number\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null
     },
     "measures": []

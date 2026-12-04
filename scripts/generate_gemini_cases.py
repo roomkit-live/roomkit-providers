@@ -19,8 +19,8 @@ The Rust provider replays the table: the same requests sent, the same result
 read. ``NOTES`` says how each part is written and how a replay compares what
 no two runs give alike.
 
-The provider takes no transport: it builds the httpx client the google-genai
-SDK runs on. The fake sits under every httpx client at once
+The provider takes no transport: it builds the httpx2 client the google-genai
+SDK runs on. The fake sits under every httpx2 client at once
 (``under_every_client``): nothing of how the provider or the SDK builds its
 client is changed.
 
@@ -41,7 +41,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 from gemini_cases import CASES
 from google import genai
 from google.genai import _api_client as sdk
@@ -168,25 +168,25 @@ NOTES = {
 
 @contextmanager
 def under_every_client(wire: Wire) -> Iterator[None]:
-    """While it lasts, ``wire`` answers every request an httpx client would
-    put on the network. The fake replaces the one method of httpx's network
+    """While it lasts, ``wire`` answers every request an httpx2 client would
+    put on the network. The fake replaces the one method of httpx2's network
     transport that sends a request: the client the provider builds for the
     SDK is built as it is against the real endpoint, and answers from
     ``wire``."""
-    send = httpx.AsyncHTTPTransport.handle_async_request
+    send = httpx2.AsyncHTTPTransport.handle_async_request
 
-    async def answered(transport: httpx.AsyncHTTPTransport, request: httpx.Request) -> Any:
+    async def answered(transport: httpx2.AsyncHTTPTransport, request: httpx2.Request) -> Any:
         await request.aread()
         return await wire(request)
 
-    httpx.AsyncHTTPTransport.handle_async_request = answered
+    httpx2.AsyncHTTPTransport.handle_async_request = answered
     try:
         yield
     finally:
-        httpx.AsyncHTTPTransport.handle_async_request = send
+        httpx2.AsyncHTTPTransport.handle_async_request = send
 
 
-def sent(request: httpx.Request, case: Case) -> dict[str, Any]:
+def sent(request: httpx2.Request, case: Case) -> dict[str, Any]:
     """``request`` as the fixture writes it."""
     headers = {name: request.headers.get(name) for name in KEPT_HEADERS}
     headers["x-goog-api-key"] = named_key(headers["x-goog-api-key"])
@@ -226,7 +226,7 @@ async def run_turn(
     provider: GeminiAIProvider, case: Case, turn: Turn, minted: MintedIds
 ) -> dict[str, Any]:
     """One call of ``case`` on its provider, as the fixture writes it."""
-    wire = Wire(case.name, turn.replies, partial(sent, case=case), http=httpx)
+    wire = Wire(case.name, turn.replies, partial(sent, case=case), http=httpx2)
     context = AIContext.model_validate(turn.request)
     with under_every_client(wire):
         expected = await outcome(provider, case.call, context)
@@ -267,8 +267,8 @@ def main() -> None:
     cases = [asyncio.run(run(case)) for case in CASES]
     keys_stay_out_of_errors(cases)
     generator = "scripts/generate_gemini_cases.py"
-    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx)
-    write(FIXTURE, REPOSITORY, fixture, genai, http=httpx)
+    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx2)
+    write(FIXTURE, REPOSITORY, fixture, genai, http=httpx2)
 
 
 if __name__ == "__main__":

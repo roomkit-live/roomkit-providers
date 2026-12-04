@@ -4,7 +4,7 @@ case by case, in three fixtures.
 
 - ``python_telnyx_rcs_cases.json``: each case builds ``TelnyxRCSProvider`` and
   runs its ``send`` or its ``check_capability`` once against a fake of
-  Telnyx's API (``httpx.MockTransport`` in place of the transport of the
+  Telnyx's API (``httpx2.MockTransport`` in place of the transport of the
   client the provider makes: nothing leaves this script), and records the
   configuration, the request, each HTTP request and the answer the fake gave
   it, and what Python gave: its ``RCSDeliveryResult``, its boolean, or the
@@ -18,7 +18,7 @@ case by case, in three fixtures.
 - ``python_telnyx_rcs_inbound_cases.json``: what ``parse_telnyx_rcs_webhook``
   makes of a webhook's JSON, strict and not (``telnyx_rcs_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit``, its ``httpx`` extra and
+Run it with a Python interpreter that has ``roomkit``, httpx2 (a core dependency) and
 PyNaCl installed. Each fixture records the versions and the commit of
 ``roomkit`` it was written from.
 """
@@ -30,7 +30,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import nacl
 import roomkit.providers.telnyx._signature as telnyx_signature
 import telnyx_rcs_inbound_cases
@@ -90,10 +90,17 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "TELNYX_")
+    prepare(httpx2, "TELNYX_")
     telnyx_signature.time = Clock()  # type: ignore[assignment]
     write_fixture(
-        FIXTURES / "python_telnyx_rcs_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_telnyx_rcs_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_telnyx_rcs_signature_cases.json",

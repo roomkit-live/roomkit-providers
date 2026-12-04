@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_telegram_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "7afda2755eda6f03fa6336feb1b60e89b412cf2b",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "d869a307f8067a822a58f61120c5f4dd42315514",
  "roomkit_dirty": false,
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -6900,7 +6900,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelegramConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://api.example.com [type=value_error, input_value='http://api.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TelegramConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://api.example.com [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -7008,7 +7008,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelegramConfig\nbot_token\n  Field required [type=missing, input_value={'webhook_secret': 's'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for TelegramConfig\nbot_token\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null
     },
     "measures": []

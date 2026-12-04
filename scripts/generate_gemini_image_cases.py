@@ -8,7 +8,7 @@ cases.py`` records: the configuration, the request, each HTTP request and the
 answer the fake gave it, and what Python gave, the images or the error with its
 attempts and images, and every attempt the progress callback was told of.
 
-The provider takes no transport: the fake sits under every httpx client at
+The provider takes no transport: the fake sits under every httpx2 client at
 once (``generate_gemini_cases.under_every_client``). The ``n`` interactions of
 a request reach the fake in the order they start, and each takes the next
 answer.
@@ -27,7 +27,7 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 from generate_gemini_cases import KEPT_HEADERS, SDK_ERRORS, TRANSPORT_ERRORS, under_every_client
 from generate_openai_image_cases import NOTES as IMAGE_NOTES
 from generate_openai_image_cases import DrawnIds
@@ -72,7 +72,7 @@ NOTES = {
 }
 
 
-def sent(request: httpx.Request) -> dict[str, Any]:
+def sent(request: httpx2.Request) -> dict[str, Any]:
     """``request`` as the fixture writes it."""
     headers = {name: request.headers.get(name) for name in KEPT_HEADERS}
     headers["x-goog-api-key"] = named_key(headers["x-goog-api-key"])
@@ -98,7 +98,7 @@ def words_of(error: dict[str, Any], replies: list[str]) -> str:
         return "python_repr"
     if said.startswith(("Gemini ", "Image progress callback failed: ")) or cause in (None, "ValueError"):
         return "roomkit"
-    # What google-genai and httpx say of a request they could not make or
+    # What google-genai and httpx2 say of a request they could not make or
     # an answer they could not read.
     return "sdk"
 
@@ -117,7 +117,7 @@ def comparison(expected: dict[str, Any], replies: list[str]) -> dict[str, Any] |
 async def run(case: Case) -> dict[str, Any]:
     """One case, as the fixture writes it."""
     image_base.uuid4 = DrawnIds()
-    wire = Wire(case.name, case.replies, sent, http=httpx)
+    wire = Wire(case.name, case.replies, sent, http=httpx2)
     provider = GeminiImageProvider(GeminiImageConfig(**case.config))
     try:
         with under_every_client(wire):
@@ -140,8 +140,8 @@ def main() -> None:
     unique_names(CASES)
     cases = [asyncio.run(run(case)) for case in CASES]
     generator = "scripts/generate_gemini_image_cases.py"
-    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx)
-    write(FIXTURE, REPOSITORY, fixture, genai, http=httpx)
+    fixture = fixture_of(generator, genai, NOTES, cases, http=httpx2)
+    write(FIXTURE, REPOSITORY, fixture, genai, http=httpx2)
 
 
 if __name__ == "__main__":
