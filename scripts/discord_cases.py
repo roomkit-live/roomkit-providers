@@ -266,6 +266,18 @@ case(
     send(media(picture_url(2000), caption="Look")),
     created(picture_url(2000)),
 )
+# Characters are code points, not bytes: a URL of 1530 (3030 bytes) leaves
+# 469 of the content, which a caption of 469 emoji (1876 bytes) fills whole.
+WIDE_PICTURE = "https://cdn.example.com/p/" + "é" * 1500 + ".jpg"
+WIDE_CAPTION = "\U0001f600" * 469
+case(
+    "a_picture_by_a_url_beyond_ascii_and_a_caption_of_emoji_that_fills_its_room",
+    SENT_KIND,
+    CALL,
+    CONFIG,
+    send(media(WIDE_PICTURE, caption=WIDE_CAPTION)),
+    created(f"{WIDE_CAPTION}\n{WIDE_PICTURE}"),
+)
 
 
 def uploaded(filename: str, size: int, content: str = "") -> Reply:
