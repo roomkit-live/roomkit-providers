@@ -22,7 +22,7 @@ from pathlib import Path
 
 import ollama
 import roomkit
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from ollama._types import Image
 from pydantic_core import PydanticSerializationError
 
@@ -89,9 +89,12 @@ def main() -> None:
     for text in TEXTS:
         if Path(text).is_file():
             raise AssertionError(f"{text!r} names a file that exists here")
+    commit, dirty = roomkit_source()
     fixture = {
         "generator": "scripts/generate_ollama_images.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         "ollama_version": importlib.metadata.version(ollama.__name__),
         "python_version": platform.python_version(),
         **pinned,

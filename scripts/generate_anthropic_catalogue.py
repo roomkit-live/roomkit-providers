@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 
 import roomkit
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from roomkit.providers.anthropic.models import MODELS
 
 REPOSITORY = Path(__file__).resolve().parent.parent
@@ -30,9 +30,12 @@ CATALOGUE = REPOSITORY / "crates/roomkit-providers-anthropic/catalog/models.json
 
 def main() -> None:
     pinned = pins_header(PINS_FILE)
+    commit, dirty = roomkit_source()
     catalogue = {
         "generator": "scripts/generate_anthropic_catalogue.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         **pinned,
         "models": [model.model_dump(mode="json") for model in MODELS],
     }

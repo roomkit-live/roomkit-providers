@@ -21,7 +21,6 @@ import json
 import logging
 import os
 import platform
-import subprocess
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from dataclasses import dataclass, field, replace
@@ -33,6 +32,7 @@ from urllib.parse import parse_qsl
 import httpx2
 import pydantic
 import roomkit
+from capture_pins import roomkit_source
 from roomkit.models.delivery import ProviderResult
 from roomkit.models.enums import ChannelType
 from roomkit.models.event import EventContent, EventSource, RoomEvent
@@ -902,27 +902,6 @@ def case_form(case: Case, told: dict[str, Any], turns: list[dict[str, Any]]) -> 
 
 
 # -- How the fixture is put together ------------------------------------------------------
-
-
-def git(package: Path, *arguments: str) -> str | None:
-    """What ``git`` answers in ``package``, ``None`` when it fails."""
-    command = ["git", "-C", str(package), *arguments]
-    found = subprocess.run(command, capture_output=True, text=True, check=False)
-    return found.stdout if found.returncode == 0 else None
-
-
-def roomkit_source() -> tuple[str | None, bool | None]:
-    """The commit ``roomkit`` was imported at, and whether its files had
-    changes not committed: both ``None`` unless the package's own files are
-    tracked by the repository that holds them. A package installed in a
-    virtual environment inside some checkout is not that checkout's."""
-    package = Path(roomkit.__file__).resolve().parent
-    if git(package, "ls-files", "--error-unmatch", "__init__.py") is None:
-        return None, None
-    commit, changes = git(package, "rev-parse", "HEAD"), git(package, "status", "--porcelain", ".")
-    if commit is None or changes is None:
-        return None, None
-    return commit.strip(), bool(changes.strip())
 
 
 def prepare(sdk: ModuleType, variables: str) -> None:

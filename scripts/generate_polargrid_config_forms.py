@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from pydantic import ValidationError
 from roomkit.providers.polargrid import PolarGridConfig
 
@@ -96,9 +96,12 @@ def main() -> None:
     for name, given in REJECTED:
         if not refused(given):
             raise AssertionError(f"Python's PolarGridConfig takes the input {name}")
+    commit, dirty = roomkit_source()
     fixture = {
         "generator": "scripts/generate_polargrid_config_forms.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
         **pinned,
         "model": "PolarGridConfig",
