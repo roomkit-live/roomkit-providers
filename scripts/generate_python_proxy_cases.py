@@ -252,6 +252,11 @@ CASES: list[Case] = [
         [HTTPS],
     ),
     (
+        "a_proxy_whose_name_past_ascii_idna_refuses_is_refused",
+        {"HTTPS_PROXY": "http://b\u00fc_cher.example:3128"},
+        [HTTPS],
+    ),
+    (
         "a_proxy_whose_host_holds_a_backslash",
         {"HTTPS_PROXY": "http://proxy.example\\.other.example:3128"},
         [HTTPS],
@@ -418,6 +423,16 @@ CASES: list[Case] = [
     ),
     no_proxy("an_entry_whose_port_is_no_number_is_ignored", "llm.example:port", BOTH),
     no_proxy("a_port_with_a_sign", "llm.example:+8443", ["https://llm.example:8443/v1"]),
+    no_proxy(
+        "a_port_in_digits_of_another_script",
+        "llm.example:\u0668\u0664\u0664\u0663",
+        ["https://llm.example:8443/v1"],
+    ),
+    no_proxy(
+        "an_entry_whose_port_is_no_decimal_number_is_ignored",
+        "llm.example:\u00fc, llm.example:\u00b2",
+        ["https://llm.example:8443/v1", HTTPS],
+    ),
     no_proxy("a_port_past_the_last_is_no_endpoint_s", "llm.example:70000", BOTH),
     # NO_PROXY: an entry written as a URL.
     no_proxy(
@@ -463,6 +478,22 @@ CASES: list[Case] = [
     ),
     no_proxy("an_entry_whose_address_is_none_is_ignored", "https://10.0.0.999", BOTH),
     no_proxy(
+        "an_entry_written_as_a_url_past_ascii",
+        "https://b\u00fccher.example",
+        ["https://xn--bcher-kva.example/v1"],
+    ),
+    no_proxy(
+        "an_entry_written_as_a_url_whose_name_idna_refuses_is_ignored",
+        "https://-b\u00fccher.example, HTTP://user@\uff4clm.example, https://\u2603.example, "
+        "other.example",
+        [
+            "https://xn--bcher-kva.example/v1",
+            HTTPS,
+            "https://xn--n3h.example/v1",
+            "https://other.example/v1",
+        ],
+    ),
+    no_proxy(
         "an_entry_with_user_information_exempts_its_host_alone",
         "user@llm.example",
         ["https://llm.example/v1", "https://api.llm.example/v1"],
@@ -493,6 +524,31 @@ CASES: list[Case] = [
     no_proxy("an_entry_in_punycode_is_refused", "xn--bcher-kva.example", BOTH),
     no_proxy(
         "an_entry_in_punycode_after_a_star_and_a_dot_is_refused", "*.xn--bcher-kva.example", BOTH
+    ),
+    no_proxy(
+        "an_entry_in_punycode_with_an_empty_label_is_refused",
+        "https://.xn--bcher-kva.example",
+        BOTH,
+    ),
+    no_proxy(
+        "an_entry_in_punycode_with_an_underscore_is_refused",
+        "https://a_b.xn--bcher-kva.example",
+        BOTH,
+    ),
+    no_proxy(
+        "an_entry_in_punycode_with_a_hyphen_at_a_label_s_start_is_refused",
+        "https://-a.xn--bcher-kva.example",
+        BOTH,
+    ),
+    no_proxy(
+        "an_entry_whose_zone_is_in_punycode_is_refused",
+        "[fe80::1%25xn--a]",
+        ["http://[fe80::1]/v1"],
+    ),
+    no_proxy(
+        "a_label_in_punycode_that_does_not_decode_is_read",
+        "https://xn--*.example",
+        ["https://xn--bcher-kva.example/v1"],
     ),
     no_proxy("an_entry_with_a_control_character_is_ignored", "llm.example\x7f", BOTH),
     no_proxy(

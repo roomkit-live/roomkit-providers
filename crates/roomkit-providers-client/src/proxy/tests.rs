@@ -48,9 +48,10 @@ struct Dialed {
 }
 
 /// The cases Python's client reads and this one refuses when it is built,
-/// each with the reason: a proxy Python's client could not reach, or a
-/// port its number parser alone reads.
-const REFUSED_HERE_ALONE: [(&str, &str); 8] = [
+/// each with the reason: a proxy Python's client could not reach, a port
+/// its number parser alone reads, a name it holds to rules this one does
+/// not hold in full.
+const REFUSED_HERE_ALONE: [(&str, &str); 10] = [
     (
         "a_proxy_without_a_host",
         "Python's client takes it, and connects to no host",
@@ -85,6 +86,14 @@ const REFUSED_HERE_ALONE: [(&str, &str); 8] = [
     (
         "a_port_with_a_sign",
         "Python reads a port with `int`, which takes a sign",
+    ),
+    (
+        "a_port_in_digits_of_another_script",
+        "Python reads a port with `int`, which takes the digits of every script",
+    ),
+    (
+        "an_entry_written_as_a_url_past_ascii",
+        "Python's client holds the name to IDNA 2008, whose every rule this client does not hold",
     ),
 ];
 
@@ -183,7 +192,7 @@ fn an_environment_names_the_proxies_python_s_client_reads_of_it() {
     }
     assert_eq!(
         (as_python, refused_here_alone, exempted_here_alone),
-        (134, 8, 4)
+        (142, 10, 4)
     );
 }
 

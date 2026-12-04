@@ -1533,6 +1533,17 @@
    ]
   },
   {
+   "name": "a_proxy_whose_name_past_ascii_idna_refuses_is_refused",
+   "environment": [
+    [
+     "HTTPS_PROXY",
+     "http://b\u00fc_cher.example:3128"
+    ]
+   ],
+   "refused": "InvalidURL",
+   "asked": []
+  },
+  {
    "name": "a_proxy_whose_host_holds_a_backslash",
    "environment": [
     [
@@ -3232,6 +3243,67 @@
    ]
   },
   {
+   "name": "a_port_in_digits_of_another_script",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "llm.example:\u0668\u0664\u0664\u0663"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://llm.example:8443/v1",
+     "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "an_entry_whose_port_is_no_decimal_number_is_ignored",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "llm.example:\u00fc, llm.example:\u00b2"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://llm.example:8443/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
    "name": "a_port_past_the_last_is_no_endpoint_s",
    "environment": [
     [
@@ -3838,6 +3910,85 @@
    ]
   },
   {
+   "name": "an_entry_written_as_a_url_past_ascii",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://b\u00fccher.example"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://xn--bcher-kva.example/v1",
+     "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "an_entry_written_as_a_url_whose_name_idna_refuses_is_ignored",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://-b\u00fccher.example, HTTP://user@\uff4clm.example, https://\u2603.example, other.example"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://xn--bcher-kva.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://xn--n3h.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://other.example/v1",
+     "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
    "name": "an_entry_with_user_information_exempts_its_host_alone",
    "environment": [
     [
@@ -4120,6 +4271,93 @@
    ],
    "refused": "InvalidCodepoint",
    "asked": []
+  },
+  {
+   "name": "an_entry_in_punycode_with_an_empty_label_is_refused",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://.xn--bcher-kva.example"
+    ]
+   ],
+   "refused": "IDNAError",
+   "asked": []
+  },
+  {
+   "name": "an_entry_in_punycode_with_an_underscore_is_refused",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://a_b.xn--bcher-kva.example"
+    ]
+   ],
+   "refused": "InvalidCodepoint",
+   "asked": []
+  },
+  {
+   "name": "an_entry_in_punycode_with_a_hyphen_at_a_label_s_start_is_refused",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://-a.xn--bcher-kva.example"
+    ]
+   ],
+   "refused": "IDNAError",
+   "asked": []
+  },
+  {
+   "name": "an_entry_whose_zone_is_in_punycode_is_refused",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "[fe80::1%25xn--a]"
+    ]
+   ],
+   "refused": "InvalidCodepoint",
+   "asked": []
+  },
+  {
+   "name": "a_label_in_punycode_that_does_not_decode_is_read",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://xn--*.example"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://xn--bcher-kva.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
   },
   {
    "name": "an_entry_with_a_control_character_is_ignored",
