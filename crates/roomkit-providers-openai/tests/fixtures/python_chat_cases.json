@@ -22352,8 +22352,8 @@
     "events": [],
     "error": {
      "class": "ProviderError",
-     "message": "peer closed connection without sending complete message body",
-     "text": "openai: peer closed connection without sending complete message body",
+     "message": "peer closed connection without sending complete message body (incomplete chunked read)",
+     "text": "openai: peer closed connection without sending complete message body (incomplete chunked read)",
      "before_request": false,
      "context_overflow": null,
      "provider": "openai",

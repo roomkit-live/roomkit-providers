@@ -26,11 +26,10 @@ from roomkit_providers.rcs import telnyx, twilio
 from sms_replay import differ, every_case, verified
 
 # A call the Rust replays name, for the same reasons as the SMS providers':
-# the client's words of a connection that failed, and the key a refusal
-# repeats handed on without it.
+# a refused connection the fake serves as one closed, and the key a
+# refusal repeats handed on without it.
 TRANSPORT_AND_KEY = {
     "refused": ["the result"],
-    "lost_midway": ["the result"],
     "a_refusal_that_repeats_the_key": ["the result"],
 }
 

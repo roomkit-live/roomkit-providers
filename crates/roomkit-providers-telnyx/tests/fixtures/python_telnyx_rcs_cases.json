@@ -4780,7 +4780,7 @@
     "result": {
      "success": false,
      "provider_message_id": null,
-     "error": "peer closed connection without sending complete message body",
+     "error": "peer closed connection without sending complete message body (incomplete chunked read)",
      "metadata": {},
      "channel_used": "rcs",
      "fallback": false

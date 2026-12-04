@@ -43,12 +43,11 @@ from sms_replay import (
     verified,
 )
 
-# A send the Rust replays name, for the same reasons: the client's words of
-# a connection that failed, the key a refusal repeats handed on without it,
-# and an answer of success Python's own reader raises on.
+# A send the Rust replays name, for the same reasons: a refused connection
+# the fake serves as one closed, the key a refusal repeats handed on without
+# it, and an answer of success Python's own reader raises on.
 TRANSPORT_AND_KEY = {
     "refused": ["the result"],
-    "lost_midway": ["the result"],
     "a_refusal_that_repeats_the_key": ["the result"],
     "an_error_that_repeats_the_key": ["the result"],
 }

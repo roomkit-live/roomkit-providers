@@ -8901,8 +8901,8 @@
    "expected": {
     "error": {
      "class": "ImageGenerationError",
-     "message": "gemini: peer closed connection without sending complete message body",
-     "text": "gemini: peer closed connection without sending complete message body",
+     "message": "gemini: peer closed connection without sending complete message body (incomplete chunked read)",
+     "text": "gemini: peer closed connection without sending complete message body (incomplete chunked read)",
      "before_request": false,
      "context_overflow": null,
      "provider": "gemini",
@@ -8925,7 +8925,7 @@
        },
        "metadata": {},
        "results": [],
-       "error": "gemini: peer closed connection without sending complete message body",
+       "error": "gemini: peer closed connection without sending complete message body (incomplete chunked read)",
        "status_code": null
       }
      ],
@@ -8965,7 +8965,7 @@
       },
       "metadata": {},
       "results": [],
-      "error": "gemini: peer closed connection without sending complete message body",
+      "error": "gemini: peer closed connection without sending complete message body (incomplete chunked read)",
       "status_code": null
      }
     ]

@@ -12,10 +12,9 @@ use std::time::Duration;
 
 use nostr::{Event, JsonUtil as _};
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
+use roomkit_providers_client::failure::{Raised, httpx_raised};
 use roomkit_providers_client::retry::{Past, Rule};
-use roomkit_providers_client::{
-    Call, Client, Cut, Exit, Failure, Settings, Timeouts, Transport, tried_again,
-};
+use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, tried_again};
 use serde_json::Value;
 
 use crate::PROVIDER;
@@ -207,11 +206,20 @@ fn client_reading_for(read: Duration, variables: Vec<(String, String)>) -> Resul
 }
 
 /// What Python's provider says of a request that got no answer: the words
-/// of what httpx raises, or its type's name where it has none.
+/// of what httpx raises ([`httpx_raised`]), or its type's name where it has
+/// none. Where its words are not the client's to tell, and for a failure
+/// that is no transport's, the failure's own words, as it leaves `exit`.
 fn words_of(exit: &Exit, failure: &Failure) -> String {
-    match failure.transport_of() {
-        Some(transport) => transport_words(transport),
-        None => exit.leave(failure).message,
+    let raised = failure.transport_of().map(httpx_raised);
+    match raised {
+        Some(Raised {
+            class,
+            words: Some(words),
+        }) if words.is_empty() => class.to_owned(),
+        Some(Raised {
+            words: Some(words), ..
+        }) => words,
+        _ => exit.leave(failure).message,
     }
 }
 
@@ -274,32 +282,6 @@ pub(crate) fn str_of(failed: &str) -> &str {
     } else {
         failed
     }
-}
-
-/// The words of what httpx raises for a transport that failed `transport`'s
-/// way: a connection refused, timed out, lost before the answer's head or
-/// while its body was read, or reset.
-fn transport_words(transport: Transport) -> String {
-    let words = match (transport.timed_out, transport.unsent, transport.cut) {
-        (true, true, _) => CONNECT_TIMEOUT,
-        (true, false, _) => READ_TIMEOUT,
-        (false, true, _) => "All connection attempts failed",
-        (false, false, Some(Cut::Length { received, expected })) => {
-            return format!(
-                "peer closed connection without sending complete message body (received \
-                 {received} bytes, expected {expected})"
-            );
-        }
-        (false, false, Some(Cut::Chunked)) => {
-            "peer closed connection without sending complete message body (incomplete chunked \
-             read)"
-        }
-        (false, false, Some(Cut::Unframed) | None) if transport.os_error.is_some() => READ_ERROR,
-        (false, false, Some(Cut::Unframed) | None) => {
-            "Server disconnected without sending a response."
-        }
-    };
-    words.to_owned()
 }
 
 #[cfg(test)]

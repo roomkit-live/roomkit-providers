@@ -11,9 +11,9 @@ use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::email::{
-    Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
+    Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
-use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named};
+use roomkit_providers_client::harness::named::{Does, Instead, Named};
 use roomkit_providers_client::harness::{Fixture, Replays};
 use serde_json::Value;
 
@@ -64,24 +64,6 @@ impl Delivers for SendGrid {
     }
 }
 
-/// Why a request that got no answer says the client's words.
-const TRANSPORT_WORDS: &str = "Python's result repeats what httpx says of a connection that \
-     failed (\"All connection attempts failed\", \"peer closed connection without sending \
-     complete message body\"). The shared client says the same of both, in its own words, \
-     which name no URL.";
-
-/// What the provider does of a request that got no answer: one request,
-/// a failed result in the client's words.
-const LOST: Instead = Instead {
-    requests: 1,
-    does: Does::Delivers(false, Some("the connection to the provider failed")),
-};
-
-/// A named case of a request that got no answer.
-const fn lost(name: &'static str) -> Entry {
-    (name, TRANSPORT_WORDS, &["the result"], LOST)
-}
-
 /// Why a refusal that repeats the key is handed on without it.
 const KEY_REPEATED: &str = "Python's result repeats the key the server's words hold. The \
      provider hands those words on with the mark in the key's place, as every failure of this \
@@ -99,8 +81,7 @@ const NAMED: Named = Named {
     questioned_otherwise: &[],
     only_python: &[],
     by_its_own_rule: &[
-        lost("refused"),
-        lost("lost_midway"),
+        REFUSED,
         (
             "a_refusal_that_repeats_the_key",
             KEY_REPEATED,
@@ -115,7 +96,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<SendGrid>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (76, 3));
+    assert_eq!((as_python, named), (77, 2));
 }
 
 // The replay compares what it says it compares: each wrong refused.

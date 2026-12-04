@@ -27,8 +27,8 @@ from roomkit.providers.http import HTTPProviderConfig as RoomKitHTTPProviderConf
 from roomkit_providers.http import webhook
 from sms_replay import every_case
 
-# The sends the Rust replay names, for the same reasons: the client's words
-# of a connection that failed, an answer that holds NaN, which is no JSON
+# The sends the Rust replay names, for the same reasons: a refused
+# connection the fake serves as one closed, an answer that holds NaN, which is no JSON
 # and names no id, and a header's value past ASCII, which Python lets out of
 # send as httpx2's UnicodeEncodeError, and the provider refuses before any
 # request, as a failed result.
@@ -39,7 +39,6 @@ WEBHOOK = HttpReplays(
     module=webhook,
     sends={
         "refused": ["the result"],
-        "lost_midway": ["the result"],
         "a_message_id_that_is_nan": ["the result"],
         "nan_elsewhere_in_the_answer": ["the result"],
         "a_configured_header_beyond_ascii": ["a "],

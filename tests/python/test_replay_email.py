@@ -19,11 +19,10 @@ from roomkit.providers.sendgrid import SendGridConfig as RoomKitSendGridConfig
 from roomkit_providers.email.elasticemail import ElasticEmail, ElasticEmailConfig
 from roomkit_providers.email.sendgrid import SendGrid, SendGridConfig
 
-# As the Rust replays name them: the client's words of a connection that
-# failed, and the key a refusal repeats handed on without it.
+# As the Rust replays name them: a refused connection the fake serves as
+# one closed, and the key a refusal repeats handed on without it.
 TRANSPORT_AND_KEY = {
     "refused": ["the result"],
-    "lost_midway": ["the result"],
     "a_refusal_that_repeats_the_key": ["the result"],
 }
 SENDGRID = EmailReplays(

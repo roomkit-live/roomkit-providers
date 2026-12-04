@@ -23,9 +23,11 @@ use roomkit_providers_http::{CertificateRefused, SseError, certificate_refused};
 use serde_json::Value;
 
 pub use self::exit::{Exit, MARK, SECRET_MIN, Secrets, carried, one_line};
+pub use self::httpx::{Raised, httpx_raised};
 pub use self::words::names_transient;
 
 mod exit;
+mod httpx;
 mod words;
 
 /// The most characters of a failure's text, and of what it repeats of a
