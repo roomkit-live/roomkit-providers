@@ -1922,7 +1922,7 @@
    ]
   },
   {
-   "name": "a_star_before_a_dot_exempts_nothing",
+   "name": "a_star_before_a_dot_exempts_what_is_under_the_name_alone",
    "environment": [
     [
      "ALL_PROXY",
@@ -2405,7 +2405,7 @@
    ]
   },
   {
-   "name": "a_range_exempts_the_one_address_it_is_written_with",
+   "name": "a_range_exempts_its_addresses",
    "environment": [
     [
      "ALL_PROXY",
@@ -2446,7 +2446,7 @@
    ]
   },
   {
-   "name": "a_range_written_with_a_host_exempts_that_host",
+   "name": "a_range_written_with_a_host_exempts_its_network",
    "environment": [
     [
      "ALL_PROXY",
@@ -2469,6 +2469,85 @@
     {
      "url": "http://192.168.1.8/v1",
      "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "http://192.168.2.1/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "a_range_holds_an_endpoint_by_the_text_of_its_address",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "127.0.0.0/8"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://127.0.0.2/v1",
+     "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "http://127.1/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "a_range_written_as_a_url_holds_on_its_scheme",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://10.0.0.0/8"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://10.1.2.3/v1",
+     "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "http://10.1.2.3/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
      "credentials": null,
      "user": null,
      "password": null
@@ -2600,7 +2679,7 @@
    ]
   },
   {
-   "name": "an_ipv6_range_exempts_the_one_address_it_is_written_with",
+   "name": "an_ipv6_range_exempts_its_addresses",
    "environment": [
     [
      "ALL_PROXY",
@@ -2626,11 +2705,56 @@
      "credentials": null,
      "user": null,
      "password": null
+    },
+    {
+     "url": "http://[fc00::1]/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
     }
    ]
   },
   {
-   "name": "an_ipv6_address_in_brackets_is_refused",
+   "name": "an_ipv6_range_in_brackets_exempts_its_addresses",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "[fd00::]/8"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://[fd00::1]/v1",
+     "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "http://[fc00::1]/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "an_ipv6_address_in_brackets_exempts_itself",
    "environment": [
     [
      "ALL_PROXY",
@@ -2644,7 +2768,63 @@
    "refused": null,
    "asked": [
     {
+     "url": "http://[::1]/v1",
+     "proxy": null,
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "http://[::2]/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
      "url": "http://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "an_ipv6_address_with_a_zone_exempts_no_endpoint_written_without_it",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "fe80::1%eth0, [fe80::2%25eth0]"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://[fe80::1]/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "http://[fe80::2]/v1",
      "proxy": {
       "scheme": "http",
       "host": "proxy.example",
@@ -2991,7 +3171,7 @@
    ]
   },
   {
-   "name": "a_port_that_is_no_number_is_refused",
+   "name": "an_entry_whose_port_is_no_number_is_ignored",
    "environment": [
     [
      "ALL_PROXY",
@@ -3620,7 +3800,7 @@
    ]
   },
   {
-   "name": "an_entry_whose_address_is_none_is_refused",
+   "name": "an_entry_whose_address_is_none_is_ignored",
    "environment": [
     [
      "ALL_PROXY",
@@ -3692,7 +3872,7 @@
    ]
   },
   {
-   "name": "an_entry_s_path_is_not_part_of_it",
+   "name": "an_entry_with_a_path_is_ignored",
    "environment": [
     [
      "ALL_PROXY",
@@ -3874,7 +4054,7 @@
    ]
   },
   {
-   "name": "an_entry_that_is_not_ascii_is_refused",
+   "name": "an_entry_that_is_not_ascii_is_ignored",
    "environment": [
     [
      "ALL_PROXY",
@@ -3927,7 +4107,22 @@
    "asked": []
   },
   {
-   "name": "an_entry_with_a_control_character_is_refused",
+   "name": "an_entry_in_punycode_after_a_star_and_a_dot_is_refused",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "*.xn--bcher-kva.example"
+    ]
+   ],
+   "refused": "InvalidCodepoint",
+   "asked": []
+  },
+  {
+   "name": "an_entry_with_a_control_character_is_ignored",
    "environment": [
     [
      "ALL_PROXY",
@@ -3958,6 +4153,40 @@
       "host": "proxy.example",
       "port": 3128
      },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "the_entries_that_are_ignored_leave_the_others",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "b\u00fccher.example, 10.0.0.0/33, fe80::%eth0/10, [llm.example], llm.example:port, other.example"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://other.example/v1",
+     "proxy": null,
      "credentials": null,
      "user": null,
      "password": null
