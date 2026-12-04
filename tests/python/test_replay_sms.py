@@ -171,7 +171,6 @@ VOICEMEUP = SmsReplays(
     sends={
         **TRANSPORT_AND_KEY,
         **reader(
-            "spaces_alone_over_1000_characters",
             "a_second_part_answered_with_no_json",
             "a_hash_that_is_no_text",
             "an_error_code_that_is_no_text",
@@ -280,7 +279,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_voicemeup(self) -> None:
         counts, wrong = await every_send(VOICEMEUP)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 65, "named": 11})
+        self.assertEqual(counts, {"as Python": 82, "named": 10})
 
 
 class EverySignatureIsDecidedAsPython(unittest.TestCase):

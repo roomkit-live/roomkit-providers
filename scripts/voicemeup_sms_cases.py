@@ -223,9 +223,9 @@ case(
     queued(),
     queued(),
 )
-# Each part keeps its 1000 characters up to the last line break that leaves
-# it at least 500, else up to its last white space, else all: joined, the
-# parts are the text (RMK-2405).
+# Each part keeps its 1000 characters up to the last line break, else up to
+# its last ASCII white space, that leaves it at least 500 (counted in
+# characters), else all: joined, the parts are the text (RMK-2405).
 case(
     "a_paragraph_break_at_a_cut",
     SPLIT,
@@ -268,6 +268,108 @@ case(
     SMS_SEND,
     CONFIG,
     message(text("\r\n".join(f"Line {at:03d}: done." for at in range(70)))),
+    queued(),
+    queued(),
+)
+case(
+    "a_space_at_half_a_part",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 499 + " " + "b" * 700)),
+    queued(),
+    queued(),
+)
+case(
+    "words_over_1000_characters",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("word " * 300)),
+    queued(),
+    queued(),
+)
+case(
+    "a_carriage_return_at_a_cut",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 600 + "\r" + "a" * 600)),
+    queued(),
+    queued(),
+)
+case(
+    "a_vertical_tab_at_a_cut",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 600 + "\x0b" + "a" * 600)),
+    queued(),
+    queued(),
+)
+case(
+    "a_form_feed_at_a_cut",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 600 + "\x0c" + "a" * 600)),
+    queued(),
+    queued(),
+)
+case(
+    "accents_before_a_line_break_past_half",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("\u00e9" * 450 + "\n" + "b " * 300)),
+    queued(),
+    queued(),
+)
+case(
+    "a_line_break_at_half_before_accents",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 500 + "\n" + "\u00e9" * 600)),
+    queued(),
+    queued(),
+)
+case(
+    "accents_before_a_line_break_under_half",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("\u00e9" * 300 + "\n" + "b " * 400)),
+    queued(),
+    queued(),
+)
+# Where neither the last line break nor the last white space leaves half a
+# part, or the only space is no ASCII white space, the part is cut at 1000
+# characters: no part is kept short (RMK-2405).
+case(
+    "a_space_early_in_a_part",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("Hi " + "https://example.com/r?t=" + "q" * 1300)),
+    queued(),
+    queued(),
+)
+case(
+    "a_line_break_alone_at_the_start",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("\n" + "a" * 1500)),
+    queued(),
+    queued(),
+)
+case(
+    "a_no_break_space_in_a_part",
+    SPLIT,
+    SMS_SEND,
+    CONFIG,
+    message(text("a" * 600 + "\u00a0" + "a" * 600)),
     queued(),
     queued(),
 )

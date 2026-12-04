@@ -5,17 +5,17 @@
 //! A message with a picture is one request: the first picture's URL, and
 //! the text as its caption. A text is one request, or, longer than a part
 //! (1000 characters), the parts it is cut into at a line break or a white
-//! space, which join back to it ([`split`]), sent one after the other: the first that fails ends the send, and the last
-//! result is the send's. The numbers are sent without their leading `+`.
-//! Each part is tried once. An answer of success is read as Python reads
-//! it: VoiceMeUp's JSON, whose `response_details` say whether the message
-//! was queued, and under which hash, or why not. Any other status, and a
-//! request that got no answer, is a failed result in Python's words; an
-//! answer of success Python cannot read (no JSON, details or messages that
-//! are no objects, a hash or a code that is no text) is the error of the
-//! send, as Python lets its reader's error out. Each answer of success
-//! read as JSON records how long its request took
-//! (`roomkit.delivery.send_ms`), as Python's does.
+//! space, which join back to it ([`split`]), sent one after the other: the
+//! first that fails ends the send, and the last result is the send's. The
+//! numbers are sent without their leading `+`. Each part is tried once. An
+//! answer of success is read as Python reads it: VoiceMeUp's JSON, whose
+//! `response_details` say whether the message was queued, and under which
+//! hash, or why not. Any other status, and a request that got no answer, is
+//! a failed result in Python's words; an answer of success Python cannot
+//! read (no JSON, details or messages that are no objects, a hash or a code
+//! that is no text) is the error of the send, as Python lets its reader's
+//! error out. Each answer of success read as JSON records how long its
+//! request took (`roomkit.delivery.send_ms`), as Python's does.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -265,15 +265,14 @@ impl VoiceMeUpSms {
         if let Some(picture) = pictures.first() {
             return self.part(&text, to, from, Some(picture)).await;
         }
-        let mut last = None;
-        for part in &parts_of(&text) {
+        let (leading, last) = parts_of(&text);
+        for part in &leading {
             let result = self.part(part, to, from, None).await?;
             if !result.success {
                 return Ok(result);
             }
-            last = Some(result);
         }
-        last.ok_or_else(|| unread("No segments to send"))
+        self.part(&last, to, from, None).await
     }
 
     /// The result of one request: `message` sent to `to` from `from`, with
@@ -319,9 +318,10 @@ impl VoiceMeUpSms {
     }
 }
 
-/// The parts `text` is sent in, Python's `_split_message`: the text as it
-/// is when it fits in a part, else the parts [`split`] cuts it into.
-fn parts_of(text: &str) -> Vec<String> {
+/// The parts `text` is sent in, those before the last and the last,
+/// Python's `_split_message`: the text as it is when it fits in a part,
+/// else the parts [`split`] cuts it into.
+fn parts_of(text: &str) -> (Vec<String>, String) {
     split(text, PART)
 }
 
@@ -453,9 +453,9 @@ mod tests {
     #[test]
     fn a_text_of_a_part_is_sent_as_written() {
         let fits = format!("{}\n{}", "a".repeat(500), "b".repeat(499));
-        assert_eq!(parts_of(&fits), vec![fits]);
+        assert_eq!(parts_of(&fits), (vec![], fits));
         let over = format!("{}\n{}", "a".repeat(500), "b".repeat(500));
-        let cut = vec![format!("{}\n", "a".repeat(500)), "b".repeat(500)];
+        let cut = (vec![format!("{}\n", "a".repeat(500))], "b".repeat(500));
         assert_eq!(parts_of(&over), cut);
     }
 

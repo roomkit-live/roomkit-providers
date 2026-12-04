@@ -171,7 +171,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<VoiceMeUpSms>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (71, 10));
+    assert_eq!((as_python, named), (82, 10));
 }
 
 // The replay compares what it says it compares: each wrong refused.
