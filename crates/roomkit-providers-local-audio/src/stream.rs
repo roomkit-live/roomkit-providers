@@ -54,7 +54,7 @@ pub(super) async fn play(
     let (stop, mut interrupted) = oneshot::channel();
     let token = Arc::new(());
     if !media.with_speaker(session, |speaker| {
-        if speaker.stream.is_some() {
+        if speaker.stream.is_some() || speaker.pending() {
             return false;
         }
         speaker.stream = Some(Owner {
@@ -101,25 +101,25 @@ impl Playback<'_> {
                 );
             }
             let data = aligned(chunk.data, &mut carry);
-            self.write(converter.push(data)?).await;
+            self.write(converter.push(data)?).await?;
             next = chunks.try_next().await?;
         }
         if carry.is_some() {
             return Err("synthesis ended with an incomplete PCM16 sample".into());
         }
-        self.write(converter.flush()).await;
+        self.write(converter.flush()).await?;
         self.media.with_speaker(self.session, |s| {
             if s.stream.as_ref().is_some_and(|o| o.matches(&self.token)) {
                 Speaker::end(s);
             }
         });
-        while self.media.with_speaker(self.session, |s| s.buffered()) > 0 {
+        while self.media.with_speaker(self.session, |s| s.pending()) {
             sleep(Duration::from_millis(5)).await;
         }
         Ok(())
     }
 
-    async fn write(&self, mut bytes: Bytes) {
+    async fn write(&self, mut bytes: Bytes) -> Result<(), ChannelError> {
         let block = (self.media.output_rate as usize / 50).max(1) * 2;
         while !bytes.is_empty() {
             if self.media.with_speaker(self.session, |s| s.buffered())
@@ -133,12 +133,13 @@ impl Playback<'_> {
                 self.session,
                 bytes.get(..count).unwrap_or_default(),
                 Some(&self.token),
-            );
+            )?;
             let _written = bytes.split_to(count - dropped);
             if dropped > 0 {
                 sleep(Duration::from_millis(5)).await;
             }
         }
+        Ok(())
     }
 }
 

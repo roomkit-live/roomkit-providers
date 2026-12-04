@@ -213,7 +213,7 @@ impl VoiceBackend for LocalAudioBackend {
             match audio {
                 VoiceAudio::Bytes(data) => {
                     if let Some(media) = self.media() {
-                        let dropped = media.append(session, &data);
+                        let dropped = media.append(session, &data)?;
                         if dropped > 0 {
                             tracing::warn!(dropped, "local speaker dropped excess PCM bytes");
                         }

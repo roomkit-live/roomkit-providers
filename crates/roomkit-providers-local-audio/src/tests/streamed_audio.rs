@@ -73,3 +73,36 @@ async fn an_incomplete_sample_fails_and_discards_unplayed_audio() {
     assert_eq!(samples, [0; 8]);
     backend.close().await.unwrap();
 }
+
+#[tokio::test]
+async fn raw_pcm_and_synthesis_cannot_flush_each_others_queued_audio() {
+    let backend = backend();
+    let session = session();
+    let media = attach(&backend, &session).await;
+    backend
+        .send_audio(&session, VoiceAudio::Bytes(Bytes::from_static(&[9, 0])))
+        .await
+        .unwrap();
+    backend.end_of_response(&session);
+    assert!(
+        backend
+            .send_audio(&session, VoiceAudio::Stream(stream::empty().boxed()))
+            .await
+            .is_err()
+    );
+    let mut out = [0; 8];
+    media.render(&mut out, None);
+    assert_eq!(out[0], 9);
+    let pending = backend.send_audio(&session, VoiceAudio::Stream(stream::pending().boxed()));
+    tokio::pin!(pending);
+    assert!((&mut pending).now_or_never().is_none());
+    assert!(
+        backend
+            .send_audio(&session, VoiceAudio::Bytes(Bytes::from_static(&[7, 0])))
+            .await
+            .is_err()
+    );
+    backend.interrupt(&session);
+    pending.await.unwrap();
+    backend.close().await.unwrap();
+}

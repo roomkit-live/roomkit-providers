@@ -351,7 +351,11 @@ impl Media {
             }
         }
     }
-    pub(super) fn append(&self, session: &VoiceSession, bytes: &[u8]) -> usize {
+    pub(super) fn append(
+        &self,
+        session: &VoiceSession,
+        bytes: &[u8],
+    ) -> Result<usize, ChannelError> {
         self.append_owned(session, bytes, None)
     }
     pub(super) fn append_owned(
@@ -359,7 +363,7 @@ impl Media {
         session: &VoiceSession,
         bytes: &[u8],
         token: Option<&Arc<()>>,
-    ) -> usize {
+    ) -> Result<usize, ChannelError> {
         let mut state = lock(&self.state);
         let reserved = state
             .peers
@@ -367,12 +371,15 @@ impl Media {
             .filter(|p| !std::ptr::eq(p.session.as_ref(), session))
             .map(|p| p.speaker.buffered())
             .sum();
-        Self::speaker(&mut state, session).map_or(0, |s| {
-            if token.is_some_and(|t| !s.stream.as_ref().is_some_and(|o| o.matches(t))) {
-                return bytes.len();
-            }
-            s.append(bytes, reserved)
-        })
+        let Some(speaker) = Self::speaker(&mut state, session) else {
+            return Ok(0);
+        };
+        match (token, speaker.stream.as_ref()) {
+            (None, None) => (),
+            (Some(t), Some(owner)) if owner.matches(t) => (),
+            _ => return Err("another response owns the local speaker".into()),
+        }
+        Ok(speaker.append(bytes, reserved))
     }
     fn speaker<'a>(state: &'a mut State, session: &VoiceSession) -> Option<&'a mut Speaker> {
         if state.failed {
