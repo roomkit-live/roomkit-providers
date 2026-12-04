@@ -406,10 +406,19 @@ turn pickup to that render. A missing milestone reads `n/a`.
 Speaker timing uses the native rendered-sample counter, polled every 5 ms
 until playback starts. Hardware output latency is outside this measurement.
 
-The Deepgram line estimates the wait before the turn was accepted, on the
-input audio clock. It counts the audio fed past Deepgram's last finalized word
-when the endpoint arrived. It is shown when a matching word timestamp is
-available and the turn was read directly from recognition.
+The `Input` line measures sound in the local PCM fed to recognition, after
+echo cancellation when enabled. Each Deepgram endpoint starts a new measurement
+window. The first offset is relative to the start of the current wait for a
+turn. A negative offset means the meter picked up sound before listening
+resumed. The next two values show the time from first to last sound and the
+quiet audio between the last sound and the endpoint.
+The meter checks 10 ms blocks at -40 dBFS RMS. Background noise and residual
+echo can cross that threshold, and quiet speech can fall below it.
+
+The `Deepgram` line independently shows how much audio was fed after the last
+finalized word when the endpoint arrived. Waiting before speaking is excluded
+from this figure. Both lines use input sample time and are shown for endpoints
+read directly from recognition. The word gap requires a word timestamp.
 
 Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
 `AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone

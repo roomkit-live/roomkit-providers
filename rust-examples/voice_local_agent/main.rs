@@ -7,6 +7,7 @@
 mod conversation;
 mod device;
 mod input;
+mod input_level;
 mod output;
 mod playback;
 mod recognition;
@@ -83,14 +84,11 @@ async fn converse(
     tts: &impl TtsProvider,
     voice: Option<&str>,
 ) -> Result<(), ChannelError> {
-    while let Some((words, gap)) = recognition.next_turn(&mut turns).await? {
+    while let Some((words, endpoint)) = recognition.next_turn(&mut turns).await? {
         let timing = Arc::new(ReplyTiming::new());
         println!("You: {words}");
-        if let Some(gap) = gap {
-            println!(
-                "Deepgram | audio fed past last word at endpoint {} ms",
-                gap.as_millis()
-            );
+        if let Some(endpoint) = endpoint {
+            endpoint.report();
         }
         let reply = async {
             let (turn, superseded) = turns
