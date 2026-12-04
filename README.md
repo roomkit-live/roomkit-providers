@@ -385,7 +385,8 @@ cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example
 ```
 
 When `Listening` appears, speak normally. Deepgram detects the pause at
-the end of your utterance (600 ms of silence). The microphone stays open while
+the end of your utterance after 600 ms of silence, or a 1.2 s gap after the last
+finalized word when background sound masks the silence. The microphone stays open while
 Claude answers and ElevenLabs plays. Speak over the reply to stop playback and
 use your words as the next turn. With speakers,
 WebRTC cancels the rendered audio and the agent checks partial words for

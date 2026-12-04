@@ -27,6 +27,7 @@ async fn main() -> Result<(), ChannelError> {
     config.model = env::var("DEEPGRAM_MODEL").unwrap_or_else(|_| "nova-3".into());
     config.language = env::var("STT_LANGUAGE").unwrap_or_else(|_| "fr".into());
     config.endpointing = Endpointing::Milliseconds(600);
+    config.utterance_end_ms = Some(1200);
     let stt = DeepgramSttProvider::new(config)?;
 
     let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| "claude-sonnet-5-5".into());

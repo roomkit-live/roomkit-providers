@@ -41,6 +41,7 @@ pub(super) fn recognize<'a>(
             pcm,
             ended,
             diarize: provider.supports_diarization(),
+            pending_word_end: [None; 2],
         };
         Ok(stream::try_unfold(state, Session::next_result).boxed())
     })
@@ -80,6 +81,7 @@ struct Session<'a> {
     pcm: Pcm,
     ended: bool,
     diarize: bool,
+    pending_word_end: [Option<f64>; 2],
 }
 
 impl Session<'_> {
@@ -94,7 +96,7 @@ impl Session<'_> {
                         }
                         Message::Close(_) => return Ok(None),
                         Message::Text(text) => {
-                            if let Some(result) = decode(&text, self.diarize)? {
+                            if let Some(result) = decode(&text, self.diarize, &mut self.pending_word_end)? {
                                 return Ok(Some((result, self)));
                             }
                         }
@@ -120,7 +122,11 @@ impl Session<'_> {
     }
 }
 
-fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, ChannelError> {
+fn decode(
+    text: &str,
+    diarize: bool,
+    pending_word_end: &mut [Option<f64>; 2],
+) -> Result<Option<TranscriptionResult>, ChannelError> {
     let message: Value = serde_json::from_str(text)?;
     match message.get("type").and_then(Value::as_str) {
         Some("SpeechStarted") => Ok(Some(TranscriptionResult {
@@ -128,6 +134,7 @@ fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, Chan
             is_final: false,
             ..TranscriptionResult::new("")
         })),
+        Some("UtteranceEnd") => Ok(word_gap(&message, pending_word_end)),
         Some("Results") => {
             let final_words = message.get("is_final").and_then(Value::as_bool) == Some(true);
             let speech_end = message.get("speech_final").and_then(Value::as_bool) == Some(true);
@@ -140,6 +147,17 @@ fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, Chan
             Ok(result
                 .filter(|r| speech_end || !r.text.is_empty())
                 .map(|mut r| {
+                    if let Some(slot) = channel_slot(&message, "channel_index", pending_word_end) {
+                        if speech_end {
+                            *slot = None;
+                        } else if final_words {
+                            *slot = r
+                                .words
+                                .last()
+                                .and_then(|w| w.get("end"))
+                                .and_then(Value::as_f64);
+                        }
+                    }
                     r.is_speech_end = speech_end;
                     r
                 }))
@@ -156,6 +174,37 @@ fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, Chan
     }
 }
 
+// PCM input has at most two channels. Deepgram sends [index, count] and
+// uses different field names on Results and UtteranceEnd.
+fn channel_slot<'a>(
+    message: &Value,
+    field: &str,
+    pending: &'a mut [Option<f64>; 2],
+) -> Option<&'a mut Option<f64>> {
+    let index = if let Some(channel) = message.get(field) {
+        usize::try_from(channel.get(0)?.as_u64()?).ok()?
+    } else {
+        0
+    };
+    pending.get_mut(index)
+}
+
+fn word_gap(message: &Value, pending: &mut [Option<f64>; 2]) -> Option<TranscriptionResult> {
+    let slot = channel_slot(message, "channel", pending)?;
+    let end = message.get("last_word_end")?.as_f64()?;
+    let word = (*slot)?;
+    // Ignore a delayed gap for an older word or the server's -1 sentinel.
+    if end < 0.0 || (end - word).abs() >= 0.001 {
+        return None;
+    }
+    *slot = None;
+    Some(TranscriptionResult {
+        is_final: false,
+        is_speech_end: true,
+        ..TranscriptionResult::new("")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::decode;
@@ -164,9 +213,45 @@ mod tests {
     #[test]
     fn speech_started_precedes_words() {
         let message = r#"{"type":"SpeechStarted","channel":[0],"timestamp":0.3}"#;
-        let event = decode(message, false).unwrap().unwrap();
+        let event = decode(message, false, &mut [None; 2]).unwrap().unwrap();
         assert!(event.is_speech_start);
         assert!(!event.is_final && !event.is_speech_end && event.text.is_empty());
+    }
+
+    #[test]
+    fn a_word_gap_ends_only_its_pending_final_segment_once() {
+        let mut pending = [None; 2];
+        let mut read =
+            |msg: serde_json::Value| decode(&msg.to_string(), false, &mut pending).unwrap();
+        let words = |end, speech_final| json!({"type":"Results", "is_final":true, "speech_final":speech_final, "channel":{"alternatives":[{"transcript":"hello", "words":[{"end":end}]}]}});
+        let gap = |end| json!({"type":"UtteranceEnd","last_word_end":end});
+        read(words(1.5, true));
+        assert!(read(gap(1.5)).is_none());
+        read(words(3.5, false));
+        assert!(read(gap(1.5)).is_none());
+        assert!(read(gap(-1.0)).is_none());
+        let boundary = read(gap(3.5)).unwrap();
+        assert!(boundary.is_speech_end && !boundary.is_final && boundary.text.is_empty());
+        assert!(read(gap(3.5)).is_none());
+    }
+
+    #[test]
+    fn stereo_word_gaps_follow_each_channels_own_words() {
+        let mut pending = [None; 2];
+        let mut read =
+            |msg: serde_json::Value| decode(&msg.to_string(), false, &mut pending).unwrap();
+        for (channel, endpoint) in [(0, false), (1, false), (1, true)] {
+            read(
+                json!({"type":"Results","channel_index":[channel,2],"is_final":true,"speech_final":endpoint,"channel":{"alternatives":[{"transcript":"hello","words":[{"end":2.5}]}]}}),
+            );
+        }
+        for (channel, expected) in [(1, false), (2, false), (0, true), (0, false)] {
+            assert_eq!(
+                read(json!({"type":"UtteranceEnd", "channel":[channel,2], "last_word_end":2.5}))
+                    .is_some(),
+                expected
+            );
+        }
     }
 
     #[test]
@@ -178,7 +263,7 @@ mod tests {
             ("", true, false),
         ] {
             let msg = json!({"type":"Results","channel":{"alternatives":[{"transcript":text}]},"is_final":final_words,"speech_final":speech_end});
-            let result = decode(&msg.to_string(), false).unwrap();
+            let result = decode(&msg.to_string(), false, &mut [None; 2]).unwrap();
             assert_eq!(
                 result.map(|r| (r.text, r.is_final, r.is_speech_end)),
                 (!text.is_empty() || speech_end).then(|| (

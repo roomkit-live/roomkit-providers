@@ -30,7 +30,8 @@ A single utterance can contain several final segments. For a voice agent,
 listen for `is_speech_start` to detect speech before any words are available,
 and collect final segments until `is_speech_end` is true. Deepgram raises this
 flag on `speech_final`, including a boundary with no new words. Set
-`DeepgramConfig.endpointing` to choose how much silence ends the utterance.
+`DeepgramConfig.endpointing` to choose how much silence ends the utterance. For noisy input, set
+`utterance_end_ms` to also recognize a pause after the last finalized word.
 The result carries the detected language when Deepgram reports it.
 
 ## Microphone example
