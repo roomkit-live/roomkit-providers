@@ -386,7 +386,7 @@ On Debian or Ubuntu the native audio build needs `pkg-config` and `libasound2-de
 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent
 ```
 
-When `Listening` appears, speak normally. Deepgram detects the pause at
+When `Listening` appears, speak normally. By default, Nova-3 detects the pause at
 the end of your utterance after 600 ms of silence, or a 1.2 s gap after the last
 finalized word when background sound masks the silence. The microphone stays open while
 Claude answers and ElevenLabs plays. Speak over the reply to stop playback and
@@ -426,6 +426,15 @@ boundary, including boundaries the room may later discard as echo. A `speech_fin
 endpointing. `UtteranceEnd` marks a gap after finalized words. The defaults
 are 600 ms for silence and 1200 ms for the word gap. Adjust the latter independently with `DEEPGRAM_UTTERANCE_END_MS`.
 Shorter intervals can also split an intentional pause within a sentence.
+
+To use Deepgram Flux for conversational turn detection in French, run the same
+agent with `DEEPGRAM_MODEL=flux-general-multi`. Flux decides when the speaker
+has finished a thought. Its `EndOfTurn` event starts one Claude reply.
+Set `DEEPGRAM_TRACE_ENDPOINTS=1` to see what triggered it (model, timeout or
+manual finalization at the end of input). Tune Flux with
+`DEEPGRAM_EOT_THRESHOLD` (default 0.7, range 0.5–1.0) and
+`DEEPGRAM_EOT_TIMEOUT_MS` (maximum silence, default 5000 ms).
+A lower threshold can respond sooner and can cut off a speaker who pauses.
 
 Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
 `AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone

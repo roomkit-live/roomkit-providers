@@ -1,6 +1,7 @@
 //! Deepgram speech recognition on RoomKit's STT interface (RFC §12.2).
 mod audio;
 mod config;
+mod flux;
 mod streaming;
 mod transcript;
 pub use config::{DeepgramConfig, Endpointing};
@@ -27,15 +28,26 @@ impl DeepgramSttProvider {
     /// Configure the recognizer. Its network connections open when audio arrives.
     ///
     /// # Errors
-    /// The diarization flag and a diarization model are mutually exclusive.
+    /// Returns an error for conflicting diarization settings or invalid Flux options.
     pub fn new(config: DeepgramConfig) -> Result<Self, ChannelError> {
         if config.diarize && config.diarize_model.is_some() {
             return Err("diarize and diarize_model are exclusive".into());
         }
+        let streaming_url = if config.is_flux() {
+            flux::validate(&config)?;
+            "wss://api.deepgram.com/v2/listen"
+        } else {
+            if config.eot_threshold.is_some() || config.eot_timeout_ms.is_some() {
+                return Err(
+                    "eot_threshold and eot_timeout_ms require a Deepgram Flux model".into(),
+                );
+            }
+            "wss://api.deepgram.com/v1/listen"
+        };
         Ok(Self {
             config,
             http: tokio::sync::OnceCell::new(),
-            streaming_url: Url::parse("wss://api.deepgram.com/v1/listen")?,
+            streaming_url: Url::parse(streaming_url)?,
             batch_url: Url::parse("https://api.deepgram.com/v1/listen")?,
         })
     }
@@ -45,6 +57,9 @@ impl DeepgramSttProvider {
         audio: SttAudio,
         language: Option<&str>,
     ) -> Result<TranscriptionResult, ChannelError> {
+        if self.config.is_flux() {
+            return Err("Deepgram Flux requires transcribe_stream".into());
+        }
         let mut url = self.config.url(&self.batch_url, language);
         // A batch exposes one transcript. Ask the service to mix all input channels into it.
         url.query_pairs_mut().append_pair("multichannel", "false");
@@ -94,8 +109,11 @@ impl SttProvider for DeepgramSttProvider {
     fn supports_streaming(&self) -> bool {
         true
     }
+    fn keeps_stream_across_turns(&self) -> bool {
+        self.config.is_flux()
+    }
     fn supports_language_override(&self) -> bool {
-        true
+        self.config.model != "flux-general-en"
     }
     fn supports_diarization(&self) -> bool {
         self.config.diarize_model.is_some()
@@ -134,6 +152,8 @@ fn pcm_request(
         .body(data)
 }
 
+#[cfg(test)]
+mod flux_tests;
 #[cfg(test)]
 mod tests;
 

@@ -28,11 +28,26 @@ for the language to use the configured one.
 `TranscriptionResult.is_final` before committing the words to a transcript.
 A single utterance can contain several final segments. For a voice agent,
 listen for `is_speech_start` to detect speech before any words are available,
-and collect final segments until `is_speech_end` is true. Deepgram raises this
+and collect final segments until `is_speech_end` is true. Nova raises this
 flag on `speech_final`, including a boundary with no new words. Set
 `DeepgramConfig.endpointing` to choose how much silence ends the utterance. For noisy input, set
 `utterance_end_ms` to also recognize a pause after the last finalized word.
 The result carries the detected language when Deepgram reports it.
+
+## Conversational turns with Flux
+
+Select `flux-general-multi` or `flux-general-en` in `DeepgramConfig.model` and
+use `transcribe_stream`. The provider opens Deepgram’s v2 streaming API. The
+multilingual model uses the requested language as a hint. Clear
+`config.language` to let it detect the language automatically. Flux accepts
+mono PCM at 8, 16, 24, 44.1 or 48 kHz.
+
+`StartOfTurn` signals speech and `Update` revises the current transcript.
+`EndOfTurn` carries the full, final text for the turn. Set `eot_threshold`
+and `eot_timeout_ms` to tune the decision. Deepgram defaults to a confidence
+threshold of 0.7 and a maximum silence of 5000 ms. Nova uses the separate
+`endpointing` and `utterance_end_ms` options.
+See [Deepgram’s turn detection settings](https://developers.deepgram.com/docs/flux/configuration).
 
 ## Microphone example
 
