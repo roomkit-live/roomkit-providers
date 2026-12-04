@@ -7,7 +7,7 @@
 # httpx2 2.17.1, with the httpcore2 it pins, and pydantic 2.13.5, as the
 # cases record them (on httpx2 since RMK-2401; httpx2 2.17 is RoomKit's
 # floor); httpx 0.28.1, as they recorded it before. The others are
-# RoomKit's lock at 49f123680, the latest capture's commit.
+# RoomKit's lock at 49f123680.
 #
 # The scripts refuse an interpreter that has other distributions, other
 # versions or another Python (scripts/capture_pins.py), and write these pins

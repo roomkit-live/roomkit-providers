@@ -2,9 +2,10 @@
 # config forms and the catalogue.
 #
 # Every distribution but RoomKit itself, at one version, and the Python the
-# captures run on. Pinned as the fixtures record them: anthropic 1.11.0,
-# httpx2 2.13.1 and pydantic 2.13.5, as the Messages cases record them. The
-# others are RoomKit's lock at 651ae82c1, the latest capture's commit.
+# captures run on. Pinned as the fixtures record them: anthropic 1.11.0 and
+# pydantic 2.13.5, as the Messages cases record them; httpx2 2.17.1, with
+# the httpcore2 it pins, RoomKit's floor (RMK-2457). The others are
+# RoomKit's lock at 651ae82c1.
 #
 # The scripts refuse an interpreter that has other distributions, other
 # versions or another Python (scripts/capture_pins.py), and write these pins
@@ -21,9 +22,9 @@ certifi==2026.10.23
 docstring-parser==0.18.0
 h11==0.16.0
 httpcore==1.0.9
-httpcore2==2.13.1
+httpcore2==2.17.1
 httpx==0.28.1
-httpx2==2.13.1
+httpx2==2.17.1
 idna==3.18
 jiter==0.16.0
 pydantic==2.13.5

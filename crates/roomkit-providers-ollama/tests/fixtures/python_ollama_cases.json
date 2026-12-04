@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_ollama_cases.py",
- "roomkit_version": "0.117.0.dev0",
- "roomkit_commit": "d08b9cd0a314fa463ec533491b6a0cd7a7aaf9c6",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
  "roomkit_dirty": false,
  "ollama_version": "0.6.3",
  "pydantic_version": "2.13.5",
@@ -24,6 +24,26 @@
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. The fixture lists their names under questioned."
  },
  "questioned": [],
+ "pins_file": "scripts/ollama_capture_requirements.txt",
+ "pins": {
+  "annotated-types": "0.8.0",
+  "anyio": "4.15.1",
+  "certifi": "2026.10.23",
+  "h11": "0.16.0",
+  "httpcore": "1.0.9",
+  "httpcore2": "2.17.1",
+  "httpx": "0.28.1",
+  "httpx2": "2.17.1",
+  "idna": "3.18",
+  "ollama": "0.6.3",
+  "pydantic": "2.13.5",
+  "pydantic-core": "2.46.5",
+  "python": "3.13.3",
+  "pyyaml": "6.0.3",
+  "truststore": "0.10.4",
+  "typing-extensions": "4.16.0",
+  "typing-inspection": "0.4.4"
+ },
  "cases": [
   {
    "name": "plain_answer",

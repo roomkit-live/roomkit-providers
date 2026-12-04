@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_webhook_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "d869a307f8067a822a58f61120c5f4dd42315514",
+ "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -12,6 +12,30 @@
   "parse": "message is the InboundMessage parse_http_webhook gave, dumped as JSON; error is what it raised. No port reproduces Python's classes: a replay compares that it failed, and its words where it chooses to."
  },
  "questioned": [],
+ "pins_file": "scripts/messaging_capture_requirements.txt",
+ "pins": {
+  "annotated-types": "0.8.0",
+  "anyio": "4.15.1",
+  "certifi": "2026.10.23",
+  "cffi": "2.1.1",
+  "h11": "0.16.0",
+  "httpcore": "1.0.9",
+  "httpcore2": "2.17.1",
+  "httpx": "0.28.1",
+  "httpx2": "2.17.1",
+  "idna": "3.18",
+  "pycparser": "3.0",
+  "pydantic": "2.13.5",
+  "pydantic-core": "2.46.5",
+  "pynacl": "1.6.2",
+  "pyromark": "0.9.13",
+  "python": "3.13.3",
+  "pyyaml": "6.0.3",
+  "telegramify-markdown": "1.4.2",
+  "truststore": "0.10.4",
+  "typing-extensions": "4.16.0",
+  "typing-inspection": "0.4.4"
+ },
  "cases": [
   {
    "name": "a_whole_message",

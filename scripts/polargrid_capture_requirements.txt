@@ -3,8 +3,9 @@
 #
 # Every distribution but RoomKit itself, at one version, and the Python the
 # captures run on. Pinned as the fixtures record them: polargrid-sdk 0.10.0,
-# httpx 0.28.1 and pydantic 2.13.5, as the cases record them. The others are
-# RoomKit's lock at d08b9cd0a, the latest capture's commit.
+# httpx 0.28.1 and pydantic 2.13.5, as the cases record them; httpx2 2.17.1,
+# with the httpcore2 it pins, RoomKit's floor (RMK-2457). The others are
+# RoomKit's lock at d08b9cd0a.
 #
 # The scripts refuse an interpreter that has other distributions, other
 # versions or another Python (scripts/capture_pins.py), and write these pins
@@ -19,9 +20,9 @@ anyio==4.15.1
 certifi==2026.10.23
 h11==0.16.0
 httpcore==1.0.9
-httpcore2==2.13.1
+httpcore2==2.17.1
 httpx==0.28.1
-httpx2==2.13.1
+httpx2==2.17.1
 idna==3.18
 polargrid-sdk==0.10.0
 pydantic==2.13.5
