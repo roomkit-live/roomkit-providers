@@ -24,6 +24,10 @@ async fn read(ws: &mut WebSocketStream<TcpStream>) -> Value {
 async fn speech_socket_keeps_fragments_verbatim_and_final_audio_once() {
     let (tts, listener) = peer("eleven_flash_v2_5").await;
     let server = async move {
+        #[expect(
+            clippy::result_large_err,
+            reason = "the WebSocket handshake callback requires this response type"
+        )]
         let mut ws = tokio_tungstenite::accept_hdr_async(
             listener.accept().await.unwrap().0,
             |request: &tokio_tungstenite::tungstenite::handshake::server::Request, response| {

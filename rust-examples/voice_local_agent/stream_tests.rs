@@ -10,7 +10,7 @@ use axum::{
     routing::{get, post},
 };
 use futures_util::{StreamExt, TryStreamExt, stream};
-use roomkit::voice::TtsProvider;
+use roomkit::voice::{TranscriptionResult, TtsProvider};
 use serde_json::{Value, json};
 use std::{convert::Infallible, time::Duration};
 use tokio::{net::TcpListener, sync::Notify, time::timeout};
@@ -130,7 +130,6 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
     if cut {
         assert_eq!(audio.try_next().await?.unwrap().data.as_ref(), &[1, 2]);
         assert!(!handle.done());
-        use roomkit::voice::TranscriptionResult;
         let speech = TranscriptionResult {
             is_final: true,
             is_speech_end: true,
