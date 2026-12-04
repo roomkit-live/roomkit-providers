@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_gemini_image_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_commit": "3b1f66b82b27f2d88b26007d3b45c0da0ac77546",
  "roomkit_dirty": false,
  "google.genai_version": "3.2.0",
  "pydantic_version": "2.13.5",
