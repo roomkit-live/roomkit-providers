@@ -24,6 +24,17 @@ nothing has been released yet.
   too, the refusal's words kept. The `:` of an IPv6 address in brackets
   are no port's: `http://[::1]/x` is kept, `http://[::1]:8080/x` written
   `http://***`.
+- The Buzz relay source refuses a relay URL or a proxy whose brackets hold
+  no address as urllib refuses it, in its words, as RoomKit's Python source
+  does (RMK-2482): an IPvFuture host other than `v`, hexadecimal digits, a
+  dot, then more (`ws://[vx]:7777` gives `IPvFuture address is invalid`),
+  an IPv6 address whose zone is empty or holds a `%` (`http://[::1%]/x`
+  gives `'::1%' does not appear to be an IPv4 or IPv6 address`), and, where
+  brackets stand only in the user information, a host after the last `@`
+  that is no IPv6 or IPvFuture address (`ws://[user]:p@relay.example/`). It read them and
+  tried the connection, a proxy written with no host whose user opens a
+  bracket (`http://[v:s3cret]`) among them; `[1.2.3.4%x]` was refused in
+  other words.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another
@@ -83,7 +94,7 @@ nothing has been released yet.
   name in IDNA (RMK-2371). The source offers no compression, where
   websockets offers `permessage-deflate` (RMK-2373). Held to the cases
   captured on RoomKit's Python provider and source, with buzzkit 0.3.2:
-  sends 81 and 3 named, sessions and readings 267 and 4 named, websockets'
+  sends 81 and 3 named, sessions and readings 275 and 4 named, websockets'
   offer of compression set apart from each connection.
 - The Discord bot provider and gateway in Python: `roomkit_providers.discord.bot`
   (`DiscordBot`, `DiscordGateway`, `DiscordConfig`, `parse_discord_message`,
