@@ -165,6 +165,10 @@ fn a_proxy_with_no_host_puts_no_password_in_the_words() {
             "*** isn't a valid proxy: scheme user isn't supported",
         ),
         (
+            "user:12?s3cret",
+            "*** isn't a valid proxy: scheme user isn't supported",
+        ),
+        (
             "proxy.local:3128",
             "proxy.local:3128 isn't a valid proxy: scheme proxy.local isn't supported",
         ),
