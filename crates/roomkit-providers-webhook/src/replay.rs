@@ -15,7 +15,7 @@ use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named};
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::webhook::{self, Check, Checks, READ_FAILURE, parsed};
 use roomkit_providers_client::harness::webhook::{
-    Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
+    Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
 use roomkit_providers_client::harness::{Fixture, Replays};
 use serde_json::{Value, json};
@@ -104,7 +104,6 @@ const NAMED: Named = Named {
         },
     )],
     by_its_own_rule: &[
-        REFUSED,
         not_json("a_message_id_that_is_nan"),
         not_json("nan_elsewhere_in_the_answer"),
     ],
@@ -115,7 +114,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<WebhookHttp>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (69, 4));
+    assert_eq!((as_python, named), (70, 3));
 }
 
 // The replay compares what it says it compares: each wrong refused.

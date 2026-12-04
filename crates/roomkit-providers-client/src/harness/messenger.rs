@@ -12,7 +12,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::delivery::{self, Given, Kind, event_of, written};
-pub use super::delivery::{MEASURES, REFUSED, RESULT, Sent, UNBUILT};
+pub use super::delivery::{MEASURES, RESULT, Sent, UNBUILT};
 use super::fake::Door;
 use super::named::Named;
 use super::self_test::Wrong;

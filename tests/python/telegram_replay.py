@@ -22,7 +22,7 @@ from typing import Any
 from email_replay import Measures, Replayed, _event
 from fake_endpoint import Fake
 from pydantic import BaseModel, ValidationError
-from replay_cases import ROOT, SHORT_TIMEOUTS, reply_of, set_apart
+from replay_cases import ROOT, SHORT_TIMEOUTS, port_of, reply_of, set_apart
 from roomkit.models.event import LocationContent, TextContent
 from roomkit.providers.ai import ProviderError
 from roomkit_providers import _native
@@ -72,7 +72,7 @@ async def replay_send(replays: TelegramReplays, case: dict[str, Any], fake: Fake
         return replayed
     built = provider._config
     provider._native = _native._telegram_replaying(
-        replays.vendor, built.model_dump_json(), secrets_of(built), "127.0.0.1", fake.port
+        replays.vendor, built.model_dump_json(), secrets_of(built), "127.0.0.1", port_of(case, fake)
     )
     measures = Measures()
     provider._telemetry = measures

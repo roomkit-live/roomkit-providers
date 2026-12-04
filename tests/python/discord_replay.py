@@ -52,6 +52,7 @@ from replay_cases import (
     _requests_differ,
     _text,
     _waits_differ,
+    port_of,
     reply_of,
     set_apart,
 )
@@ -78,10 +79,7 @@ NONCE_MEMBER = re.compile(rb'"nonce"\s*:\s*"(\d+)"')
 
 # The send cases the Rust replay names, with the start of each difference:
 # an exception of discord.py or of aiohttp, which no provider reproduces; a
-# connection refused, which the fake serves as a lost one (the request
-# read, the connection closed), so that the bot reads a server that
-# disconnected, and sends a lookup, a GET, once more, as aiohttp does of a
-# lost connection. A connection that cannot be made is said in the
+# connection refused, asked where nothing listens, which the bot says in the
 # client's words, not aiohttp's: a difference kept, the maintainer's
 # decision (HITL 1e431160). An id that is no Discord id is not among them:
 # the package raises Python's ValueError, in its words.
@@ -93,7 +91,7 @@ NAMED_SENDS = {
     "a_reaction_s_message_read_cut": ["a ClientPayloadError no provider reproduces"],
     "a_reaction_s_answer_cut": ["a ClientPayloadError no provider reproduces"],
     "the_connection_refused": ["the result"],
-    "the_channel_read_refused": ["2 requests sent, where Python sent 1", "the result"],
+    "the_channel_read_refused": ["the result"],
 }
 
 # A connection the capture lost once the request was read.
@@ -228,7 +226,8 @@ async def replay_send(case: dict[str, Any], session: dict[str, Any], fake: Fake)
             fake_gateway = await stack.enter_async_context(GatewayFake(session, made_known))
         # A gateway never started connects nowhere.
         url = fake_gateway.url if fake_gateway is not None else "ws://127.0.0.1:9"
-        gateway, provider, waits = driven(built, url, fake.port, read_timeout=short or READ_TIMEOUT)
+        port = port_of(case, fake)
+        gateway, provider, waits = driven(built, url, port, read_timeout=short or READ_TIMEOUT)
         running = None
         if fake_gateway is not None:
             running = await started(gateway, nothing_emitted, fake_gateway)

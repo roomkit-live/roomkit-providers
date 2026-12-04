@@ -739,7 +739,7 @@
       "differs": [
         "a APIConnectionError no provider reproduces"
       ],
-      "requests": 1,
+      "requests": 0,
       "does": {
         "kind": "fails",
         "status_code": null,

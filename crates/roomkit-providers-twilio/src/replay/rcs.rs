@@ -14,8 +14,7 @@ use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
 use roomkit_providers_client::harness::rcs::{
-    CHANNEL, Checked, Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses,
-    replayed_or_named,
+    CHANNEL, Checked, Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::BASIC;
@@ -125,7 +124,7 @@ const NAMED: Named = Named {
         no_json("an_answer_that_is_no_json"),
         no_json("an_empty_answer"),
     ],
-    by_its_own_rule: &[REFUSED],
+    by_its_own_rule: &[],
 };
 
 #[tokio::test]
@@ -133,7 +132,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TwilioRcs>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (72, 6));
+    assert_eq!((as_python, named), (73, 5));
 }
 
 // The replay compares what it says it compares: each wrong refused.

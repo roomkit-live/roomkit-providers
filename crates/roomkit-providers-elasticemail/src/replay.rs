@@ -11,7 +11,7 @@ use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::email::{
-    Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
+    Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
 use roomkit_providers_client::harness::{Fixture, Replays};
@@ -144,15 +144,12 @@ const NAMED: Named = Named {
             },
         ),
     ],
-    by_its_own_rule: &[
-        REFUSED,
-        (
-            "a_refusal_that_repeats_the_key",
-            KEY_REPEATED,
-            &["the result"],
-            KEY_KEPT_OUT,
-        ),
-    ],
+    by_its_own_rule: &[(
+        "a_refusal_that_repeats_the_key",
+        KEY_REPEATED,
+        &["the result"],
+        KEY_KEPT_OUT,
+    )],
 };
 
 #[tokio::test]
@@ -160,7 +157,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ElasticEmail>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (65, 9));
+    assert_eq!((as_python, named), (66, 8));
 }
 
 // The replay compares what it says it compares: each wrong refused.

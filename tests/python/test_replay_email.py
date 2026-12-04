@@ -19,10 +19,9 @@ from roomkit.providers.sendgrid import SendGridConfig as RoomKitSendGridConfig
 from roomkit_providers.email.elasticemail import ElasticEmail, ElasticEmailConfig
 from roomkit_providers.email.sendgrid import SendGrid, SendGridConfig
 
-# As the Rust replays name them: a refused connection the fake serves as
-# one closed, and the key a refusal repeats handed on without it.
+# As the Rust replays name it: the key a refusal repeats handed on without
+# it.
 TRANSPORT_AND_KEY = {
-    "refused": ["the result"],
     "a_refusal_that_repeats_the_key": ["the result"],
 }
 SENDGRID = EmailReplays(
@@ -53,12 +52,12 @@ class EveryCaseReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_sendgrid(self) -> None:
         counts, wrong = await every_case(SENDGRID)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 78, "named": 2})
+        self.assertEqual(counts, {"as Python": 79, "named": 1})
 
     async def test_elastic_email(self) -> None:
         counts, wrong = await every_case(ELASTICEMAIL)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 65, "named": 9})
+        self.assertEqual(counts, {"as Python": 66, "named": 8})
 
 
 class TheReplayComparesWhatItSays(unittest.IsolatedAsyncioTestCase):

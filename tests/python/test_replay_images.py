@@ -23,9 +23,6 @@ OPENAI = ImageReplays(
     vendor="openai",
     provider=OpenAIImage,
     config=OpenAIImageConfig,
-    # As the Rust replay names it: the fake accepts the connection it
-    # refuses, which reads as a request lost once sent.
-    named={"never_connected": ["the failure's attempts differs"]},
 )
 GEMINI = ImageReplays(vendor="gemini", provider=GeminiImage, config=GeminiImageConfig)
 OPENROUTER = ImageReplays(
@@ -36,7 +33,6 @@ OPENROUTER = ImageReplays(
     crate="openai",
     # As the Rust replay names them.
     named={
-        "never_connected": ["the failure's retryable differs"],
         "a_refusal_of_a_long_body": ["the failure says"],
     },
 )
@@ -55,7 +51,6 @@ XAI = ImageReplays(
     crate="openai",
     # As the Rust replay names them.
     named={
-        "never_connected": ["the failure's retryable differs"],
         "a_size": SENT_GEOMETRY,
         "a_configured_resolution": SENT_GEOMETRY,
         "a_refusal_of_a_long_body": ["the failure says"],
@@ -70,7 +65,6 @@ META = ImageReplays(
     crate="openai",
     # As the Rust replay names them.
     named={
-        "never_connected": ["the failure's retryable differs"],
         "an_answer_that_is_no_json": ["the failure's class differs", "the failure says"],
     },
 )
@@ -81,8 +75,7 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         counts, wrong = await every_case(OPENAI)
         self.assertEqual(wrong, [], "\n".join(wrong))
         expected = {
-            (IMAGE_GENERATE, "as Python"): 23,
-            (IMAGE_GENERATE, "named"): 1,
+            (IMAGE_GENERATE, "as Python"): 24,
             (IMAGE_WITH_OPTIONS, "as Python"): 29,
         }
         self.assertEqual(counts, expected)
@@ -97,8 +90,8 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         counts, wrong = await every_case(OPENROUTER)
         self.assertEqual(wrong, [], "\n".join(wrong))
         expected = {
-            (IMAGE_GENERATE, "as Python"): 37,
-            (IMAGE_GENERATE, "named"): 2,
+            (IMAGE_GENERATE, "as Python"): 38,
+            (IMAGE_GENERATE, "named"): 1,
             (IMAGE_WITH_OPTIONS, "as Python"): 4,
         }
         self.assertEqual(counts, expected)
@@ -107,8 +100,8 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         counts, wrong = await every_case(XAI)
         self.assertEqual(wrong, [], "\n".join(wrong))
         expected = {
-            (IMAGE_GENERATE, "as Python"): 53,
-            (IMAGE_GENERATE, "named"): 5,
+            (IMAGE_GENERATE, "as Python"): 54,
+            (IMAGE_GENERATE, "named"): 4,
             (IMAGE_WITH_OPTIONS, "as Python"): 4,
         }
         self.assertEqual(counts, expected)
@@ -117,8 +110,8 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         counts, wrong = await every_case(META)
         self.assertEqual(wrong, [], "\n".join(wrong))
         expected = {
-            (IMAGE_GENERATE, "as Python"): 51,
-            (IMAGE_GENERATE, "named"): 2,
+            (IMAGE_GENERATE, "as Python"): 52,
+            (IMAGE_GENERATE, "named"): 1,
             (IMAGE_WITH_OPTIONS, "as Python"): 15,
         }
         self.assertEqual(counts, expected)

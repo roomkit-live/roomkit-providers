@@ -17,7 +17,7 @@ use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::{
-    Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
+    Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
 use roomkit_providers_client::harness::{Fixture, Replays};
 use serde_json::Value;
@@ -120,7 +120,7 @@ const NAMED: Named = Named {
         ),
         no_json("an_answer_that_is_no_json"),
     ],
-    by_its_own_rule: &[REFUSED],
+    by_its_own_rule: &[],
 };
 
 #[tokio::test]
@@ -128,7 +128,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TelnyxSms>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (65, 7));
+    assert_eq!((as_python, named), (66, 6));
 }
 
 // The replay compares what it says it compares: each wrong refused.

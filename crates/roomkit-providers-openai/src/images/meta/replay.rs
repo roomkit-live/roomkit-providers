@@ -39,25 +39,13 @@ impl Replays for MetaImage {
 /// The cases answered otherwise than Python.
 const NAMED: Named = Named {
     questioned_otherwise: &[],
-    only_python: &[
-        (
-            "never_connected",
-            "Python's transport raises a connection error before any connection, which reads \
-             as a request that never left: it may be tried again. The fake accepts every \
-             connection, so the one it refuses is made then closed, which the client reads as \
-             lost once sent: final. A connection that cannot be made may be tried again \
-             (a_connection_never_made_may_be_tried_again).",
-            &["the failure's retryable differs"],
-            fails(None, false, "the connection to the provider failed"),
-        ),
-        (
-            "an_answer_that_is_no_json",
-            "Python's provider lets the JSON reader's own error out, a raw JSONDecodeError: \
+    only_python: &[(
+        "an_answer_that_is_no_json",
+        "Python's provider lets the JSON reader's own error out, a raw JSONDecodeError: \
              the provider's failure is a ProviderError, in the words of its JSON reader.",
-            &["the failure's class differs", "the failure says"],
-            fails(None, false, "expected ident at line 1 column 2"),
-        ),
-    ],
+        &["the failure's class differs", "the failure says"],
+        fails(None, false, "expected ident at line 1 column 2"),
+    )],
     by_its_own_rule: &[],
 };
 
@@ -65,7 +53,7 @@ const NAMED: Named = Named {
 async fn every_generation_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     let (as_python, named) = replayed_or_named::<MetaImage>(&fixture, &NAMED, IMAGE_GENERATE).await;
-    assert_eq!((as_python, named), (51, 2));
+    assert_eq!((as_python, named), (52, 1));
 }
 
 #[tokio::test]
