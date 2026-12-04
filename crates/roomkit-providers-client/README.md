@@ -174,9 +174,9 @@ Where the client differs from Python's:
   variable is set at all. This client reads the variables alone.
 - **A proxy Python's client could not reach is refused when the provider is
   built**: one without a host, one whose port is past 65,535. So is a port
-  of a proxy or of an entry of `NO_PROXY` written otherwise than in digits
-  (`+3128`), which Python reads, and an entry of `NO_PROXY` written as a URL
-  whose name is past ASCII (`https://ü.example`).
+  of a proxy or of an entry of `NO_PROXY` written otherwise than in ASCII
+  digits (`+3128`, `٣١٢٨`), which Python's `int` reads, and an entry of
+  `NO_PROXY` written as a URL whose name is past ASCII (`https://ü.example`).
 - **A proxy's name holds letters, digits, hyphens, dots and underscores.**
   One that holds another sign (a backslash, a percent sign, a quote) is
   refused when the provider is built. Python's client takes it, and asks

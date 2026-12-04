@@ -5,6 +5,8 @@
 
 use std::net::{Ipv4Addr, Ipv6Addr};
 
+use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
+
 /// The most characters of a URL Python's client reads.
 const LONGEST: usize = 65_536;
 
@@ -153,31 +155,53 @@ fn host_of(written: &str) -> Result<Host, Unread> {
     }
 }
 
-/// Whether Python's `int` may read `text`: digits, of any script, parted
-/// by single underscores, after a sign, between white space.
-fn int_may_read(text: &str) -> bool {
-    let text = text.trim_matches(char::is_whitespace);
-    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let digit = |c: char| c.is_ascii_digit() || !c.is_ascii();
-    let group = |group: &str| !group.is_empty() && group.chars().all(digit);
-    digits.split('_').all(group)
+/// What Python's `int` reads of a text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Int {
+    /// ASCII digits alone.
+    Digits,
+    /// A number written otherwise: white space at its ends, a sign, single
+    /// underscores between digits, digits of another script (`٨٤٤٣`).
+    Otherwise,
+    /// No number: Python's `int` raises.
+    NoNumber,
+}
+
+/// What Python's `int` reads of `text`: decimal digits of any script (the
+/// general category `Nd`), parted by single underscores, after a sign,
+/// between white space.
+///
+/// The white space Python counts and Rust does not, four ASCII controls,
+/// never reaches here: a URL that holds one is refused first. A digit
+/// Unicode added after Python's database (15.1 for Python 3.13) is read
+/// here, where Python's `int` raises.
+fn int_of(text: &str) -> Int {
+    let trimmed = text.trim_matches(char::is_whitespace);
+    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    let decimal = |c: char| c.general_category() == GeneralCategory::DecimalNumber;
+    let group = |group: &str| !group.is_empty() && group.chars().all(decimal);
+    if !digits.split('_').all(group) {
+        Int::NoNumber
+    } else if text.bytes().all(|byte| byte.is_ascii_digit()) {
+        Int::Digits
+    } else {
+        Int::Otherwise
+    }
 }
 
 /// A port as Python's `normalize_port` reads it, under the scheme as it was
 /// written: none when it is empty or that scheme's own. Python looks the
 /// scheme up as written, so `HTTPS://host:443` keeps its port. A port
-/// written otherwise than in digits, which Python's `int` may read, is not
-/// read here.
+/// written otherwise than in ASCII digits, which Python's `int` reads, is
+/// not read here.
 fn port_of(written: &str, scheme: &str) -> Result<Option<u32>, Unread> {
     if written.is_empty() {
         return Ok(None);
     }
-    if !written.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Err(if int_may_read(written) {
-            Unread::Unbuilt
-        } else {
-            Unread::Invalid
-        });
+    match int_of(written) {
+        Int::Digits => {}
+        Int::Otherwise => return Err(Unread::Unbuilt),
+        Int::NoNumber => return Err(Unread::Invalid),
     }
     let digits = written.trim_start_matches('0');
     // A number no port reaches is kept as one no endpoint has.
@@ -202,8 +226,8 @@ fn port_of(written: &str, scheme: &str) -> Result<Option<u32>, Unread> {
 /// A text Python's URL class refuses: one that holds an ASCII control
 /// character, an address that is none, a name its IDNA codec refuses, a
 /// port that is no number, a path that cannot follow what stands before
-/// it. And a port written otherwise than in digits, which this client does
-/// not read.
+/// it. And a port written otherwise than in ASCII digits, which this
+/// client does not read.
 pub(super) fn read(text: &str) -> Result<Read<'_>, Unread> {
     let printable = |c: char| !c.is_ascii() || (' '..='~').contains(&c);
     if text.chars().count() > LONGEST || !text.chars().all(printable) {
