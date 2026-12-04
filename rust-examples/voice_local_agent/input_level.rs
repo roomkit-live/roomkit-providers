@@ -36,6 +36,7 @@ impl fmt::Display for SoundTiming {
 
 impl InputLevel {
     pub(super) fn listening(&mut self) {
+        self.finish_block();
         self.listening_from = self.frames;
     }
 
@@ -112,6 +113,17 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn sound_after_listening_cannot_start_in_the_preceding_quiet_block() {
+        let mut meter = InputLevel::default();
+        feed(&mut meter, 16000, 128, 0);
+        meter.listening();
+        feed(&mut meter, 16000, 32, 2000);
+        let sound = meter.endpoint().1.unwrap();
+        assert_eq!(sound.first_from_listening_ms, 0);
+        assert_eq!(sound.first_to_last, Duration::from_millis(2));
     }
 
     #[test]
