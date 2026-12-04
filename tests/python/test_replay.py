@@ -421,7 +421,7 @@ class MultipartTests(unittest.TestCase):
     one Python sent (``multipart_form`` in ``scripts/wire_capture.py``) and
     as the Rust replay reads it (``multipart.rs``): each part's name, file
     name and media type as written, nothing unquoted, stripped or folded in
-    case."""
+    case, only a space or a tab trimmed at the ends of a value."""
 
     @staticmethod
     def parts(head: str) -> list[dict[str, Any]]:
@@ -441,6 +441,7 @@ class MultipartTests(unittest.TestCase):
             ('form-data;name =\t"x" ;filename=f.png', '"x"', "f.png"),
             (r'form-data; name="<a>"; filename="<a.png>"', '"<a>"', '"<a.png>"'),
             ("form-data", None, None),
+            ('form-data; filename="f.png"; name="x"\x0b', '"x"\x0b', '"f.png"'),
         ]:
             part = self.parts(f"Content-Disposition: {disposition}")[0]
             self.assertEqual((part["name"], part.get("filename")), (name, filename), disposition)
@@ -453,6 +454,7 @@ class MultipartTests(unittest.TestCase):
             ),
             ("content-type: a/b\r\nCONTENT-TYPE: c/d\r\nContent-Disposition: form-data", "a/b"),
             ('Content-Disposition: form-data; name="f"', None),
+            ('Content-Type: a/b\x0b\r\nContent-Disposition: form-data; name="f"', "a/b\x0b"),
         ]:
             self.assertEqual(self.parts(head)[0].get("content_type"), content_type, head)
 

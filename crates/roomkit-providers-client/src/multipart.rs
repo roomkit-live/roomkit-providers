@@ -164,6 +164,13 @@ pub struct Written {
 /// The parts of `body`, a body whose `Content-Type` is `content_type`, in
 /// order, as written; `None` for a body that is not one: what a replay
 /// reads of a body sent.
+///
+/// A part header folded over two lines, the second starting with white
+/// space, is out of scope: neither Python's client nor [`encoded`] writes
+/// one, and the readers read it apart. This one refuses the body, or reads
+/// a second line holding a `:` as a header of its own, as the binding's
+/// reader reads any second line; the capture keeps the fold in the
+/// header's value.
 #[cfg(any(test, feature = "harness"))]
 #[must_use]
 pub fn parsed(body: &[u8], content_type: &str) -> Option<Vec<Written>> {
@@ -359,7 +366,7 @@ mod tests {
 
     // What the capture reads of each disposition (`written_parameter` in
     // scripts/wire_capture.py), and the binding's replay alike: each
-    // parameter as written.
+    // parameter as written, only a space or a tab trimmed at its ends.
     #[test]
     fn a_disposition_s_parameters_read_as_written() {
         for (disposition, name, filename) in [
@@ -400,6 +407,11 @@ mod tests {
                 Some(r#""<a.png>""#),
             ),
             ("form-data", None, None),
+            (
+                "form-data; filename=\"f.png\"; name=\"x\"\u{b}",
+                Some("\"x\"\u{b}"),
+                Some(r#""f.png""#),
+            ),
         ] {
             let headers = format!("Content-Disposition: {disposition}\r\n\r\nx");
             let read = part_of(headers.as_bytes()).unwrap();
@@ -410,7 +422,7 @@ mod tests {
 
     // A part's media type is read as written, the first one where two are,
     // and none where it has none: no case folded, no parameter dropped, no
-    // type assumed.
+    // type assumed, only a space or a tab trimmed at its ends.
     #[test]
     fn a_media_type_reads_as_written() {
         for (headers, content_type) in [
@@ -423,6 +435,10 @@ mod tests {
                 Some("a/b"),
             ),
             ("Content-Disposition: form-data; name=\"f\"", None),
+            (
+                "Content-Type: a/b\u{b}\r\nContent-Disposition: form-data; name=\"f\"",
+                Some("a/b\u{b}"),
+            ),
         ] {
             let read = part_of(format!("{headers}\r\n\r\nx").as_bytes()).unwrap();
             assert_eq!(read.content_type.as_deref(), content_type, "{headers}");
