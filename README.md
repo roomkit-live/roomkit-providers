@@ -474,8 +474,7 @@ the previous reply can spend time in the queue before this clock starts.
 The timing line also shows the wait from that text to the first ElevenLabs
 audio, from that audio to the first observed speaker render, and the total from
 turn pickup to that render. A missing milestone reads `n/a`.
-Speaker timing uses the native rendered-sample counter, polled every 5 ms
-until playback starts. Hardware output latency is outside this measurement.
+Speaker timing uses the native audio callback and counts samples rendered for the current turn. Hardware output latency is outside this measurement.
 
 The `Input` line measures sound in the local PCM fed to recognition, after
 echo cancellation when enabled. Each Deepgram endpoint starts a new measurement

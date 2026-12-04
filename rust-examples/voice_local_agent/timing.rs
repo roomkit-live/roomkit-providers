@@ -27,6 +27,9 @@ impl ReplyTiming {
         self.pcm.get_or_init(Instant::now);
     }
 
+    pub(super) fn has_pcm(&self) -> bool {
+        self.pcm.get().is_some()
+    }
     pub(super) fn rendered(&self) {
         self.speaker.get_or_init(Instant::now);
     }

@@ -109,6 +109,7 @@ impl SttProvider for MeasuredStt {
                 state.record(r);
                 if let Some(end) = state.endpoint.take() {
                     end.report();
+                    state.input.listening();
                 }
             })
             .boxed()

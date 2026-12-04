@@ -65,8 +65,10 @@ pub(super) async fn run(
         backend.accept_shared(session, Arc::new(())).await?;
         println!("Listening (local setup {} ms). Speak over the reply to interrupt. Press Ctrl+C to quit.", startup.elapsed().as_millis());
         tokio::select! {
-            result = input.wait() => result,
-            result = feed(recording, &input) => result,
+            biased;
+            result = diagnostics.failed() => result,
+            result = input.wait() => result.and(diagnostics.check()),
+            result = feed(recording, &input) => result.and(diagnostics.check()),
             stopped = tokio::signal::ctrl_c() => stopped.map_err(Into::into),
         }
     }.await;

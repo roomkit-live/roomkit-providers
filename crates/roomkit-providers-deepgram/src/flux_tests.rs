@@ -232,3 +232,13 @@ async fn closing_after_a_confirmed_flux_turn_does_not_repeat_it() {
     assert!(turns.next_turn().await.unwrap().is_none());
     fake.await.unwrap();
 }
+
+#[test]
+fn nova_keeps_the_connection_when_finals_define_the_turns() {
+    let mut config = super::DeepgramConfig::new("fixture");
+    config.endpointing = super::Endpointing::Enabled(false);
+    config.utterance_end_ms = None;
+    let stt = super::DeepgramSttProvider::new(config).unwrap();
+    assert!(stt.keeps_stream_across_turns());
+    assert!(!stt.supports_speech_end());
+}

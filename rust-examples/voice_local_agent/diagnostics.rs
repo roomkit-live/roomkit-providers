@@ -13,36 +13,51 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
-#[derive(Clone, Default)]
-pub(super) struct Diagnostics(Arc<Mutex<Option<Arc<ReplyTiming>>>>);
-
+#[derive(Clone)]
+pub(super) struct Diagnostics {
+    turn: Arc<Mutex<Option<(Arc<ReplyTiming>, u64)>>>,
+    fault: tokio::sync::watch::Receiver<Option<&'static str>>,
+}
 impl Diagnostics {
     pub(super) fn observe(
         kit: &RoomKit,
-        backend: &LocalAudioBackend,
+        backend: &Arc<LocalAudioBackend>,
         input: Arc<RecognitionTiming>,
     ) -> Result<Self, ChannelError> {
-        let metrics = Self::default();
-        let turn = metrics.clone();
+        use roomkit::voice::VoiceBackend;
+        let (fault, failure) = tokio::sync::watch::channel(None);
+        let metrics = Self {
+            turn: Arc::default(),
+            fault: failure,
+        };
+        let disconnect = fault.clone();
+        let _remove = backend.on_client_disconnected(Arc::new(move |_| {
+            disconnect.send_replace(Some("local audio disconnected"));
+        }));
+        Self::monitor_answer(kit, fault)?;
+        let begin = metrics.clone();
+        let device = Arc::downgrade(backend);
         kit.hook(
             HookTrigger::OnTranscription,
             move |event: TranscriptionEvent, _: RoomContext| {
-                turn.finish();
+                begin.finish();
                 println!("You: {}", event.text);
-                turn.0
+                let start = device
+                    .upgrade()
+                    .map_or(0, |b| b.rendered_samples(&event.session));
+                begin
+                    .turn
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .replace(Arc::new(ReplyTiming::new()));
+                    .replace((Arc::new(ReplyTiming::new()), start));
                 std::future::ready(HookResult::allow(AllowOptions::default()))
             },
             HookOptions::default(),
         )?;
-        let cut = metrics.clone();
         kit.hook(
             HookTrigger::OnBargeIn,
             move |event: BargeInEvent, _: RoomContext| {
                 println!("Interrupted after {} ms.", event.audio_position_ms);
-                cut.finish();
                 async {}
             },
             HookOptions {
@@ -51,36 +66,91 @@ impl Diagnostics {
             },
         )?;
         let speaker = metrics.clone();
-        let _remove = backend.on_audio_played(Arc::new(move |_, frame| {
-            if frame
-                .metadata
-                .get("played_bytes")
-                .and_then(serde_json::Value::as_u64)
-                .is_some_and(|n| n > 0)
-                && let Some(t) = speaker.current()
-            {
-                t.rendered();
+        let device = Arc::downgrade(backend);
+        let _remove = backend.on_audio_played(Arc::new(move |session, frame| {
+            let Some(backend) = device.upgrade() else {
+                return;
+            };
+            let mut turn = speaker.turn.lock().unwrap_or_else(PoisonError::into_inner);
+            let Some((t, start)) = turn.as_ref() else {
+                return;
+            };
+            if backend.rendered_samples(&session) <= *start || !t.has_pcm() {
+                return;
             }
+            t.rendered();
             if frame
                 .metadata
                 .get("playback_ended")
                 .and_then(serde_json::Value::as_bool)
                 == Some(true)
+                && !backend.is_playing(&session)
             {
-                speaker.finish();
-                input.starting();
+                println!("{t}");
+                turn.take();
             }
         }));
+        let silent = metrics.clone();
+        kit.hook(
+            HookTrigger::OnSpeakDecision,
+            move |event: roomkit_ai::SpeakDecisionEvent, _: RoomContext| {
+                if !event.late && event.decision.mode == roomkit_ai::speaking::SpeakMode::Silent {
+                    silent.finish();
+                }
+                std::future::ready(HookResult::allow(AllowOptions::default()))
+            },
+            HookOptions::default(),
+        )?;
+        // The next listening interval starts at each completed recognizer boundary.
+        input.starting();
         Ok(metrics)
     }
+
+    fn monitor_answer(
+        kit: &RoomKit,
+        fault: tokio::sync::watch::Sender<Option<&'static str>>,
+    ) -> Result<(), ChannelError> {
+        kit.hook(
+            HookTrigger::OnAiResponse,
+            move |answer: roomkit_ai::AiResponseEvent, _: RoomContext| {
+                if answer.response_content.trim().is_empty()
+                    && answer.loop_end_reason.as_deref() != Some("cancelled")
+                {
+                    fault.send_replace(Some("the assistant returned no spoken answer"));
+                }
+                async {}
+            },
+            HookOptions {
+                execution: roomkit::HookExecution::Async,
+                ..Default::default()
+            },
+        )?;
+        Ok(())
+    }
+    pub(super) async fn failed(&self) -> Result<(), ChannelError> {
+        let mut fault = self.fault.clone();
+        let message = fault.wait_for(Option::is_some).await?;
+        Err(message.unwrap_or("local voice session ended").into())
+    }
+    pub(super) fn check(&self) -> Result<(), ChannelError> {
+        self.fault
+            .borrow()
+            .map_or(Ok(()), |error| Err(error.into()))
+    }
     fn current(&self) -> Option<Arc<ReplyTiming>> {
-        self.0
+        self.turn
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+            .as_ref()
+            .map(|(t, _)| Arc::clone(t))
     }
     pub(super) fn finish(&self) {
-        if let Some(t) = self.0.lock().unwrap_or_else(PoisonError::into_inner).take() {
+        if let Some((t, _)) = self
+            .turn
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
             println!("{t}");
         }
     }
