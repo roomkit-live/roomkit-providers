@@ -43,6 +43,10 @@ nothing has been released yet.
   provider on the shared HTTP client (RMK-2380). RoomKit's Python Buzz
   provider reads it with httpx 0.29 until buzzkit moves to httpx2 (RMK-2377);
   `guide/python.md` lists the entries the two read apart.
+- The Python package imports RoomKit's names from RoomKit's public packages
+  alone, and keeps its own copy of the text a transport sends of an event,
+  so a RoomKit release that moves an internal module no longer breaks it
+  (RMK-2444).
 
 ### Added
 

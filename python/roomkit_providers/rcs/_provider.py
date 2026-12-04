@@ -30,11 +30,10 @@ from contextlib import suppress
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel
-from roomkit.models.delivery import InboundMessage
-from roomkit.models.event import RoomEvent
+from roomkit.models import InboundMessage, RoomEvent
 from roomkit.providers.rcs import RCSDeliveryResult
 from roomkit.providers.rcs import RCSProvider as RoomKitRCSProvider
-from roomkit.telemetry.noop import NoopTelemetryProvider
+from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
 from .._declared import bound, building, parameters, signature, verifying

@@ -40,12 +40,11 @@ from functools import partial
 from typing import Any, ClassVar
 
 from pydantic import BaseModel, ValidationError
-from roomkit.models.delivery import InboundMessage, ProviderResult
-from roomkit.models.event import RoomEvent
+from roomkit.models import InboundMessage, ProviderResult, RoomEvent
 from roomkit.providers.ai import ProviderError
 from roomkit.providers.discord import DiscordProvider as RoomKitDiscordProvider
-from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
-from roomkit.telemetry.noop import NoopTelemetryProvider
+from roomkit.sources import BaseSourceProvider, EmitCallback, SourceStatus
+from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
 from .._unheld import held, unheld

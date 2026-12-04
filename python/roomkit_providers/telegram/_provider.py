@@ -24,10 +24,9 @@ from dataclasses import dataclass
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, TypeAdapter
-from roomkit.models.delivery import InboundMessage, ProviderResult
-from roomkit.models.event import LocationContent, RoomEvent, TextContent
+from roomkit.models import InboundMessage, LocationContent, ProviderResult, RoomEvent, TextContent
 from roomkit.providers.telegram import TelegramProvider as RoomKitTelegramProvider
-from roomkit.telemetry.noop import NoopTelemetryProvider
+from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit

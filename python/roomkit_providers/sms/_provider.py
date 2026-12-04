@@ -33,11 +33,10 @@ from datetime import datetime
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel
-from roomkit.models.delivery import InboundMessage, ProviderResult
-from roomkit.models.event import RoomEvent
+from roomkit.models import InboundMessage, ProviderResult, RoomEvent
 from roomkit.providers.sms import SMSProvider as RoomKitSMSProvider
 from roomkit.providers.sms import WebhookMeta
-from roomkit.telemetry.noop import NoopTelemetryProvider
+from roomkit.telemetry import NoopTelemetryProvider
 
 from .. import _native, _process
 from .._declared import bound, building, parameters, signature, verifying

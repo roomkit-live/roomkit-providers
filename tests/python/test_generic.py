@@ -61,6 +61,7 @@ TESTS = Path(__file__).resolve().parent
 SHARED_MODULES = {
     "python/roomkit_providers/__init__.py",
     "python/roomkit_providers/_declared.py",
+    "python/roomkit_providers/_event_text.py",
     "python/roomkit_providers/_native.pyi",
     "python/roomkit_providers/_process.py",
     "python/roomkit_providers/_unheld.py",

@@ -14,8 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from roomkit.models.delivery import InboundMessage
-from roomkit.models.event import MediaContent
+from roomkit.models import InboundMessage, MediaContent
 
 # A parser of a message: the message and the bot's own user id, as
 # RoomKit's source hands them; None to leave the message out.

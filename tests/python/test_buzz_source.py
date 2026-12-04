@@ -7,12 +7,10 @@ abandoned with its loop, and a forked child."""
 
 from __future__ import annotations
 
-import ast
 import asyncio
 import copy
 import gc
 import http.client
-import inspect
 import subprocess
 import sys
 import textwrap
@@ -20,7 +18,6 @@ import threading
 import unittest
 import weakref
 from collections.abc import Callable
-from types import ModuleType
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -34,6 +31,7 @@ from roomkit.providers import utils as roomkit_utils
 from roomkit.providers.ai import ProviderError
 from roomkit.sources.base import SourceStatus
 from roomkit.sources.buzz import _failure_text as roomkit_failure_text
+from roomkit_copies import definitions
 from roomkit_providers.buzz import _url_refusal
 from roomkit_providers.buzz._failure import failure_text
 from roomkit_providers.buzz.relay import Buzz, BuzzConfig, BuzzRelay
@@ -142,24 +140,6 @@ def said(value: object) -> object:
     """`value`, an exception as its class and its words: two copies of one
     refusal compare equal."""
     return (type(value), str(value)) if isinstance(value, Exception) else value
-
-
-def definitions(module: ModuleType) -> dict[str, str]:
-    """What `module` defines at its top, each name as the syntax tree of its
-    code, docstrings left out: the code of two modules compares equal name by
-    name, whatever their comments and docstrings say."""
-    found: dict[str, str] = {}
-    for node in ast.parse(inspect.getsource(module)).body:
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            if ast.get_docstring(node) is not None:
-                node.body = node.body[1:]
-            found[node.name] = ast.dump(node)
-        elif isinstance(node, ast.Assign | ast.AnnAssign):
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            for target in targets:
-                if isinstance(target, ast.Name):
-                    found[target.id] = ast.dump(node)
-    return found
 
 
 def source_on(url: str, **arguments: Any) -> BuzzRelay:
