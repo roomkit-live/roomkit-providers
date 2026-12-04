@@ -5,8 +5,10 @@
 )]
 
 mod conversation;
+mod deepgram;
 mod device;
 mod input;
+mod input_level;
 mod output;
 mod playback;
 mod recognition;
@@ -23,7 +25,6 @@ use roomkit::{
 };
 use roomkit_ai::AiProvider;
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
-use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointing};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use std::{env, sync::Arc, time::Instant};
 use timing::ReplyTiming;
@@ -35,12 +36,7 @@ const REASONING_EFFORT: &str = "low";
 async fn main() -> Result<(), ChannelError> {
     let startup = Instant::now();
     let input = input::from_args()?;
-    let mut config = DeepgramConfig::new(env::var("DEEPGRAM_API_KEY")?);
-    config.model = env::var("DEEPGRAM_MODEL").unwrap_or_else(|_| "nova-3".into());
-    config.language = env::var("STT_LANGUAGE").unwrap_or_else(|_| "fr".into());
-    config.endpointing = Endpointing::Milliseconds(600);
-    config.utterance_end_ms = Some(1200);
-    let stt = DeepgramSttProvider::new(config)?;
+    let stt = deepgram::open()?;
 
     let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
     let claude = Anthropic::new(AnthropicConfig::new(env::var("ANTHROPIC_API_KEY")?, model))?;
@@ -83,14 +79,11 @@ async fn converse(
     tts: &impl TtsProvider,
     voice: Option<&str>,
 ) -> Result<(), ChannelError> {
-    while let Some((words, gap)) = recognition.next_turn(&mut turns).await? {
+    while let Some((words, endpoint)) = recognition.next_turn(&mut turns).await? {
         let timing = Arc::new(ReplyTiming::new());
         println!("You: {words}");
-        if let Some(gap) = gap {
-            println!(
-                "Deepgram | audio fed past last word at endpoint {} ms",
-                gap.as_millis()
-            );
+        if let Some(endpoint) = endpoint {
+            endpoint.report();
         }
         let reply = async {
             let (turn, superseded) = turns

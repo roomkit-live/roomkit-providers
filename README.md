@@ -406,10 +406,26 @@ turn pickup to that render. A missing milestone reads `n/a`.
 Speaker timing uses the native rendered-sample counter, polled every 5 ms
 until playback starts. Hardware output latency is outside this measurement.
 
-The Deepgram line estimates the wait before the turn was accepted, on the
-input audio clock. It counts the audio fed past Deepgram's last finalized word
-when the endpoint arrived. It is shown when a matching word timestamp is
-available and the turn was read directly from recognition.
+The `Input` line measures sound in the local PCM fed to recognition, after
+echo cancellation when enabled. Each Deepgram endpoint starts a new measurement
+window. The first offset is relative to the start of the current wait for a
+turn. A negative offset means the meter picked up sound before listening
+resumed. The next two values show the time from first to last sound and the
+quiet audio between the last sound and the endpoint.
+The meter checks 10 ms blocks at -40 dBFS RMS. Background noise and residual
+echo can cross that threshold, and quiet speech can fall below it.
+
+The `Deepgram` line independently shows how much audio was fed after the last
+finalized word when the endpoint arrived. Waiting before speaking is excluded
+from this figure. Both lines use input sample time and are shown for endpoints
+read directly from recognition. The word gap requires a word timestamp.
+
+To compare pause thresholds, run with `DEEPGRAM_ENDPOINTING_MS=300` and
+`DEEPGRAM_TRACE_ENDPOINTS=1`. The trace prints the provider signal for each
+boundary, including boundaries the room may later discard as echo. A `speech_final` result comes from
+endpointing. `UtteranceEnd` marks a gap after finalized words. The defaults
+are 600 ms for silence and 1200 ms for the word gap. Adjust the latter independently with `DEEPGRAM_UTTERANCE_END_MS`.
+Shorter intervals can also split an intentional pause within a sentence.
 
 Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
 `AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone
@@ -418,6 +434,9 @@ supports, such as 48000. Use `DEEPGRAM_MODEL`, `ANTHROPIC_MODEL`,
 
 Append `-- --pcm question.pcm` to send one recording and hear its reply.
 The file must contain little-endian signed 16-bit mono PCM at 16 kHz.
+The player adds one second of quiet to the input. When comparing longer
+endpoint delays, include enough trailing silence in the recording for a live
+boundary to arrive before the stream closes.
 
 ### ElevenLabs speaker synthesis
 

@@ -1,77 +1,93 @@
-//! Estimate endpointing delay on Deepgram's input audio clock.
-use super::input::Audio;
+//! Compare local input levels and Deepgram word times at each live endpoint.
+use super::{
+    input::Audio,
+    input_level::{InputLevel, SoundTiming},
+};
 use futures_util::{StreamExt, TryStreamExt};
 use roomkit::{
     ChannelError,
     voice::{SttProvider, TranscriptionResult, pipeline::DuplexTurns},
 };
 use std::{
-    sync::{
-        Mutex, PoisonError,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::{Mutex, MutexGuard, PoisonError},
     time::Duration,
 };
 
 #[derive(Default)]
-pub(super) struct RecognitionTiming {
-    audio_ms: AtomicU64,
-    endpoint_gap: Mutex<Option<Duration>>,
+pub(super) struct RecognitionTiming(Mutex<State>);
+
+#[derive(Default)]
+struct State {
+    input: InputLevel,
+    last_word: Option<Duration>,
+    endpoint: Option<EndpointTiming>,
 }
 
-impl RecognitionTiming {
-    pub(super) fn listen<'a>(&'a self, stt: &'a impl SttProvider, audio: Audio) -> DuplexTurns<'a> {
-        // The recognizer requires a fixed rate; both input sources are mono PCM16.
-        let mut frames = 0u64;
-        let audio = audio.inspect_ok(move |chunk| {
-            frames += chunk.data.len() as u64 / 2;
-            self.audio_ms.store(
-                frames * 1000 / u64::from(chunk.sample_rate),
-                Ordering::Relaxed,
-            );
-        });
-        let mut last_word = None;
-        let results = stt
-            .transcribe_stream(audio.boxed(), None)
-            .inspect_ok(move |result| {
-                self.record(result, &mut last_word);
-            });
-        DuplexTurns::new(results.boxed())
-    }
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct EndpointTiming {
+    word_gap: Option<Duration>,
+    sound: Option<SoundTiming>,
+}
 
-    fn record(&self, result: &TranscriptionResult, last_word: &mut Option<Duration>) {
+impl EndpointTiming {
+    pub(super) fn report(&self) {
+        if let Some(sound) = &self.sound {
+            println!("Input (audio clock) | {sound}");
+        } else {
+            println!("Input (audio clock) | no sound detected above -40 dBFS");
+        }
+        if let Some(gap) = self.word_gap {
+            println!(
+                "Deepgram | audio fed past last word at endpoint {} ms",
+                gap.as_millis()
+            );
+        }
+    }
+}
+
+impl State {
+    fn record(&mut self, result: &TranscriptionResult) {
         if result.is_final && !result.text.trim().is_empty() {
-            *last_word = result
+            self.last_word = result
                 .words
                 .last()
                 .and_then(|word| Duration::try_from_secs_f64(word.get("end")?.as_f64()?).ok());
         }
         if result.is_speech_end {
-            let fed = Duration::from_millis(self.audio_ms.load(Ordering::Relaxed));
-            *self
-                .endpoint_gap
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) =
-                last_word.take().and_then(|end| fed.checked_sub(end));
+            let (fed, sound) = self.input.endpoint();
+            let word_gap = self.last_word.take().and_then(|end| fed.checked_sub(end));
+            self.endpoint = Some(EndpointTiming { word_gap, sound });
         }
+    }
+}
+
+impl RecognitionTiming {
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn listen<'a>(&'a self, stt: &'a impl SttProvider, audio: Audio) -> DuplexTurns<'a> {
+        let audio =
+            audio.inspect_ok(|chunk| self.state().input.push(&chunk.data, chunk.sample_rate));
+        let results = stt
+            .transcribe_stream(audio.boxed(), None)
+            .inspect_ok(|result| self.state().record(result));
+        DuplexTurns::new(results.boxed())
     }
 
     pub(super) async fn next_turn(
         &self,
         turns: &mut DuplexTurns<'_>,
-    ) -> Result<Option<(String, Option<Duration>)>, ChannelError> {
+    ) -> Result<Option<(String, Option<EndpointTiming>)>, ChannelError> {
         // A queued turn may precede the latest endpoint or an echo. Only pair an
         // endpoint with a turn when DuplexTurns actually read it in this call.
-        self.take_gap();
+        {
+            let mut state = self.state();
+            state.endpoint = None;
+            state.input.listening();
+        }
         let words = turns.next_turn().await?;
-        Ok(words.map(|words| (words, self.take_gap())))
-    }
-
-    fn take_gap(&self) -> Option<Duration> {
-        self.endpoint_gap
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
+        Ok(words.map(|words| (words, self.state().endpoint.take())))
     }
 }
 
@@ -83,7 +99,7 @@ mod tests {
     #[tokio::test]
     async fn a_word_gap_belongs_only_to_its_live_endpoint() -> Result<(), ChannelError> {
         let timing = RecognitionTiming::default();
-        timing.audio_ms.store(2400, Ordering::Relaxed);
+        timing.state().input.push(&vec![0; 2 * 2400], 1000);
         let words = TranscriptionResult {
             is_final: true,
             words: vec![serde_json::from_value(serde_json::json!({"end": 1.75}))?],
@@ -93,12 +109,11 @@ mod tests {
             is_speech_end: true,
             ..TranscriptionResult::new("")
         };
-        let mut last = None;
         let consumed = tokio::sync::Notify::new();
         let events = [words.clone(), boundary.clone(), words, boundary];
         let stream = stream::iter(events.into_iter().enumerate())
             .map(|(i, event)| {
-                timing.record(&event, &mut last);
+                timing.state().record(&event);
                 if i == 3 {
                     consumed.notify_one();
                 }
@@ -108,7 +123,13 @@ mod tests {
         let mut turns = DuplexTurns::new(stream);
         assert_eq!(
             timing.next_turn(&mut turns).await?,
-            Some(("hello".into(), Some(Duration::from_millis(650))))
+            Some((
+                "hello".into(),
+                Some(EndpointTiming {
+                    word_gap: Some(Duration::from_millis(650)),
+                    sound: None
+                })
+            ))
         );
         // Consume the next endpoint during a reply. It must not be timed again
         // when the already queued turn is picked up.
