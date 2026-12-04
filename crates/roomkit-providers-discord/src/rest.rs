@@ -232,6 +232,7 @@ fn aiohttp_words(
         timed_out,
         cut,
         os_error,
+        greeting_lost: _,
     }) = transport
     else {
         return (own, "ClientError");
@@ -693,6 +694,7 @@ mod tests {
                 timed_out,
                 cut: None,
                 os_error: None,
+                greeting_lost: false,
             })
         };
         let after_head = |cut, os_error| {
@@ -701,6 +703,7 @@ mod tests {
                 timed_out: false,
                 cut,
                 os_error,
+                greeting_lost: false,
             })
         };
         let reset = Some(104);

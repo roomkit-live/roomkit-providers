@@ -558,27 +558,31 @@ it refuses or of an answer it checked) becomes a `Failure` with `From`, and
 is cleaned whole when it leaves.
 
 **A delivery provider's result names what httpx raises.** Python's delivery
-providers write `str()` of what httpx raises for a request that got no
-answer, or the name of its class (Telegram's, and Buzz's where it has no
-words). `failure::httpx_raised` tells both from a failure's `Transport`, as
+providers write the words of what httpx raises for a request that got no
+answer, or the name of its class where it has none (`exception_text`);
+Telegram writes the class alone. `failure::httpx_raised` tells both from a
+failure's `Transport`, and `Raised::exception_text` what is written, as
 httpx2 2.17.1 and httpx 0.28 raise them over a real connection:
 
-| What happened | The class | Its words |
-| --- | --- | --- |
-| The system refused the connection | `ConnectError` | `All connection attempts failed` |
-| The connection was reset, a write's included | `ReadError` | none (an empty result's error) |
-| The connection closed before the answer's head | `RemoteProtocolError` | `Server disconnected without sending a response.` |
-| It closed inside a body its head framed by length | `RemoteProtocolError` | `peer closed connection without sending complete message body (received 10 bytes, expected 20)` |
-| It closed inside a chunked body | `RemoteProtocolError` | `peer closed connection without sending complete message body (incomplete chunked read)` |
-| The connection or a read timed out | `ConnectTimeout`, `ReadTimeout` | none (`delivery::unanswered` writes `timeout`, as `handle_http_error` does) |
+| What happened | The class | Its words | What is written |
+| --- | --- | --- | --- |
+| The system refused the connection | `ConnectError` | `All connection attempts failed` | its words |
+| The connection was lost during its TLS greeting, reset or closed | `ConnectError` | none | `ConnectError` |
+| The connection was reset once the request left, a write's included | `ReadError` | none | `ReadError` |
+| The connection closed before the answer's head | `RemoteProtocolError` | `Server disconnected without sending a response.` | its words |
+| It closed inside a body its head framed by length | `RemoteProtocolError` | `peer closed connection without sending complete message body (received 10 bytes, expected 20)` | its words |
+| It closed inside a chunked body | `RemoteProtocolError` | `peer closed connection without sending complete message body (incomplete chunked read)` | its words |
+| The connection or a read timed out | `ConnectTimeout`, `ReadTimeout` | none | `timeout` (`delivery::unanswered`, as `handle_http_error`); the class (Buzz) |
 
-A connection that could not be made with no error the system numbers keeps
-the client's words: Python writes the resolver's (`[Errno -3] Temporary
-failure in name resolution`), OpenSSL's for a certificate, or a proxy's
-(httpx's `ProxyError`, a `ConnectError` here). A head that does not parse
-reads as a connection closed before its head, where h11 writes its parser's
-words (`illegal status line: bytearray(b'...')`). Those differences of words
-are kept.
+The words are httpx's and h11's, as those versions write them: the library
+does not promise them, and the differences below are kept and named. A
+connection that could not be made with no error the system numbers, and
+none lost during its greeting, keeps the client's words: Python writes the
+resolver's (`[Errno -3] Temporary failure in name resolution`), OpenSSL's
+for a certificate (`the provider's certificate is not trusted` here), or a
+proxy's (httpx's `ProxyError`, a `ConnectError` here). A head that does not
+parse reads as a connection closed before its head, where h11 writes its
+parser's words (`illegal status line: bytearray(b'...')`).
 
 ### Streams
 

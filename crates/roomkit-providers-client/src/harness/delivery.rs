@@ -44,7 +44,7 @@ const REFUSED_AS_CLOSED: &str = "The fake serves a refused connection as one it 
 
 /// The case `refused` of a delivery provider's fixture, named: one request,
 /// a failed result in httpx's words of a connection closed before its
-/// answer ([`REFUSED_AS_CLOSED`]).
+/// answer, for the reason `REFUSED_AS_CLOSED` gives.
 pub const REFUSED: Entry = (
     "refused",
     REFUSED_AS_CLOSED,

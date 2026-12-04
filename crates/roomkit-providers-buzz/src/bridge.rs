@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use nostr::{Event, JsonUtil as _};
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
-use roomkit_providers_client::failure::{Raised, httpx_raised};
+use roomkit_providers_client::failure::httpx_raised;
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{Call, Client, Exit, Failure, Settings, Timeouts, tried_again};
 use serde_json::Value;
@@ -211,15 +211,9 @@ fn client_reading_for(read: Duration, variables: Vec<(String, String)>) -> Resul
 /// that is no transport's, the failure's own words, as it leaves `exit`.
 fn words_of(exit: &Exit, failure: &Failure) -> String {
     let raised = failure.transport_of().map(httpx_raised);
-    match raised {
-        Some(Raised {
-            class,
-            words: Some(words),
-        }) if words.is_empty() => class.to_owned(),
-        Some(Raised {
-            words: Some(words), ..
-        }) => words,
-        _ => exit.leave(failure).message,
+    match raised.and_then(|raised| raised.exception_text()) {
+        Some(text) => text,
+        None => exit.leave(failure).message,
     }
 }
 
@@ -272,12 +266,13 @@ fn headers_of(authorization: &str) -> Result<HeaderMap, String> {
 const CONNECT_TIMEOUT: &str = "ConnectTimeout";
 const READ_TIMEOUT: &str = "ReadTimeout";
 const READ_ERROR: &str = "ReadError";
+const CONNECT_ERROR: &str = "ConnectError";
 
 /// The words `str()` writes of what a post that failed `failed` raised:
 /// none for an exception of httpx that has none, which `failed` names by
 /// its type. Python's provider warns of a post in those words.
 pub(crate) fn str_of(failed: &str) -> &str {
-    if [CONNECT_TIMEOUT, READ_TIMEOUT, READ_ERROR].contains(&failed) {
+    if [CONNECT_TIMEOUT, READ_TIMEOUT, READ_ERROR, CONNECT_ERROR].contains(&failed) {
         ""
     } else {
         failed
