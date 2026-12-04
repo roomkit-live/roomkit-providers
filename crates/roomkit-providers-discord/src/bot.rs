@@ -171,25 +171,25 @@ impl DiscordBot {
             return Ok((delivery::failed("discord_not_connected"), None));
         }
         let Some(channel_id) = snowflake(to) else {
-            return Ok((delivery::failed("invalid_recipient"), None));
+            return Ok((delivery::final_refusal("invalid_recipient"), None));
         };
         if undecodable(&event.content) {
-            return Ok((delivery::failed("invalid_media"), None));
+            return Ok((delivery::final_refusal("invalid_media"), None));
         }
         let target = match self.target(&channel_id).await {
             Ok(target) => target,
             Err(Looked::Raised(Raised::Refused(refusal)))
                 if refusal.is_not_found_or_forbidden() =>
             {
-                return Ok((delivery::failed("channel_not_found"), None));
+                return Ok((delivery::final_refusal("channel_not_found"), None));
             }
             Err(looked) => return self.as_result(looked, Stage::Lookup),
         };
         if !target.messageable {
-            return Ok((delivery::failed("channel_not_messageable"), None));
+            return Ok((delivery::final_refusal("channel_not_messageable"), None));
         }
         let Some(draft) = Draft::of(event) else {
-            return Ok((delivery::failed("empty_message"), None));
+            return Ok((delivery::final_refusal("empty_message"), None));
         };
         let reference = reference_of(event, &target);
         let payload = payload_of(draft.body(reference, &nonce()))?;

@@ -6,7 +6,7 @@ use std::sync::{Arc, Weak};
 use roomkit::providers::buzz::BuzzRelayProvider;
 use roomkit::{ChannelError, RoomKitError};
 use roomkit_core::model::{EventContent, ProviderResult, RoomEvent};
-use roomkit_providers_client::delivery::{failed, python_str};
+use roomkit_providers_client::delivery::{failed, final_refusal, python_str};
 use serde_json::Value;
 
 use crate::BuzzRelay;
@@ -97,7 +97,7 @@ impl Buzz {
         };
         let text = text_of(&event.content);
         if text.is_empty() {
-            return Ok((failed("empty_message"), None));
+            return Ok((final_refusal("empty_message"), None));
         }
         let signed = agent.signer.message(to, text, reply_root(event));
         Self::posted(&agent, signed, "Buzz send failed").await

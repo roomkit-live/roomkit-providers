@@ -206,7 +206,7 @@ impl TwilioRcs {
         let body = sms_body(&event.content);
         let pictures = media_urls(&event.content);
         if body.is_empty() && pictures.is_empty() {
-            return Ok(rcs_result(delivery::failed("empty_message")));
+            return Ok(rcs_result(delivery::final_refusal("empty_message")));
         }
         let recipient = if options.fallback {
             to.to_owned()

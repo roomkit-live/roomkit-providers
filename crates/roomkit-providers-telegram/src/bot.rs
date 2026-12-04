@@ -136,7 +136,7 @@ impl TelegramBot {
             .filter(|plain| !plain.is_empty())
             .unwrap_or(&rich.body);
         if text.is_empty() {
-            return delivery::failed("empty_message");
+            return delivery::final_refusal("empty_message");
         }
         let (rendered, entities) = render::convert(text);
         let mut payload = json!({"chat_id": to, "text": rendered});
@@ -160,7 +160,7 @@ impl TelegramBot {
     /// `rich_messages`, sent as Rich Messages first where that goes.
     async fn send_text(&self, to: &str, text: &str) -> ProviderResult {
         if text.is_empty() {
-            return delivery::failed("empty_message");
+            return delivery::final_refusal("empty_message");
         }
         if self.config.rich_messages
             && let Some(sent) = self.send_rich_messages(to, text).await

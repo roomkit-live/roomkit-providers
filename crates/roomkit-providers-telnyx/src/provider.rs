@@ -299,7 +299,7 @@ impl TelnyxSms {
         let text = sms_body(&event.content);
         let pictures = media_urls(&event.content);
         if text.is_empty() && pictures.is_empty() {
-            return Ok(delivery::failed("empty_message"));
+            return Ok(delivery::final_refusal("empty_message"));
         }
         let from = options.from_.as_deref().filter(|from| !from.is_empty());
         let from = from.unwrap_or(&self.config.from_number);

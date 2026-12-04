@@ -296,7 +296,7 @@ impl TelnyxRcs {
         let text = sms_body(&event.content);
         let pictures = media_urls(&event.content);
         if text.is_empty() && pictures.is_empty() {
-            return Ok(rcs_result(delivery::failed("empty_message")));
+            return Ok(rcs_result(delivery::final_refusal("empty_message")));
         }
         let profile = self.config.messaging_profile_id.as_deref();
         let message = Message {
