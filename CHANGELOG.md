@@ -24,6 +24,10 @@ nothing has been released yet.
   Python's `int`: a proxy the codec refuses (`http://bü_cher.example`, a
   full-width letter) or whose port passes 4,300 digits is refused, where it
   was read.
+- The Rust Buzz provider reads `NO_PROXY` as httpx2 2.17 does, as every
+  provider on the shared HTTP client (RMK-2380). RoomKit's Python Buzz
+  provider reads it with httpx 0.29 until buzzkit moves to httpx2 (RMK-2377);
+  `guide/python.md` lists the entries the two read apart.
 
 ### Added
 
