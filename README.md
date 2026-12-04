@@ -366,6 +366,17 @@ The [order-status skill](rust-examples/gpt_live/skills/order-status/SKILL.md) gu
 conversation. The [Rust handler](rust-examples/gpt_live/orders.rs) supplies the status.
 To run a standalone copy, place the skill at `skills/order-status/SKILL.md` beside the binary.
 
+### Deepgram microphone transcription
+
+Speak into your default microphone to see the partial and final transcripts. Set
+`DEEPGRAM_API_KEY` in your environment and choose a language with `STT_LANGUAGE`.
+
+```sh
+STT_LANGUAGE=fr cargo run -p roomkit-providers-deepgram --features microphone --example stt_deepgram_mic
+```
+
+Press Ctrl+C to finish the phrase. The [example](crates/roomkit-providers-deepgram/examples/stt_deepgram_mic/main.rs) uses RoomKit’s `SttProvider` interface.
+
 ## Development
 
 ```sh
