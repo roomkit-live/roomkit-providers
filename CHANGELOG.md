@@ -7,6 +7,16 @@ nothing has been released yet.
 
 ### Fixed
 
+- A delivery provider's send that got no answer writes what httpx raises,
+  as RoomKit's Python providers do (RMK-2469): `All connection attempts
+  failed` for a refused connection, `Server disconnected without sending a
+  response.` for one closed before the answer, h11's `peer closed
+  connection ...` words for a cut body, and no words for a reset, where
+  the result said `the connection to the provider failed`. Telegram names
+  the class, `RemoteProtocolError` included, where it said `ReadError` of
+  every lost connection; Buzz names a body cut by a reset `ReadError`. A
+  name that does not resolve, a certificate refused and a proxy's refusal
+  keep the client's words.
 - The Telegram rendering follows telegramify-markdown 1.4.4, the version
   an install of RoomKit's `telegram` extra takes (RMK-2468): a rich
   message closes a spoiler left open at the end of its paragraph, heading

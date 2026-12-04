@@ -26,11 +26,10 @@ from roomkit_providers.rcs import telnyx, twilio
 from sms_replay import differ, every_case, verified
 
 # A call the Rust replays name, for the same reasons as the SMS providers':
-# the client's words of a connection that failed, and the key a refusal
-# repeats handed on without it.
+# a refused connection the fake serves as one closed, and the key a
+# refusal repeats handed on without it.
 TRANSPORT_AND_KEY = {
     "refused": ["the result"],
-    "lost_midway": ["the result"],
     "a_refusal_that_repeats_the_key": ["the result"],
 }
 
@@ -96,12 +95,12 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_twilio(self) -> None:
         counts, wrong = await every_call(TWILIO)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 70, "named": 7})
+        self.assertEqual(counts, {"as Python": 71, "named": 6})
 
     async def test_telnyx(self) -> None:
         counts, wrong = await every_call(TELNYX)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 88, "named": 11})
+        self.assertEqual(counts, {"as Python": 89, "named": 10})
 
 
 class EverySignatureIsDecidedAsPython(unittest.TestCase):

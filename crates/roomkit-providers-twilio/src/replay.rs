@@ -17,7 +17,7 @@ use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::{
-    BASIC, Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
+    BASIC, Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses, replayed_or_named,
 };
 use roomkit_providers_client::harness::{Fixture, Replays};
 use serde_json::Value;
@@ -67,24 +67,6 @@ impl Delivers for TwilioSms {
             })
         })
     }
-}
-
-/// Why a request that got no answer says the client's words.
-const TRANSPORT_WORDS: &str = "Python's result repeats what httpx says of a connection that \
-     failed (\"All connection attempts failed\", \"peer closed connection without sending \
-     complete message body\"). The shared client says the same of both, in its own words, \
-     which name no URL.";
-
-/// What the provider does of a request that got no answer: one request,
-/// a failed result in the client's words.
-const LOST: Instead = Instead {
-    requests: 1,
-    does: Does::Delivers(false, Some("the connection to the provider failed")),
-};
-
-/// A named case of a request that got no answer.
-const fn lost(name: &'static str) -> Entry {
-    (name, TRANSPORT_WORDS, &["the result"], LOST)
 }
 
 /// Why an answer of success Python cannot read is no error of Python's
@@ -137,7 +119,7 @@ const NAMED: Named = Named {
         no_json("an_answer_that_is_no_json"),
         no_json("an_empty_answer"),
     ],
-    by_its_own_rule: &[lost("refused"), lost("lost_midway")],
+    by_its_own_rule: &[REFUSED],
 };
 
 #[tokio::test]
@@ -145,7 +127,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TwilioSms>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (81, 7));
+    assert_eq!((as_python, named), (82, 6));
 }
 
 // The replay compares what it says it compares: each wrong refused.

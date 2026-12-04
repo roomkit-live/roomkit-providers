@@ -6,13 +6,16 @@
 //! `metadata["description"]`), `http_<status>` where the refusal carried no
 //! Bot API body, `timeout` where nothing came back in time,
 //! `invalid_response` where the answer was not the shape the method
-//! promises, and the name of what httpx raises (`ConnectError`) where the
-//! request got no answer. The bot's token is in every request's path:
-//! nothing the provider hands on holds it.
+//! promises, and the name of what httpx raises where the request got no
+//! answer (`ConnectError`, `ReadError`, `RemoteProtocolError`:
+//! [`httpx_raised`]). The bot's token is in every request's path: nothing
+//! the provider hands on holds it.
 //!
-//! One difference is named: a request whose connection was lost once made
-//! is named `ReadError`, where httpx names it by where it was lost
-//! (`ReadError`, `WriteError`, `RemoteProtocolError`).
+//! Two differences are named. A proxy that refuses to carry a request is a
+//! `ConnectError` here, where httpx raises a `ProxyError`: the client does
+//! not tell it from a connection that could not be made. An answer past
+//! what the client reads of one is `invalid_response`, a bound Python's
+//! client does not set.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
@@ -23,7 +26,7 @@ use roomkit_core::model::{Metadata, ProviderResult};
 use roomkit_providers_client::delivery::{
     self, json_of, python_str, record_send_ms, refused_as_said,
 };
-use roomkit_providers_client::failure::{own, retryable_status};
+use roomkit_providers_client::failure::{httpx_raised, own, retryable_status};
 use roomkit_providers_client::multipart::{self, Part};
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{
@@ -507,8 +510,7 @@ fn unreadable() -> ProviderResult {
 fn unanswered(failure: &Failure) -> ProviderResult {
     let label = match failure.transport_of() {
         Some(transport) if transport.timed_out => "timeout",
-        Some(transport) if transport.unsent => "ConnectError",
-        Some(_) => "ReadError",
+        Some(transport) => httpx_raised(transport).class,
         None => "invalid_response",
     };
     delivery::failed(label)

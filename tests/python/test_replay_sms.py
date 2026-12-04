@@ -43,12 +43,11 @@ from sms_replay import (
     verified,
 )
 
-# A send the Rust replays name, for the same reasons: the client's words of
-# a connection that failed, the key a refusal repeats handed on without it,
-# and an answer of success Python's own reader raises on.
+# A send the Rust replays name, for the same reasons: a refused connection
+# the fake serves as one closed, the key a refusal repeats handed on without
+# it, and an answer of success Python's own reader raises on.
 TRANSPORT_AND_KEY = {
     "refused": ["the result"],
-    "lost_midway": ["the result"],
     "a_refusal_that_repeats_the_key": ["the result"],
     "an_error_that_repeats_the_key": ["the result"],
 }
@@ -264,22 +263,22 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_twilio(self) -> None:
         counts, wrong = await every_send(TWILIO)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 81, "named": 7})
+        self.assertEqual(counts, {"as Python": 82, "named": 6})
 
     async def test_sinch(self) -> None:
         counts, wrong = await every_send(SINCH)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 56, "named": 6})
+        self.assertEqual(counts, {"as Python": 57, "named": 5})
 
     async def test_telnyx(self) -> None:
         counts, wrong = await every_send(TELNYX)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 63, "named": 8})
+        self.assertEqual(counts, {"as Python": 64, "named": 7})
 
     async def test_voicemeup(self) -> None:
         counts, wrong = await every_send(VOICEMEUP)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 82, "named": 10})
+        self.assertEqual(counts, {"as Python": 83, "named": 9})
 
 
 class EverySignatureIsDecidedAsPython(unittest.TestCase):

@@ -288,8 +288,11 @@ def chunked(http: ModuleType, chunks: list[str] | list[bytes], cut: str | None) 
                 for chunk in self._chunks:
                     yield read_bytes(chunk)
                 if self._cut == LOST:
+                    # h11's words of a chunked body its connection ended,
+                    # as a real connection shows (RMK-2469).
                     raise http.RemoteProtocolError(
-                        "peer closed connection without sending complete message body"
+                        "peer closed connection without sending complete message body "
+                        "(incomplete chunked read)"
                     )
                 if self._cut is not None:
                     raise http.ReadTimeout("The read operation timed out")
@@ -330,8 +333,10 @@ def response_of(reply: Reply, request: Any, http: ModuleType = httpx2) -> Any:
         raise http.ReadTimeout("The read operation timed out", request=request)
     if reply.failure == RESET:
         # What httpx raises where the server reset the connection once it
-        # read the request, as a fake server that resets it shows.
-        raise http.ReadError("[Errno 104] Connection reset by peer", request=request)
+        # read the request, as a real connection shows: anyio's
+        # BrokenResourceError has no words, nor has the ReadError httpx
+        # makes of it (RMK-2469).
+        raise http.ReadError("", request=request)
     if reply.chunks is not None:
         body = chunked(http, reply.chunks, reply.cut)
         return http.Response(reply.status, headers=reply.headers, stream=body)

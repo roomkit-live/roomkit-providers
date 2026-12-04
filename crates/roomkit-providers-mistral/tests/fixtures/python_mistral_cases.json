@@ -7486,8 +7486,8 @@
     ],
     "error": {
      "class": "ProviderError",
-     "message": "peer closed connection without sending complete message body",
-     "text": "mistral: peer closed connection without sending complete message body",
+     "message": "peer closed connection without sending complete message body (incomplete chunked read)",
+     "text": "mistral: peer closed connection without sending complete message body (incomplete chunked read)",
      "before_request": false,
      "context_overflow": null,
      "provider": "mistral",
