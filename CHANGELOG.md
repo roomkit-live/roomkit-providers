@@ -11,12 +11,16 @@ nothing has been released yet.
   as RoomKit's Python providers do (RMK-2469): `All connection attempts
   failed` for a refused connection, `Server disconnected without sending a
   response.` for one closed before the answer, h11's `peer closed
-  connection ...` words for a cut body, and no words for a reset, where
-  the result said `the connection to the provider failed`. Telegram names
-  the class, `RemoteProtocolError` included, where it said `ReadError` of
-  every lost connection; Buzz names a body cut by a reset `ReadError`. A
-  name that does not resolve, a certificate refused and a proxy's refusal
-  keep the client's words.
+  connection ...` words for a cut body, `ReadError` for a reset and
+  `ConnectError` for a TLS greeting reset or closed (exceptions with no
+  words, which RoomKit's providers name by their class), where the result
+  said `the connection to the provider failed`. Telegram names the
+  class, `RemoteProtocolError` included, where it said `ReadError` of every
+  lost connection. Buzz names a body cut by a reset `ReadError` and a TLS
+  greeting lost `ConnectError`, and says the client's words of a name that
+  does not resolve, a certificate refused or a proxy's refusal, where it
+  said `All connection attempts failed`. A delivery provider keeps the
+  client's words for those three.
 - The Telegram rendering follows telegramify-markdown 1.4.4, the version
   an install of RoomKit's `telegram` extra takes (RMK-2468): a rich
   message closes a spoiler left open at the end of its paragraph, heading

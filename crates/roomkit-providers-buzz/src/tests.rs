@@ -263,14 +263,21 @@ async fn wordless_bridge(listener: TcpListener, resets: bool) {
     }
 }
 
-// httpx's ReadTimeout and ReadError have no words: the result names their
-// type, as Python's `exception_text` does, and Python's provider warns of
-// the post in their words, `str()` of the exception, which are none.
+// httpx's ReadTimeout and ReadError, and the ConnectError of a TLS greeting
+// its peer reset, have no words: the result names their type, as Python's
+// `exception_text` does, and Python's provider warns of the post in their
+// words, `str()` of the exception, which are none (RMK-2469).
 #[tokio::test]
 async fn a_post_that_failed_with_no_words_is_warned_of_with_none() {
-    for (resets, named) in [(false, "ReadTimeout"), (true, "ReadError")] {
+    let cases = [
+        ("ws", false, "ReadTimeout"),
+        ("ws", true, "ReadError"),
+        ("wss", true, "ConnectError"),
+    ];
+    for (scheme, resets, named) in cases {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let url = format!("ws://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let port = listener.local_addr().unwrap().port();
+        let url = format!("{scheme}://127.0.0.1:{port}");
         tokio::spawn(wordless_bridge(listener, resets));
         let mut relay = relay_at(&url, |_| {});
         let read = Duration::from_millis(50);

@@ -17,6 +17,7 @@
 use std::borrow::Cow;
 use std::error::Error;
 use std::fmt;
+use std::io::ErrorKind;
 
 use roomkit_ai::{ProviderError, is_context_overflow_message};
 use roomkit_providers_http::{CertificateRefused, SseError, certificate_refused};
@@ -135,6 +136,11 @@ pub struct Transport {
     /// the error carries one: a connection reset by its peer
     /// (`ECONNRESET`), one refused (`ECONNREFUSED`).
     pub os_error: Option<i32>,
+    /// Whether a request that never left lost a connection once made, while
+    /// its TLS greeting (or a proxy's tunnel) was exchanged: reset by its
+    /// peer, a write's pipe broken, or closed. A connection the system
+    /// refused, and one never made, are not.
+    pub greeting_lost: bool,
 }
 
 /// How an answer's body was cut, by what its head declared of it.
@@ -177,24 +183,42 @@ impl Cut {
     }
 }
 
-/// The system's number of the error `error` is or carries, where one does:
-/// an HTTP client hands an I/O error on inside another, which does not name
-/// it as its source.
-fn os_error_of(error: &(dyn Error + 'static)) -> Option<i32> {
+/// The I/O errors `error` is or carries, outermost first: an HTTP client
+/// hands an I/O error on inside another, which does not name it as its
+/// source.
+fn io_errors_of<'e>(error: &'e (dyn Error + 'static)) -> Vec<&'e std::io::Error> {
+    let mut found_io = Vec::new();
     let mut cause = Some(error);
     while let Some(found) = cause {
         let mut carried = Some(found);
         while let Some(io) = carried.and_then(|error| error.downcast_ref::<std::io::Error>()) {
-            if let Some(code) = io.raw_os_error() {
-                return Some(code);
-            }
+            found_io.push(io);
             carried = io
                 .get_ref()
                 .map(|inner| -> &(dyn Error + 'static) { inner });
         }
         cause = found.source();
     }
-    None
+    found_io
+}
+
+/// The system's number of the error `error` is or carries, where one does.
+fn os_error_of(error: &(dyn Error + 'static)) -> Option<i32> {
+    io_errors_of(error)
+        .into_iter()
+        .find_map(std::io::Error::raw_os_error)
+}
+
+/// Whether `error` is or carries an I/O error of a connection its peer
+/// ended: reset, a write's pipe broken, or closed before what was read
+/// was whole. None of them ends a TCP connect, which the system refuses.
+fn peer_ended(error: &(dyn Error + 'static)) -> bool {
+    io_errors_of(error).into_iter().any(|io| {
+        matches!(
+            io.kind(),
+            ErrorKind::ConnectionReset | ErrorKind::BrokenPipe | ErrorKind::UnexpectedEof
+        )
+    })
 }
 
 /// A failure inside a provider. It becomes the contract's error only where
@@ -446,11 +470,13 @@ impl Failure {
         };
         let mut failure = Self::said(vec![own(said)], true, None);
         if let Built::Here { transport, .. } = &mut failure.0 {
+            let unsent = error.is_connect();
             *transport = Some(Transport {
-                unsent: error.is_connect(),
+                unsent,
                 timed_out: error.is_timeout(),
                 cut,
                 os_error: os_error_of(error),
+                greeting_lost: unsent && !error.is_timeout() && peer_ended(error),
             });
         }
         failure
