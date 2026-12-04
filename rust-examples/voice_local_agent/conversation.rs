@@ -31,6 +31,7 @@ impl Conversation {
         let input = ChannelId::new("transcript")?;
         let assistant = ChannelId::new("claude")?;
         let agent = AiChannel::new(assistant.clone(), provider, AiChannelOptions {
+            reasoning_effort: Some(super::REASONING_EFFORT.into()),
             system_prompt: Some("You are a voice assistant. Reply in the user's language, in one or two short sentences suitable for speaking aloud.".into()),
             ..Default::default()
         })?;

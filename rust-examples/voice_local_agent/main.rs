@@ -24,7 +24,8 @@ use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointin
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use std::{env, sync::Arc};
 
-const DEFAULT_MODEL: &str = "claude-sonnet-5-5";
+const DEFAULT_MODEL: &str = "claude-haiku-5-5";
+const REASONING_EFFORT: &str = "low";
 
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
@@ -48,7 +49,7 @@ async fn main() -> Result<(), ChannelError> {
     let voice = env::var("ELEVENLABS_VOICE_ID").ok();
 
     println!(
-        "LLM: {} (reasoning effort: API default)",
+        "LLM: {} (requested reasoning effort: {REASONING_EFFORT})",
         claude.model_name()
     );
     let room = Conversation::open(claude).await?;

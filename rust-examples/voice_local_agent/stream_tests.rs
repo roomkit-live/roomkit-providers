@@ -102,8 +102,8 @@ async fn run(cut: bool) -> Result<(), ChannelError> {
             post(move |request: String| async move {
                 let request: Value = serde_json::from_str(&request).unwrap();
                 assert_eq!(request["stream"], true);
-                assert_eq!(request["model"], DEFAULT_MODEL);
-                assert!(request.pointer("/output_config/effort").is_none());
+                assert_eq!(request["model"], "claude-haiku-5-5");
+                assert_eq!(request["output_config"]["effort"], "low");
                 ([("content-type", "text/event-stream")], answer(model))
             }),
         )
