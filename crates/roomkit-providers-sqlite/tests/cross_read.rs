@@ -1033,6 +1033,61 @@ async fn a_binding_row_its_model_refuses_fails_its_read_as_python_s_does() {
     assert_eq!(read, [(true, true); 3]);
 }
 
+/// A row whose text gives a key twice, which neither implementation writes
+/// but another process can: Python's models read each such key as its last
+/// value, and so does this store (RMK-2470). Python's `SQLiteStore` reads
+/// the event row below as the plain one, by `get_event` and `list_events`.
+#[tokio::test]
+async fn a_row_giving_a_key_twice_reads_its_last_value_as_python_s_does() {
+    let file = copy();
+    let store = SqliteStore::new(SqliteStoreOptions {
+        path: file.path().into(),
+    });
+    let full = room("room-full");
+    let event_id = roomkit::model::EventId::new(event_with_body("a reply")).unwrap();
+    let jean = IdentityId::new("id-jean").unwrap();
+    let plain = (
+        store.get_event(&event_id).await.unwrap(),
+        store.get_identity(&jean).await.unwrap(),
+    );
+    let connection = Connection::open(file.path()).unwrap();
+    for (update, id) in [
+        (
+            "UPDATE events SET data = '{\"status\":\"failed\",' || substr(data, 2) WHERE id = ?",
+            event_id.as_str(),
+        ),
+        (
+            "UPDATE events SET data = replace(data, '\"body\":\"a reply\"', \
+             '\"body\":\"other\",\"body\":\"a reply\"') \
+             WHERE id = ? AND instr(data, '\"body\":\"a reply\"') > 0",
+            event_id.as_str(),
+        ),
+        (
+            "UPDATE identities SET data = '{\"display_name\":\"other\",' || substr(data, 2) \
+             WHERE id = ?",
+            jean.as_str(),
+        ),
+    ] {
+        assert_eq!(connection.execute(update, [id]).unwrap(), 1, "{update}");
+    }
+    let listed = store
+        .list_events(&full, every_row())
+        .await
+        .map(|timeline| timeline.into_iter().find(|event| event.id == event_id));
+    let read = (
+        store
+            .get_event(&event_id)
+            .await
+            .map_err(|error| error.to_string()),
+        listed.map_err(|error| error.to_string()),
+        store
+            .get_identity(&jean)
+            .await
+            .map_err(|error| error.to_string()),
+    );
+    assert_eq!(read, (Ok(plain.0.clone()), Ok(plain.0), Ok(plain.1)));
+}
+
 /// Every row of a room's timeline, the refused ones included.
 fn every_row() -> roomkit::store::ListEventsOptions {
     roomkit::store::ListEventsOptions {

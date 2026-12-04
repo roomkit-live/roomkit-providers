@@ -10,6 +10,7 @@
 //! are written as the record holds them: a key it removed stays removed.
 
 use roomkit::model::{ChannelType, EventContent, Identity, Timestamp};
+use roomkit_core::json;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -50,9 +51,10 @@ impl Kind {
     }
 }
 
-/// The record a row's `data` holds.
+/// The record a row's `data` holds, a key given twice read as its last
+/// value, as Python's models read it (RMK-2470).
 pub(crate) fn read<T: DeserializeOwned>(data: &str) -> Result<T, Failure> {
-    Ok(serde_json::from_str(data)?)
+    Ok(json::read(data)?)
 }
 
 /// The member of an identity's JSON holding its addresses by channel type.
