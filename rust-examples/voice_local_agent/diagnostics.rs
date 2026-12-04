@@ -13,17 +13,22 @@ use std::{
     sync::{Arc, Mutex, PoisonError},
 };
 
+struct ActiveTurn {
+    timing: Arc<ReplyTiming>,
+    rendered_at_start: u64,
+}
+
 #[derive(Clone)]
 pub(super) struct Diagnostics {
     closing: Arc<std::sync::atomic::AtomicBool>,
-    turn: Arc<Mutex<Option<(Arc<ReplyTiming>, u64)>>>,
+    turn: Arc<Mutex<Option<ActiveTurn>>>,
     fault: tokio::sync::watch::Receiver<Option<&'static str>>,
 }
 impl Diagnostics {
     pub(super) fn observe(
         kit: &RoomKit,
         backend: &Arc<LocalAudioBackend>,
-        input: Arc<RecognitionTiming>,
+        input: &RecognitionTiming,
     ) -> Result<Self, ChannelError> {
         use roomkit::voice::VoiceBackend;
         let (fault, failure) = tokio::sync::watch::channel(None);
@@ -54,7 +59,10 @@ impl Diagnostics {
                     .turn
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner)
-                    .replace((Arc::new(ReplyTiming::new()), start));
+                    .replace(ActiveTurn {
+                        timing: Arc::new(ReplyTiming::new()),
+                        rendered_at_start: start,
+                    });
                 std::future::ready(HookResult::allow(AllowOptions::default()))
             },
             HookOptions::default(),
@@ -73,7 +81,7 @@ impl Diagnostics {
         let speaker = metrics.clone();
         let _remove = backend.on_audio_played(Arc::new(move |_, frame| {
             let mut turn = speaker.turn.lock().unwrap_or_else(PoisonError::into_inner);
-            let Some((t, start)) = turn.as_ref() else {
+            let Some(active) = turn.as_ref() else {
                 return;
             };
             if frame
@@ -81,19 +89,19 @@ impl Diagnostics {
                 .get("rendered_samples")
                 .and_then(serde_json::Value::as_u64)
                 .unwrap_or(0)
-                <= *start
-                || !t.has_pcm()
+                <= active.rendered_at_start
+                || !active.timing.has_pcm()
             {
                 return;
             }
-            t.rendered();
+            active.timing.rendered();
             if frame
                 .metadata
                 .get("playback_ended")
                 .and_then(serde_json::Value::as_bool)
                 == Some(true)
             {
-                println!("{t}");
+                println!("{}", active.timing);
                 turn.take();
             }
         }));
@@ -153,16 +161,16 @@ impl Diagnostics {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
-            .map(|(t, _)| Arc::clone(t))
+            .map(|active| Arc::clone(&active.timing))
     }
     pub(super) fn finish(&self) {
-        if let Some((t, _)) = self
+        if let Some(active) = self
             .turn
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
         {
-            println!("{t}");
+            println!("{}", active.timing);
         }
     }
 }

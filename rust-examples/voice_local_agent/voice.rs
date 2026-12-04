@@ -1,4 +1,4 @@
-//! A microphone and an assistant in the same room; VoiceChannel runs the speech pipeline.
+//! A microphone and an assistant in the same room. `VoiceChannel` runs the speech pipeline.
 use super::{
     assistant::Assistant,
     device,
@@ -8,7 +8,7 @@ use super::{
 };
 use futures_util::TryStreamExt;
 use roomkit::{
-    AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, VoiceChannel,
+    AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions, VoiceChannel,
     VoiceChannelOptions, framework_aware,
     model::{ChannelId, ParticipantId, RoomId},
     voice::{VoiceBackend, VoiceChannelSession, VoiceSession, VoiceSessionOptions},
@@ -16,6 +16,7 @@ use roomkit::{
 use roomkit_providers_anthropic::Anthropic;
 use roomkit_providers_deepgram::DeepgramSttProvider;
 use roomkit_providers_elevenlabs::ElevenLabsTtsProvider;
+use roomkit_providers_local_audio::LocalAudioBackend;
 use std::{sync::Arc, time::Instant};
 
 pub(super) async fn run(
@@ -25,19 +26,19 @@ pub(super) async fn run(
     recording: Option<Audio>,
     startup: Instant,
 ) -> Result<(), ChannelError> {
-    let kit = RoomKit::new(Default::default());
+    let kit = RoomKit::new(RoomKitOptions::default());
     let mic = ChannelId::new("transcript")?;
     let model = ChannelId::new("claude")?;
     let room = RoomId::new("local-voice")?;
     let backend = Arc::new(device::open(recording.is_some())?);
     let metrics = Arc::new(RecognitionTiming::default());
-    let diagnostics = Diagnostics::observe(&kit, &backend, Arc::clone(&metrics))?;
+    let diagnostics = Diagnostics::observe(&kit, &backend, &metrics)?;
     let voice = VoiceChannel::new(
         mic.clone(),
         VoiceChannelOptions {
             stt: Some(Arc::new(MeasuredStt(stt, metrics))),
             tts: Some(Arc::new(MeasuredSpeech(tts, diagnostics.clone()))),
-            backend: Some(backend.clone()),
+            backend: Some(Arc::<LocalAudioBackend>::clone(&backend)),
             ..Default::default()
         },
     )?;

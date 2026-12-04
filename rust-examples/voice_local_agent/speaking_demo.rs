@@ -8,10 +8,11 @@ use futures_util::{StreamExt, TryStreamExt, stream};
 use roomkit::model::ChannelType;
 use roomkit::model::{AudioContent, ChannelId, ParticipantId, RoomId};
 use roomkit::{
-    ChannelError, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware,
+    AttachChannelOptions, ChannelError, RoomKit, RoomKitOptions, VoiceChannel, VoiceChannelOptions,
+    framework_aware,
     voice::{
         AudioChunk, SttAudio, SttProvider, TranscriptionResult, TtsContext, TtsProvider,
-        VoiceFuture, VoiceSession,
+        VoiceFuture, VoiceSession, VoiceSessionOptions,
     },
 };
 use roomkit_ai::{
@@ -119,7 +120,7 @@ impl TtsProvider for Speech {
     }
 }
 async fn replay(assistant: Assistant<MockAiProvider>) -> Result<Vec<String>, ChannelError> {
-    let kit = RoomKit::new(Default::default());
+    let kit = RoomKit::new(RoomKitOptions::default());
     let (fault, failure) = tokio::sync::watch::channel(None);
     super::diagnostics::Diagnostics::monitor_answer(&kit, fault)?;
     let id = ChannelId::new("phone")?;
@@ -143,14 +144,17 @@ async fn replay(assistant: Assistant<MockAiProvider>) -> Result<Vec<String>, Cha
         ..Default::default()
     })
     .await?;
-    kit.attach_channel(&room, &ai, Default::default()).await?;
-    let binding = kit.attach_channel(&room, &id, Default::default()).await?;
+    kit.attach_channel(&room, &ai, AttachChannelOptions::default())
+        .await?;
+    let binding = kit
+        .attach_channel(&room, &id, AttachChannelOptions::default())
+        .await?;
     let session = Arc::new(VoiceSession::new(
         "demo".into(),
         room.clone(),
         ParticipantId::new("listener")?,
         id,
-        Default::default(),
+        VoiceSessionOptions::default(),
     ));
     let input = voice.bind_session(session, &room, binding)?;
     for words in ["Only listen for now.", CONTEXT, QUESTION] {
