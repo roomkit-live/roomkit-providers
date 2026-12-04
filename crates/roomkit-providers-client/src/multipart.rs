@@ -176,9 +176,8 @@ fn part_of(raw: &[u8]) -> Option<Part> {
         let (header, value) = line.split_once(':')?;
         match header.trim().to_ascii_lowercase().as_str() {
             "content-disposition" => {
-                name = parameter(value, "name");
-                filename = parameter(value, "filename")
-                    .map(|filename| python_strip(&unquoted(&filename)).to_owned());
+                name = parameter(value, "name").map(unquoted);
+                filename = parameter(value, "filename").map(as_written);
             }
             "content-type" => content_type = Some(value.trim().to_owned()),
             _ => {}
@@ -192,18 +191,44 @@ fn part_of(raw: &[u8]) -> Option<Part> {
     })
 }
 
-/// The parameter `wanted` of a `Content-Disposition`, as the capture reads
+/// The parameter `wanted` of a `Content-Disposition`, as the capture finds
 /// a part's (Python's `email`, `get_param`): the first named so in any
-/// case, its value unquoted. A file's name the capture reads with
-/// `get_filename`, which unquotes it once more and strips it. What a
+/// case, its value as written, stripped. The capture unquotes a name;
+/// a file's name it writes between its quotes ([`as_written`]). What a
 /// client writes reads alike; RFC 2231's `filename*`, which none writes,
 /// is not read.
 #[cfg(any(test, feature = "harness"))]
-fn parameter(value: &str, wanted: &str) -> Option<String> {
+fn parameter<'a>(value: &'a str, wanted: &str) -> Option<&'a str> {
     parameters(value).find_map(|parameter| {
         let (key, quoted) = parameter.split_once('=').unwrap_or((parameter, ""));
-        (python_strip(key).to_lowercase() == wanted).then(|| unquoted(python_strip(quoted)))
+        (python_strip(key).to_lowercase() == wanted).then(|| python_strip(quoted))
     })
+}
+
+/// A file's name as the capture writes it: between its quotes, as Python's
+/// `email` writes back the value it read (`get_param` unquoting nothing):
+/// a quoted string's escapes read (a backslash takes the character after
+/// it), then `\` and `"` escaped again (`email.utils.quote`); a value
+/// without quotes unquoted as [`unquoted`] does first. A backslash a client
+/// leaves unescaped is lost, where Python's client doubles it.
+#[cfg(any(test, feature = "harness"))]
+fn as_written(value: &str) -> String {
+    let read = match value
+        .strip_prefix('"')
+        .and_then(|value| value.strip_suffix('"'))
+    {
+        Some(quoted) => {
+            let mut read = String::with_capacity(quoted.len());
+            let mut chars = quoted.chars();
+            while let Some(c) = chars.next() {
+                let escaped = if c == '\\' { chars.next() } else { None };
+                read.push(escaped.unwrap_or(c));
+            }
+            read
+        }
+        None => unquoted(value),
+    };
+    read.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 /// The parameters of a header's value, split as Python's `email` splits
@@ -314,34 +339,40 @@ mod tests {
         assert_eq!(read[0].filename.as_deref(), Some("a%0D%0Ab.png"));
     }
 
-    // A `;` or a backslash, which Python's client writes as is within the
-    // quotes, reads back as the capture reads it (Python's `email`).
+    // A `;` or a backslash, which Python's client writes within the
+    // quotes, reads back as the capture reads it (Python's `email`): a
+    // name whole, a file's name as written, its backslash doubled.
     #[test]
     fn a_name_that_holds_a_semicolon_or_a_backslash_reads_back_whole() {
         let part = Part::file("a;b\\c", "x;y\\z.png", "image/png", b"x".to_vec());
         let (content_type, body) = encoded(std::slice::from_ref(&part)).unwrap();
-        assert_eq!(parsed(&body, &content_type), Some(vec![part]));
+        let written = Part {
+            filename: Some("x;y\\\\z.png".to_owned()),
+            ..part
+        };
+        assert_eq!(parsed(&body, &content_type), Some(vec![written]));
     }
 
-    // What Python's `email` reads of each disposition (`get_param("name")`,
-    // `get_filename()`), probed on Python 3.13 with the capture's policy.
+    // What the capture reads of each disposition with Python's `email`
+    // (`get_param("name")`, and `get_param("filename", unquote=False)`
+    // between its quotes), probed on Python 3.13 with the capture's policy.
     #[test]
     fn a_disposition_reads_as_python_s_email_reads_it() {
         for (disposition, name, filename) in [
             (
                 r#"form-data; name="a;b"; filename="a;b\\c.png""#,
                 Some("a;b"),
-                Some("a;b\\c.png"),
+                Some("a;b\\\\c.png"),
             ),
             (
                 r#"form-data; name=" x "; filename=" lead .png ""#,
                 Some(" x "),
-                Some("lead .png"),
+                Some(" lead .png "),
             ),
             (
                 r#"form-data; name="a\\b"; filename="<a.png>""#,
                 Some("a\\b"),
-                Some("a.png"),
+                Some("<a.png>"),
             ),
             (
                 r#"form-data; name="a\\"; filename="f.png""#,
@@ -361,7 +392,17 @@ mod tests {
             (
                 r#"form-data; name="x\"y"; filename="\"q\"""#,
                 Some("x\"y"),
-                Some("q"),
+                Some("\\\"q\\\""),
+            ),
+            (
+                r#"form-data; name="n"; filename="a\b.png""#,
+                Some("n"),
+                Some("ab.png"),
+            ),
+            (
+                r#"form-data; name="n"; filename=f.png"#,
+                Some("n"),
+                Some("f.png"),
             ),
             ("form-data", None, None),
         ] {

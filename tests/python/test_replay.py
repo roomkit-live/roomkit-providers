@@ -400,18 +400,20 @@ class ReplayRefusesTests(unittest.IsolatedAsyncioTestCase):
 
 class MultipartTests(unittest.TestCase):
     """A multipart body the provider sent, read as the capture reads the
-    one Python sent (Python's ``email``): a part's name and its file's
-    name as ``get_param`` and ``get_filename`` give them."""
+    one Python sent (Python's ``email``): a part's name as ``get_param``
+    gives it, its file's name as it is written between its quotes."""
 
     def test_a_part_s_names_read_as_python_s_email_reads_them(self) -> None:
         for disposition, name, filename in [
-            (r'form-data; name="a;b"; filename="a;b\\c.png"', "a;b", "a;b\\c.png"),
-            (r'form-data; name=" x "; filename=" lead .png "', " x ", "lead .png"),
-            (r'form-data; name="a\\b"; filename="<a.png>"', "a\\b", "a.png"),
+            (r'form-data; name="a;b"; filename="a;b\\c.png"', "a;b", "a;b\\\\c.png"),
+            (r'form-data; name=" x "; filename=" lead .png "', " x ", " lead .png "),
+            (r'form-data; name="a\\b"; filename="<a.png>"', "a\\b", "<a.png>"),
             (r'form-data; name="a\\"; filename="f.png"', 'a"; filename="f.png', None),
             (r'form-data; NAME="x"; Filename = "y"', "x", "y"),
             (r'form-data; name; filename="f.png"', "", "f.png"),
-            (r'form-data; name="x\"y"; filename="\"q\""', 'x"y', "q"),
+            (r'form-data; name="x\"y"; filename="\"q\""', 'x"y', '\\"q\\"'),
+            (r'form-data; name="n"; filename="a\b.png"', "n", "ab.png"),
+            (r'form-data; name="n"; filename=f.png', "n", "f.png"),
         ]:
             body = (
                 b"--b\r\nContent-Disposition: "

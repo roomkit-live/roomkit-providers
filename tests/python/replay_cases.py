@@ -410,14 +410,16 @@ def _multipart(body: bytes, content_type: str) -> list[dict[str, Any]] | None:
         )
         read = _head(head)
         name = read.get_param("name", header="content-disposition")
-        filename = read.get_filename()
-        if filename is None:
+        # A file's name as the capture writes it: between its quotes.
+        filename = read.get_param("filename", header="content-disposition", unquote=False)
+        if not isinstance(filename, str):
             parts.append({"name": name, "text": data.decode(errors="replace")})
         else:
+            quoted = len(filename) >= 2 and filename[0] == filename[-1] == '"'
             parts.append(
                 {
                     "name": name,
-                    "filename": filename,
+                    "filename": filename[1:-1] if quoted else filename,
                     "content_type": headers.get("content-type"),
                     "base64": base64.b64encode(data).decode(),
                 }
