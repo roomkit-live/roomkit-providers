@@ -39,7 +39,10 @@ reqwest = { workspace = true, features = ["rustls-no-provider"] }
 # cryptography the TLS of the client already runs on.
 ring = { version = "0.17", default-features = false }
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
+# `preserve_order` keeps an object's members in order, as Python's json.dumps
+# writes a Send API message: the form's `message` text is compared byte for
+# byte with Python's.
+serde_json = { workspace = true, features = ["preserve_order"] }
 
 [dev-dependencies]
 # The replay of the recorded cases, and the local fake of the endpoint it

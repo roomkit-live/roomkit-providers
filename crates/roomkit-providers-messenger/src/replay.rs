@@ -140,7 +140,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<FacebookMessenger>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (45, 7));
+    assert_eq!((as_python, named), (70, 7));
 }
 
 // The replay compares what it says it compares: each wrong refused.

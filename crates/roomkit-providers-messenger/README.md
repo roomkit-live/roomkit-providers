@@ -17,8 +17,13 @@ let provider = FacebookMessenger::new(config)?;
 # Ok::<(), roomkit_ai::ProviderError>(())
 ```
 
-- A content's body is sent as the message's text; a content with none (a
-  picture, a location) sends nothing, as Python's does.
+- A Send API message carries a text or an attachment, never both: a
+  content's body is sent as a text; a media as an attachment of the type
+  its MIME type names (`image`, `video`, `audio`, else `file`), linked by
+  its URL or, for a `data:` URI, its bytes uploaded as `filedata`, its
+  caption the text after it; a composite part by part, in order. The
+  result names the first message. A content with nothing to send (a
+  location) sends nothing, as Python's does.
 - A refusal is a failed result in Python's words, the Graph API's error
   read as Python reads it (`graph_<code>` and its message).
 - `verify_signature` checks `X-Hub-Signature-256` with the app secret;

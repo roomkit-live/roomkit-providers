@@ -707,20 +707,22 @@ async def rcs_case(case: Case, wire: Wire, construct: Callable[[], RCSProvider])
 
 
 def built_on(wire: Wire, construct: Callable[[], Any]) -> Any:
-    """What ``construct`` builds, every ``httpx2.AsyncClient`` it makes sending
+    """What ``construct`` builds, every ``AsyncClient`` of ``wire.http`` (httpx
+    or httpx2, the module the provider's client is of) it makes sending
     through ``wire``, in place of any transport it gives the client (RoomKit's
     webhook provider passes its own, ``None`` by default), with the rest of
     what it gives the client kept."""
-    made = httpx2.AsyncClient
+    http = wire.http
+    made = http.AsyncClient
 
     def client(*args: Any, **kwargs: Any) -> Any:
-        return made(*args, **{**kwargs, "transport": httpx2.MockTransport(wire)})
+        return made(*args, **{**kwargs, "transport": http.MockTransport(wire)})
 
-    httpx2.AsyncClient = client  # type: ignore[misc]
+    http.AsyncClient = client
     try:
         return construct()
     finally:
-        httpx2.AsyncClient = made  # type: ignore[misc]
+        http.AsyncClient = made
 
 
 def texts_in(value: Any) -> list[str]:

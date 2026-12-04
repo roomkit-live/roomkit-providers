@@ -1,12 +1,19 @@
 //! Facebook's Messenger provider: Python's `FacebookMessengerProvider`, on
 //! the Messenger Platform's Send API (`POST <base>/<version>/me/messages`,
-//! JSON, the page's access token as a bearer), on the shared client.
+//! JSON or a form, the page's access token as a bearer), on the shared
+//! client.
 //!
-//! A message is one request, tried once: the recipient, the messaging type
-//! `RESPONSE` and the content's body as its text; a content with no body
-//! (a picture, a composite, a location) sends nothing, as Python's. An
-//! answer of success is read as Python reads it: the JSON object the Send
-//! API answers, whose `message_id` is the message's. Any other status is a
+//! An event is one message or several (`message.rs`), each one
+//! request, tried once: the recipient, the messaging type `RESPONSE` and
+//! the message, a text or an attachment, in JSON; a form whose `filedata`
+//! is the file of a `data:` URI. The messages are sent in order; the first
+//! refused ends the send with its result, and the send's result names the
+//! first message's id, as Python's. A content with nothing to send (a
+//! location, an empty text) sends nothing, `empty_message`; a media Meta
+//! cannot be sent (a reference, a `data:` URI that does not decode, a media
+//! type holding a control character), `invalid_media`, before any request.
+//! An answer of success is read as Python reads it: the JSON object the
+//! Send API answers, whose `message_id` is the message's. Any other status is a
 //! failed result as Python's reads the Graph API's error, `graph_<code>`
 //! and its message, `http_<status>` where the body does not read; a request
 //! that got no answer is a failed result in Python's words. An answer of
@@ -20,11 +27,12 @@ use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValu
 use roomkit::providers::messenger::MessengerProvider;
 use roomkit::{ChannelError, RoomKitError};
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
-use roomkit_core::model::{EventContent, Metadata, ProviderResult, RoomEvent};
+use roomkit_core::model::{Metadata, ProviderResult, RoomEvent};
 use roomkit_providers_client::delivery::{
     self, json_of, python_str, record_send_ms, refused_as_said,
 };
 use roomkit_providers_client::failure::{own, past_mark};
+use roomkit_providers_client::multipart::{self, Part};
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{
     Answered, Call, Client, Exit, Failure, Settings, Timeouts, tried_again,
@@ -32,6 +40,7 @@ use roomkit_providers_client::{
 use serde_json::{Value, json};
 
 use crate::MessengerConfig;
+use crate::message::{Message, Upload, messages_of, python_json};
 use crate::signature::verify_messenger_signature;
 
 /// The name of the provider's failures.
@@ -139,8 +148,10 @@ impl MessengerProvider for FacebookMessenger {
     }
 
     /// Sends `event` to the Messenger user `to`: Python's `send(event,
-    /// to)`. An event with no body to send sends no request: its result
-    /// says `empty_message`.
+    /// to)`. An event with nothing to send sends no request: its result
+    /// says `empty_message`; one with a media Meta cannot be sent (a
+    /// reference, a `data:` URI that does not decode, a media type holding
+    /// a control character), `invalid_media`.
     ///
     /// # Errors
     ///
@@ -179,19 +190,48 @@ impl FacebookMessenger {
     /// The result of sending `event` to `to`, or the error of an answer of
     /// success Python cannot read.
     async fn sent(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ProviderError> {
-        let text = body_of(&event.content);
-        if text.is_empty() {
+        let Ok(messages) = messages_of(&event.content) else {
+            return Ok(delivery::final_refusal("invalid_media"));
+        };
+        if messages.is_empty() {
             return Ok(delivery::final_refusal("empty_message"));
         }
-        let message = json!({
-            "recipient": {"id": to},
-            "messaging_type": "RESPONSE",
-            "message": {"text": text},
-        });
-        let body = serde_json::to_vec(&message).unwrap_or_default();
+        let mut sent = Vec::new();
+        for message in &messages {
+            let result = self.message_sent(message, to).await?;
+            if !result.success {
+                // A retry would send the messages before it again.
+                return Ok(delivery::partly_sent(result, &sent));
+            }
+            sent.push(result);
+        }
+        Ok(delivery::fully_sent(&sent))
+    }
+
+    /// The result of sending one `message` to `to`: JSON, or a form with
+    /// its upload.
+    async fn message_sent(
+        &self,
+        message: &Message,
+        to: &str,
+    ) -> Result<ProviderResult, ProviderError> {
+        let (headers, body) = match &message.upload {
+            None => {
+                let sent = json!({
+                    "recipient": {"id": to},
+                    "messaging_type": "RESPONSE",
+                    "message": message.message,
+                });
+                (
+                    self.headers.clone(),
+                    serde_json::to_vec(&sent).unwrap_or_default(),
+                )
+            }
+            Some(upload) => self.form_of(&message.message, upload, to)?,
+        };
         let call = Call {
             url: &self.messages,
-            headers: &self.headers,
+            headers: &headers,
             body: Some(&body),
             token: None,
         };
@@ -206,26 +246,36 @@ impl FacebookMessenger {
         let answer: Value = serde_json::from_slice(past_mark(&answered.body))
             .map_err(|error| unread(&format!("the Send API's answer is no JSON: {error}")))?;
         record_send_ms(NAME, started);
-        let sent = result_of(&answer)?;
-        Ok(delivery::fully_sent(&[sent]))
+        result_of(&answer)
     }
-}
 
-/// The text a content sends, as Python's `extract_event_text` reads it:
-/// the body of a text, a rich text, a system message or a template that
-/// has one; nothing for any other content.
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "the content is non-exhaustive: one of no body, now or added later, sends nothing, \
-              as Python's reads no body"
-)]
-fn body_of(content: &EventContent) -> &str {
-    match content {
-        EventContent::Text(text) => &text.body,
-        EventContent::Rich(rich) => &rich.body,
-        EventContent::System(system) => &system.body,
-        EventContent::Template(template) => template.body.as_deref().unwrap_or_default(),
-        _ => "",
+    /// The headers and the body of a form that uploads `upload`: the
+    /// recipient, the messaging type and `message` as Python's `json.dumps`
+    /// writes them, then the file as `filedata`.
+    fn form_of(
+        &self,
+        message: &Value,
+        upload: &Upload,
+        to: &str,
+    ) -> Result<(HeaderMap, Vec<u8>), ProviderError> {
+        let parts = [
+            Part::field("recipient", python_json(&json!({"id": to}))),
+            Part::field("messaging_type", "RESPONSE"),
+            Part::field("message", python_json(message)),
+            Part::file(
+                "filedata",
+                upload.name.clone(),
+                upload.mime_type.clone(),
+                upload.data.clone(),
+            ),
+        ];
+        let (content_type, body) =
+            multipart::encoded(&parts).map_err(|unwritable| unread(&unwritable.to_string()))?;
+        let content_type = HeaderValue::from_str(&content_type)
+            .map_err(|_| unread("a form's content type cannot go in a header"))?;
+        let mut headers = self.headers.clone();
+        headers.insert(CONTENT_TYPE, content_type);
+        Ok((headers, body))
     }
 }
 

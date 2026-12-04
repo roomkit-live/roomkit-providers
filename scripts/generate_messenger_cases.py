@@ -16,8 +16,8 @@ and reads, case by case, in three fixtures.
 - ``python_messenger_inbound_cases.json``: what ``parse_messenger_webhook``
   makes of a webhook's JSON (``messenger_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
+Run it with a Python interpreter that has ``roomkit`` installed (its
+provider is on httpx2, in the core). Each fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """
 
@@ -128,7 +128,14 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 def main() -> None:
     prepare(httpx2, "MESSENGER_")
     write_fixture(
-        FIXTURES / "python_messenger_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_messenger_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_messenger_signature_cases.json",
