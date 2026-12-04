@@ -53,6 +53,8 @@ from replay_cases import (
     SHORT_TIMEOUTS,
     _requests_differ,
     _text,
+    port_of,
+    refused_throughout,
     reply_of,
     set_apart,
 )
@@ -96,15 +98,10 @@ READ = ("request_method", "ssl_cert_file", "ssl_cert_dir", "websockets_max_redir
 # the source's state, and the proxy variables the call is made in.
 NOT_BUZZ_CONFIG = ("source", "environment")
 
-# The send cases the Rust replay names, with the start of each difference:
-# a connection refused, which the fake serves as one lost once the request
-# was read (the harness's rule, every provider's), so that the provider
-# says httpx's words of a lost connection; an IPv6 range in NO_PROXY, which
-# httpx 0.29 refuses (all://[fd00::/8]) and the HTTP client reads, so that
-# the provider posts through the case's proxy.
+# The send case the Rust replay names, with the start of its difference: an
+# IPv6 range in NO_PROXY, which httpx 0.29 refuses (all://[fd00::/8]) and the
+# HTTP client reads, so that the provider posts through the case's proxy.
 NAMED_SENDS = {
-    "a_connection_refused": ["the result"],
-    "a_reaction_and_its_connection_refused": ["the result"],
     "a_proxy_and_an_ipv6_range_in_no_proxy": ["the result"],
 }
 
@@ -286,7 +283,7 @@ async def replay_send(case: dict[str, Any], fake: Fake) -> Replayed:
     served = served_as_the_rust_replay(case)
     given = case["config"]
     config = {name: value for name, value in given.items() if name not in NOT_BUZZ_CONFIG}
-    config["relay_url"] = config["relay_url"].replace(PORT, str(fake.port))
+    config["relay_url"] = config["relay_url"].replace(PORT, str(port_of(case, fake)))
     replayed = Replayed(key=config["private_key"])
     short = SHORT_TIMEOUTS.get(set_apart(served))
     # The provider reads the proxy variables when it is built, where
@@ -317,7 +314,8 @@ def differences_of_a_send(case: dict[str, Any], replayed: Replayed) -> list[str]
     """Every way `replayed` differs from what Python did of `case`."""
     found: list[str] = []
     served = served_as_the_rust_replay(case)
-    _requests_differ(served, replayed.key, replayed, found)  # type: ignore[arg-type]
+    refused = refused_throughout(case)
+    _requests_differ(served, replayed.key, replayed, found, refused=refused)  # type: ignore[arg-type]
     expected = case["expected"]
     if replayed.error is not None:
         found.append(f"a failure where Python answers: {replayed.error!r}")

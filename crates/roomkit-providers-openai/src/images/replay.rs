@@ -10,7 +10,7 @@ use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::images::{
     IMAGE_GENERATE, IMAGE_WITH_OPTIONS, replayed_or_named,
 };
-use roomkit_providers_client::harness::named::{Named, fails};
+use roomkit_providers_client::harness::named::Named;
 use roomkit_providers_client::harness::{Fixture, Replays};
 use serde_json::Value;
 
@@ -38,16 +38,7 @@ impl Replays for OpenAiImage {
 /// The cases answered otherwise than Python.
 const NAMED: Named = Named {
     questioned_otherwise: &[],
-    only_python: &[(
-        "never_connected",
-        "Python's transport raises a connection error before any connection, which the \
-         SDK reads as a request that never left: its attempt failed. The fake accepts every \
-         connection, so the one it refuses is made then closed, which the client reads as \
-         lost once sent: the attempt is unknown. A connection that cannot be made is read as \
-         never sent (the client's a_transport_failure_says_whether_its_request_left).",
-        &["the failure's attempts differs"],
-        fails(None, false, "the connection to the provider failed"),
-    )],
+    only_python: &[],
     by_its_own_rule: &[],
 };
 
@@ -56,7 +47,7 @@ async fn every_generation_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     let (as_python, named) =
         replayed_or_named::<OpenAiImage>(&fixture, &NAMED, IMAGE_GENERATE).await;
-    assert_eq!((as_python, named), (23, 1));
+    assert_eq!((as_python, named), (24, 0));
 }
 
 #[tokio::test]

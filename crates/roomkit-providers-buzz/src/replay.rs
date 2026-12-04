@@ -179,13 +179,6 @@ impl Buzzes for ReplayedBuzz {
     }
 }
 
-/// Why a refused connection is replayed as one lost.
-const REFUSED_AS_LOST: &str = "The fake serves a connection refused as one lost once the request \
-                               was read (the harness's rule, every provider's): the provider \
-                               then says httpx's words of a lost connection, which it says of a \
-                               refusal too where nothing listens (All connection attempts \
-                               failed), held by the bridge's own test.";
-
 /// Why an IPv6 range in `NO_PROXY` is no refusal.
 const IPV6_RANGE_READ: &str = "httpx 0.29 writes an IPv6 range of NO_PROXY (fd00::/8) as \
                                all://[fd00::/8], whose port it does not read, and fails the \
@@ -193,41 +186,15 @@ const IPV6_RANGE_READ: &str = "httpx 0.29 writes an IPv6 range of NO_PROXY (fd00
                                client reads the range as one, and the bridge posts, here through \
                                the case's proxy, where nothing listens.";
 
-const BY_ITS_OWN_RULE: [Entry; 3] = [
-    (
-        "a_proxy_and_an_ipv6_range_in_no_proxy",
-        IPV6_RANGE_READ,
-        &["the result"],
-        Instead {
-            requests: 0,
-            does: Does::Delivers(false, Some("All connection attempts failed")),
-        },
-    ),
-    (
-        "a_connection_refused",
-        REFUSED_AS_LOST,
-        &["the result"],
-        Instead {
-            requests: 1,
-            does: Does::Delivers(
-                false,
-                Some("Server disconnected without sending a response."),
-            ),
-        },
-    ),
-    (
-        "a_reaction_and_its_connection_refused",
-        REFUSED_AS_LOST,
-        &["the result"],
-        Instead {
-            requests: 1,
-            does: Does::Delivers(
-                false,
-                Some("Server disconnected without sending a response."),
-            ),
-        },
-    ),
-];
+const BY_ITS_OWN_RULE: [Entry; 1] = [(
+    "a_proxy_and_an_ipv6_range_in_no_proxy",
+    IPV6_RANGE_READ,
+    &["the result"],
+    Instead {
+        requests: 0,
+        does: Does::Delivers(false, Some("All connection attempts failed")),
+    },
+)];
 
 /// The cases answered otherwise than Python.
 const NAMED: Named = Named {
@@ -241,7 +208,7 @@ async fn every_call_replays_as_python() {
     let fixture = buzz::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBuzz>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (81, 3));
+    assert_eq!((as_python, named), (83, 1));
 }
 
 // The replay compares what it says it compares: each wrong refused.

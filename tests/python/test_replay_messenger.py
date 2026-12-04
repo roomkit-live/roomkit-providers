@@ -32,7 +32,6 @@ FACEBOOK = MessengerReplays(
     config=facebook.MessengerConfig,
     module=facebook,
     sends={
-        "refused": ["the result"],
         "a_refusal_that_repeats_the_token": ["the result"],
     },
 )
@@ -42,7 +41,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_facebook(self) -> None:
         counts, wrong = await every_send(FACEBOOK)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 84, "named": 2})
+        self.assertEqual(counts, {"as Python": 85, "named": 1})
 
 
 class EverySignatureAndWebhookIsAsPython(unittest.TestCase):

@@ -8,7 +8,7 @@
       "differs": [
         "a failure with no rule"
       ],
-      "requests": 3,
+      "requests": 0,
       "does": {
         "kind": "fails_before",
         "says": {
@@ -71,7 +71,7 @@
       "differs": [
         "the failure's before_request"
       ],
-      "requests": 1,
+      "requests": 0,
       "does": {
         "kind": "fails_before",
         "says": {
@@ -176,7 +176,7 @@
       "differs": [
         "the failure's before_request"
       ],
-      "requests": 3,
+      "requests": 0,
       "does": {
         "kind": "fails_before",
         "says": {

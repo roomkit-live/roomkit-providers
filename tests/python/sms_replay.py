@@ -27,7 +27,7 @@ from email_replay import Measures, Replayed, _event
 from email_replay import differences as send_differences
 from fake_endpoint import Fake
 from pydantic import BaseModel, SecretStr, ValidationError
-from replay_cases import ROOT, SHORT_TIMEOUTS, reply_of, set_apart
+from replay_cases import ROOT, SHORT_TIMEOUTS, port_of, reply_of, set_apart
 from roomkit.models.delivery import InboundMessage
 from roomkit.providers.ai import ProviderError
 from roomkit.providers.sms import WebhookMeta
@@ -94,7 +94,7 @@ async def replay_send(replays: SmsReplays, case: dict[str, Any], fake: Fake) -> 
     built = provider._config
     secrets = secrets_of(built)
     provider._native = _native._sms_replaying(
-        replays.vendor, built.model_dump_json(), secrets, "{}", "127.0.0.1", fake.port
+        replays.vendor, built.model_dump_json(), secrets, "{}", "127.0.0.1", port_of(case, fake)
     )
     measures = Measures()
     provider._telemetry = measures

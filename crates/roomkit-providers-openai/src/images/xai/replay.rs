@@ -69,16 +69,7 @@ const NAMED: Named = Named {
             SENT_GEOMETRY.1,
         ),
     ],
-    only_python: &[(
-        "never_connected",
-        "Python's transport raises a connection error before any connection, which reads as \
-         a request that never left: it may be tried again. The fake accepts every connection, \
-         so the one it refuses is made then closed, which the client reads as lost once sent: \
-         final. A connection that cannot be made may be tried again \
-         (a_connection_never_made_may_be_tried_again).",
-        &["the failure's retryable differs"],
-        fails(None, false, "the connection to the provider failed"),
-    )],
+    only_python: &[],
     by_its_own_rule: &[
         (
             "a_refusal_of_a_long_body",
@@ -104,7 +95,7 @@ const NAMED: Named = Named {
 async fn every_generation_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     let (as_python, named) = replayed_or_named::<XaiImage>(&fixture, &NAMED, IMAGE_GENERATE).await;
-    assert_eq!((as_python, named), (53, 5));
+    assert_eq!((as_python, named), (54, 4));
 }
 
 #[tokio::test]

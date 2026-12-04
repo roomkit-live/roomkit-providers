@@ -14,7 +14,7 @@ use roomkit_core::model::RoomEvent;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says, fails};
 use roomkit_providers_client::harness::rcs::{
-    ASKED, CAPABLE, CHANNEL, Checked, Delivers, MEASURES, REFUSED, RESULT, Sent, UNBUILT, refuses,
+    ASKED, CAPABLE, CHANNEL, Checked, Delivers, MEASURES, RESULT, Sent, UNBUILT, refuses,
     replayed_or_named,
 };
 use roomkit_providers_client::harness::self_test::REQUEST;
@@ -140,7 +140,7 @@ const NAMED: Named = Named {
         ),
         no_json("a_capability_answer_that_is_no_json"),
     ],
-    by_its_own_rule: &[REFUSED],
+    by_its_own_rule: &[],
 };
 
 #[tokio::test]
@@ -148,7 +148,7 @@ async fn every_send_and_check_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TelnyxRcs>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (90, 10));
+    assert_eq!((as_python, named), (91, 9));
 }
 
 // The replay compares what it says it compares: each wrong refused.

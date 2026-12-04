@@ -244,6 +244,13 @@ impl Case {
         answered.map(reply_of).collect()
     }
 
+    /// Whether every exchange of the case is a connection refused: the
+    /// provider is then asked where nothing listens, and sends no request.
+    fn refused_throughout(&self) -> bool {
+        let refused = |e: &Exchange| e.response.failure.as_deref() == Some(CONNECTION_REFUSED);
+        !self.exchanges.is_empty() && self.exchanges.iter().all(refused)
+    }
+
     /// The response Python returned, when the case's call gives one.
     #[must_use]
     pub fn expected_response(&self) -> Option<&Value> {
@@ -477,12 +484,16 @@ pub fn text_of(events: &[StreamEvent]) -> String {
     said.collect()
 }
 
+/// How a fixture writes a connection refused.
+const CONNECTION_REFUSED: &str = "connection refused";
+
 fn reply_of(answered: &Answered) -> Reply {
     match answered.failure.as_deref() {
-        // A connection refused, and one lost once the request was read,
-        // are served alike: the request is read, then the connection
-        // closed with no answer.
-        Some("connection refused" | "the connection is lost") => return Reply::Refused,
+        // A connection refused among other answers, and one lost once the
+        // request was read, are served alike: the request is read, then
+        // the connection closed with no answer. A case refused throughout
+        // is asked where nothing listens instead (`served`).
+        Some(CONNECTION_REFUSED | "the connection is lost") => return Reply::Refused,
         // A reset: the request read, then the connection closed with no
         // linger.
         Some("the connection is reset") => return Reply::Reset,
@@ -672,7 +683,13 @@ async fn served<P: Replays, C: Caller<P>>(
     caller.observe(&provider, &mut replayed);
     let replies = case.exchanges.iter().map(|e| reply(&e.response));
     let fake = Fake::behind(door, replies.collect());
-    provider.point_at(fake.address);
+    // Every connection refused, as Python's were: the system refuses them
+    // where nothing listens, and no request leaves.
+    if case.refused_throughout() {
+        provider.point_at(door.refusing());
+    } else {
+        provider.point_at(fake.address);
+    }
     let waits = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&waits);
     let clock = fixture.clock();

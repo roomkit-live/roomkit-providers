@@ -13,7 +13,7 @@ use roomkit::ChannelError;
 use roomkit::providers::telegram::TelegramProvider;
 use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_providers_client::Client;
-use roomkit_providers_client::harness::named::{Does, Instead, Named};
+use roomkit_providers_client::harness::named::Named;
 use roomkit_providers_client::harness::self_test::REQUEST;
 use roomkit_providers_client::harness::sms::webhook::{
     self, Check, Checks, FAILURE, SIGNATURE, decided, parsed_all,
@@ -167,26 +167,11 @@ impl Telegrams for TelegramBot {
     }
 }
 
-/// Why a connection the fake refuses is named otherwise.
-const REFUSED_BY_THE_FAKE: &str = "Python's fake raises httpx's ConnectError, which its \
-     result names. The replay's fake takes the connection and closes it once the request is \
-     read: the provider names that RemoteProtocolError, as httpx names a connection closed \
-     before its answer's head. A connection the system refuses is named ConnectError (the \
-     client's test of transport failures, RMK-2469).";
-
 /// The cases answered otherwise than Python.
 const NAMED: Named = Named {
     questioned_otherwise: &[],
     only_python: &[],
-    by_its_own_rule: &[(
-        "the_connection_refused",
-        REFUSED_BY_THE_FAKE,
-        &["the result"],
-        Instead {
-            requests: 1,
-            does: Does::Delivers(false, Some("RemoteProtocolError")),
-        },
-    )],
+    by_its_own_rule: &[],
 };
 
 #[tokio::test]
@@ -194,7 +179,7 @@ async fn every_call_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TelegramBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (123, 1));
+    assert_eq!((as_python, named), (124, 0));
 }
 
 // The replay compares what it says it compares: each wrong refused.

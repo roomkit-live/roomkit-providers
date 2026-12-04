@@ -182,23 +182,17 @@ const RAISED_CUT: &str = "Python's send_reaction raises aiohttp's ClientPayloadE
      that failed, worth another try, and sends no request again, as aiohttp.";
 
 /// Why a refused connection is answered otherwise in the replay.
-const REFUSED_AS_LOST: &str = "The fake serves a refused connection as a lost one, the \
-     request read and the connection closed, so that the request is kept: the bot reads a \
-     server that disconnected, as Python reads the fake's lost connection (the_connection_lost). \
-     A connection that cannot be made is said in the client's words, where aiohttp's name the \
-     address and the system's reason, which the client does not tell: a difference kept, the \
-     maintainer's decision (HITL 1e431160; the crate's test \
-     a_send_that_got_no_answer_warns_in_python_s_words).";
+const REFUSED_IN_THE_CLIENT_S_WORDS: &str = "A connection the system refuses is said in the \
+     client's words, where aiohttp's name the address and the system's reason, which the client \
+     does not tell: a difference kept, the maintainer's decision (HITL 1e431160; the crate's test \
+     a_send_that_got_no_answer_warns_in_python_s_words). No request leaves, and a lookup is not \
+     sent again, as aiohttp's is not.";
 
-/// Why a refused connection of a lookup is answered otherwise in the
-/// replay.
-const REFUSED_LOOKUP_AS_LOST: &str = "The fake serves a refused connection as a lost one, the \
-     request read and the connection closed, so that the request is kept: the bot sends the \
-     lookup, a GET, once more, as aiohttp sends again an idempotent request whose connection \
-     was lost (the_channel_read_lost), and the fake, past the case's answers, answers it 599. \
-     A connection that cannot be made is not sent again, and is said in the client's words: a \
-     difference kept, the maintainer's decision (HITL 1e431160; the crate's test \
-     a_send_that_got_no_answer_warns_in_python_s_words).";
+/// What the bot gives of a connection the system refuses.
+const REFUSED: Instead = Instead {
+    requests: 0,
+    does: Does::Delivers(false, Some("the connection to the provider failed")),
+};
 
 /// The failure of a refusal Discord answered `status` with.
 const fn refusal(requests: usize, status: u16, said: &'static str) -> Instead {
@@ -304,21 +298,15 @@ const ONLY_PYTHON: [Entry; 12] = [
 const BY_ITS_OWN_RULE: [Entry; 2] = [
     (
         "the_connection_refused",
-        REFUSED_AS_LOST,
+        REFUSED_IN_THE_CLIENT_S_WORDS,
         &["the result"],
-        Instead {
-            requests: 1,
-            does: Does::Delivers(false, Some("Server disconnected")),
-        },
+        REFUSED,
     ),
     (
         "the_channel_read_refused",
-        REFUSED_LOOKUP_AS_LOST,
-        &["2 requests sent, where Python sent 1", "the result"],
-        Instead {
-            requests: 2,
-            does: Does::Delivers(false, Some("599  (error code: 0)")),
-        },
+        REFUSED_IN_THE_CLIENT_S_WORDS,
+        &["the result"],
+        REFUSED,
     ),
 ];
 

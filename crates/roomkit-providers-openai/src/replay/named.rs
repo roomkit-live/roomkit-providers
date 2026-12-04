@@ -395,7 +395,11 @@ const ONLY_PYTHON: &[Entry] = &[
         "list_models_connection_refused",
         SDK_S_OWN,
         &["a APIConnectionError no provider reproduces"],
-        fails(None, true, "the connection to the provider failed"),
+        // Refused where nothing listens: no request leaves.
+        Instead {
+            requests: 0,
+            ..fails(None, true, "the connection to the provider failed")
+        },
     ),
     (
         "list_models_page_without_its_models",

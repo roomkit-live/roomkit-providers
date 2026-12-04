@@ -23,7 +23,7 @@ from typing import Any
 from email_replay import Measures, Replayed, _event
 from fake_endpoint import Fake
 from pydantic import BaseModel, ValidationError
-from replay_cases import ROOT, SHORT_TIMEOUTS, reply_of, set_apart
+from replay_cases import ROOT, SHORT_TIMEOUTS, port_of, reply_of, set_apart
 from roomkit.providers.ai import ProviderError
 from roomkit_providers import _native
 from sms_replay import differences_of_a_send, judged, parsed, secrets_of
@@ -73,8 +73,9 @@ async def replay_call(replays: RcsReplays, case: dict[str, Any], fake: Fake) -> 
         replayed.unbuilt = error
         return replayed
     built = provider._config
+    port = port_of(case, fake)
     provider._native = _native._rcs_replaying(
-        replays.vendor, built.model_dump_json(), secrets_of(built), "{}", "127.0.0.1", fake.port
+        replays.vendor, built.model_dump_json(), secrets_of(built), "{}", "127.0.0.1", port
     )
     measures = Measures()
     provider._telemetry = measures

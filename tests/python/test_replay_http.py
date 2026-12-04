@@ -38,7 +38,6 @@ WEBHOOK = HttpReplays(
     config=webhook.HTTPProviderConfig,
     module=webhook,
     sends={
-        "refused": ["the result"],
         "a_message_id_that_is_nan": ["the result"],
         "nan_elsewhere_in_the_answer": ["the result"],
         "a_configured_header_beyond_ascii": ["a "],
@@ -53,7 +52,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_webhook(self) -> None:
         counts, wrong = await every_send(WEBHOOK)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 69, "named": 4})
+        self.assertEqual(counts, {"as Python": 70, "named": 3})
 
 
 class EveryWebhookIsReadAsPython(unittest.TestCase):

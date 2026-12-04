@@ -196,7 +196,7 @@ const BY_ITS_OWN_RULE: &[Entry] = &[
         TOKEN_REFUSED,
         &["the failure's before_request"],
         Instead {
-            requests: 1,
+            requests: 0,
             does: Does::FailsBefore(Says::Exactly(UNAVAILABLE)),
         },
     ),
@@ -260,7 +260,7 @@ const BY_ITS_OWN_RULE: &[Entry] = &[
         TOKEN_REFUSED,
         &["the failure's before_request"],
         Instead {
-            requests: 3,
+            requests: 0,
             does: Does::FailsBefore(Says::Exactly(UNAVAILABLE)),
         },
     ),
@@ -277,7 +277,7 @@ const ONLY_PYTHON: &[Entry] = &[
          fails before its request",
         &["a failure with no rule"],
         Instead {
-            requests: 3,
+            requests: 0,
             does: Does::FailsBefore(Says::Exactly(UNAVAILABLE)),
         },
     ),
