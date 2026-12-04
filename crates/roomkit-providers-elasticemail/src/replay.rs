@@ -204,7 +204,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ElasticEmail>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (58, 12));
+    assert_eq!((as_python, named), (60, 12));
 }
 
 // The replay compares what it says it compares: each wrong refused.

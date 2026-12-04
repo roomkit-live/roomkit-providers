@@ -9,7 +9,7 @@
 //! it sits, by its `cid:`, when the provider can place a file inline.
 
 use roomkit_ai::image::{ParseDataUriOptions, parse_data_uri};
-use roomkit_core::model::{EventContent, MediaContent};
+use roomkit_core::model::{EventContent, MediaContent, RichContent};
 
 /// A file an email carries: a `data:` URI's bytes, attached under
 /// `filename` and `mime_type`. `content_id` names a picture the HTML body
@@ -48,7 +48,9 @@ pub struct Uncarried;
 ///
 /// A text, a system message or a template is a line of the plain text and
 /// a paragraph of the HTML; a rich text is its body in the HTML, as it is
-/// sent alone; a media is written as the module says, after its caption. A
+/// sent alone, and its `plain_text`, when it gives one, its line of the
+/// plain text, the HTML's alternative (none is derived from its HTML); a
+/// media is written as the module says, after its caption. A
 /// composite's parts are written in order, its own composites' included,
 /// one line or one HTML block each. The HTML body is written only when a
 /// part needs it (a rich text, a link, a picture shown inline). With
@@ -91,12 +93,7 @@ impl Writer {
                 }
             }
             EventContent::Media(media) => self.media(media)?,
-            EventContent::Rich(rich) => {
-                if !rich.body.is_empty() {
-                    self.html.push(rich.body.clone());
-                    self.html_needed = true;
-                }
-            }
+            EventContent::Rich(rich) => self.rich(rich),
             EventContent::Text(text) => self.textual(&text.body),
             EventContent::System(system) => self.textual(&system.body),
             EventContent::Template(template) => {
@@ -125,6 +122,18 @@ impl Writer {
         if !body.is_empty() {
             self.text.push(body.to_owned());
             self.html.push(format!("<p>{}</p>", escaped(body)));
+        }
+    }
+
+    /// A rich text's `plain_text`, when it gives one, a line of the text,
+    /// and its body a block of the HTML; an empty one is left out.
+    fn rich(&mut self, rich: &RichContent) {
+        if let Some(plain) = rich.plain_text.as_deref().filter(|plain| !plain.is_empty()) {
+            self.text.push(plain.to_owned());
+        }
+        if !rich.body.is_empty() {
+            self.html.push(rich.body.clone());
+            self.html_needed = true;
         }
     }
 

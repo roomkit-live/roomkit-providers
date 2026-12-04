@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use roomkit::model::{
-    ChannelId, ChannelType, CompositeContent, EventContent, InboundMessage, MediaContent, RoomId,
-    TextContent,
+    ChannelId, ChannelType, CompositeContent, EventContent, InboundMessage, MediaContent,
+    RichContent, RichFormat, RoomId, TextContent,
 };
 use roomkit::store::ConversationStore as _;
 use roomkit::telemetry::MockTelemetryProvider;
@@ -161,9 +161,10 @@ async fn only_an_answer_of_success_read_as_json_is_measured() {
 }
 
 // Python's test_a_composite_reaches_elastic_email_through_the_kit
-// (RMK-2415): a text, a document given as a data: URI and a picture's link
-// reach Elastic Email as one email, in order, the document a file of a
-// multipart form after the fields.
+// (RMK-2415): a rich text, a document given as a data: URI and a picture's
+// link reach Elastic Email as one email, in order, the rich text's plain
+// text its line of bodyText, the document a file of a multipart form after
+// the fields.
 #[tokio::test]
 async fn a_composite_reaches_elastic_email_as_one_email_in_order() {
     let accepted = answer(
@@ -180,8 +181,11 @@ async fn a_composite_reaches_elastic_email_as_one_email_in_order() {
     )
     .unwrap();
     receipt.filename = Some("receipt.pdf".to_owned());
+    let mut rich = RichContent::new("<p><b>Your receipt</b></p>");
+    rich.format = RichFormat::Html;
+    rich.plain_text = Some("Your receipt".to_owned());
     let parts: Vec<EventContent> = vec![
-        TextContent::new("Your receipt").into(),
+        rich.into(),
         receipt.into(),
         MediaContent::new(picture, "image/png").unwrap().into(),
     ];
@@ -204,7 +208,7 @@ async fn a_composite_reaches_elastic_email_as_one_email_in_order() {
         content_type: None,
         data: text.into_bytes(),
     };
-    let html = "<p>Your receipt</p>\n<p>receipt.pdf</p>\n\
+    let html = "<p><b>Your receipt</b></p>\n<p>receipt.pdf</p>\n\
                 <p><img src=\"https://cdn.example.com/a.png?w=1&amp;h=2\" alt=\"\"></p>"
         .to_owned();
     assert_eq!(

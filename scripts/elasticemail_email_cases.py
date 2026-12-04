@@ -116,6 +116,14 @@ case(
 )
 case("a_markdown_message", SENT, EMAIL_SEND, CONFIG, mail(rich("**Hi**")), answer(sent_ok()))
 case(
+    "a_rich_message_and_its_plain_text",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(rich("<p>Hi</p>", format="html", plain_text="Hi")),
+    answer(sent_ok()),
+)
+case(
     "a_system_message",
     SENT,
     EMAIL_SEND,
@@ -249,6 +257,19 @@ case(
             ),
             rich("<b>Thanks</b>", format="html"),
             {"type": "template", "template_id": "bye", "body": "Bye"},
+        )
+    ),
+    answer(sent_ok()),
+)
+case(
+    "a_composite_of_a_rich_message_and_a_document",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(
+        composite(
+            rich("<p>Hi</p>", format="html", plain_text="Hi"),
+            media(f"data:application/pdf;base64,{PDF}", "application/pdf"),
         )
     ),
     answer(sent_ok()),

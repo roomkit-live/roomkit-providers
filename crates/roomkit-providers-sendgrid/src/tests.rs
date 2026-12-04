@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use roomkit::model::{
-    ChannelId, ChannelType, CompositeContent, EventContent, InboundMessage, MediaContent, RoomId,
-    TextContent,
+    ChannelId, ChannelType, CompositeContent, EventContent, InboundMessage, MediaContent,
+    RichContent, RichFormat, RoomId, TextContent,
 };
 use roomkit::store::ConversationStore as _;
 use roomkit::telemetry::MockTelemetryProvider;
@@ -161,8 +161,9 @@ async fn a_refusal_is_measured_and_a_request_that_got_no_answer_is_not() {
 }
 
 // Python's test_a_composite_reaches_sendgrid_through_the_kit (RMK-2415): a
-// text, a picture given as a data: URI and a document's link reach SendGrid
-// as one email, in order, the picture attached inline under its cid:.
+// rich text, a picture given as a data: URI and a document's link reach
+// SendGrid as one email, in order, the rich text's plain text its line of
+// the plain-text body, the picture attached inline under its cid:.
 #[tokio::test]
 async fn a_composite_reaches_sendgrid_as_one_email_in_order() {
     let accepted = Reply::Answer {
@@ -175,8 +176,11 @@ async fn a_composite_reaches_sendgrid_as_one_email_in_order() {
     let report = "https://cdn.example.com/report.pdf";
     let mut document = MediaContent::new(report, "application/pdf").unwrap();
     document.filename = Some("report.pdf".to_owned());
+    let mut rich = RichContent::new("<p><b>Your receipt</b></p>");
+    rich.format = RichFormat::Html;
+    rich.plain_text = Some("Your receipt".to_owned());
     let parts: Vec<EventContent> = vec![
-        TextContent::new("Your receipt").into(),
+        rich.into(),
         MediaContent::new("data:image/png;base64,iVBORw0KGgo=", "image/png")
             .unwrap()
             .into(),
@@ -199,7 +203,7 @@ async fn a_composite_reaches_sendgrid_as_one_email_in_order() {
         json!([
             {"type": "text/plain", "value": format!("Your receipt\nattachment.png\n{report}")},
             {"type": "text/html", "value": format!(
-                "<p>Your receipt</p>\n<p><img src=\"cid:image-1\" alt=\"\"></p>\n\
+                "<p><b>Your receipt</b></p>\n<p><img src=\"cid:image-1\" alt=\"\"></p>\n\
                  <p><a href=\"{report}\">report.pdf</a></p>"
             )},
         ])

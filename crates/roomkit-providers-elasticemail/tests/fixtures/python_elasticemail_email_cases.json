@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_elasticemail_email_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "e020bf30494382220023e073540d8b98b5b9dc36",
+ "roomkit_commit": "7fe48e61a229e60cc946f7d32591d6a706e4e4d9",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -1231,6 +1231,110 @@
         [
          "bodyHtml",
          "**Hi**"
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_rich_message_and_its_plain_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "rich",
+     "body": "<p>Hi</p>",
+     "format": "html",
+     "plain_text": "Hi"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Hi"
+        ],
+        [
+         "bodyHtml",
+         "<p>Hi</p>"
         ],
         [
          "isTransactional",
@@ -2745,6 +2849,126 @@
          "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
+        },
+        {
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.pdf\"",
+         "content_type": "application/pdf",
+         "base64": "JVBERi0xLjc="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_a_rich_message_and_a_document",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "rich",
+       "body": "<p>Hi</p>",
+       "format": "html",
+       "plain_text": "Hi"
+      },
+      {
+       "type": "media",
+       "url": "data:application/pdf;base64,JVBERi0xLjc=",
+       "mime_type": "application/pdf"
+      }
+     ]
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "\"apikey\"",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "\"from\"",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "\"to\"",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "\"subject\"",
+         "text": ""
+        },
+        {
+         "name": "\"bodyText\"",
+         "text": "Hi\nattachment.pdf"
+        },
+        {
+         "name": "\"bodyHtml\"",
+         "text": "<p>Hi</p>\n<p>attachment.pdf</p>"
+        },
+        {
+         "name": "\"isTransactional\"",
+         "text": "true"
         },
         {
          "name": "\"filefoobarname\"",

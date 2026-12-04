@@ -35,19 +35,22 @@ nothing has been released yet.
   RoomKit's Python `SendGridProvider` does (RMK-2415): every part in its
   place, in order; a link written in the bodies, never fetched; a `data:`
   URI's bytes attached, a picture among them shown in the HTML by its
-  `cid:`. Each failed with `empty_message`. A reference or a `data:` URI
-  that does not decode is refused with `invalid_media`, a template without
-  a body with `empty_message`, both final, where it was sent as `None`.
-  Until the roomkit-rs pin moves (RMK-2458), a `data:` URI not marked
-  base64 is refused with `invalid_media` too, where Python attaches its
-  percent-encoded bytes.
-- The Elastic Email provider sends a media and a composite as one email,
-  as RoomKit's Python `ElasticEmailProvider` does (RMK-2415): written as
-  SendGrid's, but a `data:` picture attached as any other file, shown in no
-  body. A message that carries a file sends its form as
-  `multipart/form-data`, each file under the field `filefoobarname`, its
-  name the part's file name. A media type holding a control character is
-  refused with `invalid_media`, final, before any request.
+  `cid:`. Each failed with `empty_message`. A rich text's `plain_text`, when
+  given, is its line of the plain text, the HTML's alternative, alone and in
+  a composite; a rich text without one is sent as HTML alone. A reference or
+  a `data:` URI that does not decode is refused with `invalid_media`, a
+  template without a body with `empty_message`, both final, where it was
+  sent as `None`. Until the roomkit-rs pin moves (RMK-2458), a `data:` URI
+  not marked base64 is refused with `invalid_media` too, where Python
+  attaches its percent-encoded bytes.
+- The Elastic Email provider sends a media and a composite as one email, as
+  RoomKit's Python `ElasticEmailProvider` does (RMK-2415): written as
+  SendGrid's, a rich text's `plain_text` its line of `bodyText`, but a
+  `data:` picture attached as any other file, shown in no body. A message
+  that carries a file sends its form as `multipart/form-data`, each file
+  under the field `filefoobarname`, its name the part's file name. A media
+  type holding a control character is refused with `invalid_media`, final,
+  before any request.
 - The Discord provider writes a message's `payload_json` part with the
   media type discord.py's client writes, `text/plain; charset=utf-8`
   (RMK-2426); it wrote none.
