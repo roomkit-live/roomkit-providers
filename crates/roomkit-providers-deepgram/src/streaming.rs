@@ -1,5 +1,5 @@
 //! Feed audio and read hypotheses concurrently until Deepgram drains `CloseStream`.
-use super::{DeepgramSttProvider, audio::Pcm, transcript};
+use super::{DeepgramSttProvider, audio::Pcm, flux, transcript};
 use futures_util::{
     SinkExt, StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -25,9 +25,12 @@ pub(super) fn recognize<'a>(
             return Ok::<Results<'_>, ChannelError>(stream::empty().boxed());
         };
         let pcm = Pcm::chunk(&first)?;
-        let url = provider
-            .config
-            .stream_url(&provider.streaming_url, language, pcm);
+        let config = &provider.config;
+        let url = if config.is_flux() {
+            flux::stream_url(config, &provider.streaming_url, language, pcm)?
+        } else {
+            config.stream_url(&provider.streaming_url, language, pcm)
+        };
         let auth = format!("Token {}", provider.config.api_key);
         let mut socket = dial(url.as_str(), "authorization", &auth, "Deepgram").await?;
         let ended = first.is_final;
@@ -129,6 +132,7 @@ fn decode(
 ) -> Result<Option<TranscriptionResult>, ChannelError> {
     let message: Value = serde_json::from_str(text)?;
     match message.get("type").and_then(Value::as_str) {
+        Some("TurnInfo") => flux::turn(&message),
         Some("SpeechStarted") => Ok(Some(TranscriptionResult {
             is_speech_start: true,
             is_final: false,
@@ -142,13 +146,18 @@ fn decode(
             let speech_end = message.get("speech_final").and_then(Value::as_bool) == Some(true);
             let result = transcript::read(
                 message.get("channel").unwrap_or(&Value::Null),
-                final_words,
+                final_words || speech_end,
                 false,
                 diarize,
             );
             Ok(result
                 .filter(|r| speech_end || !r.text.is_empty())
                 .map(|mut r| {
+                    // A speech_final result may carry terminal words even with is_final=false.
+                    // A boundary without words retains the original segment flag.
+                    if r.text.is_empty() {
+                        r.is_final = final_words;
+                    }
                     if let Some(slot) = channel_slot(&message, "channel_index", pending_word_end) {
                         if speech_end {
                             *slot = None;
@@ -179,7 +188,7 @@ fn decode(
     }
 }
 
-fn trace_endpoint(signal: &'static str) {
+pub(super) fn trace_endpoint(signal: &'static str) {
     tracing::debug!(target: "roomkit_providers_deepgram::endpoint", signal, "Deepgram endpoint");
 }
 
@@ -260,6 +269,47 @@ mod tests {
                     .is_some(),
                 expected
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn terminal_nova_words_complete_the_room_turn_even_when_is_final_is_false() {
+        use futures_util::{StreamExt, stream};
+        use roomkit::voice::pipeline::DuplexTurns;
+
+        for prefix in [None, Some("the")] {
+            let mut pending = [None; 2];
+            let mut results = Vec::new();
+            for (text, is_final, speech_final) in
+                [(prefix, true, false), (Some("answer"), false, true)]
+            {
+                if let Some(text) = text {
+                    let event = json!({"type":"Results", "is_final":is_final, "speech_final":speech_final,
+                        "channel":{"alternatives":[{"transcript":text,"words":[{"word":text,"end":1.0}]}]}});
+                    results.push(Ok(decode(&event.to_string(), false, &mut pending)
+                        .unwrap()
+                        .unwrap()));
+                }
+            }
+            assert!(
+                decode(
+                    r#"{"type":"UtteranceEnd","last_word_end":1.0}"#,
+                    false,
+                    &mut pending
+                )
+                .unwrap()
+                .is_none()
+            );
+            let mut turns = DuplexTurns::new(stream::iter(results).boxed());
+            assert_eq!(
+                turns.next_turn().await.unwrap().as_deref(),
+                Some(if prefix.is_some() {
+                    "the answer"
+                } else {
+                    "answer"
+                })
+            );
+            assert!(turns.next_turn().await.unwrap().is_none());
         }
     }
 

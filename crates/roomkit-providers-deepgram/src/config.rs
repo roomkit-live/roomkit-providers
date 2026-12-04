@@ -59,6 +59,10 @@ pub struct DeepgramConfig {
     pub interim_results: bool,
     /// Endpointing mode.
     pub endpointing: Endpointing,
+    /// Flux confidence threshold for ending a turn (0.5 to 1.0, service default 0.7).
+    pub eot_threshold: Option<f64>,
+    /// Flux maximum silence before ending a turn (500 to 60000 ms, service default 5000).
+    pub eot_timeout_ms: Option<u64>,
     /// Server utterance-end interval.
     pub utterance_end_ms: Option<u64>,
     /// Request voice activity events.
@@ -105,12 +109,22 @@ impl DeepgramConfig {
             search: Vec::new(),
             interim_results: true,
             endpointing: Endpointing::Milliseconds(300),
+            eot_threshold: None,
+            eot_timeout_ms: None,
             utterance_end_ms: None,
             vad_events: true,
             tag: None,
             extra: Vec::new(),
             mip_opt_out: false,
         }
+    }
+
+    /// Whether this model uses the turn-based Flux streaming API.
+    pub fn is_flux(&self) -> bool {
+        matches!(
+            self.model.as_str(),
+            "flux-general-en" | "flux-general-multi"
+        )
     }
 
     pub(crate) fn url(&self, base: &Url, language: Option<&str>) -> Url {
