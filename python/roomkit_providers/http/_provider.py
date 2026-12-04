@@ -118,12 +118,15 @@ class Provider[C: BaseModel](RoomKitHTTPProvider):
         binding names, to the webhook: the body ``build_payload`` makes of
         it, with the headers ``build_headers`` makes of the body. An event
         with no text to send posts nothing: its result says
-        ``empty_message``. Every outcome is a result, an answer of success
+        ``empty_message``, final (``retryable`` false), as RoomKit's
+        provider refuses it. Every outcome is a result, an answer of success
         whatever its body says; a send once the provider is closed raises
         ``RuntimeError``, as RoomKit's does."""
         text = extract_event_text(event)
         if not text:
-            return ProviderResult(success=False, error="empty_message")
+            return ProviderResult(
+                success=False, error="empty_message", metadata={"retryable": False}
+            )
         body = json.dumps(self.build_payload(event, to, text))
         headers = self.build_headers(body)
         if self._closed:

@@ -116,15 +116,20 @@ class Provider[C: BaseModel](RoomKitTeamsProvider):
 
     async def send(self, event: RoomEvent, to: str) -> ProviderResult:
         """Send ``event`` to the Teams conversation ``to``, whose reference
-        the store keeps, as RoomKit's provider of the vendor sends it."""
+        the store keeps, as RoomKit's provider of the vendor sends it. An
+        event with no text, or a conversation the store does not keep, is
+        refused, final (``retryable`` false), as RoomKit's provider refuses
+        it."""
         if not extract_event_text(event):
-            return ProviderResult(success=False, error="empty_message")
+            return ProviderResult(
+                success=False, error="empty_message", metadata={"retryable": False}
+            )
         reference = await self.conversation_store.get(to)
         if reference is None:
             return ProviderResult(
                 success=False,
                 error="no_conversation_reference",
-                metadata={"conversation_id": to},
+                metadata={"conversation_id": to, "retryable": False},
             )
         _process.start()
         with failing_as_roomkit():
