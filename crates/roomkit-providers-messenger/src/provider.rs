@@ -181,7 +181,7 @@ impl FacebookMessenger {
     async fn sent(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ProviderError> {
         let text = body_of(&event.content);
         if text.is_empty() {
-            return Ok(delivery::failed("empty_message"));
+            return Ok(delivery::final_refusal("empty_message"));
         }
         let message = json!({
             "recipient": {"id": to},
@@ -206,7 +206,8 @@ impl FacebookMessenger {
         let answer: Value = serde_json::from_slice(past_mark(&answered.body))
             .map_err(|error| unread(&format!("the Send API's answer is no JSON: {error}")))?;
         record_send_ms(NAME, started);
-        result_of(&answer)
+        let sent = result_of(&answer)?;
+        Ok(delivery::fully_sent(&[sent]))
     }
 }
 

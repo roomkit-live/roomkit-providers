@@ -97,7 +97,11 @@ class TheHostsStoreTests(unittest.IsolatedAsyncioTestCase):
         result = await provider.send(_event({"type": "text", "body": "hi"}), "a:unknown")
         self.assertEqual(
             (result.success, result.error, result.metadata),
-            (False, "no_conversation_reference", {"conversation_id": "a:unknown"}),
+            (
+                False,
+                "no_conversation_reference",
+                {"conversation_id": "a:unknown", "retryable": False},
+            ),
         )
         await provider.close()
 

@@ -4,7 +4,7 @@ case, in two fixtures.
 
 - ``python_webhook_cases.json``: each case builds ``WebhookHTTPProvider``
   and runs its ``send`` once against a fake of the webhook
-  (``httpx.MockTransport`` in place of the transport of the client the
+  (``httpx2.MockTransport`` in place of the transport of the client the
   provider makes: nothing leaves this script), and records the
   configuration, the request, each HTTP request and the answer the fake gave
   it, and what Python gave: its ``ProviderResult`` or the error it raised,
@@ -29,7 +29,7 @@ import socket
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import webhook_inbound_cases
 from roomkit.models.delivery import ProviderResult
 from roomkit.providers.http import HTTPProviderConfig, WebhookHTTPProvider, parse_http_webhook
@@ -124,7 +124,7 @@ def recorder(config: dict[str, Any]) -> Any:
     names = [*KEPT, *(name.lower() for name in config.get("headers", {}))]
     kept = list(dict.fromkeys(names))
 
-    def sent(request: httpx.Request) -> dict[str, Any]:
+    def sent(request: httpx2.Request) -> dict[str, Any]:
         headers = {name: request.headers.get(name) for name in kept}
         return request_form(request, headers)
 
@@ -154,7 +154,7 @@ async def outcome(provider: WebhookHTTPProvider, request: dict[str, Any]) -> dic
 
 def send(case: Case) -> dict[str, Any]:
     async def run() -> dict[str, Any]:
-        wire = Wire(case.name, case.replies, recorder(case.config), http=httpx)
+        wire = Wire(case.name, case.replies, recorder(case.config), http=httpx2)
         return await send_case(case, wire, lambda: construct(case.config), outcome)
 
     return asyncio.run(run())
@@ -171,7 +171,7 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "ROOMKIT_WEBHOOK_")
+    prepare(httpx2, "ROOMKIT_WEBHOOK_")
     socket.getaddrinfo = resolved  # type: ignore[assignment]
     FIXTURES.mkdir(parents=True, exist_ok=True)
     notes = {**SEND_NOTES, "answers": ANSWERS}

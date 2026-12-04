@@ -145,7 +145,7 @@ impl SendGrid {
     async fn sent(&self, event: &RoomEvent, to: &str, options: SendOptions) -> ProviderResult {
         let (text, html) = email_body(&event.content);
         if text.is_empty() && html.is_empty() {
-            return delivery::failed("empty_message");
+            return delivery::final_refusal("empty_message");
         }
         let from = options.from_.as_deref().filter(|from| !from.is_empty());
         let from = from.unwrap_or(&self.config.from_email);

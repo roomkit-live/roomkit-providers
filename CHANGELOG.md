@@ -196,8 +196,9 @@ nothing has been released yet.
   (`TwilioRCS`, `TelnyxRCS`, their configurations, their webhook's
   readers): RoomKit's Python RCS providers on the core's `RcsProvider` (RFC
   Appendix A.7), the provider of RoomKit's RCS channel. Each sends a room's
-  message over RCS, falling back to SMS unless the send says not to, and
-  answers with RoomKit's `RCSDeliveryResult`; Telnyx's checks a number's
+  message over RCS, falling back to SMS unless the send says not to, which
+  Telnyx's `/v2/messages` takes no setting for (RMK-2406), and answers with
+  RoomKit's `RCSDeliveryResult`; Telnyx's checks a number's
   capability; each checks a webhook's signature as the SMS provider of its
   vendor does, and reads a webhook as Python's `parse_<vendor>_rcs_webhook`
   does. Held to the cases captured on RoomKit's Python providers, replayed

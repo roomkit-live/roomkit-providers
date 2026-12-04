@@ -19,7 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 from roomkit.models.delivery import InboundMessage
 from roomkit.providers.sms import SMSProvider, WebhookMeta
 from wire_capture import (
@@ -109,7 +109,7 @@ def message(
 # -- How a send's request is written ---------------------------------------------------
 
 # The headers the provider decides: its credentials, the body's type, and what
-# httpx accepts by default.
+# httpx2 accepts by default.
 KEPT_HEADERS = ("authorization", "content-type", "accept")
 
 
@@ -123,7 +123,7 @@ def written_authorization(value: str | None) -> str | None:
     return "Basic " + named_key(decoded)
 
 
-def sent(request: httpx.Request) -> dict[str, Any]:
+def sent(request: httpx2.Request) -> dict[str, Any]:
     """``request`` as the fixture writes it."""
     headers = {name: request.headers.get(name) for name in KEPT_HEADERS}
     headers["authorization"] = written_authorization(headers["authorization"])
@@ -135,7 +135,7 @@ async def send_run(
 ) -> dict[str, Any]:
     """One send case, as the fixture writes it: the provider ``construct``
     builds of the case's configuration."""
-    wire = Wire(case.name, case.replies, sent, http=httpx)
+    wire = Wire(case.name, case.replies, sent, http=httpx2)
     return await sms_case(case, wire, lambda: construct(case.config))
 
 
@@ -333,14 +333,14 @@ def write_fixture(
     notes: dict[str, str],
     cases: list[Case],
     run: Callable[[Case], dict[str, Any]],
-    sdk: Any = httpx,
+    sdk: Any = httpx2,
 ) -> None:
     """Run ``cases`` and write the fixture of what they gave at ``path``,
     the note on questioned cases added where one is. ``sdk`` is the package
-    whose version the fixture names beside httpx's."""
+    whose version the fixture names beside httpx2's."""
     unique_names(cases)
     written = [run(case) for case in cases]
     if any("questioned" in case for case in written) and "questioned" not in notes:
         notes = {**notes, "questioned": QUESTIONED_NOTE}
-    fixture = fixture_of(generator, sdk, notes, written, http=httpx)
-    write(path, repository, fixture, sdk, http=httpx)
+    fixture = fixture_of(generator, sdk, notes, written, http=httpx2)
+    write(path, repository, fixture, sdk, http=httpx2)

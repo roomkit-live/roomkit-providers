@@ -96,18 +96,18 @@ impl TelegramBot {
                     "latitude": location.latitude.degrees(),
                     "longitude": location.longitude.degrees(),
                 });
-                self.api_call("sendLocation", payload).await
+                alone(self.api_call("sendLocation", payload).await)
             }
             EventContent::Video(video) => {
                 let payload = json!({"chat_id": to, "video": video.url});
-                self.api_call("sendVideo", payload).await
+                alone(self.api_call("sendVideo", payload).await)
             }
             EventContent::Audio(audio) => {
                 let payload = json!({"chat_id": to, "audio": audio.url});
-                self.api_call("sendAudio", payload).await
+                alone(self.api_call("sendAudio", payload).await)
             }
-            EventContent::Media(media) => self.send_media(to, media).await,
-            EventContent::Rich(rich) => self.send_rich(to, rich).await,
+            EventContent::Media(media) => alone(self.send_media(to, media).await),
+            EventContent::Rich(rich) => alone(self.send_rich(to, rich).await),
             other => self.send_text(to, body_of(other)).await,
         }
     }
@@ -136,7 +136,7 @@ impl TelegramBot {
             .filter(|plain| !plain.is_empty())
             .unwrap_or(&rich.body);
         if text.is_empty() {
-            return delivery::failed("empty_message");
+            return delivery::final_refusal("empty_message");
         }
         let (rendered, entities) = render::convert(text);
         let mut payload = json!({"chat_id": to, "text": rendered});
@@ -155,12 +155,13 @@ impl TelegramBot {
     }
 
     /// Python's `_send_text` and `_send_markdown`: the text rendered and
-    /// sent in the messages it splits in, the result naming the first one;
-    /// the text as it stands where it renders to nothing. With
+    /// sent in the messages it splits in, the result naming the first one
+    /// and listing every one ([`delivery::fully_sent`]); the text as it
+    /// stands where it renders to nothing. With
     /// `rich_messages`, sent as Rich Messages first where that goes.
     async fn send_text(&self, to: &str, text: &str) -> ProviderResult {
         if text.is_empty() {
-            return delivery::failed("empty_message");
+            return delivery::final_refusal("empty_message");
         }
         if self.config.rich_messages
             && let Some(sent) = self.send_rich_messages(to, text).await
@@ -169,49 +170,42 @@ impl TelegramBot {
         }
         let pieces = render::telegramify(text);
         if pieces.is_empty() {
-            return self.send_message(to, text).await;
+            return alone(self.send_message(to, text).await);
         }
-        let mut anchor = String::new();
+        let mut sent = Vec::new();
         for piece in pieces {
             let result = self.send_piece(to, piece).await;
             if !result.success {
-                return result;
+                // A retry would send the pieces before it again.
+                return delivery::partly_sent(result, &sent);
             }
-            if anchor.is_empty() {
-                anchor = result.provider_message_id.unwrap_or_default();
-            }
+            sent.push(result);
         }
-        ProviderResult {
-            provider_message_id: Some(anchor),
-            ..ProviderResult::new(true)
-        }
+        delivery::fully_sent(&sent)
     }
 
     /// Python's `_send_rich_message`: the text sent as the Rich Messages it
-    /// converts to (`sendRichMessage`), the result naming the first one.
+    /// converts to (`sendRichMessage`), the result naming the first one
+    /// and listing every one.
     /// `None`, for the text to be sent with entities, where it converts to
     /// none or fails to, or where the first send fails and nothing went
-    /// out; a later send's failure is the result, nothing sent twice.
+    /// out; a later send's failure is the result, final, so that neither
+    /// the fallback nor a retry sends a message twice.
     async fn send_rich_messages(&self, to: &str, text: &str) -> Option<ProviderResult> {
         let messages = render::telegramify_rich(text).ok()?;
         if messages.is_empty() {
             return None;
         }
-        let mut anchor = String::new();
-        for (index, html) in messages.iter().enumerate() {
+        let mut sent = Vec::new();
+        for html in &messages {
             let payload = json!({"chat_id": to, "rich_message": {"html": html}});
             let result = self.api_call("sendRichMessage", payload).await;
             if !result.success {
-                return (index > 0).then_some(result);
+                return (!sent.is_empty()).then(|| delivery::partly_sent(result, &sent));
             }
-            if anchor.is_empty() {
-                anchor = result.provider_message_id.unwrap_or_default();
-            }
+            sent.push(result);
         }
-        Some(ProviderResult {
-            provider_message_id: Some(anchor),
-            ..ProviderResult::new(true)
-        })
+        Some(delivery::fully_sent(&sent))
     }
 
     /// Python's `_send_box`: a text message with its entities, or a file
@@ -276,6 +270,16 @@ impl TelegramProvider for TelegramBot {
             return Err(ChannelError::from(RoomKitError::Type(NOT_ASCII.to_owned())));
         }
         Ok(constant_time_eq(signature.as_bytes(), secret.as_bytes()))
+    }
+}
+
+/// `result`, of a send that went out as one message: a success as
+/// [`delivery::fully_sent`] names it, a failure as it is.
+fn alone(result: ProviderResult) -> ProviderResult {
+    if result.success {
+        delivery::fully_sent(&[result])
+    } else {
+        result
     }
 }
 

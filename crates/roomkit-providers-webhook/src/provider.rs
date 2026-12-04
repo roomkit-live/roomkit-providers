@@ -217,7 +217,7 @@ impl<S: WebhookShape> WebhookHttp<S> {
     async fn sent(&self, event: &RoomEvent, to: &str) -> ProviderResult {
         let text = body_of(&event.content);
         if text.is_empty() {
-            return delivery::failed("empty_message");
+            return delivery::final_refusal("empty_message");
         }
         let payload = self.shape.build_payload(&self.config, event, to, text);
         let body = python_json(&payload);

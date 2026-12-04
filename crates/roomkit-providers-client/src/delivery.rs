@@ -17,6 +17,7 @@ use roomkit_core::model::{EventContent, Metadata, ProviderResult, python_float};
 use roomkit_core::rules::python_repr;
 use serde_json::Value;
 
+use crate::failure::retryable_status;
 use crate::{Answered, Exit, Failure};
 
 mod rcs;
@@ -34,26 +35,97 @@ pub type ReadRefusal = fn(&Value) -> Option<(String, Metadata)>;
 /// `handle_http_error` words an `HTTPStatusError`: `auth_error` for 401,
 /// `rate_limit` for 429, what `read_400` reads of a 400's JSON body, else
 /// `invalid_request`, and `http_<status>` for any other status, a redirect
-/// included.
+/// included; declared retryable by its status ([`refused_with_status`]).
 ///
 /// What `read_400` reads is the server's: it is handed on without a
 /// secret `exit` knows, which Python's result would repeat.
 #[must_use]
 pub fn refused(exit: &Exit, answered: &Answered, read_400: Option<ReadRefusal>) -> ProviderResult {
-    let error = match answered.status {
-        401 => "auth_error".to_owned(),
-        429 => "rate_limit".to_owned(),
+    let status = answered.status;
+    let result = match status {
+        401 => failed("auth_error"),
+        429 => failed("rate_limit"),
         400 => {
             let body = json_of(&answered.body);
             let read = read_400.zip(body).and_then(|(read, body)| read(&body));
-            if let Some((error, metadata)) = read {
-                return refused_as_said(exit, &error, metadata);
+            match read {
+                Some((error, metadata)) => refused_as_said(exit, &error, metadata),
+                None => failed("invalid_request"),
             }
-            "invalid_request".to_owned()
         }
-        status => format!("http_{status}"),
+        status => failed(format!("http_{status}")),
     };
-    failed(error)
+    refused_with_status(status, result)
+}
+
+/// `result`, a vendor's refusal of a request it answered with HTTP
+/// `status`, declared as Python's `refused_with_status` declares it: its
+/// `metadata["retryable"]`, which the delivery's retry policy believes
+/// (RFC §5.13), true for a status [`retryable_status`] names (Python's
+/// `RETRYABLE_STATUS_CODES`), false for any other.
+#[must_use]
+pub fn refused_with_status(status: u16, mut result: ProviderResult) -> ProviderResult {
+    let retryable = Value::Bool(retryable_status(status));
+    result.metadata.insert("retryable".to_owned(), retryable);
+    result
+}
+
+/// A refusal a retry would meet again, as Python's `final_refusal`: an
+/// event that holds nothing the vendor takes (`empty_message`), a media it
+/// cannot send, or a recipient that is no destination; `error`, declared
+/// not retryable.
+#[must_use]
+pub fn final_refusal(error: impl Into<String>) -> ProviderResult {
+    let mut refusal = failed(error);
+    refusal
+        .metadata
+        .insert("retryable".to_owned(), Value::Bool(false));
+    refusal
+}
+
+/// `failure`, of a send that goes out as several messages, once the
+/// messages before it went out with the results `sent`, as Python's
+/// `partly_sent`: a retry sends the whole event again, so once one went
+/// out the failure is declared not retryable, and carries what went out as
+/// [`fully_sent`] names it: the first message's id as
+/// `provider_message_id` and every id in `metadata["sent_message_ids"]`.
+/// With nothing sent, `failure` as it is.
+#[must_use]
+pub fn partly_sent(mut failure: ProviderResult, sent: &[ProviderResult]) -> ProviderResult {
+    if sent.is_empty() {
+        return failure;
+    }
+    let ids = ids_of(sent);
+    failure.provider_message_id = ids.first().cloned();
+    let metadata = &mut failure.metadata;
+    metadata.insert("retryable".to_owned(), Value::Bool(false));
+    metadata.insert("sent_message_ids".to_owned(), Value::from(ids));
+    failure
+}
+
+/// The result of a send that went out whole as the messages `sent`, in
+/// order, as Python's `fully_sent`: its first message's id as
+/// `provider_message_id`, and every id in `metadata["sent_message_ids"]`,
+/// as [`partly_sent`] names the messages a failure leaves sent. A provider
+/// that can send an event as several messages answers every success so,
+/// one message or many.
+#[must_use]
+pub fn fully_sent(sent: &[ProviderResult]) -> ProviderResult {
+    let ids = ids_of(sent);
+    let mut result = ProviderResult::new(true);
+    result.provider_message_id = ids.first().cloned();
+    result
+        .metadata
+        .insert("sent_message_ids".to_owned(), Value::from(ids));
+    result
+}
+
+/// The ids of the messages of `sent` that have one, in order.
+fn ids_of(sent: &[ProviderResult]) -> Vec<String> {
+    sent.iter()
+        .filter_map(|result| result.provider_message_id.clone())
+        .filter(|id| !id.is_empty())
+        .collect()
 }
 
 /// `value` as Python's `str()` writes what JSON reads it as, which a
@@ -254,6 +326,94 @@ mod tests {
     fn first_message(body: &Value) -> Option<(String, Metadata)> {
         let message = body.get("message")?.as_str()?;
         Some((message.to_owned(), Metadata::new()))
+    }
+
+    /// Python's `refused_with_status`: a refusal of a transient status may
+    /// pass on a retry, any other is final, whatever its words.
+    #[test]
+    fn a_refusal_declares_whether_a_retry_may_mend_it() {
+        let exit = crate::harness::exit("test", []);
+        let retryable = |status, body| {
+            let result = refused(&exit, &answered(status, body), Some(first_message));
+            result.metadata.get("retryable").cloned()
+        };
+        for status in [408, 409, 429, 500, 503, 529, 599] {
+            assert_eq!(retryable(status, ""), Some(json!(true)), "{status}");
+        }
+        for status in [302, 400, 401, 403, 404, 413, 422, 425, 600] {
+            assert_eq!(retryable(status, ""), Some(json!(false)), "{status}");
+        }
+        let read = refused(
+            &exit,
+            &answered(400, r#"{"message": "bad"}"#),
+            Some(first_message),
+        );
+        assert_eq!(
+            read.metadata,
+            Metadata::from_iter([("retryable".to_owned(), json!(false))])
+        );
+    }
+
+    /// Python's `final_refusal`: a refusal no retry mends, declared so.
+    #[test]
+    fn a_final_refusal_is_declared_not_retryable() {
+        let refusal = final_refusal("empty_message");
+        assert_eq!(refusal.error.as_deref(), Some("empty_message"));
+        assert!(!refusal.success);
+        assert_eq!(
+            refusal.metadata,
+            Metadata::from_iter([("retryable".to_owned(), json!(false))])
+        );
+    }
+
+    /// Python's `partly_sent`: once a part went out, the failure is final,
+    /// with the first id and every id sent; with none, as it is.
+    #[test]
+    fn a_failure_after_a_part_went_out_is_final_and_keeps_the_ids() {
+        let sent = |id: Option<&str>| ProviderResult {
+            provider_message_id: id.map(str::to_owned),
+            ..ProviderResult::new(true)
+        };
+        let failure = || ProviderResult {
+            metadata: Metadata::from_iter([
+                ("description".to_owned(), json!("busy")),
+                ("retryable".to_owned(), json!(true)),
+            ]),
+            ..failed("telegram_503")
+        };
+        assert_eq!(partly_sent(failure(), &[]), failure());
+        let after = partly_sent(failure(), &[sent(Some("1")), sent(None), sent(Some("3"))]);
+        assert_eq!(after.provider_message_id.as_deref(), Some("1"));
+        assert_eq!(
+            serde_json::to_value(&after.metadata).unwrap().to_string(),
+            r#"{"description":"busy","retryable":false,"sent_message_ids":["1","3"]}"#
+        );
+        let no_id = partly_sent(failure(), &[sent(Some(""))]);
+        assert_eq!(no_id.provider_message_id, None);
+        assert_eq!(no_id.metadata["sent_message_ids"], json!([]));
+    }
+
+    /// Python's `fully_sent`: a send that went out whole names its first
+    /// message, and lists every id, one message or many.
+    #[test]
+    fn a_send_that_went_out_whole_names_its_first_message_and_every_id() {
+        let sent = |id: Option<&str>| ProviderResult {
+            provider_message_id: id.map(str::to_owned),
+            ..ProviderResult::new(true)
+        };
+        let whole = fully_sent(&[sent(Some("1")), sent(None), sent(Some("3"))]);
+        assert!(whole.success);
+        assert_eq!(whole.provider_message_id.as_deref(), Some("1"));
+        assert_eq!(
+            serde_json::to_value(&whole.metadata).unwrap().to_string(),
+            r#"{"sent_message_ids":["1","3"]}"#
+        );
+        let alone = fully_sent(&[sent(Some("7"))]);
+        assert_eq!(alone.provider_message_id.as_deref(), Some("7"));
+        assert_eq!(alone.metadata["sent_message_ids"], json!(["7"]));
+        let no_id = fully_sent(&[sent(None)]);
+        assert_eq!(no_id.provider_message_id, None);
+        assert_eq!(no_id.metadata["sent_message_ids"], json!([]));
     }
 
     /// Python's categories, each status to its words.

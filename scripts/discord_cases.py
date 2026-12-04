@@ -334,7 +334,7 @@ case(
     send(media(data_uri(PNG, "image/png"), "image/png", caption=CAPTION)),
     uploaded("attachment.png", len(PNG), CAPTION),
 )
-UNDECODED = "data:image/png;base64,abc"
+UNDECODED = "data:image/png;base64,QUJDM"
 case(
     "a_data_uri_that_does_not_decode",
     SENT_KIND,

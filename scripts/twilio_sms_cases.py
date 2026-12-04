@@ -348,6 +348,9 @@ case(
 )
 case("a_server_error", STATUS, SMS_SEND, CONFIG, message(), page("<html>oops</html>", 500))
 case("a_service_unavailable", STATUS, SMS_SEND, CONFIG, message(), page("", 503, "text/plain"))
+# A timeout and a conflict the server answered may pass on a retry (RMK-2404).
+case("a_request_timeout", STATUS, SMS_SEND, CONFIG, message(), page("", 408, "text/plain"))
+case("a_conflict", STATUS, SMS_SEND, CONFIG, message(), page("", 409, "text/plain"))
 case(
     "a_redirect",
     STATUS,

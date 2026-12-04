@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-import httpx
+import httpx2
 from roomkit.providers.rcs import RCSProvider
 from sms_capture import TO, sent, text
 from wire_capture import Case, Wire, rcs_case
@@ -43,7 +43,7 @@ async def send_run(
 ) -> dict[str, Any]:
     """One case of a send or of a check of capability, as the fixture writes
     it: the provider ``construct`` builds of the case's configuration."""
-    wire = Wire(case.name, case.replies, sent, http=httpx)
+    wire = Wire(case.name, case.replies, sent, http=httpx2)
     return await rcs_case(case, wire, lambda: construct(case.config))
 
 

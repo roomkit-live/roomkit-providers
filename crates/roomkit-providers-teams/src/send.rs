@@ -15,7 +15,9 @@ use std::time::Instant;
 use roomkit::ChannelError;
 use roomkit_core::model::{EventContent, ProviderResult, RoomEvent};
 use roomkit_providers_client::Answered;
-use roomkit_providers_client::delivery::{failed, json_of, python_str, record_send_ms};
+use roomkit_providers_client::delivery::{
+    failed, final_refusal, json_of, python_str, record_send_ms,
+};
 use serde_json::{Map, Value};
 
 use crate::connector::CallFailed;
@@ -41,13 +43,17 @@ impl BotFrameworkTeams {
     ) -> Result<ProviderResult, ChannelError> {
         let text = text_of(&event.content);
         if text.is_empty() {
-            return Ok(failed("empty_message"));
+            return Ok(final_refusal("empty_message"));
         }
         let Some(kept) = self.conversation_store()?.get(to).await? else {
+            // A retry would meet the same unknown conversation: final.
             let mut result = failed("no_conversation_reference");
             result
                 .metadata
                 .insert("conversation_id".to_owned(), Value::from(to));
+            result
+                .metadata
+                .insert("retryable".to_owned(), Value::Bool(false));
             return Ok(result);
         };
         Ok(self.send_to_reference(&kept, event).await)

@@ -235,11 +235,15 @@ case("ok_false_with_a_code_of_text", ANSWER, CALL, CONFIG, send(), answer(telegr
 case("ok_false_with_a_boolean_code", ANSWER, CALL, CONFIG, send(), answer(telegram_error(True)))
 case("ok_false_without_words", ANSWER, CALL, CONFIG, send(), answer({"ok": False, "error_code": 400}))
 case("ok_false_with_words_of_no_text", ANSWER, CALL, CONFIG, send(), answer(telegram_error(400, 7)))
+# Its error_code is the status it stands for: a rate limit may pass on a retry (RMK-2404).
+case("ok_false_of_a_rate_limit", ANSWER, CALL, CONFIG, send(), answer(telegram_error(429, "Too Many Requests: retry after 3")))
 case("ok_that_is_one", ANSWER, CALL, CONFIG, send(), answer({"ok": 1, "result": {"message_id": 1}}))
 
 REFUSED_SEND = "send refused"
 case("a_refusal_of_400", REFUSED_SEND, CALL, CONFIG, send(), refused(400, telegram_error()))
 case("a_refusal_of_401", REFUSED_SEND, CALL, CONFIG, send(), refused(401, telegram_error(401, "Unauthorized")))
+# A refusal is declared by the status it came with, not by the code its body names (RMK-2404).
+case("a_refusal_whose_code_is_not_its_status", REFUSED_SEND, CALL, CONFIG, send(), refused(502, telegram_error()))
 case("a_refusal_of_429", REFUSED_SEND, CALL, CONFIG, send(), refused(429, {**telegram_error(429, "Too Many Requests: retry after 3"), "parameters": {"retry_after": 3}}))
 case("a_refusal_without_a_code", REFUSED_SEND, CALL, CONFIG, send(), refused(500, {"description": "oops"}))
 case("a_refusal_without_words", REFUSED_SEND, CALL, CONFIG, send(), refused(502, {"error_code": 502}))

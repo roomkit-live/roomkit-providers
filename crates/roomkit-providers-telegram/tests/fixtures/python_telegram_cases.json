@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_telegram_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "7afda2755eda6f03fa6336feb1b60e89b412cf2b",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "dfdce1e754dc5d44791d247da435559b96dcd066",
  "roomkit_dirty": false,
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -79,7 +79,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -176,7 +180,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -258,7 +266,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -340,7 +352,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -452,7 +468,12 @@
      "success": true,
      "provider_message_id": "1",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "1",
+       "2"
+      ]
+     }
     },
     "measures": [
      {
@@ -618,7 +639,13 @@
      "success": true,
      "provider_message_id": "1",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "1",
+       "2",
+       "3"
+      ]
+     }
     },
     "measures": [
      {
@@ -717,7 +744,11 @@
      "success": true,
      "provider_message_id": "5",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "5"
+      ]
+     }
     },
     "measures": [
      {
@@ -828,10 +859,14 @@
    "expected": {
     "result": {
      "success": false,
-     "provider_message_id": null,
+     "provider_message_id": "1",
      "error": "telegram_400",
      "metadata": {
-      "description": "Bad Request: file is too big"
+      "description": "Bad Request: file is too big",
+      "retryable": false,
+      "sent_message_ids": [
+       "1"
+      ]
      }
     },
     "measures": [
@@ -907,7 +942,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -944,7 +983,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1012,7 +1053,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -1095,7 +1140,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -1132,7 +1181,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1170,7 +1221,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -1240,7 +1293,11 @@
      "success": true,
      "provider_message_id": "9",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "9"
+      ]
+     }
     },
     "measures": [
      {
@@ -1357,7 +1414,12 @@
      "success": true,
      "provider_message_id": "9",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "9",
+       "10"
+      ]
+     }
     },
     "measures": [
      {
@@ -1487,7 +1549,11 @@
      "success": true,
      "provider_message_id": "11",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "11"
+      ]
+     }
     },
     "measures": [
      {
@@ -1601,7 +1667,11 @@
      "success": true,
      "provider_message_id": "12",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "12"
+      ]
+     }
     },
     "measures": [
      {
@@ -1707,10 +1777,14 @@
    "expected": {
     "result": {
      "success": false,
-     "provider_message_id": null,
+     "provider_message_id": "9",
      "error": "telegram_429",
      "metadata": {
-      "description": "Too Many Requests: retry after 3"
+      "description": "Too Many Requests: retry after 3",
+      "retryable": false,
+      "sent_message_ids": [
+       "9"
+      ]
      }
     },
     "measures": [
@@ -1787,7 +1861,11 @@
      "success": true,
      "provider_message_id": "13",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "13"
+      ]
+     }
     },
     "measures": [
      {
@@ -1871,7 +1949,11 @@
      "success": true,
      "provider_message_id": "14",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "14"
+      ]
+     }
     },
     "measures": [
      {
@@ -1970,7 +2052,11 @@
      "success": true,
      "provider_message_id": "15",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "15"
+      ]
+     }
     },
     "measures": [
      {
@@ -2096,7 +2182,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2179,7 +2269,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2216,7 +2310,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -2286,7 +2382,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2362,7 +2462,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2440,7 +2544,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2517,7 +2625,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2592,7 +2704,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2667,7 +2783,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -2739,7 +2859,11 @@
      "success": true,
      "provider_message_id": "7",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "7"
+      ]
+     }
     },
     "measures": [
      {
@@ -2815,7 +2939,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -2891,7 +3017,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -2963,7 +3091,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -3033,7 +3163,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -3102,7 +3234,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -3169,7 +3303,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -3236,7 +3372,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -3300,7 +3438,8 @@
      "provider_message_id": null,
      "error": "telegram_403",
      "metadata": {
-      "description": "Forbidden: bot was blocked"
+      "description": "Forbidden: bot was blocked",
+      "retryable": false
      }
     },
     "measures": [
@@ -3372,7 +3511,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -3443,7 +3584,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -3514,7 +3657,8 @@
      "provider_message_id": null,
      "error": "telegram_400",
      "metadata": {
-      "description": ""
+      "description": "",
+      "retryable": false
      }
     },
     "measures": [
@@ -3587,7 +3731,82 @@
      "provider_message_id": null,
      "error": "telegram_400",
      "metadata": {
-      "description": ""
+      "description": "",
+      "retryable": false
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "ok_false_of_a_rate_limit",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": false,
+       "error_code": 429,
+       "description": "Too Many Requests: retry after 3"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_429",
+     "metadata": {
+      "description": "Too Many Requests: retry after 3",
+      "retryable": true
      }
     },
     "measures": [
@@ -3660,7 +3879,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -3728,7 +3949,8 @@
      "provider_message_id": null,
      "error": "telegram_400",
      "metadata": {
-      "description": "Bad Request: chat not found"
+      "description": "Bad Request: chat not found",
+      "retryable": false
      }
     },
     "measures": []
@@ -3789,7 +4011,70 @@
      "provider_message_id": null,
      "error": "telegram_401",
      "metadata": {
-      "description": "Unauthorized"
+      "description": "Unauthorized",
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_refusal_whose_code_is_not_its_status",
+   "kinds": [
+    "refused",
+    "send"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "text",
+     "body": "Your order has shipped."
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/sendMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 502,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: chat not found\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: chat not found",
+      "retryable": true
      }
     },
     "measures": []
@@ -3850,7 +4135,8 @@
      "provider_message_id": null,
      "error": "telegram_429",
      "metadata": {
-      "description": "Too Many Requests: retry after 3"
+      "description": "Too Many Requests: retry after 3",
+      "retryable": true
      }
     },
     "measures": []
@@ -3911,7 +4197,8 @@
      "provider_message_id": null,
      "error": "telegram_500",
      "metadata": {
-      "description": "oops"
+      "description": "oops",
+      "retryable": true
      }
     },
     "measures": []
@@ -3972,7 +4259,8 @@
      "provider_message_id": null,
      "error": "telegram_502",
      "metadata": {
-      "description": ""
+      "description": "",
+      "retryable": true
      }
     },
     "measures": []
@@ -4033,7 +4321,8 @@
      "provider_message_id": null,
      "error": "telegram_None",
      "metadata": {
-      "description": ""
+      "description": "",
+      "retryable": false
      }
     },
     "measures": []
@@ -4093,7 +4382,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_400",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4152,7 +4443,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_502",
-     "metadata": {}
+     "metadata": {
+      "retryable": true
+     }
     },
     "measures": []
    }
@@ -4211,7 +4504,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_302",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }
@@ -4445,7 +4740,8 @@
      "provider_message_id": null,
      "error": "telegram_401",
      "metadata": {
-      "description": "Unauthorized"
+      "description": "Unauthorized",
+      "retryable": false
      }
     },
     "measures": []
@@ -4503,7 +4799,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -4567,7 +4865,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -4783,7 +5083,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -4852,7 +5154,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -5136,7 +5440,8 @@
       "provider_message_id": null,
       "error": "telegram_400",
       "metadata": {
-       "description": "Bad Request: bad webhook"
+       "description": "Bad Request: bad webhook",
+       "retryable": false
       }
      },
      "verified": true
@@ -5424,7 +5729,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -5899,7 +6206,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -6254,7 +6563,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_response",
-     "metadata": {}
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": [
      {
@@ -6900,7 +7211,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelegramConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://api.example.com [type=value_error, input_value='http://api.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TelegramConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://api.example.com [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -6973,7 +7284,11 @@
      "success": true,
      "provider_message_id": "42",
      "error": null,
-     "metadata": {}
+     "metadata": {
+      "sent_message_ids": [
+       "42"
+      ]
+     }
     },
     "measures": [
      {
@@ -7008,7 +7323,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TelegramConfig\nbot_token\n  Field required [type=missing, input_value={'webhook_secret': 's'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for TelegramConfig\nbot_token\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null
     },
     "measures": []

@@ -30,7 +30,6 @@ from types import ModuleType
 from typing import Any
 from urllib.parse import parse_qsl
 
-import httpx
 import httpx2
 import pydantic
 import roomkit
@@ -699,20 +698,20 @@ async def rcs_case(case: Case, wire: Wire, construct: Callable[[], RCSProvider])
 
 
 def built_on(wire: Wire, construct: Callable[[], Any]) -> Any:
-    """What ``construct`` builds, every ``httpx.AsyncClient`` it makes sending
+    """What ``construct`` builds, every ``httpx2.AsyncClient`` it makes sending
     through ``wire``, in place of any transport it gives the client (RoomKit's
     webhook provider passes its own, ``None`` by default), with the rest of
     what it gives the client kept."""
-    made = httpx.AsyncClient
+    made = httpx2.AsyncClient
 
     def client(*args: Any, **kwargs: Any) -> Any:
-        return made(*args, **{**kwargs, "transport": httpx.MockTransport(wire)})
+        return made(*args, **{**kwargs, "transport": httpx2.MockTransport(wire)})
 
-    httpx.AsyncClient = client  # type: ignore[misc]
+    httpx2.AsyncClient = client  # type: ignore[misc]
     try:
         return construct()
     finally:
-        httpx.AsyncClient = made  # type: ignore[misc]
+        httpx2.AsyncClient = made  # type: ignore[misc]
 
 
 def texts_in(value: Any) -> list[str]:

@@ -4,7 +4,7 @@ case by case, in three fixtures.
 
 - ``python_twilio_sms_cases.json``: each case builds ``TwilioSMSProvider`` and
   runs its ``send`` once against a fake of Twilio's Messages API
-  (``httpx.MockTransport`` in place of the transport of the client the provider
+  (``httpx2.MockTransport`` in place of the transport of the client the provider
   makes: nothing leaves this script), and records the configuration, the
   request, each HTTP request and the answer the fake gave it, and what Python
   gave: its ``ProviderResult`` or the error it raised, and the measures it
@@ -27,7 +27,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import twilio_sms_inbound_cases
 import twilio_sms_signature_cases
 from roomkit.providers.sms.meta import extract_sms_meta, extract_twilio_meta
@@ -98,7 +98,7 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "TWILIO_")
+    prepare(httpx2, "TWILIO_")
     write_fixture(
         FIXTURES / "python_twilio_sms_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
     )

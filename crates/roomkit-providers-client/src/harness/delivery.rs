@@ -283,8 +283,8 @@ fn unbuilt_mut(replayed: &mut Replayed) -> &mut ProviderError {
 }
 
 /// Results that are not Python's: another error, a delivery that is none,
-/// another id.
-pub const RESULT: [Wrong; 3] = [
+/// another id, a failure declared retryable otherwise (RFC §5.13).
+pub const RESULT: [Wrong; 4] = [
     ("another error", "the result", |r| {
         result_mut(r)["error"] = Value::from("another");
     }),
@@ -294,6 +294,11 @@ pub const RESULT: [Wrong; 3] = [
     }),
     ("another id", "the result", |r| {
         result_mut(r)["provider_message_id"] = Value::from("another");
+    }),
+    ("declared retryable otherwise", "the result", |r| {
+        let metadata = &mut result_mut(r)["metadata"];
+        let retryable = metadata.get("retryable") != Some(&Value::Bool(true));
+        metadata["retryable"] = Value::from(retryable);
     }),
 ];
 

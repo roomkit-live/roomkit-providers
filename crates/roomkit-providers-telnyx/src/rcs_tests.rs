@@ -26,8 +26,9 @@ fn provider(fake: &Fake) -> TelnyxRcs {
 }
 
 // Python's TelnyxRCSProvider.send(event, to, fallback=False): the agent as
-// sender, type RCS, auto_detect false; an answer whose data.type is SMS
-// reads as carried over SMS, with a fallback.
+// sender, type RCS, and no auto_detect, which Telnyx documents as the
+// long-SMS check (RMK-2406); an answer whose data.type is SMS reads as
+// carried over SMS, with a fallback.
 #[tokio::test]
 async fn a_message_is_sent_as_the_agent_and_its_channel_read_back() {
     let data = json!({"data": {"id": "m-1", "type": "SMS"}});
@@ -46,10 +47,7 @@ async fn a_message_is_sent_as_the_agent_and_its_channel_read_back() {
     let seen = fake.seen();
     assert_eq!(seen[0].target, "/v2/messages");
     let body: Value = serde_json::from_slice(&seen[0].body).unwrap();
-    let sent = json!({
-        "from": "agent", "to": "+15145559999", "type": "RCS", "text": "Hi",
-        "auto_detect": false
-    });
+    let sent = json!({"from": "agent", "to": "+15145559999", "type": "RCS", "text": "Hi"});
     assert_eq!(body.to_string(), sent.to_string());
     assert_eq!(result.provider_message_id.as_deref(), Some("m-1"));
     assert_eq!(

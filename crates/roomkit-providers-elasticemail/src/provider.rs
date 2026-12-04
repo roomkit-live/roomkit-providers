@@ -164,7 +164,7 @@ impl ElasticEmail {
     ) -> Result<ProviderResult, ProviderError> {
         let (text, html) = email_body(&event.content);
         if text.is_empty() && html.is_empty() {
-            return Ok(delivery::failed("empty_message"));
+            return Ok(delivery::final_refusal("empty_message"));
         }
         let body = self.form_of(to, &options, &text, &html);
         let call = Call {

@@ -255,7 +255,7 @@ impl VoiceMeUpSms {
         let text = sms_body(&event.content);
         let pictures = media_urls(&event.content);
         if text.is_empty() && pictures.is_empty() {
-            return Ok(delivery::failed("empty_message"));
+            return Ok(delivery::final_refusal("empty_message"));
         }
         let from = options.from_.as_deref().filter(|from| !from.is_empty());
         let from = from
@@ -263,17 +263,27 @@ impl VoiceMeUpSms {
             .trim_start_matches('+');
         let to = to.trim_start_matches('+');
         if let Some(picture) = pictures.first() {
-            return self.part(&text, to, from, Some(picture)).await;
+            // An MMS is one message, its text with its first attachment.
+            let result = self.part(&text, to, from, Some(picture)).await?;
+            return Ok(if result.success {
+                delivery::fully_sent(&[result])
+            } else {
+                result
+            });
         }
-        let mut last = None;
+        let mut sent = Vec::new();
         for part in &parts_of(text) {
             let result = self.part(part, to, from, None).await?;
             if !result.success {
-                return Ok(result);
+                // A retry would send the parts before it again.
+                return Ok(delivery::partly_sent(result, &sent));
             }
-            last = Some(result);
+            sent.push(result);
         }
-        last.ok_or_else(|| unread("No segments to send"))
+        if sent.is_empty() {
+            return Err(unread("No segments to send"));
+        }
+        Ok(delivery::fully_sent(&sent))
     }
 
     /// The result of one request: `message` sent to `to` from `from`, with

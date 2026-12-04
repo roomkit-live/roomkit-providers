@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_twilio_rcs_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "73c56289dc473610db0e0a27313861514983d025",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "73a2d8a1e5f1622361c5b1a817e01da90f7eb32a",
  "roomkit_dirty": false,
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -1553,7 +1553,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1586,7 +1588,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1619,7 +1623,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1653,7 +1659,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1686,7 +1694,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1719,7 +1729,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1758,7 +1770,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1792,7 +1806,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -1829,7 +1845,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "empty_message",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -3704,7 +3722,8 @@
      "provider_message_id": null,
      "error": "twilio_21211",
      "metadata": {
-      "message": "The 'To' number 514 is not a valid phone number."
+      "message": "The 'To' number 514 is not a valid phone number.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3780,7 +3799,8 @@
      "provider_message_id": null,
      "error": "twilio_21610",
      "metadata": {
-      "message": "Attempt to send to unsubscribed recipient"
+      "message": "Attempt to send to unsubscribed recipient",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3856,7 +3876,8 @@
      "provider_message_id": null,
      "error": "twilio_invalid_request",
      "metadata": {
-      "message": "Bad request."
+      "message": "Bad request.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -3932,7 +3953,8 @@
      "provider_message_id": null,
      "error": "twilio_21602",
      "metadata": {
-      "message": ""
+      "message": "",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -4008,7 +4030,8 @@
      "provider_message_id": null,
      "error": "twilio_None",
      "metadata": {
-      "message": null
+      "message": null,
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -4086,7 +4109,8 @@
      "metadata": {
       "message": {
        "text": "nested"
-      }
+      },
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -4163,7 +4187,8 @@
      "provider_message_id": null,
      "error": "twilio_20003",
      "metadata": {
-      "message": "Authenticate with AC-placeholder-not-an-account-sid:placeholder-not-a-key failed."
+      "message": "Authenticate with AC-placeholder-not-an-account-sid:placeholder-not-a-key failed.",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -4239,7 +4264,8 @@
      "provider_message_id": null,
      "error": "twilio_invalid_request",
      "metadata": {
-      "message": ""
+      "message": "",
+      "retryable": false
      },
      "channel_used": "rcs",
      "fallback": false
@@ -4314,7 +4340,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4388,7 +4416,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_request",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4462,7 +4492,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "auth_error",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4536,7 +4568,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_403",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4610,7 +4644,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_404",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4684,7 +4720,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "rate_limit",
-     "metadata": {},
+     "metadata": {
+      "retryable": true
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4758,7 +4796,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_500",
-     "metadata": {},
+     "metadata": {
+      "retryable": true
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4832,7 +4872,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_503",
-     "metadata": {},
+     "metadata": {
+      "retryable": true
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -4906,7 +4948,9 @@
      "success": false,
      "provider_message_id": null,
      "error": "http_302",
-     "metadata": {},
+     "metadata": {
+      "retryable": false
+     },
      "channel_used": "rcs",
      "fallback": false
     },
@@ -5669,7 +5713,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioRCSConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://twilio.example.com [type=value_error, input_value='http://twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioRCSConfig\napi_base_url\n  Value error, API base URL must use https (plain http only to this machine), got http://twilio.example.com [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5705,7 +5749,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioRCSConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error, input_value='https://user:secret@twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioRCSConfig\napi_base_url\n  Value error, API base URL must not carry credentials [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5741,7 +5785,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioRCSConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error, input_value='twilio.example.com', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TwilioRCSConfig\napi_base_url\n  Value error, API base URL must have a scheme and host [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null
     },
     "measures": []
@@ -5775,7 +5819,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TwilioRCSConfig\nmessaging_service_sid\n  Field required [type=missing, input_value={'account_sid': 'AC-place...'placeholder-not-a-key'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for TwilioRCSConfig\nmessaging_service_sid\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null
     },
     "measures": []
