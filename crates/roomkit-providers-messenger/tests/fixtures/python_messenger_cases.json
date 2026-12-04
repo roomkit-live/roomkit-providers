@@ -3000,6 +3000,191 @@
    }
   },
   {
+   "name": "a_data_uri_of_percent_encoded_text",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:text/plain;charset=utf-8,caf%C3%A9%20au%20lait",
+     "mime_type": "text/plain",
+     "filename": "note.txt"
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "recipient",
+         "text": "{\"id\": \"4815162342\"}"
+        },
+        {
+         "name": "messaging_type",
+         "text": "RESPONSE"
+        },
+        {
+         "name": "message",
+         "text": "{\"attachment\": {\"type\": \"file\", \"payload\": {}}}"
+        },
+        {
+         "name": "filedata",
+         "filename": "note.txt",
+         "content_type": "text/plain",
+         "base64": "Y2Fmw6kgYXUgbGFpdA=="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0001",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "m_0001"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_data_uri_of_text_that_reads_as_base64",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:text/plain,abcd",
+     "mime_type": "text/plain"
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "recipient",
+         "text": "{\"id\": \"4815162342\"}"
+        },
+        {
+         "name": "messaging_type",
+         "text": "RESPONSE"
+        },
+        {
+         "name": "message",
+         "text": "{\"attachment\": {\"type\": \"file\", \"payload\": {}}}"
+        },
+        {
+         "name": "filedata",
+         "filename": "attachment.plain",
+         "content_type": "text/plain",
+         "base64": "YWJjZA=="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0001",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "m_0001"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
    "name": "an_upload_to_a_recipient_beyond_ascii",
    "kinds": [
     "answer",

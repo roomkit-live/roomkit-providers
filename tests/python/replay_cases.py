@@ -22,6 +22,9 @@ from __future__ import annotations
 import base64
 import binascii
 import copy
+import email.message
+import email.parser
+import email.policy
 import json
 import tomllib
 from collections import Counter
@@ -379,20 +382,18 @@ def _as_rust(value: str | None) -> str:
 MULTIPART = "multipart/form-data"
 
 
-def _parameter(value: str, wanted: str) -> str | None:
-    """The quoted parameter `wanted` of a header's value."""
-    for parameter in value.split(";"):
-        key, equals, quoted = parameter.strip().partition("=")
-        if equals and key.strip() == wanted:
-            return quoted.strip().strip('"')
-    return None
+def _head(raw: bytes) -> email.message.EmailMessage:
+    """Headers read as the capture reads a part's (Python's ``email``,
+    policy HTTP): a parameter as ``get_param`` gives it, a file's name as
+    ``get_filename`` does."""
+    return email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(raw + b"\r\n\r\n")
 
 
 def _multipart(body: bytes, content_type: str) -> list[dict[str, Any]] | None:
     """The parts of a multipart body, as the fixture writes them, in order:
     a file's name, media type and bytes (base64), a field's text; None for
     a body that does not read so."""
-    boundary = _parameter(content_type, "boundary")
+    boundary = _head(b"Content-Type: " + content_type.encode()).get_boundary()
     if boundary is None or not body.startswith(f"--{boundary}".encode()):
         return None
     between = f"\r\n--{boundary}".encode()
@@ -407,8 +408,9 @@ def _multipart(body: bytes, content_type: str) -> list[dict[str, Any]] | None:
             (name.strip().lower(), value.strip())
             for name, _, value in (line.partition(":") for line in head.decode().split("\r\n"))
         )
-        disposition = headers.get("content-disposition", "")
-        name, filename = _parameter(disposition, "name"), _parameter(disposition, "filename")
+        read = _head(head)
+        name = read.get_param("name", header="content-disposition")
+        filename = read.get_filename()
         if filename is None:
             parts.append({"name": name, "text": data.decode(errors="replace")})
         else:

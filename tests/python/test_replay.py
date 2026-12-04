@@ -20,6 +20,7 @@ from replay_cases import (
     NEVER_ANSWERED,
     SILENT_UNDER_WAY,
     Replays,
+    _multipart,
     cases_set_apart,
     every_case,
     made_wrong,
@@ -395,6 +396,32 @@ class ReplayRefusesTests(unittest.IsolatedAsyncioTestCase):
 
         await self.refuses("empty_key", "not {", a_key)
         await self.refuses("empty_key", "not {", another_status)
+
+
+class MultipartTests(unittest.TestCase):
+    """A multipart body the provider sent, read as the capture reads the
+    one Python sent (Python's ``email``): a part's name and its file's
+    name as ``get_param`` and ``get_filename`` give them."""
+
+    def test_a_part_s_names_read_as_python_s_email_reads_them(self) -> None:
+        for disposition, name, filename in [
+            (r'form-data; name="a;b"; filename="a;b\\c.png"', "a;b", "a;b\\c.png"),
+            (r'form-data; name=" x "; filename=" lead .png "', " x ", "lead .png"),
+            (r'form-data; name="a\\b"; filename="<a.png>"', "a\\b", "a.png"),
+            (r'form-data; name="a\\"; filename="f.png"', 'a"; filename="f.png', None),
+            (r'form-data; NAME="x"; Filename = "y"', "x", "y"),
+            (r'form-data; name; filename="f.png"', "", "f.png"),
+            (r'form-data; name="x\"y"; filename="\"q\""', 'x"y', "q"),
+        ]:
+            body = (
+                b"--b\r\nContent-Disposition: "
+                + disposition.encode()
+                + b"\r\nContent-Type: image/png\r\n\r\nx\r\n--b--\r\n"
+            )
+            parts = _multipart(body, "multipart/form-data; boundary=b")
+            self.assertIsNotNone(parts, disposition)
+            read = (parts[0]["name"], parts[0].get("filename"))
+            self.assertEqual(read, (name, filename), disposition)
 
 
 if __name__ == "__main__":
