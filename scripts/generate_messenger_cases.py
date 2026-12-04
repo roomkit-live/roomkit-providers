@@ -4,7 +4,7 @@ and reads, case by case, in three fixtures.
 
 - ``python_messenger_cases.json``: each case builds
   ``FacebookMessengerProvider`` and runs its ``send`` once against a fake of
-  the Send API (``httpx.MockTransport`` in place of the transport of the
+  the Send API (``httpx2.MockTransport`` in place of the transport of the
   client the provider makes: nothing leaves this script), and records the
   configuration, the request, each HTTP request and the answer the fake gave
   it, and what Python gave: its ``ProviderResult`` or the error it raised,
@@ -16,8 +16,8 @@ and reads, case by case, in three fixtures.
 - ``python_messenger_inbound_cases.json``: what ``parse_messenger_webhook``
   makes of a webhook's JSON (``messenger_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
+Run it with a Python interpreter that has ``roomkit`` installed (its
+provider is on httpx2, in the core). Each fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """
 
@@ -27,7 +27,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import messenger_inbound_cases
 import messenger_signature_cases
 from messenger_cases import CASES
@@ -91,7 +91,7 @@ def construct(config: dict[str, Any]) -> FacebookMessengerProvider:
 
 def send(case: Case) -> dict[str, Any]:
     async def run() -> dict[str, Any]:
-        wire = Wire(case.name, case.replies, sent, http=httpx)
+        wire = Wire(case.name, case.replies, sent, http=httpx2)
         return await messenger_case(case, wire, lambda: construct(case.config))
 
     return asyncio.run(run())
@@ -126,9 +126,16 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "MESSENGER_")
+    prepare(httpx2, "MESSENGER_")
     write_fixture(
-        FIXTURES / "python_messenger_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_messenger_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_messenger_signature_cases.json",

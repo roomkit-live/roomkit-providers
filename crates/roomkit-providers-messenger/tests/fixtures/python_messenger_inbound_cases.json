@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_messenger_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "0d0ba2f97184ce48de0cf4f4bcc10a270daeccd8",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "9a62f384fec1826994823ca9a5322a54f812b8c7",
  "roomkit_dirty": false,
  "httpx_version": "0.28.1",
  "pydantic_version": "2.13.5",

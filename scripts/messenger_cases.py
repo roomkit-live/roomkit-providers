@@ -1,7 +1,8 @@
 """The send cases ``generate_messenger_cases.py`` runs on RoomKit's Python
 Facebook Messenger provider: what it sends of a message to the Send API
 (``POST <base>/<version>/me/messages``, JSON, the page access token as a
-bearer: the recipient, the messaging type and the text), what it reads of
+bearer: the recipient, the messaging type and the text or the attachment;
+a form whose ``filedata`` is the file of a ``data:`` URI), what it reads of
 the answer (``message_id``), what it refuses before any request, and the
 result it gives for a refusal, read as the Graph API words its error, or a
 failure of the transport.
@@ -11,6 +12,7 @@ A request is the content of the event the room delivers and the recipient.
 
 from __future__ import annotations
 
+import base64
 import json
 from typing import Any
 
@@ -118,16 +120,160 @@ case(
     message({"type": "template", "template_id": "code", "body": "Your code is 1234."}),
     taken(),
 )
+LOCATION = {"type": "location", "latitude": 45.5, "longitude": -73.6}
 NOTHING_TO_SEND = {
     "an_empty_text": text(""),
     "a_template_without_a_body": {"type": "template", "template_id": "code"},
-    "a_picture": media("https://cdn.example.com/p/0.jpg"),
-    "a_picture_and_its_caption": media("https://cdn.example.com/p/0.jpg", caption="Look"),
-    "a_composite_of_texts": composite(text("Hello"), text("there")),
-    "a_location": {"type": "location", "latitude": 45.5, "longitude": -73.6},
+    "a_location": LOCATION,
+    "a_composite_with_nothing_to_send": composite(text(""), LOCATION),
 }
 for name, content in NOTHING_TO_SEND.items():
     case(name, "refused body", MESSENGER_SEND, CONFIG, message(content))
+
+# -- A media ----------------------------------------------------------------------------
+# A Send API message carries a text or an attachment, never both: a media is an
+# attachment of the type its MIME type names (image, video, audio, else file),
+# linked by its URL; its caption is the text message after it; a composite is
+# sent part by part, in order. The result names the first message.
+
+PICTURE = "https://cdn.example.com/p/0.jpg"
+MEDIA = {
+    "a_picture": media(PICTURE),
+    "a_video_by_its_media_type": media("https://cdn.example.com/v/0.mp4", "video/mp4"),
+    "an_audio_file": media("https://cdn.example.com/a/0.mp3", "audio/mpeg"),
+    "a_document": media(
+        "https://cdn.example.com/f/invoice.pdf", "application/pdf", filename="invoice.pdf"
+    ),
+    "a_media_type_in_capitals_with_parameters": media(PICTURE, "Image/JPEG; q=1"),
+    "a_media_type_without_a_subtype": media(PICTURE, "image"),
+}
+for name, content in MEDIA.items():
+    case(name, BODY, MESSENGER_SEND, CONFIG, message(content), taken())
+case(
+    "a_picture_and_its_caption",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(PICTURE, caption="Look")),
+    taken("m_0001"),
+    taken("m_0002"),
+)
+case(
+    "a_composite_of_texts",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(composite(text("Hello"), text("there"))),
+    taken("m_0001"),
+    taken("m_0002"),
+)
+case(
+    "a_composite_of_a_text_and_a_picture_and_its_caption",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(composite(text("Here it is"), media(PICTURE, caption="Look"))),
+    taken("m_0001"),
+    taken("m_0002"),
+    taken("m_0003"),
+)
+case(
+    "a_composite_within_a_composite",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(composite(composite(text("Hello"), LOCATION), media(PICTURE))),
+    taken("m_0001"),
+    taken("m_0002"),
+)
+case(
+    "a_first_message_without_an_id",
+    SENT,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(PICTURE, caption="Look")),
+    taken(None),
+    taken("m_0002"),
+)
+case(
+    "a_caption_refused_after_its_picture",
+    "send refusal",
+    MESSENGER_SEND,
+    CONFIG,
+    message(composite(media(PICTURE, caption="Look"), text("And more"))),
+    taken(),
+    refused(400, graph_error()),
+)
+case(
+    "a_picture_refused",
+    "send refusal",
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(PICTURE, caption="Look")),
+    refused(400, graph_error(100, "Invalid URL")),
+)
+
+# A data: URI is no URL the Send API fetches: its bytes are uploaded with the
+# message, as the form's filedata, under the media's file name or
+# attachment.<subtype>; the form's fields are the recipient, the messaging type
+# and the message, as JSON texts. A URI that does not decode is invalid_media,
+# before any request.
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+PDF = b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"
+
+
+def data_uri(data: bytes, mime_type: str) -> str:
+    return f"data:{mime_type};base64,{base64.b64encode(data).decode('ascii')}"
+
+
+case(
+    "a_picture_as_a_data_uri",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(data_uri(PNG, "image/png"), "image/png")),
+    taken(),
+)
+case(
+    "a_document_as_a_data_uri_with_its_name_and_caption",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(
+        media(
+            data_uri(PDF, "application/pdf"),
+            "application/pdf",
+            filename="invoice.pdf",
+            caption="Your invoice",
+        )
+    ),
+    taken("m_0001"),
+    taken("m_0002"),
+)
+case(
+    "a_data_uri_without_a_media_type",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media("data:;base64," + base64.b64encode(PNG).decode("ascii"), "image/png")),
+    taken(),
+)
+case(
+    "a_data_uri_that_does_not_decode",
+    "refused body",
+    MESSENGER_SEND,
+    CONFIG,
+    message(media("data:image/png;base64,@@", "image/png")),
+)
+case(
+    "a_composite_whose_picture_does_not_decode",
+    "refused body",
+    MESSENGER_SEND,
+    CONFIG,
+    message(composite(text("Here it is"), media("data:image/png;base64,@@", "image/png"))),
+)
 
 # -- What the Send API answers --------------------------------------------------------------
 

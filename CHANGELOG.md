@@ -7,6 +7,12 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Messenger provider sends a media as a Send API attachment, as
+  RoomKit's Python provider now does (RMK-2394): a picture, a video, an
+  audio file or a document is linked by its URL, a `data:` URI's bytes are
+  uploaded as `filedata`, the caption is the text message after it, and a
+  composite is sent part by part, where every media failed with
+  `empty_message`. A `data:` URI that does not decode is `invalid_media`.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another

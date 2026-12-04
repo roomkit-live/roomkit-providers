@@ -2,10 +2,11 @@
 //!
 //! - [`FacebookMessenger`]: Python's `FacebookMessengerProvider`. It sends a
 //!   room's message to a Messenger user through the Messenger Platform's
-//!   Send API, the content's body as its text, and answers with the result
-//!   Python's gives: the message's id, or why it was not sent, the Graph
-//!   API's error as Python reads it. It checks the signature Facebook puts
-//!   on a webhook.
+//!   Send API, a text or a media's attachment (its caption the text after
+//!   it, a composite part by part), and answers with the result Python's
+//!   gives: the first message's id, or why it was not sent, the Graph API's
+//!   error as Python reads it. It checks the signature Facebook puts on a
+//!   webhook.
 //! - [`MessengerConfig`]: what the provider is configured with, the
 //!   `MessengerConfig` of `RoomKit`'s Python implementation: the same names,
 //!   the same defaults and the same JSON form.
@@ -26,6 +27,7 @@
 #![forbid(unsafe_code)]
 
 mod config;
+mod message;
 mod provider;
 #[cfg(test)]
 mod replay;
