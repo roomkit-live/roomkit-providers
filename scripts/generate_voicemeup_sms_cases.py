@@ -4,7 +4,7 @@ reads, case by case, in three fixtures.
 
 - ``python_voicemeup_sms_cases.json``: each case builds
   ``VoiceMeUpSMSProvider`` and runs its ``send`` once against a fake of
-  VoiceMeUp's API (``httpx.MockTransport`` in place of the transport of the
+  VoiceMeUp's API (``httpx2.MockTransport`` in place of the transport of the
   client the provider makes: nothing leaves this script), and records the
   configuration, the request, each HTTP request and the answer the fake gave
   it, and what Python gave: its ``ProviderResult`` or the error it raised, and
@@ -31,7 +31,7 @@ from itertools import takewhile
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import voicemeup_sms_inbound_cases
 import voicemeup_sms_signature_cases
 from roomkit.models.delivery import InboundMessage
@@ -191,7 +191,7 @@ def inbound(case: Case) -> dict[str, Any]:
 
 
 def main() -> None:
-    prepare(httpx, "VOICEMEUP_")
+    prepare(httpx2, "VOICEMEUP_")
     write_fixture(
         FIXTURES / "python_voicemeup_sms_cases.json",
         REPOSITORY,

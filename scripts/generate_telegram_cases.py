@@ -4,7 +4,7 @@ case by case, in four fixtures:
 
 - ``python_telegram_cases.json``: each case builds ``TelegramBotProvider``
   and calls one of its methods once against a fake of the Bot API
-  (``httpx.MockTransport`` in place of the transport of the client the
+  (``httpx2.MockTransport`` in place of the transport of the client the
   provider makes: nothing leaves this script), and records the
   configuration, the request, each HTTP request and the answer the fake
   gave it, and what Python gave, and the measures it wrote on the
@@ -28,7 +28,7 @@ import mimetypes
 from pathlib import Path
 from typing import Any
 
-import httpx
+import httpx2
 import telegram_cases
 import telegram_inbound_cases
 from roomkit.models.delivery import ProviderResult
@@ -145,7 +145,7 @@ async def outcome(provider: TelegramBotProvider, request: dict[str, Any]) -> dic
 
 def run(case: Case) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
-        wire = Wire(case.name, case.replies, sent, http=httpx)
+        wire = Wire(case.name, case.replies, sent, http=httpx2)
         return await send_case(case, wire, lambda: construct(case.config), outcome)
 
     return asyncio.run(go())
@@ -208,7 +208,7 @@ def main() -> None:
     # The port reads Python's own table of media types: no host file.
     mimetypes.knownfiles[:] = []
     mimetypes.init()
-    prepare(httpx, "TELEGRAM_")
+    prepare(httpx2, "TELEGRAM_")
     write_fixture(
         FIXTURES / "python_telegram_cases.json", REPOSITORY, GENERATOR, NOTES,
         telegram_cases.CASES, run,
