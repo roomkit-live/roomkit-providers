@@ -16,7 +16,7 @@ case by case, in three fixtures.
   ``extract_twilio_meta`` and ``extract_sms_meta`` make of a webhook's form,
   and what the meta read converts to (``twilio_sms_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
+Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
 installed. Each fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """
@@ -100,7 +100,14 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 def main() -> None:
     prepare(httpx2, "TWILIO_")
     write_fixture(
-        FIXTURES / "python_twilio_sms_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_twilio_sms_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_twilio_sms_signature_cases.json",
@@ -109,6 +116,8 @@ def main() -> None:
         TWILIO_SIGNATURE_NOTES,
         twilio_sms_signature_cases.CASES,
         signature,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_twilio_sms_inbound_cases.json",
@@ -125,6 +134,8 @@ def main() -> None:
         },
         twilio_sms_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

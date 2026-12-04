@@ -134,7 +134,7 @@ async def send_run(
     case: Case, construct: Callable[[dict[str, Any]], SMSProvider]
 ) -> dict[str, Any]:
     """One send case, as the fixture writes it: the provider ``construct``
-    builds of the case's configuration."""
+    builds of the case's configuration, its client on httpx2."""
     wire = Wire(case.name, case.replies, sent, http=httpx2)
     return await sms_case(case, wire, lambda: construct(case.config))
 

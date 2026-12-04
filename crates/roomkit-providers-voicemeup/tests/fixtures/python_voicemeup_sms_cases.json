@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_voicemeup_sms_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "21ac398a9d59cd0768f57434e29f4fc0129832a7",
+ "roomkit_commit": "e020bf30494382220023e073540d8b98b5b9dc36",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -18,9 +18,6 @@
  "questioned": [
   "a_text_and_two_pictures",
   "a_picture_and_a_caption_of_1500_characters",
-  "lines_over_1000_characters",
-  "runs_of_spaces_over_1000_characters",
-  "spaces_alone_over_1000_characters",
   "a_refusal_of_the_second_part",
   "an_empty_object",
   "an_error_that_repeats_the_key",
@@ -2102,7 +2099,7 @@
         ],
         [
          "message",
-         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165"
+         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165 "
         ]
        ]
       }
@@ -2274,7 +2271,7 @@
         ],
         [
          "message",
-         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165"
+         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165 "
         ]
        ]
       }
@@ -2334,7 +2331,7 @@
         ],
         [
          "message",
-         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331"
+         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331 "
         ]
        ]
       }
@@ -2809,7 +2806,6 @@
     "split"
    ],
    "call": "sms_send",
-   "questioned": "A possible defect: a text of more than 1000 characters is split by textwrap.wrap, which turns every newline into a space and every tab into spaces.",
    "config": {
     "username": "desk",
     "auth_token": "placeholder-not-a-key",
@@ -2859,7 +2855,7 @@
         ],
         [
          "message",
-         "Line 000:       done. Line 001:       done. Line 002:       done. Line 003:       done. Line 004:       done. Line 005:       done. Line 006:       done. Line 007:       done. Line 008:       done. Line 009:       done. Line 010:       done. Line 011:       done. Line 012:       done. Line 013:       done. Line 014:       done. Line 015:       done. Line 016:       done. Line 017:       done. Line 018:       done. Line 019:       done. Line 020:       done. Line 021:       done. Line 022:       done. Line 023:       done. Line 024:       done. Line 025:       done. Line 026:       done. Line 027:       done. Line 028:       done. Line 029:       done. Line 030:       done. Line 031:       done. Line 032:       done. Line 033:       done. Line 034:       done. Line 035:       done. Line 036:       done. Line 037:       done. Line 038:       done. Line 039:       done. Line 040:       done. Line 041:       done. Line 042:       done. Line 043:       done. Line 044:       done. Line 045:"
+         "Line 000:\tdone.\nLine 001:\tdone.\nLine 002:\tdone.\nLine 003:\tdone.\nLine 004:\tdone.\nLine 005:\tdone.\nLine 006:\tdone.\nLine 007:\tdone.\nLine 008:\tdone.\nLine 009:\tdone.\nLine 010:\tdone.\nLine 011:\tdone.\nLine 012:\tdone.\nLine 013:\tdone.\nLine 014:\tdone.\nLine 015:\tdone.\nLine 016:\tdone.\nLine 017:\tdone.\nLine 018:\tdone.\nLine 019:\tdone.\nLine 020:\tdone.\nLine 021:\tdone.\nLine 022:\tdone.\nLine 023:\tdone.\nLine 024:\tdone.\nLine 025:\tdone.\nLine 026:\tdone.\nLine 027:\tdone.\nLine 028:\tdone.\nLine 029:\tdone.\nLine 030:\tdone.\nLine 031:\tdone.\nLine 032:\tdone.\nLine 033:\tdone.\nLine 034:\tdone.\nLine 035:\tdone.\nLine 036:\tdone.\nLine 037:\tdone.\nLine 038:\tdone.\nLine 039:\tdone.\nLine 040:\tdone.\nLine 041:\tdone.\nLine 042:\tdone.\nLine 043:\tdone.\nLine 044:\tdone.\nLine 045:\tdone.\nLine 046:\tdone.\nLine 047:\tdone.\nLine 048:\tdone.\nLine 049:\tdone.\nLine 050:\tdone.\nLine 051:\tdone.\nLine 052:\tdone.\nLine 053:\tdone.\nLine 054:\tdone.\nLine 055:\tdone.\nLine 056:\tdone.\nLine 057:\tdone.\nLine 058:\tdone.\nLine 059:\tdone.\nLine 060:\tdone.\nLine 061:\tdone.\n"
         ]
        ]
       }
@@ -2919,7 +2915,7 @@
         ],
         [
          "message",
-         "done. Line 046:       done. Line 047:       done. Line 048:       done. Line 049:       done. Line 050:       done. Line 051:       done. Line 052:       done. Line 053:       done. Line 054:       done. Line 055:       done. Line 056:       done. Line 057:       done. Line 058:       done. Line 059:       done. Line 060:       done. Line 061:       done. Line 062:       done. Line 063:       done. Line 064:       done. Line 065:       done. Line 066:       done. Line 067:       done. Line 068:       done. Line 069:       done."
+         "Line 062:\tdone.\nLine 063:\tdone.\nLine 064:\tdone.\nLine 065:\tdone.\nLine 066:\tdone.\nLine 067:\tdone.\nLine 068:\tdone.\nLine 069:\tdone."
         ]
        ]
       }
@@ -2982,7 +2978,6 @@
     "split"
    ],
    "call": "sms_send",
-   "questioned": "A possible defect: a text of more than 1000 characters loses the spaces where it is cut, and those it starts and ends with.",
    "config": {
     "username": "desk",
     "auth_token": "placeholder-not-a-key",
@@ -3032,7 +3027,7 @@
         ],
         [
          "message",
-         "w0000  w0001  w0002  w0003  w0004  w0005  w0006  w0007  w0008  w0009  w0010  w0011  w0012  w0013  w0014  w0015  w0016  w0017  w0018  w0019  w0020  w0021  w0022  w0023  w0024  w0025  w0026  w0027  w0028  w0029  w0030  w0031  w0032  w0033  w0034  w0035  w0036  w0037  w0038  w0039  w0040  w0041  w0042  w0043  w0044  w0045  w0046  w0047  w0048  w0049  w0050  w0051  w0052  w0053  w0054  w0055  w0056  w0057  w0058  w0059  w0060  w0061  w0062  w0063  w0064  w0065  w0066  w0067  w0068  w0069  w0070  w0071  w0072  w0073  w0074  w0075  w0076  w0077  w0078  w0079  w0080  w0081  w0082  w0083  w0084  w0085  w0086  w0087  w0088  w0089  w0090  w0091  w0092  w0093  w0094  w0095  w0096  w0097  w0098  w0099  w0100  w0101  w0102  w0103  w0104  w0105  w0106  w0107  w0108  w0109  w0110  w0111  w0112  w0113  w0114  w0115  w0116  w0117  w0118  w0119  w0120  w0121  w0122  w0123  w0124  w0125  w0126  w0127  w0128  w0129  w0130  w0131  w0132  w0133  w0134  w0135  w0136  w0137  w0138  w0139  w0140  w0141  w0142"
+         "w0000  w0001  w0002  w0003  w0004  w0005  w0006  w0007  w0008  w0009  w0010  w0011  w0012  w0013  w0014  w0015  w0016  w0017  w0018  w0019  w0020  w0021  w0022  w0023  w0024  w0025  w0026  w0027  w0028  w0029  w0030  w0031  w0032  w0033  w0034  w0035  w0036  w0037  w0038  w0039  w0040  w0041  w0042  w0043  w0044  w0045  w0046  w0047  w0048  w0049  w0050  w0051  w0052  w0053  w0054  w0055  w0056  w0057  w0058  w0059  w0060  w0061  w0062  w0063  w0064  w0065  w0066  w0067  w0068  w0069  w0070  w0071  w0072  w0073  w0074  w0075  w0076  w0077  w0078  w0079  w0080  w0081  w0082  w0083  w0084  w0085  w0086  w0087  w0088  w0089  w0090  w0091  w0092  w0093  w0094  w0095  w0096  w0097  w0098  w0099  w0100  w0101  w0102  w0103  w0104  w0105  w0106  w0107  w0108  w0109  w0110  w0111  w0112  w0113  w0114  w0115  w0116  w0117  w0118  w0119  w0120  w0121  w0122  w0123  w0124  w0125  w0126  w0127  w0128  w0129  w0130  w0131  w0132  w0133  w0134  w0135  w0136  w0137  w0138  w0139  w0140  w0141  w0142 "
         ]
        ]
       }
@@ -3092,7 +3087,7 @@
         ],
         [
          "message",
-         "w0143  w0144  w0145  w0146  w0147  w0148  w0149   end"
+         " w0143  w0144  w0145  w0146  w0147  w0148  w0149   end  "
         ]
        ]
       }
@@ -3155,7 +3150,6 @@
     "split"
    ],
    "call": "sms_send",
-   "questioned": "A possible defect: a text of more than 1000 spaces raises RuntimeError('No segments to send') out of send, no request sent.",
    "config": {
     "username": "desk",
     "auth_token": "placeholder-not-a-key",
@@ -3169,19 +3163,2908 @@
     "to": "+15145559999",
     "from_": null
    },
-   "exchanges": [],
-   "expected": {
-    "error": {
-     "class": "RuntimeError",
-     "message": "No segments to send",
-     "text": "No segments to send",
-     "raised_from": null
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
     },
-    "measures": []
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         " "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_paragraph_break_at_a_cut",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
    },
-   "compare": {
-    "exactly": [],
-    "message": "python"
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_line_break_at_half_a_part",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nb b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b "
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_line_break_early_in_a_part",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Hi,\nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "Hi,\nword word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_tab_at_a_cut",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\tbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "line_breaks_of_crlf_over_1000_characters",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Line 000: done.\r\nLine 001: done.\r\nLine 002: done.\r\nLine 003: done.\r\nLine 004: done.\r\nLine 005: done.\r\nLine 006: done.\r\nLine 007: done.\r\nLine 008: done.\r\nLine 009: done.\r\nLine 010: done.\r\nLine 011: done.\r\nLine 012: done.\r\nLine 013: done.\r\nLine 014: done.\r\nLine 015: done.\r\nLine 016: done.\r\nLine 017: done.\r\nLine 018: done.\r\nLine 019: done.\r\nLine 020: done.\r\nLine 021: done.\r\nLine 022: done.\r\nLine 023: done.\r\nLine 024: done.\r\nLine 025: done.\r\nLine 026: done.\r\nLine 027: done.\r\nLine 028: done.\r\nLine 029: done.\r\nLine 030: done.\r\nLine 031: done.\r\nLine 032: done.\r\nLine 033: done.\r\nLine 034: done.\r\nLine 035: done.\r\nLine 036: done.\r\nLine 037: done.\r\nLine 038: done.\r\nLine 039: done.\r\nLine 040: done.\r\nLine 041: done.\r\nLine 042: done.\r\nLine 043: done.\r\nLine 044: done.\r\nLine 045: done.\r\nLine 046: done.\r\nLine 047: done.\r\nLine 048: done.\r\nLine 049: done.\r\nLine 050: done.\r\nLine 051: done.\r\nLine 052: done.\r\nLine 053: done.\r\nLine 054: done.\r\nLine 055: done.\r\nLine 056: done.\r\nLine 057: done.\r\nLine 058: done.\r\nLine 059: done.\r\nLine 060: done.\r\nLine 061: done.\r\nLine 062: done.\r\nLine 063: done.\r\nLine 064: done.\r\nLine 065: done.\r\nLine 066: done.\r\nLine 067: done.\r\nLine 068: done.\r\nLine 069: done."
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "Line 000: done.\r\nLine 001: done.\r\nLine 002: done.\r\nLine 003: done.\r\nLine 004: done.\r\nLine 005: done.\r\nLine 006: done.\r\nLine 007: done.\r\nLine 008: done.\r\nLine 009: done.\r\nLine 010: done.\r\nLine 011: done.\r\nLine 012: done.\r\nLine 013: done.\r\nLine 014: done.\r\nLine 015: done.\r\nLine 016: done.\r\nLine 017: done.\r\nLine 018: done.\r\nLine 019: done.\r\nLine 020: done.\r\nLine 021: done.\r\nLine 022: done.\r\nLine 023: done.\r\nLine 024: done.\r\nLine 025: done.\r\nLine 026: done.\r\nLine 027: done.\r\nLine 028: done.\r\nLine 029: done.\r\nLine 030: done.\r\nLine 031: done.\r\nLine 032: done.\r\nLine 033: done.\r\nLine 034: done.\r\nLine 035: done.\r\nLine 036: done.\r\nLine 037: done.\r\nLine 038: done.\r\nLine 039: done.\r\nLine 040: done.\r\nLine 041: done.\r\nLine 042: done.\r\nLine 043: done.\r\nLine 044: done.\r\nLine 045: done.\r\nLine 046: done.\r\nLine 047: done.\r\nLine 048: done.\r\nLine 049: done.\r\nLine 050: done.\r\nLine 051: done.\r\nLine 052: done.\r\nLine 053: done.\r\nLine 054: done.\r\nLine 055: done.\r\nLine 056: done.\r\nLine 057: done.\r\n"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "Line 058: done.\r\nLine 059: done.\r\nLine 060: done.\r\nLine 061: done.\r\nLine 062: done.\r\nLine 063: done.\r\nLine 064: done.\r\nLine 065: done.\r\nLine 066: done.\r\nLine 067: done.\r\nLine 068: done.\r\nLine 069: done."
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_space_at_half_a_part",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "words_over_1000_characters",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_carriage_return_at_a_cut",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\raaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\r"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_vertical_tab_at_a_cut",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u000baaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u000b"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_form_feed_at_a_cut",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\faaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\f"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "accents_before_a_line_break_past_half",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\nb b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b "
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\nb b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "b b b b b b b b b b b b b b b b b b b b b b b b b b "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_line_break_at_half_before_accents",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "accents_before_a_line_break_under_half",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\nb b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b "
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\nb b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b b "
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_space_early_in_a_part",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "Hi https://example.com/r?t=qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "Hi https://example.com/r?t=qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_line_break_alone_at_the_start",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "\naaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_no_break_space_in_a_part",
+   "kinds": [
+    "send",
+    "split"
+   ],
+   "call": "sms_send",
+   "config": {
+    "username": "desk",
+    "auth_token": "placeholder-not-a-key",
+    "from_number": "+15145551234"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "to": "+15145559999",
+    "from_": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u00a0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://clients.voicemeup.com/api/v1.1/json/queue_sms",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 10.0,
+       "write": 10.0,
+       "pool": 10.0
+      },
+      "body": {
+       "form": [
+        [
+         "username",
+         "desk"
+        ],
+        [
+         "auth_token",
+         "placeholder-not-a-key"
+        ],
+        [
+         "source_number",
+         "15145551234"
+        ],
+        [
+         "destination_number",
+         "15145559999"
+        ],
+        [
+         "message",
+         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "response_details": {
+        "response_status": "success",
+        "response_messages": {
+         "message": [
+          {
+           "code": "queued_sms_hash",
+           "_content": "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+          }
+         ]
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+     "error": null,
+     "metadata": {
+      "sent_message_ids": [
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd",
+       "ce650cb8-1c2d-a751-d397-31b901ec4efd"
+      ]
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "VoiceMeUpSMSProvider"
+      }
+     }
+    ]
    }
   },
   {
@@ -3241,7 +6124,7 @@
         ],
         [
          "message",
-         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165"
+         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165 "
         ]
        ]
       }
@@ -3301,7 +6184,7 @@
         ],
         [
          "message",
-         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331"
+         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331 "
         ]
        ]
       }
@@ -3414,7 +6297,7 @@
         ],
         [
          "message",
-         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165"
+         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165 "
         ]
        ]
       }
@@ -3474,7 +6357,7 @@
         ],
         [
          "message",
-         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331"
+         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331 "
         ]
        ]
       }
@@ -3563,7 +6446,7 @@
         ],
         [
          "message",
-         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165"
+         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165 "
         ]
        ]
       }
@@ -3623,7 +6506,7 @@
         ],
         [
          "message",
-         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331"
+         "w0166 w0167 w0168 w0169 w0170 w0171 w0172 w0173 w0174 w0175 w0176 w0177 w0178 w0179 w0180 w0181 w0182 w0183 w0184 w0185 w0186 w0187 w0188 w0189 w0190 w0191 w0192 w0193 w0194 w0195 w0196 w0197 w0198 w0199 w0200 w0201 w0202 w0203 w0204 w0205 w0206 w0207 w0208 w0209 w0210 w0211 w0212 w0213 w0214 w0215 w0216 w0217 w0218 w0219 w0220 w0221 w0222 w0223 w0224 w0225 w0226 w0227 w0228 w0229 w0230 w0231 w0232 w0233 w0234 w0235 w0236 w0237 w0238 w0239 w0240 w0241 w0242 w0243 w0244 w0245 w0246 w0247 w0248 w0249 w0250 w0251 w0252 w0253 w0254 w0255 w0256 w0257 w0258 w0259 w0260 w0261 w0262 w0263 w0264 w0265 w0266 w0267 w0268 w0269 w0270 w0271 w0272 w0273 w0274 w0275 w0276 w0277 w0278 w0279 w0280 w0281 w0282 w0283 w0284 w0285 w0286 w0287 w0288 w0289 w0290 w0291 w0292 w0293 w0294 w0295 w0296 w0297 w0298 w0299 w0300 w0301 w0302 w0303 w0304 w0305 w0306 w0307 w0308 w0309 w0310 w0311 w0312 w0313 w0314 w0315 w0316 w0317 w0318 w0319 w0320 w0321 w0322 w0323 w0324 w0325 w0326 w0327 w0328 w0329 w0330 w0331 "
         ]
        ]
       }
@@ -3784,7 +6667,7 @@
         ],
         [
          "message",
-         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165"
+         "w0000 w0001 w0002 w0003 w0004 w0005 w0006 w0007 w0008 w0009 w0010 w0011 w0012 w0013 w0014 w0015 w0016 w0017 w0018 w0019 w0020 w0021 w0022 w0023 w0024 w0025 w0026 w0027 w0028 w0029 w0030 w0031 w0032 w0033 w0034 w0035 w0036 w0037 w0038 w0039 w0040 w0041 w0042 w0043 w0044 w0045 w0046 w0047 w0048 w0049 w0050 w0051 w0052 w0053 w0054 w0055 w0056 w0057 w0058 w0059 w0060 w0061 w0062 w0063 w0064 w0065 w0066 w0067 w0068 w0069 w0070 w0071 w0072 w0073 w0074 w0075 w0076 w0077 w0078 w0079 w0080 w0081 w0082 w0083 w0084 w0085 w0086 w0087 w0088 w0089 w0090 w0091 w0092 w0093 w0094 w0095 w0096 w0097 w0098 w0099 w0100 w0101 w0102 w0103 w0104 w0105 w0106 w0107 w0108 w0109 w0110 w0111 w0112 w0113 w0114 w0115 w0116 w0117 w0118 w0119 w0120 w0121 w0122 w0123 w0124 w0125 w0126 w0127 w0128 w0129 w0130 w0131 w0132 w0133 w0134 w0135 w0136 w0137 w0138 w0139 w0140 w0141 w0142 w0143 w0144 w0145 w0146 w0147 w0148 w0149 w0150 w0151 w0152 w0153 w0154 w0155 w0156 w0157 w0158 w0159 w0160 w0161 w0162 w0163 w0164 w0165 "
         ]
        ]
       }

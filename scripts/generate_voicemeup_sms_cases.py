@@ -18,9 +18,9 @@ reads, case by case, in three fixtures.
   payload, what the meta read converts to, and how ``parse_inbound`` joins the
   two webhooks of a split MMS (``voicemeup_sms_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
-installed. Each fixture records the versions and the commit of ``roomkit`` it
-was written from.
+Run it with a Python interpreter that has ``roomkit`` installed (its
+provider is on httpx2, in the core). Each fixture records the versions and
+the commit of ``roomkit`` it was written from.
 """
 
 from __future__ import annotations
@@ -199,6 +199,8 @@ def main() -> None:
         SEND_NOTES,
         CASES,
         send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_signature_cases.json",
@@ -207,6 +209,8 @@ def main() -> None:
         VOICEMEUP_SIGNATURE_NOTES,
         voicemeup_sms_signature_cases.CASES,
         lambda case: signature_run(case, construct),
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_voicemeup_sms_inbound_cases.json",
@@ -215,6 +219,8 @@ def main() -> None:
         INBOUND,
         voicemeup_sms_inbound_cases.CASES,
         inbound,
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

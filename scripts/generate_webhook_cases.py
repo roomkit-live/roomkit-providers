@@ -17,7 +17,7 @@ The configuration checks its URL by resolving its host: ``socket.getaddrinfo``
 is replaced by the table ``ANSWERS``, which the send fixture carries, so a
 replay resolves from it too and no lookup leaves this script.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
+Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
 installed. Each fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """
@@ -175,7 +175,16 @@ def main() -> None:
     socket.getaddrinfo = resolved  # type: ignore[assignment]
     FIXTURES.mkdir(parents=True, exist_ok=True)
     notes = {**SEND_NOTES, "answers": ANSWERS}
-    write_fixture(FIXTURES / "python_webhook_cases.json", REPOSITORY, GENERATOR, notes, CASES, send)
+    write_fixture(
+        FIXTURES / "python_webhook_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        notes,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
+    )
     write_fixture(
         FIXTURES / "python_webhook_inbound_cases.json",
         REPOSITORY,
@@ -183,6 +192,8 @@ def main() -> None:
         INBOUND_NOTES,
         webhook_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

@@ -162,15 +162,6 @@ const NAMED: Named = Named {
                 ),
             },
         ),
-        (
-            "spaces_alone_over_1000_characters",
-            PYTHON_READER,
-            &["a "],
-            Instead {
-                requests: 0,
-                does: Does::Fails(None, false, None, Says::Exactly("No segments to send")),
-            },
-        ),
     ],
     by_its_own_rule: &[lost("refused"), lost("lost_midway")],
 };
@@ -180,7 +171,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<VoiceMeUpSms>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (65, 11));
+    assert_eq!((as_python, named), (82, 10));
 }
 
 // The replay compares what it says it compares: each wrong refused.

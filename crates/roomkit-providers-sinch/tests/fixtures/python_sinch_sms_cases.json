@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_sinch_sms_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "73a2d8a1e5f1622361c5b1a817e01da90f7eb32a",
+ "roomkit_commit": "e020bf30494382220023e073540d8b98b5b9dc36",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",

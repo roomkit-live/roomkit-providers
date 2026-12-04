@@ -1,11 +1,11 @@
 {
  "generator": "scripts/generate_gemini_image_cases.py",
- "roomkit_version": "0.117.0.dev0",
- "roomkit_commit": "e3842d3ff476e108f8f53ea475f533dcfd994fec",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "d869a307f8067a822a58f61120c5f4dd42315514",
  "roomkit_dirty": false,
  "google.genai_version": "3.2.0",
  "pydantic_version": "2.13.5",
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
  "notes": {

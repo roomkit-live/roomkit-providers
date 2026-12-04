@@ -105,9 +105,9 @@ const fn not_json(name: &'static str) -> Entry {
 }
 
 /// Why a header's value past ASCII is a failed result.
-const HEADER_PAST_ASCII: &str = "Python lets httpx's UnicodeEncodeError out of send for a \
-     configured header's value past ASCII. The provider refuses the value before any request, \
-     as a failed result in its own words.";
+const HEADER_PAST_ASCII: &str = "Python lets httpx2's UnicodeEncodeError out of send for a \
+     configured header's value past ASCII, which names the header. The provider refuses the \
+     value before any request, as a failed result in its own words.";
 
 /// The send cases answered otherwise than Python.
 const NAMED: Named = Named {

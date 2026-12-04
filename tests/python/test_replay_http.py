@@ -30,7 +30,7 @@ from sms_replay import every_case
 # The sends the Rust replay names, for the same reasons: the client's words
 # of a connection that failed, an answer that holds NaN, which is no JSON
 # and names no id, and a header's value past ASCII, which Python lets out of
-# send as httpx's UnicodeEncodeError, and the provider refuses before any
+# send as httpx2's UnicodeEncodeError, and the provider refuses before any
 # request, as a failed result.
 WEBHOOK = HttpReplays(
     vendor="webhook",

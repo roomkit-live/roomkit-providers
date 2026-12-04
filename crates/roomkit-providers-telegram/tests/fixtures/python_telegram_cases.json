@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_telegram_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "b889279dff50fe944b4cd23aeba8eed831eae22e",
+ "roomkit_commit": "e020bf30494382220023e073540d8b98b5b9dc36",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",

@@ -17,7 +17,7 @@ case by case, in three fixtures.
   webhook's body, and what the meta read converts to
   (``telnyx_sms_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit``, its ``httpx`` extra
+Run it with a Python interpreter that has ``roomkit``, httpx2 (a core dependency)
 and PyNaCl installed. Each fixture records the versions and the commit of
 ``roomkit`` it was written from.
 """
@@ -110,7 +110,14 @@ def main() -> None:
     prepare(httpx2, "TELNYX_")
     telnyx_signature.time = Clock()  # type: ignore[assignment]
     write_fixture(
-        FIXTURES / "python_telnyx_sms_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_telnyx_sms_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_telnyx_sms_signature_cases.json",
@@ -120,6 +127,7 @@ def main() -> None:
         telnyx_sms_signature_cases.CASES,
         lambda case: signature_run(case, construct_verifying),
         sdk=nacl,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_telnyx_sms_inbound_cases.json",
@@ -137,6 +145,8 @@ def main() -> None:
         },
         telnyx_sms_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 

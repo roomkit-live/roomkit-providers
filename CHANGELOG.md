@@ -39,6 +39,13 @@ nothing has been released yet.
   `multipart/form-data`, each file under the field `filefoobarname`, its
   name the part's file name. A media type holding a control character is
   refused with `invalid_media`, final, before any request.
+- VoiceMeUp splits a text past 1000 characters into parts that join back to
+  it, byte for byte, as RoomKit's Python `VoiceMeUpSMSProvider` now does
+  (RMK-2405): each part ends after its last line break, else after its last
+  ASCII white space, where that leaves it at least 500 characters, else at
+  1000 characters. It split with `textwrap`, which turned line breaks into
+  spaces and dropped the white space at each cut, and a text of spaces alone
+  failed with `No segments to send`.
 - The Messenger provider sends a media as a Send API attachment, as
   RoomKit's Python provider now does (RMK-2394): a picture, a video, an
   audio file or a document is linked by its URL, a `data:` URI's bytes are

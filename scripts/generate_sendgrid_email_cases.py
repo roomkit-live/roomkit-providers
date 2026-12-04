@@ -8,7 +8,7 @@ records the configuration, the request, each HTTP request and the answer the
 fake gave it, and what Python gave: its ``ProviderResult`` or the error it
 raised, and the measures it wrote on the telemetry a channel hands it.
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
+Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
 installed. The fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """

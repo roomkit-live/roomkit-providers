@@ -16,7 +16,7 @@ case by case, in three fixtures.
 - ``python_twilio_rcs_inbound_cases.json``: what ``parse_twilio_rcs_webhook``
   makes of a webhook's form (``twilio_rcs_inbound_cases.py``).
 
-Run it with a Python interpreter that has ``roomkit`` and its ``httpx`` extra
+Run it with a Python interpreter that has ``roomkit`` and httpx2 (a core dependency)
 installed. Each fixture records the versions and the commit of ``roomkit`` it
 was written from.
 """
@@ -87,7 +87,14 @@ def read(request: dict[str, Any]) -> dict[str, Any]:
 def main() -> None:
     prepare(httpx2, "TWILIO_")
     write_fixture(
-        FIXTURES / "python_twilio_rcs_cases.json", REPOSITORY, GENERATOR, SEND_NOTES, CASES, send
+        FIXTURES / "python_twilio_rcs_cases.json",
+        REPOSITORY,
+        GENERATOR,
+        SEND_NOTES,
+        CASES,
+        send,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_signature_cases.json",
@@ -96,6 +103,8 @@ def main() -> None:
         SIGNATURE_NOTES,
         [rcs_account(found) for found in twilio_sms_signature_cases.CASES],
         signature,
+        sdk=httpx2,
+        http=httpx2,
     )
     write_fixture(
         FIXTURES / "python_twilio_rcs_inbound_cases.json",
@@ -110,6 +119,8 @@ def main() -> None:
         },
         twilio_rcs_inbound_cases.CASES,
         lambda case: inbound_run(case, read),
+        sdk=httpx2,
+        http=httpx2,
     )
 
 
