@@ -4356,6 +4356,21 @@
    "asked": []
   },
   {
+   "name": "an_entry_in_punycode_is_measured_once_percent_encoded",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://xn--   a.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ]
+   ],
+   "refused": "IDNAError",
+   "asked": []
+  },
+  {
    "name": "an_entry_whose_zone_is_in_punycode_is_refused",
    "environment": [
     [

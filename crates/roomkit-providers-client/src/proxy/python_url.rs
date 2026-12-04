@@ -44,16 +44,44 @@ pub(super) enum Host {
     International(String),
 }
 
+/// The signs httpx2's `encode_host` percent-encodes in an ASCII name that
+/// reach a host, each as it writes it there. The others it encodes never
+/// do: one ends the authority (`/`, `?`, `#`), parts it (`@`, `:`), or is
+/// refused first (an ASCII control).
+const PERCENT_ENCODED: [(char, &str); 6] = [
+    (' ', "%20"),
+    ('<', "%3C"),
+    ('>', "%3E"),
+    ('[', "%5B"),
+    (']', "%5D"),
+    ('^', "%5E"),
+];
+
+/// `name` as httpx2's `encode_host` holds an ASCII name: a sign it
+/// percent-encodes is three characters (`%20`).
+fn percent_encoded(name: &str) -> String {
+    let mut encoded = String::with_capacity(name.len());
+    for c in name.chars() {
+        match PERCENT_ENCODED.iter().find(|(sign, _)| *sign == c) {
+            Some((_, written)) => encoded.push_str(written),
+            None => encoded.push(c),
+        }
+    }
+    encoded
+}
+
 impl Host {
     /// Whether Python's IDNA codec refuses to read the host back, as
     /// httpx2's `URL.host` reads a host that holds `xn--`: the host of a
     /// pattern is read so, and Python's client fails on it when it is
-    /// built.
+    /// built. It reads a name as `encode_host` holds it, percent-encoded,
+    /// and a zone as written.
     pub(super) fn undecoded(&self) -> bool {
         match self {
-            Host::Name(written) | Host::Zoned(written) => {
-                written.contains("xn--") && idna_codec::decode_refuses(written)
+            Host::Name(written) => {
+                written.contains("xn--") && idna_codec::decode_refuses(&percent_encoded(written))
             }
+            Host::Zoned(written) => written.contains("xn--") && idna_codec::decode_refuses(written),
             Host::Absent | Host::V6(..) | Host::International(_) => false,
         }
     }

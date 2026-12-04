@@ -145,7 +145,7 @@ README says what that changes for a host.
     character.
 
 Each of these is Python's reading, quirks included: the crate's tests hold
-it to what Python's client decides of a table of 154 environments
+it to what Python's client decides of a table of 155 environments
 (`tests/fixtures/python_proxy_cases.json`, written by
 `scripts/generate_python_proxy_cases.py`), which records for each proxy the
 user and the password Python's client gives it. A test sends each way of
@@ -164,9 +164,10 @@ a proxy that does not read as a URL (an address that is none, a port that
 is no number, a control character, a name past ASCII Python's IDNA codec
 refuses: `bü_cher.example`, a full-width letter), an entry of `NO_PROXY`
 whose host Python's IDNA codec does not read back, a host that holds
-`xn--` and is longer than 254 characters or has a label not in that ASCII
-form that is empty, starts or ends with a hyphen, has hyphens in its third
-and fourth places, or holds a sign other than a letter, a digit or a
+`xn--` and is longer than 254 characters as httpx2 percent-encodes it (a
+space, `<`, `>`, `[`, `]` or `^` counts three), or has a label not in that
+ASCII form that is empty, starts or ends with a hyphen, has hyphens in its
+third and fourth places, or holds a sign other than a letter, a digit or a
 hyphen (`xn--bcher-kva.example`, which Python's client writes
 `*xn--bcher-kva.example`; `https://a_b.xn--bcher-kva.example`).
 

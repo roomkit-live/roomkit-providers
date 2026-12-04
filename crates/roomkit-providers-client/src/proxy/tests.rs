@@ -192,7 +192,7 @@ fn an_environment_names_the_proxies_python_s_client_reads_of_it() {
     }
     assert_eq!(
         (as_python, refused_here_alone, exempted_here_alone),
-        (144, 10, 4)
+        (145, 10, 4)
     );
 }
 

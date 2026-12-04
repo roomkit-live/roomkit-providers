@@ -554,6 +554,12 @@ CASES: list[Case] = [
         BOTH,
     ),
     no_proxy(
+        "an_entry_in_punycode_is_measured_once_percent_encoded",
+        # 250 characters as written, 256 once httpx2 encodes each space as `%20`.
+        "https://xn--   a." + ".".join(["a" * 60] * 3 + ["a" * 58]),
+        BOTH,
+    ),
+    no_proxy(
         "an_entry_whose_zone_is_in_punycode_is_refused",
         "[fe80::1%25xn--a]",
         ["http://[fe80::1]/v1"],
