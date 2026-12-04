@@ -44,6 +44,13 @@ nothing has been released yet.
   appear to be an IPv4 or IPv6 address`. The Python package's copy of
   RoomKit's masking follows RoomKit's, http.client's refusal of a control
   character in such a host among it.
+- `validate_api_base_url` writes a host in brackets in which no address
+  reads `'***'`, as RoomKit's Python does (RMK-2484): credentials in
+  brackets, or a password's tail after an unencoded `@` and `[`
+  (`https://[user:s3cret]/` gave `'user:s3cret' does not appear to be an
+  IPv4 or IPv6 address`), are refused with `'***' does not appear to be an
+  IPv4 or IPv6 address`. The HTTP crate's fixtures are captured from
+  RoomKit 6dc71c5eb.
 - The Messenger provider declares a Graph API refusal retryable or final,
   as RoomKit's Python `FacebookMessengerProvider` does (RMK-2488):
   retryable for a code Meta says to wait and retry on (1, 2, 4, 9, 17, 32,

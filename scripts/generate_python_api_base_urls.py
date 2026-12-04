@@ -117,6 +117,13 @@ URLS = [
     "http://[::1",
     "http://::1]/",
     "http://[not-an-address]/",
+    # Credentials in brackets, or a password's tail after an unencoded "@"
+    # and "[", read as a host in brackets: urllib's refusal repeats it,
+    # which RoomKit masks (RMK-2484). One holds a character Python's repr()
+    # escapes.
+    "https://[user:s3cret]/",
+    "https://user:p@[ss:s3cret]/",
+    "https://[s3c\u00a0ret]/",
     # Spaces and controls, which the parser strips or keeps.
     " https://api.example.com",
     "https://api.example.com ",

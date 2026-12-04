@@ -1,7 +1,7 @@
 {
     "generator": "scripts/generate_python_public_urls.py",
     "roomkit_version": "0.119.0.dev0",
-    "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+    "roomkit_commit": "6dc71c5ebfdcf218e2363f4abb9e8a667ecfae9c",
     "roomkit_dirty": false,
     "python_version": "3.13.3",
     "unicode_version": "15.1.0",
@@ -1753,7 +1753,7 @@
             ],
             "resolve_dns": true,
             "accepted": false,
-            "error": "'service.example' does not appear to be an IPv4 or IPv6 address",
+            "error": "'***' does not appear to be an IPv4 or IPv6 address",
             "lookups": []
         },
         {

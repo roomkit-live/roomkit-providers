@@ -13,7 +13,7 @@ mod loopback;
 #[cfg(test)]
 mod python_api_base_urls;
 
-use crate::public_url::{DELIMITER_LOOKALIKES, NFKC_REFUSED, quoted};
+use crate::public_url::{DELIMITER_LOOKALIKES, NFKC_REFUSED};
 
 /// What the refusal of a URL with no scheme or no host says.
 const NO_SCHEME_OR_HOST: &str = "API base URL must have a scheme and host";
@@ -24,6 +24,12 @@ const CREDENTIALS: &str = "API base URL must not carry credentials";
 /// What `urlsplit` says of a bracket misplaced.
 const STRAY_BRACKET: &str = "Invalid IPv6 URL";
 
+/// What `urlsplit` says of a host in brackets in which no address reads,
+/// the host masked as RoomKit's Python masks it (RMK-2484): credentials in
+/// brackets, or a password's tail after an unencoded `@` and `[`, read as
+/// that host.
+const NOT_AN_ADDRESS: &str = "'***' does not appear to be an IPv4 or IPv6 address";
+
 /// Checks the base URL of a vendor's API, and returns it without its
 /// trailing slashes: Python's `validate_api_base_url`.
 ///
@@ -32,11 +38,8 @@ const STRAY_BRACKET: &str = "Invalid IPv6 URL";
 /// Python's words, those of its `ValueError`: for a URL with no scheme or
 /// no host, one that carries user information, one over plain HTTP to
 /// another machine or over another scheme, and those of `urlsplit` for a
-/// URL it cannot split. A host between brackets that is no address is
-/// written as Python's `repr` writes it, but for a character past ASCII
-/// that does not print (a no-break space), which Python escapes and this
-/// writes as it is: the one place the words can differ, never the
-/// decision.
+/// URL it cannot split, the piece of the URL those repeat masked as
+/// RoomKit's Python masks it: nothing of a password in them.
 #[doc(hidden)]
 pub fn validate_api_base_url(url: &str) -> Result<&str, String> {
     let split = Split::of(url)?;
@@ -192,10 +195,7 @@ fn check_bracketed_host(hostname: &str) -> Result<(), String> {
         return Err("An IPv4 address cannot be in brackets".to_owned());
     }
     if loopback::scoped_ipv6(hostname).is_none() {
-        return Err(format!(
-            "{} does not appear to be an IPv4 or IPv6 address",
-            quoted(hostname)
-        ));
+        return Err(NOT_AN_ADDRESS.to_owned());
     }
     Ok(())
 }
