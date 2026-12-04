@@ -5,7 +5,7 @@
 //! that a URL is read, and a failure worded, as websockets reads and words
 //! it.
 
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use roomkit_core::rules::python_repr;
 use unicode_normalization::UnicodeNormalization as _;
@@ -40,7 +40,8 @@ impl Split {
     /// # Errors
     ///
     /// Python's words of a network location whose brackets do not hold an
-    /// IPv6 address, or that NFKC gives a delimiter it did not hold.
+    /// IPv6 or `IPvFuture` address, or that NFKC gives a delimiter it did not
+    /// hold.
     pub(crate) fn of(url: &str, scheme: &str) -> Result<Self, String> {
         let removed = |sign: &char| !matches!(sign, '\t' | '\r' | '\n');
         let url: String = url
@@ -217,32 +218,79 @@ fn uses_a_network_location(scheme: &str) -> bool {
     SCHEMES.contains(&scheme)
 }
 
-/// Refuses a network location whose brackets do not hold an IPv6 address,
-/// in Python's words.
+/// Refuses a network location that holds brackets, in Python's words, as
+/// Python's `_check_bracketed_netloc` does: data before the `[` or between
+/// the `]` and the port, then a host that is no IPv6 or `IPvFuture` address
+/// ([`checked_bracketed_host`]). That host is the one in brackets or, where
+/// the brackets stand only in the user information (`[user]:p@host`), the
+/// host after the last `@`, which Python checks all the same.
 fn checked_brackets(netloc: &str) -> Result<(), String> {
     const INVALID: &str = "Invalid IPv6 URL";
-    if netloc.contains('[') != netloc.contains(']') {
+    let opens = netloc.contains('[');
+    if opens != netloc.contains(']') {
         return Err(INVALID.to_owned());
+    }
+    if !opens {
+        return Ok(());
     }
     let host_and_port = netloc.rsplit_once('@').map_or(netloc, |(_, after)| after);
-    let Some((before, bracketed)) = host_and_port.split_once('[') else {
-        return Ok(());
+    let host = match host_and_port.split_once('[') {
+        Some((before, bracketed)) => {
+            let (host, after) = bracketed.split_once(']').unwrap_or((bracketed, ""));
+            if !before.is_empty() || !(after.is_empty() || after.starts_with(':')) {
+                return Err(INVALID.to_owned());
+            }
+            host
+        }
+        None => host_and_port
+            .split_once(':')
+            .map_or(host_and_port, |(host, _)| host),
     };
-    let (host, after) = bracketed.split_once(']').unwrap_or((bracketed, ""));
-    if !before.is_empty() || !(after.is_empty() || after.starts_with(':')) {
-        return Err(INVALID.to_owned());
+    checked_bracketed_host(host)
+}
+
+/// Refuses a host in brackets as Python's `_check_bracketed_host` does: an
+/// `IPvFuture` address (`v`, hexadecimal digits, a dot, then anything but a
+/// line feed), or an IPv6 address as `ipaddress.ip_address` reads one, its
+/// zone neither empty nor holding a `%`.
+fn checked_bracketed_host(host: &str) -> Result<(), String> {
+    if let Some(future) = host.strip_prefix('v') {
+        let after_digits = future.trim_start_matches(|sign: char| sign.is_ascii_hexdigit());
+        let valid = after_digits.len() < future.len()
+            && after_digits
+                .strip_prefix('.')
+                .is_some_and(|rest| !rest.is_empty() && !rest.contains('\n'));
+        return if valid {
+            Ok(())
+        } else {
+            Err("IPvFuture address is invalid".to_owned())
+        };
     }
-    if host.starts_with('v') {
-        return Ok(());
-    }
-    match host.split('%').next().unwrap_or(host).parse::<IpAddr>() {
-        Ok(IpAddr::V6(_)) => Ok(()),
-        Ok(IpAddr::V4(_)) => Err("An IPv4 address cannot be in brackets".to_owned()),
-        Err(_) => Err(format!(
+    match ip_address(host) {
+        Some(IpAddr::V6(_)) => Ok(()),
+        Some(IpAddr::V4(_)) => Err("An IPv4 address cannot be in brackets".to_owned()),
+        None => Err(format!(
             "{} does not appear to be an IPv4 or IPv6 address",
             python_repr(host)
         )),
     }
+}
+
+/// `text` as Python's `ipaddress.ip_address` reads it: an IPv4 address, or
+/// an IPv6 address and its zone after a `%`, which is not empty and holds no
+/// other `%`. `None` where it reads neither. Python also refuses a `/`
+/// anywhere in it; none reaches here, since a netloc ends at the first `/`.
+fn ip_address(text: &str) -> Option<IpAddr> {
+    if let Ok(address) = text.parse::<Ipv4Addr>() {
+        return Some(IpAddr::V4(address));
+    }
+    let (address, zone) = text
+        .split_once('%')
+        .map_or((text, None), |(address, zone)| (address, Some(zone)));
+    if zone.is_some_and(|zone| zone.is_empty() || zone.contains('%')) {
+        return None;
+    }
+    address.parse::<Ipv6Addr>().ok().map(IpAddr::V6)
 }
 
 /// A network location as Python's `_checknetloc` checks it: one that is no
@@ -374,6 +422,100 @@ mod tests {
             "wss://\u{fc}@h:1",
         ] {
             assert!(Split::of(read, "").is_ok(), "{read}");
+        }
+    }
+
+    // Python's `_check_bracketed_netloc` and `_check_bracketed_host`, probed
+    // on Python 3.12.12: the words `urlsplit` refuses a host in brackets
+    // with, `None` where it reads it.
+    #[test]
+    fn a_host_in_brackets_is_checked_as_python_checks_it() {
+        for (url, words) in [
+            // IPvFuture: `v`, hexadecimal digits, a dot, then more.
+            ("http://[v:s3cret]", Some("IPvFuture address is invalid")),
+            ("http://[vx]/x", Some("IPvFuture address is invalid")),
+            ("http://[v1.]/x", Some("IPvFuture address is invalid")),
+            ("http://[v.x]/x", Some("IPvFuture address is invalid")),
+            ("ws://[vx]:7777", Some("IPvFuture address is invalid")),
+            ("ws://[vg.x]/", Some("IPvFuture address is invalid")),
+            (
+                "ws://[V1.x]/",
+                Some("'V1.x' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            ("ws://[v1.x]:7777/relay", None),
+            ("ws://[vF.a:b]/", None),
+            // A zone, neither empty nor holding a `%`, after an IPv6 address only.
+            (
+                "http://[::1%]/x",
+                Some("'::1%' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "http://[fe80::1%]:8080",
+                Some("'fe80::1%' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "http://[::1%a%b]/x",
+                Some("'::1%a%b' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "ws://[1.2.3.4%x]/",
+                Some("'1.2.3.4%x' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            ("ws://[fe80::1%eth0]:7777/", None),
+            ("ws://[::ffff:1.2.3.4%x]/", None),
+            // Brackets in the user information only: the host is checked all the same.
+            (
+                "ws://[user]:placeholder@relay.example/",
+                Some("'relay.example' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "ws://[a]@1.2.3.4/",
+                Some("An IPv4 address cannot be in brackets"),
+            ),
+            (
+                "ws://[a]@:80/",
+                Some("'' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "ws://a]@[b/",
+                Some("'b' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            ("ws://[a]@v1.x/", None),
+            ("ws://[a]@[::1]/", None),
+            // An address as `ipaddress` reads one.
+            (
+                "ws://[1.2.3.4]/",
+                Some("An IPv4 address cannot be in brackets"),
+            ),
+            (
+                "ws://[01.2.3.4]/",
+                Some("'01.2.3.4' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "ws://[::01.2.3.4]/",
+                Some("'::01.2.3.4' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "ws://[]/",
+                Some("'' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "ws://[1::2::3]/",
+                Some("'1::2::3' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            (
+                "ws://[::1.2.3]/",
+                Some("'::1.2.3' does not appear to be an IPv4 or IPv6 address"),
+            ),
+            ("ws://[::1]/", None),
+            ("ws://[1:2:3:4:5:6:7::]/", None),
+        ] {
+            let split = Split::of(url, "").map(|_| ());
+            assert_eq!(
+                split,
+                words.map_or(Ok(()), |words| Err(words.to_owned())),
+                "{url}"
+            );
         }
     }
 

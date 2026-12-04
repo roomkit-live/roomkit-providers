@@ -1553,6 +1553,28 @@ read(
     PROXY_READ,
     proxy="http://\u00fcser:p\u00e4ss-placeholder@127.0.0.1:3128",
 )
+# urllib reads a host in brackets as an IPv6 address, its zone neither empty
+# nor holding a "%", or as an IPvFuture address ("v", hexadecimal digits, a
+# dot, then more); it checks the host after the last "@" where brackets stand
+# only in the user information (RMK-2482).
+BRACKETED = {
+    URI: {
+        "a_relay_at_an_ipvfuture_address": "ws://[v1.x]:7777/relay",
+        "a_relay_at_an_invalid_ipvfuture_address": "ws://[vx]:7777",
+        "a_relay_at_an_ipv6_address_whose_zone_holds_a_percent": "ws://[::1%a%b]/relay",
+        "a_relay_url_s_user_in_brackets": "ws://[user]:placeholder@relay.example/",
+    },
+    PROXY_READ: {
+        "a_proxy_with_no_host_and_a_user_that_opens_a_bracket": "http://[v:placeholder]",
+        "a_proxy_at_an_invalid_ipvfuture_address_with_a_path": "http://[vx]/x",
+        "a_proxy_at_an_ipv6_address_with_an_empty_zone_and_a_path": "http://[::1%]/x",
+        "a_proxy_at_an_ipv6_address_with_an_empty_zone_and_a_port": "http://[fe80::1%]:8080",
+    },
+}
+for name, written in BRACKETED[URI].items():
+    read(name, REACH, URI, uri=written)
+for name, written in BRACKETED[PROXY_READ].items():
+    read(name, REACH, PROXY_READ, proxy=written)
 
 # The frames buzzkit's reader fails on before the AUTH settles: its error
 # ends the connection, and close() raises it once the socket is closed.
