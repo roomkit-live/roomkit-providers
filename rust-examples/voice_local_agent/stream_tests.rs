@@ -15,8 +15,12 @@ use roomkit::model::{ChannelId, EventContent, ParticipantId, RoomId};
 use roomkit::voice::TranscriptionResult;
 use roomkit::voice::{
     AudioChunk, SttAudio, SttProvider, VoiceAudio, VoiceBackend, VoiceFuture, VoiceSession,
+    VoiceSessionOptions,
 };
-use roomkit::{CreateRoomOptions, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware};
+use roomkit::{
+    AttachChannelOptions, CreateRoomOptions, GetTimelineOptions, RoomKit, RoomKitOptions,
+    VoiceChannel, VoiceChannelOptions, framework_aware,
+};
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use serde_json::{Value, json};
 use std::{convert::Infallible, time::Duration};
@@ -148,7 +152,7 @@ struct Speaker {
     samples: std::sync::atomic::AtomicU64,
 }
 impl VoiceBackend for Speaker {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "speaker"
     }
     fn rendered_audio(&self, _: &VoiceSession) -> Option<Duration> {
@@ -171,25 +175,22 @@ impl VoiceBackend for Speaker {
                     .store(120, std::sync::atomic::Ordering::Relaxed);
             }
             self.gates.rendered.notify_one();
-            if !self.cut {
+            if self.cut {
+                std::future::pending::<()>().await;
+            } else {
                 self.gates.first_audio.notify_one();
                 assert_eq!(pcm.try_next().await?.unwrap().data.as_ref(), &[3, 4]);
                 while pcm.try_next().await?.is_some() {}
-            } else {
-                std::future::pending::<()>().await;
             }
             Ok(())
         })
     }
 }
 
-async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
-    let gates = Arc::new(Gates::default());
-    let model = Arc::clone(&gates);
-    let speaker = Arc::clone(&gates);
-    let peer_done = Arc::new(Notify::new());
-    let done = Arc::clone(&peer_done);
-    let router = Router::new()
+fn provider_routes(gates: &Arc<Gates>, done: Arc<Notify>, cut: bool) -> Router {
+    let model = Arc::clone(gates);
+    let speaker = Arc::clone(gates);
+    Router::new()
         .route(
             "/v1/messages",
             post(move |request: String| async move {
@@ -208,13 +209,19 @@ async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
                     done.notify_one();
                 })
             }),
-        );
+        )
+}
+
+async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
+    let gates = Arc::new(Gates::default());
+    let peer_done = Arc::new(Notify::new());
+    let router = provider_routes(&gates, Arc::clone(&peer_done), cut);
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?;
     let server = tokio::spawn(async move { axum::serve(listener, router).await });
     let mut config = AnthropicConfig::new("fixture", DEFAULT_MODEL);
     config.base_url = Some(format!("http://{address}"));
-    let kit = RoomKit::new(Default::default());
+    let kit = RoomKit::new(RoomKitOptions::default());
     let room = RoomId::new("voice")?;
     let id = ChannelId::new("mic")?;
     let ai = ChannelId::new("assistant")?;
@@ -230,10 +237,10 @@ async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
             stt: Some(Arc::new(Recognizer)),
             tts: Some(Arc::new(tts)),
             backend: Some(Arc::new(Speaker {
-                gates: gates.clone(),
+                gates: Arc::clone(&gates),
                 cut,
                 heard,
-                samples: Default::default(),
+                samples: std::sync::atomic::AtomicU64::new(0),
             })),
             ..Default::default()
         },
@@ -244,14 +251,17 @@ async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
         ..Default::default()
     })
     .await?;
-    kit.attach_channel(&room, &ai, Default::default()).await?;
-    let binding = kit.attach_channel(&room, &id, Default::default()).await?;
+    kit.attach_channel(&room, &ai, AttachChannelOptions::default())
+        .await?;
+    let binding = kit
+        .attach_channel(&room, &id, AttachChannelOptions::default())
+        .await?;
     let session = Arc::new(VoiceSession::new(
         "mic".into(),
         room.clone(),
         ParticipantId::new("speaker")?,
         id,
-        Default::default(),
+        VoiceSessionOptions::default(),
     ));
     let input = voice.bind_session(session, &room, binding)?;
     input.feed_audio(AudioChunk::new(vec![1].into())).await?;
@@ -262,7 +272,9 @@ async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
     peer_done.notified().await;
     input.finish_input();
     input.wait().await?;
-    let events = kit.get_timeline(&room, Default::default()).await?;
+    let events = kit
+        .get_timeline(&room, GetTimelineOptions::default())
+        .await?;
     let answer = events
         .iter()
         .find(|e| e.source.channel_id == ai)
