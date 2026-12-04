@@ -59,7 +59,7 @@ async fn main() -> Result<(), ChannelError> {
         "LLM: {} (requested reasoning effort: {REASONING_EFFORT})",
         claude.model_name()
     );
-    let room = Conversation::open(claude, None).await?;
+    let room = Conversation::open(claude, decisions::from_env()?).await?;
     let session = room.session()?;
     let (device, audio) = Device::open(Arc::clone(&session), audio).await?;
     let recognition = RecognitionTiming::default();

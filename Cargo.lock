@@ -5180,6 +5180,7 @@ dependencies = [
  "roomkit-providers-deepgram",
  "roomkit-providers-elevenlabs",
  "roomkit-providers-gemini",
+ "roomkit-providers-jev",
  "roomkit-providers-local-audio",
  "roomkit-providers-openai",
  "roomkit-providers-sqlite",
@@ -5227,6 +5228,19 @@ dependencies = [
  "thiserror 2.0.21",
  "url",
  "webpki-roots",
+]
+
+[[package]]
+name = "roomkit-providers-jev"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest 0.13.5",
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

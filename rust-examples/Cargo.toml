@@ -46,6 +46,7 @@ tokio-tungstenite = { workspace = true }
 [dev-dependencies]
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
 bytes = { workspace = true }
+roomkit-providers-jev = { path = "../crates/roomkit-providers-jev" }
 roomkit-providers-deepgram = { path = "../crates/roomkit-providers-deepgram" }
 roomkit-providers-elevenlabs = { path = "../crates/roomkit-providers-elevenlabs" }
 roomkit-providers-gemini = { path = "../crates/roomkit-providers-gemini", features = ["live"] }

@@ -3,8 +3,24 @@ use roomkit::{
     ChannelError, HookOptions, HookTrigger, RoomKit,
     model::{ChannelId, EventId, HookResult, RoomContext, hook::AllowOptions},
 };
-use roomkit_ai::{SpeakDecisionEvent, speaking::SpeakMode};
+use roomkit_ai::{ClassifierSpeakPolicy, SpeakDecisionEvent, SpeakPolicy, speaking::SpeakMode};
+use roomkit_providers_jev::JevClassifier;
+use std::{env, sync::Arc};
 use tokio::sync::watch;
+
+pub(super) fn from_env() -> Result<Option<Arc<dyn SpeakPolicy>>, ChannelError> {
+    match env::var("CLASSIFIER") {
+        Err(env::VarError::NotPresent) => Ok(None),
+        Ok(name) if name == "jev" => {
+            let classifier = JevClassifier::new(None, Default::default())?;
+            let policy =
+                ClassifierSpeakPolicy::new(Arc::new(classifier), "Claude", Default::default())?;
+            println!("Speaking policy | Jev | listening for Claude");
+            Ok(Some(Arc::new(policy)))
+        }
+        _ => Err("set CLASSIFIER=jev to enable the speaking policy, or leave it unset".into()),
+    }
+}
 
 pub(super) struct Decisions(watch::Receiver<Option<EventId>>);
 
@@ -19,7 +35,10 @@ impl Decisions {
             move |report: SpeakDecisionEvent, _: RoomContext| {
                 if report.channel_id == assistant.as_str() && !report.late {
                     let mode = report.decision.mode;
-                    println!("Decision | {mode:?} | {}", report.decision.reason);
+                    println!(
+                        "Decision | {mode:?} | {} | {:.0} ms",
+                        report.decision.reason, report.duration_ms
+                    );
                     tx.send_replace(
                         (mode == SpeakMode::Silent).then(|| report.event.snapshot().id),
                     );

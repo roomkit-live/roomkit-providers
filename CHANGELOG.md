@@ -146,6 +146,9 @@ nothing has been released yet.
 
 ### Added
 
+- The Jev classifier answers RoomKit’s yes/no, choice and score questions. Set
+  `CLASSIFIER=jev` in the local voice agent to let it decide when Claude speaks.
+
 - The local Rust voice agent has an offline `--demo-speaking` mode that shows
   how a room keeps listening across silent turns and sends a direct answer to synthesis.
 

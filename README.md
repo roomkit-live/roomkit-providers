@@ -245,6 +245,7 @@ provider.
 | `crates/roomkit-providers-mistral` | The Mistral provider (`Mistral`): whole answers, streams and the model listing on Mistral's chat completions, its configuration (`MistralConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-ollama` | The Ollama provider (`Ollama`): whole answers, streams of JSON lines and the listing of the models a server holds, on Ollama's native API, its configuration (`OllamaConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
+| [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
@@ -397,6 +398,16 @@ On Debian or Ubuntu the native audio build needs `pkg-config` and `libasound2-de
 ```sh
 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent
 ```
+
+To let Jev decide when Claude speaks, also export `TYPESAFE_API_KEY` and run:
+
+```sh
+CLASSIFIER=jev cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent
+```
+
+Try “Claude, just listen for now”, then “The meeting is in the library”,
+then “Claude, where is the meeting?” The room keeps the first two turns
+as context. Each decision prints its reason and elapsed time.
 
 When `Listening` appears, speak normally. By default, Nova-3 detects the pause at
 the end of your utterance after 600 ms of silence, or a 1.2 s gap after the last

@@ -1,0 +1,103 @@
+{
+  "roomkit": "0.118.0.dev0",
+  "typesafe-sdk": "0.7.2",
+  "response": {
+    "model": "test-model",
+    "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+    },
+    "answers": {
+      "addressed": {
+        "type": "noul",
+        "noul": 0.95
+      },
+      "finished": {
+        "type": "noul",
+        "noul": 0.8
+      },
+      "intent": {
+        "type": "choice",
+        "choice": "schedule",
+        "confidence": 0.8,
+        "probabilities": {
+          "schedule": 0.9,
+          "cancel": 0.1
+        }
+      },
+      "urgency": {
+        "type": "score",
+        "score": 0.4,
+        "confidence": 0.6,
+        "legend": {
+          "0": "can wait",
+          "1": "soon",
+          "2": "now"
+        },
+        "probabilities": {
+          "0": 0.8,
+          "2": 0.2
+        }
+      }
+    }
+  },
+  "request": {
+    "state": {
+      "text": "Claude, can the meeting wait?"
+    },
+    "model": "test-model",
+    "questions": {
+      "addressed": {
+        "type": "noul",
+        "instructions": "Is this addressed to Claude?"
+      },
+      "finished": {
+        "type": "noul",
+        "instructions": "Is the thought complete?",
+        "criteria": {
+          "true": "a full thought"
+        }
+      },
+      "intent": {
+        "type": "choice",
+        "instructions": "What is the intent?",
+        "criteria": {
+          "schedule": "set a time",
+          "cancel": "cancel"
+        }
+      },
+      "urgency": {
+        "type": "score",
+        "instructions": "How urgent?",
+        "criteria": [
+          "can wait",
+          "soon",
+          "now"
+        ]
+      }
+    }
+  },
+  "answers": {
+    "addressed": {
+      "probability": 0.95
+    },
+    "finished": {
+      "probability": 0.8
+    },
+    "intent": {
+      "choice": "schedule",
+      "probabilities": {
+        "schedule": 0.9,
+        "cancel": 0.1
+      }
+    },
+    "urgency": {
+      "score": 0.4,
+      "probabilities": [
+        0.8,
+        0.0,
+        0.2
+      ]
+    }
+  }
+}
