@@ -41,6 +41,7 @@ impl Assistant<Anthropic> {
             make_model(env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into()))?;
         if let Some(name) = setting("ANTHROPIC_COMPLEX_MODEL")? {
             let models = Models {
+                reasoning_effort: Some(REASONING_EFFORT.into()),
                 simple: Arc::new(simple),
                 complex: Arc::new(make_model(name)?),
             };
@@ -56,11 +57,15 @@ impl Assistant<Anthropic> {
 
     fn routed(models: Models, instructions: String) -> Result<Self, ChannelError> {
         println!(
-            "Routing | simple: {} {} | complex: {} {} | requested reasoning effort: {REASONING_EFFORT}",
+            "Routing | simple: {} {} | complex: {} {} | reasoning effort: {}",
             models.simple.dyn_name(),
             models.simple.dyn_model_name(),
             models.complex.dyn_name(),
             models.complex.dyn_model_name(),
+            models
+                .reasoning_effort
+                .as_deref()
+                .unwrap_or("model default"),
         );
         Ok(Self::Routed {
             models,
@@ -99,10 +104,10 @@ fn policy(
     )?))
 }
 
-fn options(speak_policy: Option<Arc<dyn SpeakPolicy>>) -> AiChannelOptions {
+fn options(speak_policy: Option<Arc<dyn SpeakPolicy>>, effort: Option<&str>) -> AiChannelOptions {
     AiChannelOptions {
         speak_policy,
-        reasoning_effort: Some(REASONING_EFFORT.into()),
+        reasoning_effort: effort.map(str::to_owned),
         system_prompt: Some("You are a voice assistant. Reply in the user's language, in one or two short sentences suitable for speaking aloud.".into()),
         ..Default::default()
     }
@@ -120,7 +125,11 @@ impl<P: AiProvider + 'static> Assistant<P> {
                     .as_ref()
                     .map(|_| Decisions::observe(kit, id))
                     .transpose()?;
-                kit.register_channel(AiChannel::new(id.clone(), model, options(policy))?)?;
+                kit.register_channel(AiChannel::new(
+                    id.clone(),
+                    model,
+                    options(policy, Some(REASONING_EFFORT)),
+                )?)?;
                 Ok((decisions, None))
             }
             Self::Routed {
@@ -137,7 +146,7 @@ impl<P: AiProvider + 'static> Assistant<P> {
                 kit.register_channel(AiChannel::routed(
                     id.clone(),
                     router,
-                    options(Some(policy)),
+                    options(Some(policy), models.reasoning_effort.as_deref()),
                 )?)?;
                 Ok((Some(decisions), Some(models)))
             }

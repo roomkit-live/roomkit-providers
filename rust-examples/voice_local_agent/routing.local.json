@@ -1,8 +1,7 @@
 {
   "simple": {
     "provider": "llamacpp",
-    "model": "/path/to/chat-model.gguf",
-    "binary": "llama-server"
+    "model": "/path/to/chat-model.gguf"
   },
   "complex": {
     "provider": "anthropic",

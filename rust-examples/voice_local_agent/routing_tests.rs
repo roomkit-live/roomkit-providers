@@ -57,6 +57,7 @@ async fn one_decision_per_turn_routes_speech_and_keeps_silent_context() -> Resul
     let room = Conversation::open(
         Assistant::<MockAiProvider>::Routed {
             models: Models {
+                reasoning_effort: None,
                 simple: Arc::new(simple.clone()),
                 complex: Arc::new(complex.clone()),
             },
@@ -87,6 +88,7 @@ async fn one_decision_per_turn_routes_speech_and_keeps_silent_context() -> Resul
     assert_eq!(simple.calls().len(), 1);
     let calls = complex.calls();
     assert_eq!(calls.len(), 1);
+    assert!(calls[0].reasoning_effort.is_none());
     assert!(
         calls[0]
             .messages
@@ -106,10 +108,13 @@ async fn a_failed_judgment_after_a_complex_turn_uses_the_default_model() -> Resu
         ],
         ..Default::default()
     });
+    let endpoint =
+        shared::OpenAiEndpoint::Fake(shared::FakeOpenAi::start(&["Default answer."]).await?);
     let room = Conversation::open(
         Assistant::<MockAiProvider>::Routed {
             models: Models {
-                simple: Arc::new(model("Default answer.")),
+                reasoning_effort: None,
+                simple: Arc::new(endpoint.provider()?),
                 complex: Arc::new(model("Complex answer.")),
             },
             instructions: super::models::DEFAULT_INSTRUCTIONS.into(),
@@ -127,5 +132,11 @@ async fn a_failed_judgment_after_a_complex_turn_uses_the_default_model() -> Resu
         Some("Default answer.")
     );
     assert_eq!(classifier.calls().len(), 2);
+    let requests = endpoint
+        .fake()
+        .ok_or("expected the local endpoint")?
+        .requests();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].get("reasoning_effort").is_none());
     room.close().await
 }

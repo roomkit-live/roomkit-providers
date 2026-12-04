@@ -432,7 +432,8 @@ and factual questions to the local model and requests for advice or explanations
 to Sonnet. Both routes accept `llamacpp`, `anthropic` or `openai`.
 Set `TYPESAFE_API_KEY` for Jev and the API key of each hosted provider used
 (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). Jev receives the conversation for its
-decision, including turns answered locally. The first local turn starts
+decision, including turns answered locally. You can set the optional local
+`binary` path to use your own llama.cpp installation. The first local turn starts
 `llama-server` and loads the model. Set `"gpu_layers": 0` on a local route to run it on the CPU.
 
 ```sh
@@ -451,7 +452,9 @@ The JSON file takes precedence over `ANTHROPIC_MODEL` and
 `ANTHROPIC_COMPLEX_MODEL`. Its optional `instructions` field replaces Jev's
 rule for choosing between `simple` and `complex`. For example, “Use complex
 for any support question about billing” lets an application set its own
-threshold. When omitted, the rule sends requests for advice, explanations,
+threshold. The optional `reasoning_effort` applies to both routes. Omit it
+to use each model’s default, including for models that do not accept effort.
+When `instructions` is omitted, the rule sends requests for advice, explanations,
 diagnosis, comparisons and plans to the complex model.
 
 When `Listening` appears, speak normally. By default, Nova-3 detects the pause at
@@ -463,7 +466,7 @@ WebRTC cancels the rendered audio and the agent checks partial words for
 residual echo. With headphones, set `AEC=0` to interrupt on speech onset.
 Interrupting also stops the model turn and synthesis. Claude's next turn sees how far the interrupted reply played. Press Ctrl+C to quit.
 
-The example requests low reasoning effort for spoken replies. It prints the
+The built-in Claude configuration requests low reasoning effort. It prints the
 selected model, effort and local setup time at startup. At each turn, the
 timestamp beside the assistant is the wait from when the conversation loop picks up the
 completed transcript (`turn ready`) to the first text. A turn received during

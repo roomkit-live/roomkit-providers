@@ -19,6 +19,7 @@ pub(super) struct RoutingConfig {
     simple: ModelConfig,
     complex: ModelConfig,
     instructions: Option<String>,
+    reasoning_effort: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -77,6 +78,7 @@ impl ModelConfig {
 pub(super) struct Models {
     pub simple: Arc<dyn DynAiProvider>,
     pub complex: Arc<dyn DynAiProvider>,
+    pub reasoning_effort: Option<String>,
 }
 
 impl Models {
@@ -105,7 +107,15 @@ impl RoutingConfig {
         if instructions.trim().is_empty() {
             return Err("routing instructions must not be empty".into());
         }
+        if self
+            .reasoning_effort
+            .as_ref()
+            .is_some_and(|s| s.trim().is_empty())
+        {
+            return Err("reasoning_effort must not be empty".into());
+        }
         let models = Models {
+            reasoning_effort: self.reasoning_effort,
             simple: self
                 .simple
                 .build(key)
@@ -127,7 +137,8 @@ mod tests {
     #[tokio::test]
     async fn mixed_routes_read_only_the_credentials_of_selected_providers()
     -> Result<(), ChannelError> {
-        let config: RoutingConfig = serde_json::from_str(include_str!("routing.local.json"))?;
+        let mut config: RoutingConfig = serde_json::from_str(include_str!("routing.local.json"))?;
+        config.reasoning_effort = Some("low".into());
         let keys = RefCell::new(Vec::new());
         let (models, instructions) = config.build(&|name| {
             keys.borrow_mut().push(name.to_owned());
@@ -137,6 +148,7 @@ mod tests {
         assert_eq!(models.simple.dyn_model_name(), "/path/to/chat-model.gguf");
         assert_eq!(models.complex.dyn_model_name(), "claude-sonnet-5-5");
         assert!(instructions.contains("implicit requests"));
+        assert_eq!(models.reasoning_effort.as_deref(), Some("low"));
         models.close().await;
         Ok(())
     }
@@ -154,6 +166,7 @@ mod tests {
         assert_eq!(models.simple.dyn_model_name(), "chat");
         assert_eq!(models.complex.dyn_model_name(), "local.gguf");
         assert_eq!(instructions, DEFAULT_INSTRUCTIONS);
+        assert!(models.reasoning_effort.is_none());
         models.close().await;
         Ok(())
     }
