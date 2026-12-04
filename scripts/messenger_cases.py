@@ -146,6 +146,8 @@ MEDIA = {
     ),
     "a_media_type_in_capitals_with_parameters": media(PICTURE, "Image/JPEG; q=1"),
     "a_media_type_without_a_subtype": media(PICTURE, "image"),
+    "a_media_type_after_a_space_in_capitals": media(PICTURE, " Image/png"),
+    "a_picture_with_an_empty_caption": media(PICTURE, caption=""),
 }
 for name, content in MEDIA.items():
     case(name, BODY, MESSENGER_SEND, CONFIG, message(content), taken())
@@ -196,6 +198,15 @@ case(
     taken("m_0002"),
 )
 case(
+    "a_first_message_whose_id_is_empty",
+    SENT,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(PICTURE, caption="Look")),
+    taken(""),
+    taken("m_0002"),
+)
+case(
     "a_caption_refused_after_its_picture",
     "send refusal",
     MESSENGER_SEND,
@@ -216,8 +227,8 @@ case(
 # A data: URI is no URL the Send API fetches: its bytes are uploaded with the
 # message, as the form's filedata, under the media's file name or
 # attachment.<subtype>; the form's fields are the recipient, the messaging type
-# and the message, as JSON texts. A URI that does not decode is invalid_media,
-# before any request.
+# and the message, as JSON texts; a URI that names no media type is uploaded as
+# the media's. A URI that does not decode is invalid_media, before any request.
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 )
@@ -261,6 +272,22 @@ case(
     taken(),
 )
 case(
+    "a_document_as_a_data_uri_without_a_media_type",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media("data:;base64," + base64.b64encode(PDF).decode("ascii"), "application/pdf")),
+    taken(),
+)
+case(
+    "an_upload_to_a_recipient_beyond_ascii",
+    SENT,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(data_uri(PNG, "image/png"), "image/png"), to="48é15😀"),
+    taken(),
+)
+case(
     "a_data_uri_that_does_not_decode",
     "refused body",
     MESSENGER_SEND,
@@ -273,6 +300,38 @@ case(
     MESSENGER_SEND,
     CONFIG,
     message(composite(text("Here it is"), media("data:image/png;base64,@@", "image/png"))),
+)
+# A reference (RFC §6.4) names a media the application holds: Meta cannot
+# fetch it, and an upload's media type holding a control character goes in no
+# form part's header (a tab does). Each is invalid_media, before any request.
+case(
+    "a_composite_whose_picture_is_a_reference",
+    "refused body",
+    MESSENGER_SEND,
+    CONFIG,
+    message(composite(text("Here it is"), media("media-store://pictures/0", "image/png"))),
+)
+case(
+    "a_data_uri_whose_media_type_holds_a_control_character",
+    "refused body",
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(data_uri(PNG, "image/png\x01"), "image/png")),
+)
+case(
+    "a_data_uri_whose_media_type_holds_a_tab",
+    BODY,
+    MESSENGER_SEND,
+    CONFIG,
+    message(media(data_uri(PNG, "image/png\t"), "image/png")),
+    taken(),
+)
+case(
+    "a_data_uri_without_a_type_for_a_media_type_holding_del",
+    "refused body",
+    MESSENGER_SEND,
+    CONFIG,
+    message(media("data:;base64," + base64.b64encode(PNG).decode("ascii"), "image/png\x7f")),
 )
 
 # -- What the Send API answers --------------------------------------------------------------
@@ -527,13 +586,6 @@ annotate(
         "a_refusal_that_repeats_the_token": (
             "A possible defect: a refusal's message is copied into the result's metadata as "
             "the Graph API wrote it, the page access token included."
-        ),
-        "a_picture": (
-            "A difference to decide: a picture, captioned or not, is no message to send: the "
-            "provider sends a content's body alone."
-        ),
-        "a_composite_of_texts": (
-            "A difference to decide: a composite has no body, so its texts are not sent."
         ),
         "an_expired_token": (
             "A difference to decide: a 401 and a 429 read as the Graph API's code, where "

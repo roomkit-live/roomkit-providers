@@ -12,7 +12,9 @@ nothing has been released yet.
   audio file or a document is linked by its URL, a `data:` URI's bytes are
   uploaded as `filedata`, the caption is the text message after it, and a
   composite is sent part by part, where every media failed with
-  `empty_message`. A `data:` URI that does not decode is `invalid_media`.
+  `empty_message`. A media Meta cannot be sent is `invalid_media` before
+  any request: a reference (RFC §6.4), a `data:` URI that does not decode,
+  or a media type holding a control character.
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another

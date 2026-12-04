@@ -9,10 +9,11 @@
 //! is the file of a `data:` URI. The messages are sent in order; the first
 //! refused ends the send with its result, and the send's result names the
 //! first message's id, as Python's. A content with nothing to send (a
-//! location, an empty text) sends nothing, `empty_message`; a `data:` URI
-//! that does not decode, `invalid_media`, before any request. An answer of
-//! success is read as Python reads it: the JSON object the Send API
-//! answers, whose `message_id` is the message's. Any other status is a
+//! location, an empty text) sends nothing, `empty_message`; a media Meta
+//! cannot be sent (a reference, a `data:` URI that does not decode, a media
+//! type holding a control character), `invalid_media`, before any request.
+//! An answer of success is read as Python reads it: the JSON object the
+//! Send API answers, whose `message_id` is the message's. Any other status is a
 //! failed result as Python's reads the Graph API's error, `graph_<code>`
 //! and its message, `http_<status>` where the body does not read; a request
 //! that got no answer is a failed result in Python's words. An answer of
@@ -148,8 +149,9 @@ impl MessengerProvider for FacebookMessenger {
 
     /// Sends `event` to the Messenger user `to`: Python's `send(event,
     /// to)`. An event with nothing to send sends no request: its result
-    /// says `empty_message`; one whose `data:` URI does not decode,
-    /// `invalid_media`.
+    /// says `empty_message`; one with a media Meta cannot be sent (a
+    /// reference, a `data:` URI that does not decode, a media type holding
+    /// a control character), `invalid_media`.
     ///
     /// # Errors
     ///

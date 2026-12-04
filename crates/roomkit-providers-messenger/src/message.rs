@@ -3,7 +3,9 @@
 //! or several, in order: a text; a media as an attachment of the type its
 //! MIME type names, its caption the text after it; a composite part by
 //! part. A media linked by URL is fetched by Meta; a `data:` URI's bytes
-//! are uploaded with the message, as the form's `filedata`.
+//! are uploaded with the message, as the form's `filedata`. A media Meta
+//! cannot be sent, a reference (RFC §6.4) among them, fails the whole event
+//! before any message is sent.
 
 use std::fmt::Write as _;
 
@@ -30,18 +32,20 @@ pub(crate) struct Upload {
     pub(crate) mime_type: String,
 }
 
-/// A media whose `data:` URI does not decode: Python's `ValueError`, which
-/// the send answers with `invalid_media`, before any request.
-pub(crate) struct Undecodable;
+/// A media Meta cannot be sent: Python's `ValueError`, which the send
+/// answers with `invalid_media`, before any request. A reference (RFC
+/// §6.4), which Meta cannot fetch; a `data:` URI that does not decode; a
+/// media type to upload that holds a control character.
+pub(crate) struct Unsendable;
 
 /// The messages `content` is sent as, in order: none for a content with
 /// nothing to send.
 ///
 /// # Errors
 ///
-/// [`Undecodable`] for a media, alone or among a composite's parts, whose
-/// `data:` URI does not decode.
-pub(crate) fn messages_of(content: &EventContent) -> Result<Vec<Message>, Undecodable> {
+/// [`Unsendable`] for a media, alone or among a composite's parts, that
+/// Meta cannot be sent.
+pub(crate) fn messages_of(content: &EventContent) -> Result<Vec<Message>, Unsendable> {
     if let EventContent::Composite(composite) = content {
         let mut messages = Vec::new();
         for part in composite.parts() {
@@ -68,19 +72,24 @@ pub(crate) fn messages_of(content: &EventContent) -> Result<Vec<Message>, Undeco
 
 /// `media` as an attachment: linked by its URL, or its `data:` URI's bytes
 /// uploaded, under the name it has or `attachment.<subtype>`.
-fn attachment_of(media: &MediaContent) -> Result<Message, Undecodable> {
+fn attachment_of(media: &MediaContent) -> Result<Message, Unsendable> {
     let kind = kind_of(&media.mime_type);
-    if !media.url.starts_with("data:") {
+    if is_link(&media.url) {
         let message = json!({"attachment": {"type": kind, "payload": {"url": media.url}}});
         return Ok(Message {
             message,
             upload: None,
         });
     }
+    // Any other URL is a `data:` URI or a reference, which parse_data_uri
+    // refuses.
     let options = ParseDataUriOptions {
         fallback_mime: Some(media.mime_type.clone()),
     };
-    let (mime_type, data) = parse_data_uri(&media.url, options).map_err(|_| Undecodable)?;
+    let (mime_type, data) = parse_data_uri(&media.url, options).map_err(|_| Unsendable)?;
+    if mime_type.chars().any(header_control) {
+        return Err(Unsendable);
+    }
     let name = media
         .filename
         .clone()
@@ -94,6 +103,21 @@ fn attachment_of(media: &MediaContent) -> Result<Message, Undecodable> {
             mime_type,
         }),
     })
+}
+
+/// Whether `url` is a link Meta fetches, `http` or `https` whatever the
+/// case of its scheme: Python's `is_link`.
+fn is_link(url: &str) -> bool {
+    ["http://", "https://"].iter().any(|scheme| {
+        url.get(..scheme.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(scheme))
+    })
+}
+
+/// A character no form part's header can hold, as Python's client refuses
+/// it: a control character but a tab.
+fn header_control(character: char) -> bool {
+    character.is_ascii_control() && character != '\t'
 }
 
 /// The attachment type `mime_type` names: its top-level type where it is

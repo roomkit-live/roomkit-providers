@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_messenger_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "9a62f384fec1826994823ca9a5322a54f812b8c7",
+ "roomkit_commit": "d7d2aa5be5177ab54f3ff99eeb8e23f14c65a871",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -16,8 +16,6 @@
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
  },
  "questioned": [
-  "a_picture",
-  "a_composite_of_texts",
   "a_message_id_that_is_no_text",
   "an_answer_that_is_a_list",
   "an_answer_that_is_no_json",
@@ -829,7 +827,6 @@
     "send"
    ],
    "call": "messenger_send",
-   "questioned": "A difference to decide: a picture, captioned or not, is no message to send: the provider sends a content's body alone.",
    "config": {
     "page_access_token": "placeholder-not-a-key",
     "app_secret": "placeholder-not-a-secret"
@@ -1305,6 +1302,167 @@
    }
   },
   {
+   "name": "a_media_type_after_a_space_in_capitals",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": " Image/png"
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient": {
+        "id": "4815162342"
+       },
+       "messaging_type": "RESPONSE",
+       "message": {
+        "attachment": {
+         "type": "image",
+         "payload": {
+          "url": "https://cdn.example.com/p/0.jpg"
+         }
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_with_an_empty_caption",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg",
+     "caption": ""
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient": {
+        "id": "4815162342"
+       },
+       "messaging_type": "RESPONSE",
+       "message": {
+        "attachment": {
+         "type": "image",
+         "payload": {
+          "url": "https://cdn.example.com/p/0.jpg"
+         }
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
    "name": "a_picture_and_its_caption",
    "kinds": [
     "body",
@@ -1435,7 +1593,6 @@
     "send"
    ],
    "call": "messenger_send",
-   "questioned": "A difference to decide: a composite has no body, so its texts are not sent.",
    "config": {
     "page_access_token": "placeholder-not-a-key",
     "app_secret": "placeholder-not-a-secret"
@@ -1932,6 +2089,130 @@
       "json": {
        "recipient_id": "4815162342",
        "message_id": null
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient": {
+        "id": "4815162342"
+       },
+       "messaging_type": "RESPONSE",
+       "message": {
+        "text": "Look"
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0002"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0002",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_first_message_whose_id_is_empty",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/p/0.jpg",
+     "mime_type": "image/jpeg",
+     "caption": "Look"
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "recipient": {
+        "id": "4815162342"
+       },
+       "messaging_type": "RESPONSE",
+       "message": {
+        "attachment": {
+         "type": "image",
+         "payload": {
+          "url": "https://cdn.example.com/p/0.jpg"
+         }
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": ""
       }
      }
     },
@@ -2504,6 +2785,182 @@
    }
   },
   {
+   "name": "a_document_as_a_data_uri_without_a_media_type",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:;base64,JVBERi0xLjQKMSAwIG9iaiA8PCAvVHlwZSAvQ2F0YWxvZyA+PiBlbmRvYmoKdHJhaWxlciA8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo=",
+     "mime_type": "application/pdf"
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "recipient",
+         "text": "{\"id\": \"4815162342\"}"
+        },
+        {
+         "name": "messaging_type",
+         "text": "RESPONSE"
+        },
+        {
+         "name": "message",
+         "text": "{\"attachment\": {\"type\": \"file\", \"payload\": {}}}"
+        },
+        {
+         "name": "filedata",
+         "filename": "attachment.pdf",
+         "content_type": "application/pdf",
+         "base64": "JVBERi0xLjQKMSAwIG9iaiA8PCAvVHlwZSAvQ2F0YWxvZyA+PiBlbmRvYmoKdHJhaWxlciA8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_upload_to_a_recipient_beyond_ascii",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+     "mime_type": "image/png"
+    },
+    "to": "48\u00e915\ud83d\ude00"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "recipient",
+         "text": "{\"id\": \"48\\u00e915\\ud83d\\ude00\"}"
+        },
+        {
+         "name": "messaging_type",
+         "text": "RESPONSE"
+        },
+        {
+         "name": "message",
+         "text": "{\"attachment\": {\"type\": \"image\", \"payload\": {}}}"
+        },
+        {
+         "name": "filedata",
+         "filename": "attachment.png",
+         "content_type": "image/png",
+         "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
    "name": "a_data_uri_that_does_not_decode",
    "kinds": [
     "body",
@@ -2558,6 +3015,193 @@
        "mime_type": "image/png"
       }
      ]
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite_whose_picture_is_a_reference",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "media-store://pictures/0",
+       "mime_type": "image/png"
+      }
+     ]
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_data_uri_whose_media_type_holds_a_control_character",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:image/png\u0001;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+     "mime_type": "image/png"
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_data_uri_whose_media_type_holds_a_tab",
+   "kinds": [
+    "body",
+    "send"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:image/png\t;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+     "mime_type": "image/png"
+    },
+    "to": "4815162342"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://graph.facebook.com/v21.0/me/messages",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "recipient",
+         "text": "{\"id\": \"4815162342\"}"
+        },
+        {
+         "name": "messaging_type",
+         "text": "RESPONSE"
+        },
+        {
+         "name": "message",
+         "text": "{\"attachment\": {\"type\": \"image\", \"payload\": {}}}"
+        },
+        {
+         "name": "filedata",
+         "filename": "attachment.png%09",
+         "content_type": "image/png",
+         "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "recipient_id": "4815162342",
+       "message_id": "m_0001"
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "m_0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "FacebookMessengerProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_data_uri_without_a_type_for_a_media_type_holding_del",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "messenger_send",
+   "config": {
+    "page_access_token": "placeholder-not-a-key",
+    "app_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+     "mime_type": "image/png\u007f"
     },
     "to": "4815162342"
    },
