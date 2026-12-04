@@ -47,6 +47,9 @@ nothing has been released yet.
   alone, and keeps its own copy of the text a transport sends of an event,
   so a RoomKit release that moves an internal module no longer breaks it
   (RMK-2444).
+- The Python package requires RoomKit 0.118.0 or later: on RoomKit 0.117,
+  whose `TeamsProvider` declares `process_inbound` abstract, the Teams
+  provider could not be built (RMK-2453).
 
 ### Added
 

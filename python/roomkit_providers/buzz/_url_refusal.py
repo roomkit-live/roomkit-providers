@@ -134,7 +134,7 @@ def _url_refusals() -> tuple[type[Exception], ...]:
     built from its message alone. httpx2 and httpx are read only if already
     imported: their ``InvalidURL`` cannot be raised otherwise."""
     # Changed: RoomKit imports httpx2, its base dependency only after 0.118
-    # (RMK-2380); RoomKit 0.117 and 0.118, in the package's range, lack it.
+    # (RMK-2380); RoomKit 0.118, in the package's range, lacks it.
     refusals = (ValueError, http.client.InvalidURL)
     found = (getattr(sys.modules.get(name), "InvalidURL", None) for name in ("httpx2", "httpx"))
     return (*refusals, *(refusal for refusal in found if refusal is not None))
