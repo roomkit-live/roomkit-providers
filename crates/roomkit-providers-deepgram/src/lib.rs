@@ -109,6 +109,9 @@ impl SttProvider for DeepgramSttProvider {
     fn supports_streaming(&self) -> bool {
         true
     }
+    fn keeps_stream_across_turns(&self) -> bool {
+        self.config.is_flux()
+    }
     fn supports_language_override(&self) -> bool {
         self.config.model != "flux-general-en"
     }

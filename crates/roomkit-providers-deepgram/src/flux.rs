@@ -1,5 +1,5 @@
 //! Deepgram's turn-based v2 streaming protocol.
-use super::{DeepgramConfig, audio::Pcm, streaming::trace_endpoint};
+use super::{DeepgramConfig, audio::Pcm};
 use roomkit::{ChannelError, voice::TranscriptionResult};
 use serde_json::Value;
 use url::Url;
@@ -100,7 +100,13 @@ pub(super) fn turn(message: &Value) -> Result<Option<TranscriptionResult>, Chann
             .collect();
     }
     if end {
-        trace_endpoint("EndOfTurn");
+        tracing::debug!(
+            target: "roomkit_providers_deepgram::endpoint",
+            signal = "EndOfTurn",
+            trigger = message["trigger"].as_str(),
+            end_of_turn_confidence = message["end_of_turn_confidence"].as_f64(),
+            "Deepgram endpoint"
+        );
     }
     Ok(Some(result))
 }

@@ -55,15 +55,15 @@ pub struct DeepgramConfig {
     pub keyterm: Vec<String>,
     /// Search terms.
     pub search: Vec<String>,
-    /// Deliver interim results.
+    /// Request interim results from Nova. Flux always streams turn updates.
     pub interim_results: bool,
-    /// Endpointing mode.
+    /// Nova silence-based endpointing mode.
     pub endpointing: Endpointing,
     /// Flux confidence threshold for ending a turn (0.5 to 1.0, service default 0.7).
     pub eot_threshold: Option<f64>,
     /// Flux maximum silence before ending a turn (500 to 60000 ms, service default 5000).
     pub eot_timeout_ms: Option<u64>,
-    /// Server utterance-end interval.
+    /// Nova server utterance-end interval.
     pub utterance_end_ms: Option<u64>,
     /// Request voice activity events.
     pub vad_events: bool,

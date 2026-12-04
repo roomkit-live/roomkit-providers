@@ -7,6 +7,9 @@ nothing has been released yet.
 
 ### Fixed
 
+- Deepgram Nova preserves the final words of a voice turn when the server sends
+  a transcript with `speech_final=true` and `is_final=false`.
+
 - The Buzz relay source words a proxy or a relay URL it refuses without the
   password of one written with no host (`http://user:s3cr/et`,
   `user:s3cret`, `wss://user:s3cret#f`), which its error and its log
@@ -45,6 +48,10 @@ nothing has been released yet.
   `guide/python.md` lists the entries the two read apart.
 
 ### Added
+
+- The Rust Deepgram provider supports conversational turn detection with Flux.
+  Select `DEEPGRAM_MODEL=flux-general-multi` in the local voice agent to use it
+  with a French microphone.
 
 - The local voice agent sends Claude’s first text delta to ElevenLabs over a WebSocket and plays audio while the model is still generating.
 

@@ -430,7 +430,8 @@ Shorter intervals can also split an intentional pause within a sentence.
 To use Deepgram Flux for conversational turn detection in French, run the same
 agent with `DEEPGRAM_MODEL=flux-general-multi`. Flux decides when the speaker
 has finished a thought. Its `EndOfTurn` event starts one Claude reply.
-Set `DEEPGRAM_TRACE_ENDPOINTS=1` to see that event. Tune Flux with
+Set `DEEPGRAM_TRACE_ENDPOINTS=1` to see what triggered it (model, timeout or
+manual finalization at the end of input). Tune Flux with
 `DEEPGRAM_EOT_THRESHOLD` (default 0.7, range 0.5–1.0) and
 `DEEPGRAM_EOT_TIMEOUT_MS` (maximum silence, default 5000 ms).
 A lower threshold can respond sooner and can cut off a speaker who pauses.

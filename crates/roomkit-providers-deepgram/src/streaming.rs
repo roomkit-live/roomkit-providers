@@ -35,17 +35,17 @@ pub(super) fn recognize<'a>(
         let mut socket = dial(url.as_str(), "authorization", &auth, "Deepgram").await?;
         let ended = first.is_final;
         send_audio(&mut socket, first).await?;
-        if ended {
-            close_input(&mut socket).await?;
-        }
-        let state = Session {
+        let mut state = Session {
             socket,
             audio,
             pcm,
             ended,
-            diarize: provider.supports_diarization(),
+            provider,
             pending_word_end: [None; 2],
         };
+        if ended {
+            state.close_input().await?;
+        }
         Ok(stream::try_unfold(state, Session::next_result).boxed())
     })
     .try_flatten()
@@ -64,13 +64,6 @@ async fn first_samples(audio: &mut Audio<'_>) -> Result<Option<AudioChunk>, Chan
     Ok(None)
 }
 
-async fn close_input(socket: &mut Socket) -> Result<(), ChannelError> {
-    socket
-        .send(Message::text(r#"{"type":"CloseStream"}"#))
-        .await?;
-    Ok(())
-}
-
 async fn send_audio(socket: &mut Socket, chunk: AudioChunk) -> Result<(), ChannelError> {
     if !chunk.data.is_empty() {
         socket.send(Message::Binary(chunk.data)).await?;
@@ -83,11 +76,24 @@ struct Session<'a> {
     audio: Audio<'a>,
     pcm: Pcm,
     ended: bool,
-    diarize: bool,
+    provider: &'a DeepgramSttProvider,
     pending_word_end: [Option<f64>; 2],
 }
 
 impl Session<'_> {
+    async fn close_input(&mut self) -> Result<(), ChannelError> {
+        if self.provider.config.is_flux() {
+            // CloseStream only drains updates on v2. Finalize any active turn first.
+            self.socket
+                .send(Message::text(r#"{"type":"ForceEndTurn"}"#))
+                .await?;
+        }
+        self.socket
+            .send(Message::text(r#"{"type":"CloseStream"}"#))
+            .await?;
+        Ok(())
+    }
+
     async fn next_result(mut self) -> Result<Option<(TranscriptionResult, Self)>, ChannelError> {
         loop {
             tokio::select! {
@@ -99,7 +105,7 @@ impl Session<'_> {
                         }
                         Message::Close(_) => return Ok(None),
                         Message::Text(text) => {
-                            if let Some(result) = decode(&text, self.diarize, &mut self.pending_word_end)? {
+                            if let Some(result) = decode(&text, self.provider.supports_diarization(), &mut self.pending_word_end)? {
                                 return Ok(Some((result, self)));
                             }
                         }
@@ -118,7 +124,7 @@ impl Session<'_> {
                         }
                         None => self.ended = true,
                     }
-                    if self.ended { close_input(&mut self.socket).await?; }
+                    if self.ended { self.close_input().await?; }
                 }
             }
         }
@@ -188,7 +194,7 @@ fn decode(
     }
 }
 
-pub(super) fn trace_endpoint(signal: &'static str) {
+fn trace_endpoint(signal: &'static str) {
     tracing::debug!(target: "roomkit_providers_deepgram::endpoint", signal, "Deepgram endpoint");
 }
 

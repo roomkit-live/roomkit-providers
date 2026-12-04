@@ -32,6 +32,7 @@ fn flux_uses_v2_turn_options_and_only_hints_the_multilingual_model() {
         config.model = model.into();
         let stt = DeepgramSttProvider::new(config.clone()).unwrap();
         assert_eq!(stt.streaming_url.path(), "/v2/listen");
+        assert!(stt.keeps_stream_across_turns());
         assert_eq!(
             stt.supports_language_override(),
             model == "flux-general-multi"
@@ -94,7 +95,9 @@ fn invalid_flux_options_fail_at_setup() {
 
 #[tokio::test]
 async fn flux_rejects_batch_and_unsupported_pcm_before_connecting() {
-    let stt = DeepgramSttProvider::new(config("flux-general-en")).unwrap();
+    let mut stt = DeepgramSttProvider::new(config("flux-general-en")).unwrap();
+    stt.batch_url = Url::parse("http://127.0.0.1:0").unwrap();
+    stt.streaming_url = Url::parse("ws://127.0.0.1:0").unwrap();
     let chunk = AudioChunk::new(Bytes::from_static(&[0, 0, 0, 0]));
     let err = stt
         .transcribe(SttAudio::Chunk(chunk.clone()), None)
@@ -158,20 +161,27 @@ async fn flux_drains_a_revised_turn_once_through_roomkit() {
         let (tcp, _) = server.accept().await.unwrap();
         let mut socket = accept_async(tcp).await.unwrap();
         assert!(socket.next().await.unwrap().unwrap().is_binary());
-        assert_eq!(
-            socket.next().await.unwrap().unwrap().into_text().unwrap(),
-            r#"{"type":"CloseStream"}"#
-        );
         for frame in [
             json!({"type":"Connected"}),
             event("StartOfTurn", "hi"),
             event("Update", "hi they"),
             event("EagerEndOfTurn", "hi they"),
             event("TurnResumed", "hi there"),
-            event("EndOfTurn", "Hi there."),
         ] {
             socket.send(Message::text(frame.to_string())).await.unwrap();
         }
+        assert_eq!(
+            socket.next().await.unwrap().unwrap().into_text().unwrap(),
+            r#"{"type":"ForceEndTurn"}"#
+        );
+        socket
+            .send(Message::text(event("EndOfTurn", "Hi there.").to_string()))
+            .await
+            .unwrap();
+        assert_eq!(
+            socket.next().await.unwrap().unwrap().into_text().unwrap(),
+            r#"{"type":"CloseStream"}"#
+        );
         socket.close(None).await.unwrap();
     });
     let audio = stream::iter([Ok(AudioChunk::new(Bytes::from_static(&[0, 0])))]);
@@ -180,6 +190,45 @@ async fn flux_drains_a_revised_turn_once_through_roomkit() {
         turns.next_turn().await.unwrap().as_deref(),
         Some("Hi there.")
     );
+    assert!(turns.next_turn().await.unwrap().is_none());
+    fake.await.unwrap();
+}
+
+#[tokio::test]
+async fn closing_after_a_confirmed_flux_turn_does_not_repeat_it() {
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut stt = DeepgramSttProvider::new(config("flux-general-en")).unwrap();
+    stt.streaming_url =
+        Url::parse(&format!("ws://{}/v2/listen", server.local_addr().unwrap())).unwrap();
+    let fake = tokio::spawn(async move {
+        let (tcp, _) = server.accept().await.unwrap();
+        let mut socket = accept_async(tcp).await.unwrap();
+        assert!(socket.next().await.unwrap().unwrap().is_binary());
+        socket
+            .send(Message::text(event("EndOfTurn", "Hello.").to_string()))
+            .await
+            .unwrap();
+        assert_eq!(
+            socket.next().await.unwrap().unwrap().into_text().unwrap(),
+            r#"{"type":"ForceEndTurn"}"#
+        );
+        socket
+            .send(Message::text(
+                r#"{"type":"Warning","code":"FORCE_END_TURN_NO_ACTIVE_TURN"}"#,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(
+            socket.next().await.unwrap().unwrap().into_text().unwrap(),
+            r#"{"type":"CloseStream"}"#
+        );
+        socket.close(None).await.unwrap();
+    });
+    let mut chunk = AudioChunk::new(Bytes::from_static(&[0, 0]));
+    chunk.is_final = true;
+    let mut turns =
+        DuplexTurns::new(stt.transcribe_stream(stream::iter([Ok(chunk)]).boxed(), None));
+    assert_eq!(turns.next_turn().await.unwrap().as_deref(), Some("Hello."));
     assert!(turns.next_turn().await.unwrap().is_none());
     fake.await.unwrap();
 }
