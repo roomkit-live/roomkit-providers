@@ -31,10 +31,10 @@ roomkit-core = { workspace = true }
 roomkit-providers-client = { workspace = true }
 # The base URL a configuration names, checked as Python checks it.
 roomkit-providers-http = { workspace = true }
-# The Markdown parser telegramify-markdown 1.4.2 renders on (through
-# pyromark 0.9.13, which builds 0.13.4), at its patched release 0.13.6
-# (RUSTSEC-2026-0414, RUSTSEC-2026-0433: wikilinks, which the rendering
-# never enables): the rendering is held to its events, case by case.
+# The Markdown parser telegramify-markdown 1.4.4 renders on, at the
+# release pyromark 0.10.9 builds, 0.13.6, past RUSTSEC-2026-0414 and
+# RUSTSEC-2026-0433 (wikilinks, which the rendering never enables): the
+# rendering is held to its events, case by case.
 pulldown-cmark = { version = "=0.13.6", default-features = false }
 # The URL and the headers of a request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given

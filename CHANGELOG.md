@@ -7,6 +7,13 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Telegram rendering follows telegramify-markdown 1.4.4, the version
+  an install of RoomKit's `telegram` extra takes (RMK-2468): a rich
+  message closes a spoiler left open at the end of its paragraph, heading
+  or table cell; a code block whose language leaves no room for its text
+  under the limit is sent whole as a rich message of its own, where the
+  text was sent unconverted; and a code block cut under the limit keeps
+  its `</code>` closing tag out of the text.
 - `SqliteStore` reads a row whose JSON text gives a key twice as its last
   value, in its first place, as RoomKit's Python models read it, with the
   roomkit-rs pin moved to 235ec0be for `roomkit_core::json::read`
@@ -311,7 +318,7 @@ nothing has been released yet.
   `TelegramConfig` and the readers of a webhook): RoomKit's Python
   `TelegramBotProvider` on the core's `TelegramProvider` (RFC Appendix
   A.13), the provider of RoomKit's Telegram channel. It renders a text's
-  Markdown as telegramify-markdown 1.4.2 does (ported on pulldown-cmark
+  Markdown as telegramify-markdown 1.4.4 does (ported on pulldown-cmark
   0.13.6, its MIT notice kept), splits it under 4096 UTF-16 units, sends a
   long code block as a document, a rich message's buttons as an inline
   keyboard, a media by its link or, for a `data:` URI, its bytes uploaded

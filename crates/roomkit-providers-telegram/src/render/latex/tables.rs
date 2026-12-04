@@ -1,5 +1,5 @@
 //! The tables of telegramify-markdown's LaTeX to Unicode conversion,
-//! as telegramify-markdown 1.4.2 builds them (MIT, Copyright (c) 2024
+//! as telegramify-markdown 1.4.4 builds them (MIT, Copyright (c) 2024
 //! Jasmine). Written by `scripts/generate_telegram_tables.py`: not
 //! edited by hand. Each table is sorted by its key, for a binary search.
 
