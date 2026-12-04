@@ -22,7 +22,6 @@ from __future__ import annotations
 import base64
 import binascii
 import copy
-import email.message
 import email.parser
 import email.policy
 import json
@@ -382,18 +381,23 @@ def _as_rust(value: str | None) -> str:
 MULTIPART = "multipart/form-data"
 
 
-def _head(raw: bytes) -> email.message.EmailMessage:
-    """Headers read as the capture reads a part's (Python's ``email``,
-    policy HTTP): a parameter as ``get_param`` gives it, a file's name as
-    ``get_filename`` does."""
-    return email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(raw + b"\r\n\r\n")
+def _boundary(content_type: str) -> str | None:
+    """The boundary a multipart body's content type names, as Python's
+    ``email`` reads it."""
+    message = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
+        b"Content-Type: " + content_type.encode() + b"\r\n\r\n"
+    )
+    return message.get_boundary()
 
 
 def _multipart(body: bytes, content_type: str) -> list[dict[str, Any]] | None:
-    """The parts of a multipart body, as the fixture writes them, in order:
-    a file's name, media type and bytes (base64), a field's text; None for
-    a body that does not read so."""
-    boundary = _head(b"Content-Type: " + content_type.encode()).get_boundary()
+    """The parts of a multipart body, as the fixture writes them, in order,
+    each as written, as the capture reads the one Python sent
+    (``multipart_form`` in ``scripts/wire_capture.py``): a file's name,
+    file name, media type (None where it has none) and bytes (base64); a
+    field's name, its media type where it has one, and its text. None for a
+    body that does not read so."""
+    boundary = _boundary(content_type)
     if boundary is None or not body.startswith(f"--{boundary}".encode()):
         return None
     between = f"\r\n--{boundary}".encode()
@@ -404,27 +408,64 @@ def _multipart(body: bytes, content_type: str) -> list[dict[str, Any]] | None:
             return None
         raw, rest = rest[2:end], rest[end + len(between) :]
         head, _, data = raw.partition(b"\r\n\r\n")
-        headers = dict(
-            (name.strip().lower(), value.strip())
-            for name, _, value in (line.partition(":") for line in head.decode().split("\r\n"))
-        )
-        read = _head(head)
-        name = read.get_param("name", header="content-disposition")
-        # A file's name as the capture writes it: between its quotes.
-        filename = read.get_param("filename", header="content-disposition", unquote=False)
-        if not isinstance(filename, str):
-            parts.append({"name": name, "text": data.decode(errors="replace")})
+        headers = _written_headers(head.decode())
+        disposition = headers.get("content-disposition", "")
+        part: dict[str, Any] = {"name": _written_parameter(disposition, "name")}
+        filename = _written_parameter(disposition, "filename")
+        if filename is None:
+            if "content-type" in headers:
+                part["content_type"] = headers["content-type"]
+            part["text"] = data.decode(errors="replace")
         else:
-            quoted = len(filename) >= 2 and filename[0] == filename[-1] == '"'
-            parts.append(
-                {
-                    "name": name,
-                    "filename": filename[1:-1] if quoted else filename,
-                    "content_type": headers.get("content-type"),
-                    "base64": base64.b64encode(data).decode(),
-                }
-            )
+            part["filename"] = filename
+            part["content_type"] = headers.get("content-type")
+            part["base64"] = base64.b64encode(data).decode()
+        parts.append(part)
     return parts
+
+
+def _written_headers(head: str) -> dict[str, str]:
+    """A part's headers, each on its line, by their names in lower case, the
+    first of a name kept, each value without the white space (space, tab)
+    at its ends, which HTTP does not count in a value."""
+    headers: dict[str, str] = {}
+    for line in head.split("\r\n"):
+        name, _, value = line.partition(":")
+        headers.setdefault(name.strip(" \t").lower(), value.strip(" \t"))
+    return headers
+
+
+def _written_parameter(value: str, wanted: str) -> str | None:
+    """The parameter ``wanted`` of a header's ``value``, as written: past the
+    value's first item, the first parameter named ``wanted``, in that case,
+    its value from past its ``=`` to the ``;`` that ends it, quotes and
+    backslashes kept, without the white space at its ends; ``""`` for a
+    parameter written without a ``=``; None where none is named so."""
+    for parameter in _split_parameters(value)[1:]:
+        name, _, written = parameter.partition("=")
+        if name.strip(" \t") == wanted:
+            return written.strip(" \t")
+    return None
+
+
+def _split_parameters(value: str) -> list[str]:
+    """``value`` split at each ``;`` outside a quoted string, in which a
+    backslash escapes the character after it: its first item, then each
+    parameter as written."""
+    pieces: list[str] = []
+    start, quoted, escaped = 0, False, False
+    for at, char in enumerate(value):
+        if escaped:
+            escaped = False
+        elif quoted and char == "\\":
+            escaped = True
+        elif char == '"':
+            quoted = not quoted
+        elif char == ";" and not quoted:
+            pieces.append(value[start:at])
+            start = at + 1
+    pieces.append(value[start:])
+    return pieces
 
 
 def _body_of(seen: Seen, sent: Any) -> Any:

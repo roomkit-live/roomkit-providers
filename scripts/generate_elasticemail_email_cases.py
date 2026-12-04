@@ -24,6 +24,7 @@ from capture_pins import pins_header
 from elasticemail_email_cases import CASES
 from roomkit.providers.elasticemail import ElasticEmailConfig, ElasticEmailProvider
 from wire_capture import (
+    MULTIPART_PARTS,
     Case,
     Wire,
     email_case,
@@ -62,7 +63,8 @@ NOTES = {
     ),
     "exchanges.request": (
         "What Python sent: the method, the whole URL, the body as the pairs of its form in "
-        "the order sent, an empty value kept, and the headers the provider decides: "
+        "the order sent, an empty value kept, or, for a form that carries a file, "
+        f"{MULTIPART_PARTS}, and the headers the provider decides: "
         "authorization, content-type and accept, each null where it was not sent. "
         "timeouts holds, in seconds, how long the request may wait to connect, for a "
         "read, for a write and for a connection of the pool."

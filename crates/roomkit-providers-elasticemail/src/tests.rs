@@ -17,7 +17,7 @@ use roomkit::{
     RoomKitOptions, SendEventOptions, TransportProvider, email_channel,
 };
 use roomkit_providers_client::harness::fake::{Body, Fake, Reply, Seen};
-use roomkit_providers_client::multipart::{Part, parsed};
+use roomkit_providers_client::multipart::{Written, parsed};
 use serde_json::{Value, json};
 
 use crate::{ElasticEmail, ElasticEmailConfig};
@@ -197,7 +197,13 @@ async fn a_composite_reaches_elastic_email_as_one_email_in_order() {
     let seen = fake.seen();
     assert_eq!(seen.len(), 1);
     let parts = parsed(&seen[0].body, &seen[0].headers["content-type"]).unwrap();
-    let field = |name: &str, text: String| Part::field(name, text);
+    // Each part as written: its name and file name within their quotes.
+    let field = |name: &str, text: String| Written {
+        name: Some(format!("\"{name}\"")),
+        filename: None,
+        content_type: None,
+        data: text.into_bytes(),
+    };
     let html = "<p>Your receipt</p>\n<p>receipt.pdf</p>\n\
                 <p><img src=\"https://cdn.example.com/a.png?w=1&amp;h=2\" alt=\"\"></p>"
         .to_owned();
@@ -211,12 +217,12 @@ async fn a_composite_reaches_elastic_email_as_one_email_in_order() {
             field("bodyText", format!("Your receipt\nreceipt.pdf\n{picture}")),
             field("bodyHtml", html),
             field("isTransactional", "true".to_owned()),
-            Part::file(
-                "filefoobarname",
-                "receipt.pdf",
-                "application/pdf",
-                b"%PDF-1.7".to_vec()
-            ),
+            Written {
+                name: Some("\"filefoobarname\"".to_owned()),
+                filename: Some("\"receipt.pdf\"".to_owned()),
+                content_type: Some("application/pdf".to_owned()),
+                data: b"%PDF-1.7".to_vec(),
+            },
         ]
     );
 }

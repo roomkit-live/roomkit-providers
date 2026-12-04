@@ -434,7 +434,12 @@ fn payload_of(body: Body) -> Result<Payload, ChannelError> {
         }),
         Body::Multipart { payload_json, file } => {
             let parts = [
-                multipart::Part::field("payload_json", payload_json),
+                // As discord.py's client (aiohttp) writes the document: a
+                // text, with its media type.
+                multipart::Part {
+                    content_type: Some("text/plain; charset=utf-8".to_owned()),
+                    ..multipart::Part::field("payload_json", payload_json)
+                },
                 multipart::Part::file(
                     "files[0]",
                     file.filename,

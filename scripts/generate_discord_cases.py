@@ -64,6 +64,7 @@ from roomkit.sources.base import SourceStatus
 from roomkit.sources.discord import DiscordGatewaySource
 from sms_capture import QUESTIONED_NOTE
 from wire_capture import (
+    MULTIPART_PARTS,
     Case,
     Measures,
     answered,
@@ -122,7 +123,7 @@ SEND_NOTES = {
     ),
     "exchanges.request": (
         "What Python sent, request by request: the method, the whole URL under Discord's "
-        "(https://discord.com/api/v10), the body as JSON, or its multipart parts, and the "
+        f"(https://discord.com/api/v10), the body as JSON, or {MULTIPART_PARTS}, and the "
         "headers: authorization (the token replaced by <config key>), content-type (without "
         "a multipart's boundary), accept (aiohttp's) and user-agent (discord.py's, naming the "
         "versions of discord.py, Python and aiohttp), each null where it was not sent. Every "

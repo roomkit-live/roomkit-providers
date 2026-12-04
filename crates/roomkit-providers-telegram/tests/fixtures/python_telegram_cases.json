@@ -11,11 +11,35 @@
   "environment": "Every TELEGRAM_* variable of the environment is removed before a case runs.",
   "config": "The keyword arguments of TelegramConfig. Every secret is a placeholder.",
   "request": "The method called (method) and its arguments: for send, the content of the event the room delivers (an agent's message in room-1) and the chat.",
-  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the JSON body as an object, or its multipart parts, and the headers the provider decides: authorization (a bearer's key replaced by <config key>, Basic credentials written decoded, as Basic <user>:<password>, the password replaced by <config key>), content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the JSON body as an object, or its multipart parts, each as written: its name and a file's file name as its Content-Disposition writes them, their quotes kept, and its media type as its Content-Type writes it, and the headers the provider decides: authorization (a bearer's key replaced by <config key>, Basic credentials written decoded, as Basic <user>:<password>, the password replaced by <config key>), content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
   "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
   "result": "What the method returned: a ProviderResult dumped as JSON; get_file's path or null (file_path); download_file's bytes as a list of integers or null (content); for set_webhook with then_verify, the result (set) and what verify_signature(b'{}', then_verify) then decided (verified), or the words of the error it raised."
  },
  "questioned": [],
+ "pins_file": "scripts/messaging_capture_requirements.txt",
+ "pins": {
+  "annotated-types": "0.8.0",
+  "anyio": "4.15.1",
+  "certifi": "2026.10.23",
+  "cffi": "2.1.1",
+  "h11": "0.16.0",
+  "httpcore": "1.0.9",
+  "httpcore2": "2.17.1",
+  "httpx": "0.28.1",
+  "httpx2": "2.17.1",
+  "idna": "3.18",
+  "pycparser": "3.0",
+  "pydantic": "2.13.5",
+  "pydantic-core": "2.46.5",
+  "pynacl": "1.6.2",
+  "pyromark": "0.9.13",
+  "python": "3.13.3",
+  "pyyaml": "6.0.3",
+  "telegramify-markdown": "1.4.2",
+  "truststore": "0.10.4",
+  "typing-extensions": "4.16.0",
+  "typing-inspection": "0.4.4"
+ },
  "cases": [
   {
    "name": "a_plain_text",
@@ -567,12 +591,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "document",
-         "filename": "app.pystep.py",
+         "name": "\"document\"",
+         "filename": "\"app.pystep.py\"",
          "content_type": "text/x-python",
          "base64": "IyBhcHAucHkKc3RlcF8wID0gMApzdGVwXzEgPSAxCnN0ZXBfMiA9IDIKc3RlcF8zID0gMwpzdGVwXzQgPSA0CnN0ZXBfNSA9IDUKc3RlcF82ID0gNgpzdGVwXzcgPSA3CnN0ZXBfOCA9IDgKc3RlcF85ID0gOQpzdGVwXzEwID0gMTAKc3RlcF8xMSA9IDExCnN0ZXBfMTIgPSAxMgpzdGVwXzEzID0gMTMKc3RlcF8xNCA9IDE0CnN0ZXBfMTUgPSAxNQpzdGVwXzE2ID0gMTYKc3RlcF8xNyA9IDE3CnN0ZXBfMTggPSAxOApzdGVwXzE5ID0gMTkKc3RlcF8yMCA9IDIwCnN0ZXBfMjEgPSAyMQpzdGVwXzIyID0gMjIKc3RlcF8yMyA9IDIzCnN0ZXBfMjQgPSAyNApzdGVwXzI1ID0gMjUKc3RlcF8yNiA9IDI2CnN0ZXBfMjcgPSAyNwpzdGVwXzI4ID0gMjgKc3RlcF8yOSA9IDI5CnN0ZXBfMzAgPSAzMApzdGVwXzMxID0gMzEKc3RlcF8zMiA9IDMyCnN0ZXBfMzMgPSAzMwpzdGVwXzM0ID0gMzQKc3RlcF8zNSA9IDM1CnN0ZXBfMzYgPSAzNgpzdGVwXzM3ID0gMzcKc3RlcF8zOCA9IDM4CnN0ZXBfMzkgPSAzOQpzdGVwXzQwID0gNDAKc3RlcF80MSA9IDQxCnN0ZXBfNDIgPSA0MgpzdGVwXzQzID0gNDMKc3RlcF80NCA9IDQ0"
         }
@@ -709,12 +733,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "document",
-         "filename": "readable.rs",
+         "name": "\"document\"",
+         "filename": "\"readable.rs\"",
          "content_type": "application/octet-stream",
          "base64": "c3RlcF8wID0gMApzdGVwXzEgPSAxCnN0ZXBfMiA9IDIKc3RlcF8zID0gMwpzdGVwXzQgPSA0CnN0ZXBfNSA9IDUKc3RlcF82ID0gNgpzdGVwXzcgPSA3CnN0ZXBfOCA9IDgKc3RlcF85ID0gOQpzdGVwXzEwID0gMTAKc3RlcF8xMSA9IDExCnN0ZXBfMTIgPSAxMgpzdGVwXzEzID0gMTMKc3RlcF8xNCA9IDE0CnN0ZXBfMTUgPSAxNQpzdGVwXzE2ID0gMTYKc3RlcF8xNyA9IDE3CnN0ZXBfMTggPSAxOApzdGVwXzE5ID0gMTkKc3RlcF8yMCA9IDIwCnN0ZXBfMjEgPSAyMQpzdGVwXzIyID0gMjIKc3RlcF8yMyA9IDIzCnN0ZXBfMjQgPSAyNApzdGVwXzI1ID0gMjUKc3RlcF8yNiA9IDI2CnN0ZXBfMjcgPSAyNwpzdGVwXzI4ID0gMjgKc3RlcF8yOSA9IDI5CnN0ZXBfMzAgPSAzMApzdGVwXzMxID0gMzEKc3RlcF8zMiA9IDMyCnN0ZXBfMzMgPSAzMwpzdGVwXzM0ID0gMzQKc3RlcF8zNSA9IDM1CnN0ZXBfMzYgPSAzNgpzdGVwXzM3ID0gMzcKc3RlcF8zOCA9IDM4CnN0ZXBfMzkgPSAzOQpzdGVwXzQwID0gNDAKc3RlcF80MSA9IDQxCnN0ZXBfNDIgPSA0MgpzdGVwXzQzID0gNDMKc3RlcF80NCA9IDQ0"
         }
@@ -835,12 +859,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "document",
-         "filename": "readable.txt",
+         "name": "\"document\"",
+         "filename": "\"readable.txt\"",
          "content_type": "text/plain",
          "base64": "c3RlcF8wID0gMApzdGVwXzEgPSAxCnN0ZXBfMiA9IDIKc3RlcF8zID0gMwpzdGVwXzQgPSA0CnN0ZXBfNSA9IDUKc3RlcF82ID0gNgpzdGVwXzcgPSA3CnN0ZXBfOCA9IDgKc3RlcF85ID0gOQpzdGVwXzEwID0gMTAKc3RlcF8xMSA9IDExCnN0ZXBfMTIgPSAxMgpzdGVwXzEzID0gMTMKc3RlcF8xNCA9IDE0CnN0ZXBfMTUgPSAxNQpzdGVwXzE2ID0gMTYKc3RlcF8xNyA9IDE3CnN0ZXBfMTggPSAxOApzdGVwXzE5ID0gMTkKc3RlcF8yMCA9IDIwCnN0ZXBfMjEgPSAyMQpzdGVwXzIyID0gMjIKc3RlcF8yMyA9IDIzCnN0ZXBfMjQgPSAyNApzdGVwXzI1ID0gMjUKc3RlcF8yNiA9IDI2CnN0ZXBfMjcgPSAyNwpzdGVwXzI4ID0gMjgKc3RlcF8yOSA9IDI5CnN0ZXBfMzAgPSAzMApzdGVwXzMxID0gMzEKc3RlcF8zMiA9IDMyCnN0ZXBfMzMgPSAzMwpzdGVwXzM0ID0gMzQKc3RlcF8zNSA9IDM1CnN0ZXBfMzYgPSAzNgpzdGVwXzM3ID0gMzcKc3RlcF8zOCA9IDM4CnN0ZXBfMzkgPSAzOQpzdGVwXzQwID0gNDAKc3RlcF80MSA9IDQxCnN0ZXBfNDIgPSA0MgpzdGVwXzQzID0gNDMKc3RlcF80NCA9IDQ0"
         }
@@ -1542,16 +1566,16 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "caption",
+         "name": "\"caption\"",
          "text": "Look"
         },
         {
-         "name": "photo",
-         "filename": "attachment.png",
+         "name": "\"photo\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -3999,16 +4023,16 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "caption",
+         "name": "\"caption\"",
          "text": "Look"
         },
         {
-         "name": "photo",
-         "filename": "attachment.png",
+         "name": "\"photo\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -4095,16 +4119,16 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "caption",
+         "name": "\"caption\"",
          "text": "Invoice"
         },
         {
-         "name": "document",
-         "filename": "invoice.pdf",
+         "name": "\"document\"",
+         "filename": "\"invoice.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjQ="
         }
@@ -4189,12 +4213,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "document",
-         "filename": "attachment.pdf",
+         "name": "\"document\"",
+         "filename": "\"attachment.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjQ="
         }
@@ -4279,12 +4303,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "document",
-         "filename": "attachment.plain",
+         "name": "\"document\"",
+         "filename": "\"attachment.plain\"",
          "content_type": "text/plain",
          "base64": "Q2Fmw6kgL21lbnUgMTAwJQ=="
         }
@@ -4369,12 +4393,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "photo",
-         "filename": "attachment.png",
+         "name": "\"photo\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -4459,12 +4483,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "photo",
-         "filename": "attachment.png",
+         "name": "\"photo\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -4549,12 +4573,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "photo",
-         "filename": "attachment.png%09",
+         "name": "\"photo\"",
+         "filename": "\"attachment.png%09\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -4640,12 +4664,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "photo",
-         "filename": "say %22cheese%22.png",
+         "name": "\"photo\"",
+         "filename": "\"say %22cheese%22.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -4729,12 +4753,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "video",
-         "filename": "attachment.mp4",
+         "name": "\"video\"",
+         "filename": "\"attachment.mp4\"",
          "content_type": "video/mp4",
          "base64": "AAAAGGZ0eXBtcDQy"
         }
@@ -4818,12 +4842,12 @@
       "body": {
        "multipart": [
         {
-         "name": "chat_id",
+         "name": "\"chat_id\"",
          "text": "-100777"
         },
         {
-         "name": "audio",
-         "filename": "attachment.ogg",
+         "name": "\"audio\"",
+         "filename": "\"attachment.ogg\"",
          "content_type": "audio/ogg",
          "base64": "T2dnUw=="
         }

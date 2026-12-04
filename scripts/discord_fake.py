@@ -99,7 +99,8 @@ def written_request(method: str, target: str, headers: Any, content: bytes) -> d
         body["nonce"] = drawn_nonce(body["nonce"])
     if isinstance(body, dict) and "multipart" in body:
         for part in body["multipart"]:
-            if part["name"] == "payload_json":
+            # A part's name as written, quoted (``multipart_form``).
+            if part["name"] == '"payload_json"':
                 part["text"] = without_nonce(part["text"])
     return written
 

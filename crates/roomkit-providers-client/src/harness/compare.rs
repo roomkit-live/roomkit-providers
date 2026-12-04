@@ -37,21 +37,25 @@ fn read_body(seen: &Seen, sent: Option<&Value>) -> Option<Value> {
     Some(serde_json::json!({"form": pairs.collect::<Vec<_>>()}))
 }
 
-/// A part of a multipart body as the fixture writes it: a file's name,
-/// media type and bytes (base64), a field's text.
-fn part_written(part: &multipart::Part) -> Value {
-    match &part.filename {
-        Some(filename) => serde_json::json!({
-            "name": part.name,
-            "filename": filename,
-            "content_type": part.content_type,
-            "base64": STANDARD.encode(&part.data),
-        }),
-        None => serde_json::json!({
-            "name": part.name,
-            "text": String::from_utf8_lossy(&part.data),
-        }),
+/// A part of a multipart body as the fixture writes it, its members in the
+/// fixture's order, each name and media type as written: a file's name,
+/// file name, media type (null where it has none) and bytes (base64); a
+/// field's name, its media type where it has one, and its text.
+fn part_written(part: &multipart::Written) -> Value {
+    let mut written = serde_json::Map::new();
+    written.insert("name".to_owned(), part.name.clone().into());
+    if let Some(filename) = &part.filename {
+        written.insert("filename".to_owned(), filename.as_str().into());
+        written.insert("content_type".to_owned(), part.content_type.clone().into());
+        written.insert("base64".to_owned(), STANDARD.encode(&part.data).into());
+        return Value::Object(written);
     }
+    if let Some(content_type) = &part.content_type {
+        written.insert("content_type".to_owned(), content_type.as_str().into());
+    }
+    let text = String::from_utf8_lossy(&part.data);
+    written.insert("text".to_owned(), text.into_owned().into());
+    Value::Object(written)
 }
 
 /// What a fixture writes in place of a nonce Python drew: a number of 64

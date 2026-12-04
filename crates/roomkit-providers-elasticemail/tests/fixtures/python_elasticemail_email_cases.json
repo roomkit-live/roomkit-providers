@@ -11,7 +11,7 @@
   "environment": "Every ELASTICEMAIL_* variable of the environment is removed before a case runs.",
   "config": "The keyword arguments of ElasticEmailConfig. The key is a placeholder; it rides the body, as apikey, written as it was sent.",
   "request": "What the channel hands send(event, to, from_, subject): the content of the event the room delivers (an agent's message in room-1), the recipient, and the sender and subject, null where the channel passes none.",
-  "exchanges.request": "What Python sent: the method, the whole URL, the body as the pairs of its form in the order sent, an empty value kept, and the headers the provider decides: authorization, content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "exchanges.request": "What Python sent: the method, the whole URL, the body as the pairs of its form in the order sent, an empty value kept, or, for a form that carries a file, its multipart parts, each as written: its name and a file's file name as its Content-Disposition writes them, their quotes kept, and its media type as its Content-Type writes it, and the headers the provider decides: authorization, content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
   "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out."
  },
  "questioned": [],
@@ -1791,36 +1791,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "attachment.png"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "attachment.png",
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -1903,40 +1903,40 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": "Photos"
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "Vu"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "fromName",
+         "name": "\"fromName\"",
          "text": "The Desk"
         },
         {
-         "name": "filefoobarname",
-         "filename": "\u00e9.png",
+         "name": "\"filefoobarname\"",
+         "filename": "\"\u00e9.png\"",
          "content_type": "image/PNG",
          "base64": "iVBORw0KGgo="
         }
@@ -2017,36 +2017,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "Your report"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "attachment.pdf",
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjc="
         }
@@ -2127,36 +2127,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "report.pdf"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "report.pdf",
+         "name": "\"filefoobarname\"",
+         "filename": "\"report.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjc="
         }
@@ -2236,36 +2236,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "attachment.png "
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "attachment.png ",
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.png \"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         }
@@ -2345,36 +2345,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "attachment.plain"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "attachment.plain",
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.plain\"",
          "content_type": "text/plain",
          "base64": "aGVsbG8gd29ybGQ="
         }
@@ -2454,36 +2454,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "attachment.plain"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "attachment.plain",
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.plain\"",
          "content_type": "text/plain",
          "base64": "YWJjZA=="
         }
@@ -2564,36 +2564,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "a \"b\"\\c\t.txt"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "a %22b%22\\\\c%09.txt",
+         "name": "\"filefoobarname\"",
+         "filename": "\"a %22b%22\\\\c%09.txt\"",
          "content_type": "text/plain",
          "base64": "JVBERi0xLjc="
         }
@@ -2713,42 +2713,42 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "Here it is:\nall of it\nattachment.png\nhttps://cdn.example.com/a.png?w=1&h=2\nattachment.pdf\nBye"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": "<p>Here it is:<br>all of it</p>\n<p>attachment.png</p>\n<p><img src=\"https://cdn.example.com/a.png?w=1&amp;h=2\" alt=\"b.png\"></p>\n<p>attachment.pdf</p>\n<b>Thanks</b>\n<p>Bye</p>"
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "attachment.png",
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgo="
         },
         {
-         "name": "filefoobarname",
-         "filename": "attachment.pdf",
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjc="
         }
@@ -2842,36 +2842,36 @@
       "body": {
        "multipart": [
         {
-         "name": "apikey",
+         "name": "\"apikey\"",
          "text": "placeholder-not-a-key"
         },
         {
-         "name": "from",
+         "name": "\"from\"",
          "text": "desk@example.com"
         },
         {
-         "name": "to",
+         "name": "\"to\"",
          "text": "alice@example.com"
         },
         {
-         "name": "subject",
+         "name": "\"subject\"",
          "text": ""
         },
         {
-         "name": "bodyText",
+         "name": "\"bodyText\"",
          "text": "Look:\nr.pdf\nhere"
         },
         {
-         "name": "bodyHtml",
+         "name": "\"bodyHtml\"",
          "text": ""
         },
         {
-         "name": "isTransactional",
+         "name": "\"isTransactional\"",
          "text": "true"
         },
         {
-         "name": "filefoobarname",
-         "filename": "r.pdf",
+         "name": "\"filefoobarname\"",
+         "filename": "\"r.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjc="
         }
