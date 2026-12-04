@@ -44,13 +44,15 @@ tokio-tungstenite = { workspace = true }
 # example when it serves, and the process the web chat's check reads its
 # page's script with (web_chat.rs, `node --check`).
 [dev-dependencies]
+roomkit-providers-deepgram = { path = "../crates/roomkit-providers-deepgram" }
+roomkit-providers-elevenlabs = { path = "../crates/roomkit-providers-elevenlabs" }
 roomkit-providers-gemini = { path = "../crates/roomkit-providers-gemini", features = ["live"] }
 roomkit-realtime = { workspace = true }
 roomkit-providers-websocket = { path = "../crates/roomkit-providers-websocket" }
 roomkit-providers-openai = { path = "../crates/roomkit-providers-openai", features = ["live"] }
 # The MCP example's (mcp_tools.rs), which starts itself as its MCP server.
 roomkit-mcp = { workspace = true }
-tokio = { workspace = true, features = ["process", "signal"] }
+tokio = { workspace = true, features = ["process", "signal", "io-std"] }
 
 [lints]
 workspace = true
@@ -129,4 +131,9 @@ required-features = ["local-audio"]
 [[example]]
 name = "realtime_voice_openai_image"
 path = "gpt_live/realtime_voice_openai_image.rs"
+required-features = ["local-audio"]
+
+[[example]]
+name = "voice_local_agent"
+path = "voice_local_agent/main.rs"
 required-features = ["local-audio"]

@@ -370,6 +370,30 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 
 ## Standalone speech examples
 
+### Talk to Claude with Deepgram and ElevenLabs
+
+The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
+to transcribe each turn, Claude Sonnet 5.5 to answer in a RoomKit room, and
+Eleven v4 Turbo to stream the reply to your speaker. The room keeps the
+conversation history until you exit.
+
+Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`.
+Install FFmpeg's `ffplay` for playback. On Debian or Ubuntu the microphone build
+also needs `pkg-config` and `libasound2-dev`. Run from the repository root:
+
+```sh
+cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_local_agent
+```
+
+When `Listening` appears, speak and press Enter to send your turn (up to
+60 seconds). The microphone reopens when the reply finishes. Press Ctrl+D
+at the listening prompt to quit. Recognition defaults to French. Set
+`STT_LANGUAGE=en` for English. Use `DEEPGRAM_MODEL`, `ANTHROPIC_MODEL`,
+`ELEVENLABS_MODEL_ID` or `ELEVENLABS_VOICE_ID` to select another model or voice.
+
+Append `-- --pcm question.pcm` to send one recording and hear its reply.
+The file must contain little-endian signed 16-bit mono PCM at 16 kHz.
+
 ### ElevenLabs speaker synthesis
 
 With `ELEVENLABS_API_KEY` exported and FFmpeg's `ffplay` on the path, speak a sentence on the default output device:

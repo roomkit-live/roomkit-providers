@@ -4998,6 +4998,8 @@ dependencies = [
  "roomkit-ai",
  "roomkit-mcp",
  "roomkit-providers-anthropic",
+ "roomkit-providers-deepgram",
+ "roomkit-providers-elevenlabs",
  "roomkit-providers-gemini",
  "roomkit-providers-local-audio",
  "roomkit-providers-openai",
