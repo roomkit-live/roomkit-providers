@@ -189,7 +189,7 @@ impl Shared {
     }
 
     /// How many statuses the source handed on.
-    #[cfg(any(test, feature = "replay"))]
+    #[cfg(feature = "replay")]
     pub(crate) fn statuses_handed(&self) -> usize {
         self.statuses.load(Ordering::SeqCst)
     }
