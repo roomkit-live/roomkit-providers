@@ -1,0 +1,117 @@
+//! Exercise Jev's batched judgments through room delivery and streamed synthesis.
+use super::{Assistant, Conversation, ReplyTiming, playback};
+use futures_util::TryStreamExt;
+use roomkit::ChannelError;
+use roomkit_ai::{
+    AiRole, MockAiProvider, MockAiProviderOptions, MockClassifier, MockClassifierOptions,
+    classifiers::{Script, ScriptedAnswer},
+};
+use std::sync::Arc;
+
+fn model(reply: &str) -> MockAiProvider {
+    MockAiProvider::new(MockAiProviderOptions {
+        responses: vec![reply.into()],
+        streaming: true,
+        ..Default::default()
+    })
+}
+
+fn judgment(complexity: &str, judgments: &[(&str, f64)]) -> Script {
+    let script: Script = judgments
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), ScriptedAnswer::Number(*value)))
+        .collect();
+    script.insert("complexity", ScriptedAnswer::Text(complexity.into()));
+    script
+}
+
+async fn speak(room: &Conversation, text: &str) -> Result<Option<String>, ChannelError> {
+    let turn = room
+        .start(text.into(), Arc::new(ReplyTiming::new()))
+        .await?;
+    let mut spoken = None;
+    playback::deliver(room, &turn.handle, turn.text, |text| async {
+        spoken = Some(text.try_collect::<Vec<_>>().await?.concat());
+        Ok(())
+    })
+    .await?;
+    Ok(spoken)
+}
+
+#[tokio::test]
+async fn one_decision_per_turn_routes_speech_and_keeps_silent_context() -> Result<(), ChannelError>
+{
+    let classifier = MockClassifier::new(MockClassifierOptions {
+        answers: vec![
+            judgment("simple", &[("directness", 3.0)]),
+            judgment("complex", &[("listen_request", 1.0)]),
+            judgment("simple", &[]),
+            judgment("complex", &[("directness", 3.0), ("asked_me", 1.0)]),
+        ],
+        ..Default::default()
+    });
+    let simple = model("Hello.");
+    let complex = model("The train is quicker.");
+    let room = Conversation::open(Assistant::Routed {
+        simple: simple.clone(),
+        complex: complex.clone(),
+        classifier: Arc::new(classifier.clone()),
+    })
+    .await?;
+    let context = "The meeting is at the library.";
+    assert_eq!(speak(&room, "Hi Claude.").await?.as_deref(), Some("Hello."));
+    assert_eq!(speak(&room, "Listen for now.").await?, None);
+    assert_eq!(speak(&room, context).await?, None);
+    assert_eq!(
+        speak(&room, "Claude, compare train and bus for the meeting.")
+            .await?
+            .as_deref(),
+        Some("The train is quicker.")
+    );
+    room.close().await?;
+    let calls = classifier.calls();
+    assert_eq!(calls.len(), 4);
+    assert!(
+        calls.iter().all(
+            |(_, batch)| batch.get("complexity").is_some() && batch.get("directness").is_some()
+        )
+    );
+    assert_eq!(simple.calls().len(), 1);
+    let calls = complex.calls();
+    assert_eq!(calls.len(), 1);
+    assert!(
+        calls[0]
+            .messages
+            .iter()
+            .any(|m| m.role == AiRole::User && m.text().contains(context))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_failed_judgment_after_a_complex_turn_uses_the_default_model() -> Result<(), ChannelError>
+{
+    let classifier = MockClassifier::new(MockClassifierOptions {
+        answers: vec![
+            judgment("complex", &[("directness", 3.0)]),
+            judgment("unknown", &[]),
+        ],
+        ..Default::default()
+    });
+    let room = Conversation::open(Assistant::Routed {
+        simple: model("Default answer."),
+        complex: model("Complex answer."),
+        classifier: Arc::new(classifier.clone()),
+    })
+    .await?;
+    assert_eq!(
+        speak(&room, "Compare the plans.").await?.as_deref(),
+        Some("Complex answer.")
+    );
+    assert_eq!(
+        speak(&room, "Hello again.").await?.as_deref(),
+        Some("Default answer.")
+    );
+    assert_eq!(classifier.calls().len(), 2);
+    room.close().await
+}

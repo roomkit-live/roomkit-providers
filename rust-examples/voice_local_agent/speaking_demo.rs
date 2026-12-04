@@ -1,5 +1,7 @@
 //! Three final STT transcripts in one room. Only the direct question goes to synthesis.
-use super::{conversation::Conversation, output::Text, playback, timing::ReplyTiming};
+use super::{
+    assistant::Assistant, conversation::Conversation, output::Text, playback, timing::ReplyTiming,
+};
 use futures_util::{StreamExt, TryStreamExt, stream};
 use roomkit::{
     ChannelError,
@@ -35,7 +37,7 @@ pub(super) async fn run() -> Result<(), ChannelError> {
         streaming: true,
         ..Default::default()
     });
-    let room = Conversation::open(model.clone(), Some(Arc::new(policy))).await?;
+    let room = Conversation::open(Assistant::Fixed(model.clone(), Some(Arc::new(policy)))).await?;
     let mut synthesized = Vec::new();
     println!("Offline demo | scripted STT, classifier, language model and speech output");
     let result = replay(&room, &mut synthesized).await;
@@ -111,7 +113,7 @@ mod tests {
             responses: vec![String::new()],
             ..Default::default()
         });
-        let room = Conversation::open(model, Some(Arc::new(policy))).await?;
+        let room = Conversation::open(Assistant::Fixed(model, Some(Arc::new(policy)))).await?;
         for (words, silent) in [("Just listen.", true), (QUESTION, false)] {
             let turn = room
                 .start(words.into(), Arc::new(ReplyTiming::new()))

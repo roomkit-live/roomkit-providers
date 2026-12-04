@@ -146,6 +146,9 @@ nothing has been released yet.
 
 ### Added
 
+- The local voice agent can route complex turns to a second Claude model with
+  `ANTHROPIC_COMPLEX_MODEL`, using the same Jev call that decides whether to speak.
+
 - The Jev classifier answers RoomKit’s yes/no, choice and score questions. Set
   `CLASSIFIER=jev` in the local voice agent to let it decide when Claude speaks.
 

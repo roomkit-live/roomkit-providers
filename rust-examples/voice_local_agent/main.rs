@@ -4,6 +4,7 @@
     reason = "show the transcript and the agent's reply"
 )]
 
+mod assistant;
 mod conversation;
 mod decisions;
 mod deepgram;
@@ -13,11 +14,15 @@ mod input_level;
 mod output;
 mod playback;
 mod recognition;
+mod routing;
+#[cfg(test)]
+mod routing_tests;
 mod speaking_demo;
 #[cfg(test)]
 mod stream_tests;
 mod timing;
 
+use assistant::Assistant;
 use conversation::Conversation;
 use device::Device;
 use recognition::RecognitionTiming;
@@ -25,8 +30,6 @@ use roomkit::{
     ChannelError,
     voice::{TtsProvider, pipeline::DuplexTurns},
 };
-use roomkit_ai::AiProvider;
-use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use std::{env, sync::Arc, time::Instant};
 use timing::ReplyTiming;
@@ -44,8 +47,7 @@ async fn main() -> Result<(), ChannelError> {
     };
     let stt = deepgram::open()?;
 
-    let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| DEFAULT_MODEL.into());
-    let claude = Anthropic::new(AnthropicConfig::new(env::var("ANTHROPIC_API_KEY")?, model))?;
+    let assistant = Assistant::from_env()?;
     let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
     config.stream_input = true;
     config.output_format = "pcm_16000".into();
@@ -55,11 +57,7 @@ async fn main() -> Result<(), ChannelError> {
     let tts = ElevenLabsTtsProvider::new(config)?;
     let voice = env::var("ELEVENLABS_VOICE_ID").ok();
 
-    println!(
-        "LLM: {} (requested reasoning effort: {REASONING_EFFORT})",
-        claude.model_name()
-    );
-    let room = Conversation::open(claude, decisions::from_env()?).await?;
+    let room = Conversation::open(assistant).await?;
     let session = room.session()?;
     let (device, audio) = Device::open(Arc::clone(&session), audio).await?;
     let recognition = RecognitionTiming::default();

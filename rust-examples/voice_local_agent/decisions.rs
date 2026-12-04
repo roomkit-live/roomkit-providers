@@ -3,32 +3,11 @@ use roomkit::{
     ChannelError, HookOptions, HookTrigger, RoomKit,
     model::{ChannelId, EventId, HookResult, RoomContext, hook::AllowOptions},
 };
-use roomkit_ai::{
-    ClassifierSpeakPolicy, ClassifierSpeakPolicyOptions, SpeakDecisionEvent, SpeakPolicy,
-    speaking::SpeakMode,
-};
-use roomkit_providers_jev::{JevClassifier, JevClassifierOptions};
-use std::{env, sync::Arc};
+use roomkit_ai::{SpeakDecision, SpeakDecisionEvent, speaking::SpeakMode};
 use tokio::sync::watch;
 
-pub(super) fn from_env() -> Result<Option<Arc<dyn SpeakPolicy>>, ChannelError> {
-    match env::var("CLASSIFIER") {
-        Err(env::VarError::NotPresent) => Ok(None),
-        Ok(name) if name == "jev" => {
-            let classifier = JevClassifier::new(None, JevClassifierOptions::default())?;
-            let policy = ClassifierSpeakPolicy::new(
-                Arc::new(classifier),
-                "Claude",
-                ClassifierSpeakPolicyOptions::default(),
-            )?;
-            println!("Speaking policy | Jev | listening for Claude");
-            Ok(Some(Arc::new(policy)))
-        }
-        _ => Err("set CLASSIFIER=jev to enable the speaking policy, or leave it unset".into()),
-    }
-}
-
-pub(super) struct Decisions(watch::Receiver<Option<EventId>>);
+#[derive(Clone)]
+pub(super) struct Decisions(watch::Receiver<Option<(EventId, SpeakDecision)>>);
 
 impl Decisions {
     pub(super) fn observe(kit: &RoomKit, assistant: &ChannelId) -> Result<Self, ChannelError> {
@@ -45,9 +24,7 @@ impl Decisions {
                         "Decision | {mode:?} | {} | {:.0} ms",
                         report.decision.reason, report.duration_ms
                     );
-                    tx.send_replace(
-                        (mode == SpeakMode::Silent).then(|| report.event.snapshot().id),
-                    );
+                    tx.send_replace(Some((report.event.snapshot().id, report.decision)));
                 }
                 std::future::ready(HookResult::allow(AllowOptions::default()))
             },
@@ -56,7 +33,16 @@ impl Decisions {
         Ok(Self(rx))
     }
 
+    pub(super) fn for_event(&self, event: &EventId) -> Option<SpeakDecision> {
+        self.0
+            .borrow()
+            .as_ref()
+            .filter(|(id, _)| id == event)
+            .map(|(_, decision)| decision.clone())
+    }
+
     pub(super) fn is_silent(&self, event: &EventId) -> bool {
-        self.0.borrow().as_ref() == Some(event)
+        self.for_event(event)
+            .is_some_and(|d| d.mode == SpeakMode::Silent)
     }
 }

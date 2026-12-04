@@ -1,5 +1,6 @@
 //! Use one room for the conversation so the assistant sees previous turns.
 use super::{
+    assistant::Assistant,
     decisions::Decisions,
     output::{Text, VoiceOutput},
     timing::ReplyTiming,
@@ -13,7 +14,7 @@ use roomkit::{
         ParticipantId, RoomEvent, RoomId, TextContent, Visibility,
     },
 };
-use roomkit_ai::{AiChannel, AiChannelOptions, AiProvider, SpeakPolicy};
+use roomkit_ai::AiProvider;
 use std::sync::Arc;
 
 pub(super) struct VoiceTurn {
@@ -33,25 +34,14 @@ pub(super) struct Conversation {
 
 impl Conversation {
     pub(super) async fn open(
-        provider: impl AiProvider + 'static,
-        speak_policy: Option<Arc<dyn SpeakPolicy>>,
+        models: Assistant<impl AiProvider + 'static>,
     ) -> Result<Self, ChannelError> {
         let kit = RoomKit::new(roomkit::RoomKitOptions::default());
         let input = ChannelId::new("transcript")?;
         let assistant = ChannelId::new("claude")?;
-        let decisions = speak_policy
-            .as_ref()
-            .map(|_| Decisions::observe(&kit, &assistant))
-            .transpose()?;
-        let agent = AiChannel::new(assistant.clone(), provider, AiChannelOptions {
-            speak_policy,
-            reasoning_effort: Some(super::REASONING_EFFORT.into()),
-            system_prompt: Some("You are a voice assistant. Reply in the user's language, in one or two short sentences suitable for speaking aloud.".into()),
-            ..Default::default()
-        })?;
         let output = VoiceOutput::new(input.clone());
         kit.register_channel(output.clone())?;
-        kit.register_channel(agent)?;
+        let decisions = models.register(&kit, &assistant)?;
         let room = RoomId::new("local-voice")?;
         kit.create_room(CreateRoomOptions {
             room_id: Some(room.clone()),
@@ -213,7 +203,7 @@ mod tests {
             responses: vec!["One two three four five six.".into(), "Hello.".into()],
             ..Default::default()
         });
-        let room = Conversation::open(mock.clone(), None).await?;
+        let room = Conversation::open(Assistant::Fixed(mock.clone(), None)).await?;
         let session = room.session()?;
         let first = room.reply("Count aloud".into()).await?;
         room.interrupted(&first, 1200, None, &session).await?;
@@ -241,7 +231,7 @@ mod tests {
             responses: vec!["Unheard reply.".into(), "Hello.".into()],
             ..Default::default()
         });
-        let room = Conversation::open(mock.clone(), None).await?;
+        let room = Conversation::open(Assistant::Fixed(mock.clone(), None)).await?;
         let answer = room.reply("Count".into()).await?;
         room.superseded(&answer).await?;
         room.reply("Say hello".into()).await?;
@@ -263,7 +253,7 @@ mod tests {
             responses: vec!["Hello Ada.".into(), "Your name is Ada.".into()],
             ..Default::default()
         });
-        let room = Conversation::open(mock.clone(), None).await?;
+        let room = Conversation::open(Assistant::Fixed(mock.clone(), None)).await?;
         assert_eq!(
             room.reply("My name is Ada.".into()).await?.content,
             EventContent::Text(TextContent::new("Hello Ada."))

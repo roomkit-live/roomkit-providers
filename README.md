@@ -409,6 +409,22 @@ Try “Claude, just listen for now”, then “The meeting is in the library”,
 then “Claude, where is the meeting?” The room keeps the first two turns
 as context. Each decision prints its reason and elapsed time.
 
+To route spoken replies between two Claude models, set `ANTHROPIC_COMPLEX_MODEL`.
+This enables Jev and requires the same `TYPESAFE_API_KEY`. Jev judges complexity
+in the same request as the speaking decision. The terminal prints the decision
+time and, for spoken turns, the selected model.
+
+```sh
+ANTHROPIC_COMPLEX_MODEL=claude-sonnet-5-5 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent
+```
+
+Try “Claude, what is the capital of France?” and then “Claude, compare the
+trade-offs of taking the train or driving to the meeting.” Simple requests
+use `ANTHROPIC_MODEL` (Haiku by default). Complex requests use the second
+model. Both see the same room history. A silent turn skips generation and
+synthesis. If a speaking turn has no complexity judgment, it uses the
+default model.
+
 When `Listening` appears, speak normally. By default, Nova-3 detects the pause at
 the end of your utterance after 600 ms of silence, or a 1.2 s gap after the last
 finalized word when background sound masks the silence. The microphone stays open while
