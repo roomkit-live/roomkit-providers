@@ -58,46 +58,70 @@ fn part_written(part: &multipart::Part) -> Value {
 /// random bits, in its decimal digits, which no replay draws again.
 const NONCE: &str = "<nonce>";
 
+/// The nonces of a case's messages, each the decimal digits of a number of
+/// 64 bits: a message sent again carries the nonce it was sent with, and a
+/// message sent after one Discord took (a composite's next part) carries
+/// one drawn anew, which Discord would otherwise answer with the message it
+/// took (`enforce_nonce`).
+#[derive(Default)]
+struct Nonces {
+    /// The nonce of the message being sent: the first seen since the last
+    /// one Discord took.
+    current: Option<String>,
+    /// The nonces of the messages Discord took.
+    taken: Vec<String>,
+}
+
+impl Nonces {
+    /// Whether `nonce` is the one of the message being sent, which the
+    /// first seen of it is where it was drawn anew.
+    fn carried(&mut self, nonce: &str) -> bool {
+        if let Some(current) = &self.current {
+            return current == nonce;
+        }
+        if self.taken.iter().any(|taken| taken == nonce) {
+            return false;
+        }
+        self.current = Some(nonce.to_owned());
+        true
+    }
+
+    /// Discord took the message being sent: the next one is drawn anew.
+    fn sent(&mut self) {
+        self.taken.extend(self.current.take());
+    }
+}
+
 /// Writes [`NONCE`] into `given`, a body the provider sent, wherever
 /// `expected`, the body Python sent, writes it and `given` holds the
-/// case's nonce in its place: the decimal digits of a number of 64 bits,
-/// the same in each request of the case, as a message sent again carries
-/// the nonce it was sent with (`drawn`, the first one seen). A text that
-/// holds one, as a multipart's `payload_json` part, is compared around it.
-/// Anything else is left as sent, and compared as it is.
-fn name_nonces(expected: &Value, given: &mut Value, drawn: &mut Option<String>) {
+/// message's nonce in its place ([`Nonces`]). A text that holds one, as a
+/// multipart's `payload_json` part, is compared around it. Anything else is
+/// left as sent, and compared as it is.
+fn name_nonces(expected: &Value, given: &mut Value, nonces: &mut Nonces) {
     match (expected, given) {
         (Value::String(expected), Value::String(given)) => {
             if !expected.contains(NONCE) {
                 return;
             }
-            let nonces = drawn_where_named(expected, given);
-            if nonces.is_some_and(|nonces| one_draw(&nonces, drawn)) {
+            let drawn = drawn_where_named(expected, given);
+            if drawn.is_some_and(|drawn| drawn.iter().all(|nonce| nonces.carried(nonce))) {
                 given.clone_from(expected);
             }
         }
         (Value::Array(expected), Value::Array(given)) => {
             for (expected, given) in expected.iter().zip(given) {
-                name_nonces(expected, given, drawn);
+                name_nonces(expected, given, nonces);
             }
         }
         (Value::Object(expected), Value::Object(given)) => {
             for (name, expected) in expected {
                 if let Some(given) = given.get_mut(name) {
-                    name_nonces(expected, given, drawn);
+                    name_nonces(expected, given, nonces);
                 }
             }
         }
         _ => {}
     }
-}
-
-/// Whether each of `nonces` is the one `drawn` holds, the first seen in
-/// the case, which the first of them is where none was seen yet.
-fn one_draw(nonces: &[&str], drawn: &mut Option<String>) -> bool {
-    nonces
-        .iter()
-        .all(|nonce| drawn.get_or_insert_with(|| (*nonce).to_owned()) == nonce)
 }
 
 /// The nonces drawn in `given` where `expected` names one ([`NONCE`]),
@@ -128,7 +152,7 @@ fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
             case.exchanges.len()
         ));
     }
-    let mut drawn = None;
+    let mut nonces = Nonces::default();
     for (at, (seen, exchange)) in replayed.seen.iter().zip(&case.exchanges).enumerate() {
         let sent = &exchange.request;
         let url = reqwest::Url::parse(&sent.url).unwrap();
@@ -140,7 +164,14 @@ fn requests_differ(case: &Case, replayed: &Replayed, found: &mut Vec<String>) {
         }
         let mut body = read_body(seen, sent.body.as_ref());
         if let (Some(body), Some(sent)) = (body.as_mut(), sent.body.as_ref()) {
-            name_nonces(sent, body, &mut drawn);
+            name_nonces(sent, body, &mut nonces);
+        }
+        if exchange
+            .response
+            .status
+            .is_some_and(|status| (200..300).contains(&status))
+        {
+            nonces.sent();
         }
         let written = |body: Option<&Value>| body.map(Value::to_string);
         if written(body.as_ref()) != written(sent.body.as_ref()) {

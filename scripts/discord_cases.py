@@ -5,7 +5,8 @@ provider, ``DiscordBotProvider``, each a call of the provider once its
 
 - ``send``: what it sends of a room's message, by its content (a text, an
   embed of a rich message, a media's URL in the text, a ``data:`` URI as a
-  file, a reply, a ``thread_id`` that is no Discord id and no reply), what
+  file, a composite part by part, a reply, a ``thread_id`` that is no
+  Discord id and no reply), what
   it refuses before any request (an empty message, a source not connected,
   a recipient that is no Discord id, a ``data:`` URI that does not decode),
   where it finds the channel (the gateway's cache, else
@@ -42,7 +43,7 @@ from discord_objects import (
     message,
     user,
 )
-from sms_capture import media, rich, text
+from sms_capture import composite, media, rich, text
 from wire_capture import (
     KEY,
     LOST,
@@ -146,10 +147,13 @@ def reaction(
 
 
 def created(
-    content: str = "Your order has shipped.", channel_id: str = GENERAL, **more: Any
+    content: str = "Your order has shipped.",
+    channel_id: str = GENERAL,
+    message_id: str = SENT,
+    **more: Any,
 ) -> Reply:
     """Discord's answer to a message it created: the message."""
-    return answer(message(SENT, channel_id, BOT_AUTHOR, content, **more))
+    return answer(message(message_id, channel_id, BOT_AUTHOR, content, **more))
 
 
 def refused(status: int, words: str, code: int, **more: Any) -> Reply:
@@ -280,7 +284,7 @@ case(
 )
 
 
-def uploaded(filename: str, size: int, content: str = "") -> Reply:
+def uploaded(filename: str, size: int, content: str = "", message_id: str = SENT) -> Reply:
     """Discord's answer to a message that carries one file."""
     url = f"https://cdn.discordapp.com/attachments/{GENERAL}/1300000000000002001/{filename}"
     file = {
@@ -291,7 +295,7 @@ def uploaded(filename: str, size: int, content: str = "") -> Reply:
         "proxy_url": url.replace("cdn.discordapp.com", "media.discordapp.net"),
         "content_type": "application/octet-stream",
     }
-    return created(content, attachments=[file])
+    return created(content, message_id=message_id, attachments=[file])
 
 
 case(
@@ -359,6 +363,98 @@ case(
     CONFIG,
     send(text("Confirmed."), thread_id=EARLIER),
     created("Confirmed.", type=19, message_reference=REFERENCE),
+)
+
+# -- A composite, part by part ---------------------------------------------------------------
+
+# Each part of a composite is a message of its own, sent as that part alone
+# is, in order (RMK-2398): the result names the first message, a reply is the
+# first message's, and a part Discord refuses ends the send.
+COMPOSITE = "send composite"
+SENT_NEXT = "1300000000000001002"
+PICTURE_2 = "https://cdn.example.com/p/1.jpg"
+case(
+    "a_composite_of_a_text_and_a_picture",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is"), media(PICTURE))),
+    created("Here it is"),
+    created(PICTURE, message_id=SENT_NEXT),
+)
+case(
+    "a_composite_of_two_pictures_and_a_caption",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(media(PICTURE), media(PICTURE_2, caption="the second"))),
+    created(PICTURE),
+    created(f"the second\n{PICTURE_2}", message_id=SENT_NEXT),
+)
+case(
+    "a_composite_of_a_rich_message_and_a_data_uri",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(
+        composite(
+            rich("**Pick one**"), media(data_uri(PNG, "image/png"), "image/png", caption="Look")
+        )
+    ),
+    created("", embeds=[EMBED]),
+    uploaded("attachment.png", len(PNG), "Look", message_id=SENT_NEXT),
+)
+case(
+    "a_composite_whose_caption_passes_the_room_its_url_leaves",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is"), media(PICTURE, caption=CAPTION))),
+    created("Here it is"),
+    created(f"{CAPTION[:1965]}...\n{PICTURE}", message_id=SENT_NEXT),
+)
+case(
+    "a_composite_in_a_composite",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(composite(text("Hello"), text("")), media(PICTURE, caption="Look"))),
+    created("Hello"),
+    created(f"Look\n{PICTURE}", message_id=SENT_NEXT),
+)
+case(
+    "a_composite_of_two_texts",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(text("Hello"), text("there"))),
+    created("Hello"),
+    created("there", message_id=SENT_NEXT),
+)
+case(
+    "a_composite_reply",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(text("Confirmed."), media(PICTURE)), thread_id=EARLIER),
+    created("Confirmed.", type=19, message_reference=REFERENCE),
+    created(PICTURE, message_id=SENT_NEXT),
+)
+case(
+    "a_composite_whose_second_part_is_refused",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is"), media(PICTURE), text("And more"))),
+    created("Here it is"),
+    refused(403, "Missing Permissions", 50013),
+)
+case(
+    "a_composite_with_nothing_to_send",
+    COMPOSITE,
+    CALL,
+    CONFIG,
+    send(composite(text(""), {"type": "location", "latitude": 45.5, "longitude": -73.6})),
 )
 
 # A thread_id that is no Discord id (ASCII digits within 64 bits) answers
@@ -489,6 +585,22 @@ case(
     CALL,
     CONFIG,
     send(media(picture_url(2001)), to="general"),
+)
+# A composite's media alike, in a composite of its own included: refused
+# before any part is sent, and before the channel is looked up.
+case(
+    "a_composite_whose_data_uri_does_not_decode",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is"), composite(media(UNDECODED, "image/png"))), to=UNCACHED),
+)
+case(
+    "a_composite_whose_picture_url_passes_2000_characters",
+    BEFORE,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is"), media(picture_url(2001))), to=UNCACHED),
 )
 
 # -- Where the channel is found ---------------------------------------------------------------

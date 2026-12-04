@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_discord_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "00e29a06858008fff7a728f1b8bd2f3df7e396a6",
+ "roomkit_commit": "1c1f0e1214042e69b5c2b5658f998d69c3af7899",
  "roomkit_dirty": false,
  "discord_version": "2.7.1",
  "pydantic_version": "2.13.5",
@@ -3277,6 +3277,1699 @@
    }
   },
   {
+   "name": "a_composite_of_a_text_and_a_picture",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Here it is",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Here it is",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "https://cdn.example.com/p/0.jpg",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001002",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "https://cdn.example.com/p/0.jpg",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_two_pictures_and_a_caption",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/1.jpg",
+       "mime_type": "image/jpeg",
+       "caption": "the second"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "https://cdn.example.com/p/0.jpg",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "https://cdn.example.com/p/0.jpg",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "the second\nhttps://cdn.example.com/p/1.jpg",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001002",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "the second\nhttps://cdn.example.com/p/1.jpg",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_a_rich_message_and_a_data_uri",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "rich",
+       "body": "**Pick one**"
+      },
+      {
+       "type": "media",
+       "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+       "mime_type": "image/png",
+       "caption": "Look"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "embeds": [
+        {
+         "flags": 0,
+         "type": "rich",
+         "description": "**Pick one**"
+        }
+       ],
+       "content": null,
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [
+        {
+         "type": "rich",
+         "description": "**Pick one**"
+        }
+       ],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "multipart/form-data",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "payload_json",
+         "text": "{\"content\":\"Look\",\"components\":[],\"nonce\":\"<nonce>\",\"enforce_nonce\":true,\"tts\":false,\"attachments\":[{\"id\":0,\"filename\":\"attachment.png\"}]}"
+        },
+        {
+         "name": "files[0]",
+         "filename": "attachment.png",
+         "content_type": "application/octet-stream",
+         "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001002",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Look",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [
+        {
+         "id": "1300000000000002001",
+         "filename": "attachment.png",
+         "size": 70,
+         "url": "https://cdn.discordapp.com/attachments/1300000000000000111/1300000000000002001/attachment.png",
+         "proxy_url": "https://media.discordapp.net/attachments/1300000000000000111/1300000000000002001/attachment.png",
+         "content_type": "application/octet-stream"
+        }
+       ],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_whose_caption_passes_the_room_its_url_leaves",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg",
+       "caption": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Here it is",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Here it is",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc...\nhttps://cdn.example.com/p/0.jpg",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001002",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc...\nhttps://cdn.example.com/p/0.jpg",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_in_a_composite",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "text",
+         "body": "Hello"
+        },
+        {
+         "type": "text",
+         "body": ""
+        }
+       ]
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg",
+       "caption": "Look"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Hello",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Hello",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Look\nhttps://cdn.example.com/p/0.jpg",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001002",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Look\nhttps://cdn.example.com/p/0.jpg",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_two_texts",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Hello"
+      },
+      {
+       "type": "text",
+       "body": "there"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Hello",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Hello",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "there",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001002",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "there",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_reply",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Confirmed."
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": "1300000000000000900"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Confirmed.",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "message_reference": {
+        "type": 0,
+        "message_id": 1300000000000000900,
+        "channel_id": 1300000000000000111,
+        "fail_if_not_exists": false
+       },
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 19,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Confirmed.",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": [],
+       "message_reference": {
+        "type": 0,
+        "channel_id": "1300000000000000111",
+        "message_id": "1300000000000000900",
+        "guild_id": "1300000000000000100"
+       }
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "https://cdn.example.com/p/0.jpg",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001002",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "https://cdn.example.com/p/0.jpg",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1300000000000001001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_whose_second_part_is_refused",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/0.jpg",
+       "mime_type": "image/jpeg"
+      },
+      {
+       "type": "text",
+       "body": "And more"
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "Here it is",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "id": "1300000000000001001",
+       "type": 0,
+       "channel_id": "1300000000000000111",
+       "author": {
+        "id": "1300000000000000001",
+        "username": "roomkit-bot",
+        "discriminator": "0",
+        "global_name": null,
+        "avatar": null,
+        "public_flags": 0,
+        "avatar_decoration_data": null,
+        "collectibles": null,
+        "primary_guild": null,
+        "bot": true
+       },
+       "content": "Here it is",
+       "timestamp": "2026-01-01T00:00:00.000000+00:00",
+       "edited_timestamp": null,
+       "tts": false,
+       "mention_everyone": false,
+       "mentions": [],
+       "mention_roles": [],
+       "attachments": [],
+       "embeds": [],
+       "pinned": false,
+       "flags": 0,
+       "components": []
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://discord.com/api/v10/channels/1300000000000000111/messages",
+      "headers": {
+       "authorization": "Bot <config key>",
+       "content-type": "application/json",
+       "accept": "*/*",
+       "user-agent": "DiscordBot (https://github.com/Rapptz/discord.py 2.7.1) Python/3.13 aiohttp/3.14.5"
+      },
+      "timeouts": {
+       "total": 300.0,
+       "sock_connect": 30.0
+      },
+      "body": {
+       "content": "https://cdn.example.com/p/0.jpg",
+       "components": [],
+       "nonce": "<nonce>",
+       "enforce_nonce": true,
+       "tts": false
+      }
+     },
+     "response": {
+      "status": 403,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "message": "Missing Permissions",
+       "code": 50013
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "403 Forbidden (error code: 50013): Missing Permissions",
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "DiscordBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_with_nothing_to_send",
+   "kinds": [
+    "composite",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": ""
+      },
+      {
+       "type": "location",
+       "latitude": 45.5,
+       "longitude": -73.6
+      }
+     ]
+    },
+    "to": "1300000000000000111",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
    "name": "a_thread_id_of_letters",
    "kinds": [
     "no",
@@ -5581,6 +7274,147 @@
      "success": false,
      "provider_message_id": null,
      "error": "invalid_recipient",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite_whose_data_uri_does_not_decode",
+   "kinds": [
+    "before",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "media",
+         "url": "data:image/png;base64,abc",
+         "mime_type": "image/png"
+        }
+       ]
+      }
+     ]
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_composite_whose_picture_url_passes_2000_characters",
+   "kinds": [
+    "before",
+    "send"
+   ],
+   "call": "discord_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "gateway": {
+     "ready": true,
+     "guilds": [
+      {
+       "id": "1300000000000000100",
+       "name": "RoomKit",
+       "channels": [
+        {
+         "id": "1300000000000000110",
+         "type": 4,
+         "name": "Text Channels"
+        },
+        {
+         "id": "1300000000000000111",
+         "type": 0,
+         "name": "general",
+         "parent_id": "1300000000000000110"
+        },
+        {
+         "id": "1300000000000000112",
+         "type": 0,
+         "name": "support",
+         "parent_id": "1300000000000000110"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "https://cdn.example.com/p/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg",
+       "mime_type": "image/jpeg"
+      }
+     ]
+    },
+    "to": "1300000000000000150",
+    "thread_id": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "media_url_too_long",
      "metadata": {}
     },
     "measures": []

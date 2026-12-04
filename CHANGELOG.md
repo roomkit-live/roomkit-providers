@@ -13,6 +13,13 @@ nothing has been released yet.
   message (400, error code 50035). A URL that alone passes 2000 characters
   is a failed result, `media_url_too_long`, before any request, as RoomKit's
   Python `DiscordBotProvider` does (RMK-2392).
+- The Discord bot sends a composite part by part, a message each, in order,
+  each part as it is sent alone, where a composite holding a media failed
+  with `empty_message` and nothing sent. The result names the first
+  message, a reply is the first message's, a part Discord refuses ends the
+  send with its failure, and a composite's media that does not decode or
+  whose URL passes 2000 characters fails before any request, as RoomKit's
+  Python `DiscordBotProvider` does (RMK-2398).
 - The managed llama.cpp provider sends the per-request reasoning token limit
   to the server. Omitting the limit preserves the server default.
 - The SQLite and Postgres stores refuse an event added at an index another

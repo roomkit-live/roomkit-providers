@@ -17,9 +17,9 @@ use roomkit_ai::{ProviderError, ProviderErrorOptions};
 use roomkit_core::model::ChannelId;
 use roomkit_providers_client::Client;
 use roomkit_providers_client::harness::discord::{
-    self, Asked, BODY_WAIT, Called, Discords, GatewayFake, MEASURES, NONCE, NONCE_SENT_AGAIN,
-    RESULT, Session, SessionEntry, dispatched, event, held_to, refuses, replayed_or_named,
-    session_differences,
+    self, Asked, BODY_WAIT, Called, Discords, GatewayFake, MEASURES, NONCE,
+    NONCE_OF_THE_MESSAGE_TAKEN, NONCE_SENT_AGAIN, RESULT, Session, SessionEntry, dispatched, event,
+    held_to, refuses, replayed_or_named, session_differences,
 };
 use roomkit_providers_client::harness::named::{Does, Entry, Instead, Named, Says};
 use roomkit_providers_client::harness::self_test::REQUEST;
@@ -321,7 +321,7 @@ async fn every_call_replays_as_python() {
     let fixture = discord::read(&reset_as_on(FIXTURE, &host_reset()));
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (92, 13));
+    assert_eq!((as_python, named), (103, 13));
 }
 
 // The fixture's words of a reset, captured on Linux, are replayed in the
@@ -344,6 +344,8 @@ async fn the_replay_refuses_what_is_not_python_s() {
     refuses::<ReplayedBot>(&fixture, "a_text", &REQUEST).await;
     let sent_again = "a_server_error_then_sent";
     refuses::<ReplayedBot>(&fixture, sent_again, &NONCE_SENT_AGAIN).await;
+    let composite = "a_composite_of_a_text_and_a_picture";
+    refuses::<ReplayedBot>(&fixture, composite, &NONCE_OF_THE_MESSAGE_TAKEN).await;
     refuses::<ReplayedBot>(&fixture, "a_rate_limit_then_sent", &BODY_WAIT).await;
 }
 
