@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from pydantic import ValidationError
 from roomkit.providers.azure import AzureAIConfig
 from roomkit.providers.cerebras import CerebrasConfig
@@ -428,9 +428,12 @@ def vendor_fixture(
         if not refused(given):
             raise AssertionError(f"Python's {config_class.__name__} takes the input {name}")
     converted = [(name, with_model(given, model)) for name, given in CONVERTED]
+    commit, dirty = roomkit_source()
     return {
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
         **pinned,
         "model": config_class.__name__,
@@ -674,9 +677,12 @@ def write_azure_fixture(pinned: dict[str, Any]) -> None:
     for name, given in AZURE_REJECTED:
         if not refused(given):
             raise AssertionError(f"Python's AzureAIConfig takes the input {name}")
+    commit, dirty = roomkit_source()
     fixture = {
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
         **pinned,
         "model": "AzureAIConfig",
@@ -799,9 +805,12 @@ def write_vllm_fixture(pinned: dict[str, Any]) -> None:
     for name, given in VLLM_REJECTED:
         if not refused(given):
             raise AssertionError(f"Python's VLLMConfig takes the input {name}")
+    commit, dirty = roomkit_source()
     fixture = {
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
         **pinned,
         "model": "VLLMConfig",
@@ -826,9 +835,12 @@ def main() -> None:
     for name, given in REJECTED:
         if not refuses(given):
             raise AssertionError(f"Python takes the input {name}")
+    commit, dirty = roomkit_source()
     fixture = {
         "generator": "scripts/generate_openai_config_forms.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         "python_version": platform.python_version(),
         **pinned,
         "model": "OpenAIConfig",

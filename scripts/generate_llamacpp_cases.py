@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import httpx2
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from roomkit import __version__
 from roomkit.providers.ai import AIContext, AIMessage, AITool
 from roomkit.providers.llamacpp import LlamaCppAIProvider, LlamaCppConfig
@@ -76,10 +76,13 @@ async def main() -> None:
                     )
                 )
         args = provider._server._arguments(LlamaBinary(Path("llama-server")))
+        commit, dirty = roomkit_source()
         write(
             ROOT / "tests/fixtures/python.json",
             {
                 "roomkit_version": __version__,
+                "roomkit_commit": commit,
+                "roomkit_dirty": dirty,
                 **pinned,
                 "defaults": default.model_dump(mode="json"),
                 "catalogue": provider.available_models(),

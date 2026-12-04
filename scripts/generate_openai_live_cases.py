@@ -22,12 +22,11 @@ from typing import Any
 from unittest.mock import patch
 
 import websockets
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from roomkit.providers.openai.live import HostedReasoning, OpenAILiveProvider
 from roomkit.providers.openai.live_append import BYTES, tokenizer
 from roomkit.voice.base import VoiceSession, VoiceSessionState
 from websockets.asyncio.server import ServerConnection, serve
-from wire_capture import roomkit_source
 
 # The environment the script runs in (``capture_pins``).
 PINS_FILE = "scripts/openai_capture_requirements.txt"

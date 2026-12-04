@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 
 import roomkit
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from roomkit.providers.gemini.image_models import MODELS as IMAGE_MODELS
 from roomkit.providers.gemini.models import MODELS
 
@@ -37,9 +37,12 @@ def main() -> None:
     pinned = pins_header(PINS_FILE)
     CATALOGUES.mkdir(parents=True, exist_ok=True)
     for name, models in FILES.items():
+        commit, dirty = roomkit_source()
         catalogue = {
             "generator": "scripts/generate_gemini_catalogue.py",
             "roomkit_version": roomkit.__version__,
+            "roomkit_commit": commit,
+            "roomkit_dirty": dirty,
             **pinned,
             "models": [model.model_dump(mode="json") for model in models],
         }

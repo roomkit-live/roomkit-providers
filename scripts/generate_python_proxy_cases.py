@@ -33,7 +33,7 @@ from typing import Any
 import httpcore2
 import httpx2
 import openai
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 # The environment the script runs in (``capture_pins``).
@@ -594,9 +594,12 @@ def main() -> None:
     pinned = pins_header(PINS_FILE)
     names = [name for name, _, _ in CASES]
     assert len(names) == len(set(names)), "two cases share a name"
+    commit, dirty = roomkit_source()
     fixture = {
         "generator": "scripts/generate_python_proxy_cases.py",
         "roomkit_version": metadata.version("roomkit"),
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         "openai_version": metadata.version("openai"),
         "httpx2_version": metadata.version("httpx2"),
         "python_version": platform.python_version(),

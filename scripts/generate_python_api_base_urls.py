@@ -25,9 +25,8 @@ from pathlib import Path
 from typing import Any
 
 import roomkit
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from roomkit.providers.url_safety import validate_api_base_url
-from wire_capture import roomkit_source
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 # The environment the script runs in (``capture_pins``).

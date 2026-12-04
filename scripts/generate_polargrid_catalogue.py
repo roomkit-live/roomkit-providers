@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 import roomkit
-from capture_pins import pins_header
+from capture_pins import pins_header, roomkit_source
 from polargrid.client import DEFAULT_REGION, POLARGRID_REGIONS
 from roomkit.providers.polargrid.models import CURATED_BY_ID, MODELS, REGION_ALIASES, REGIONS
 
@@ -29,9 +29,12 @@ CATALOGUE = REPOSITORY / "crates/roomkit-providers-polargrid/catalog/models.json
 
 def main() -> None:
     pinned = pins_header(PINS_FILE)
+    commit, dirty = roomkit_source()
     catalogue = {
         "generator": "scripts/generate_polargrid_catalogue.py",
         "roomkit_version": roomkit.__version__,
+        "roomkit_commit": commit,
+        "roomkit_dirty": dirty,
         **pinned,
         "models": [model.model_dump(mode="json") for model in MODELS],
         # Every model the provider knows, a pilot and a speech model among
