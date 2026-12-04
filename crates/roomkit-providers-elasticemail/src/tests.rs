@@ -5,14 +5,19 @@
 
 use std::sync::Arc;
 
-use roomkit::model::{ChannelId, ChannelType, InboundMessage, RoomId, TextContent};
+use roomkit::model::{
+    ChannelId, ChannelType, CompositeContent, EventContent, InboundMessage, MediaContent, RoomId,
+    TextContent,
+};
+use roomkit::store::ConversationStore as _;
 use roomkit::telemetry::MockTelemetryProvider;
 use roomkit::testing::{RecordingTransport, RecordingTransportOptions};
 use roomkit::{
     AttachChannelOptions, CreateRoomOptions, EmailChannelOptions, ProcessInboundOptions, RoomKit,
-    RoomKitOptions, TransportProvider, email_channel,
+    RoomKitOptions, SendEventOptions, TransportProvider, email_channel,
 };
 use roomkit_providers_client::harness::fake::{Body, Fake, Reply, Seen};
+use roomkit_providers_client::multipart::{Part, parsed};
 use serde_json::{Value, json};
 
 use crate::{ElasticEmail, ElasticEmailConfig};
@@ -22,12 +27,36 @@ use crate::{ElasticEmail, ElasticEmailConfig};
 /// the kit's telemetry read, each `(name, unit, provider)`.
 async fn delivered(reply: Reply) -> (Vec<Seen>, Vec<(String, String, Value)>) {
     let fake = Fake::serving(vec![reply]).await;
+    let telemetry = Arc::new(MockTelemetryProvider::default());
+    let (kit, room, ws) = room_on(&fake, Some(Arc::clone(&telemetry))).await;
+    let message = InboundMessage::new(ws, "u1", TextContent::new("Hello"));
+    let inbound = ProcessInboundOptions {
+        room_id: Some(room),
+        ..ProcessInboundOptions::default()
+    };
+    kit.process_inbound(message, inbound).await.unwrap();
+    kit.close().await.unwrap();
+    let measures = telemetry
+        .metrics()
+        .into_iter()
+        .filter(|(name, ..)| name.starts_with("roomkit.delivery."))
+        .map(|(name, _, unit, attributes)| (name, unit, attributes["provider"].clone()))
+        .collect();
+    (fake.seen(), measures)
+}
+
+/// A kit whose room `room-1` holds a websocket channel, `ws`, and an email
+/// channel on the provider sending to `fake`, bound to alice@example.com
+/// under the subject "Your order"; and the room and the websocket channel.
+async fn room_on(
+    fake: &Fake,
+    telemetry: Option<Arc<MockTelemetryProvider>>,
+) -> (RoomKit, RoomId, ChannelId) {
     let mut config = ElasticEmailConfig::new("placeholder-not-a-key", "desk@example.com");
     config.base_url = format!("http://{}/send", fake.address);
     let provider = ElasticEmail::new(config).unwrap();
-    let telemetry = Arc::new(MockTelemetryProvider::default());
     let kit = RoomKit::new(RoomKitOptions {
-        telemetry: Some(Arc::clone(&telemetry).into()),
+        telemetry: telemetry.map(Into::into),
         ..RoomKitOptions::default()
     });
     let ws = ChannelId::new("ws").unwrap();
@@ -56,20 +85,7 @@ async fn delivered(reply: Reply) -> (Vec<Seen>, Vec<(String, String, Value)>) {
         ..AttachChannelOptions::default()
     };
     kit.attach_channel(&room, &mail, attach).await.unwrap();
-    let message = InboundMessage::new(ws, "u1", TextContent::new("Hello"));
-    let inbound = ProcessInboundOptions {
-        room_id: Some(room),
-        ..ProcessInboundOptions::default()
-    };
-    kit.process_inbound(message, inbound).await.unwrap();
-    kit.close().await.unwrap();
-    let measures = telemetry
-        .metrics()
-        .into_iter()
-        .filter(|(name, ..)| name.starts_with("roomkit.delivery."))
-        .map(|(name, _, unit, attributes)| (name, unit, attributes["provider"].clone()))
-        .collect();
-    (fake.seen(), measures)
+    (kit, room, ws)
 }
 
 /// An answer of `status` whose body is `body`, as text.
@@ -142,4 +158,65 @@ async fn only_an_answer_of_success_read_as_json_is_measured() {
     assert_eq!(unread, Vec::new());
     let (_, lost) = delivered(Reply::Refused).await;
     assert_eq!(lost, unmeasured());
+}
+
+// Python's test_a_composite_reaches_elastic_email_through_the_kit
+// (RMK-2415): a text, a document given as a data: URI and a picture's link
+// reach Elastic Email as one email, in order, the document a file of a
+// multipart form after the fields.
+#[tokio::test]
+async fn a_composite_reaches_elastic_email_as_one_email_in_order() {
+    let accepted = answer(
+        200,
+        "application/json",
+        r#"{"success": true, "data": {"transactionid": "tx-1"}}"#,
+    );
+    let fake = Fake::serving(vec![accepted]).await;
+    let (kit, room, ws) = room_on(&fake, None).await;
+    let picture = "https://cdn.example.com/a.png?w=1&h=2";
+    let mut receipt = MediaContent::new(
+        "data:application/pdf;base64,JVBERi0xLjc=",
+        "application/pdf",
+    )
+    .unwrap();
+    receipt.filename = Some("receipt.pdf".to_owned());
+    let parts: Vec<EventContent> = vec![
+        TextContent::new("Your receipt").into(),
+        receipt.into(),
+        MediaContent::new(picture, "image/png").unwrap().into(),
+    ];
+    let content = CompositeContent::new(parts).unwrap();
+    let sent = kit
+        .send_event(&room, &ws, content, SendEventOptions::default())
+        .await
+        .unwrap();
+    let stored = kit.store().get_event(&sent.id).await.unwrap().unwrap();
+    kit.close().await.unwrap();
+    // A delivery set that all succeeded records nothing on the event.
+    assert!(stored.delivery_results.is_empty());
+    let seen = fake.seen();
+    assert_eq!(seen.len(), 1);
+    let parts = parsed(&seen[0].body, &seen[0].headers["content-type"]).unwrap();
+    let field = |name: &str, text: String| Part::field(name, text);
+    let html = "<p>Your receipt</p>\n<p>receipt.pdf</p>\n\
+                <p><img src=\"https://cdn.example.com/a.png?w=1&amp;h=2\" alt=\"\"></p>"
+        .to_owned();
+    assert_eq!(
+        parts,
+        vec![
+            field("apikey", "placeholder-not-a-key".to_owned()),
+            field("from", "desk@example.com".to_owned()),
+            field("to", "alice@example.com".to_owned()),
+            field("subject", "Your order".to_owned()),
+            field("bodyText", format!("Your receipt\nreceipt.pdf\n{picture}")),
+            field("bodyHtml", html),
+            field("isTransactional", "true".to_owned()),
+            Part::file(
+                "filefoobarname",
+                "receipt.pdf",
+                "application/pdf",
+                b"%PDF-1.7".to_vec()
+            ),
+        ]
+    );
 }

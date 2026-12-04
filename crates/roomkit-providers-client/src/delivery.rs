@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::time::Instant;
 
 use roomkit::telemetry::{RecordMetricOptions, current_telemetry};
-use roomkit_core::model::{EventContent, Metadata, ProviderResult, python_float};
+use roomkit_core::model::{Metadata, ProviderResult, python_float};
 use roomkit_core::rules::python_repr;
 use serde_json::Value;
 
@@ -281,33 +281,6 @@ fn quote_plus(text: &str) -> String {
     written
 }
 
-/// The plain text and the HTML an email carries of `content`, Python's
-/// `_extract_body`: a rich text's body as HTML, whatever its format; a
-/// text's, a system message's or a template's body as plain text, a
-/// template without one written `None`, as Python's `str(None)`; nothing
-/// for any other content, which leaves the email empty.
-#[must_use]
-pub fn email_body(content: &EventContent) -> (String, String) {
-    match content {
-        EventContent::Rich(rich) => (String::new(), rich.body.clone()),
-        EventContent::Text(text) => (text.body.clone(), String::new()),
-        EventContent::System(system) => (system.body.clone(), String::new()),
-        EventContent::Template(template) => {
-            let body = template.body.as_deref().unwrap_or("None");
-            (body.to_owned(), String::new())
-        }
-        EventContent::Media(_)
-        | EventContent::Location(_)
-        | EventContent::Audio(_)
-        | EventContent::Video(_)
-        | EventContent::Composite(_)
-        | EventContent::Edit(_)
-        | EventContent::Delete(_)
-        | EventContent::ToolCall(_)
-        | _ => (String::new(), String::new()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use reqwest::header::HeaderMap;
@@ -489,23 +462,5 @@ mod tests {
     fn a_form_is_written_as_python_writes_it() {
         let form = python_form([("to", "a+b@x.example"), ("body", "1 * 2 ~ é&=")]);
         assert_eq!(form, "to=a%2Bb%40x.example&body=1+%2A+2+~+%C3%A9%26%3D");
-    }
-
-    /// The bodies Python's `_extract_body` reads, and the contents it
-    /// leaves empty.
-    #[test]
-    fn an_email_takes_a_text_as_plain_and_a_rich_text_as_html() {
-        let content = |value| serde_json::from_value::<EventContent>(value).unwrap();
-        let body = |value| email_body(&content(value));
-        let text = body(json!({"type": "text", "body": "hi"}));
-        assert_eq!(text, ("hi".to_owned(), String::new()));
-        let rich = body(json!({"type": "rich", "body": "**hi**"}));
-        assert_eq!(rich, (String::new(), "**hi**".to_owned()));
-        let template = body(json!({"type": "template", "template_id": "code"}));
-        assert_eq!(template, ("None".to_owned(), String::new()));
-        let media = body(
-            json!({"type": "media", "url": "https://a.example/a.png", "mime_type": "image/png"}),
-        );
-        assert_eq!(media, (String::new(), String::new()));
     }
 }

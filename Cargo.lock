@@ -5415,6 +5415,7 @@ dependencies = [
 name = "roomkit-providers-sendgrid"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "base64 0.23.1",
  "reqwest 0.13.5",
  "roomkit",
  "roomkit-ai",

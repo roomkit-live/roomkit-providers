@@ -11,12 +11,15 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use roomkit::ChannelError;
 use roomkit::providers::email::{EmailProvider, SendOptions};
 use roomkit_ai::ProviderError;
 use roomkit_core::model::{Metadata, ProviderResult, RoomEvent};
-use roomkit_providers_client::delivery::{self, email_body, record_send_ms};
+use roomkit_providers_client::delivery::{self, record_send_ms};
+use roomkit_providers_client::email::{Email, EmailFile, email_of};
 use roomkit_providers_client::failure::own;
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::{
@@ -127,9 +130,14 @@ impl EmailProvider for SendGrid {
     /// The sender is `options.from_`, the configuration's when it is `None`
     /// or empty; the subject `options.subject`, empty when `None`.
     ///
-    /// An event with nothing to send (no text, no rich text) sends no
-    /// request: its result says `empty_message`. The send never fails: a
-    /// refusal and a request that got no answer are results.
+    /// The event is one email, every part of a composite in its place, in
+    /// order: a media given by a link written in the bodies, a `data:`
+    /// URI's bytes attached, a picture among them shown in the HTML by its
+    /// `cid:`. An event with nothing to send sends no request: its result
+    /// says `empty_message`; nor does a media no email can carry (a
+    /// reference, or a `data:` URI that does not decode): `invalid_media`.
+    /// Both are final. The send never fails: a refusal and a request that
+    /// got no answer are results.
     async fn send(
         &self,
         event: &RoomEvent,
@@ -143,14 +151,16 @@ impl EmailProvider for SendGrid {
 impl SendGrid {
     /// The result of sending `event` to `to` with `options`.
     async fn sent(&self, event: &RoomEvent, to: &str, options: SendOptions) -> ProviderResult {
-        let (text, html) = email_body(&event.content);
-        if text.is_empty() && html.is_empty() {
+        let Ok(email) = email_of(&event.content, true) else {
+            return delivery::final_refusal("invalid_media");
+        };
+        if email.text.is_empty() && email.html.is_empty() {
             return delivery::final_refusal("empty_message");
         }
         let from = options.from_.as_deref().filter(|from| !from.is_empty());
         let from = from.unwrap_or(&self.config.from_email);
         let subject = options.subject.as_deref().unwrap_or_default();
-        let mail = mail_of(&self.config, to, from, subject, &text, &html);
+        let mail = mail_of(&self.config, to, from, subject, &email);
         // A JSON value always writes.
         let body = serde_json::to_vec(&mail).unwrap_or_default();
         let call = Call {
@@ -187,33 +197,52 @@ fn headers_of(config: &SendGridConfig) -> Result<HeaderMap, Failure> {
 }
 
 /// The body of a message, as Python's provider writes it: the recipient,
-/// the sender (named when the configuration names it), the subject, and
-/// the text then the HTML, each one that is no empty text.
-fn mail_of(
-    config: &SendGridConfig,
-    to: &str,
-    from: &str,
-    subject: &str,
-    text: &str,
-    html: &str,
-) -> Value {
+/// the sender (named when the configuration names it), the subject, the
+/// text then the HTML, each one that is no empty text, and the files when
+/// there are any.
+fn mail_of(config: &SendGridConfig, to: &str, from: &str, subject: &str, email: &Email) -> Value {
     let mut sender = Map::new();
     sender.insert("email".to_owned(), from.into());
     if let Some(name) = config.from_name.as_deref().filter(|name| !name.is_empty()) {
         sender.insert("name".to_owned(), name.into());
     }
-    let parts = [("text/plain", text), ("text/html", html)];
+    let parts = [("text/plain", &email.text), ("text/html", &email.html)];
     let content: Vec<Value> = parts
         .into_iter()
         .filter(|(_, value)| !value.is_empty())
         .map(|(kind, value)| json!({ "type": kind, "value": value }))
         .collect();
-    json!({
-        "personalizations": [{ "to": [{ "email": to }] }],
-        "from": sender,
-        "subject": subject,
-        "content": content,
-    })
+    let mut mail = Map::new();
+    let personalizations = json!([{ "to": [{ "email": to }] }]);
+    mail.insert("personalizations".to_owned(), personalizations);
+    mail.insert("from".to_owned(), Value::Object(sender));
+    mail.insert("subject".to_owned(), subject.into());
+    mail.insert("content".to_owned(), Value::Array(content));
+    if !email.files.is_empty() {
+        let attachments = email.files.iter().map(attachment_of).collect();
+        mail.insert("attachments".to_owned(), Value::Array(attachments));
+    }
+    Value::Object(mail)
+}
+
+/// `file` as SendGrid takes an attachment, as Python's `_attachment` writes
+/// it: a picture the HTML shows by its `cid:` placed `inline` under that
+/// id.
+fn attachment_of(file: &EmailFile) -> Value {
+    let disposition = if file.content_id.is_some() {
+        "inline"
+    } else {
+        "attachment"
+    };
+    let mut attachment = Map::new();
+    attachment.insert("content".to_owned(), STANDARD.encode(&file.data).into());
+    attachment.insert("type".to_owned(), file.mime_type.as_str().into());
+    attachment.insert("filename".to_owned(), file.filename.as_str().into());
+    attachment.insert("disposition".to_owned(), disposition.into());
+    if let Some(content_id) = &file.content_id {
+        attachment.insert("content_id".to_owned(), content_id.as_str().into());
+    }
+    Value::Object(attachment)
 }
 
 /// The result of a message SendGrid took: its id, the `X-Message-Id` it

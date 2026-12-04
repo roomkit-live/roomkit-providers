@@ -50,6 +50,7 @@ pub mod chat;
 mod client;
 mod credential;
 pub mod delivery;
+pub mod email;
 pub mod endpoint;
 mod exchange;
 pub mod failure;

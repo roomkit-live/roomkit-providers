@@ -1,9 +1,9 @@
 {
  "generator": "scripts/generate_elasticemail_email_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "73a2d8a1e5f1622361c5b1a817e01da90f7eb32a",
+ "roomkit_commit": "24ae5468102ed466a5d4a62177960a7cfb382470",
  "roomkit_dirty": false,
- "httpx2_version": "2.17.1",
+ "httpx2_version": "2.13.1",
  "pydantic_version": "2.13.5",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
@@ -1353,8 +1353,8 @@
   {
    "name": "a_template_without_a_body",
    "kinds": [
-    "answer",
-    "send"
+    "body",
+    "refused"
    ],
    "call": "email_send",
    "config": {
@@ -1365,6 +1365,73 @@
     "content": {
      "type": "template",
      "template_id": "code"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_empty_text",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "text",
+     "body": ""
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "empty_message",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_media",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://example.com/a.png",
+     "mime_type": "image/png"
     },
     "to": "alice@example.com",
     "from_": null,
@@ -1406,11 +1473,11 @@
         ],
         [
          "bodyText",
-         "None"
+         "https://example.com/a.png"
         ],
         [
          "bodyHtml",
-         ""
+         "<p><img src=\"https://example.com/a.png\" alt=\"\"></p>"
         ],
         [
          "isTransactional",
@@ -1453,7 +1520,1375 @@
    }
   },
   {
-   "name": "an_empty_text",
+   "name": "a_linked_picture_and_its_caption",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "https://cdn.example.com/a.png?w=1&h=2",
+     "mime_type": "image/png",
+     "caption": "Look <\"here\"> & 'there'\nnow"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "Look <\"here\"> & 'there'\nnow\nhttps://cdn.example.com/a.png?w=1&h=2"
+        ],
+        [
+         "bodyHtml",
+         "<p>Look &lt;&quot;here&quot;&gt; &amp; &#x27;there&#x27;<br>now<br><img src=\"https://cdn.example.com/a.png?w=1&amp;h=2\" alt=\"\"></p>"
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_linked_document",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "HTTPS://cdn.example.com/report.pdf",
+     "mime_type": "application/pdf",
+     "filename": "report.pdf"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/x-www-form-urlencoded",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "form": [
+        [
+         "apikey",
+         "placeholder-not-a-key"
+        ],
+        [
+         "from",
+         "desk@example.com"
+        ],
+        [
+         "to",
+         "alice@example.com"
+        ],
+        [
+         "subject",
+         ""
+        ],
+        [
+         "bodyText",
+         "https://cdn.example.com/report.pdf"
+        ],
+        [
+         "bodyHtml",
+         "<p><a href=\"https://cdn.example.com/report.pdf\">report.pdf</a></p>"
+        ],
+        [
+         "isTransactional",
+         "true"
+        ]
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_as_a_data_uri",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:image/png;base64,iVBORw0KGgo=",
+     "mime_type": "image/png"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "attachment.png"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "attachment.png",
+         "content_type": "image/png",
+         "base64": "iVBORw0KGgo="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_as_a_data_uri_with_its_name_and_caption",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com",
+    "from_name": "The Desk"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:image/PNG;base64,iVBORw0KGgo=",
+     "mime_type": "image/png",
+     "filename": "\u00e9.png",
+     "caption": "Vu"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": "Photos"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": "Photos"
+        },
+        {
+         "name": "bodyText",
+         "text": "Vu"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "fromName",
+         "text": "The Desk"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "\u00e9.png",
+         "content_type": "image/PNG",
+         "base64": "iVBORw0KGgo="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_document_as_a_data_uri",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:application/pdf;base64,JVBERi0xLjc=",
+     "mime_type": "application/pdf",
+     "caption": "Your report"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "Your report"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "attachment.pdf",
+         "content_type": "application/pdf",
+         "base64": "JVBERi0xLjc="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_data_uri_without_a_type",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:;base64,JVBERi0xLjc=",
+     "mime_type": "application/pdf",
+     "filename": "report.pdf"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "report.pdf"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "report.pdf",
+         "content_type": "application/pdf",
+         "base64": "JVBERi0xLjc="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_picture_of_a_spaced_type",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data: image/png ;base64,iVBORw0KGgo=",
+     "mime_type": "image/png"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "attachment.png "
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "attachment.png ",
+         "content_type": "image/png",
+         "base64": "iVBORw0KGgo="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_data_uri_of_percent_encoded_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:text/plain,hello%20world",
+     "mime_type": "text/plain"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "attachment.plain"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "attachment.plain",
+         "content_type": "text/plain",
+         "base64": "aGVsbG8gd29ybGQ="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_data_uri_of_text_that_also_reads_as_base64",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:text/plain,abcd",
+     "mime_type": "text/plain"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "attachment.plain"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "attachment.plain",
+         "content_type": "text/plain",
+         "base64": "YWJjZA=="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_file_whose_name_needs_quoting",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:text/plain;base64,JVBERi0xLjc=",
+     "mime_type": "text/plain",
+     "filename": "a \"b\"\\c\t.txt"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "a \"b\"\\c\t.txt"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "a %22b%22\\\\c%09.txt",
+         "content_type": "text/plain",
+         "base64": "JVBERi0xLjc="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_in_order",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is:\nall of it"
+      },
+      {
+       "type": "media",
+       "url": "data:image/png;base64,iVBORw0KGgo=",
+       "mime_type": "image/png"
+      },
+      {
+       "type": "tool_call",
+       "tool_name": "lookup",
+       "tool_id": "t1"
+      },
+      {
+       "type": "composite",
+       "parts": [
+        {
+         "type": "media",
+         "url": "https://cdn.example.com/a.png?w=1&h=2",
+         "mime_type": "image/png",
+         "filename": "b.png"
+        },
+        {
+         "type": "media",
+         "url": "data:application/pdf;base64,JVBERi0xLjc=",
+         "mime_type": "application/pdf"
+        }
+       ]
+      },
+      {
+       "type": "rich",
+       "body": "<b>Thanks</b>",
+       "format": "html"
+      },
+      {
+       "type": "template",
+       "template_id": "bye",
+       "body": "Bye"
+      }
+     ]
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "Here it is:\nall of it\nattachment.png\nhttps://cdn.example.com/a.png?w=1&h=2\nattachment.pdf\nBye"
+        },
+        {
+         "name": "bodyHtml",
+         "text": "<p>Here it is:<br>all of it</p>\n<p>attachment.png</p>\n<p><img src=\"https://cdn.example.com/a.png?w=1&amp;h=2\" alt=\"b.png\"></p>\n<p>attachment.pdf</p>\n<b>Thanks</b>\n<p>Bye</p>"
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "attachment.png",
+         "content_type": "image/png",
+         "base64": "iVBORw0KGgo="
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "attachment.pdf",
+         "content_type": "application/pdf",
+         "base64": "JVBERi0xLjc="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_texts_and_a_document",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Look:"
+      },
+      {
+       "type": "media",
+       "url": "data:application/pdf;base64,JVBERi0xLjc=",
+       "mime_type": "application/pdf",
+       "filename": "r.pdf"
+      },
+      {
+       "type": "text",
+       "body": "here"
+      }
+     ]
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "apikey",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "from",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "to",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "subject",
+         "text": ""
+        },
+        {
+         "name": "bodyText",
+         "text": "Look:\nr.pdf\nhere"
+        },
+        {
+         "name": "bodyHtml",
+         "text": ""
+        },
+        {
+         "name": "isTransactional",
+         "text": "true"
+        },
+        {
+         "name": "filefoobarname",
+         "filename": "r.pdf",
+         "content_type": "application/pdf",
+         "base64": "JVBERi0xLjc="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_composite_of_nothing_to_send",
    "kinds": [
     "body",
     "refused"
@@ -1465,8 +2900,18 @@
    },
    "request": {
     "content": {
-     "type": "text",
-     "body": ""
+     "type": "composite",
+     "parts": [
+      {
+       "type": "tool_call",
+       "tool_name": "t",
+       "tool_id": "1"
+      },
+      {
+       "type": "text",
+       "body": ""
+      }
+     ]
     },
     "to": "alice@example.com",
     "from_": null,
@@ -1486,7 +2931,93 @@
    }
   },
   {
-   "name": "a_media",
+   "name": "a_reference",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "media-store://pictures/0",
+       "mime_type": "image/png"
+      }
+     ]
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_data_uri_that_does_not_decode",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "composite",
+     "parts": [
+      {
+       "type": "text",
+       "body": "Here it is"
+      },
+      {
+       "type": "media",
+       "url": "data:image/png;base64,@@",
+       "mime_type": "image/png"
+      }
+     ]
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_control_character_in_the_uri_s_type",
    "kinds": [
     "body",
     "refused"
@@ -1499,7 +3030,7 @@
    "request": {
     "content": {
      "type": "media",
-     "url": "https://example.com/a.png",
+     "url": "data:image/png\u0001;base64,iVBORw0KGgo=",
      "mime_type": "image/png"
     },
     "to": "alice@example.com",
@@ -1511,7 +3042,41 @@
     "result": {
      "success": false,
      "provider_message_id": null,
-     "error": "empty_message",
+     "error": "invalid_media",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_control_character_in_the_declared_type",
+   "kinds": [
+    "body",
+    "refused"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:;base64,iVBORw0KGgo=",
+     "mime_type": "image/png\u007f"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_media",
      "metadata": {
       "retryable": false
      }

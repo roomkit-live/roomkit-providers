@@ -1,7 +1,7 @@
 """The cases ``generate_sendgrid_email_cases.py`` runs on RoomKit's Python
 SendGrid provider: what it sends of a message to SendGrid's Mail Send API
 (``POST /v3/mail/send``, JSON: the recipient, the sender, the subject, the
-body as plain text or as HTML), what it reads of the answer (the message id
+body as plain text and as HTML, the files attached), what it reads of the answer (the message id
 SendGrid names in ``X-Message-Id``), what it refuses before any request, and
 the result it gives for a refusal or a failure of the transport.
 
@@ -152,29 +152,31 @@ case(
     mail({"type": "template", "template_id": "code", "body": "Your code is 1234."}),
     accepted(),
 )
+# A part without text is left out, as every transport leaves it (RMK-2415).
 case(
     "a_template_without_a_body",
-    SENT,
+    "refused body",
     EMAIL_SEND,
     CONFIG,
     mail({"type": "template", "template_id": "code"}),
-    accepted(),
 )
 case("an_empty_text", "refused body", EMAIL_SEND, CONFIG, mail(text("")))
 case("an_empty_rich_message", "refused body", EMAIL_SEND, CONFIG, mail(rich("")))
 case(
     "a_media",
-    "refused body",
+    SENT,
     EMAIL_SEND,
     CONFIG,
     mail({"type": "media", "url": "https://example.com/a.png", "mime_type": "image/png"}),
+    accepted(),
 )
 case(
     "a_composite",
-    "refused body",
+    SENT,
     EMAIL_SEND,
     CONFIG,
     mail({"type": "composite", "parts": [text("Look:"), text("here")]}),
+    accepted(),
 )
 case(
     "a_location",
@@ -182,6 +184,191 @@ case(
     EMAIL_SEND,
     CONFIG,
     mail({"type": "location", "latitude": 45.5, "longitude": -73.6}),
+)
+
+# -- A media and a composite (RMK-2415) --------------------------------------------------
+#
+# One email, the parts in order: a link written in the bodies, never fetched;
+# a data: URI's bytes attached, a picture among them shown by its cid:.
+
+PNG = "iVBORw0KGgo="  # The PNG signature's eight bytes.
+PDF = "JVBERi0xLjc="  # "%PDF-1.7".
+
+
+def media(url: str, mime_type: str, **fields: Any) -> dict[str, Any]:
+    return {"type": "media", "url": url, "mime_type": mime_type, **fields}
+
+
+def composite(*parts: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "composite", "parts": list(parts)}
+
+
+PICTURE = media("https://cdn.example.com/a.png?w=1&h=2", "image/png")
+
+case(
+    "a_linked_picture_and_its_caption",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail({**PICTURE, "caption": "Look <\"here\"> & 'there'\nnow"}),
+    accepted(),
+)
+case(
+    "a_linked_picture_and_its_name",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail({**PICTURE, "filename": "a <b>.png"}),
+    accepted(),
+)
+case(
+    "a_linked_document",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("HTTPS://cdn.example.com/report.pdf", "application/pdf", filename="report.pdf")),
+    accepted(),
+)
+case(
+    "a_linked_document_without_a_name",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("https://cdn.example.com/r?a=1&b=2", "application/pdf")),
+    accepted(),
+)
+case(
+    "a_picture_as_a_data_uri",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:image/png;base64,{PNG}", "image/png")),
+    accepted(),
+)
+case(
+    "a_picture_as_a_data_uri_with_its_name_and_caption",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:image/PNG;base64,{PNG}", "image/png", filename="é.png", caption="Vu")),
+    accepted(),
+)
+case(
+    "a_document_as_a_data_uri",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:application/pdf;base64,{PDF}", "application/pdf", caption="Your report")),
+    accepted(),
+)
+case(
+    "a_data_uri_without_a_type",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data:;base64,{PDF}", "application/pdf", filename="report.pdf")),
+    accepted(),
+)
+case(
+    "a_data_uri_wrapped_and_unpadded",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:image/png;base64,iVBORw0K\n Ggo", "image/png")),
+    accepted(),
+)
+# A type with spaces around it, as the URI writes it: a picture all the
+# same, its type sent as written.
+case(
+    "a_picture_of_a_spaced_type",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media(f"data: image/png ;base64,{PNG}", "image/png")),
+    accepted(),
+)
+# A payload not marked base64 is percent-encoded text (RFC 2397).
+case(
+    "a_data_uri_of_percent_encoded_text",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:text/plain,hello%20world", "text/plain")),
+    accepted(),
+)
+case(
+    "a_data_uri_of_text_that_also_reads_as_base64",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:text/plain,abcd", "text/plain")),
+    accepted(),
+)
+case(
+    "a_composite_in_order",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(
+        composite(
+            text("Here it is:\nall of it"),
+            media(f"data:image/png;base64,{PNG}", "image/png"),
+            {"type": "tool_call", "tool_name": "lookup", "tool_id": "t1"},
+            composite(
+                {**PICTURE, "filename": "b.png"},
+                media(f"data:image/png;base64,{PNG}", "image/png", filename="c.png"),
+                media(f"data:application/pdf;base64,{PDF}", "application/pdf"),
+            ),
+            rich("<b>Thanks</b>", format="html"),
+            {"type": "system", "body": "Sent by the desk."},
+            {"type": "template", "template_id": "bye", "body": "Bye"},
+            {"type": "template", "template_id": "empty"},
+            text(""),
+        )
+    ),
+    accepted(),
+)
+case(
+    "a_composite_of_a_rich_message_and_a_document",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(
+        composite(
+            rich("<p>Hi</p>", format="html", plain_text="Hi"),
+            media(f"data:application/pdf;base64,{PDF}", "application/pdf"),
+        )
+    ),
+    accepted(),
+)
+case(
+    "a_composite_of_nothing_to_send",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(composite({"type": "tool_call", "tool_name": "t", "tool_id": "1"}, text(""))),
+)
+# A reference (RFC 6.4) only the application resolves.
+case(
+    "a_reference",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(composite(text("Here it is"), media("media-store://pictures/0", "image/png"))),
+)
+case(
+    "a_data_uri_that_does_not_decode",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(composite(text("Here it is"), media("data:image/png;base64,@@", "image/png"))),
+)
+case(
+    "a_data_uri_without_a_payload",
+    "refused body",
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:image/png;base64,", "image/png")),
 )
 
 # -- What SendGrid answers ----------------------------------------------------------------
