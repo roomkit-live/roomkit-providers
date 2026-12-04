@@ -4,8 +4,9 @@
 //!
 //! A message is one request, tried once: the agent, the recipient, the type
 //! `RCS`, the text when there is one, every picture's URL, the messaging
-//! profile when the configuration names one, and `auto_detect: false`
-//! where the send allows no fallback to SMS. An answer of success is read
+//! profile when the configuration names one. The endpoint takes no setting
+//! that holds a message to RCS, so a send that allows no fallback to SMS
+//! sends the same request (RMK-2406). An answer of success is read
 //! as Python reads it: `data.id` is the message's, and a `data.type` other
 //! than `RCS` says it was carried over SMS. A refusal reads Telnyx's first
 //! error as Python's RCS provider reads it, which is not as its SMS
@@ -214,8 +215,9 @@ impl RcsProvider for TelnyxRcs {
     }
 
     /// Sends `event` to `to`: Python's `send(event, to, *, fallback=True)`.
-    /// Without the fallback, the message says `auto_detect: false`, which
-    /// Telnyx sends over RCS only.
+    /// The fallback is not applied: `/v2/messages` takes no setting that
+    /// holds a message to RCS (Telnyx's `auto_detect` is the long-SMS
+    /// check), so a send without it sends the same request.
     ///
     /// An event with nothing to send (no text, no picture) sends no
     /// request: its result says `empty_message`.
@@ -229,9 +231,9 @@ impl RcsProvider for TelnyxRcs {
         &self,
         event: &RoomEvent,
         to: &str,
-        options: SendOptions,
+        _options: SendOptions,
     ) -> Result<RcsDeliveryResult, ChannelError> {
-        let sent = self.sent(event, to, options).await;
+        let sent = self.sent(event, to).await;
         sent.map_err(ChannelError::from)
     }
 
@@ -280,19 +282,12 @@ struct Message<'a> {
     media_urls: Option<&'a [String]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     messaging_profile_id: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    auto_detect: Option<bool>,
 }
 
 impl TelnyxRcs {
-    /// The result of sending `event` to `to` with `options`, or the error of
-    /// an answer of success Python cannot read.
-    async fn sent(
-        &self,
-        event: &RoomEvent,
-        to: &str,
-        options: SendOptions,
-    ) -> Result<RcsDeliveryResult, ProviderError> {
+    /// The result of sending `event` to `to`, or the error of an answer of
+    /// success Python cannot read.
+    async fn sent(&self, event: &RoomEvent, to: &str) -> Result<RcsDeliveryResult, ProviderError> {
         let text = sms_body(&event.content);
         let pictures = media_urls(&event.content);
         if text.is_empty() && pictures.is_empty() {
@@ -306,7 +301,6 @@ impl TelnyxRcs {
             text: (!text.is_empty()).then_some(text.as_str()),
             media_urls: (!pictures.is_empty()).then_some(pictures.as_slice()),
             messaging_profile_id: profile.filter(|profile| !profile.is_empty()),
-            auto_detect: (!options.fallback).then_some(false),
         };
         let json = serde_json::to_vec(&message).unwrap_or_default();
         let call = Call {
