@@ -1,22 +1,33 @@
-//! Capture one bounded microphone turn, or read one recorded turn for a device-free check.
+//! A live microphone or a single prerecorded turn, both exposed as timed PCM chunks.
+use futures_util::{
+    StreamExt,
+    stream::{self, BoxStream},
+};
 use roomkit::{
     ChannelError,
-    voice::{AudioCaptureSource, AudioChunk, CaptureOptions, CaptureSubscribeOptions},
+    voice::{
+        AudioCaptureSource, AudioChunk, CaptureOptions, CaptureSubscribeOptions,
+        CaptureSubscription,
+    },
 };
 use roomkit_providers_local_audio::LocalMicSource;
 use std::{
     ffi::OsStr,
     fs::File,
-    io::{self, Read},
+    io::Read,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
+use tokio::sync::mpsc;
 
-const TURN_SECONDS: u32 = 60;
-const MAX_BYTES: usize = TURN_SECONDS as usize * 16_000 * 2;
+pub(super) type Audio = BoxStream<'static, Result<AudioChunk, ChannelError>>;
 
 pub(super) enum Input {
-    Microphone(LocalMicSource),
+    Microphone(Arc<LocalMicSource>),
     Recording(Option<PathBuf>),
 }
 
@@ -24,115 +35,117 @@ impl Input {
     pub(super) fn from_args() -> Result<Self, ChannelError> {
         let args: Vec<_> = std::env::args_os().skip(1).collect();
         match args.as_slice() {
-            [] => Ok(Self::Microphone(LocalMicSource::new(
-                CaptureOptions {
-                    backlog_seconds: f64::from(TURN_SECONDS),
-                    max_backlog_bytes: Some(MAX_BYTES),
-                    ..Default::default()
-                },
-                None,
-            )?)),
+            [] => {
+                let rate = std::env::var("AUDIO_INPUT_RATE").map_or(Ok(16_000), |r| r.parse())?;
+                let mic = LocalMicSource::new(
+                    CaptureOptions {
+                        sample_rate: rate,
+                        backlog_seconds: 0.1,
+                        ..Default::default()
+                    },
+                    None,
+                )?;
+                Ok(Self::Microphone(Arc::new(mic)))
+            }
             [flag, path] if flag == OsStr::new("--pcm") => Ok(Self::Recording(Some(path.into()))),
             _ => Err("usage: voice_local_agent [--pcm 16khz-mono-s16le.pcm]".into()),
         }
     }
 
-    pub(super) fn next_turn(&mut self) -> Result<Option<AudioChunk>, ChannelError> {
+    pub(super) fn next_turn(&mut self) -> Result<Option<Audio>, ChannelError> {
         match self {
-            Self::Microphone(mic) => record(mic),
-            Self::Recording(path) => path.take().map(read_recording).transpose(),
+            Self::Microphone(mic) => microphone(Arc::clone(mic)).map(Some),
+            Self::Recording(path) => path.take().map(recording).transpose(),
         }
     }
 }
 
-fn read_recording(path: PathBuf) -> Result<AudioChunk, ChannelError> {
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(MAX_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.is_empty() || bytes.len() > MAX_BYTES || !bytes.len().is_multiple_of(2) {
-        return Err("expected up to 60 seconds of nonempty mono PCM16 at 16 kHz".into());
-    }
-    Ok(AudioChunk::new(bytes.into()))
+struct Listening {
+    mic: Arc<dyn AudioCaptureSource>,
+    subscription: CaptureSubscription,
 }
-
-fn record(mic: &LocalMicSource) -> Result<Option<AudioChunk>, ChannelError> {
-    use std::io::Write;
-    loop {
-        let start = mic.mark();
-        mic.start()?;
-        let line = writeln!(
-            io::stderr(),
-            "Listening. Speak, then press Enter to send (Ctrl+D to quit)."
-        )
-        .and_then(|()| io::stdin().read_line(&mut String::new()));
-        mic.stop();
-        if line? == 0 {
-            return Ok(None);
-        }
-        match captured(mic, start)? {
-            Some(chunk) if !chunk.data.is_empty() => return Ok(Some(chunk)),
-            None => writeln!(
-                io::stderr(),
-                "The turn exceeded 60 seconds. Please say it again."
-            )?,
-            Some(_) => {}
-        }
+impl Drop for Listening {
+    fn drop(&mut self) {
+        self.mic.stop();
+        self.subscription.unsubscribe();
     }
 }
 
-fn captured(
-    mic: &impl AudioCaptureSource,
-    start: roomkit::voice::CaptureMark,
-) -> Result<Option<AudioChunk>, ChannelError> {
-    let bytes = Arc::new(Mutex::new(Vec::new()));
-    let audio = Arc::clone(&bytes);
+fn microphone(mic: Arc<impl AudioCaptureSource + 'static>) -> Result<Audio, ChannelError> {
+    let (send, recv) = mpsc::channel(128);
+    let overflow = Arc::new(AtomicBool::new(false));
+    let lost = Arc::clone(&overflow);
     let subscription = mic.subscribe(
         Arc::new(move |frame| {
-            audio
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner)
-                .extend_from_slice(&frame.data);
+            let mut chunk = AudioChunk::new(frame.data.clone());
+            chunk.sample_rate = frame.sample_rate;
+            if send.try_send(chunk).is_err() {
+                lost.store(true, Ordering::Release);
+            }
         }),
-        CaptureSubscribeOptions {
-            since: Some(start),
-            ..Default::default()
-        },
+        CaptureSubscribeOptions::default(),
     )?;
-    subscription.unsubscribe();
-    if subscription.truncated {
-        return Ok(None);
+    let listening = Listening { mic, subscription };
+    listening.mic.start()?;
+    let state = (recv, listening);
+    Ok(stream::try_unfold(state, move |(mut recv, listening)| {
+        let overflow = Arc::clone(&overflow);
+        async move {
+            let chunk = recv.recv().await;
+            if overflow.load(Ordering::Acquire) {
+                return Err("microphone capture could not keep up".into());
+            }
+            Ok(chunk.map(|chunk| (chunk, (recv, listening))))
+        }
+    })
+    .boxed())
+}
+
+fn recording(path: PathBuf) -> Result<Audio, ChannelError> {
+    const BLOCK_BYTES: usize = 640; // 20 ms of 16 kHz mono PCM16.
+    const LIMIT: usize = 60 * 16_000 * 2;
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(LIMIT as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.is_empty() || bytes.len() > LIMIT || !bytes.len().is_multiple_of(2) {
+        return Err("expected up to 60 seconds of nonempty mono PCM16 at 16 kHz".into());
     }
-    let bytes = std::mem::take(
-        &mut *bytes
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner),
-    );
-    Ok(Some(AudioChunk::new(bytes.into())))
+    // A recording ends abruptly. Feed a second of quiet as the microphone would.
+    bytes.resize(bytes.len() + 16_000 * 2, 0);
+    let chunks: Vec<_> = bytes
+        .chunks(BLOCK_BYTES)
+        .map(|block| AudioChunk::new(block.to_vec().into()))
+        .collect();
+    Ok(stream::iter(chunks)
+        .then(|chunk| async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            Ok(chunk)
+        })
+        .boxed())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use futures_util::TryStreamExt;
     use roomkit::voice::{FeedBlocksOptions, MockCaptureSource};
 
-    #[test]
-    fn each_turn_starts_at_its_mark_and_a_truncated_turn_is_declined() -> Result<(), ChannelError> {
-        let mic = MockCaptureSource::new(CaptureOptions {
-            max_backlog_bytes: Some(640),
+    #[tokio::test]
+    async fn streaming_uses_the_capture_rate_and_stops_the_mic_when_dropped()
+    -> Result<(), ChannelError> {
+        let mic = Arc::new(MockCaptureSource::new(CaptureOptions {
+            sample_rate: 48_000,
             ..Default::default()
-        })?;
-        mic.start()?;
-        let first = mic.mark();
-        mic.feed_blocks(1, FeedBlocksOptions::default())?;
-        let second = mic.mark();
+        })?);
+        let mut stream = microphone(Arc::clone(&mic))?;
+        assert!(mic.started());
         let blocks = mic.feed_blocks(1, FeedBlocksOptions { fill: 42 })?;
-        mic.stop();
-        assert!(captured(&mic, first)?.is_none());
-        assert_eq!(
-            captured(&mic, second)?.ok_or("missing turn")?.data,
-            blocks.concat()
-        );
+        let chunk = stream.try_next().await?.ok_or("missing frame")?;
+        assert_eq!(chunk.sample_rate, 48_000);
+        assert_eq!(chunk.data, blocks.concat());
+        drop(stream);
+        assert!(!mic.started());
         Ok(())
     }
 }

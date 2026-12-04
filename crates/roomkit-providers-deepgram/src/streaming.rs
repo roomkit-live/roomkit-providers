@@ -123,15 +123,22 @@ impl Session<'_> {
 fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, ChannelError> {
     let message: Value = serde_json::from_str(text)?;
     match message.get("type").and_then(Value::as_str) {
-        Some("Results") => Ok(transcript::read(
-            message.get("channel").unwrap_or(&Value::Null),
-            message
-                .get("is_final")
-                .and_then(Value::as_bool)
-                .unwrap_or(false),
-            false,
-            diarize,
-        )),
+        Some("Results") => {
+            let final_words = message.get("is_final").and_then(Value::as_bool) == Some(true);
+            let speech_end = message.get("speech_final").and_then(Value::as_bool) == Some(true);
+            let result = transcript::read(
+                message.get("channel").unwrap_or(&Value::Null),
+                final_words,
+                false,
+                diarize,
+            );
+            Ok(result
+                .filter(|r| speech_end || !r.text.is_empty())
+                .map(|mut r| {
+                    r.is_speech_end = speech_end;
+                    r
+                }))
+        }
         Some("Error") => Err(format!(
             "Deepgram stream error: {}",
             message
@@ -141,5 +148,32 @@ fn decode(text: &str, diarize: bool) -> Result<Option<TranscriptionResult>, Chan
         )
         .into()),
         _ => Ok(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode;
+    use serde_json::json;
+
+    #[test]
+    fn a_pause_can_follow_a_final_segment_without_repeating_words() {
+        for (text, final_words, speech_end) in [
+            ("one part", true, false),
+            ("last part", true, true),
+            ("", false, true),
+            ("", true, false),
+        ] {
+            let msg = json!({"type":"Results","channel":{"alternatives":[{"transcript":text}]},"is_final":final_words,"speech_final":speech_end});
+            let result = decode(&msg.to_string(), false).unwrap();
+            assert_eq!(
+                result.map(|r| (r.text, r.is_final, r.is_speech_end)),
+                (!text.is_empty() || speech_end).then(|| (
+                    text.to_string(),
+                    final_words,
+                    speech_end
+                ))
+            );
+        }
     }
 }

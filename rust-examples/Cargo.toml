@@ -136,4 +136,5 @@ required-features = ["local-audio"]
 [[example]]
 name = "voice_local_agent"
 path = "voice_local_agent/main.rs"
+test = true
 required-features = ["local-audio"]

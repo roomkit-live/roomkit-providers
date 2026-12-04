@@ -104,9 +104,6 @@ pub(crate) fn read(
 ) -> Option<TranscriptionResult> {
     let alt = channel["alternatives"].as_array()?.first()?;
     let text = alt["transcript"].as_str()?;
-    if !batch && text.is_empty() {
-        return None;
-    }
     let text = if batch { text.trim() } else { text };
     let mut result = TranscriptionResult::new(text);
     result.is_final = is_final;

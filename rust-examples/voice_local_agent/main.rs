@@ -8,15 +8,16 @@ mod conversation;
 mod input;
 #[path = "../../crates/roomkit-providers-elevenlabs/examples/tts_elevenlabs_speaker/output.rs"]
 mod output;
+mod utterance;
 
 use conversation::Conversation;
 use futures_util::TryStreamExt;
 use roomkit::{
     ChannelError,
-    voice::{SttAudio, SttProvider, TtsProvider},
+    voice::{SttProvider, TtsProvider},
 };
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
-use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider};
+use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointing};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use std::env;
 use tokio::io::AsyncWriteExt;
@@ -27,6 +28,7 @@ async fn main() -> Result<(), ChannelError> {
     let mut config = DeepgramConfig::new(env::var("DEEPGRAM_API_KEY")?);
     config.model = env::var("DEEPGRAM_MODEL").unwrap_or_else(|_| "nova-3".into());
     config.language = env::var("STT_LANGUAGE").unwrap_or_else(|_| "fr".into());
+    config.endpointing = Endpointing::Milliseconds(600);
     let stt = DeepgramSttProvider::new(config)?;
 
     let model = env::var("ANTHROPIC_MODEL").unwrap_or_else(|_| "claude-sonnet-5-5".into());
@@ -40,7 +42,10 @@ async fn main() -> Result<(), ChannelError> {
     let voice = env::var("ELEVENLABS_VOICE_ID").ok();
 
     let room = Conversation::open(claude).await?;
-    let result = converse(input, &room, &stt, &tts, voice.as_deref()).await;
+    let result = tokio::select! {
+        result = converse(input, &room, &stt, &tts, voice.as_deref()) => result,
+        stopped = tokio::signal::ctrl_c() => stopped.map_err(Into::into),
+    };
     let closed = room.close().await;
     result.and(closed)
 }
@@ -53,11 +58,10 @@ async fn converse(
     voice: Option<&str>,
 ) -> Result<(), ChannelError> {
     while let Some(audio) = input.next_turn()? {
-        let words = stt.transcribe(SttAudio::Chunk(audio), None).await?.text;
-        if words.trim().is_empty() {
-            println!("No speech recognized.");
-            continue;
-        }
+        println!("Listening. Pause to send your turn. Press Ctrl+C to quit.");
+        let Some(words) = utterance::listen(stt.transcribe_stream(audio, None)).await? else {
+            return Err("Deepgram closed the stream before the end of a spoken turn".into());
+        };
         println!("You: {words}");
         let reply = room.reply(words).await?;
         println!("Claude: {reply}");

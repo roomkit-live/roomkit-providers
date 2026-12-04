@@ -19,7 +19,7 @@ nothing has been released yet.
 
 ### Added
 
-- The Rust `voice_local_agent` example holds a local microphone conversation with Deepgram, an Anthropic agent in a RoomKit room, and ElevenLabs speech output.
+- The Rust `voice_local_agent` example uses Deepgram’s server-side end-of-speech detection for a hands-free conversation with an Anthropic agent in a RoomKit room, and ElevenLabs speech output.
 
 - ElevenLabs synthesizes complete audio clips and streams speech using Eleven v4 Turbo by default. Its speaker example plays PCM as it arrives and accepts a model override through `ELEVENLABS_MODEL_ID`. Set `model_id` to `eleven_multilingual_v2` for the previous default.
 

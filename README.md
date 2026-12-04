@@ -373,7 +373,7 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 ### Talk to Claude with Deepgram and ElevenLabs
 
 The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
-to transcribe each turn, Claude Sonnet 5.5 to answer in a RoomKit room, and
+to transcribe live microphone audio, Claude Sonnet 5.5 to answer in a RoomKit room, and
 Eleven v4 Turbo to stream the reply to your speaker. The room keeps the
 conversation history until you exit.
 
@@ -385,10 +385,14 @@ also needs `pkg-config` and `libasound2-dev`. Run from the repository root:
 cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_local_agent
 ```
 
-When `Listening` appears, speak and press Enter to send your turn (up to
-60 seconds). The microphone reopens when the reply finishes. Press Ctrl+D
-at the listening prompt to quit. Recognition defaults to French. Set
-`STT_LANGUAGE=en` for English. Use `DEEPGRAM_MODEL`, `ANTHROPIC_MODEL`,
+When `Listening` appears, speak normally. Deepgram detects the pause at
+the end of your utterance (600 ms of silence). The agent collects the final
+transcript segments, sends one message to Claude, and opens the microphone
+again after playback. Press Ctrl+C to quit.
+
+Recognition defaults to French. Set `STT_LANGUAGE=en` for English.
+`AUDIO_INPUT_RATE` defaults to 16000. Set it to a rate your microphone
+supports, such as 48000. Use `DEEPGRAM_MODEL`, `ANTHROPIC_MODEL`,
 `ELEVENLABS_MODEL_ID` or `ELEVENLABS_VOICE_ID` to select another model or voice.
 
 Append `-- --pcm question.pcm` to send one recording and hear its reply.
