@@ -176,9 +176,15 @@ def latex() -> None:
         if not rows:
             lines.append(f"    ({rust(command)}, &[]),")
             continue
-        lines.append(f"    ({rust(command)}, &[")
-        lines += [f"        {row}," for row in rows]
-        lines.append("    ]),")
+        # As rustfmt writes a tuple whose rows do not fit one line.
+        lines += [
+            "    (",
+            f"        {rust(command)},",
+            "        &[",
+            *(f"            {row}," for row in rows),
+            "        ],",
+            "    ),",
+        ]
     lines += [
         "];",
         "",
