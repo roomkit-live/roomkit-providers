@@ -3,14 +3,14 @@
 #
 # Every distribution but RoomKit itself, at one version, and the Python the
 # capture runs on. Pinned as the fixture records them: openai 3.57.0 and
-# httpx2 2.13.1. The others are RoomKit's lock at d08b9cd0a, a commit of the
-# RoomKit version the fixture names.
+# httpx2 2.17.1, with the httpcore2 it pins (RMK-2380; httpx2 2.17 is
+# RoomKit's floor). The others are RoomKit's lock at d08b9cd0a, a commit of
+# the RoomKit version the fixture named then.
 #
 # The capture stays apart from the OpenAI crate's environment, whose httpx2
-# 2.16.2 reads NO_PROXY otherwise: a range exempts every address in it, a
-# star exempts the subdomains, an entry with a path exempts nothing, and an
-# entry it cannot read is left out instead of refused. The client crate
-# follows 2.13.1, which the fixture records.
+# 2.16.2 reads a proxy's IPv6 address with a zone otherwise; httpx2 2.13.1
+# read twenty of the cases otherwise. The client crate follows 2.17.1,
+# which the fixture records.
 #
 # The scripts refuse an interpreter that has other distributions, other
 # versions or another Python (scripts/capture_pins.py), and write these pins
@@ -23,8 +23,8 @@
 annotated-types==0.8.0
 anyio==4.15.1
 h11==0.16.0
-httpcore2==2.13.1
-httpx2==2.13.1
+httpcore2==2.17.1
+httpx2==2.17.1
 idna==3.18
 jiter==0.16.0
 openai==3.57.0
