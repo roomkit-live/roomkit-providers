@@ -42,7 +42,7 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_facebook(self) -> None:
         counts, wrong = await every_send(FACEBOOK)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 83, "named": 2})
+        self.assertEqual(counts, {"as Python": 84, "named": 2})
 
 
 class EverySignatureAndWebhookIsAsPython(unittest.TestCase):

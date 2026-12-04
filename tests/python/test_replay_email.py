@@ -53,12 +53,12 @@ class EveryCaseReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_sendgrid(self) -> None:
         counts, wrong = await every_case(SENDGRID)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 77, "named": 2})
+        self.assertEqual(counts, {"as Python": 78, "named": 2})
 
     async def test_elastic_email(self) -> None:
         counts, wrong = await every_case(ELASTICEMAIL)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 64, "named": 9})
+        self.assertEqual(counts, {"as Python": 65, "named": 9})
 
 
 class TheReplayComparesWhatItSays(unittest.IsolatedAsyncioTestCase):

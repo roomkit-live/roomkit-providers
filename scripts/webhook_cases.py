@@ -21,6 +21,7 @@ from wire_capture import (
     KEY,
     LOST,
     REFUSED,
+    RESET,
     TIMED_OUT,
     TIMEOUT,
     WEBHOOK_SEND,
@@ -368,6 +369,7 @@ case(
 FAILED = "send transport"
 case("refused", FAILED, WEBHOOK_SEND, CONFIG, message(), REFUSED)
 case("timed_out", FAILED, WEBHOOK_SEND, CONFIG, message(), TIMED_OUT)
+case("reset", FAILED, WEBHOOK_SEND, CONFIG, message(), Reply(failure=RESET))
 case("lost_midway", FAILED, WEBHOOK_SEND, CONFIG, message(), half({"message_id": "m"}, LOST))
 case(
     "timed_out_midway",
