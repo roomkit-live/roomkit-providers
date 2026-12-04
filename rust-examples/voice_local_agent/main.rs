@@ -13,6 +13,7 @@ mod input;
 mod input_level;
 mod models;
 mod output;
+#[cfg(test)]
 mod playback;
 mod recognition;
 mod routing;

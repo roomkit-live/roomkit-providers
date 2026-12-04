@@ -62,6 +62,7 @@ impl Conversation {
         })
     }
 
+    #[cfg(test)]
     pub(super) fn has_speak_policy(&self) -> bool {
         self.decisions.is_some()
     }
