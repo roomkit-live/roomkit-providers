@@ -6,6 +6,12 @@ use serde_json::{Map, Value, json};
 
 use crate::json::python_compact;
 
+/// The most characters Discord takes in a message's content.
+const CONTENT_LIMIT: usize = 2000;
+
+/// What ends a cut caption (RFC §6.6): three ASCII dots.
+const CUT_MARKER: &str = "...";
+
 /// What a message holds before it is written: an embed, a text, a file.
 #[derive(Debug, Default)]
 pub(crate) struct Draft {
@@ -78,9 +84,10 @@ impl Draft {
     }
 
     /// A media: a `data:` URI uploaded as a file, its caption as the text;
-    /// any other URL in the text, after the caption, which Discord embeds
-    /// itself. A `data:` URI that does not decode is sent as a URL is, as
-    /// Python's `_media_kwargs` sends it: a send refuses one before
+    /// any other URL in the text, after the caption cut to what the URL
+    /// leaves ([`fitted_caption`]), which Discord embeds itself. A `data:`
+    /// URI that does not decode is sent as a URL is, as Python's
+    /// `_media_kwargs` sends it: a send refuses one before
     /// ([`undecodable`]).
     fn media(media: &MediaContent) -> Self {
         let caption = media
@@ -94,7 +101,8 @@ impl Draft {
                 ..Self::default()
             };
         }
-        let content = match caption {
+        let fitted = caption.map(|caption| fitted_caption(caption, &media.url));
+        let content = match fitted.filter(|caption| !caption.is_empty()) {
             Some(caption) => format!("{caption}\n{}", media.url),
             None => media.url.clone(),
         };
@@ -160,6 +168,39 @@ pub(crate) fn undecodable(content: &EventContent) -> bool {
     };
     let uri = media.url.strip_prefix("data:");
     uri.is_some_and(|uri| python_b64decode(payload_of(uri)).is_none())
+}
+
+/// Whether `content` is a media sent by a URL that alone passes the
+/// characters a message's content takes, which a send refuses with
+/// `media_url_too_long` before any request (Python's `_url_past_content`);
+/// a `data:` URI is uploaded.
+pub(crate) fn url_past_content(content: &EventContent) -> bool {
+    let EventContent::Media(media) = content else {
+        return false;
+    };
+    !media.url.starts_with("data:") && media.url.chars().count() > CONTENT_LIMIT
+}
+
+/// `caption` cut by RFC §6.6's rule to what `url` and the newline before it
+/// leave of a message's content, empty where they leave nothing: Python's
+/// `_fitted_caption`. Characters are Unicode code points, as Python counts
+/// them.
+fn fitted_caption(caption: &str, url: &str) -> String {
+    let taken = url.chars().count().saturating_add(1);
+    cut(caption, CONTENT_LIMIT.saturating_sub(taken))
+}
+
+/// `text` cut to `limit` code points (Python's `_cut`): whole where it
+/// fits, else ending with [`CUT_MARKER`] within the limit, without it
+/// below four code points.
+fn cut(text: &str, limit: usize) -> String {
+    if text.chars().count() <= limit {
+        return text.to_owned();
+    }
+    match limit.checked_sub(CUT_MARKER.len()) {
+        Some(kept) if kept > 0 => text.chars().take(kept).collect::<String>() + CUT_MARKER,
+        _ => text.chars().take(limit).collect(),
+    }
 }
 
 /// The payload of a `data:` URI past `data:`, `uri`: what follows its first
