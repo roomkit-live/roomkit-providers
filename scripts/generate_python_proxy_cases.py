@@ -504,6 +504,11 @@ CASES: list[Case] = [
         ["https://llm.example/v1", "https://api.llm.example/v1"],
     ),
     no_proxy(
+        "an_address_with_a_path_is_ignored_whatever_its_port",
+        "https://10.0.0.1:+8443/path",
+        ["https://10.0.0.1:8443/v1"],
+    ),
+    no_proxy(
         "an_entry_with_a_path_is_ignored",
         "llm.example/path",
         ["https://llm.example/v1", "https://api.llm.example/v1"],

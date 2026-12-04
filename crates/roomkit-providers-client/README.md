@@ -145,7 +145,7 @@ README says what that changes for a host.
     character.
 
 Each of these is Python's reading, quirks included: the crate's tests hold
-it to what Python's client decides of a table of 153 environments
+it to what Python's client decides of a table of 154 environments
 (`tests/fixtures/python_proxy_cases.json`, written by
 `scripts/generate_python_proxy_cases.py`), which records for each proxy the
 user and the password Python's client gives it. A test sends each way of
@@ -180,8 +180,10 @@ Where the client differs from Python's:
   variable is set at all. This client reads the variables alone.
 - **A proxy Python's client could not reach is refused when the provider is
   built**: one without a host, one whose port is past 65,535. So is a port
-  of a proxy or of an entry of `NO_PROXY` written otherwise than in ASCII
-  digits (`+3128`, `٣١٢٨`), which Python's `int` reads.
+  written otherwise than in ASCII digits (`+3128`, `٣١٢٨`), which Python's
+  `int` reads, of a proxy or of an entry of `NO_PROXY` Python's client
+  takes; an entry it ignores for another reason (a path after an address)
+  is ignored.
 - **A name past ASCII is held to Python's IDNA codec as far as this
   client holds its rules**: a label that is empty, starts or ends with a
   hyphen, or holds an ASCII sign other than a letter, a digit or a hyphen

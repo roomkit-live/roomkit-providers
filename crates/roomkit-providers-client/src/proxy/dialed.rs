@@ -118,7 +118,7 @@ fn address_of(read: &Read<'_>) -> Result<reqwest::Url, Unread> {
         // the HTTP client here does not read.
         Host::Zoned(_) | Host::Absent => return Err(Unread::Unbuilt),
     }
-    let port = read.port.map(u16::try_from).transpose();
+    let port = read.port.number()?.map(u16::try_from).transpose();
     let port = port.map_err(|_| Unread::Unbuilt)?;
     address.set_port(port).map_err(|()| Unread::Unbuilt)?;
     Ok(address)

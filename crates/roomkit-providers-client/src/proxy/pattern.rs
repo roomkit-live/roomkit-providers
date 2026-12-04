@@ -109,8 +109,9 @@ impl Pattern {
     /// [`read`]), a range that does not read among them.
     /// [`Unread::Unbuilt`] for a host Python's IDNA codec does not read
     /// back (see [`Host::undecoded`]), which Python's client fails on when
-    /// it is built; and for a name that holds a character past ASCII, which
-    /// this client does not read.
+    /// it is built; and for a name that holds a character past ASCII or a
+    /// port written otherwise than in ASCII digits, which this client does
+    /// not read.
     pub(super) fn of(written: &str) -> Result<Self, Unread> {
         let read = read(written)?;
         let (hosts, length) = hosts_of(&read.host)?;
@@ -122,14 +123,17 @@ impl Pattern {
             None if length > 0 => (hosts, 0, 0, length),
             None => (hosts, 2, 0, 0),
         };
+        // A port Python's client reads and this one does not refuses a
+        // pattern Python's client takes: one it ignores is ignored first.
+        let port = read.port.number()?;
         let scheme = Some(read.scheme).filter(|scheme| !scheme.is_empty() && scheme != "all");
         let scheme_length = scheme.as_ref().map_or(0, String::len);
         Ok(Self {
             scheme,
             hosts,
-            port: read.port,
+            port,
             rank: (
-                read.port.is_none(),
+                port.is_none(),
                 kind,
                 past_the_prefix,
                 Reverse(length),

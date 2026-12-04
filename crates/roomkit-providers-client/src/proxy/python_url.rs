@@ -59,6 +59,34 @@ impl Host {
     }
 }
 
+/// A port as Python's `normalize_port` reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Port {
+    /// None is written, or the scheme's own.
+    Absent,
+    /// That number.
+    Number(u32),
+    /// A number Python's `int` reads, written otherwise than in ASCII
+    /// digits alone (`+3128`, `٣١٢٨`), which this client does not read.
+    Otherwise,
+}
+
+impl Port {
+    /// The number of the port, none for the scheme's own.
+    ///
+    /// # Errors
+    ///
+    /// [`Unread::Unbuilt`] for a port written otherwise than in ASCII
+    /// digits, which Python's client reads and this one does not.
+    pub(super) fn number(self) -> Result<Option<u32>, Unread> {
+        match self {
+            Port::Absent => Ok(None),
+            Port::Number(number) => Ok(Some(number)),
+            Port::Otherwise => Err(Unread::Unbuilt),
+        }
+    }
+}
+
 /// What Python's URL class reads of a text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Read<'t> {
@@ -69,8 +97,8 @@ pub(super) struct Read<'t> {
     pub(super) host: Host,
     /// The host as written, in its brackets when it has them.
     pub(super) host_written: &'t str,
-    /// The port, unless it is the scheme's own.
-    pub(super) port: Option<u32>,
+    /// The port, as Python reads it under the scheme as written.
+    pub(super) port: Port,
     /// What follows the authority, as written: the path, the query and the
     /// fragment.
     pub(super) path: &'t str,
@@ -206,16 +234,14 @@ pub(super) fn int_of(text: &str) -> Int {
 
 /// A port as Python's `normalize_port` reads it, under the scheme as it was
 /// written: none when it is empty or that scheme's own. Python looks the
-/// scheme up as written, so `HTTPS://host:443` keeps its port. A port
-/// written otherwise than in ASCII digits, which Python's `int` reads, is
-/// not read here.
-fn port_of(written: &str, scheme: &str) -> Result<Option<u32>, Unread> {
+/// scheme up as written, so `HTTPS://host:443` keeps its port.
+fn port_of(written: &str, scheme: &str) -> Result<Port, Unread> {
     if written.is_empty() {
-        return Ok(None);
+        return Ok(Port::Absent);
     }
     match int_of(written) {
         Int::Digits => {}
-        Int::Otherwise => return Err(Unread::Unbuilt),
+        Int::Otherwise => return Ok(Port::Otherwise),
         Int::NoNumber => return Err(Unread::Invalid),
     }
     let digits = written.trim_start_matches('0');
@@ -231,7 +257,11 @@ fn port_of(written: &str, scheme: &str) -> Result<Option<u32>, Unread> {
         "https" | "wss" => Some(443),
         _ => None,
     };
-    Ok(Some(port).filter(|port| Some(*port) != own))
+    Ok(if Some(port) == own {
+        Port::Absent
+    } else {
+        Port::Number(port)
+    })
 }
 
 /// `text` as Python's URL class reads it.
@@ -241,8 +271,7 @@ fn port_of(written: &str, scheme: &str) -> Result<Option<u32>, Unread> {
 /// A text Python's URL class refuses: one that holds an ASCII control
 /// character, an address that is none, a name its IDNA codec refuses, a
 /// port that is no number, a path that cannot follow what stands before
-/// it. And a port written otherwise than in ASCII digits, which this
-/// client does not read.
+/// it.
 pub(super) fn read(text: &str) -> Result<Read<'_>, Unread> {
     let printable = |c: char| !c.is_ascii() || (' '..='~').contains(&c);
     if text.chars().count() > LONGEST || !text.chars().all(printable) {
@@ -260,7 +289,8 @@ pub(super) fn read(text: &str) -> Result<Read<'_>, Unread> {
     let (host_written, port) = host_and_port(after);
     let host = host_of(host_written)?;
     let port = port_of(port, scheme)?;
-    let has_authority = !user_information.is_empty() || host != Host::Absent || port.is_some();
+    let named = host != Host::Absent || port != Port::Absent;
+    let has_authority = !user_information.is_empty() || named;
     // A text that names neither a scheme nor an authority is a relative
     // reference, whose path starts with neither `//` nor a colon.
     let relative = scheme.is_empty() && !has_authority;

@@ -481,7 +481,7 @@ nothing has been released yet.
 - `roomkit-providers-openai`: a provider goes through the proxies its
   environment names, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and
   `NO_PROXY`, read once, when it is built, as RoomKit's Python client reads
-  them on a table of 153 environments. A proxy's user and password are read
+  them on a table of 154 environments. A proxy's user and password are read
   as that client reads them and given to the proxy apart from its address,
   so that no character of theirs changes the host a request is sent to, and
   they appear in no failure. A SOCKS proxy is refused, as is a proxy whose

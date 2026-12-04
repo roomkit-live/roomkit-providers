@@ -4034,6 +4034,33 @@
    ]
   },
   {
+   "name": "an_address_with_a_path_is_ignored_whatever_its_port",
+   "environment": [
+    [
+     "ALL_PROXY",
+     "http://proxy.example:3128"
+    ],
+    [
+     "NO_PROXY",
+     "https://10.0.0.1:+8443/path"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://10.0.0.1:8443/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
    "name": "an_entry_with_a_path_is_ignored",
    "environment": [
     [
