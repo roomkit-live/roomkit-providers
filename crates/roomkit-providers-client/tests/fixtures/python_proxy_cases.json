@@ -1,8 +1,8 @@
 {
  "generator": "scripts/generate_python_proxy_cases.py",
- "roomkit_version": "0.117.0.dev0",
+ "roomkit_version": "0.119.0.dev0",
  "openai_version": "3.57.0",
- "httpx2_version": "2.13.1",
+ "httpx2_version": "2.17.1",
  "python_version": "3.13.3",
  "cases": [
   {
@@ -1615,7 +1615,7 @@
      "url": "https://llm.example/v1",
      "proxy": {
       "scheme": "http",
-      "host": "fe80::1%25eth0",
+      "host": "fe80::1%eth0",
       "port": 3128
      },
      "credentials": null,
@@ -1948,11 +1948,7 @@
     },
     {
      "url": "https://api.llm.example/v1",
-     "proxy": {
-      "scheme": "http",
-      "host": "proxy.example",
-      "port": 3128
-     },
+     "proxy": null,
      "credentials": null,
      "user": null,
      "password": null
@@ -2431,11 +2427,7 @@
     },
     {
      "url": "http://10.1.2.3/v1",
-     "proxy": {
-      "scheme": "http",
-      "host": "proxy.example",
-      "port": 3128
-     },
+     "proxy": null,
      "credentials": null,
      "user": null,
      "password": null
@@ -2476,11 +2468,7 @@
     },
     {
      "url": "http://192.168.1.8/v1",
-     "proxy": {
-      "scheme": "http",
-      "host": "proxy.example",
-      "port": 3128
-     },
+     "proxy": null,
      "credentials": null,
      "user": null,
      "password": null
@@ -2634,11 +2622,7 @@
     },
     {
      "url": "http://[fd00::1]/v1",
-     "proxy": {
-      "scheme": "http",
-      "host": "proxy.example",
-      "port": 3128
-     },
+     "proxy": null,
      "credentials": null,
      "user": null,
      "password": null
@@ -2657,8 +2641,20 @@
      "[::1]"
     ]
    ],
-   "refused": "InvalidURL",
-   "asked": []
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
   },
   {
    "name": "an_address_that_is_none_is_a_name",
@@ -3006,8 +3002,31 @@
      "llm.example:port"
     ]
    ],
-   "refused": "InvalidURL",
-   "asked": []
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
   },
   {
    "name": "a_port_with_a_sign",
@@ -3612,8 +3631,31 @@
      "https://10.0.0.999"
     ]
    ],
-   "refused": "InvalidURL",
-   "asked": []
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
   },
   {
    "name": "an_entry_with_user_information_exempts_its_host_alone",
@@ -3665,14 +3707,22 @@
    "asked": [
     {
      "url": "https://llm.example/v1",
-     "proxy": null,
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
      "credentials": null,
      "user": null,
      "password": null
     },
     {
      "url": "https://api.llm.example/v1",
-     "proxy": null,
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
      "credentials": null,
      "user": null,
      "password": null
@@ -3835,8 +3885,31 @@
      "b\u00fccher.example"
     ]
    ],
-   "refused": "InvalidURL",
-   "asked": []
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
   },
   {
    "name": "an_entry_in_punycode_is_refused",
@@ -3865,8 +3938,31 @@
      "llm.example\u007f"
     ]
    ],
-   "refused": "InvalidURL",
-   "asked": []
+   "refused": null,
+   "asked": [
+    {
+     "url": "http://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
   },
   {
    "name": "the_lower_case_no_proxy_wins",
