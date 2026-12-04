@@ -407,12 +407,8 @@ fn discord_id(text: &str) -> Result<String, ChannelError> {
 /// ([`snowflake`]), in `target`. `None` where the event names none, or
 /// names what is no Discord id: the message is sent on its own.
 fn reference_of(event: &RoomEvent, target: &Target) -> Option<Value> {
-    let thread_id = match event.channel_data.get("thread_id")? {
-        Value::String(text) => text.clone(),
-        Value::Number(number) => number.to_string(),
-        Value::Null | Value::Bool(_) | Value::Array(_) | Value::Object(_) => return None,
-    };
-    let message_id: u64 = snowflake(&thread_id)?.parse().ok()?;
+    let thread_id = event.channel_data.thread_id.as_deref()?;
+    let message_id: u64 = snowflake(thread_id)?.parse().ok()?;
     let channel_id: Value = target
         .id
         .parse::<u64>()

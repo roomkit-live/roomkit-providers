@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_elasticemail_email_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "7fe48e61a229e60cc946f7d32591d6a706e4e4d9",
+ "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -2590,6 +2590,115 @@
          "filename": "\"attachment.plain\"",
          "content_type": "text/plain",
          "base64": "YWJjZA=="
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "success": true,
+       "data": {
+        "transactionid": "tx-0001",
+        "messageid": "m-1"
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "tx-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "ElasticEmailProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_data_uri_of_plain_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:text/plain,hello",
+     "mime_type": "text/plain"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.elasticemail.com/v2/email/send",
+      "headers": {
+       "authorization": null,
+       "content-type": "multipart/form-data",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "multipart": [
+        {
+         "name": "\"apikey\"",
+         "text": "placeholder-not-a-key"
+        },
+        {
+         "name": "\"from\"",
+         "text": "desk@example.com"
+        },
+        {
+         "name": "\"to\"",
+         "text": "alice@example.com"
+        },
+        {
+         "name": "\"subject\"",
+         "text": ""
+        },
+        {
+         "name": "\"bodyText\"",
+         "text": "attachment.plain"
+        },
+        {
+         "name": "\"bodyHtml\"",
+         "text": ""
+        },
+        {
+         "name": "\"isTransactional\"",
+         "text": "true"
+        },
+        {
+         "name": "\"filefoobarname\"",
+         "filename": "\"attachment.plain\"",
+         "content_type": "text/plain",
+         "base64": "aGVsbG8="
         }
        ]
       }

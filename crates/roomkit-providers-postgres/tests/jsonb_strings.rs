@@ -138,7 +138,7 @@ async fn a_row_of_each_table(store: &PostgresStore) {
     let mut event = RoomEvent::new(room_id(), source, TextContent::new("hello"));
     event.id = EventId::new("e1").unwrap();
     event.metadata = members(json!({"k": "v"}));
-    event.channel_data = members(json!({"thread_id": "th1"}));
+    event.channel_data.thread_id = Some("th1".to_owned());
     event.delivery_results = members(json!({"ch2": {"status": "sent"}}));
     store.add_event(event).await.unwrap();
     let mut binding = ChannelBinding::new(channel(), room_id(), ChannelType::SMS);

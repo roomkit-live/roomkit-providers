@@ -89,12 +89,6 @@ const KEY_REPEATED: &str = "Python's result copies the refusal's message into it
      the mark in the token's place, as every failure of this repository leaves without a \
      secret (RMK-1868).";
 
-/// Why a `data:` URI of text is uploaded otherwise than Python.
-const TEXT_DATA_URI: &str = "roomkit-rs, at the revision this workspace pins, reads every \
-     data: URI's payload as base64, where RoomKit's Python reads one its header does not mark \
-     ;base64 as percent-encoded text (RFC 2397). roomkit-rs reads it so since RMK-2407: the \
-     bump of the pin to it replays these cases as Python.";
-
 /// The send cases answered otherwise than Python.
 const NAMED: Named = Named {
     questioned_otherwise: &[(
@@ -107,32 +101,7 @@ const NAMED: Named = Named {
         },
     )],
     only_python: &[],
-    by_its_own_rule: &[
-        lost("refused"),
-        lost("lost_midway"),
-        (
-            "a_data_uri_of_percent_encoded_text",
-            TEXT_DATA_URI,
-            &[
-                "0 requests sent, where Python sent 1",
-                "the measures",
-                "the result",
-            ],
-            Instead {
-                requests: 0,
-                does: Does::Delivers(false, Some("invalid_media")),
-            },
-        ),
-        (
-            "a_data_uri_of_text_that_reads_as_base64",
-            TEXT_DATA_URI,
-            &["request 0: its body"],
-            Instead {
-                requests: 1,
-                does: Does::Delivers(true, None),
-            },
-        ),
-    ],
+    by_its_own_rule: &[lost("refused"), lost("lost_midway")],
 };
 
 #[tokio::test]
@@ -140,7 +109,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<FacebookMessenger>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (79, 5));
+    assert_eq!((as_python, named), (82, 3));
 }
 
 // The replay compares what it says it compares: each wrong refused.

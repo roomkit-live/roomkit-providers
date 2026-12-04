@@ -234,6 +234,14 @@ case(
     answer(sent_ok()),
 )
 case(
+    "a_data_uri_of_plain_text",
+    SENT,
+    EMAIL_SEND,
+    CONFIG,
+    mail(media("data:text/plain,hello", "text/plain")),
+    answer(sent_ok()),
+)
+case(
     "a_file_whose_name_needs_quoting",
     SENT,
     EMAIL_SEND,

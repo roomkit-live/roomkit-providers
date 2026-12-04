@@ -38,8 +38,7 @@ pub struct Email {
 }
 
 /// A media no email can carry: a reference (RFC §6.4), which only the
-/// application resolves, or a `data:` URI that does not decode; until the
-/// roomkit-rs pin moves (RMK-2458), also one not marked base64.
+/// application resolves, or a `data:` URI that does not decode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Uncarried;
 
@@ -142,12 +141,6 @@ impl Writer {
             self.linked(media);
             return Ok(());
         }
-        // The pinned parse_data_uri reads every payload as base64, where
-        // Python reads one not marked so as percent-encoded text: such a URI
-        // is refused rather than sent as the wrong bytes (RMK-2458).
-        if !is_base64(&media.url) {
-            return Err(Uncarried);
-        }
         // parse_data_uri refuses a reference as well as a corrupt URI.
         let options = ParseDataUriOptions {
             fallback_mime: Some(media.mime_type.clone()),
@@ -236,16 +229,6 @@ fn is_link(url: &str) -> bool {
 fn is_picture(mime_type: &str) -> bool {
     let kind = mime_type.split('/').next().unwrap_or_default();
     python_strip(kind).eq_ignore_ascii_case("image")
-}
-
-/// Whether the payload of the `data:` URI `url` is base64: the last
-/// parameter of its header is `base64`, past whitespace, in any case, as
-/// Python's `is_base64_data_uri` reads it.
-fn is_base64(url: &str) -> bool {
-    let header = url.split(',').next().unwrap_or_default();
-    header
-        .rsplit_once(';')
-        .is_some_and(|(_, last)| python_strip(last).eq_ignore_ascii_case("base64"))
 }
 
 /// `text` without the whitespace Python's `str.strip` drops around it.

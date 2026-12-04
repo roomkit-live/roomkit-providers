@@ -148,10 +148,7 @@ impl Asked {
 #[must_use]
 pub fn event(content: EventContent, thread_id: Option<&str>) -> RoomEvent {
     let mut event = delivery::event_of(content);
-    if let Some(thread_id) = thread_id {
-        let thread_id = Value::from(thread_id);
-        event.channel_data.insert("thread_id".to_owned(), thread_id);
-    }
+    event.channel_data.thread_id = thread_id.map(str::to_owned);
     event
 }
 

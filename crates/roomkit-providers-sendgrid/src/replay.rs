@@ -94,29 +94,6 @@ const KEY_KEPT_OUT: Instead = Instead {
     does: Does::Delivers(false, Some("The key [***] is not allowed to send.")),
 };
 
-/// Why a `data:` URI not marked base64 is refused.
-const NOT_BASE64: &str = "Python reads the payload of a data: URI not marked base64 as \
-     percent-encoded text, and attaches its bytes. The pinned roomkit-rs reads every payload \
-     as base64: the provider refuses such a URI rather than attach the wrong bytes, until the \
-     pin moves (RMK-2458).";
-
-/// What the provider does of a `data:` URI not marked base64: no request, a
-/// final refusal.
-const REFUSED: Instead = Instead {
-    requests: 0,
-    does: Does::Delivers(false, Some("invalid_media")),
-};
-
-/// A named case of a `data:` URI not marked base64.
-const fn not_base64(name: &'static str) -> Entry {
-    (
-        name,
-        NOT_BASE64,
-        &["0 requests sent", "the measures", "the result"],
-        REFUSED,
-    )
-}
-
 /// The cases answered otherwise than Python.
 const NAMED: Named = Named {
     questioned_otherwise: &[],
@@ -124,8 +101,6 @@ const NAMED: Named = Named {
     by_its_own_rule: &[
         lost("refused"),
         lost("lost_midway"),
-        not_base64("a_data_uri_of_percent_encoded_text"),
-        not_base64("a_data_uri_of_text_that_also_reads_as_base64"),
         (
             "a_refusal_that_repeats_the_key",
             KEY_REPEATED,
@@ -140,7 +115,7 @@ async fn every_send_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<SendGrid>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (73, 5));
+    assert_eq!((as_python, named), (76, 3));
 }
 
 // The replay compares what it says it compares: each wrong refused.

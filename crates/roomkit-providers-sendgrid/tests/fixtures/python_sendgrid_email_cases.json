@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_sendgrid_email_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "7fe48e61a229e60cc946f7d32591d6a706e4e4d9",
+ "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -2921,6 +2921,100 @@
        "attachments": [
         {
          "content": "YWJjZA==",
+         "type": "text/plain",
+         "filename": "attachment.plain",
+         "disposition": "attachment"
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 202,
+      "headers": {
+       "x-message-id": "msg-0001"
+      },
+      "text": ""
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "msg-0001",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "SendGridProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_data_uri_of_plain_text",
+   "kinds": [
+    "answer",
+    "send"
+   ],
+   "call": "email_send",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "from_email": "desk@example.com"
+   },
+   "request": {
+    "content": {
+     "type": "media",
+     "url": "data:text/plain,hello",
+     "mime_type": "text/plain"
+    },
+    "to": "alice@example.com",
+    "from_": null,
+    "subject": null
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.sendgrid.com/v3/mail/send",
+      "headers": {
+       "authorization": "Bearer <config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "personalizations": [
+        {
+         "to": [
+          {
+           "email": "alice@example.com"
+          }
+         ]
+        }
+       ],
+       "from": {
+        "email": "desk@example.com"
+       },
+       "subject": "",
+       "content": [
+        {
+         "type": "text/plain",
+         "value": "attachment.plain"
+        }
+       ],
+       "attachments": [
+        {
+         "content": "aGVsbG8=",
          "type": "text/plain",
          "filename": "attachment.plain",
          "disposition": "attachment"

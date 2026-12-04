@@ -83,11 +83,8 @@ NONCE_MEMBER = re.compile(rb'"nonce"\s*:\s*"(\d+)"')
 # disconnected, and sends a lookup, a GET, once more, as aiohttp does of a
 # lost connection. A connection that cannot be made is said in the
 # client's words, not aiohttp's: a difference kept, the maintainer's
-# decision (HITL 1e431160). A data: URI of text, which roomkit-rs at the
-# pinned revision reads as base64, where Python reads percent-encoded text
-# (RFC 2397): roomkit-rs reads it so since RMK-2407, and the bump of the pin
-# to it replays these cases as Python. An id that is no Discord id is not
-# among them: the package raises Python's ValueError, in its words.
+# decision (HITL 1e431160). An id that is no Discord id is not among them:
+# the package raises Python's ValueError, in its words.
 NAMED_SENDS = {
     "a_reaction_to_an_unknown_message": ["a NotFound no provider reproduces"],
     "a_reaction_in_an_unknown_channel": ["a NotFound no provider reproduces"],
@@ -97,12 +94,6 @@ NAMED_SENDS = {
     "a_reaction_s_answer_cut": ["a ClientPayloadError no provider reproduces"],
     "the_connection_refused": ["the result"],
     "the_channel_read_refused": ["2 requests sent, where Python sent 1", "the result"],
-    "a_data_uri_of_percent_encoded_text": [
-        "0 requests sent, where Python sent 1",
-        "the measures",
-        "the result",
-    ],
-    "a_data_uri_of_text_that_reads_as_base64": ["request 0: its body"],
 }
 
 # A connection the capture lost once the request was read.

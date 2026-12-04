@@ -240,11 +240,7 @@ fn event_of(request: &Value) -> RoomEvent {
     let content: EventContent = serde_json::from_value(request["content"].clone()).unwrap();
     let source = EventSource::new(ChannelId::new("agent").unwrap(), ChannelType::AI);
     let mut event = RoomEvent::new(RoomId::new("room-1").unwrap(), source, content);
-    if let Some(thread) = request["thread_id"].as_str() {
-        event
-            .channel_data
-            .insert("thread_id".to_owned(), Value::from(thread));
-    }
+    event.channel_data.thread_id = request["thread_id"].as_str().map(str::to_owned);
     event
 }
 

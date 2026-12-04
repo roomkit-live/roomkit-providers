@@ -7,6 +7,13 @@ nothing has been released yet.
 
 ### Fixed
 
+- The SQLite and Postgres stores write an event's `channel_data` as
+  RoomKit's Python `ChannelData`, with the roomkit-rs pin moved to
+  ceaf8a4e (RMK-2458, roomkit-rs RMK-2424): `provider`, `external_id`,
+  `thread_id` and `extra` always, one not set as `null`, then the other
+  keys, where an empty one was written `{}`. They refuse an event whose
+  channel data holds a member's key with a value the member does not take,
+  nothing written, as roomkit-rs's stores do (RMK-2471).
 - The Messenger provider declares a Graph API refusal retryable or final,
   as RoomKit's Python `FacebookMessengerProvider` does (RMK-2488):
   retryable for a code Meta says to wait and retry on (1, 2, 4, 9, 17, 32,
@@ -48,9 +55,8 @@ nothing has been released yet.
   a composite; a rich text without one is sent as HTML alone. A reference or
   a `data:` URI that does not decode is refused with `invalid_media`, a
   template without a body with `empty_message`, both final, where it was
-  sent as `None`. Until the roomkit-rs pin moves (RMK-2458), a `data:` URI
-  not marked base64 is refused with `invalid_media` too, where Python
-  attaches its percent-encoded bytes.
+  sent as `None`. A `data:` URI not marked `;base64` is read as
+  percent-encoded text (RFC 2397), its bytes attached (RMK-2458).
 - The Elastic Email provider sends a media and a composite as one email, as
   RoomKit's Python `ElasticEmailProvider` does (RMK-2415): written as
   SendGrid's, a rich text's `plain_text` its line of `bodyText`, but a
@@ -90,7 +96,8 @@ nothing has been released yet.
   outside base64 skipped, cut at a padding within it, or an empty file;
   each is now `invalid_media` before any request, and a missing padding is
   repaired where it was refused. A URI not marked `;base64` is read as
-  percent-encoded text (RFC 2397) once the roomkit-rs pin reaches RMK-2407.
+  percent-encoded text (RFC 2397), as roomkit-rs reads it since RMK-2407
+  (RMK-2458).
 - The Discord bot names a `data:` URI's file from its media type: without a
   file name, it is `attachment.<subtype>` of the URI's own type, else of
   the media's `mime_type`, else of `image/png`, where a URI that declared
