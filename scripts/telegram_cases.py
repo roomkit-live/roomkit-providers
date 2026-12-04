@@ -124,7 +124,72 @@ case(
     message(),
 )
 case("a_template_without_a_body", SENT, CALL, CONFIG, send({"type": "template", "template_id": "c"}))
-case("a_composite", SENT, CALL, CONFIG, send(composite(text("Hello"), text("there"))))
+# -- A composite: part by part, in order, each as that part alone is sent (RMK-2462) -------
+
+case("a_composite", SENT, CALL, CONFIG, send(composite(text("Hello"), text("there"))), message(1), message(2))
+case(
+    "a_composite_of_a_text_and_a_picture",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("https://cdn.example.com/p/0.jpg", caption="Look"))),
+    message(1),
+    message(2),
+)
+case(
+    "a_composite_of_a_data_uri_picture",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("data:image/png;base64,iVBORw0KGgo=", "image/png", caption="Look"))),
+    message(1),
+    message(2),
+)
+case(
+    "a_composite_within_a_composite",
+    SENT,
+    CALL,
+    CONFIG,
+    send(
+        composite(
+            text("First"),
+            composite(text("Second"), {"type": "location", "latitude": 45.5, "longitude": -73.6}),
+            text(""),
+            {"type": "audio", "url": "https://cdn.example.com/a.ogg"},
+        )
+    ),
+    message(1),
+    message(2),
+    message(3),
+    message(4),
+)
+# Once a part went out, a failure is final and names what went out (partly_sent).
+case(
+    "a_composite_whose_second_part_is_refused",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("https://cdn.example.com/p/0.jpg"), text("Bye"))),
+    message(1),
+    refused(400, telegram_error(400, "Bad Request: wrong file identifier/HTTP URL specified")),
+)
+# What cannot be sent is refused before any message.
+case("a_composite_of_nothing", SENT, CALL, CONFIG, send(composite(text(""), rich(""))))
+case(
+    "a_composite_holding_a_reference",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("app-media://photo-42", "image/png"))),
+)
+case(
+    "a_composite_holding_a_data_uri_that_does_not_decode",
+    SENT,
+    CALL,
+    CONFIG,
+    send(composite(text("Here it is:"), media("data:image/png;base64,@@", "image/png"))),
+)
+
 # -- A text as Rich Messages (``rich_messages=True``) -----------------------------------
 
 RICH = {**CONFIG, "rich_messages": True}

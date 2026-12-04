@@ -7,16 +7,18 @@
 //! document (`crate::render`), or first as Bot API 10.1 Rich Messages
 //! where the configuration asks for `rich_messages`; a rich content's
 //! buttons as an inline keyboard; a media sent by the method its MIME type
-//! calls for; a location, a video, an audio by theirs. A media linked by an
-//! http(s) URL is fetched by Telegram; a `data:` URI's bytes are uploaded
-//! with the message (`crate::upload`).
+//! calls for; a location, a video, an audio by theirs; a composite part by
+//! part, in order. A media linked by an http(s) URL is fetched by Telegram;
+//! a `data:` URI's bytes are uploaded with the message (`crate::upload`).
 
 use std::ops::Deref;
 
 use roomkit::providers::telegram::TelegramProvider;
 use roomkit::{ChannelError, RoomKitError};
 use roomkit_ai::ProviderError;
-use roomkit_core::model::{EventContent, Metadata, ProviderResult, RichContent, RoomEvent};
+use roomkit_core::model::{
+    EventContent, LocationContent, Metadata, ProviderResult, RichContent, RoomEvent,
+};
 use roomkit_providers_client::delivery;
 use roomkit_providers_client::multipart::Part;
 use serde_json::{Value, json};
@@ -83,40 +85,86 @@ impl TelegramBot {
         self.api.replaying(fake).map(|api| Self { api })
     }
 
-    /// The result of sending `event` to `to`.
+    /// Python's `send`: `event` sent to `to` as one message or several, in
+    /// order: a composite part by part, each as that part alone is sent; a
+    /// long text split.
+    ///
+    /// Once one message went out, a failure is final and names the messages
+    /// sent ([`delivery::partly_sent`]), as a retry would send them again.
+    /// A success names the first message and lists every one
+    /// ([`delivery::fully_sent`]). Nothing to send is refused with
+    /// `empty_message`, and a media Telegram cannot be sent
+    /// ([`upload::upload_of`]), a reference among them, with
+    /// `invalid_media`, before any message.
+    async fn sent(&self, event: &RoomEvent, to: &str) -> ProviderResult {
+        let parts: Vec<&EventContent> = parts_of(&event.content)
+            .into_iter()
+            .filter(|part| has_content(part))
+            .collect();
+        if parts.is_empty() {
+            return delivery::final_refusal("empty_message");
+        }
+        let uploads: Result<Vec<_>, Unsendable> =
+            parts.iter().map(|part| upload_of(part)).collect();
+        let Ok(uploads) = uploads else {
+            return delivery::final_refusal("invalid_media");
+        };
+        let mut sent = Vec::new();
+        for (part, upload) in parts.into_iter().zip(uploads) {
+            if let Some(failure) = self.send_part(to, part, upload, &mut sent).await {
+                return delivery::partly_sent(failure, &sent);
+            }
+        }
+        delivery::fully_sent(&sent)
+    }
+
+    /// Python's `_send_part`: `content`, one part of an event, sent as that
+    /// part alone is, a media with `upload`, its file, where it has one;
+    /// each message that goes out pushed to `sent`. The failure, or `None`.
     #[expect(
         clippy::wildcard_enum_match_arm,
         reason = "the content is non-exhaustive: any other, now or added later, is sent as its \
                   text, as Python sends it"
     )]
-    async fn sent(&self, event: &RoomEvent, to: &str) -> ProviderResult {
-        if let Some(file) = FileMedia::of(&event.content) {
-            return alone(self.send_file(to, &file).await);
-        }
-        match &event.content {
-            EventContent::Location(location) => {
-                let payload = json!({
-                    "chat_id": to,
-                    "latitude": location.latitude.degrees(),
-                    "longitude": location.longitude.degrees(),
-                });
-                alone(self.api_call("sendLocation", payload).await)
+    async fn send_part(
+        &self,
+        to: &str,
+        content: &EventContent,
+        upload: Option<Upload>,
+        sent: &mut Vec<ProviderResult>,
+    ) -> Option<ProviderResult> {
+        let result = if let Some(file) = FileMedia::of(content) {
+            self.send_file(to, &file, upload).await
+        } else {
+            match content {
+                EventContent::Location(location) => self.send_location(to, location).await,
+                EventContent::Rich(rich) => self.send_rich(to, rich).await,
+                other => return self.send_markdown(to, body_of(other), sent).await,
             }
-            EventContent::Rich(rich) => alone(self.send_rich(to, rich).await),
-            other => self.send_text(to, body_of(other)).await,
-        }
+        };
+        kept(result, sent)
+    }
+
+    /// Python's `_send_location`.
+    async fn send_location(&self, to: &str, location: &LocationContent) -> ProviderResult {
+        let payload = json!({
+            "chat_id": to,
+            "latitude": location.latitude.degrees(),
+            "longitude": location.longitude.degrees(),
+        });
+        self.api_call("sendLocation", payload).await
     }
 
     /// Python's `_send_file`: a media by the method its kind calls for, its
-    /// link for Telegram to fetch, or its `data:` URI's bytes uploaded as
-    /// the file of the method's field in a multipart request; a picture's or
-    /// a document's caption with it. A media Telegram cannot be sent is
-    /// refused with `invalid_media` before any request.
-    async fn send_file(&self, to: &str, file: &FileMedia<'_>) -> ProviderResult {
-        let upload = match upload::upload_of(file.url, file.mime_type, file.filename) {
-            Ok(upload) => upload,
-            Err(Unsendable) => return delivery::final_refusal("invalid_media"),
-        };
+    /// link for Telegram to fetch, or `upload`, its `data:` URI's file,
+    /// uploaded as the file of the method's field in a multipart request; a
+    /// picture's or a document's caption with it.
+    async fn send_file(
+        &self,
+        to: &str,
+        file: &FileMedia<'_>,
+        upload: Option<Upload>,
+    ) -> ProviderResult {
         let caption = file.caption.filter(|caption| !caption.is_empty());
         let Some(Upload {
             filename,
@@ -141,15 +189,7 @@ impl TelegramBot {
     /// Python's `_send_rich`: the text (its plain text, else its body)
     /// rendered in one message, its buttons as an inline keyboard.
     async fn send_rich(&self, to: &str, rich: &RichContent) -> ProviderResult {
-        let text = rich
-            .plain_text
-            .as_deref()
-            .filter(|plain| !plain.is_empty())
-            .unwrap_or(&rich.body);
-        if text.is_empty() {
-            return delivery::final_refusal("empty_message");
-        }
-        let (rendered, entities) = render::convert(text);
+        let (rendered, entities) = render::convert(rich_text(rich));
         let mut payload = json!({"chat_id": to, "text": rendered});
         if !entities.is_empty() {
             set(&mut payload, "entities", entities_json(&entities));
@@ -165,58 +205,61 @@ impl TelegramBot {
         self.api_call("sendMessage", payload).await
     }
 
-    /// Python's `_send_text` and `_send_markdown`: the text rendered and
-    /// sent in the messages it splits in, the result naming the first one
-    /// and listing every one ([`delivery::fully_sent`]); the text as it
-    /// stands where it renders to nothing. With
-    /// `rich_messages`, sent as Rich Messages first where that goes.
-    async fn send_text(&self, to: &str, text: &str) -> ProviderResult {
-        if text.is_empty() {
-            return delivery::final_refusal("empty_message");
-        }
+    /// Python's `_send_markdown`: the text, never empty, rendered and sent
+    /// in the messages it splits in, each that goes out pushed to `sent`;
+    /// the text as it stands where it renders to nothing. With
+    /// `rich_messages`, sent as Rich Messages first where that goes. The
+    /// failure, or `None`.
+    async fn send_markdown(
+        &self,
+        to: &str,
+        text: &str,
+        sent: &mut Vec<ProviderResult>,
+    ) -> Option<ProviderResult> {
         if self.config.rich_messages
-            && let Some(sent) = self.send_rich_messages(to, text).await
+            && let Some(rich) = self.send_rich_messages(to, text, sent).await
         {
-            return sent;
+            return (!rich.success).then_some(rich);
         }
         let pieces = render::telegramify(text);
         if pieces.is_empty() {
-            return alone(self.send_message(to, text).await);
+            return kept(self.send_message(to, text).await, sent);
         }
-        let mut sent = Vec::new();
         for piece in pieces {
-            let result = self.send_piece(to, piece).await;
-            if !result.success {
-                // A retry would send the pieces before it again.
-                return delivery::partly_sent(result, &sent);
+            let failure = kept(self.send_piece(to, piece).await, sent);
+            if failure.is_some() {
+                return failure;
             }
-            sent.push(result);
         }
-        delivery::fully_sent(&sent)
+        None
     }
 
     /// Python's `_send_rich_message`: the text sent as the Rich Messages it
-    /// converts to (`sendRichMessage`), the result naming the first one
-    /// and listing every one.
+    /// converts to (`sendRichMessage`), each that goes out pushed to
+    /// `sent`: a success once every one went out.
     /// `None`, for the text to be sent with entities, where it converts to
-    /// none or fails to, or where the first send fails and nothing went
-    /// out; a later send's failure is the result, final, so that neither
-    /// the fallback nor a retry sends a message twice.
-    async fn send_rich_messages(&self, to: &str, text: &str) -> Option<ProviderResult> {
+    /// none or fails to, or where its first send fails; a later send's
+    /// failure is the result, so that neither the fallback nor a retry
+    /// sends a message twice.
+    async fn send_rich_messages(
+        &self,
+        to: &str,
+        text: &str,
+        sent: &mut Vec<ProviderResult>,
+    ) -> Option<ProviderResult> {
         let messages = render::telegramify_rich(text).ok()?;
         if messages.is_empty() {
             return None;
         }
-        let mut sent = Vec::new();
-        for html in &messages {
+        for (index, html) in messages.iter().enumerate() {
             let payload = json!({"chat_id": to, "rich_message": {"html": html}});
             let result = self.api_call("sendRichMessage", payload).await;
             if !result.success {
-                return (!sent.is_empty()).then(|| delivery::partly_sent(result, &sent));
+                return (index > 0).then_some(result);
             }
             sent.push(result);
         }
-        Some(delivery::fully_sent(&sent))
+        Some(ProviderResult::new(true))
     }
 
     /// Python's `_send_box`: a text message with its entities, or a file
@@ -251,8 +294,9 @@ impl TelegramProvider for TelegramBot {
     }
 
     /// Sends `event` to the Telegram chat `to`: Python's `send(event,
-    /// to)`. A text with nothing to send sends no request: its result says
-    /// `empty_message`.
+    /// to)`, a composite part by part. Nothing to send, or a media Telegram
+    /// cannot be sent, sends no request: its result says `empty_message` or
+    /// `invalid_media`.
     async fn send(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
         Ok(self.sent(event, to).await)
     }
@@ -342,14 +386,59 @@ impl<'a> FileMedia<'a> {
     }
 }
 
-/// `result`, of a send that went out as one message: a success as
-/// [`delivery::fully_sent`] names it, a failure as it is.
-fn alone(result: ProviderResult) -> ProviderResult {
-    if result.success {
-        delivery::fully_sent(&[result])
+/// Python's `_parts_of`: the contents `content` is sent as, in order:
+/// itself, or a composite's parts, its own composites' included.
+fn parts_of(content: &EventContent) -> Vec<&EventContent> {
+    if let EventContent::Composite(composite) = content {
+        composite.parts().iter().flat_map(parts_of).collect()
     } else {
-        result
+        vec![content]
     }
+}
+
+/// Python's `_has_content`: whether `content` sends a message: a media, a
+/// place, or a text.
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "the content is non-exhaustive: any other, now or added later, sends its text, as \
+              Python's does"
+)]
+fn has_content(content: &EventContent) -> bool {
+    match content {
+        EventContent::Location(_)
+        | EventContent::Video(_)
+        | EventContent::Audio(_)
+        | EventContent::Media(_) => true,
+        EventContent::Rich(rich) => !rich_text(rich).is_empty(),
+        other => !body_of(other).is_empty(),
+    }
+}
+
+/// Python's `_upload_of`: the file `content` is uploaded as, `None` for a
+/// content that is no media or a media Telegram fetches by its link.
+fn upload_of(content: &EventContent) -> Result<Option<Upload>, Unsendable> {
+    FileMedia::of(content).map_or(Ok(None), |file| {
+        upload::upload_of(file.url, file.mime_type, file.filename)
+    })
+}
+
+/// Python's `_kept`: `result`'s failure, or `None` once it is pushed to
+/// `sent`.
+fn kept(result: ProviderResult, sent: &mut Vec<ProviderResult>) -> Option<ProviderResult> {
+    if result.success {
+        sent.push(result);
+        None
+    } else {
+        Some(result)
+    }
+}
+
+/// The text a rich content is sent as: its plain text, else its body.
+fn rich_text(rich: &RichContent) -> &str {
+    rich.plain_text
+        .as_deref()
+        .filter(|plain| !plain.is_empty())
+        .unwrap_or(&rich.body)
 }
 
 /// Whether `a` and `b` are the same bytes, in a time that depends on their

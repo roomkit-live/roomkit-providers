@@ -23,7 +23,8 @@ let provider = TelegramBot::new(config)?;
   code block sent as a document; with `rich_messages`, it is sent as Bot
   API 10.1 Rich Messages first.
 - A media, a location, a video or an audio is sent by its own method; a
-  rich message's buttons as an inline keyboard.
+  rich message's buttons as an inline keyboard; a composite part by part,
+  in order.
 - `TelegramBotApi` holds the Bot API's other methods (the bot's identity,
   the webhook, typing, edits, files); `TelegramBot` derefs to it.
 - `parse_telegram_webhook` and the other readers read a webhook as

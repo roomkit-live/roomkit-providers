@@ -40,7 +40,7 @@ class EveryCallReplaysAsPython(unittest.IsolatedAsyncioTestCase):
     async def test_bot(self) -> None:
         counts, wrong = await every_send(BOT)
         self.assertEqual(wrong, [])
-        self.assertEqual(counts, {"as Python": 112, "named": 1})
+        self.assertEqual(counts, {"as Python": 119, "named": 1})
 
 
 class EverySignatureWebhookAndReaderIsAsPython(unittest.TestCase):
