@@ -225,23 +225,29 @@ fn data_uri_bytes(url: &str) -> Option<Vec<u8>> {
 }
 
 /// The file a `data:` URI decodes to: its bytes, under the media's file
-/// name, else `attachment.<subtype>` of the URI's media type (`bin` for a
-/// type with no subtype). `None` for a URL that is no `data:` URI, and for
-/// one that does not read (Python's `_decode_data_uri`).
+/// name, else [`default_filename`]. `None` for a URL that is no `data:`
+/// URI, and for one that does not read (Python's `_decode_data_uri`).
 fn file_of(media: &MediaContent) -> Option<File> {
     let uri = media.url.strip_prefix("data:")?;
     let header = uri.split_once(',').map_or(uri, |(header, _)| header);
     let data = data_uri_bytes(&media.url)?;
     let named = media.filename.as_deref().filter(|name| !name.is_empty());
-    let filename = named.map_or_else(|| default_filename(header), str::to_owned);
+    let filename = named.map_or_else(|| default_filename(header, &media.mime_type), str::to_owned);
     Some(File { filename, data })
 }
 
-/// The name of a file whose URI's header, past `data:`, is `header`:
-/// Python's `_default_filename`.
-fn default_filename(header: &str) -> String {
-    let mime = header.split(';').next().unwrap_or_default();
-    let subtype = mime.split_once('/').map_or("bin", |(_, subtype)| subtype);
+/// The name of a file whose URI's header, past `data:`, is `header`, sent
+/// as a media of `mime_type`: `attachment.<subtype>` of the media type
+/// Python's `parse_data_uri` reads, the URI's own, else `mime_type`, else
+/// `image/png`; `bin` for a type with no subtype (RMK-2419).
+fn default_filename(header: &str, mime_type: &str) -> String {
+    let own = header.split(';').next().unwrap_or_default();
+    let mime = [own, mime_type]
+        .into_iter()
+        .find(|kind| !kind.is_empty())
+        .unwrap_or("image/png");
+    let subtype = mime.split_once('/').map_or("", |(_, subtype)| subtype);
+    let subtype = if subtype.is_empty() { "bin" } else { subtype };
     format!("attachment.{subtype}")
 }
 
@@ -304,11 +310,17 @@ mod tests {
 
     #[test]
     fn a_file_is_named_by_its_type() {
-        assert_eq!(default_filename("image/png;base64"), "attachment.png");
-        assert_eq!(default_filename(";base64"), "attachment.bin");
-        assert_eq!(
-            default_filename("image/svg+xml;base64"),
-            "attachment.svg+xml"
-        );
+        let named = |header, mime_type| default_filename(header, mime_type);
+        // The URI's own type, before the media's.
+        assert_eq!(named("image/png;base64", "image/jpeg"), "attachment.png");
+        assert_eq!(named("image/svg+xml;base64", ""), "attachment.svg+xml");
+        // The media's type, where the URI declares none.
+        assert_eq!(named(";base64", "application/pdf"), "attachment.pdf");
+        assert_eq!(named("", "image/jpeg"), "attachment.jpeg");
+        // Neither: Python's parse_data_uri reads image/png.
+        assert_eq!(named(";base64", ""), "attachment.png");
+        // A type without a subtype.
+        assert_eq!(named("image/;base64", ""), "attachment.bin");
+        assert_eq!(named(";base64", "text"), "attachment.bin");
     }
 }

@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_discord_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "4fa723258479e64b6895ab009a31db9748f2ac26",
+ "roomkit_commit": "1f8e7d68a3b5a8c10a8bd775293bad3867e033d2",
  "roomkit_dirty": false,
  "discord_version": "2.7.1",
  "pydantic_version": "2.13.5",
