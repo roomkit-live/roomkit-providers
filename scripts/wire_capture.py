@@ -55,6 +55,13 @@ REQUEST_KEY = "placeholder-not-a-key-either"
 JSON = {"content-type": "application/json"}
 EVENTS = {"content-type": "text/event-stream"}
 
+# How a fixture's notes say a multipart body is written (``multipart_form``).
+MULTIPART_PARTS = (
+    "its multipart parts, each as written: its name and a file's file name as its "
+    "Content-Disposition writes them, their quotes kept, and its media type as its "
+    "Content-Type writes it"
+)
+
 # The calls of a provider a case may run.
 GENERATE = "generate"
 TEXT = "generate_stream"
@@ -372,26 +379,86 @@ def request_form(request: Any, headers: dict[str, Any]) -> dict[str, Any]:
 
 
 def multipart_form(content: bytes, content_type: str) -> list[dict[str, Any]]:
-    """The parts of a ``multipart/form-data`` body, in order: each its
-    name, its file name and media type when it is a file, and its value,
-    under ``text`` when it reads as UTF-8 text and is no file, else its
-    bytes under ``base64``."""
+    """The parts of a ``multipart/form-data`` body, in order, as the client
+    wrote them: each its ``name`` and, for a file, its ``filename``, the
+    parameters of its Content-Disposition as written (``written_parameter``),
+    and its ``content_type``, its Content-Type header as written (a file's
+    null where it has none, a field's only where it has one); then its
+    value, a field's under ``text``, a file's bytes under ``base64``. A file
+    is a part whose Content-Disposition names a ``filename``.
+
+    Nothing is unquoted, unescaped, stripped, folded in case or defaulted:
+    a replay compares the parts its provider wrote to these as written, so
+    that a name padded, quoted or escaped otherwise than Python's client
+    writes it is a difference. ``email`` only splits the body into parts."""
     message = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
         b"Content-Type: " + content_type.encode() + b"\r\n\r\n" + content
     )
     parts = []
     for item in message.iter_parts():
-        written: dict[str, Any] = {"name": item.get_param("name", header="content-disposition")}
-        filename = item.get_filename()
+        headers = written_headers(item.raw_items())
+        disposition = headers.get("content-disposition", "")
+        written: dict[str, Any] = {"name": written_parameter(disposition, "name")}
+        filename = written_parameter(disposition, "filename")
         data = item.get_payload(decode=True) or b""
         if filename is not None:
             written["filename"] = filename
-            written["content_type"] = item.get_content_type()
+            written["content_type"] = headers.get("content-type")
             written["base64"] = base64.b64encode(data).decode()
         else:
+            if "content-type" in headers:
+                written["content_type"] = headers["content-type"]
             written["text"] = data.decode("utf-8")
         parts.append(written)
     return parts
+
+
+def written_headers(raw: Iterable[tuple[str, str]]) -> dict[str, str]:
+    """The headers of a part as written, by their names in lower case, the
+    first of a name kept: each value as it came, its bytes read as UTF-8,
+    without the white space (space, tab) at its ends, which HTTP does not
+    count in a value. ``raw`` is ``email``'s ``raw_items()``: its parser
+    reads a header's bytes as ASCII, any other byte escaped."""
+    headers: dict[str, str] = {}
+    for name, value in raw:
+        text = value.encode("ascii", "surrogateescape").decode("utf-8")
+        headers.setdefault(name.strip(" \t").lower(), text.strip(" \t"))
+    return headers
+
+
+def written_parameter(value: str, wanted: str) -> str | None:
+    """The parameter ``wanted`` of a header's ``value``, as written: past the
+    value's first item, the first parameter named ``wanted``, in that case,
+    its value from past its ``=`` to the ``;`` that ends it, quotes and
+    backslashes kept, without the white space (space, tab) at its ends;
+    ``""`` for a parameter written without a ``=``; None where none is
+    named so. The value is split at each ``;`` outside a quoted string, in
+    which a backslash escapes the character after it."""
+    for parameter in split_parameters(value)[1:]:
+        name, _, written = parameter.partition("=")
+        if name.strip(" \t") == wanted:
+            return written.strip(" \t")
+    return None
+
+
+def split_parameters(value: str) -> list[str]:
+    """``value`` split at each ``;`` outside a quoted string, in which a
+    backslash escapes the character after it: its first item, then each
+    parameter as written."""
+    pieces: list[str] = []
+    start, quoted, escaped = 0, False, False
+    for at, char in enumerate(value):
+        if escaped:
+            escaped = False
+        elif quoted and char == "\\":
+            escaped = True
+        elif char == '"':
+            quoted = not quoted
+        elif char == ";" and not quoted:
+            pieces.append(value[start:at])
+            start = at + 1
+    pieces.append(value[start:])
+    return pieces
 
 
 @dataclass

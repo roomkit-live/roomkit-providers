@@ -14,7 +14,7 @@
   "provenance": "roomkit_commit is the commit roomkit was imported at, and roomkit_dirty whether the package's files had changes not committed then.",
   "config": "The keyword arguments of OpenAIImageConfig. The key is a placeholder.",
   "request": "What the image surface was asked: prompt, size, n, reference_images and mask (AIImagePart dumps), options (ImageOptions keywords, null for none) and progress: null for no callback, record for one that records each attempt it is told of, fail for one that records it, then raises RuntimeError('storage unavailable') when told of a succeeded one. image_generate calls generate, image_generate_with_options calls generate_with_options.",
-  "exchanges.request": "What Python sent: the method, the whole URL, the body, and three headers: authorization, the key replaced by <config key>, content-type and accept. A JSON body is written as JSON, its members in the order sent. A multipart body is written under multipart as its parts, in order: each its name, a file's file name, media type and bytes (base64), a field's text; its content type is written without its boundary, which the client draws at random. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "exchanges.request": "What Python sent: the method, the whole URL, the body, and three headers: authorization, the key replaced by <config key>, content-type and accept. A JSON body is written as JSON, its members in the order sent. A multipart body is written under multipart as its parts, in order, each as written: its name and a file's file name as its Content-Disposition writes them, their quotes kept, its media type as its Content-Type writes it, a file's bytes (base64) and a field's text; its content type is written without its boundary, which the client draws at random. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
   "exchanges.response": "What the fake answered: status and headers with a body under json, or under chunks for a body read in several reads, and then, how the reads end after them. A failure in place of a response is under failure: no answer came.",
   "expected": "What Python returned: results, each ImageResult dumped, or error: its class, its message, its text, the attributes of a ProviderError, raised_from, the class of the error it was raised from, and for an ImageGenerationError its attempts and results, dumped. progress lists, in order, every attempt the callback was told of, dumped. An attempt's id is drawn in order from 00000000-0000-4000-8000-000000000001.",
   "compare": "On a call that fails, how a replay compares the failure. exactly lists what it reproduces as written. message says whose words the message holds: roomkit (RoomKit's own: compared), server (the text the server sent, handed on: compared), python_repr (RoomKit's text of the server's body, 'Error code: <status> - ' and Python's repr of the JSON: not compared), python_json (what Python's JSON reader says of a text: not compared), transport (the HTTP client's words for a request it would not write: not compared), sdk (the SDK's words: not compared). An attempt's error holds the failure's message: where the message is not compared, whether the attempt has one is."
@@ -1608,20 +1608,20 @@
       "body": {
        "multipart": [
         {
-         "name": "prompt",
+         "name": "\"prompt\"",
          "text": "make it blue"
         },
         {
-         "name": "model",
+         "name": "\"model\"",
          "text": "gpt-image-2"
         },
         {
-         "name": "n",
+         "name": "\"n\"",
          "text": "1"
         },
         {
-         "name": "image[]",
-         "filename": "reference-0.png",
+         "name": "\"image[]\"",
+         "filename": "\"reference-0.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         }
@@ -1745,26 +1745,26 @@
       "body": {
        "multipart": [
         {
-         "name": "prompt",
+         "name": "\"prompt\"",
          "text": "put them together"
         },
         {
-         "name": "model",
+         "name": "\"model\"",
          "text": "gpt-image-2"
         },
         {
-         "name": "n",
+         "name": "\"n\"",
          "text": "1"
         },
         {
-         "name": "image[]",
-         "filename": "reference-0.png",
+         "name": "\"image[]\"",
+         "filename": "\"reference-0.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         },
         {
-         "name": "image[]",
-         "filename": "reference-1.jpg",
+         "name": "\"image[]\"",
+         "filename": "\"reference-1.jpg\"",
          "content_type": "image/jpeg",
          "base64": "/9j/4CB0aGUgcmVzdCBvZiBhIGpwZWc="
         }
@@ -1891,30 +1891,30 @@
       "body": {
        "multipart": [
         {
-         "name": "prompt",
+         "name": "\"prompt\"",
          "text": "paint the sky"
         },
         {
-         "name": "model",
+         "name": "\"model\"",
          "text": "gpt-image-2"
         },
         {
-         "name": "n",
+         "name": "\"n\"",
          "text": "1"
         },
         {
-         "name": "moderation",
+         "name": "\"moderation\"",
          "text": "low"
         },
         {
-         "name": "image[]",
-         "filename": "reference-0.png",
+         "name": "\"image[]\"",
+         "filename": "\"reference-0.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         },
         {
-         "name": "mask",
-         "filename": "reference-0.png",
+         "name": "\"mask\"",
+         "filename": "\"reference-0.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         }
@@ -2038,24 +2038,24 @@
       "body": {
        "multipart": [
         {
-         "name": "prompt",
+         "name": "\"prompt\"",
          "text": "make it blue"
         },
         {
-         "name": "input_fidelity",
+         "name": "\"input_fidelity\"",
          "text": "high"
         },
         {
-         "name": "model",
+         "name": "\"model\"",
          "text": "gpt-image-1.5"
         },
         {
-         "name": "n",
+         "name": "\"n\"",
          "text": "1"
         },
         {
-         "name": "image[]",
-         "filename": "reference-0.png",
+         "name": "\"image[]\"",
+         "filename": "\"reference-0.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         }
@@ -2428,28 +2428,28 @@
       "body": {
        "multipart": [
         {
-         "name": "prompt",
+         "name": "\"prompt\"",
          "text": "make it blue"
         },
         {
-         "name": "model",
+         "name": "\"model\"",
          "text": "gpt-image-2"
         },
         {
-         "name": "n",
+         "name": "\"n\"",
          "text": "1"
         },
         {
-         "name": "partial_images",
+         "name": "\"partial_images\"",
          "text": "1"
         },
         {
-         "name": "stream",
+         "name": "\"stream\"",
          "text": "true"
         },
         {
-         "name": "image[]",
-         "filename": "reference-0.png",
+         "name": "\"image[]\"",
+         "filename": "\"reference-0.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         }

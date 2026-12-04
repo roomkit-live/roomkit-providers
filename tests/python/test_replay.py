@@ -15,6 +15,7 @@ sees.
 from __future__ import annotations
 
 import unittest
+from typing import Any
 
 from replay_cases import (
     NEVER_ANSWERED,
@@ -400,28 +401,43 @@ class ReplayRefusesTests(unittest.IsolatedAsyncioTestCase):
 
 class MultipartTests(unittest.TestCase):
     """A multipart body the provider sent, read as the capture reads the
-    one Python sent (Python's ``email``): a part's name and its file's
-    name as ``get_param`` and ``get_filename`` give them."""
+    one Python sent (``multipart_form`` in ``scripts/wire_capture.py``) and
+    as the Rust replay reads it (``multipart.rs``): each part's name, file
+    name and media type as written, nothing unquoted, stripped or folded in
+    case."""
 
-    def test_a_part_s_names_read_as_python_s_email_reads_them(self) -> None:
+    @staticmethod
+    def parts(head: str) -> list[dict[str, Any]]:
+        body = b"--b\r\n" + head.encode() + b"\r\n\r\nx\r\n--b--\r\n"
+        parts = _multipart(body, "multipart/form-data; boundary=b")
+        assert parts is not None, head
+        return parts
+
+    def test_a_disposition_s_parameters_read_as_written(self) -> None:
         for disposition, name, filename in [
-            (r'form-data; name="a;b"; filename="a;b\\c.png"', "a;b", "a;b\\c.png"),
-            (r'form-data; name=" x "; filename=" lead .png "', " x ", "lead .png"),
-            (r'form-data; name="a\\b"; filename="<a.png>"', "a\\b", "a.png"),
-            (r'form-data; name="a\\"; filename="f.png"', 'a"; filename="f.png', None),
-            (r'form-data; NAME="x"; Filename = "y"', "x", "y"),
-            (r'form-data; name; filename="f.png"', "", "f.png"),
-            (r'form-data; name="x\"y"; filename="\"q\""', 'x"y', "q"),
+            (r'form-data; name="a;b"; filename="a;b\\c.png"', '"a;b"', r'"a;b\\c.png"'),
+            (r'form-data; name=" x "; filename=" lead .png "', '" x "', '" lead .png "'),
+            (r'form-data; name="a\\"; filename="f.png"', r'"a\\"', '"f.png"'),
+            (r'form-data; NAME="x"; Filename = "y"', None, None),
+            (r'form-data; name; filename="f.png"', "", '"f.png"'),
+            (r'form-data; name="x\"y"; filename="\"q\""', r'"x\"y"', r'"\"q\""'),
+            ('form-data;name =\t"x" ;filename=f.png', '"x"', "f.png"),
+            (r'form-data; name="<a>"; filename="<a.png>"', '"<a>"', '"<a.png>"'),
+            ("form-data", None, None),
         ]:
-            body = (
-                b"--b\r\nContent-Disposition: "
-                + disposition.encode()
-                + b"\r\nContent-Type: image/png\r\n\r\nx\r\n--b--\r\n"
-            )
-            parts = _multipart(body, "multipart/form-data; boundary=b")
-            self.assertIsNotNone(parts, disposition)
-            read = (parts[0]["name"], parts[0].get("filename"))
-            self.assertEqual(read, (name, filename), disposition)
+            part = self.parts(f"Content-Disposition: {disposition}")[0]
+            self.assertEqual((part["name"], part.get("filename")), (name, filename), disposition)
+
+    def test_a_media_type_reads_as_written(self) -> None:
+        for head, content_type in [
+            (
+                'Content-Type: \tImage/PNG; q=1 \r\nContent-Disposition: form-data; name="f"',
+                "Image/PNG; q=1",
+            ),
+            ("content-type: a/b\r\nCONTENT-TYPE: c/d\r\nContent-Disposition: form-data", "a/b"),
+            ('Content-Disposition: form-data; name="f"', None),
+        ]:
+            self.assertEqual(self.parts(head)[0].get("content_type"), content_type, head)
 
 
 if __name__ == "__main__":

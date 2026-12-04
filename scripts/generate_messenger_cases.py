@@ -45,14 +45,24 @@ from sms_capture import (
     sent,
     write_fixture,
 )
-from wire_capture import Case, Wire, case_form, error_form, messenger_case, prepare
+from wire_capture import (
+    MULTIPART_PARTS,
+    Case,
+    Wire,
+    case_form,
+    error_form,
+    messenger_case,
+    prepare,
+)
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 FIXTURES = REPOSITORY / "crates/roomkit-providers-messenger/tests/fixtures"
 GENERATOR = "scripts/generate_messenger_cases.py"
 
 SEND_NOTES = {
-    **send_notes("MessengerConfig", "MESSENGER_", "the JSON body as an object"),
+    **send_notes(
+        "MessengerConfig", "MESSENGER_", f"the JSON body as an object, or {MULTIPART_PARTS}"
+    ),
     "request": (
         "What the channel hands send(event, to): the content of the event the room delivers "
         "(an agent's message in room-1) and the recipient."

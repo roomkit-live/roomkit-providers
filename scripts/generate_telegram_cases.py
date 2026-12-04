@@ -44,6 +44,7 @@ from roomkit.providers.telegram import (
 )
 from sms_capture import SIGNATURE_NOTES, given, inbound_run, payload_of, send_notes, sent, write_fixture
 from wire_capture import (
+    MULTIPART_PARTS,
     Case,
     Measures,
     Wire,
@@ -59,7 +60,9 @@ FIXTURES = REPOSITORY / "crates/roomkit-providers-telegram/tests/fixtures"
 GENERATOR = "scripts/generate_telegram_cases.py"
 
 NOTES = {
-    **send_notes("TelegramConfig", "TELEGRAM_", "the JSON body as an object, or its multipart parts"),
+    **send_notes(
+        "TelegramConfig", "TELEGRAM_", f"the JSON body as an object, or {MULTIPART_PARTS}"
+    ),
     "request": (
         "The method called (method) and its arguments: for send, the content of the event the "
         "room delivers (an agent's message in room-1) and the chat."

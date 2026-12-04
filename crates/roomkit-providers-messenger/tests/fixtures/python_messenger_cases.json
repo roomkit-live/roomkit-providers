@@ -11,7 +11,7 @@
   "environment": "Every MESSENGER_* variable of the environment is removed before a case runs.",
   "config": "The keyword arguments of MessengerConfig. Every secret is a placeholder.",
   "request": "What the channel hands send(event, to): the content of the event the room delivers (an agent's message in room-1) and the recipient.",
-  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the JSON body as an object, and the headers the provider decides: authorization (a bearer's key replaced by <config key>, Basic credentials written decoded, as Basic <user>:<password>, the password replaced by <config key>), content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "exchanges.request": "What Python sent, request by request: the method, the whole URL, the JSON body as an object, or its multipart parts, each as written: its name and a file's file name as its Content-Disposition writes them, their quotes kept, and its media type as its Content-Type writes it, and the headers the provider decides: authorization (a bearer's key replaced by <config key>, Basic credentials written decoded, as Basic <user>:<password>, the password replaced by <config key>), content-type and accept, each null where it was not sent. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
   "expected": "result is the ProviderResult send returned, dumped as JSON; error is what it raised, or what the configuration raised before any provider was built. measures are the measures send wrote on the telemetry it was handed: name, unit and attributes, the value (a duration) left out.",
   "questioned": "Where a case says questioned, it pins a behaviour of Python that is not settled, in the sentence given, which starts with its kind. 'A possible defect': to report upstream as one. 'A difference to decide': a point the maintainer decides before a port differs; no defect is claimed. A replay may set the case aside, or expect otherwise once it is settled. The fixture lists their names under questioned."
  },
@@ -2513,20 +2513,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"4815162342\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"image\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "attachment.png",
+         "name": "\"filedata\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
         }
@@ -2603,20 +2603,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"4815162342\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"file\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "invoice.pdf",
+         "name": "\"filedata\"",
+         "filename": "\"invoice.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjQKMSAwIG9iaiA8PCAvVHlwZSAvQ2F0YWxvZyA+PiBlbmRvYmoKdHJhaWxlciA8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo="
         }
@@ -2734,20 +2734,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"4815162342\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"image\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "attachment.png",
+         "name": "\"filedata\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
         }
@@ -2822,20 +2822,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"4815162342\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"file\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "attachment.pdf",
+         "name": "\"filedata\"",
+         "filename": "\"attachment.pdf\"",
          "content_type": "application/pdf",
          "base64": "JVBERi0xLjQKMSAwIG9iaiA8PCAvVHlwZSAvQ2F0YWxvZyA+PiBlbmRvYmoKdHJhaWxlciA8PCAvUm9vdCAxIDAgUiA+PgolJUVPRgo="
         }
@@ -2911,20 +2911,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"4815162342\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"file\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "note.txt",
+         "name": "\"filedata\"",
+         "filename": "\"note.txt\"",
          "content_type": "text/plain",
          "base64": "Y2Fmw6kgYXUgbGFpdA=="
         }
@@ -2999,20 +2999,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"4815162342\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"file\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "attachment.plain",
+         "name": "\"filedata\"",
+         "filename": "\"attachment.plain\"",
          "content_type": "text/plain",
          "base64": "YWJjZA=="
         }
@@ -3087,20 +3087,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"48\\u00e915\\ud83d\\ude00\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"image\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "attachment.png",
+         "name": "\"filedata\"",
+         "filename": "\"attachment.png\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
         }
@@ -3313,20 +3313,20 @@
       "body": {
        "multipart": [
         {
-         "name": "recipient",
+         "name": "\"recipient\"",
          "text": "{\"id\": \"4815162342\"}"
         },
         {
-         "name": "messaging_type",
+         "name": "\"messaging_type\"",
          "text": "RESPONSE"
         },
         {
-         "name": "message",
+         "name": "\"message\"",
          "text": "{\"attachment\": {\"type\": \"image\", \"payload\": {}}}"
         },
         {
-         "name": "filedata",
-         "filename": "attachment.png%09",
+         "name": "\"filedata\"",
+         "filename": "\"attachment.png%09\"",
          "content_type": "image/png",
          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
         }

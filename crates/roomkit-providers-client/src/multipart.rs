@@ -2,7 +2,7 @@
 //! is sent one: the images API's edits take their references and their mask
 //! so. A provider builds its parts and sends the body this module writes,
 //! with the `Content-Type` it names; a replay reads a body back into its
-//! parts.
+//! parts as they are written.
 
 use std::collections::hash_map::RandomState;
 use std::fmt::Write as _;
@@ -16,7 +16,8 @@ pub struct Part {
     pub name: String,
     /// The file's name, for a part that is a file.
     pub filename: Option<String>,
-    /// The file's media type, for a part that is a file.
+    /// The part's media type: a file's, or a field's where its client
+    /// writes one.
     pub content_type: Option<String>,
     /// The part's value: a field's text, a file's bytes.
     pub data: Vec<u8>,
@@ -139,12 +140,33 @@ fn boundary() -> String {
     format!("{high:016x}{low:016x}")
 }
 
+/// A part of a body as its client wrote it: what a replay compares to the
+/// capture's reading of the body Python sent (`multipart_form` in
+/// `scripts/wire_capture.py`), which reads it alike. Nothing is unquoted,
+/// unescaped, stripped, folded in case or defaulted, so that a name padded,
+/// quoted or escaped otherwise than Python's client writes it is a
+/// difference.
+#[cfg(any(test, feature = "harness"))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Written {
+    /// The `name` parameter of the part's `Content-Disposition`, as written
+    /// (`written_parameter`): `"prompt"`, its quotes kept.
+    pub name: Option<String>,
+    /// Its `filename` parameter, as written: the part is a file where it
+    /// names one.
+    pub filename: Option<String>,
+    /// Its `Content-Type` header, as written.
+    pub content_type: Option<String>,
+    /// The part's value: a field's text, a file's bytes.
+    pub data: Vec<u8>,
+}
+
 /// The parts of `body`, a body whose `Content-Type` is `content_type`, in
-/// order; `None` for a body that is not one: what a replay reads of a body
-/// sent.
+/// order, as written; `None` for a body that is not one: what a replay
+/// reads of a body sent.
 #[cfg(any(test, feature = "harness"))]
 #[must_use]
-pub fn parsed(body: &[u8], content_type: &str) -> Option<Vec<Part>> {
+pub fn parsed(body: &[u8], content_type: &str) -> Option<Vec<Written>> {
     let boundary = content_type
         .split(';')
         .map(str::trim)
@@ -165,91 +187,74 @@ pub fn parsed(body: &[u8], content_type: &str) -> Option<Vec<Part>> {
     }
 }
 
-/// One part, its headers then its value.
+/// One part, its headers then its value. A header is read on its line: its
+/// name in any case, the first of a name kept, its value without the white
+/// space (space, tab) at its ends, which HTTP does not count in a value.
 #[cfg(any(test, feature = "harness"))]
-fn part_of(raw: &[u8]) -> Option<Part> {
+fn part_of(raw: &[u8]) -> Option<Written> {
     let split = find(raw, b"\r\n\r\n")?;
     let headers = std::str::from_utf8(raw.get(..split)?).ok()?;
     let data = raw.get(split + 4..)?.to_vec();
-    let (mut name, mut filename, mut content_type) = (None, None, None);
+    let (mut disposition, mut content_type) = (None, None);
     for line in headers.split("\r\n") {
         let (header, value) = line.split_once(':')?;
-        match header.trim().to_ascii_lowercase().as_str() {
-            "content-disposition" => {
-                name = parameter(value, "name");
-                filename = parameter(value, "filename")
-                    .map(|filename| python_strip(&unquoted(&filename)).to_owned());
-            }
-            "content-type" => content_type = Some(value.trim().to_owned()),
+        let value = value.trim_matches(WHITE_SPACE);
+        match header
+            .trim_matches(WHITE_SPACE)
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "content-disposition" => disposition = disposition.or(Some(value)),
+            "content-type" => content_type = content_type.or(Some(value)),
             _ => {}
         }
     }
-    Some(Part {
-        name: name?,
-        filename,
-        content_type,
+    let disposition = disposition.unwrap_or_default();
+    Some(Written {
+        name: written_parameter(disposition, "name"),
+        filename: written_parameter(disposition, "filename"),
+        content_type: content_type.map(str::to_owned),
         data,
     })
 }
 
-/// The parameter `wanted` of a `Content-Disposition`, as the capture reads
-/// a part's (Python's `email`, `get_param`): the first named so in any
-/// case, its value unquoted. A file's name the capture reads with
-/// `get_filename`, which unquotes it once more and strips it. What a
-/// client writes reads alike; RFC 2231's `filename*`, which none writes,
-/// is not read.
+/// The white space at the ends of a header's value or of a parameter, which
+/// is not read as part of it.
 #[cfg(any(test, feature = "harness"))]
-fn parameter(value: &str, wanted: &str) -> Option<String> {
-    parameters(value).find_map(|parameter| {
-        let (key, quoted) = parameter.split_once('=').unwrap_or((parameter, ""));
-        (python_strip(key).to_lowercase() == wanted).then(|| unquoted(python_strip(quoted)))
+const WHITE_SPACE: [char; 2] = [' ', '\t'];
+
+/// The parameter `wanted` of a header's `value`, as written: past the
+/// value's first item, the first parameter named `wanted`, in that case,
+/// its value from past its `=` to the `;` that ends it, its quotes and
+/// backslashes kept, without the white space at its ends; `""` for a
+/// parameter written without a `=`; `None` where none is named so.
+#[cfg(any(test, feature = "harness"))]
+fn written_parameter(value: &str, wanted: &str) -> Option<String> {
+    parameters(value).skip(1).find_map(|parameter| {
+        let (name, written) = parameter.split_once('=').unwrap_or((parameter, ""));
+        (name.trim_matches(WHITE_SPACE) == wanted)
+            .then(|| written.trim_matches(WHITE_SPACE).to_owned())
     })
 }
 
-/// The parameters of a header's value, split as Python's `email` splits
-/// them (`_parseparam`): at a `;` past an even count of quotes, a quote a
-/// backslash leads not counted.
+/// `value` split at each `;` outside a quoted string, in which a backslash
+/// escapes the character after it: its first item, then each parameter as
+/// written.
 #[cfg(any(test, feature = "harness"))]
 fn parameters(value: &str) -> impl Iterator<Item = &str> {
-    let mut rest = Some(value);
-    std::iter::from_fn(move || {
-        let text = rest?;
-        let (parameter, after) = text
-            .match_indices(';')
-            .find_map(|(at, _)| {
-                let (before, after) = text.split_at_checked(at)?;
-                quotes_closed(before).then_some((before, after))
-            })
-            .unwrap_or((text, ""));
-        rest = after.strip_prefix(';');
-        Some(parameter)
+    let (mut quoted, mut escaped) = (false, false);
+    value.split(move |c: char| {
+        if escaped {
+            escaped = false;
+        } else if quoted && c == '\\' {
+            escaped = true;
+        } else if c == '"' {
+            quoted = !quoted;
+        } else {
+            return c == ';' && !quoted;
+        }
+        false
     })
-}
-
-/// Whether `text` closes each quoted string it opens, as Python's `email`
-/// counts: its quotes but those a backslash leads.
-#[cfg(any(test, feature = "harness"))]
-fn quotes_closed(text: &str) -> bool {
-    (text.matches('"').count() - text.matches("\\\"").count()).is_multiple_of(2)
-}
-
-/// `value` unquoted as Python's `email.utils.unquote` unquotes it: within
-/// its quotes, `\\` read as `\` then `\"` as `"`; within `<` and `>`, as it
-/// is.
-#[cfg(any(test, feature = "harness"))]
-fn unquoted(value: &str) -> String {
-    let within = |open, close| value.strip_prefix(open)?.strip_suffix(close);
-    if let Some(quoted) = within('"', '"') {
-        return quoted.replace("\\\\", "\\").replace("\\\"", "\"");
-    }
-    within('<', '>').unwrap_or(value).to_owned()
-}
-
-/// `text` as Python's `str.strip()` takes it: without the white space at its
-/// ends, U+001C to U+001F included.
-#[cfg(any(test, feature = "harness"))]
-fn python_strip(text: &str) -> &str {
-    text.trim_matches(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
 }
 
 /// Where `needle` first starts in `haystack`.
@@ -264,8 +269,23 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 mod tests {
     use super::*;
 
+    /// A part as written, with its name and file name in quotes.
+    fn written(
+        name: &str,
+        filename: Option<&str>,
+        content_type: Option<&str>,
+        data: &[u8],
+    ) -> Written {
+        Written {
+            name: Some(format!("\"{name}\"")),
+            filename: filename.map(|filename| format!("\"{filename}\"")),
+            content_type: content_type.map(str::to_owned),
+            data: data.to_vec(),
+        }
+    }
+
     #[test]
-    fn a_body_reads_back_as_its_parts() {
+    fn a_body_reads_back_as_written() {
         let parts = vec![
             Part::field("prompt", "paint the sky"),
             Part::field("n", "1"),
@@ -278,7 +298,19 @@ mod tests {
         ];
         let (content_type, body) = encoded(&parts).unwrap();
         assert!(content_type.starts_with("multipart/form-data; boundary="));
-        assert_eq!(parsed(&body, &content_type), Some(parts));
+        assert_eq!(
+            parsed(&body, &content_type),
+            Some(vec![
+                written("prompt", None, None, b"paint the sky"),
+                written("n", None, None, b"1"),
+                written(
+                    "image[]",
+                    Some("reference-0.png"),
+                    Some("image/png"),
+                    b"\x89PNG\r\n--"
+                ),
+            ])
+        );
     }
 
     #[test]
@@ -311,72 +343,89 @@ mod tests {
         let part = Part::file("image[]", "a\r\nb.png", "image/png", b"x".to_vec());
         let (content_type, body) = encoded(std::slice::from_ref(&part)).unwrap();
         let read = parsed(&body, &content_type).unwrap();
-        assert_eq!(read[0].filename.as_deref(), Some("a%0D%0Ab.png"));
+        assert_eq!(read[0].filename.as_deref(), Some("\"a%0D%0Ab.png\""));
     }
 
     // A `;` or a backslash, which Python's client writes as is within the
-    // quotes, reads back as the capture reads it (Python's `email`).
+    // quotes, the backslash doubled, ends no parameter.
     #[test]
     fn a_name_that_holds_a_semicolon_or_a_backslash_reads_back_whole() {
         let part = Part::file("a;b\\c", "x;y\\z.png", "image/png", b"x".to_vec());
         let (content_type, body) = encoded(std::slice::from_ref(&part)).unwrap();
-        assert_eq!(parsed(&body, &content_type), Some(vec![part]));
+        let read = parsed(&body, &content_type).unwrap();
+        assert_eq!(read[0].name.as_deref(), Some(r#""a;b\\c""#));
+        assert_eq!(read[0].filename.as_deref(), Some(r#""x;y\\z.png""#));
     }
 
-    // What Python's `email` reads of each disposition (`get_param("name")`,
-    // `get_filename()`), probed on Python 3.13 with the capture's policy.
+    // What the capture reads of each disposition (`written_parameter` in
+    // scripts/wire_capture.py), and the binding's replay alike: each
+    // parameter as written.
     #[test]
-    fn a_disposition_reads_as_python_s_email_reads_it() {
+    fn a_disposition_s_parameters_read_as_written() {
         for (disposition, name, filename) in [
             (
                 r#"form-data; name="a;b"; filename="a;b\\c.png""#,
-                Some("a;b"),
-                Some("a;b\\c.png"),
+                Some(r#""a;b""#),
+                Some(r#""a;b\\c.png""#),
             ),
             (
                 r#"form-data; name=" x "; filename=" lead .png ""#,
-                Some(" x "),
-                Some("lead .png"),
-            ),
-            (
-                r#"form-data; name="a\\b"; filename="<a.png>""#,
-                Some("a\\b"),
-                Some("a.png"),
+                Some(r#"" x ""#),
+                Some(r#"" lead .png ""#),
             ),
             (
                 r#"form-data; name="a\\"; filename="f.png""#,
-                Some("a\"; filename=\"f.png"),
-                None,
+                Some(r#""a\\""#),
+                Some(r#""f.png""#),
             ),
-            (
-                r#"form-data; NAME="x"; Filename = "y""#,
-                Some("x"),
-                Some("y"),
-            ),
+            (r#"form-data; NAME="x"; Filename = "y""#, None, None),
             (
                 r#"form-data; name; filename="f.png""#,
                 Some(""),
-                Some("f.png"),
+                Some(r#""f.png""#),
             ),
             (
                 r#"form-data; name="x\"y"; filename="\"q\"""#,
-                Some("x\"y"),
-                Some("q"),
+                Some(r#""x\"y""#),
+                Some(r#""\"q\"""#),
+            ),
+            (
+                "form-data;name =\t\"x\" ;filename=f.png",
+                Some(r#""x""#),
+                Some("f.png"),
+            ),
+            (
+                r#"form-data; name="<a>"; filename="<a.png>""#,
+                Some(r#""<a>""#),
+                Some(r#""<a.png>""#),
             ),
             ("form-data", None, None),
         ] {
             let headers = format!("Content-Disposition: {disposition}\r\n\r\nx");
-            let read = part_of(headers.as_bytes());
-            assert_eq!(
-                read.as_ref().map(|part| part.name.as_str()),
-                name,
-                "{disposition}"
-            );
-            assert_eq!(
-                read.as_ref().and_then(|part| part.filename.as_deref()),
-                filename,
-                "{disposition}"
-            );
+            let read = part_of(headers.as_bytes()).unwrap();
+            assert_eq!(read.name.as_deref(), name, "{disposition}");
+            assert_eq!(read.filename.as_deref(), filename, "{disposition}");
+        }
+    }
+
+    // A part's media type is read as written, the first one where two are,
+    // and none where it has none: no case folded, no parameter dropped, no
+    // type assumed.
+    #[test]
+    fn a_media_type_reads_as_written() {
+        for (headers, content_type) in [
+            (
+                "Content-Type: \tImage/PNG; q=1 \r\nContent-Disposition: form-data; name=\"f\"",
+                Some("Image/PNG; q=1"),
+            ),
+            (
+                "content-type: a/b\r\nCONTENT-TYPE: c/d\r\nContent-Disposition: form-data",
+                Some("a/b"),
+            ),
+            ("Content-Disposition: form-data; name=\"f\"", None),
+        ] {
+            let read = part_of(format!("{headers}\r\n\r\nx").as_bytes()).unwrap();
+            assert_eq!(read.content_type.as_deref(), content_type, "{headers}");
         }
     }
 
