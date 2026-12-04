@@ -4758,7 +4758,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0cc110c27f0d5d1e3cd7a945370346413bd9ae6d#0cc110c27f0d5d1e3cd7a945370346413bd9ae6d"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9750bc1ceedda9e9c74f63e85da181d76f39ed2d#9750bc1ceedda9e9c74f63e85da181d76f39ed2d"
 dependencies = [
  "bytes",
  "futures-core",
@@ -4779,7 +4779,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0cc110c27f0d5d1e3cd7a945370346413bd9ae6d#0cc110c27f0d5d1e3cd7a945370346413bd9ae6d"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9750bc1ceedda9e9c74f63e85da181d76f39ed2d#9750bc1ceedda9e9c74f63e85da181d76f39ed2d"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -4819,7 +4819,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0cc110c27f0d5d1e3cd7a945370346413bd9ae6d#0cc110c27f0d5d1e3cd7a945370346413bd9ae6d"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9750bc1ceedda9e9c74f63e85da181d76f39ed2d#9750bc1ceedda9e9c74f63e85da181d76f39ed2d"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -4833,7 +4833,7 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0cc110c27f0d5d1e3cd7a945370346413bd9ae6d#0cc110c27f0d5d1e3cd7a945370346413bd9ae6d"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9750bc1ceedda9e9c74f63e85da181d76f39ed2d#9750bc1ceedda9e9c74f63e85da181d76f39ed2d"
 dependencies = [
  "nix 0.31.4",
  "rmcp",
@@ -4967,6 +4967,22 @@ dependencies = [
  "roomkit-providers-client",
  "roomkit-providers-http",
  "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "roomkit-providers-elevenlabs"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-providers-http",
  "serde_json",
  "tokio",
  "url",
@@ -5400,7 +5416,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0cc110c27f0d5d1e3cd7a945370346413bd9ae6d#0cc110c27f0d5d1e3cd7a945370346413bd9ae6d"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9750bc1ceedda9e9c74f63e85da181d76f39ed2d#9750bc1ceedda9e9c74f63e85da181d76f39ed2d"
 dependencies = [
  "bytes",
  "futures-core",

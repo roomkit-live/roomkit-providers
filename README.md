@@ -366,6 +366,16 @@ The [order-status skill](rust-examples/gpt_live/skills/order-status/SKILL.md) gu
 conversation. The [Rust handler](rust-examples/gpt_live/orders.rs) supplies the status.
 To run a standalone copy, place the skill at `skills/order-status/SKILL.md` beside the binary.
 
+### ElevenLabs speaker synthesis
+
+With `ELEVENLABS_API_KEY` exported and FFmpeg's `ffplay` on the path, speak a sentence on the default output device:
+
+```sh
+cargo run -p roomkit-providers-elevenlabs --example tts_elevenlabs_speaker -- "Hello, this is RoomKit."
+```
+
+Set `ELEVENLABS_VOICE_ID` to select a voice. The [example](crates/roomkit-providers-elevenlabs/examples/tts_elevenlabs_speaker/main.rs) also accepts `--stdout` to write raw 16 kHz mono PCM16.
+
 ### Deepgram microphone transcription
 
 Speak into your default microphone to see the partial and final transcripts. Set

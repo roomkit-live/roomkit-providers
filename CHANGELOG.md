@@ -19,6 +19,8 @@ nothing has been released yet.
 
 ### Added
 
+- ElevenLabs synthesizes complete audio clips and streams speech from a text string. A speaker example plays PCM as it arrives.
+
 - Deepgram speech recognition transcribes audio in batches or streams through the RoomKit STT interface. A microphone example displays partial and final results.
 
 - The Rust Gemini provider supports Gemini 4 Live voice sessions with audio, transcripts and function calling. Try it in the voice example with `--serve-gemini` or `--local-gemini`.
