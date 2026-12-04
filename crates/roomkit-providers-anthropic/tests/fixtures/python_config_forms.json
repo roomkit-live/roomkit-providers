@@ -1,7 +1,32 @@
 {
     "generator": "scripts/generate_anthropic_config_forms.py",
-    "roomkit_version": "0.117.0.dev0",
+    "roomkit_version": "0.119.0.dev0",
+    "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+    "roomkit_dirty": false,
     "python_version": "3.13.3",
+    "pins_file": "scripts/anthropic_capture_requirements.txt",
+    "pins": {
+        "annotated-types": "0.8.0",
+        "anthropic": "1.11.0",
+        "anyio": "4.15.1",
+        "certifi": "2026.10.23",
+        "docstring-parser": "0.18.0",
+        "h11": "0.16.0",
+        "httpcore": "1.0.9",
+        "httpcore2": "2.17.1",
+        "httpx": "0.28.1",
+        "httpx2": "2.17.1",
+        "idna": "3.18",
+        "jiter": "0.16.0",
+        "pydantic": "2.13.5",
+        "pydantic-core": "2.46.5",
+        "python": "3.13.3",
+        "pyyaml": "6.0.3",
+        "sniffio": "1.3.1",
+        "truststore": "0.10.4",
+        "typing-extensions": "4.16.0",
+        "typing-inspection": "0.4.4"
+    },
     "model": "AnthropicConfig",
     "examples": [
         {

@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_buzz_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "592412fbd3dbf7efee2f290929fd9e1321112db5",
+ "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
  "roomkit_dirty": false,
  "buzzkit_version": "0.3.2",
  "pydantic_version": "2.13.5",

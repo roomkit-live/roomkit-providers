@@ -237,7 +237,7 @@ nothing has been released yet.
   configuration as well (RMK-2347). The gateway is a RoomKit source; a
   host's own parser is handed the package's `DiscordMessage`, where
   RoomKit's hands discord.py's. The recorded cases replay through the
-  package: sends 88 and 8 named, dispatches 26.
+  package: sends 117 and 8 named, dispatches 26.
 - The Discord bot provider and gateway, in Rust: `DiscordBot`, `DiscordGateway`
   and `DiscordConfig` in `roomkit-providers-discord`, RoomKit's Python
   `DiscordBotProvider` and `DiscordGatewaySource` (RMK-2347). The gateway
@@ -245,7 +245,7 @@ nothing has been released yet.
   `parse_discord_message` reads it, and each reaction; the bot implements the
   core's `DiscordProvider` over Discord's REST API, with discord.py's rate
   limits, tries and words of a refusal. Held to the cases captured on
-  RoomKit's Python provider: sends 83 and 13 named, dispatches 26. As
+  RoomKit's Python provider: sends 112 and 13 named, dispatches 26. As
   RoomKit's own since 047ddd9fd: a request that got no answer, a channel
   that takes no message and an undecodable `data:` URI are failed sends; a
   `thread_id` that is no Discord id answers no message; a reaction's id
@@ -328,7 +328,7 @@ nothing has been released yet.
   the Graph API's error, checks a webhook's `X-Hub-Signature-256`, and
   reads a webhook's messages as Python's `parse_messenger_webhook` does.
   Held to the cases captured on RoomKit's Python provider, replayed as
-  Python or named: sends 45 and 7, signatures 14, webhooks 28.
+  Python or named: sends 82 and 3, signatures 14, webhooks 28.
 - The RCS providers of Twilio and Telnyx, in Rust and in Python:
   `TwilioRcs`, `TelnyxRcs` and their configurations, in the Twilio and
   Telnyx crates, and `roomkit_providers.rcs.twilio` and `.telnyx`
@@ -377,7 +377,7 @@ nothing has been released yet.
   time of no zone read as UTC, until the core keeps it as written
   (RMK-2286). Held to the cases captured on RoomKit's Python providers,
   replayed as Python or named: sends 81 and 7 (Twilio), 56 and 6 (Sinch),
-  63 and 8 (Telnyx), 65 and 11 (VoiceMeUp); signatures 29 and 2, 16 and 0,
+  63 and 8 (Telnyx), 82 and 10 (VoiceMeUp); signatures 29 and 2, 16 and 0,
   35 and 5, 2 and 0; webhooks 25 and 9, 25 and 11, 35 and 7, 23 and 23.
   Through the Python binding the same sends and signatures replay so, and
   the webhooks 31 and 3, 28 and 8, 39 and 3, 23 and 23: `extract_sms_meta`
@@ -390,16 +390,16 @@ nothing has been released yet.
   `ElasticEmailProvider` on the core's `EmailProvider` (RFC Appendix A.2),
   the provider of RoomKit's email channel. Each writes the
   `roomkit.delivery.send_ms` measure where Python's does. They are held to
-  60 cases (SendGrid, 57 replayed as Python and 3 named) and 53 (Elastic
-  Email, 43 and 10) captured on RoomKit's Python providers, in Rust and
+  79 cases (SendGrid, 76 replayed as Python and 3 named) and 73 (Elastic
+  Email, 63 and 10) captured on RoomKit's Python providers, in Rust and
   through the Python binding. The HTTP crate gains `validate_api_base_url`,
   Python's check of a base URL a key rides to.
 - `OpenAI`'s image provider, in Rust: `OpenAiImage` and `OpenAiImageConfig`
   in the `roomkit-providers-openai` crate, RoomKit's Python
   `OpenAIImageProvider` on the contract's `ImageProvider` (RFC §25):
   generations and edits (multipart), whole or as a stream of previews, its
-  catalogue Python's. It is held to 52 cases captured on RoomKit's Python
-  provider, 51 replayed as Python and one named. A cancelled generation
+  catalogue Python's. It is held to 53 cases captured on RoomKit's Python
+  provider, 52 replayed as Python and one named. A cancelled generation
   tells its attempt unknown; an answer is read to 512 MiB, an event of a
   stream to 64 MiB. The replay harness learns the image surface, and the
   shared client multipart bodies (a random boundary, a control character

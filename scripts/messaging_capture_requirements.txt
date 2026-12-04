@@ -8,7 +8,7 @@
 # the Messenger inbound and signature cases record it; PyNaCl 1.6.2, as
 # Telnyx's signature cases record it; telegramify-markdown 1.4.2 and
 # pyromark 0.9.13, as the Telegram render cases record them. The others are
-# RoomKit's lock at 97edd50f3, the latest capture's commit.
+# RoomKit's lock at 97edd50f3.
 #
 # The scripts refuse an interpreter that has other distributions, other
 # versions or another Python (scripts/capture_pins.py), and write these pins

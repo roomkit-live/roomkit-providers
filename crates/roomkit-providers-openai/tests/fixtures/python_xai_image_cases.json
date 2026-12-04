@@ -1,11 +1,11 @@
 {
  "generator": "scripts/generate_xai_image_cases.py",
- "roomkit_version": "0.117.0.dev0",
- "roomkit_commit": "7f25b8f52767d4e799092b28940f6ac430719151",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
  "roomkit_dirty": false,
  "openai_version": "3.60.0",
  "pydantic_version": "2.14.4",
- "httpx2_version": "2.16.2",
+ "httpx2_version": "2.17.1",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
  "notes": {
@@ -14,7 +14,7 @@
   "provenance": "roomkit_commit is the commit roomkit was imported at, and roomkit_dirty whether the package's files had changes not committed then.",
   "config": "The keyword arguments of XAIImageConfig. The key is a placeholder.",
   "request": "What the image surface was asked: prompt, size, n, reference_images and mask (AIImagePart dumps), options (ImageOptions keywords, null for none) and progress: null for no callback, record for one that records each attempt it is told of, fail for one that records it, then raises RuntimeError('storage unavailable') when told of a succeeded one. image_generate calls generate, image_generate_with_options calls generate_with_options.",
-  "exchanges.request": "What Python sent: the method, the whole URL, the body, and three headers: authorization, the key replaced by <config key>, content-type and accept. A JSON body is written as JSON, its members in the order sent. A multipart body is written under multipart as its parts, in order: each its name, a file's file name, media type and bytes (base64), a field's text; its content type is written without its boundary, which the client draws at random. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
+  "exchanges.request": "What Python sent: the method, the whole URL, the body, and three headers: authorization, the key replaced by <config key>, content-type and accept. A JSON body is written as JSON, its members in the order sent. A multipart body is written under multipart as its parts, in order, each as written: its name and a file's file name as its Content-Disposition writes them, their quotes kept, its media type as its Content-Type writes it, a file's bytes (base64) and a field's text; its content type is written without its boundary, which the client draws at random. timeouts holds, in seconds, how long the request may wait to connect, for a read, for a write and for a connection of the pool.",
   "exchanges.response": "What the fake answered: status and headers with a body under json, or under chunks for a body read in several reads, and then, how the reads end after them. A failure in place of a response is under failure: no answer came.",
   "expected": "What Python returned: results, each ImageResult dumped, or error: its class, its message, its text, the attributes of a ProviderError, raised_from, the class of the error it was raised from, and for an ImageGenerationError its attempts and results, dumped. progress lists, in order, every attempt the callback was told of, dumped. An attempt's id is drawn in order from 00000000-0000-4000-8000-000000000001.",
   "compare": "On a call that fails, how a replay compares the failure. exactly lists what it reproduces as written. message says whose words the message holds: roomkit (RoomKit's own: compared), server (the text the server sent, handed on: compared), python_repr (RoomKit's text of the server's body, 'Error code: <status> - ' and Python's repr of the JSON: not compared), python_json (what Python's JSON reader says of a text: not compared), transport (the HTTP client's words for a request it would not write: not compared), sdk (the SDK's words: not compared). An attempt's error holds the failure's message: where the message is not compared, whether the attempt has one is.",
@@ -24,6 +24,29 @@
   "a_size",
   "a_configured_resolution"
  ],
+ "pins_file": "scripts/openai_capture_requirements.txt",
+ "pins": {
+  "annotated-types": "0.8.0",
+  "anyio": "4.15.1",
+  "certifi": "2026.10.23",
+  "h11": "0.16.0",
+  "httpcore": "1.0.9",
+  "httpcore2": "2.17.1",
+  "httpx": "0.29.0",
+  "httpx2": "2.17.1",
+  "idna": "3.18",
+  "jiter": "0.16.0",
+  "openai": "3.60.0",
+  "pydantic": "2.14.4",
+  "pydantic-core": "2.50.5",
+  "python": "3.13.3",
+  "pyyaml": "6.0.3",
+  "sniffio": "1.3.1",
+  "truststore": "0.10.4",
+  "typing-extensions": "4.16.0",
+  "typing-inspection": "0.4.4",
+  "websockets": "16.1.1"
+ },
  "cases": [
   {
    "name": "one_image",

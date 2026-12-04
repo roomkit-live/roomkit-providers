@@ -4,11 +4,11 @@
 # have their own (client_capture_requirements.txt).
 #
 # Every distribution but RoomKit itself, at one version, and the Python the
-# captures run on. Pinned as the fixtures record them: openai 3.60.0, httpx2
-# 2.16.2, pydantic 2.14.4 and httpx 0.29.0, as the latest captures recorded
-# them (the Meta, xAI and OpenRouter image cases); websockets 16.1.1, as the
-# GPT-Live cases record it. The others are RoomKit's lock at 7f25b8f52, the
-# commit those image cases name.
+# captures run on. Pinned as the fixtures record them: openai 3.60.0,
+# pydantic 2.14.4 and httpx 0.29.0, as the Meta, xAI and OpenRouter image
+# cases first recorded them; websockets 16.1.1, as the GPT-Live cases record
+# it; httpx2 2.17.1, with the httpcore2 it pins, RoomKit's floor (RMK-2457).
+# The others are RoomKit's lock at 7f25b8f52.
 #
 # The scripts refuse an interpreter that has other distributions, other
 # versions or another Python (scripts/capture_pins.py), and write these pins
@@ -23,9 +23,9 @@ anyio==4.15.1
 certifi==2026.10.23
 h11==0.16.0
 httpcore==1.0.9
-httpcore2==2.16.2
+httpcore2==2.17.1
 httpx==0.29.0
-httpx2==2.16.2
+httpx2==2.17.1
 idna==3.18
 jiter==0.16.0
 openai==3.60.0

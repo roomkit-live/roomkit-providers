@@ -1,11 +1,11 @@
 {
  "generator": "scripts/generate_teams_cases.py",
- "roomkit_version": "0.118.0.dev0",
- "roomkit_commit": "cc87156ae4cf512d2e6e3fe6e0e4c7aa924455b7",
+ "roomkit_version": "0.119.0.dev0",
+ "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
  "roomkit_dirty": false,
  "botbuilder.core_version": "4.17.0",
  "pydantic_version": "2.13.5",
- "httpx_version": "0.28.1",
+ "httpx2_version": "2.17.1",
  "python_version": "3.13.3",
  "clock": "2026-01-01T00:00:00Z",
  "notes": {
@@ -33,9 +33,9 @@
   "frozenlist": "1.8.0",
   "h11": "0.16.0",
   "httpcore": "1.0.9",
-  "httpcore2": "2.13.1",
+  "httpcore2": "2.17.1",
   "httpx": "0.28.1",
-  "httpx2": "2.13.1",
+  "httpx2": "2.17.1",
   "idna": "3.18",
   "isodate": "0.7.2",
   "jsonpickle": "1.4.2",
@@ -219,7 +219,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\n  Value error, Cannot specify both app_password and certificate fields. Use either password auth or certificate auth, not both. [type=value_error, input_value={'app_id': 'app-1', 'app_...e_thumbprint': 'AB01CD'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TeamsConfig\n  Value error, Cannot specify both app_password and certificate fields. Use either password auth or certificate auth, not both. [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null,
      "msg": "Value error, Cannot specify both app_password and certificate fields. Use either password auth or certificate auth, not both."
     }
@@ -242,7 +242,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\n  Value error, Cannot specify both app_password and certificate fields. Use either password auth or certificate auth, not both. [type=value_error, input_value={'app_id': 'app-1', 'app_...--END PRIVATE KEY-----'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TeamsConfig\n  Value error, Cannot specify both app_password and certificate fields. Use either password auth or certificate auth, not both. [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null,
      "msg": "Value error, Cannot specify both app_password and certificate fields. Use either password auth or certificate auth, not both."
     }
@@ -264,7 +264,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\n  Value error, Certificate auth requires both certificate_thumbprint and certificate_private_key (missing certificate_private_key). [type=value_error, input_value={'app_id': 'app-1', 'cert...e_thumbprint': 'AB01CD'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TeamsConfig\n  Value error, Certificate auth requires both certificate_thumbprint and certificate_private_key (missing certificate_private_key). [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null,
      "msg": "Value error, Certificate auth requires both certificate_thumbprint and certificate_private_key (missing certificate_private_key)."
     }
@@ -286,7 +286,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\n  Value error, Certificate auth requires both certificate_thumbprint and certificate_private_key (missing certificate_thumbprint). [type=value_error, input_value={'app_id': 'app-1', 'cert...--END PRIVATE KEY-----'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TeamsConfig\n  Value error, Certificate auth requires both certificate_thumbprint and certificate_private_key (missing certificate_thumbprint). [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null,
      "msg": "Value error, Certificate auth requires both certificate_thumbprint and certificate_private_key (missing certificate_thumbprint)."
     }
@@ -307,7 +307,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\n  Value error, Either app_password (for password auth) or certificate_thumbprint + certificate_private_key (for certificate auth) must be provided. [type=value_error, input_value={'app_id': 'app-1'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TeamsConfig\n  Value error, Either app_password (for password auth) or certificate_thumbprint + certificate_private_key (for certificate auth) must be provided. [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null,
      "msg": "Value error, Either app_password (for password auth) or certificate_thumbprint + certificate_private_key (for certificate auth) must be provided."
     }
@@ -330,7 +330,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\n  Value error, certificate_public is only valid with certificate auth. [type=value_error, input_value={'app_id': 'app-1', 'app_...--END CERTIFICATE-----'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TeamsConfig\n  Value error, certificate_public is only valid with certificate auth. [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null,
      "msg": "Value error, certificate_public is only valid with certificate auth."
     }
@@ -352,7 +352,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\n  Value error, Either app_password (for password auth) or certificate_thumbprint + certificate_private_key (for certificate auth) must be provided. [type=value_error, input_value={'app_id': 'app-1', 'cert...--END CERTIFICATE-----'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
+     "text": "1 validation error for TeamsConfig\n  Value error, Either app_password (for password auth) or certificate_thumbprint + certificate_private_key (for certificate auth) must be provided. [type=value_error]\n    For further information visit https://errors.pydantic.dev/2.13/v/value_error",
      "raised_from": null,
      "msg": "Value error, Either app_password (for password auth) or certificate_thumbprint + certificate_private_key (for certificate auth) must be provided."
     }
@@ -373,7 +373,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\napp_id\n  Field required [type=missing, input_value={'app_password': '<config secret>'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
+     "text": "1 validation error for TeamsConfig\napp_id\n  Field required [type=missing]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing",
      "raised_from": null,
      "msg": "Field required"
     }
@@ -395,7 +395,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\napp_id\n  Input should be a valid string [type=string_type, input_value=1, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "text": "1 validation error for TeamsConfig\napp_id\n  Input should be a valid string [type=string_type]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
      "raised_from": null,
      "msg": "Input should be a valid string"
     }
@@ -418,7 +418,7 @@
     "error": {
      "class": "ValidationError",
      "message": "",
-     "text": "1 validation error for TeamsConfig\ntenant_id\n  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
+     "text": "1 validation error for TeamsConfig\ntenant_id\n  Input should be a valid string [type=string_type]\n    For further information visit https://errors.pydantic.dev/2.13/v/string_type",
      "raised_from": null,
      "msg": "Input should be a valid string"
     }
