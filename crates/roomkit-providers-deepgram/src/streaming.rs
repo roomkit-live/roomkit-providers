@@ -21,7 +21,7 @@ pub(super) fn recognize<'a>(
     language: Option<&'a str>,
 ) -> Results<'a> {
     stream::once(async move {
-        let Some(first) = audio.try_next().await? else {
+        let Some(first) = first_samples(&mut audio).await? else {
             return Ok::<Results<'_>, ChannelError>(stream::empty().boxed());
         };
         let pcm = Pcm::chunk(&first)?;
@@ -46,6 +46,18 @@ pub(super) fn recognize<'a>(
     })
     .try_flatten()
     .boxed()
+}
+
+async fn first_samples(audio: &mut Audio<'_>) -> Result<Option<AudioChunk>, ChannelError> {
+    while let Some(chunk) = audio.try_next().await? {
+        if !chunk.data.is_empty() {
+            return Ok(Some(chunk));
+        }
+        if chunk.is_final {
+            break;
+        }
+    }
+    Ok(None)
 }
 
 async fn close_input(socket: &mut Socket) -> Result<(), ChannelError> {
@@ -93,7 +105,7 @@ impl Session<'_> {
                 next = self.audio.next(), if !self.ended => {
                     match next.transpose()? {
                         Some(chunk) => {
-                            if Pcm::chunk(&chunk)? != self.pcm {
+                            if !chunk.data.is_empty() && Pcm::chunk(&chunk)? != self.pcm {
                                 return Err("Deepgram STT requires a fixed sample format per stream".into());
                             }
                             self.ended = chunk.is_final;

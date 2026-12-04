@@ -17,6 +17,15 @@ use tokio_tungstenite::{
 
 #[tokio::test]
 async fn a_partial_arrives_before_input_ends_and_the_final_after_close_stream() {
+    assert_stream_drains(false).await;
+}
+
+#[tokio::test]
+async fn empty_markers_do_not_redefine_the_sample_format() {
+    assert_stream_drains(true).await;
+}
+
+async fn assert_stream_drains(with_markers: bool) {
     let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = Url::parse(&format!("ws://{}/v1/listen", server.local_addr().unwrap())).unwrap();
     #[expect(
@@ -68,7 +77,10 @@ async fn a_partial_arrives_before_input_ends_and_the_final_after_close_stream() 
     config.filler_words = true;
     let mut provider = DeepgramSttProvider::new(config).unwrap();
     provider.streaming_url = url;
-    let (tx, rx) = mpsc::channel(1);
+    let (tx, rx) = mpsc::channel(2);
+    if with_markers {
+        tx.send(Ok(AudioChunk::new(Bytes::new()))).await.unwrap();
+    }
     let mut chunk = AudioChunk::new(Bytes::from_static(&[1, 2, 3, 4]));
     chunk.channels = 2;
     chunk.sample_rate = 24_000;
@@ -85,6 +97,11 @@ async fn a_partial_arrives_before_input_ends_and_the_final_after_close_stream() 
     assert_eq!(partial.text, "bon");
     assert!(!partial.is_final);
     assert_eq!(partial.segments.len(), 0);
+    if with_markers {
+        let mut end = AudioChunk::new(Bytes::new());
+        end.is_final = true;
+        tx.send(Ok(end)).await.unwrap();
+    }
     drop(tx);
     let final_ = timeout(Duration::from_secs(3), output.try_next())
         .await
