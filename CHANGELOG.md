@@ -7,6 +7,17 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Postgres store refuses an event index its `INTEGER` column cannot
+  take as RoomKit's Python store does (RMK-2576), with `StoreError::Value`
+  in its words, never the value: an add, which fails in its observe of the
+  room's next index before its insert, "an event holds a value the
+  database refuses (22000)"; a rewrite (`update_event`, a change's target,
+  `write_change_target`), "an event's index holds a value the database
+  refuses (22000)", or "an event holds …" at the column's last index, whose
+  next one the observe after the rewrite cannot write. They failed with
+  `StoreError::Unavailable("an index is out of range")`, a class a caller
+  may retry. Nothing is written.
+
 - Gradium STT uses three consecutive semantic inactivity predictions above 0.5
   by default so a transcribed turn can finish even with background noise.
 - The SQLite and PostgreSQL stores say their record of a delivery's results
