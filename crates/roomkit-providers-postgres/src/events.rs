@@ -474,6 +474,7 @@ async fn update_row(
     let Some(held) = held else {
         return Ok(None);
     };
+    refuse_a_held_key(transaction, event, room_id).await?;
     // Python's update reads nothing of the row: a column holding no JSON text
     // is no refusal, and keeps nothing.
     let stored = |column: &str| -> Result<Value, Failure> {
@@ -548,6 +549,42 @@ async fn update_row(
             Metadata::new()
         }
     }))
+}
+
+/// Refuses a rewrite of `event`'s row in `room_id`, which the room holds, at
+/// a key its source channel holds there for another event (RFC §13.4),
+/// before the row is written, as Python's `_refuse_a_held_key`: Postgres
+/// reports the first unique index the row violates, the room's index before
+/// the key's, where the other stores refuse the key first.
+async fn refuse_a_held_key(
+    transaction: &Transaction<'_>,
+    event: &RoomEvent,
+    room_id: &RoomId,
+) -> Result<(), Failure> {
+    let Some(key) = idempotency::key(event.idempotency_key.clone()) else {
+        return Ok(());
+    };
+    let held = query_opt(
+        transaction,
+        "SELECT 1 FROM events WHERE room_id = $1 AND source_channel_id = $2 \
+         AND idempotency_key = $3 AND id <> $4",
+        &[
+            &room_id.as_str(),
+            &event.source.channel_id.as_str(),
+            &key,
+            &event.id.as_str(),
+        ],
+    )
+    .await?;
+    match held {
+        Some(_) => Err(StoreError::IdempotencyKeyTaken {
+            room_id: event.room_id.clone(),
+            channel_id: event.source.channel_id.clone(),
+            key,
+        }
+        .into()),
+        None => Ok(()),
+    }
 }
 
 /// Writes `event` over its stored row and returns it, its delivery results as
