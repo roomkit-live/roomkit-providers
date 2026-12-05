@@ -18,6 +18,17 @@ nothing has been released yet.
   `StoreError::Unavailable("an index is out of range")`, a class a caller
   may retry. Nothing is written.
 
+- The SQLite and Postgres stores refuse every record holding the character
+  U+0000 in one of its texts, as RoomKit's Python stores refuse it
+  (RMK-2564): a room, its metadata patch and its private state, a
+  participant, a binding, an identity and its address, a verification and
+  its request, a task, an observation and a read marker. The SQLite store
+  kept it; the Postgres store refused it in its driver's words, and not
+  at all in a compare-and-set whose compare failed. Each write now fails
+  with `StoreError::Value` naming the record and its member, never the
+  value, before anything is read or written, through roomkit-rs's
+  `store::written::record`, `texts`, `private_state` and `room_metadata`.
+
 - Gradium STT uses three consecutive semantic inactivity predictions above 0.5
   by default so a transcribed turn can finish even with background noise.
 - The SQLite and PostgreSQL stores say their record of a delivery's results

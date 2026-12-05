@@ -26,11 +26,11 @@ testing = []
 [dependencies]
 # RoomKit's core: the request a provider is given, the answer and the events
 # it gives, the failure a call raises. The revision is the providers'.
-roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "220d46efd8bf158a3157793eb6712cc65162d8ed" }
-roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "220d46efd8bf158a3157793eb6712cc65162d8ed" }
+roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "9b6129fd4b4d8eb99541fd1819cac1bb64357f97" }
+roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "9b6129fd4b4d8eb99541fd1819cac1bb64357f97" }
 # The event an email or an SMS provider sends and the result it answers,
 # and the message a webhook brings.
-roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "220d46efd8bf158a3157793eb6712cc65162d8ed" }
+roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "9b6129fd4b4d8eb99541fd1819cac1bb64357f97" }
 # The JSON form those values cross to Python in: the request read, the
 # answer and the events written.
 roomkit-providers-python-forms = { version = "0.1.0-alpha.1", path = "../python-forms" }

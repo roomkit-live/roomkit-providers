@@ -311,6 +311,7 @@ impl ConversationStore for PostgresStore {
     }
 
     async fn create_room(&self, room: Room) -> Result<Room, StoreError> {
+        written::record(&room)?;
         self.spanned("create_room", "rooms", async {
             let client = self.client().await?;
             after_the_span(
@@ -342,6 +343,7 @@ impl ConversationStore for PostgresStore {
         paused_at: Option<Timestamp>,
         last_activity_at: Option<Timestamp>,
     ) -> Result<Option<Room>, StoreError> {
+        written::record(&room)?;
         self.spanned("update_room_if", "rooms", async {
             let mut client = self.client().await?;
             Ok(
@@ -364,6 +366,7 @@ impl ConversationStore for PostgresStore {
     }
 
     async fn update_room(&self, room: Room) -> Result<Room, StoreError> {
+        written::record(&room)?;
         self.spanned("update_room", "rooms", async {
             let client = self.client().await?;
             Ok(rooms::write(&*client, room)
@@ -381,6 +384,7 @@ impl ConversationStore for PostgresStore {
         patch: Metadata,
         options: PatchRoomMetadataOptions,
     ) -> Result<Option<Room>, StoreError> {
+        written::room_metadata(&patch)?;
         self.spanned("patch_room_metadata", "rooms", async {
             let client = self.client().await?;
             Ok(
@@ -546,6 +550,7 @@ impl ConversationStore for PostgresStore {
         key: &str,
         value: Option<Metadata>,
     ) -> Result<(), StoreError> {
+        written::private_state(room_id, key, value.as_ref())?;
         self.spanned("set_private_state", "private_state", async {
             let client = self.client().await?;
             Ok(
@@ -658,6 +663,7 @@ impl ConversationStore for PostgresStore {
     }
 
     async fn add_participant(&self, participant: Participant) -> Result<Participant, StoreError> {
+        written::record(&participant)?;
         self.spanned("add_participant", "participants", async {
             let client = self.client().await?;
             members::add_participant(&*client, &participant)
@@ -688,6 +694,7 @@ impl ConversationStore for PostgresStore {
         &self,
         participant: Participant,
     ) -> Result<Participant, StoreError> {
+        written::record(&participant)?;
         self.spanned("update_participant", "participants", async {
             let client = self.client().await?;
             after_the_span(
@@ -729,6 +736,7 @@ impl ConversationStore for PostgresStore {
     }
 
     async fn create_identity(&self, identity: Identity) -> Result<Identity, StoreError> {
+        written::record(&identity)?;
         cancellable(async {
             let mut client = self.client().await?;
             identities::create(&mut client, &identity)
@@ -776,6 +784,19 @@ impl ConversationStore for PostgresStore {
         address: &str,
         options: LinkAddressOptions,
     ) -> Result<(), StoreError> {
+        let channel_type_text = channel_type.to_string();
+        written::texts(
+            "an identity",
+            &[
+                ("identity_id", identity_id.as_str()),
+                ("channel_type", channel_type_text.as_str()),
+                ("address", address),
+                (
+                    "organization_id",
+                    options.organization_id.as_deref().unwrap_or_default(),
+                ),
+            ],
+        )?;
         cancellable(async {
             let mut client = self.client().await?;
             Ok(identities::link(
@@ -833,6 +854,7 @@ impl ConversationStore for PostgresStore {
         &self,
         verification: Verification,
     ) -> Result<Verification, StoreError> {
+        written::record(&verification)?;
         cancellable(async {
             let client = self.client().await?;
             verifications::put(&*client, &verification)
@@ -855,6 +877,7 @@ impl ConversationStore for PostgresStore {
         &self,
         request: VerificationRequest,
     ) -> Result<VerificationRequest, StoreError> {
+        written::record(&request)?;
         cancellable(async {
             let client = self.client().await?;
             verifications::create_request(&*client, &request)
@@ -882,6 +905,7 @@ impl ConversationStore for PostgresStore {
         &self,
         request: VerificationRequest,
     ) -> Result<VerificationRequest, StoreError> {
+        written::record(&request)?;
         cancellable(async {
             let client = self.client().await?;
             verifications::update_request(&*client, &request)
@@ -1116,6 +1140,14 @@ impl ConversationStore for PostgresStore {
         channel_id: &ChannelId,
         event_id: &EventId,
     ) -> Result<(), StoreError> {
+        written::texts(
+            "a read marker",
+            &[
+                ("room_id", room_id.as_str()),
+                ("channel_id", channel_id.as_str()),
+                ("event_id", event_id.as_str()),
+            ],
+        )?;
         cancellable(async {
             let client = self.client().await?;
             Ok(markers::mark(&*client, room_id, channel_id, event_id)
@@ -1130,6 +1162,13 @@ impl ConversationStore for PostgresStore {
         room_id: &RoomId,
         channel_id: &ChannelId,
     ) -> Result<(), StoreError> {
+        written::texts(
+            "a read marker",
+            &[
+                ("room_id", room_id.as_str()),
+                ("channel_id", channel_id.as_str()),
+            ],
+        )?;
         cancellable(async {
             let client = self.client().await?;
             Ok(markers::mark_all(&*client, room_id, channel_id)
@@ -1167,6 +1206,7 @@ impl ConversationStore for PostgresStore {
     }
 
     async fn add_task(&self, task: Task) -> Result<Task, StoreError> {
+        written::record(&task)?;
         cancellable(async {
             let client = self.client().await?;
             side_effects::add_task(&*client, &task)
@@ -1188,6 +1228,7 @@ impl ConversationStore for PostgresStore {
     }
 
     async fn update_task(&self, task: Task) -> Result<Task, StoreError> {
+        written::record(&task)?;
         cancellable(async {
             let client = self.client().await?;
             side_effects::update_task(&*client, &task)
@@ -1199,6 +1240,7 @@ impl ConversationStore for PostgresStore {
     }
 
     async fn add_observation(&self, observation: Observation) -> Result<Observation, StoreError> {
+        written::record(&observation)?;
         cancellable(async {
             let client = self.client().await?;
             side_effects::add_observation(&*client, &observation)

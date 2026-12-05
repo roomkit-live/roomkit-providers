@@ -13,15 +13,15 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use roomkit::model::{
-    ChannelBinding, ChannelId, ChannelOutput, ChannelType, EventContent, EventType, IdentityId,
-    InboundMessage, Room, RoomContext, RoomEvent, RoomId, TextContent,
+    ChannelBinding, ChannelId, ChannelOutput, ChannelType, EventContent, EventId, EventType,
+    IdentityId, InboundMessage, ParticipantId, RoomContext, RoomEvent, RoomId, TextContent,
 };
 use roomkit::testing::{EventTap, RecordingTransport, RecordingTransportOptions};
 use roomkit::{
-    AttachChannelOptions, Channel, ChannelError, ConversationStore, CreateRoomOptions,
-    HookExecution, HookOptions, HookTrigger, InMemoryLockManager, ProcessInboundOptions,
-    RequestVerificationOptions, RoomKit, RoomKitError, RoomKitOptions, RoomLockManager,
-    SendEventOptions,
+    AddMemberOptions, AttachChannelOptions, Channel, ChannelError, ConversationStore,
+    CreateRoomOptions, HookExecution, HookOptions, HookTrigger, InMemoryLockManager,
+    ProcessInboundOptions, RequestVerificationOptions, RoomKit, RoomKitError, RoomKitOptions,
+    RoomLockManager, UpdateEventOptions,
 };
 use roomkit_providers_postgres::{
     PostgresAdvisoryLockManager, PostgresAdvisoryLockManagerOptions, PostgresStore,
@@ -603,12 +603,13 @@ async fn a_room_named_like_a_delivery_claim_holds_no_claim() {
     kit.close().await.unwrap();
 }
 
-// Python: tests/test_lanes_multiworker.py::test_a_stored_room_whose_id_holds_nul_takes_no_room_lock
-/// A room no `create_room` made, written to the store straight, whose id holds
-/// a NUL character takes no room lock: its lock would be another room's
-/// delivery claim, which another kit holds meanwhile.
+// Python: tests/test_lanes_multiworker.py::test_a_room_id_holding_nul_takes_no_room_lock
+/// A room id holding a NUL character takes no room lock: its lock would be
+/// another room's delivery claim, which another kit holds meanwhile. No store
+/// holds such a room since every store refuses to write one (RMK-2564), so
+/// the doors that lock before they read meet the id alone.
 #[tokio::test]
-async fn a_stored_room_whose_id_holds_nul_takes_no_room_lock() {
+async fn a_room_id_holding_nul_takes_no_room_lock() {
     if dsn().is_none() {
         return;
     }
@@ -616,10 +617,6 @@ async fn a_stored_room_whose_id_holds_nul_takes_no_room_lock() {
     let kit = advisory_kit(&schema).await;
     let src = ChannelId::new("src").unwrap();
     let nul_room = room(&format!("\0__delivery__:room-{}", schema.name()));
-    kit.store()
-        .create_room(Room::new(nul_room.clone()))
-        .await
-        .unwrap();
     let claim = kit.lock_manager().locked(&nul_room).await.unwrap();
     let within = Duration::from_secs(1);
     let attached = tokio::time::timeout(
@@ -627,22 +624,23 @@ async fn a_stored_room_whose_id_holds_nul_takes_no_room_lock() {
         kit.attach_channel(&nul_room, &src, AttachChannelOptions::default()),
     )
     .await;
-    let binding = ChannelBinding::new(src.clone(), nul_room.clone(), ChannelType::SMS);
-    kit.store().add_binding(binding).await.unwrap();
-    let sent = tokio::time::timeout(
+    let alice = ParticipantId::new("alice").unwrap();
+    let added = tokio::time::timeout(
         within,
-        kit.send_event(
-            &nul_room,
-            &src,
-            TextContent::new("hi"),
-            SendEventOptions::default(),
-        ),
+        kit.add_member(&nul_room, &src, &alice, AddMemberOptions::default()),
+    )
+    .await;
+    let event = EventId::new("e1").unwrap();
+    let updated = tokio::time::timeout(
+        within,
+        kit.update_event(&nul_room, &event, UpdateEventOptions::default()),
     )
     .await;
     claim.release().await.unwrap();
     let attached = attached.expect("the NUL room's attach waited on the claim");
-    let sent = sent.expect("the NUL room's send waited on the claim");
-    for refused in [attached.err(), sent.err()] {
+    let added = added.expect("the NUL room's member waited on the claim");
+    let updated = updated.expect("the NUL room's update waited on the claim");
+    for refused in [attached.err(), added.err(), updated.err()] {
         assert!(
             matches!(&refused, Some(RoomKitError::Value(message)) if message.contains("NUL")),
             "{refused:?}"

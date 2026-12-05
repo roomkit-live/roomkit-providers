@@ -261,6 +261,12 @@ fn refused(record: &str, code: &str) -> String {
     format!("{record} holds a value the database refuses ({code})")
 }
 
+/// The words of the store's refusal of a write whose `member` holds a NUL,
+/// before the database (RMK-2564).
+fn unkept(member: &str) -> String {
+    format!("{member} holds the character U+0000, which a store cannot keep")
+}
+
 /// The room's writes, each refused a NUL in a text or in a JSON member.
 async fn the_room_writes_are_refused(store: &PostgresStore, room: &Room) {
     let mut held = room.clone();
@@ -270,31 +276,31 @@ async fn the_room_writes_are_refused(store: &PostgresStore, room: &Room) {
     assert_withheld(
         "create_room",
         store.create_room(json).await,
-        &refused("a room", "22P05"),
+        &unkept("a room's metadata"),
     );
     let mut text = Room::new(RoomId::new("r3").unwrap());
     text.organization_id = Some(nul_text());
     assert_withheld(
         "create_room",
         store.create_room(text).await,
-        &refused("a room", "22021"),
+        &unkept("a room's organization_id"),
     );
     let rewritten = store.update_room(held.clone()).await;
-    assert_withheld("update_room", rewritten, &refused("a room", "22P05"));
+    assert_withheld("update_room", rewritten, &unkept("a room's metadata"));
     let (status, paused_at) = (room.status, room.paused_at);
     let last_activity_at = room.timers.last_activity_at;
     let compared = store
         .update_room_if(held, status, paused_at, last_activity_at)
         .await;
-    assert_withheld("update_room_if", compared, &refused("a room", "22P05"));
+    assert_withheld("update_room_if", compared, &unkept("a room's metadata"));
     let patched = store
         .patch_room_metadata(&room_id(), with_nul(), PatchRoomMetadataOptions::default())
         .await;
-    assert_withheld("patch_room_metadata", patched, &refused("a room", "22P05"));
+    assert_withheld("patch_room_metadata", patched, &unkept("a room's metadata"));
     let private = store
         .set_private_state(&room_id(), "k", Some(with_nul()))
         .await;
-    let words = refused("a room's private state", "22P05");
+    let words = unkept("a room's private state");
     assert_withheld("set_private_state", private, &words);
 }
 
@@ -303,24 +309,25 @@ async fn the_member_writes_are_refused(store: &PostgresStore) {
     let mut named = Participant::new(ParticipantId::new("p2").unwrap(), room_id(), channel());
     named.display_name = Some(nul_text());
     let added = store.add_participant(named).await;
-    assert_withheld("add_participant", added, &refused("a participant", "22021"));
+    let words = unkept("a participant's display_name");
+    assert_withheld("add_participant", added, &words);
     let mut held = Participant::new(ParticipantId::new("p1").unwrap(), room_id(), channel());
     held.metadata = with_nul();
     let updated = store.update_participant(held).await;
     assert_withheld(
         "update_participant",
         updated,
-        &refused("a participant", "22P05"),
+        &unkept("a participant's metadata"),
     );
     let mut binding =
         ChannelBinding::new(ChannelId::new("c2").unwrap(), room_id(), ChannelType::SMS);
     binding.metadata = with_nul();
     let added = store.add_binding(binding).await;
-    assert_withheld("add_binding", added, &refused("a binding", "22P05"));
+    assert_withheld("add_binding", added, &unkept("a binding's metadata"));
     let mut binding = ChannelBinding::new(channel(), room_id(), ChannelType::SMS);
     binding.metadata = with_nul();
     let updated = store.update_binding(binding).await;
-    assert_withheld("update_binding", updated, &refused("a binding", "22P05"));
+    assert_withheld("update_binding", updated, &unkept("a binding's metadata"));
 }
 
 /// An identity's, a task's and an observation's writes, each refused a NUL in
@@ -329,24 +336,26 @@ async fn the_other_writes_are_refused(store: &PostgresStore) {
     let mut identity = Identity::new(IdentityId::new("i1").unwrap());
     identity.metadata = with_nul();
     let created = store.create_identity(identity).await;
-    assert_withheld("create_identity", created, &refused("an identity", "22P05"));
+    let words = unkept("an identity's metadata");
+    assert_withheld("create_identity", created, &words);
     let mut identity = Identity::new(IdentityId::new("i2").unwrap());
     identity.display_name = Some(nul_text());
     let created = store.create_identity(identity).await;
-    assert_withheld("create_identity", created, &refused("an identity", "22021"));
+    let words = unkept("an identity's display_name");
+    assert_withheld("create_identity", created, &words);
     let mut task = Task::new(TaskId::new("t2").unwrap(), room_id(), "t2");
     task.metadata = with_nul();
     assert_withheld(
         "add_task",
         store.add_task(task).await,
-        &refused("a task", "22P05"),
+        &unkept("a task's metadata"),
     );
     let mut task = Task::new(TaskId::new("t1").unwrap(), room_id(), "t1");
     task.metadata = with_nul();
     assert_withheld(
         "update_task",
         store.update_task(task).await,
-        &refused("a task", "22P05"),
+        &unkept("a task's metadata"),
     );
     let mut observation = Observation::new(
         ObservationId::new("o1").unwrap(),
@@ -359,7 +368,7 @@ async fn the_other_writes_are_refused(store: &PostgresStore) {
     assert_withheld(
         "add_observation",
         added,
-        &refused("an observation", "22P05"),
+        &unkept("an observation's metadata"),
     );
 }
 
@@ -370,7 +379,6 @@ async fn the_address_writes_are_refused(store: &PostgresStore) {
     let mut identity = Identity::new(identity_id.clone());
     identity.link(ChannelType::SMS, "+1555");
     store.create_identity(identity.clone()).await.unwrap();
-    let words = refused("an identity", "22021");
     let linked = store
         .link_address(
             &identity_id,
@@ -379,11 +387,12 @@ async fn the_address_writes_are_refused(store: &PostgresStore) {
             LinkAddressOptions::default(),
         )
         .await;
-    assert_withheld("link_address", linked, &words);
+    assert_withheld("link_address", linked, &unkept("an identity's address"));
     let options = UnlinkAddressOptions::default();
     let unlinked = store
         .unlink_address(&identity_id, &ChannelType::SMS, &nul_text(), options)
         .await;
+    let words = refused("an identity", "22021");
     assert_withheld("unlink_address", unlinked, &words);
     let stored = store.get_identity(&identity_id).await.unwrap();
     assert_eq!(stored, Some(identity));
@@ -400,10 +409,11 @@ async fn the_lookups_markers_and_deletes_are_refused(store: &PostgresStore) {
     assert_withheld("resolve_identity", resolved, &words);
     let event_id = EventId::new(nul_text()).unwrap();
     let marked = store.mark_read(&room_id(), &channel(), &event_id).await;
-    let words = refused("a read marker", "22021");
+    let words = unkept("a read marker's event_id");
     assert_withheld("mark_read", marked, &words);
     let channel_id = ChannelId::new(nul_text()).unwrap();
     let marked = store.mark_all_read(&room_id(), &channel_id).await;
+    let words = unkept("a read marker's channel_id");
     assert_withheld("mark_all_read", marked, &words);
     let deleted = store.delete_room(&RoomId::new(nul_text()).unwrap()).await;
     assert_withheld("delete_room", deleted, &refused("a room", "22021"));
@@ -581,27 +591,27 @@ fn verification_request(id: &str) -> VerificationRequest {
 }
 
 /// A verification's and a verification request's writes, each refused a NUL
-/// in a text or in a JSON member; the request q1 stays as stored. The words
-/// are not yet checked against Python's, whose lot is to come.
+/// in a text or in a JSON member, in the store's words as Python's
+/// (RMK-2564); the request q1 stays as stored.
 async fn the_verification_writes_are_refused(store: &PostgresStore, held: &VerificationRequest) {
     let mut verification = Verification::new(IdentityId::new("i1").unwrap());
     verification.method = Some(nul_text());
     let put = store.put_verification(verification).await;
-    assert_withheld("put_verification", put, &refused("a verification", "22P05"));
+    assert_withheld("put_verification", put, &unkept("a verification's method"));
     let mut request = verification_request("q2");
     request.method = nul_text();
     let created = store.create_verification_request(request).await;
-    let words = refused("a verification request", "22P05");
+    let words = unkept("a verification request's method");
     assert_withheld("create_verification_request", created, &words);
     let created = store
         .create_verification_request(verification_request(&nul_text()))
         .await;
-    let words = refused("a verification request", "22021");
+    let words = unkept("a verification request's id");
     assert_withheld("create_verification_request", created, &words);
     let mut request = held.clone();
     request.method = nul_text();
     let updated = store.update_verification_request(request).await;
-    let words = refused("a verification request", "22P05");
+    let words = unkept("a verification request's method");
     assert_withheld("update_verification_request", updated, &words);
     let identity_id = IdentityId::new("i1").unwrap();
     let options = GetVerificationOptions::default();
@@ -613,13 +623,14 @@ async fn the_verification_writes_are_refused(store: &PostgresStore, held: &Verif
     assert_eq!((stored, requests), (None, (Some(held.clone()), None)));
 }
 
-/// Python: `test_a_value_postgres_refuses_is_named_by_its_record_never_quoted`
-/// (RMK-2542): a write of a room, its private state, a binding, a participant,
-/// an identity or its addresses, a task, an observation, a verification, a
-/// verification request or a read marker, a delete by an id, and a read by an
-/// id, an address, a channel or a key, each given a value the database
-/// refuses, is refused naming the record and the SQLSTATE; nothing is
-/// written.
+/// Python: `test_a_value_postgres_refuses_is_named_by_its_record`
+/// (RMK-2542, RMK-2564): a write of a room, its private state, a binding, a
+/// participant, an identity or its addresses, a task, an observation, a
+/// verification, a verification request or a read marker holding a NUL is
+/// refused before the database, naming the record and its member; a delete
+/// by an id, and a read by an id, an address, a channel or a key, each given
+/// a value the database refuses, naming the record and the SQLSTATE. Nothing
+/// is written.
 #[tokio::test]
 async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     let Some((_schema, store, provider)) = reporting().await else {
@@ -656,7 +667,8 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     assert_eq!(logs.containing(SECRET), Vec::<String>::new());
     // The identities', the tasks', the observations', the verifications' and
     // the read markers' operations and the lookups of a room by a channel, a
-    // binding, a participant or a key have no span.
+    // binding, a participant or a key have no span; a write the store refuses
+    // before the database opens none (RMK-2564).
     let failed: Vec<(String, Option<String>)> = provider
         .spans()
         .into_iter()
@@ -669,16 +681,6 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     assert_eq!(
         failed,
         [
-            said("create_room", "a room", "22P05"),
-            said("create_room", "a room", "22021"),
-            said("update_room", "a room", "22P05"),
-            said("update_room_if", "a room", "22P05"),
-            said("patch_room_metadata", "a room", "22P05"),
-            said("set_private_state", "a room's private state", "22P05"),
-            said("add_participant", "a participant", "22021"),
-            said("update_participant", "a participant", "22P05"),
-            said("add_binding", "a binding", "22P05"),
-            said("update_binding", "a binding", "22P05"),
             said("delete_room", "a room", "22021"),
             said("delete_participant", "a participant", "22021"),
             said("remove_binding", "a binding", "22021"),
