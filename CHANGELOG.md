@@ -19,6 +19,13 @@ nothing has been released yet.
   This covers every write, delete and read that sends a caller's value;
   nothing of the driver's error is kept, as a cause or in a span.
 
+- The Postgres knowledge source refuses a document holding a value the
+  database refuses (a NUL in its content or in a metadata text) with
+  `StoreError::Value`, in RoomKit's Python words: "a document holds a
+  value the database refuses (22P05)" (RMK-2568). Its `index` failed with
+  the driver's "db error", the server's error kept as its cause, whose
+  context quotes the JSON it read up to the NUL. Nothing is written.
+
 - The SQLite store refuses a rewrite onto an index or an idempotency key
   another event of its room holds with `EventIndexTaken` or
   `IdempotencyKeyTaken`, as an insert is refused and as RoomKit's Python
