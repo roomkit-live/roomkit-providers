@@ -1,4 +1,6 @@
 //! Kyutai Pocket TTS running in process from a local sherpa-compatible export.
+mod punctuation;
+use punctuation::Punctuation;
 use roomkit::ChannelError;
 use roomkit_providers_sherpa_onnx::tts::{SherpaOnnxTtsProvider, SpeechModel, file};
 use serde::Deserialize;
@@ -27,6 +29,8 @@ struct Export {
     language: String,
     files: Files,
     sample_rate: u32,
+    #[serde(default)]
+    text: Punctuation,
     voices: BTreeMap<String, PathBuf>,
     default_temperature: f32,
     eos_threshold: f32,
@@ -122,6 +126,10 @@ impl SpeechModel for PocketTtsConfig {
         } else {
             text
         };
+        let text = self.export.text.apply(text);
+        if text.contains('\0') {
+            return Err("Pocket TTS replacement contains NUL".into());
+        }
         let extra = [
             (
                 "temperature".into(),

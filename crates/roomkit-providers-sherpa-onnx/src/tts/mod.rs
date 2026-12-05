@@ -114,6 +114,13 @@ impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
             let engine = slot.as_ref().ok_or("TTS engine closed")?;
             let rate = u32::try_from(engine.sample_rate())?;
             let (text, config) = model.request(text, &voice, engine.num_speakers())?;
+            // Some models bypass the text frontend with precomputed phonemes or tokens.
+            if config.phoneme_codepoints.is_none()
+                && config.tokens.is_none()
+                && !phrases::has_speech(&text)
+            {
+                return Ok(());
+            }
             let output = tx.clone();
             let audio = engine.generate_with_config(
                 &text,

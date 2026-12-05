@@ -2,6 +2,10 @@
 
 Kyutai Pocket TTS produces mono PCM16 at 24 kHz from an in-memory model on the CPU. A voice is selected by name. The provider reads the ONNX graphs and reference WAVs named in the export's `pocket.json` and runs inference in the Rust process with sherpa-onnx. The French INT8 export includes Estelle and Fabien. [French export and voice attribution](https://huggingface.co/Duf-1/pocket-tts-sherpa-onnx) · [Original Pocket TTS model](https://huggingface.co/kyutai/pocket-tts)
 
+The provider applies the export's character replacements and semicolon rule to
+each spoken phrase before tokenization. The French export removes parentheses
+around an aside while keeping its words. Exports can supply their own table.
+
 ## Use in Rust
 
 ```rust

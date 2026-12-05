@@ -38,7 +38,7 @@ enum Token {
     Wait,
     Literal(usize),
     Skip(usize),
-    Divider(usize),
+    Pause(usize),
     Span { marker: usize, end: usize },
 }
 
@@ -53,7 +53,7 @@ impl SpokenMarkdown {
             match step {
                 Token::Wait => break,
                 Token::Skip(n) => used += n,
-                Token::Divider(n) => {
+                Token::Pause(n) => {
                     self.breaks = 2;
                     self.space = true;
                     used += n;
@@ -89,7 +89,11 @@ impl SpokenMarkdown {
         let Some(first) = text.chars().next() else {
             return Token::Wait;
         };
-        if !matches!(first, '*' | '_' | '`' | '-' | '#') {
+        let line_start = self.last.is_none() || self.breaks > 0;
+        if first.is_ascii_digit() && line_start {
+            return numbered_item(text, eof);
+        }
+        if !matches!(first, '*' | '_' | '`' | '-' | '+' | '#') {
             return Token::Literal(first.len_utf8());
         }
         let count = text.bytes().take_while(|&b| char::from(b) == first).count();
@@ -98,20 +102,21 @@ impl SpokenMarkdown {
         if tail.is_empty() && !final_input {
             return Token::Wait;
         }
-        if self.last.is_none() || self.breaks > 0 {
+        if line_start {
             if matches!(first, '*' | '-' | '_') && count >= 3 {
                 let line = tail.trim_start_matches([' ', '\t', '\r']);
                 if line.starts_with('\n') || (line.is_empty() && eof) {
-                    return Token::Divider(text.len() - line.len());
+                    return Token::Pause(text.len() - line.len());
                 }
                 if line.is_empty() && !final_input {
                     return Token::Wait;
                 }
             }
-            if tail.starts_with(char::is_whitespace)
-                && ((first == '#' && count <= 6) || (matches!(first, '-' | '*') && count == 1))
-            {
+            if first == '#' && count <= 6 && tail.starts_with(char::is_whitespace) {
                 return Token::Skip(count);
+            }
+            if matches!(first, '-' | '*' | '+') && count == 1 && tail.starts_with([' ', '\t']) {
+                return list_marker(tail, count, final_input, count);
             }
         }
         if matches!(first, '*' | '_' | '`')
@@ -134,7 +139,8 @@ impl SpokenMarkdown {
         if self.space
             && let Some(last) = self.last
         {
-            if self.breaks >= 2 && last.is_alphanumeric() {
+            if self.breaks >= 2 && (last.is_alphanumeric() || matches!(last, ')' | ']' | '»' | '”'))
+            {
                 out.push('.');
             }
             out.push(' ');
@@ -144,6 +150,32 @@ impl SpokenMarkdown {
         self.last = Some(ch);
         out.push(ch);
     }
+}
+
+// Recognize a numbered list at the start of a line. Years and decimal numbers are spoken.
+fn numbered_item(text: &str, eof: bool) -> Token {
+    let digits = text.bytes().take_while(u8::is_ascii_digit).count();
+    let (_, tail) = text.split_at(digits);
+    if digits <= 3 {
+        if tail.is_empty() && !eof {
+            return Token::Wait;
+        }
+        if let Some(rest) = tail.strip_prefix(['.', ')']) {
+            return list_marker(rest, digits + 1, eof || text.len() >= LOOKAHEAD, digits);
+        }
+    }
+    Token::Literal(digits)
+}
+
+fn list_marker(tail: &str, marker: usize, finished: bool, literal: usize) -> Token {
+    let content = tail.trim_start_matches([' ', '\t']);
+    if content.is_empty() && !finished {
+        return Token::Wait;
+    }
+    if content.len() < tail.len() && !content.is_empty() && !content.starts_with(['\n', '\r']) {
+        return Token::Pause(marker);
+    }
+    Token::Literal(literal)
 }
 
 fn paired_span(text: &str, width: usize, final_input: bool) -> Token {
@@ -198,6 +230,29 @@ mod tests {
     }
 
     #[test]
+    fn list_items_get_a_spoken_boundary_even_when_the_marker_is_split() {
+        let mut f = SpokenMarkdown::default();
+        let source =
+            "Places:\n1. Ontario (the largest)\n2) Alberta\n- Manitoba\n\n3.14 is a number.";
+        let expected = "Places: Ontario (the largest). Alberta. Manitoba. 3.14 is a number.";
+        let mut out = String::new();
+        for c in source.chars() {
+            out.push_str(&f.feed(&c.to_string()));
+        }
+        out.push_str(&f.flush());
+        assert_eq!(out, expected);
+        assert_eq!(f.apply(source), expected);
+        assert_eq!(f.apply("Sign:\n+  \nDone."), "Sign: + Done.");
+        assert_eq!(f.apply("+ one\n+ two\n+4"), "one. two +4");
+        assert_eq!(f.apply("1608. A year."), "1608. A year.");
+        assert_eq!(f.apply("42.\n\nThe answer."), "42. The answer.");
+        let mut answer = f.feed("42.");
+        answer.push_str(&f.feed("  \nIt is."));
+        answer.push_str(&f.flush());
+        assert_eq!(answer, "42. It is.");
+    }
+
+    #[test]
     fn ordinary_words_are_immediate_and_literal_symbols_survive() {
         let mut f = SpokenMarkdown::default();
         assert_eq!(f.feed("Hello!"), "Hello!");
@@ -209,7 +264,7 @@ mod tests {
         assert_eq!(f.apply("---\n\n"), "");
         assert_eq!(
             f.apply("- first item\n* second item"),
-            "first item second item"
+            "first item. second item"
         );
         assert_eq!(f.apply("**The _wind_ blows**"), "The wind blows");
         for literal in ["Files *.wav", "Some *unfinished", "--- words", "2*3"] {

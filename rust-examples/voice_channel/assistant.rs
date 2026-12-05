@@ -9,7 +9,8 @@ use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
 use std::{env, time::Instant};
 
-const VOICE_PROMPT: &str = "Reply briefly in the caller's language.";
+const VOICE_PROMPT: &str = "Reply briefly in the caller's language, in sentences that sound natural \
+    when spoken aloud. Use short clauses and pause between list items. Give only the answer to the caller.";
 const LOCAL_MODEL: &str = "LiquidAI/LFM3-1.7B-GGUF:Q4_K_M";
 
 pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), ChannelError> {

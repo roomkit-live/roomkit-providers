@@ -425,8 +425,8 @@ The voice example keeps a playback marker on interrupted replies. `VOICE_CUT_NOT
 
 The example sets `VoiceChannelOptions::tts_filter` to the shared
 [`SpokenMarkdown` filter](rust-examples/shared/spoken_markdown.rs). It removes
-emphasis markers and divider lines, joins verse lines, and gives paragraphs a
-pause. The room keeps the original model text. For French Pocket, select
+emphasis markers and divider lines, joins verse lines, and gives paragraphs and
+list items a spoken pause. The room keeps the original model text. For French Pocket, select
 `TTS_VOICE=estelle` (default) or `TTS_VOICE=fabien`. For Kokoro, select
 `TTS_PROVIDER=sherpa-onnx TTS_VOICE=ff_siwis`.
 

@@ -5,6 +5,11 @@ use futures_util::{
 };
 use roomkit::ChannelError;
 
+pub(super) fn has_speech(text: &str) -> bool {
+    text.chars()
+        .any(|c| !c.is_whitespace() && !",.!?…;:«»“”".contains(c))
+}
+
 type Text<'a> = BoxStream<'a, Result<String, ChannelError>>;
 
 pub(super) fn phrases(input: Text<'_>) -> Text<'_> {
@@ -16,10 +21,7 @@ pub(super) fn phrases(input: Text<'_>) -> Text<'_> {
                     let rest = buf.split_off(at);
                     let phrase = buf.trim().to_owned();
                     buf = rest;
-                    if phrase
-                        .chars()
-                        .any(|c| !c.is_whitespace() && !".!?…;:«»“”".contains(c))
-                    {
+                    if has_speech(&phrase) {
                         return Ok(Some((phrase, (input, buf, ended))));
                     }
                     if ended && buf.is_empty() {
@@ -69,6 +71,12 @@ fn boundary(buf: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_separator_cannot_be_spoken_alone() {
+        assert!(!has_speech(" , ; "));
+        assert!(has_speech("1, 2"));
+    }
 
     #[tokio::test]
     async fn punctuation_split_across_tokens_does_not_synthesize_an_extra_phrase() {
