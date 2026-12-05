@@ -1,6 +1,6 @@
-//! A value the database refuses in a write, on a real database: Python's
-//! `tests/test_store_postgres.py::test_a_value_the_driver_refuses_in_an_event_write_is_never_shown`
-//! (RMK-2543, RMK-2565). Postgres refuses a NUL in a JSON text (22P05), its
+//! A value the database refuses in a write, on a real database: Python's tests
+//! of the same names in `tests/test_store_postgres.py` (RMK-2542, RMK-2543,
+//! RMK-2565). Postgres refuses a NUL in a JSON text (22P05), its
 //! error's context quoting the JSON it read up to it, and a NUL in a text
 //! (22021). The store refuses the write with Python's `ValueError` naming the
 //! record and the SQLSTATE, never the value: not in the error, its text, its
@@ -19,9 +19,11 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use roomkit::model::{
-    ChannelId, ChannelType, EventId, EventSource, Metadata, Room, RoomEvent, RoomId, TextContent,
+    ChannelBinding, ChannelId, ChannelType, EventId, EventSource, Identity, IdentityId, Metadata,
+    Observation, ObservationId, Participant, ParticipantId, Room, RoomEvent, RoomId, Task, TaskId,
+    TextContent,
 };
-use roomkit::store::{CommitEventOptions, ListEventsOptions};
+use roomkit::store::{CommitEventOptions, ListEventsOptions, PatchRoomMetadataOptions};
 use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider};
 use roomkit::{ConversationStore, StoreError};
 use roomkit_providers_postgres::PostgresStore;
@@ -38,12 +40,21 @@ fn room_id() -> RoomId {
     RoomId::new("r1").unwrap()
 }
 
+fn channel() -> ChannelId {
+    ChannelId::new("ch1").unwrap()
+}
+
 fn event() -> RoomEvent {
     RoomEvent::new(
         room_id(),
-        EventSource::new(ChannelId::new("ch1").unwrap(), ChannelType::SMS),
+        EventSource::new(channel(), ChannelType::SMS),
         TextContent::new("hello"),
     )
+}
+
+/// A text holding the secret and a NUL, which a text column cannot hold.
+fn nul_text() -> String {
+    format!("{SECRET}\0")
 }
 
 /// A JSON object holding the secret and a NUL, which JSONB cannot hold.
@@ -166,4 +177,174 @@ async fn a_value_the_driver_refuses_in_an_event_write_is_never_shown() {
         .await
         .unwrap();
     assert_eq!(stored, [kept]);
+}
+
+/// The words of a refusal of a write of `record`, in `code`.
+fn refused(record: &str, code: &str) -> String {
+    format!("{record} holds a value the database refuses ({code})")
+}
+
+/// The room's writes, each refused a NUL in a text or in a JSON member.
+async fn the_room_writes_are_refused(store: &PostgresStore, room: &Room) {
+    let mut held = room.clone();
+    held.metadata = with_nul();
+    let mut json = Room::new(RoomId::new("r2").unwrap());
+    json.metadata = with_nul();
+    assert_withheld(
+        "create_room",
+        store.create_room(json).await,
+        &refused("a room", "22P05"),
+    );
+    let mut text = Room::new(RoomId::new("r3").unwrap());
+    text.organization_id = Some(nul_text());
+    assert_withheld(
+        "create_room",
+        store.create_room(text).await,
+        &refused("a room", "22021"),
+    );
+    let rewritten = store.update_room(held.clone()).await;
+    assert_withheld("update_room", rewritten, &refused("a room", "22P05"));
+    let (status, paused_at) = (room.status, room.paused_at);
+    let last_activity_at = room.timers.last_activity_at;
+    let compared = store
+        .update_room_if(held, status, paused_at, last_activity_at)
+        .await;
+    assert_withheld("update_room_if", compared, &refused("a room", "22P05"));
+    let patched = store
+        .patch_room_metadata(&room_id(), with_nul(), PatchRoomMetadataOptions::default())
+        .await;
+    assert_withheld("patch_room_metadata", patched, &refused("a room", "22P05"));
+    let private = store
+        .set_private_state(&room_id(), "k", Some(with_nul()))
+        .await;
+    let words = refused("a room's private state", "22P05");
+    assert_withheld("set_private_state", private, &words);
+}
+
+/// The members' writes, each refused a NUL in a text or in a JSON member.
+async fn the_member_writes_are_refused(store: &PostgresStore) {
+    let mut named = Participant::new(ParticipantId::new("p2").unwrap(), room_id(), channel());
+    named.display_name = Some(nul_text());
+    let added = store.add_participant(named).await;
+    assert_withheld("add_participant", added, &refused("a participant", "22021"));
+    let mut held = Participant::new(ParticipantId::new("p1").unwrap(), room_id(), channel());
+    held.metadata = with_nul();
+    let updated = store.update_participant(held).await;
+    assert_withheld(
+        "update_participant",
+        updated,
+        &refused("a participant", "22P05"),
+    );
+    let mut binding =
+        ChannelBinding::new(ChannelId::new("c2").unwrap(), room_id(), ChannelType::SMS);
+    binding.metadata = with_nul();
+    let added = store.add_binding(binding).await;
+    assert_withheld("add_binding", added, &refused("a binding", "22P05"));
+    let mut binding = ChannelBinding::new(channel(), room_id(), ChannelType::SMS);
+    binding.metadata = with_nul();
+    let updated = store.update_binding(binding).await;
+    assert_withheld("update_binding", updated, &refused("a binding", "22P05"));
+}
+
+/// An identity's, a task's and an observation's writes, each refused a NUL in
+/// a text or in a JSON member.
+async fn the_other_writes_are_refused(store: &PostgresStore) {
+    let mut identity = Identity::new(IdentityId::new("i1").unwrap());
+    identity.metadata = with_nul();
+    let created = store.create_identity(identity).await;
+    assert_withheld("create_identity", created, &refused("an identity", "22P05"));
+    let mut identity = Identity::new(IdentityId::new("i2").unwrap());
+    identity.display_name = Some(nul_text());
+    let created = store.create_identity(identity).await;
+    assert_withheld("create_identity", created, &refused("an identity", "22021"));
+    let mut task = Task::new(TaskId::new("t2").unwrap(), room_id(), "t2");
+    task.metadata = with_nul();
+    assert_withheld(
+        "add_task",
+        store.add_task(task).await,
+        &refused("a task", "22P05"),
+    );
+    let mut task = Task::new(TaskId::new("t1").unwrap(), room_id(), "t1");
+    task.metadata = with_nul();
+    assert_withheld(
+        "update_task",
+        store.update_task(task).await,
+        &refused("a task", "22P05"),
+    );
+    let mut observation = Observation::new(
+        ObservationId::new("o1").unwrap(),
+        room_id(),
+        channel(),
+        "calm",
+    );
+    observation.metadata = with_nul();
+    let added = store.add_observation(observation).await;
+    assert_withheld(
+        "add_observation",
+        added,
+        &refused("an observation", "22P05"),
+    );
+}
+
+/// Python: `test_a_value_postgres_refuses_is_named_by_its_record_never_quoted`
+/// (RMK-2542): each write of a room, its private state, a binding, a
+/// participant, an identity, a task or an observation the database refuses a
+/// value of is refused naming the record and the SQLSTATE; nothing is written.
+#[tokio::test]
+async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
+    let Some((_schema, store, provider)) = reporting().await else {
+        return;
+    };
+    let room = Room::new(room_id());
+    store.create_room(room.clone()).await.unwrap();
+    let participant = Participant::new(ParticipantId::new("p1").unwrap(), room_id(), channel());
+    store.add_participant(participant).await.unwrap();
+    let binding = ChannelBinding::new(channel(), room_id(), ChannelType::SMS);
+    store.add_binding(binding).await.unwrap();
+    let task = Task::new(TaskId::new("t1").unwrap(), room_id(), "t1");
+    store.add_task(task.clone()).await.unwrap();
+    let held = store.get_room(&room_id()).await.unwrap();
+    let (logs, capture) = Warnings::capture();
+
+    the_room_writes_are_refused(&store, &room).await;
+    the_member_writes_are_refused(&store).await;
+    the_other_writes_are_refused(&store).await;
+    drop(capture);
+
+    assert_eq!(logs.containing(SECRET), Vec::<String>::new());
+    // The identity's, the task's and the observation's writes have no span.
+    let failed: Vec<(String, Option<String>)> = provider
+        .spans()
+        .into_iter()
+        .filter(|span| span.status == "error")
+        .map(|span| (span.name, span.error_message))
+        .collect();
+    let said = |operation: &str, record: &str, code: &str| {
+        (format!("store.{operation}"), Some(refused(record, code)))
+    };
+    assert_eq!(
+        failed,
+        [
+            said("create_room", "a room", "22P05"),
+            said("create_room", "a room", "22021"),
+            said("update_room", "a room", "22P05"),
+            said("update_room_if", "a room", "22P05"),
+            said("patch_room_metadata", "a room", "22P05"),
+            said("set_private_state", "a room's private state", "22P05"),
+            said("add_participant", "a participant", "22021"),
+            said("update_participant", "a participant", "22P05"),
+            said("add_binding", "a binding", "22P05"),
+            said("update_binding", "a binding", "22P05"),
+        ]
+    );
+    assert_eq!(store.get_room(&room_id()).await.unwrap(), held);
+    let private = store.get_private_state(&room_id(), "k").await.unwrap();
+    let identity = store
+        .get_identity(&IdentityId::new("i1").unwrap())
+        .await
+        .unwrap();
+    let observations = store.list_observations(&room_id()).await.unwrap();
+    assert_eq!((private, identity, observations.len()), (None, None, 0));
+    let stored = store.get_task(&task.id).await.unwrap();
+    assert_eq!(stored.map(|stored| stored.metadata), Some(Metadata::new()));
 }
