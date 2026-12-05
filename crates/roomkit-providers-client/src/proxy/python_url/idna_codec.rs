@@ -31,8 +31,8 @@
 //! with the Unicode of the URL parser's data (18), the codec with Python's
 //! database: four marks a later Unicode made left to right (U+1171E,
 //! U+1B3A, U+1B3C, U+1B42) break that rule in a label written right to
-//! left (`אᬺ.example`) here alone. Such a name is refused here, where the
-//! codec writes it.
+//! left, as written or in its ASCII form (`אᬺ.example`, `xn--4db870i.ü`),
+//! here alone. Such a name is refused here, where the codec writes it.
 
 use unicode_properties::{GeneralCategory, UnicodeGeneralCategory};
 
