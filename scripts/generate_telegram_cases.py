@@ -134,8 +134,11 @@ async def called(provider: TelegramBotProvider, request: dict[str, Any]) -> Any:
 async def outcome(provider: TelegramBotProvider, request: dict[str, Any]) -> dict[str, Any]:
     if request["method"] == "send":
 
-        def send(event: Any) -> Any:
-            return provider.send(event, request["to"])
+        async def send(event: Any) -> Any:
+            # A delivery's retry sends the same event again.
+            if request.get("twice"):
+                await provider.send(event, request["to"])
+            return await provider.send(event, request["to"])
 
         return await send_outcome(provider, send, request["content"])
     measures = Measures()

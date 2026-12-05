@@ -37,11 +37,8 @@ impl TelegramBot {
     /// `invalid_media`, before any message. An edit or a delete changes
     /// the messages it names (`super::change`).
     pub(super) async fn sent(&self, event: &RoomEvent, to: &str) -> ProviderResult {
-        if let EventContent::Edit(edit) = &event.content {
-            return self.edited(to, edit).await;
-        }
-        if let EventContent::Delete(delete) = &event.content {
-            return self.deleted(to, delete).await;
+        if let EventContent::Edit(_) | EventContent::Delete(_) = &event.content {
+            return self.retried_change(to, event).await;
         }
         let parts: Vec<&EventContent> = parts_of(&event.content)
             .into_iter()

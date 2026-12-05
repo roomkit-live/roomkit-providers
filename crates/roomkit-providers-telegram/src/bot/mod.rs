@@ -8,11 +8,13 @@ mod change;
 mod send;
 
 use std::ops::Deref;
+use std::sync::Arc;
 
 use roomkit::providers::telegram::TelegramProvider;
 use roomkit::{ChannelError, RoomKitError};
 use roomkit_ai::ProviderError;
 use roomkit_core::model::{ProviderResult, RoomEvent};
+use roomkit_providers_client::delivery::TimedOutChanges;
 
 use crate::TelegramConfig;
 use crate::api::{NAME, TelegramBotApi};
@@ -31,6 +33,8 @@ const NOT_ASCII: &str = "comparing strings with non-ASCII characters is not supp
 #[derive(Clone, Debug)]
 pub struct TelegramBot {
     api: TelegramBotApi,
+    /// The changes whose try timed out: Python's `_timed_out`.
+    timed_out: Arc<TimedOutChanges>,
 }
 
 impl Deref for TelegramBot {
@@ -48,7 +52,10 @@ impl TelegramBot {
     ///
     /// As [`TelegramBotApi::new`].
     pub fn new(config: TelegramConfig) -> Result<Self, ProviderError> {
-        TelegramBotApi::new(config).map(|api| Self { api })
+        TelegramBotApi::new(config).map(|api| Self {
+            api,
+            timed_out: Arc::default(),
+        })
     }
 
     /// The client the provider sends with, for a replay to pace.
@@ -71,7 +78,8 @@ impl TelegramBot {
     #[cfg(feature = "replay")]
     #[doc(hidden)]
     pub fn replaying(self, fake: std::net::SocketAddr) -> Result<Self, ProviderError> {
-        self.api.replaying(fake).map(|api| Self { api })
+        let timed_out = self.timed_out;
+        self.api.replaying(fake).map(|api| Self { api, timed_out })
     }
 }
 

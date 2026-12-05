@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_telegram_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "2df6a94f623e5f2da3d5be1d223c808241f00175",
+ "roomkit_commit": "89bb9152bfb6e18c6e92a1ac54966dd9df758cbd",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -8303,6 +8303,546 @@
      "provider_message_id": null,
      "error": "unsupported_change",
      "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit_retried_after_a_timeout_already_made",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Your order has shipped."
+     },
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777",
+    "twice": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_delete_retried_after_a_timeout_already_made",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777",
+    "twice": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message to delete not found\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_split_delete_retried_after_a_timeout",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "42",
+      "43"
+     ]
+    },
+    "to": "-100777",
+    "twice": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessages",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_ids": [
+        42,
+        43
+       ]
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessages",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_ids": [
+        42,
+        43
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_retried_after_a_refusal_not_modified",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Your order has shipped."
+     },
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777",
+    "twice": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 502,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 502, \"description\": \"Bad Gateway\"}"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message",
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_delete_not_found_without_a_timeout",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message to delete not found\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: message to delete not found",
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit_retried_after_a_timeout_and_refused",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Your order has shipped."
+     },
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777",
+    "twice": true
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "failure": "timeout"
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message to edit not found\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: message to edit not found",
       "retryable": false
      }
     },

@@ -81,8 +81,12 @@ impl Telegrams for TelegramBot {
     fn asked<'a>(&'a self, asked: &'a Asked) -> Called<'a> {
         Box::pin(async move {
             let given = match asked {
-                Asked::Send { content, to } => {
+                Asked::Send { content, to, twice } => {
                     let event = event(content.clone());
+                    if *twice {
+                        // The first's result is not written: the second's is.
+                        let _first = TelegramProvider::send(self, &event, to).await;
+                    }
                     let sent = TelegramProvider::send(self, &event, to).await;
                     written(sent.map_err(provider_error)?)
                 }
@@ -179,7 +183,7 @@ async fn every_call_replays_as_python() {
     let fixture = Fixture::read(FIXTURE);
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<TelegramBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (137, 0));
+    assert_eq!((as_python, named), (143, 0));
 }
 
 // The replay compares what it says it compares: each wrong refused.
