@@ -313,7 +313,9 @@ async fn a_cut_connection_keeps_its_place_in_the_pool_until_it_closes() {
 /// Python: `test_a_held_id_is_the_driver_s_refusal_whatever_the_index_order`:
 /// after a reindex the primary key is the newest index, checked last: a second
 /// write of a stored event stays the driver's refusal, and another event under
-/// the key a taken key.
+/// the key a taken key. A second add of another stored event under the key
+/// and at the index the first holds is the driver's refusal too, as
+/// `test_a_key_its_channel_holds_refuses_another_event` has it (RMK-2560).
 #[tokio::test]
 async fn a_held_id_is_the_driver_s_refusal_whatever_the_index_order() {
     let Some((schema, store)) = fresh().await else {
@@ -342,6 +344,13 @@ async fn a_held_id_is_the_driver_s_refusal_whatever_the_index_order() {
     let mut held_at_99 = held.clone();
     held_at_99.index = 99;
     let room = room_id("r1");
+    let unkeyed = store
+        .commit_event(&room, event("r1", "z"), CommitEventOptions::default())
+        .await
+        .unwrap();
+    let mut unkeyed_onto_held = unkeyed.clone();
+    unkeyed_onto_held.idempotency_key = Some("k".to_owned());
+    unkeyed_onto_held.index = held.index;
 
     let second = [
         store
@@ -349,6 +358,7 @@ async fn a_held_id_is_the_driver_s_refusal_whatever_the_index_order() {
             .await,
         store.add_event(held_at_99).await,
         store.add_event_auto_index(&room, held.clone()).await,
+        store.add_event(unkeyed_onto_held).await,
     ];
     for refused in second {
         assert!(
@@ -378,7 +388,7 @@ async fn a_held_id_is_the_driver_s_refusal_whatever_the_index_order() {
             .iter()
             .map(|event| event.id.clone())
             .collect::<Vec<_>>(),
-        vec![held.id]
+        vec![held.id, unkeyed.id]
     );
 }
 

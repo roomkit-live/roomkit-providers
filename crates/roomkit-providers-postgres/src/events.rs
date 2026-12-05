@@ -300,6 +300,9 @@ pub(crate) async fn add(client: &mut Object, mut event: RoomEvent) -> Result<Roo
 
 async fn add_in_transaction(client: &mut Object, event: RoomEvent) -> Result<RoomEvent, Failure> {
     let transaction = client.transaction().await?;
+    // The key first, as the other stores refuse an event at an index and a
+    // key both held (RFC §13.4).
+    refuse_a_held_key(&transaction, &event, &event.room_id, HELD_KEY_OF_AN_ADD).await?;
     observe_index(&transaction, &event).await?;
     insert(&transaction, &event).await?;
     transaction.commit().await?;
@@ -474,7 +477,7 @@ async fn update_row(
     let Some(held) = held else {
         return Ok(None);
     };
-    refuse_a_held_key(transaction, event, room_id).await?;
+    refuse_a_held_key(transaction, event, room_id, HELD_KEY_OF_A_REWRITE).await?;
     // Python's update reads nothing of the row: a column holding no JSON text
     // is no refusal, and keeps nothing.
     let stored = |column: &str| -> Result<Value, Failure> {
@@ -551,23 +554,38 @@ async fn update_row(
     }))
 }
 
-/// Refuses a rewrite of `event`'s row in `room_id`, which the room holds, at
-/// a key its source channel holds there for another event (RFC §13.4),
-/// before the row is written, as Python's `_refuse_a_held_key`: Postgres
-/// reports the first unique index the row violates, the room's index before
-/// the key's, where the other stores refuse the key first.
+/// The read of a key held by another event for a rewrite of a row the room
+/// holds, read first ([`update_row`]).
+const HELD_KEY_OF_A_REWRITE: &str = "\
+SELECT 1 FROM events WHERE room_id = $1 AND source_channel_id = $2 \
+AND idempotency_key = $3 AND id <> $4";
+
+/// The read of a key held by another event for an add: of an id the store
+/// does not hold, a held one left to the insert, a second write of the event
+/// ([`a_held_id_as_such`]). Python's `_HELD_KEY_OF_AN_ADD`.
+const HELD_KEY_OF_AN_ADD: &str = "\
+SELECT 1 FROM events WHERE room_id = $1 AND source_channel_id = $2 \
+AND idempotency_key = $3 AND id <> $4 \
+AND NOT EXISTS (SELECT 1 FROM events WHERE id = $4)";
+
+/// Refuses a write of `event`'s row in `room_id` at a key its source channel
+/// holds there for another event (RFC §13.4), before the row is written, as
+/// Python's `_refuse_a_held_key`: Postgres reports the first unique index the
+/// row violates, the room's index before the key's, where the other stores
+/// refuse the key first. `read` is [`HELD_KEY_OF_A_REWRITE`] or
+/// [`HELD_KEY_OF_AN_ADD`].
 async fn refuse_a_held_key(
     transaction: &Transaction<'_>,
     event: &RoomEvent,
     room_id: &RoomId,
+    read: &str,
 ) -> Result<(), Failure> {
     let Some(key) = idempotency::key(event.idempotency_key.clone()) else {
         return Ok(());
     };
     let held = query_opt(
         transaction,
-        "SELECT 1 FROM events WHERE room_id = $1 AND source_channel_id = $2 \
-         AND idempotency_key = $3 AND id <> $4",
+        read,
         &[
             &room_id.as_str(),
             &event.source.channel_id.as_str(),
