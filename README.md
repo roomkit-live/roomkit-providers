@@ -116,8 +116,10 @@ The Telegram provider (RFC Appendix A.13) is in Rust and in Python:
 webhook (`parse_telegram_webhook`, `parse_telegram_message`,
 `parse_telegram_update`, `parse_telegram_callback`, `entity_text`,
 `mentions_bot`). Its Markdown rendering is telegramify-markdown's, ported
-to Rust. In Rust, `TelegramBot` is the core's `TelegramProvider`, the
-provider of its `telegram_channel`.
+to Rust. It edits and deletes a message it sent by the id Telegram gave it
+(`editMessageText`, `deleteMessage`, `deleteMessages`), so a Telegram
+channel on it declares edits and deletes. In Rust, `TelegramBot` is the
+core's `TelegramProvider`, the provider of its `telegram_channel`.
 
 The generic HTTP webhook provider is in Rust and in Python: `WebhookHTTP`
 and `HTTPProviderConfig` from `roomkit_providers.http.webhook`, in place of

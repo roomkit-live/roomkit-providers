@@ -55,12 +55,14 @@ const ANSWER_LIMIT: usize = 2000 * 1024 * 1024;
 
 /// The methods whose success is a bare `true`: Python's
 /// `_TRUE_RESULT_METHODS`.
-const TRUE_RESULT_METHODS: [&str; 5] = [
+const TRUE_RESULT_METHODS: [&str; 7] = [
     "setWebhook",
     "deleteWebhook",
     "leaveChat",
     "sendChatAction",
     "answerCallbackQuery",
+    "deleteMessage",
+    "deleteMessages",
 ];
 
 /// What a method's success must hold: Python's `_ResultShape`.

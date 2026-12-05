@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_telegram_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "3b1f66b82b27f2d88b26007d3b45c0da0ac77546",
+ "roomkit_commit": "2df6a94f623e5f2da3d5be1d223c808241f00175",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -6801,6 +6801,1510 @@
      "provider_message_id": null,
      "error": "timeout",
      "metadata": {}
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit_by_telegram_s_id",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Your order has shipped."
+     },
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped."
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        },
+        "text": "Your order has shipped.",
+        "edit_date": 2
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_rendered_as_a_message_is",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Your order has **shipped**."
+     },
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Your order has shipped.",
+       "entities": [
+        {
+         "type": "bold",
+         "offset": 15,
+         "length": 7
+        }
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        },
+        "text": "Your order has shipped.",
+        "edit_date": 2
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "an_edit_refused",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Same."
+     },
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42,
+       "text": "Same."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message is not modified\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: message is not modified",
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit_of_an_id_that_is_not_a_number",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Fixed."
+     },
+     "target_provider_message_ids": [
+      "m-42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/editMessageText",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": "m-42",
+       "text": "Fixed."
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message_id is invalid\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: message_id is invalid",
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit_of_several_messages",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Fixed."
+     },
+     "target_provider_message_ids": [
+      "42",
+      "43"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "unsupported_change",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit_to_a_picture",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "media",
+      "url": "https://cdn.example.com/p/1.jpg",
+      "mime_type": "image/jpeg"
+     },
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "unsupported_change",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "an_edit_naming_no_message",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "edit",
+     "target_event_id": "evt-target",
+     "new_content": {
+      "type": "text",
+      "body": "Fixed."
+     },
+     "target_provider_message_ids": null
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "unsupported_change",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": []
+   }
+  },
+  {
+   "name": "a_delete_of_one_message",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_delete_of_a_split_message",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "42",
+      "43"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessages",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_ids": [
+        42,
+        43
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "42",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_delete_of_more_than_a_hundred",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "1000",
+      "1001",
+      "1002",
+      "1003",
+      "1004",
+      "1005",
+      "1006",
+      "1007",
+      "1008",
+      "1009",
+      "1010",
+      "1011",
+      "1012",
+      "1013",
+      "1014",
+      "1015",
+      "1016",
+      "1017",
+      "1018",
+      "1019",
+      "1020",
+      "1021",
+      "1022",
+      "1023",
+      "1024",
+      "1025",
+      "1026",
+      "1027",
+      "1028",
+      "1029",
+      "1030",
+      "1031",
+      "1032",
+      "1033",
+      "1034",
+      "1035",
+      "1036",
+      "1037",
+      "1038",
+      "1039",
+      "1040",
+      "1041",
+      "1042",
+      "1043",
+      "1044",
+      "1045",
+      "1046",
+      "1047",
+      "1048",
+      "1049",
+      "1050",
+      "1051",
+      "1052",
+      "1053",
+      "1054",
+      "1055",
+      "1056",
+      "1057",
+      "1058",
+      "1059",
+      "1060",
+      "1061",
+      "1062",
+      "1063",
+      "1064",
+      "1065",
+      "1066",
+      "1067",
+      "1068",
+      "1069",
+      "1070",
+      "1071",
+      "1072",
+      "1073",
+      "1074",
+      "1075",
+      "1076",
+      "1077",
+      "1078",
+      "1079",
+      "1080",
+      "1081",
+      "1082",
+      "1083",
+      "1084",
+      "1085",
+      "1086",
+      "1087",
+      "1088",
+      "1089",
+      "1090",
+      "1091",
+      "1092",
+      "1093",
+      "1094",
+      "1095",
+      "1096",
+      "1097",
+      "1098",
+      "1099",
+      "1100",
+      "1101",
+      "1102",
+      "1103",
+      "1104",
+      "1105",
+      "1106",
+      "1107",
+      "1108",
+      "1109",
+      "1110",
+      "1111",
+      "1112",
+      "1113",
+      "1114",
+      "1115",
+      "1116",
+      "1117",
+      "1118",
+      "1119",
+      "1120",
+      "1121",
+      "1122",
+      "1123",
+      "1124",
+      "1125",
+      "1126",
+      "1127",
+      "1128",
+      "1129",
+      "1130",
+      "1131",
+      "1132",
+      "1133",
+      "1134",
+      "1135",
+      "1136",
+      "1137",
+      "1138",
+      "1139",
+      "1140",
+      "1141",
+      "1142",
+      "1143",
+      "1144",
+      "1145",
+      "1146",
+      "1147",
+      "1148",
+      "1149"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessages",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_ids": [
+        1000,
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1006,
+        1007,
+        1008,
+        1009,
+        1010,
+        1011,
+        1012,
+        1013,
+        1014,
+        1015,
+        1016,
+        1017,
+        1018,
+        1019,
+        1020,
+        1021,
+        1022,
+        1023,
+        1024,
+        1025,
+        1026,
+        1027,
+        1028,
+        1029,
+        1030,
+        1031,
+        1032,
+        1033,
+        1034,
+        1035,
+        1036,
+        1037,
+        1038,
+        1039,
+        1040,
+        1041,
+        1042,
+        1043,
+        1044,
+        1045,
+        1046,
+        1047,
+        1048,
+        1049,
+        1050,
+        1051,
+        1052,
+        1053,
+        1054,
+        1055,
+        1056,
+        1057,
+        1058,
+        1059,
+        1060,
+        1061,
+        1062,
+        1063,
+        1064,
+        1065,
+        1066,
+        1067,
+        1068,
+        1069,
+        1070,
+        1071,
+        1072,
+        1073,
+        1074,
+        1075,
+        1076,
+        1077,
+        1078,
+        1079,
+        1080,
+        1081,
+        1082,
+        1083,
+        1084,
+        1085,
+        1086,
+        1087,
+        1088,
+        1089,
+        1090,
+        1091,
+        1092,
+        1093,
+        1094,
+        1095,
+        1096,
+        1097,
+        1098,
+        1099
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessages",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_ids": [
+        1100,
+        1101,
+        1102,
+        1103,
+        1104,
+        1105,
+        1106,
+        1107,
+        1108,
+        1109,
+        1110,
+        1111,
+        1112,
+        1113,
+        1114,
+        1115,
+        1116,
+        1117,
+        1118,
+        1119,
+        1120,
+        1121,
+        1122,
+        1123,
+        1124,
+        1125,
+        1126,
+        1127,
+        1128,
+        1129,
+        1130,
+        1131,
+        1132,
+        1133,
+        1134,
+        1135,
+        1136,
+        1137,
+        1138,
+        1139,
+        1140,
+        1141,
+        1142,
+        1143,
+        1144,
+        1145,
+        1146,
+        1147,
+        1148,
+        1149
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": true,
+     "provider_message_id": "1000",
+     "error": null,
+     "metadata": {}
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     },
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_delete_refused_in_its_second_batch",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "1000",
+      "1001",
+      "1002",
+      "1003",
+      "1004",
+      "1005",
+      "1006",
+      "1007",
+      "1008",
+      "1009",
+      "1010",
+      "1011",
+      "1012",
+      "1013",
+      "1014",
+      "1015",
+      "1016",
+      "1017",
+      "1018",
+      "1019",
+      "1020",
+      "1021",
+      "1022",
+      "1023",
+      "1024",
+      "1025",
+      "1026",
+      "1027",
+      "1028",
+      "1029",
+      "1030",
+      "1031",
+      "1032",
+      "1033",
+      "1034",
+      "1035",
+      "1036",
+      "1037",
+      "1038",
+      "1039",
+      "1040",
+      "1041",
+      "1042",
+      "1043",
+      "1044",
+      "1045",
+      "1046",
+      "1047",
+      "1048",
+      "1049",
+      "1050",
+      "1051",
+      "1052",
+      "1053",
+      "1054",
+      "1055",
+      "1056",
+      "1057",
+      "1058",
+      "1059",
+      "1060",
+      "1061",
+      "1062",
+      "1063",
+      "1064",
+      "1065",
+      "1066",
+      "1067",
+      "1068",
+      "1069",
+      "1070",
+      "1071",
+      "1072",
+      "1073",
+      "1074",
+      "1075",
+      "1076",
+      "1077",
+      "1078",
+      "1079",
+      "1080",
+      "1081",
+      "1082",
+      "1083",
+      "1084",
+      "1085",
+      "1086",
+      "1087",
+      "1088",
+      "1089",
+      "1090",
+      "1091",
+      "1092",
+      "1093",
+      "1094",
+      "1095",
+      "1096",
+      "1097",
+      "1098",
+      "1099",
+      "1100",
+      "1101",
+      "1102",
+      "1103",
+      "1104",
+      "1105",
+      "1106",
+      "1107",
+      "1108",
+      "1109",
+      "1110",
+      "1111",
+      "1112",
+      "1113",
+      "1114",
+      "1115",
+      "1116",
+      "1117",
+      "1118",
+      "1119",
+      "1120",
+      "1121",
+      "1122",
+      "1123",
+      "1124",
+      "1125",
+      "1126",
+      "1127",
+      "1128",
+      "1129",
+      "1130",
+      "1131",
+      "1132",
+      "1133",
+      "1134",
+      "1135",
+      "1136",
+      "1137",
+      "1138",
+      "1139",
+      "1140",
+      "1141",
+      "1142",
+      "1143",
+      "1144",
+      "1145",
+      "1146",
+      "1147",
+      "1148",
+      "1149"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessages",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_ids": [
+        1000,
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1006,
+        1007,
+        1008,
+        1009,
+        1010,
+        1011,
+        1012,
+        1013,
+        1014,
+        1015,
+        1016,
+        1017,
+        1018,
+        1019,
+        1020,
+        1021,
+        1022,
+        1023,
+        1024,
+        1025,
+        1026,
+        1027,
+        1028,
+        1029,
+        1030,
+        1031,
+        1032,
+        1033,
+        1034,
+        1035,
+        1036,
+        1037,
+        1038,
+        1039,
+        1040,
+        1041,
+        1042,
+        1043,
+        1044,
+        1045,
+        1046,
+        1047,
+        1048,
+        1049,
+        1050,
+        1051,
+        1052,
+        1053,
+        1054,
+        1055,
+        1056,
+        1057,
+        1058,
+        1059,
+        1060,
+        1061,
+        1062,
+        1063,
+        1064,
+        1065,
+        1066,
+        1067,
+        1068,
+        1069,
+        1070,
+        1071,
+        1072,
+        1073,
+        1074,
+        1075,
+        1076,
+        1077,
+        1078,
+        1079,
+        1080,
+        1081,
+        1082,
+        1083,
+        1084,
+        1085,
+        1086,
+        1087,
+        1088,
+        1089,
+        1090,
+        1091,
+        1092,
+        1093,
+        1094,
+        1095,
+        1096,
+        1097,
+        1098,
+        1099
+       ]
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": true
+      }
+     }
+    },
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessages",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_ids": [
+        1100,
+        1101,
+        1102,
+        1103,
+        1104,
+        1105,
+        1106,
+        1107,
+        1108,
+        1109,
+        1110,
+        1111,
+        1112,
+        1113,
+        1114,
+        1115,
+        1116,
+        1117,
+        1118,
+        1119,
+        1120,
+        1121,
+        1122,
+        1123,
+        1124,
+        1125,
+        1126,
+        1127,
+        1128,
+        1129,
+        1130,
+        1131,
+        1132,
+        1133,
+        1134,
+        1135,
+        1136,
+        1137,
+        1138,
+        1139,
+        1140,
+        1141,
+        1142,
+        1143,
+        1144,
+        1145,
+        1146,
+        1147,
+        1148,
+        1149
+       ]
+      }
+     },
+     "response": {
+      "status": 400,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "text": "{\"ok\": false, \"error_code\": 400, \"description\": \"Bad Request: message can't be deleted\"}"
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "telegram_400",
+     "metadata": {
+      "description": "Bad Request: message can't be deleted",
+      "retryable": false
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_delete_whose_answer_is_not_true",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": [
+      "42"
+     ]
+    },
+    "to": "-100777"
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.telegram.org/botplaceholder-not-a-key/deleteMessage",
+      "headers": {
+       "authorization": null,
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 30.0,
+       "write": 30.0,
+       "pool": 30.0
+      },
+      "body": {
+       "chat_id": "-100777",
+       "message_id": 42
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "application/json"
+      },
+      "json": {
+       "ok": true,
+       "result": {
+        "message_id": 42,
+        "date": 1,
+        "chat": {
+         "id": -100777
+        }
+       }
+      }
+     }
+    }
+   ],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "invalid_response",
+     "metadata": {
+      "retryable": false
+     }
+    },
+    "measures": [
+     {
+      "name": "roomkit.delivery.send_ms",
+      "unit": "ms",
+      "attributes": {
+       "provider": "TelegramBotProvider"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "a_delete_naming_no_message",
+   "kinds": [
+    "change"
+   ],
+   "call": "telegram_call",
+   "config": {
+    "bot_token": "placeholder-not-a-key",
+    "webhook_secret": "placeholder-not-a-secret"
+   },
+   "request": {
+    "method": "send",
+    "content": {
+     "type": "delete",
+     "target_event_id": "evt-target",
+     "target_provider_message_ids": []
+    },
+    "to": "-100777"
+   },
+   "exchanges": [],
+   "expected": {
+    "result": {
+     "success": false,
+     "provider_message_id": null,
+     "error": "unsupported_change",
+     "metadata": {
+      "retryable": false
+     }
     },
     "measures": []
    }

@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sms_capture import composite, media, rich, text
+from sms_capture import composite, media, picture, rich, text
 from wire_capture import KEY, REFUSED, RESET, TIMED_OUT, Case, Reply, answer, page, registrar
 
 CASES: list[Case] = []
@@ -397,6 +397,79 @@ case("a_refusal_of_no_json", REFUSED_SEND, CALL, CONFIG, send(), page("Bad gatew
 case("a_redirect", REFUSED_SEND, CALL, CONFIG, send(), Reply(status=302, headers={"location": "https://elsewhere.example"}, text=""))
 case("the_connection_refused", REFUSED_SEND, CALL, CONFIG, send(), REFUSED)
 case("the_read_timed_out", REFUSED_SEND, CALL, CONFIG, send(), TIMED_OUT)
+
+# -- A change of a message it sent, by Telegram's ids (RMK-2456) --------------------------
+
+CHANGE = "change"
+TARGET = "evt-target"
+MANY = [str(1000 + n) for n in range(150)]
+
+
+def edit(new: dict[str, Any], ids: list[str] | None = None) -> dict[str, Any]:
+    """An edit of the message the ids name, as the room delivers it."""
+    return {
+        "type": "edit",
+        "target_event_id": TARGET,
+        "new_content": new,
+        "target_provider_message_ids": ids,
+    }
+
+
+def delete(ids: list[str] | None) -> dict[str, Any]:
+    """A delete of the messages the ids name, as the room delivers it."""
+    return {"type": "delete", "target_event_id": TARGET, "target_provider_message_ids": ids}
+
+
+EDITED = message(42, text="Your order has shipped.", edit_date=2)
+case("an_edit_by_telegram_s_id", CHANGE, CALL, CONFIG, send(edit(text("Your order has shipped."), ["42"])), EDITED)
+case(
+    "an_edit_rendered_as_a_message_is",
+    CHANGE,
+    CALL,
+    CONFIG,
+    send(edit(text("Your order has **shipped**."), ["42"])),
+    EDITED,
+)
+case(
+    "an_edit_refused",
+    CHANGE,
+    CALL,
+    CONFIG,
+    send(edit(text("Same."), ["42"])),
+    refused(400, telegram_error(400, "Bad Request: message is not modified")),
+)
+case(
+    "an_edit_of_an_id_that_is_not_a_number",
+    CHANGE,
+    CALL,
+    CONFIG,
+    send(edit(text("Fixed."), ["m-42"])),
+    refused(400, telegram_error(400, "Bad Request: message_id is invalid")),
+)
+case("an_edit_of_several_messages", CHANGE, CALL, CONFIG, send(edit(text("Fixed."), ["42", "43"])))
+case("an_edit_to_a_picture", CHANGE, CALL, CONFIG, send(edit(media(picture(1)), ["42"])))
+case("an_edit_naming_no_message", CHANGE, CALL, CONFIG, send(edit(text("Fixed."))))
+case("a_delete_of_one_message", CHANGE, CALL, CONFIG, send(delete(["42"])), ok(True))
+case("a_delete_of_a_split_message", CHANGE, CALL, CONFIG, send(delete(["42", "43"])), ok(True))
+case("a_delete_of_more_than_a_hundred", CHANGE, CALL, CONFIG, send(delete(MANY)), ok(True), ok(True))
+case(
+    "a_delete_refused_in_its_second_batch",
+    CHANGE,
+    CALL,
+    CONFIG,
+    send(delete(MANY)),
+    ok(True),
+    refused(400, telegram_error(400, "Bad Request: message can't be deleted")),
+)
+case(
+    "a_delete_whose_answer_is_not_true",
+    CHANGE,
+    CALL,
+    CONFIG,
+    send(delete(["42"])),
+    message(42),
+)
+case("a_delete_naming_no_message", CHANGE, CALL, CONFIG, send(delete([])))
 
 # -- The Bot API's other methods ----------------------------------------------------------
 
