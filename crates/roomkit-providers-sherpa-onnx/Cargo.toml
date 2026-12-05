@@ -11,6 +11,8 @@ publish.workspace = true
 [dependencies]
 futures-util.workspace = true
 roomkit.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 sha2.workspace = true
 sherpa-onnx = "=2.0.0"
 tokio = { workspace = true, features = ["rt"] }

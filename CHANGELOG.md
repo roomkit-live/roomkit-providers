@@ -420,8 +420,9 @@ nothing has been released yet.
 
 ### Added
 
-- The sherpa-onnx provider recognizes French locally with the Kroko streaming
-  transducer in both continuous and VAD-segmented voice channels.
+- The sherpa-onnx STT provider loads local streaming transducers from a model
+  definition. The voice example includes French Kroko and multilingual Nemotron
+  3.5 and accepts custom model definitions at runtime.
 
 - The Uzu provider embeds Uzu 0.7.9 and exposes `trymirai/Qwen4-35B-A3B-M`
   in the Rust and Python model lists. Local inference now requires an Apple

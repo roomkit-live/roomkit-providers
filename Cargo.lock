@@ -5542,6 +5542,8 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "futures-util",
  "roomkit",
+ "serde",
+ "serde_json",
  "sha2 0.11.3",
  "sherpa-onnx",
  "tokio",

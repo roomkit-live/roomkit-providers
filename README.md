@@ -253,7 +253,7 @@ provider.
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
-| [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Local streaming French STT with Kroko and DPDFNet2 noise suppression at 16 kHz |
+| [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and DPDFNet2 noise suppression at 16 kHz |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-messenger` | The Facebook Messenger provider (`FacebookMessenger`): a room's message sent through the Send API, its webhook's signature checked, its webhook read (`parse_messenger_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, what its signature check decides, and what its webhook reader makes of a payload |
@@ -391,7 +391,7 @@ WebRTC echo cancellation is enabled by default in this build. Speak over a reply
 
 Select recognition and synthesis independently with `STT_PROVIDER` and `TTS_PROVIDER`.
 For local French recognition, use `STT_PROVIDER=sherpa-onnx` with the
-[Kroko model and native build instructions](crates/roomkit-providers-sherpa-onnx/README.md#french-speech-recognition).
+[model selection and native build instructions](crates/roomkit-providers-sherpa-onnx/README.md#french-speech-recognition).
 Use `STT_PROVIDER=gradium` with ElevenLabs, `DEEPGRAM_MODEL=flux-general-multi TTS_PROVIDER=gradium`
 with Deepgram Flux, or `STT_PROVIDER=gradium TTS_PROVIDER=gradium` for both.
 Export `GRADIUM_API_KEY` when either uses Gradium and `GRADIUM_VOICE_ID` for a specific voice.

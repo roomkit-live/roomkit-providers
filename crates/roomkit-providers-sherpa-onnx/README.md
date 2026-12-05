@@ -1,6 +1,6 @@
 # roomkit-providers-sherpa-onnx
 
-Local speech processing with the native sherpa-onnx Rust library. It supports French speech recognition and runs the streaming DPDFNet2 denoiser on mono 16 kHz PCM16. Each microphone has its own recurrent state. The provider returns one frame of the original length per call, with approximately 50 ms of algorithmic delay for 20 ms microphone frames.
+Local speech processing with the native sherpa-onnx Rust library. It supports streaming transducer speech recognition and runs the streaming DPDFNet2 denoiser on mono 16 kHz PCM16. Each microphone has its own recurrent state. The provider returns one frame of the original length per call, with approximately 50 ms of algorithmic delay for 20 ms microphone frames.
 
 The first build obtains the native library for the target. For an offline build, set `SHERPA_ONNX_ARCHIVE_DIR` to a directory containing the official archive for that target, or set `SHERPA_ONNX_LIB_DIR` to the extracted library directory.
 
@@ -38,27 +38,40 @@ DENOISE=dpdfnet VOICE_VAD=energy cargo run --locked -p roomkit-providers-example
 
 ## French speech recognition
 
-Install the RoomKit catalog's Kroko French streaming Zipformer once:
+The microphone example accepts a built-in preset or a trusted model definition on disk. For French with multilingual Nemotron, install the 560 ms INT8 catalog export and select it at startup:
 
 ```sh
-python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06
-STT_PROVIDER=sherpa-onnx STT_LANGUAGE=fr cargo run --locked -p roomkit-providers-examples \
-  --example voice_channel --features webrtc-aec,sherpa-onnx -- --profile
+python -m roomkit.local_models download nemotron-3.5-asr-streaming-0.6b-560ms-int8
+STT_PROVIDER=sherpa-onnx SHERPA_STT_MODEL=nemotron STT_LANGUAGE=fr \
+  cargo run --locked -p roomkit-providers-examples --example voice_channel \
+  --features webrtc-aec,sherpa-onnx -- --profile
 ```
 
-Recognition runs on CPU with mono 16 kHz signed little-endian PCM16. The example reads the model from the catalog cache. Set `SHERPA_STT_MODEL_DIR` to the extracted directory containing `encoder.onnx`, `decoder.onnx`, `joiner.onnx` and `tokens.txt` to use another location. The provider verifies all four files and loads the weights once.
+The example defaults to the Kroko French preset when `STT_PROVIDER=sherpa-onnx` is selected. Install it with `python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06`. [Banafo's terms for the legacy ONNX weights](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use. [Nemotron's model card](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) lists its supported languages and license.
+
+## Use another streaming transducer
+
+Set `SHERPA_STT_MODEL=/path/to/model.json` and use the same binary. The [Nemotron definition](../../rust-examples/voice_channel/models/nemotron.json) and [Kroko definition](models/kroko-fr.json) are complete examples. Specify the encoder, decoder, joiner and tokens from a trusted, compatible sherpa-onnx export. Each entry contains its path and expected SHA-256. Relative weights resolve next to the definition. For presets, the example uses the RoomKit model cache. `SHERPA_STT_MODEL_DIR` overrides the weights directory in either case.
+
+Check a new definition in a separate process before loading it in a service. The native runtime can terminate its host when valid ONNX files are assigned incompatible roles, even if their checksums match. This command loads the weights and decodes silence using only the local recognizer:
+
+```sh
+SHERPA_STT_MODEL=/path/to/model.json voice_channel --check-stt-model
+```
+
+Use `"language": {"fixed": "fr"}` for a monolingual export. For models accepting a native language prompt on each stream, use `"language": {"stream": "auto"}` or a supported language code. `STT_LANGUAGE` overrides that default in the example. Definitions can declare `supported_languages` to reject unsupported prompts before inference. Nemotron accepts both `fr` and `fr-CA` and preserves the selected locale. `tail_padding_ms` sets the zero samples processed at input close to preserve the last word. The two presets use 660 ms for Nemotron and 1500 ms for Kroko.
 
 ```rust
 use roomkit::VoiceChannelOptions;
-use roomkit_providers_sherpa_onnx::SherpaOnnxSttProvider;
+use roomkit_providers_sherpa_onnx::{SherpaOnnxSttConfig, SherpaOnnxSttProvider};
 use std::sync::Arc;
 
+let mut config = SherpaOnnxSttConfig::from_json(&std::fs::read_to_string(definition)?)?;
+config.set_language("fr")?;
 let options = VoiceChannelOptions {
-    stt: Some(Arc::new(SherpaOnnxSttProvider::kroko_fr(model_dir)?)),
+    stt: Some(Arc::new(SherpaOnnxSttProvider::new(config, model_dir)?)),
     ..Default::default()
 };
 ```
 
-Partials support interruption while the caller speaks. Sherpa detects utterance boundaries in continuous mode. With `VOICE_VAD=energy`, RoomKit closes each utterance locally. On input close the recognizer processes 1.5 seconds of zero samples immediately to retain the last words. Choose the synthesizer separately with `TTS_PROVIDER`.
-
-The [model publisher](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restricts these legacy ONNX weights to noncommercial use. The weights are downloaded separately.
+The provider loads the weights once. Each input stream has its own decoder for mono 16 kHz PCM16 on CPU. Partials support interruption during playback. Sherpa detects utterance boundaries in continuous mode. With `VOICE_VAD=energy`, RoomKit closes the utterances locally. Choose the synthesizer independently with `TTS_PROVIDER`.

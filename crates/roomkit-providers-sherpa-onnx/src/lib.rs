@@ -5,4 +5,4 @@ mod stt;
 
 pub use denoiser::SherpaOnnxDenoiserProvider;
 
-pub use stt::SherpaOnnxSttProvider;
+pub use stt::{SherpaOnnxSttConfig, SherpaOnnxSttProvider};

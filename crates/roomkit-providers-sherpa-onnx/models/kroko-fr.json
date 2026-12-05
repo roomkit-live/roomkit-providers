@@ -1,0 +1,23 @@
+{
+  "name": "Kroko",
+  "language": {
+    "fixed": "fr"
+  },
+  "tail_padding_ms": 1500,
+  "encoder": {
+    "path": "encoder.onnx",
+    "sha256": "e02facae1daf6f1f13da67ea3ace7c722516d0868d1768d78c0580bc22cc0c5b"
+  },
+  "decoder": {
+    "path": "decoder.onnx",
+    "sha256": "6aed547570e3ab5afc05429a017cedd3a056c16df3baa5703f02461cefa25bac"
+  },
+  "joiner": {
+    "path": "joiner.onnx",
+    "sha256": "a51eec759bcdcaae2614686fa2a8b57417b2d420dd55a5a5558b388d35a9b2b6"
+  },
+  "tokens": {
+    "path": "tokens.txt",
+    "sha256": "fedfb9c844bfb2bf14171f8184863e3d617b815a8667bdd9fc9a3149fde73298"
+  }
+}

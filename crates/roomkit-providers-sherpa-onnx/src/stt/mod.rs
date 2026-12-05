@@ -1,4 +1,6 @@
-//! Local French streaming speech recognition.
+//! Local streaming speech recognition.
+mod config;
+pub use config::SherpaOnnxSttConfig;
 mod decoder;
 mod model;
 
@@ -27,6 +29,7 @@ type Results<'a> = BoxStream<'a, Result<TranscriptionResult, ChannelError>>;
 /// Local speech recognition with one independent decoder per input stream.
 pub struct SherpaOnnxSttProvider {
     model: Mutex<Option<Arc<OnlineRecognizer>>>,
+    config: SherpaOnnxSttConfig,
 }
 
 impl fmt::Debug for SherpaOnnxSttProvider {
@@ -43,8 +46,25 @@ impl SherpaOnnxSttProvider {
     /// # Errors
     /// Returns an error if any required file is missing or incompatible.
     pub fn kroko_fr(directory: impl AsRef<Path>) -> Result<Self, ChannelError> {
+        Self::new(SherpaOnnxSttConfig::kroko_fr()?, directory)
+    }
+
+    /// Load a trusted 16 kHz streaming transducer. Relative model paths resolve under `directory`.
+    ///
+    /// # Errors
+    /// Returns an error for invalid settings, missing files, checksum mismatches, or a failure
+    /// reported by the native constructor. An incompatible graph with a matching digest can
+    /// terminate the process inside sherpa-onnx. Validate new export definitions in a separate
+    /// process before loading them into a service.
+    pub fn new(
+        config: SherpaOnnxSttConfig,
+        directory: impl AsRef<Path>,
+    ) -> Result<Self, ChannelError> {
+        config.resolve(None)?;
+        let model = model::load(directory.as_ref(), &config)?;
         Ok(Self {
-            model: Mutex::new(Some(Arc::new(model::load(directory.as_ref())?))),
+            model: Mutex::new(Some(Arc::new(model))),
+            config,
         })
     }
 
@@ -53,15 +73,7 @@ impl SherpaOnnxSttProvider {
         audio: Audio<'a>,
         language: Option<&str>,
     ) -> Result<Session<'a>, ChannelError> {
-        if let Some(language) = language
-            && !language
-                .trim()
-                .split(['-', '_'])
-                .next()
-                .is_some_and(|l| l.eq_ignore_ascii_case("fr"))
-        {
-            return Err("Kroko French STT recognizes French only".into());
-        }
+        let language = self.config.resolve(language)?;
         let model = self
             .model
             .lock()
@@ -71,9 +83,10 @@ impl SherpaOnnxSttProvider {
             .ok_or("SherpaOnnxSTT is closed")?;
         Ok(Session {
             audio,
-            decoder: Decoder::new(model),
+            decoder: Decoder::new(model, &self.config, language),
             remainder: None,
             pending: VecDeque::new(),
+            eof: false,
             done: false,
         })
     }
@@ -83,6 +96,7 @@ struct Session<'a> {
     decoder: Decoder,
     remainder: Option<AudioChunk>,
     pending: VecDeque<TranscriptionResult>,
+    eof: bool,
     done: bool,
 }
 
@@ -95,7 +109,7 @@ fn validate(chunk: &AudioChunk) -> Result<(), ChannelError> {
         || !matches!(chunk.format.as_str(), "pcm_s16le" | "pcm")
         || !chunk.data.len().is_multiple_of(2)
     {
-        return Err("Kroko French STT expects 16 kHz mono signed little-endian PCM16".into());
+        return Err("Sherpa-ONNX STT expects 16 kHz mono signed little-endian PCM16".into());
     }
     Ok(())
 }
@@ -133,20 +147,22 @@ impl Session<'_> {
             if self.done {
                 return Ok(None);
             }
-            let chunk = self.read_block().await?;
-            self.done = chunk.as_ref().is_none_or(|c| c.is_final);
-            let done = self.done;
+            let chunk = if self.eof {
+                None
+            } else {
+                self.read_block().await?
+            };
+            self.eof = chunk.as_ref().is_none_or(|c| c.is_final);
+            let eof = self.eof;
             let mut decoder = self.decoder;
             let mut pending = self.pending;
-            (self.decoder, self.pending) =
+            (self.decoder, self.pending, self.done) =
                 tokio::task::spawn_blocking(move || -> Result<_, ChannelError> {
                     if let Some(chunk) = chunk {
                         decoder.feed(&chunk, &mut pending)?;
                     }
-                    if done {
-                        decoder.finish(&mut pending)?;
-                    }
-                    Ok((decoder, pending))
+                    let done = eof && decoder.finish_block(&mut pending)?;
+                    Ok((decoder, pending, done))
                 })
                 .await??;
         }
@@ -159,6 +175,9 @@ impl SttProvider for SherpaOnnxSttProvider {
     }
     fn supports_streaming(&self) -> bool {
         true
+    }
+    fn supports_language_override(&self) -> bool {
+        self.config.language.per_stream()
     }
     fn supports_speech_end(&self) -> bool {
         true
@@ -201,7 +220,7 @@ impl SttProvider for SherpaOnnxSttProvider {
                     chunk
                 }
                 SttAudio::Frame(_) | SttAudio::Content(_) => {
-                    return Err("Kroko French STT expects decoded PCM16 audio".into());
+                    return Err("Sherpa-ONNX STT expects decoded PCM16 audio".into());
                 }
             };
             let mut results = self.transcribe_stream(stream::iter([Ok(chunk)]).boxed(), language);
@@ -212,7 +231,7 @@ impl SttProvider for SherpaOnnxSttProvider {
                 }
             }
             Ok(TranscriptionResult {
-                language: Some("fr".into()),
+                language: self.config.result_language(),
                 ..TranscriptionResult::new(turns.join(" "))
             })
         })

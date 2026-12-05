@@ -11,9 +11,9 @@ mod denoise;
 #[path = "../shared/voice_device.rs"]
 mod device;
 mod diagnostics;
-mod kroko;
 mod profile;
 mod reminder;
+mod sherpa;
 mod speech;
 
 #[cfg(test)]
@@ -49,15 +49,16 @@ async fn main() -> Result<(), ChannelError> {
     let args: Vec<_> = env::args_os().skip(1).collect();
     match args.as_slice() {
         [] => run(false, false).await,
+        [flag] if flag == "--check-stt-model" => sherpa::check_model().await,
         [flag] if flag == "--profile" => run(false, true).await,
         [flag] if flag == "--reminder" => run(true, false).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder | --profile]\n  VOICE_GREETING  Words spoken on connection.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (Kroko French).\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder | --profile | --check-stt-model]\n  VOICE_GREETING  Words spoken on connection.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (local).\n  SHERPA_STT_MODEL  kroko-fr (default), nemotron, or a transducer JSON file.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --check-stt-model  Load the selected Sherpa model and decode silence without opening a microphone.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }
-        _ => Err("usage: voice_channel [--reminder | --profile]".into()),
+        _ => Err("usage: voice_channel [--reminder | --profile | --check-stt-model]".into()),
     }
 }
 

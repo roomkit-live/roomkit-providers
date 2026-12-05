@@ -1,0 +1,40 @@
+{
+  "name": "Nemotron 3.5 ASR 560 ms",
+  "language": {
+    "stream": "auto"
+  },
+  "supported_languages": [
+    "auto", "af", "af-ZA", "am", "am-ET", "ar", "ar-AR", "ay", "ay-BO", "az", "az-AZ", "bg",
+    "bg-BG", "bn", "bn-IN", "cs", "cs-CZ", "da", "da-DK", "de", "de-DE", "el", "el-GR",
+    "en", "en-GB", "en-US", "es", "es-ES", "es-US", "et", "et-EE", "fa", "fa-IR", "fi",
+    "fi-FI", "fr", "fr-CA", "fr-FR", "gn", "gn-PY", "gu", "gu-IN", "ha", "ha-NG", "haw",
+    "haw-US", "he", "he-IL", "hi", "hi-HI", "hi-IN", "hr", "hr-HR", "hu", "hu-HU", "hy",
+    "hy-AM", "id", "id-ID", "ig", "ig-NG", "it", "it-IT", "ja", "ja-JA", "ja-JP", "ka",
+    "ka-GE", "km", "km-KH", "kn", "kn-IN", "ko", "ko-KO", "ko-KR", "ku", "ku-TR", "ky",
+    "ky-KG", "ln", "ln-CD", "lt", "lt-LT", "lv", "lv-LV", "mi", "mi-NZ", "ml", "ml-IN",
+    "mr", "mr-IN", "ms", "ms-MY", "mt", "mt-MT", "nah", "nah-MX", "nb", "nb-NO", "ne",
+    "ne-NP", "nl", "nl-NL", "nn", "nn-NO", "no", "no-NO", "ny", "ny-MW", "or", "or-KE",
+    "pl", "pl-PL", "pt", "pt-BR", "pt-PT", "qu", "qu-PE", "ro", "ro-RO", "ru", "ru-RU",
+    "rw", "rw-RW", "si", "si-LK", "sk", "sk-SK", "sl", "sl-SI", "sm", "sm-WS", "so",
+    "so-SO", "sv", "sv-SE", "sw", "sw-KE", "ta", "ta-IN", "te", "te-IN", "tg", "tg-TJ",
+    "th", "th-TH", "to", "to-TO", "tr", "tr-TR", "uk", "uk-UA", "ur", "ur-PK", "uz",
+    "uz-UZ", "vi", "vi-VN", "yo", "yo-NG", "zh", "zh-CN", "zh-TW", "zh-ZH", "zu", "zu-ZA"
+  ],
+  "tail_padding_ms": 660,
+  "encoder": {
+    "path": "encoder.int8.onnx",
+    "sha256": "012e9321373af99021415e0b0eb3ec827b4be3153be6f30d9b448fe65e896e68"
+  },
+  "decoder": {
+    "path": "decoder.int8.onnx",
+    "sha256": "19f9c98fc6d0a2c33a65a43b36fdb2e914c26c0aa9764be3aebc502a1e982fb0"
+  },
+  "joiner": {
+    "path": "joiner.int8.onnx",
+    "sha256": "4101c7c679a0bc30483794b27a059e34e79232aa2068d78d51231a22c8b0d7ce"
+  },
+  "tokens": {
+    "path": "tokens.txt",
+    "sha256": "729cc103155bafa785f9cd45746cd41cabe97eab7182fc04d594129587958f8a"
+  }
+}

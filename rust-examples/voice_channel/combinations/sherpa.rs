@@ -53,14 +53,14 @@ impl VoiceBackend for HeldOutput {
 }
 
 #[tokio::test]
-#[ignore = "requires the Kroko model, SHERPA_STT_TEST_PCM and SHERPA_STT_EXPECTED"]
+#[ignore = "requires the selected local model, SHERPA_STT_TEST_PCM and SHERPA_STT_EXPECTED"]
 async fn caller_interrupts_greeting_and_finishes_in_both_vad_modes() -> Result<(), ChannelError> {
     let speech = std::fs::read(env::var("SHERPA_STT_TEST_PCM")?)?;
     let expected = env::var("SHERPA_STT_EXPECTED")?;
     for local_vad in [false, true] {
         tokio::time::timeout(
             Duration::from_secs(25),
-            replay(super::super::kroko::open()?, &speech, &expected, local_vad),
+            replay(super::super::sherpa::open()?, &speech, &expected, local_vad),
         )
         .await??;
     }
