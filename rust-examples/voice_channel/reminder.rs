@@ -30,7 +30,8 @@ pub(super) async fn on_first_reply(
 ) -> Result<(), ChannelError> {
     println!("Ask for a short poem. The first spoken reply will trigger a reminder.");
     let started = Arc::new(Notify::new());
-    let unsubscribe = backend.on_audio_played(notify_when_playing(Arc::clone(&started)));
+    let baseline = backend.rendered_samples(session);
+    let unsubscribe = backend.on_audio_played(notify_when_playing(Arc::clone(&started), baseline));
     started.notified().await;
     unsubscribe();
 
@@ -69,13 +70,13 @@ async fn deliver(
     Ok(())
 }
 
-fn notify_when_playing(started: Arc<Notify>) -> AudioPlayedCallback {
+fn notify_when_playing(started: Arc<Notify>, baseline: u64) -> AudioPlayedCallback {
     Arc::new(move |_, frame| {
         if frame
             .metadata
             .get("rendered_samples")
             .and_then(serde_json::Value::as_u64)
-            .is_some_and(|samples| samples > 0)
+            .is_some_and(|samples| samples > baseline)
         {
             started.notify_one();
         }

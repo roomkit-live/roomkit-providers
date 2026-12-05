@@ -31,7 +31,7 @@ async fn main() -> Result<(), ChannelError> {
         [flag] if flag == "--reminder" => run(true).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder]\n  --reminder  Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder]\n  VOICE_GREETING  Words spoken on connection.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }
@@ -70,12 +70,13 @@ async fn run(reminder_enabled: bool) -> Result<(), ChannelError> {
     let input = voice.bind_session(Arc::clone(&session), &room, binding)?;
     let reminder = reminder_enabled
         .then(|| Box::pin(reminder::on_first_reply(&kit, &backend, &session, &claude)));
-    let conversation = listen(&backend, &session, &input, reminder).await;
+    let conversation = listen(&voice, &backend, &session, &input, reminder).await;
     let closed = kit.close().await;
     conversation.and(closed.map_err(Into::into))
 }
 
 async fn listen(
+    voice: &VoiceChannel,
     backend: &LocalAudioBackend,
     session: &Arc<VoiceSession>,
     input: &VoiceChannelSession,
@@ -89,7 +90,7 @@ async fn listen(
     } else {
         "off"
     };
-    println!("Listening (AEC: {aec}). Press Ctrl+C to quit.");
+    let greeting = env::var("VOICE_GREETING").unwrap_or_else(|_| "Hello, I'm listening.".into());
     let listening = async {
         tokio::select! {
             ended = input.wait() => {
@@ -99,10 +100,15 @@ async fn listen(
             stopped = tokio::signal::ctrl_c() => Ok(stopped?),
         }
     };
-    match reminder {
-        Some(delivery) => reminder::while_listening(listening, delivery).await,
-        None => listening.await,
-    }
+    let greet_and_remind = async {
+        voice.say(session, &greeting, None).await?;
+        println!("Listening (AEC: {aec}). Press Ctrl+C to quit.");
+        if let Some(deliver) = reminder {
+            deliver.await?;
+        }
+        Ok(())
+    };
+    reminder::while_listening(listening, greet_and_remind).await
 }
 
 fn speech(backend: Arc<dyn VoiceBackend>) -> Result<VoiceChannelOptions, ChannelError> {

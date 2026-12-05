@@ -379,6 +379,8 @@ The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a 
 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel
 ```
 
+The example first calls `voice.say()` to speak a greeting through ElevenLabs. Set `VOICE_GREETING` to choose the words. Then speak normally to start a conversation with Claude.
+
 WebRTC echo cancellation is enabled by default in this build. Speak over a reply to interrupt it. Use `AEC=0` to disable cancellation with headphones. Set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to select a device by name. Recognition defaults to French with Deepgram Nova-3. Set `STT_LANGUAGE` to choose another language.
 
 To hear a proactive reminder, run the same example with `--reminder` and ask for a short poem.

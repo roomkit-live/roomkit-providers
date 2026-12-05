@@ -13,6 +13,7 @@ use roomkit::{
 use roomkit_ai::{AiChannel, AiChannelOptions, MockAiProvider, MockAiProviderOptions};
 use roomkit_realtime::MockRealtimeTransport;
 
+const GREETING: &str = "Welcome.";
 const POEM: &str = "The stars are bright tonight.";
 const TEA: &str = "Your tea is ready.";
 const SAMPLE_PERIOD: Duration = Duration::from_millis(10);
@@ -27,6 +28,14 @@ struct Speech;
 impl TtsProvider for Speech {
     fn synthesize<'a>(&'a self, _: &'a str, _: Option<&'a str>) -> VoiceFuture<'a, AudioContent> {
         Box::pin(async { Err("expected streaming synthesis".into()) })
+    }
+    fn synthesize_stream<'a>(
+        &'a self,
+        text: &'a str,
+        _: Option<&'a str>,
+        _: Option<&'a TtsContext>,
+    ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
+        futures_util::stream::once(async move { Ok(AudioChunk::new(pcm(text).into())) }).boxed()
     }
     fn supports_streaming_input(&self) -> bool {
         true
@@ -64,13 +73,18 @@ fn a_silent_device_block_can_report_samples_rendered_since_a_missed_notification
 -> Result<(), ChannelError> {
     let session = caller(&ChannelId::new("voice")?, &RoomId::new("room")?)?;
     let started = Arc::new(Notify::new());
-    let callback = notify_when_playing(Arc::clone(&started));
+    let greeting_samples = 2400;
+    let callback = notify_when_playing(Arc::clone(&started), greeting_samples);
     let mut frame = AudioFrame::new(vec![0, 0].into(), AudioFrameOptions::default())?;
     frame.metadata.insert("played_bytes".into(), 0.into());
-    frame.metadata.insert("rendered_samples".into(), 0.into());
+    frame
+        .metadata
+        .insert("rendered_samples".into(), greeting_samples.into());
     callback(Arc::clone(&session), &frame);
     assert!(started.notified().now_or_never().is_none());
-    frame.metadata.insert("rendered_samples".into(), 1.into());
+    frame
+        .metadata
+        .insert("rendered_samples".into(), (greeting_samples + 1).into());
     callback(session, &frame);
     assert!(started.notified().now_or_never().is_some());
     Ok(())
@@ -78,6 +92,7 @@ fn a_silent_device_block_can_report_samples_rendered_since_a_missed_notification
 
 struct Call {
     kit: RoomKit,
+    voice: VoiceChannel,
     assistant: ChannelId,
     session: Arc<VoiceSession>,
     speaker: Arc<MockRealtimeTransport>,
@@ -117,6 +132,7 @@ impl Call {
         channel.bind_session(Arc::clone(&session), &room, binding)?;
         Ok(Self {
             kit,
+            voice: channel,
             assistant,
             session,
             speaker,
@@ -153,6 +169,9 @@ impl Call {
 async fn the_output_receives_both_complete_replies_and_the_call_stays_open()
 -> Result<(), ChannelError> {
     let call = Call::open().await?;
+    call.voice.say(&call.session, GREETING, None).await?;
+    let greeting = pcm(GREETING);
+    assert_eq!(call.heard(), greeting);
     let published = Notify::new();
     let stop = Notify::new();
     let run = while_listening(
@@ -162,10 +181,10 @@ async fn the_output_receives_both_complete_replies_and_the_call_stays_open()
         },
         async {
             // Submit mid-poem, after the first samples reach the output.
-            while call.heard().is_empty() {
+            while call.heard().len() == greeting.len() {
                 tokio::time::sleep(SAMPLE_PERIOD).await;
             }
-            assert!(call.heard().len() < pcm(POEM).len());
+            assert!(call.heard().len() < greeting.len() + pcm(POEM).len());
             deliver(&call.kit, &call.session, &call.assistant).await?;
             published.notify_one();
             Ok(())
@@ -181,7 +200,10 @@ async fn the_output_receives_both_complete_replies_and_the_call_stays_open()
             poem_finished.elapsed(),
             Duration::from_secs(1) + tea_playback
         );
-        assert_eq!(call.heard(), [pcm(POEM), pcm(TEA)].concat());
+        assert_eq!(
+            call.heard(),
+            [greeting.as_slice(), &pcm(POEM), &pcm(TEA)].concat()
+        );
         let events = call
             .kit
             .get_timeline(&call.session.room_id, GetTimelineOptions::default())
