@@ -731,7 +731,8 @@ impl ConversationStore for PostgresStore {
                 address,
                 options.organization_id.as_deref(),
             )
-            .await?)
+            .await
+            .map_err(values_withheld("an identity"))?)
         })
         .await
     }
@@ -752,7 +753,8 @@ impl ConversationStore for PostgresStore {
                 address,
                 options.organization_id.as_deref(),
             )
-            .await?)
+            .await
+            .map_err(values_withheld("an identity"))?)
         })
         .await
     }

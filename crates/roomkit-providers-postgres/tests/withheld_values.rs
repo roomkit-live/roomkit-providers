@@ -24,7 +24,8 @@ use roomkit::model::{
     TextContent, Timestamp, Verification, VerificationRequest,
 };
 use roomkit::store::{
-    CommitEventOptions, GetVerificationOptions, ListEventsOptions, PatchRoomMetadataOptions,
+    CommitEventOptions, GetVerificationOptions, LinkAddressOptions, ListEventsOptions,
+    PatchRoomMetadataOptions, UnlinkAddressOptions,
 };
 use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider};
 use roomkit::{ConversationStore, StoreError};
@@ -288,6 +289,32 @@ async fn the_other_writes_are_refused(store: &PostgresStore) {
     );
 }
 
+/// An identity's address writes, each refused a NUL in the address; the
+/// identity i3 stays as stored, its addresses included.
+async fn the_address_writes_are_refused(store: &PostgresStore) {
+    let identity_id = IdentityId::new("i3").unwrap();
+    let mut identity = Identity::new(identity_id.clone());
+    identity.link(ChannelType::SMS, "+1555");
+    store.create_identity(identity.clone()).await.unwrap();
+    let words = refused("an identity", "22021");
+    let linked = store
+        .link_address(
+            &identity_id,
+            &ChannelType::SMS,
+            &nul_text(),
+            LinkAddressOptions::default(),
+        )
+        .await;
+    assert_withheld("link_address", linked, &words);
+    let options = UnlinkAddressOptions::default();
+    let unlinked = store
+        .unlink_address(&identity_id, &ChannelType::SMS, &nul_text(), options)
+        .await;
+    assert_withheld("unlink_address", unlinked, &words);
+    let stored = store.get_identity(&identity_id).await.unwrap();
+    assert_eq!(stored, Some(identity));
+}
+
 /// A verification request of the room r1, under `id`.
 fn verification_request(id: &str) -> VerificationRequest {
     let at: Timestamp = "2026-01-01T12:00:00Z".parse().unwrap();
@@ -342,9 +369,9 @@ async fn the_verification_writes_are_refused(store: &PostgresStore, held: &Verif
 
 /// Python: `test_a_value_postgres_refuses_is_named_by_its_record_never_quoted`
 /// (RMK-2542): each write of a room, its private state, a binding, a
-/// participant, an identity, a task, an observation, a verification or a
-/// verification request the database refuses a value of is refused naming
-/// the record and the SQLSTATE; nothing is written.
+/// participant, an identity or its addresses, a task, an observation, a
+/// verification or a verification request the database refuses a value of is
+/// refused naming the record and the SQLSTATE; nothing is written.
 #[tokio::test]
 async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     let Some((_schema, store, provider)) = reporting().await else {
@@ -369,11 +396,12 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     the_room_writes_are_refused(&store, &room).await;
     the_member_writes_are_refused(&store).await;
     the_other_writes_are_refused(&store).await;
+    the_address_writes_are_refused(&store).await;
     the_verification_writes_are_refused(&store, &request).await;
     drop(capture);
 
     assert_eq!(logs.containing(SECRET), Vec::<String>::new());
-    // The identity's, the task's, the observation's and the verifications'
+    // The identities', the tasks', the observation's and the verifications'
     // writes have no span.
     let failed: Vec<(String, Option<String>)> = provider
         .spans()
