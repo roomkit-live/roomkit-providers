@@ -21,7 +21,10 @@ nothing has been released yet.
   `StoreError::Value`, in RoomKit's Python words: "a document holds a
   value the database refuses (22P05)" (RMK-2568). Its `index` failed with
   the driver's "db error", the server's error kept as its cause, whose
-  context quotes the JSON it read up to the NUL. Nothing is written.
+  context quotes the JSON it read up to the NUL. Nothing is written. Its
+  `search` refuses a NUL in the query or the room the same way, "a
+  document holds a value the database refuses (22021)", where it failed
+  with `StoreError::Unavailable`, which a caller may retry.
 
 - The SQLite store refuses a rewrite onto an index or an idempotency key
   another event of its room holds with `EventIndexTaken` or

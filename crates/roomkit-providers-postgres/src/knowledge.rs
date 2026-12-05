@@ -267,7 +267,9 @@ impl PostgresKnowledgeSource {
         }
     }
 
-    /// The passages `query` finds, the room's only if it names one.
+    /// The passages `query` finds, the room's only if it names one. A value the
+    /// database refuses (a NUL in the query or the room) is refused as Python's
+    /// `ValueError`, its SQLSTATE alone kept (RFC §14.3).
     async fn found(
         &self,
         query_text: &str,
@@ -298,6 +300,7 @@ impl PostgresKnowledgeSource {
                 .await
             }
         }
+        .map_err(values_withheld("a document"))
         .map_err(StoreError::from)?;
         rows.iter().map(|row| self.result(row)).collect()
     }
