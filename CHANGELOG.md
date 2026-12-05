@@ -7,6 +7,17 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Postgres store writes the whole record when it rewrites an event, as
+  RoomKit's Python stores do (RMK-2540): `update_event`, and the target a
+  change's commit or `write_change_target` writes, kept the stored type,
+  index, channel data, addressing, links, chain depth, correlation id,
+  instant and the source's direction. They are now written, the room and
+  the stored delivery results staying; a channel data the row holds as the
+  model reads it is kept with what the model does not read, as the content
+  is; an index the rewrite moves the event to is held like any other, the
+  room's next event coming past it. `update_event` holds the event's room
+  first, as a commit does.
+
 - The local audio transport keeps the session connected when the queue of speaker notifications fills.
 
 - The Buzz relay source masks urllib's refusal of a network location

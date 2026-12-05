@@ -9,9 +9,10 @@ mod support;
 
 use pretty_assertions::assert_eq;
 use roomkit::model::{
-    ChannelBinding, ChannelCapabilities, ChannelId, ChannelType, EditContent, EventContent,
-    EventSource, EventType, Identity, IdentityId, InboundMessage, Metadata, Participant,
-    ParticipantId, Room, RoomEvent, RoomId, RoomStatus, TextContent, Verification,
+    ChannelBinding, ChannelCapabilities, ChannelData, ChannelId, ChannelType, EditContent,
+    EventContent, EventDirection, EventSource, EventType, Identity, IdentityId, InboundMessage,
+    Metadata, Participant, ParticipantId, Room, RoomEvent, RoomId, RoomStatus, TextContent,
+    Timestamp, Verification, Visibility,
 };
 use roomkit::store::{
     CommitEventOptions, DeleteEventOptions, LinkAddressOptions, PatchRoomMetadataOptions,
@@ -1200,6 +1201,90 @@ fn marked_deleted(message: &RoomEvent) -> RoomEvent {
     let mut target = message.clone();
     target.metadata.insert("deleted".to_owned(), json!(true));
     target
+}
+
+/// `target` with every member a rewrite writes changed, but its id, its room
+/// and its delivery results: its type, its index (moved to 7), its source's
+/// direction, its channel data, its links to `other`.
+fn rewritten(target: &RoomEvent, other: &RoomEvent) -> RoomEvent {
+    let mut extra = Metadata::new();
+    extra.insert("k".to_owned(), json!("v"));
+    let mut event = target.clone();
+    event.r#type = EventType::System;
+    event.index = 7;
+    event.source.direction = EventDirection::Outbound;
+    event.channel_data = ChannelData {
+        provider: Some("carrier".to_owned()),
+        external_id: Some("ext-2".to_owned()),
+        thread_id: Some("thread-2".to_owned()),
+        extra,
+        ..ChannelData::default()
+    };
+    event.addressed_to = Some(vec![
+        ChannelId::new("agent-a").unwrap(),
+        ChannelId::new("agent-b").unwrap(),
+    ]);
+    event.correlation_id = Some("corr-2".to_owned());
+    event.chain_depth = 3;
+    event.response_visibility = Some(Visibility::Transport);
+    event.created_at = Timestamp::from_unix_millis(1_767_323_045_000).unwrap();
+    event.responds_to = Some(other.id.clone());
+    event.parent_event_id = Some(other.id.clone());
+    event
+}
+
+/// Python: `test_store_binding_contract.py::test_a_rewrite_writes_the_whole_record`
+/// (RMK-2540): a rewrite of an event's row, `update_event` or a change's
+/// target, committed or written alone, writes the whole record but its room
+/// and its delivery results (RFC §14.1, §14.3); the index it moves the event
+/// to is held like any other, the room's next event past it (RFC §8.1).
+#[tokio::test]
+async fn a_rewrite_writes_the_whole_record() {
+    let Some((_schema, store)) = fresh().await else {
+        return;
+    };
+    for door in [
+        "update_event",
+        "a change's target",
+        "a target written alone",
+    ] {
+        let room = room_id(&door.replace([' ', '\''], "-"));
+        store.create_room(Room::new(room.clone())).await.unwrap();
+        let commit = |body: &str| {
+            store.commit_event(
+                &room,
+                event(room.as_str(), body),
+                CommitEventOptions::default(),
+            )
+        };
+        let target = commit("v1").await.unwrap();
+        let other = commit("other").await.unwrap();
+        let mut expected = rewritten(&target, &other);
+        match door {
+            "update_event" => {
+                store.update_event(expected.clone()).await.unwrap();
+            }
+            "a change's target" => {
+                expected.content = TextContent::new("edited").into();
+                let options = CommitEventOptions {
+                    target: Some(expected.clone()),
+                    ..CommitEventOptions::default()
+                };
+                store
+                    .commit_event(&room, edit_of(&target), options)
+                    .await
+                    .unwrap();
+            }
+            _ => store
+                .write_change_target(&room, expected.clone())
+                .await
+                .unwrap(),
+        }
+        let stored = store.get_event(&target.id).await.unwrap().unwrap();
+        let later = commit("later").await.unwrap();
+        assert_eq!(stored, expected, "{door}");
+        assert!(later.index > 7, "{door}: {}", later.index);
+    }
 }
 
 /// An edit of `message`, for its room's next commit.

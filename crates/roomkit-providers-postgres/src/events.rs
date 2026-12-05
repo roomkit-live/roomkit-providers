@@ -5,11 +5,12 @@
 use deadpool_postgres::{GenericClient, Object, Transaction};
 use roomkit::StoreError;
 use roomkit::model::{
-    ChannelId, EventContent, EventId, EventSource, Metadata, ParticipantId, RoomEvent, RoomId,
-    Timestamp,
+    ChannelId, EventId, EventSource, Metadata, ParticipantId, RoomEvent, RoomId, Timestamp,
 };
 use roomkit_core::rules::edits::{self, Mutation};
 use roomkit_core::rules::{idempotency, lifecycle};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use tokio_postgres::error::SqlState;
 
@@ -368,10 +369,7 @@ async fn commit_in_transaction(
     };
     let mut room = rows::room(&row)?;
     if let Some(target) = &target {
-        if update_row(&transaction, target, Some(room_id))
-            .await?
-            .is_none()
-        {
+        if update_row(&transaction, target, room_id).await?.is_none() {
             return Err(StoreError::EventNotFound(target.id.clone()).into());
         }
         if deletes(&event, &target.id) {
@@ -436,33 +434,39 @@ async fn mark_edits_deleted(
     Ok(())
 }
 
-/// What the row keeps for the record it rewrites: its content when the record
-/// holds it as the model reads it, unchanged, with whatever its parts hold
-/// that the model does not; else the record's. An edit's content replaces it.
-fn kept_content(stored: Value, content: &EventContent) -> Result<Value, Failure> {
-    let unchanged =
-        serde_json::from_value::<EventContent>(stored.clone()).is_ok_and(|read| &read == content);
+/// What the row keeps of a member of the record it rewrites, its content or
+/// its channel data: the stored value when the record holds it as the model
+/// reads it, unchanged, with whatever its parts hold that the model does not;
+/// else the record's. An edit's content replaces it.
+fn kept<T>(stored: Value, member: &T) -> Result<Value, Failure>
+where
+    T: Serialize + DeserializeOwned + PartialEq,
+{
+    let unchanged = serde_json::from_value::<T>(stored.clone()).is_ok_and(|read| &read == member);
     if unchanged {
         return Ok(stored);
     }
-    Ok(serde_json::to_value(content)?)
+    Ok(serde_json::to_value(member)?)
 }
 
-/// Rewrites `event`'s stored row, in `room_id` when one is named; the row's
+/// Rewrites `event`'s stored row in `room_id`, which the caller holds first
+/// ([`hold_room_first`], the order of a commit and a deletion); the row's
 /// delivery results, `None` when no row was written. Shared by `update_event`
-/// and the target a change's commit writes (RFC §14.3): the delivery results
-/// stay as stored, which only `record_delivery_results` writes (RFC §10.3).
+/// and the target a change's commit writes (RFC §14.3). The whole record is
+/// written, as Python's stores write it (RFC §14.1), but its room, which the
+/// row keeps; an index it moves the event to is held like any other (RFC
+/// §8.1), the room's sequence moved past it. The delivery results stay as
+/// stored, which only `record_delivery_results` writes (RFC §10.3).
 async fn update_row(
     transaction: &Transaction<'_>,
     event: &RoomEvent,
-    room_id: Option<&RoomId>,
+    room_id: &RoomId,
 ) -> Result<Option<Metadata>, Failure> {
-    let room = room_id.map(RoomId::as_str);
     let held = query_opt(
         transaction,
-        "SELECT content, delivery_results FROM events \
-         WHERE id = $1 AND ($2::text IS NULL OR room_id = $2) FOR UPDATE",
-        &[&event.id.as_str(), &room],
+        "SELECT content, channel_data, delivery_results FROM events \
+         WHERE id = $1 AND room_id = $2 FOR UPDATE",
+        &[&event.id.as_str(), &room_id.as_str()],
     )
     .await?;
     let Some(held) = held else {
@@ -473,36 +477,62 @@ async fn update_row(
     let stored = |column: &str| -> Result<Value, Failure> {
         Ok(rows::jsonb_value(held.try_get(column)?).unwrap_or(Value::Null))
     };
-    let content = kept_content(stored("content")?, &event.content)?;
+    let content = kept(stored("content")?, &event.content)?;
+    let channel_data = kept(stored("channel_data")?, &event.channel_data)?;
+    let response_visibility = event.response_visibility.as_ref().map(name).transpose()?;
+    let addressed_to: Option<Vec<&str>> = event
+        .addressed_to
+        .as_ref()
+        .map(|channels| channels.iter().map(ChannelId::as_str).collect());
     let participant = event
         .source
         .participant_id
         .as_ref()
         .map(ParticipantId::as_str);
+    let parent = event.parent_event_id.as_ref().map(EventId::as_str);
+    let responds_to = event.responds_to.as_ref().map(EventId::as_str);
     execute(
         transaction,
-        "UPDATE events SET content=$2, status=$3, visibility=$4, \
-         metadata=$5, idempotency_key=$6, blocked_by=$7, \
-         source_channel_id=$8, source_channel_type=$9, \
-         source_participant_id=$10, source_provider=$11, source_extra=$12 \
+        "UPDATE events SET type=$2, content=$3, source_channel_id=$4, \
+         source_channel_type=$5, source_direction=$6, source_participant_id=$7, \
+         source_provider=$8, source_extra=$9, status=$10, visibility=$11, \
+         addressed_to=$12, response_visibility=$13, index=$14, chain_depth=$15, \
+         correlation_id=$16, parent_event_id=$17, idempotency_key=$18, \
+         blocked_by=$19, metadata=$20, channel_data=$21, created_at=$22, \
+         responds_to=$23 \
          WHERE id=$1",
         &[
             &event.id.as_str(),
+            &name(&event.r#type)?,
             &content,
-            &name(&event.status)?,
-            &name(&event.visibility)?,
-            &Value::Object(event.metadata.clone()),
-            // A blank key is no key (RFC §13.4).
-            &idempotency::key(event.idempotency_key.clone()),
-            &event.blocked_by,
             &event.source.channel_id.as_str(),
             &event.source.channel_type.as_str(),
+            &name(&event.source.direction)?,
             &participant,
             &event.source.provider,
             &source_extra(&event.source)?,
+            &name(&event.status)?,
+            &name(&event.visibility)?,
+            &addressed_to,
+            &response_visibility,
+            &integer(event.index)?,
+            &i32::try_from(event.chain_depth).map_err(|_| Failure::OutOfRange("a chain depth"))?,
+            &event.correlation_id,
+            &parent,
+            // A blank key is no key (RFC §13.4).
+            &idempotency::key(event.idempotency_key.clone()),
+            &event.blocked_by,
+            &Value::Object(event.metadata.clone()),
+            &channel_data,
+            &Instant(event.created_at),
+            &responds_to,
         ],
     )
     .await?;
+    let next = integer(event.index)?
+        .checked_add(1)
+        .ok_or(Failure::OutOfRange("an index"))?;
+    write_sequence(transaction, OBSERVE_THROUGH_THE_ROOM, room_id, next).await?;
     Ok(Some(match stored("delivery_results")? {
         Value::Object(results) => results,
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
@@ -518,7 +548,14 @@ pub(crate) async fn update(
     mut event: RoomEvent,
 ) -> Result<RoomEvent, Failure> {
     let transaction = client.transaction().await?;
-    let Some(results) = update_row(&transaction, &event, Some(&event.room_id)).await? else {
+    // The event's room first, then its row and the room's sequence: the order
+    // of a commit and a deletion.
+    let results = if hold_room_first(&transaction, &event.room_id).await? {
+        update_row(&transaction, &event, &event.room_id).await?
+    } else {
+        None
+    };
+    let Some(results) = results else {
         return Err(StoreError::EventNotFound(event.id).into());
     };
     transaction.commit().await?;
@@ -536,9 +573,7 @@ pub(crate) async fn write_target(
 ) -> Result<(), Failure> {
     let transaction = client.transaction().await?;
     if !hold_room_first(&transaction, room_id).await?
-        || update_row(&transaction, &target, Some(room_id))
-            .await?
-            .is_none()
+        || update_row(&transaction, &target, room_id).await?.is_none()
     {
         return Err(StoreError::EventNotFound(target.id).into());
     }

@@ -21,7 +21,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use roomkit::model::{ChannelId, ChannelType, IdentityId, Room, RoomEvent, RoomId};
+use roomkit::model::{
+    ChannelData, ChannelId, ChannelType, EventDirection, IdentityId, Metadata, Room, RoomEvent,
+    RoomId, Timestamp,
+};
 use roomkit::store::{
     AdvanceDeliveredIndexOptions, ListEventsOptions, ListRoomsOptions, ResolveIdentityOptions,
 };
@@ -336,7 +339,14 @@ fn python_reads(python: &str, schema: &TempSchema) -> Value {
 }
 
 /// Writes in `target` every record `source` holds, through this crate alone.
-async fn written_again(source: &PostgresStore, target: &PostgresStore, ids: &[IdentityId]) {
+/// With `rewritten`, each event is added with the members a rewrite writes
+/// cleared ([`cleared`]), then written over by `update_event`.
+async fn written_again(
+    source: &PostgresStore,
+    target: &PostgresStore,
+    ids: &[IdentityId],
+    rewritten: bool,
+) {
     let rooms = source
         .list_rooms(ListRoomsOptions {
             limit: 1000,
@@ -365,7 +375,12 @@ async fn written_again(source: &PostgresStore, target: &PostgresStore, ids: &[Id
         }
         let events: Vec<RoomEvent> = source.list_events(&id, every_event()).await.unwrap();
         for event in events {
-            target.add_event(event).await.unwrap();
+            if rewritten {
+                target.add_event(cleared(&event)).await.unwrap();
+                target.update_event(event).await.unwrap();
+            } else {
+                target.add_event(event).await.unwrap();
+            }
         }
         for task in source
             .list_tasks(&id, roomkit::store::ListTasksOptions::default())
@@ -470,6 +485,17 @@ fn without_the_unread_key(read: &mut Value) {
 /// Python reads the rows this crate wrote as it reads the rows it wrote itself.
 #[tokio::test]
 async fn python_reads_what_this_crate_wrote_as_its_own() {
+    python_reads_as_its_own(false).await;
+}
+
+/// Python reads the rows this crate's rewrite wrote, each member written over
+/// a cleared one (RMK-2540), as it reads its own.
+#[tokio::test]
+async fn python_reads_what_this_crate_rewrote_as_its_own() {
+    python_reads_as_its_own(true).await;
+}
+
+async fn python_reads_as_its_own(rewritten: bool) {
     let Ok(python) = std::env::var("ROOMKIT_PYTHON") else {
         return;
     };
@@ -479,11 +505,33 @@ async fn python_reads_what_this_crate_wrote_as_its_own() {
     let ids = identity_ids(&schema).await;
     let target_schema = TempSchema::new().await;
     let target = target_schema.initialized_store().await;
-    written_again(&store, &target, &ids).await;
+    written_again(&store, &target, &ids, rewritten).await;
     side_rows_written_again(&schema, &store, &target).await;
     let mut own = python_reads(&python, &schema);
     let mut written = python_reads(&python, &target_schema);
     without_the_unread_key(&mut own);
     without_the_unread_key(&mut written);
     assert_eq!(written, own);
+}
+
+/// `event` with the members a rewrite writes cleared, but its id, room, type,
+/// index and content: its channel data, addressing, links, chain depth,
+/// metadata, instant and direction.
+fn cleared(event: &RoomEvent) -> RoomEvent {
+    let mut blank = event.clone();
+    blank.channel_data = ChannelData::default();
+    blank.addressed_to = None;
+    blank.response_visibility = None;
+    blank.correlation_id = None;
+    blank.chain_depth = 0;
+    blank.responds_to = None;
+    blank.parent_event_id = None;
+    blank.metadata = Metadata::new();
+    blank.created_at = Timestamp::UNIX_EPOCH;
+    blank.source.direction = if event.source.direction == EventDirection::Inbound {
+        EventDirection::Outbound
+    } else {
+        EventDirection::Inbound
+    };
+    blank
 }
