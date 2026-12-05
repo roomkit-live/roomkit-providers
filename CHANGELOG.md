@@ -16,7 +16,9 @@ nothing has been released yet.
   model reads it is kept with what the model does not read, as the content
   is; an index the rewrite moves the event to is held like any other, the
   room's next event coming past it. `update_event` holds the event's room
-  first, as a commit does.
+  first, as a commit does. A rewrite onto an index or a key another event
+  holds in the room is refused as an insert is, `EventIndexTaken` or
+  `IdempotencyKeyTaken`, where it was the driver's error.
 
 - The local audio transport keeps the session connected when the queue of speaker notifications fills.
 

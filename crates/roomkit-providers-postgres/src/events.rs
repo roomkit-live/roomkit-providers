@@ -456,7 +456,9 @@ where
 /// written, as Python's stores write it (RFC §14.1), but its room, which the
 /// row keeps; an index it moves the event to is held like any other (RFC
 /// §8.1), the room's sequence moved past it. The delivery results stay as
-/// stored, which only `record_delivery_results` writes (RFC §10.3).
+/// stored, which only `record_delivery_results` writes (RFC §10.3). An index
+/// or a key another event holds in the room is refused as an insert refuses
+/// it.
 async fn update_row(
     transaction: &Transaction<'_>,
     event: &RoomEvent,
@@ -491,7 +493,9 @@ async fn update_row(
         .map(ParticipantId::as_str);
     let parent = event.parent_event_id.as_ref().map(EventId::as_str);
     let responds_to = event.responds_to.as_ref().map(EventId::as_str);
-    execute(
+    // An index or a key another event holds in the room is refused as an
+    // insert refuses it ([`refused_row`]).
+    let written = execute(
         transaction,
         "UPDATE events SET type=$2, content=$3, source_channel_id=$4, \
          source_channel_type=$5, source_direction=$6, source_participant_id=$7, \
@@ -528,7 +532,12 @@ async fn update_row(
             &responds_to,
         ],
     )
-    .await?;
+    .await;
+    match written {
+        Ok(_) => {}
+        Err(Failure::Database(error)) => return Err(refused_row(error, event)),
+        Err(other) => return Err(other),
+    }
     let next = integer(event.index)?
         .checked_add(1)
         .ok_or(Failure::OutOfRange("an index"))?;

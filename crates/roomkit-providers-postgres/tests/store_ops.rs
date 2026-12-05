@@ -1287,6 +1287,120 @@ async fn a_rewrite_writes_the_whole_record() {
     }
 }
 
+/// Python: `test_store_binding_contract.py::test_an_update_naming_another_room_than_its_event_s_is_refused`
+/// (RMK-2540): an update naming another room than its event's is refused as
+/// an event that room does not hold, and the event stays where it was.
+#[tokio::test]
+async fn an_update_naming_another_room_than_its_event_s_is_refused() {
+    let Some((_schema, store)) = fresh().await else {
+        return;
+    };
+    let (room, other) = (room_id("r1"), room_id("r2"));
+    store.create_room(Room::new(room.clone())).await.unwrap();
+    store.create_room(Room::new(other.clone())).await.unwrap();
+    let event = store
+        .commit_event(&room, event("r1", "v1"), CommitEventOptions::default())
+        .await
+        .unwrap();
+    let mut moved = event.clone();
+    moved.room_id = other.clone();
+    moved.content = TextContent::new("v2").into();
+    let refused = store.update_event(moved).await.unwrap_err();
+    assert!(
+        matches!(refused, StoreError::EventNotFound(_)),
+        "{refused:?}"
+    );
+    assert_eq!(store.get_event(&event.id).await.unwrap(), Some(event));
+}
+
+/// Python: `test_store_binding_contract.py::test_a_rewrite_onto_an_index_another_event_holds_is_refused`
+/// (RMK-2540): an index another event holds in the room is refused to a
+/// rewrite as to an insert, nothing of it written, through `update_event`,
+/// a change's commit and `write_change_target` alike.
+#[tokio::test]
+async fn a_rewrite_onto_an_index_another_event_holds_is_refused() {
+    let Some((_schema, store)) = fresh().await else {
+        return;
+    };
+    for door in [
+        "update_event",
+        "a change's target",
+        "a target written alone",
+    ] {
+        let room = room_id(&door.replace([' ', '\''], "-"));
+        store.create_room(Room::new(room.clone())).await.unwrap();
+        let commit = |body: &str| {
+            store.commit_event(
+                &room,
+                event(room.as_str(), body),
+                CommitEventOptions::default(),
+            )
+        };
+        let target = commit("v1").await.unwrap();
+        let other = commit("other").await.unwrap();
+        let mut onto = target.clone();
+        onto.index = other.index;
+        onto.content = TextContent::new("v2").into();
+        let refused = match door {
+            "update_event" => store.update_event(onto).await.map(|_| ()),
+            "a change's target" => {
+                let options = CommitEventOptions {
+                    target: Some(onto),
+                    ..CommitEventOptions::default()
+                };
+                store
+                    .commit_event(&room, edit_of(&target), options)
+                    .await
+                    .map(|_| ())
+            }
+            _ => store.write_change_target(&room, onto).await,
+        }
+        .unwrap_err();
+        assert!(
+            matches!(refused, StoreError::EventIndexTaken { index, .. } if index == other.index),
+            "{door}: {refused:?}"
+        );
+        assert_eq!(
+            store.get_event(&target.id).await.unwrap(),
+            Some(target),
+            "{door}"
+        );
+    }
+}
+
+/// Python: `test_store_postgres.py::test_a_rewrite_onto_a_key_another_event_holds_is_refused`
+/// (RMK-2540): a key its channel holds in the room for another event is
+/// refused to a rewrite as to an insert (RFC §13.4).
+#[tokio::test]
+async fn a_rewrite_onto_a_key_another_event_holds_is_refused() {
+    let Some((_schema, store)) = fresh().await else {
+        return;
+    };
+    let room = room_id("r1");
+    store.create_room(Room::new(room.clone())).await.unwrap();
+    let keyed = |key: &str| {
+        let mut keyed = event("r1", key);
+        keyed.idempotency_key = Some(key.to_owned());
+        keyed
+    };
+    store
+        .commit_event(&room, keyed("k1"), CommitEventOptions::default())
+        .await
+        .unwrap();
+    let second = store
+        .commit_event(&room, keyed("k2"), CommitEventOptions::default())
+        .await
+        .unwrap();
+    let mut onto = second.clone();
+    onto.idempotency_key = Some("k1".to_owned());
+    let refused = store.update_event(onto).await.unwrap_err();
+    assert!(
+        matches!(refused, StoreError::IdempotencyKeyTaken { .. }),
+        "{refused:?}"
+    );
+    assert_eq!(store.get_event(&second.id).await.unwrap(), Some(second));
+}
+
 /// An edit of `message`, for its room's next commit.
 fn edit_of(message: &RoomEvent) -> RoomEvent {
     let mut edit = event(message.room_id.as_str(), "edit");
