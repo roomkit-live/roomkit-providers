@@ -203,12 +203,17 @@ impl TtsProvider for MeasuredSpeech {
         context: Option<&'a TtsContext>,
     ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
         let timing = self.1.current();
-        let mut line = Line {
+        let line = Line {
             started: false,
             timing: timing.clone(),
         };
-        let text = text
-            .and_then(move |piece| std::future::ready(line.display(piece)))
+        let text =
+            futures_util::stream::try_unfold((text, line), |(mut text, mut line)| async move {
+                let Some(piece) = text.try_next().await? else {
+                    return Ok(None);
+                };
+                Ok(Some((line.display(piece)?, (text, line))))
+            })
             .boxed();
         self.0
             .synthesize_stream_input(text, voice, context)
@@ -232,13 +237,17 @@ struct Line {
 impl Line {
     fn display(&mut self, piece: String) -> Result<String, ChannelError> {
         if !piece.is_empty() {
+            let first = !self.started;
+            if first {
+                super::endpoint_trace::start_reply();
+                self.started = true;
+            }
             let mut out = io::stdout().lock();
-            if !self.started {
+            if first {
                 if let Some(t) = &self.timing {
                     write!(out, "[+{} ms] ", t.first_text().as_millis())?;
                 }
                 write!(out, "Assistant: ")?;
-                self.started = true;
             }
             write!(out, "{piece}")?;
             out.flush()?;
@@ -249,7 +258,8 @@ impl Line {
 impl Drop for Line {
     fn drop(&mut self) {
         if self.started {
-            println!();
+            drop(writeln!(io::stdout().lock()));
+            super::endpoint_trace::finish_reply();
         }
     }
 }

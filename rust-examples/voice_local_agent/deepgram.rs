@@ -2,12 +2,6 @@
 use roomkit::ChannelError;
 use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider, Endpointing};
 use std::{env, num::NonZeroU64};
-use tracing_subscriber::{
-    filter::{LevelFilter, Targets},
-    fmt,
-    prelude::*,
-};
-
 pub(super) fn open() -> Result<DeepgramSttProvider, ChannelError> {
     let mut config = DeepgramConfig::new(env::var("DEEPGRAM_API_KEY")?);
     config.model = env::var("DEEPGRAM_MODEL").unwrap_or_else(|_| "nova-3".into());
@@ -18,19 +12,7 @@ pub(super) fn open() -> Result<DeepgramSttProvider, ChannelError> {
         configure_nova(&mut config)?;
     }
     if env::var("DEEPGRAM_TRACE_ENDPOINTS").as_deref() == Ok("1") {
-        tracing_subscriber::registry()
-            .with(
-                Targets::new()
-                    .with_target("roomkit_providers_deepgram::endpoint", LevelFilter::DEBUG),
-            )
-            .with(
-                fmt::layer()
-                    .with_writer(std::io::stderr)
-                    .without_time()
-                    .with_target(false)
-                    .with_level(false),
-            )
-            .try_init()?;
+        super::endpoint_trace::install()?;
     }
     DeepgramSttProvider::new(config)
 }

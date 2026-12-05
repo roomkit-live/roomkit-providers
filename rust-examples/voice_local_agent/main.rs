@@ -9,6 +9,7 @@ mod conversation;
 mod decisions;
 mod deepgram;
 mod device;
+mod endpoint_trace;
 mod input;
 mod input_level;
 mod models;
