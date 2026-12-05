@@ -60,15 +60,17 @@ fn caller(voice: &ChannelId, room: &RoomId) -> Result<Arc<VoiceSession>, Channel
 }
 
 #[test]
-fn silence_from_the_device_does_not_trigger_a_reminder() -> Result<(), ChannelError> {
+fn a_silent_device_block_can_report_samples_rendered_since_a_missed_notification()
+-> Result<(), ChannelError> {
     let session = caller(&ChannelId::new("voice")?, &RoomId::new("room")?)?;
     let started = Arc::new(Notify::new());
     let callback = notify_when_playing(Arc::clone(&started));
     let mut frame = AudioFrame::new(vec![0, 0].into(), AudioFrameOptions::default())?;
     frame.metadata.insert("played_bytes".into(), 0.into());
+    frame.metadata.insert("rendered_samples".into(), 0.into());
     callback(Arc::clone(&session), &frame);
     assert!(started.notified().now_or_never().is_none());
-    frame.metadata.insert("played_bytes".into(), 2.into());
+    frame.metadata.insert("rendered_samples".into(), 1.into());
     callback(session, &frame);
     assert!(started.notified().now_or_never().is_some());
     Ok(())

@@ -36,7 +36,8 @@ use std::{
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
-/// Observes each physical speaker block, including silence, on the runtime thread.
+/// Observes physical speaker blocks, including silence, on the runtime thread.
+/// If observers fall behind, playback continues and notifications can be dropped.
 pub type AudioPlayedCallback = Arc<dyn Fn(Arc<VoiceSession>, &AudioFrame) + Send + Sync>;
 type OpenDevices = fn(&LocalAudioOptions, Arc<Observers>) -> Result<Running, ChannelError>;
 

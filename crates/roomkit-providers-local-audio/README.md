@@ -4,7 +4,7 @@
 
 `LocalAudioOptions` selects the system defaults or devices by name, ID, or index. Capture defaults to 16 kHz, playback to 24 kHz, and the requested block size to 20 ms. Playback starts after 120 ms of buffered audio, at the end of a short response, or after 100 ms without another packet. Sessions sharing this transport share microphone capture and take turns on the physical speaker. Interrupting or disconnecting a session discards its queued audio. Disconnecting the last session releases both devices.
 
-The microphone is muted during playback by default. With a headset, set `mute_mic_during_playback` to `false` for full duplex. Played-frame observers receive the actual speaker block, including silence, and the number of provider bytes it contains. Observers must keep up with the device.
+The microphone is muted during playback by default. With a headset, set `mute_mic_during_playback` to `false` for full duplex. Played-frame observers receive the actual speaker block, including silence, and the number of provider bytes it contains. If observers fall behind, the device continues playing and skips notifications. Each delivered frame reports the cumulative `rendered_samples` count for its session.
 
 From the repository root, run the offline echo with a headset:
 

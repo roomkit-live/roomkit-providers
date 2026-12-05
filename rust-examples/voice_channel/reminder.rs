@@ -34,7 +34,7 @@ pub(super) async fn on_first_reply(
     started.notified().await;
     unsubscribe();
 
-    println!("First reply playing. Calling kit.deliver() with WaitForIdle.");
+    println!("First reply reached the speaker. Calling kit.deliver() with WaitForIdle.");
     deliver(kit, session, assistant).await
 }
 
@@ -73,9 +73,9 @@ fn notify_when_playing(started: Arc<Notify>) -> AudioPlayedCallback {
     Arc::new(move |_, frame| {
         if frame
             .metadata
-            .get("played_bytes")
+            .get("rendered_samples")
             .and_then(serde_json::Value::as_u64)
-            .is_some_and(|bytes| bytes > 0)
+            .is_some_and(|samples| samples > 0)
         {
             started.notify_one();
         }

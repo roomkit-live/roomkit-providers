@@ -71,6 +71,7 @@ pub(super) struct Media {
     capture: mpsc::Sender<Capture>,
     playback: mpsc::Sender<Playback>,
     dropped_input: AtomicU64,
+    dropped_playback_notifications: AtomicU64,
     failure: watch::Sender<bool>,
     observers: Arc<Observers>,
 }
@@ -99,6 +100,7 @@ impl Media {
             capture,
             playback,
             dropped_input: AtomicU64::new(0),
+            dropped_playback_notifications: AtomicU64::new(0),
             failure,
             observers: Arc::clone(&observers),
         });
@@ -278,13 +280,10 @@ impl Media {
         }
     }
     pub(super) fn note_dropped_input(&self) {
-        let dropped = self
-            .dropped_input
-            .fetch_add(1, Ordering::Relaxed)
-            .wrapping_add(1);
-        if dropped.is_power_of_two() {
-            tracing::warn!(dropped, "microphone receiver is behind the device");
-        }
+        warn_on_drop(
+            &self.dropped_input,
+            "microphone receiver is behind the device",
+        );
     }
     pub(super) fn render(&self, output: &mut [i16], delay: Option<Duration>) {
         let mut state = lock(&self.state);
@@ -329,8 +328,10 @@ impl Media {
                 paused,
             };
             if let Err(mpsc::error::TrySendError::Full(_)) = self.playback.try_send(event) {
-                tracing::warn!("speaker observer missed its playback deadline");
-                self.fail();
+                warn_on_drop(
+                    &self.dropped_playback_notifications,
+                    "speaker observer is behind the device",
+                );
             }
         }
     }
@@ -405,4 +406,11 @@ impl Media {
 }
 pub(super) fn pcm_bytes(samples: &[i16]) -> Bytes {
     samples.iter().flat_map(|s| s.to_le_bytes()).collect()
+}
+
+fn warn_on_drop(counter: &AtomicU64, message: &'static str) {
+    let dropped = counter.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
+    if dropped.is_power_of_two() {
+        tracing::warn!(dropped, "{message}");
+    }
 }

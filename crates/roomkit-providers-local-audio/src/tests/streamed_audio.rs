@@ -4,6 +4,40 @@ use futures_util::{FutureExt, StreamExt, stream};
 use roomkit::voice::AudioChunk;
 
 #[tokio::test]
+async fn a_full_playback_observer_queue_keeps_rendering_audio() {
+    let backend = backend();
+    let session = session();
+    let media = attach(&backend, &session).await;
+    let (captured, mut input) = mpsc::unbounded_channel();
+    let _capture = backend.on_audio_received(Arc::new(move |_, bytes| {
+        captured.send(bytes).unwrap();
+        Box::pin(async { Ok(()) })
+    }));
+    let _remove = backend.on_audio_played(Arc::new(|_, _| {}));
+    // Hold the single-threaded observer task off the device until its queue is full.
+    for _ in 0..128 {
+        media.render(&mut [0; 8], None);
+    }
+    backend
+        .send_audio(
+            &session,
+            VoiceAudio::Bytes(Bytes::from_static(&[1, 0, 2, 0])),
+        )
+        .await
+        .unwrap();
+    backend.end_of_response(&session);
+    let mut samples = [0; 8];
+    media.render(&mut samples, None);
+    assert_eq!(samples, [1, 2, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(backend.rendered_samples(&session), 2);
+    media.render(&mut samples, None);
+    let voice = Bytes::from_static(&[9, 0]);
+    media.capture(voice.clone(), None);
+    assert_eq!(received(&mut input).await, voice);
+    backend.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn a_split_sample_is_rendered_before_the_stream_completes() {
     let backend = backend();
     let session = session();

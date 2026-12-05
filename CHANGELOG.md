@@ -7,6 +7,8 @@ nothing has been released yet.
 
 ### Fixed
 
+- The local audio transport keeps the session connected when the queue of speaker notifications fills.
+
 - The Buzz relay source masks urllib's refusal of a network location
   NFKC gives a delimiter, and a host urllib names as no address, in a
   time linear in the words' length, as RoomKit's Python masking does
