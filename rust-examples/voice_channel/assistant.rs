@@ -1,4 +1,8 @@
 //! Select the chat model independently of recognition and synthesis.
+mod playback;
+#[cfg(test)]
+mod playback_room;
+
 use roomkit::{ChannelError, RoomKit, model::ChannelId};
 use roomkit_ai::{AiChannel, AiChannelOptions};
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
@@ -20,10 +24,15 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
             let started = Instant::now();
             let llm = LlamaCpp::new(LlamaCppConfig::new(model))?;
             llm.start().await?;
-            println!("Local LLM ready in {} ms", started.elapsed().as_millis());
+            println!(
+                "Local LLM ready in {} ms (thinking off, budget 0 tokens)",
+                started.elapsed().as_millis()
+            );
+            playback::install(kit, id.clone())?;
             let options = AiChannelOptions {
                 temperature: 0.1,
                 enable_thinking: Some(false),
+                thinking_budget: Some(0),
                 ..options
             };
             kit.register_channel(AiChannel::new(id, llm, options)?)?;
