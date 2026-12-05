@@ -24,8 +24,11 @@ use roomkit::model::{
     TextContent, Timestamp, Verification, VerificationRequest,
 };
 use roomkit::store::{
-    CommitEventOptions, FindRoomIdByChannelOptions, GetVerificationOptions, LinkAddressOptions,
-    ListEventsOptions, PatchRoomMetadataOptions, ResolveIdentityOptions, UnlinkAddressOptions,
+    AdvanceDeliveredIndexOptions, CommitEventOptions, DeleteEventOptions, FindLatestRoomOptions,
+    FindRoomIdByBindingOptions, FindRoomIdByChannelOptions, FindRoomIdByParticipantOptions,
+    FindRoomsOptions, GetEventCountOptions, GetVerificationOptions, LinkAddressOptions,
+    ListEventsOptions, ListTasksOptions, PatchRoomMetadataOptions, ResolveIdentityOptions,
+    UnlinkAddressOptions,
 };
 use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider};
 use roomkit::{ConversationStore, StoreError};
@@ -360,6 +363,142 @@ async fn the_reads_by_an_id_or_a_key_are_refused(store: &PostgresStore) {
     assert_withheld("get_event_by_idempotency_key", read, &words);
 }
 
+/// A room id holding a NUL.
+fn nul_room() -> RoomId {
+    RoomId::new(nul_text()).unwrap()
+}
+
+/// The reads of a room, its private state, its bindings and its
+/// participants, each refused a NUL in a text.
+async fn the_room_reads_are_refused(store: &PostgresStore) {
+    let room = refused("a room", "22021");
+    assert_withheld("room_exists", store.room_exists(&nul_room()).await, &room);
+    let read = store.get_delivered_index(&nul_room()).await;
+    assert_withheld("get_delivered_index", read, &room);
+    let options = AdvanceDeliveredIndexOptions::default();
+    let advanced = store.advance_delivered_index(&nul_room(), 1, options).await;
+    assert_withheld("advance_delivered_index", advanced, &room);
+    let options = FindRoomsOptions {
+        organization_id: Some(nul_text()),
+        ..FindRoomsOptions::default()
+    };
+    assert_withheld("find_rooms", store.find_rooms(options).await, &room);
+    let participant_id = ParticipantId::new(nul_text()).unwrap();
+    let options = FindLatestRoomOptions::default();
+    let found = store.find_latest_room(&participant_id, options).await;
+    assert_withheld("find_latest_room", found, &room);
+    let nul_channel = ChannelId::new(nul_text()).unwrap();
+    let options = FindRoomIdByBindingOptions::default();
+    let found = store
+        .find_room_id_by_binding(&nul_channel, "p1", options)
+        .await;
+    assert_withheld("find_room_id_by_binding", found, &room);
+    let options = FindRoomIdByParticipantOptions {
+        identity_id: Some(IdentityId::new(nul_text()).unwrap()),
+        ..FindRoomIdByParticipantOptions::default()
+    };
+    let found = store
+        .find_room_id_by_participant(&channel(), "p1", options)
+        .await;
+    assert_withheld("find_room_id_by_participant", found, &room);
+    let read = store.load_room_context(&nul_room()).await;
+    assert_withheld("load_room_context", read, &room);
+    let read = store.get_private_state(&room_id(), &nul_text()).await;
+    let words = refused("a room's private state", "22021");
+    assert_withheld("get_private_state", read, &words);
+    let binding = refused("a binding", "22021");
+    let held = store.binding_exists(&room_id(), &nul_channel).await;
+    assert_withheld("binding_exists", held, &binding);
+    let read = store.get_binding(&room_id(), &nul_channel).await;
+    assert_withheld("get_binding", read, &binding);
+    assert_withheld(
+        "list_bindings",
+        store.list_bindings(&nul_room()).await,
+        &binding,
+    );
+    let participant = refused("a participant", "22021");
+    let read = store.get_participant(&room_id(), &participant_id).await;
+    assert_withheld("get_participant", read, &participant);
+    let read = store.list_participants(&nul_room()).await;
+    assert_withheld("list_participants", read, &participant);
+}
+
+/// The reads of the timeline and of the read markers, and the event writes'
+/// statements of their room, each refused a NUL in a text.
+async fn the_timeline_reads_are_refused(store: &PostgresStore) {
+    let words = refused("an event", "22021");
+    let nul_event = EventId::new(nul_text()).unwrap();
+    assert_withheld("get_event", store.get_event(&nul_event).await, &words);
+    let read = store
+        .list_events(&nul_room(), ListEventsOptions::default())
+        .await;
+    assert_withheld("list_events", read, &words);
+    let read = store
+        .get_thread_summaries(&room_id(), std::slice::from_ref(&nul_event))
+        .await;
+    assert_withheld("get_thread_summaries", read, &words);
+    let read = store
+        .get_event_count(&nul_room(), GetEventCountOptions::default())
+        .await;
+    assert_withheld("get_event_count", read, &words);
+    let options = DeleteEventOptions::default();
+    let deleted = store.delete_event(&room_id(), &nul_event, options).await;
+    assert_withheld("delete_event", deleted, &words);
+    let options = CommitEventOptions::default();
+    let committed = store.commit_event(&nul_room(), event(), options).await;
+    assert_withheld("commit_event", committed, &words);
+    let added = store.add_event_auto_index(&nul_room(), event()).await;
+    assert_withheld("add_event_auto_index", added, &words);
+    let mut elsewhere = event();
+    elsewhere.room_id = nul_room();
+    assert_withheld(
+        "add_event",
+        store.add_event(elsewhere.clone()).await,
+        &words,
+    );
+    let updated = store.update_event(elsewhere.clone()).await;
+    assert_withheld("update_event", updated, &words);
+    let written = store.write_change_target(&nul_room(), event()).await;
+    assert_withheld("write_change_target", written, &words);
+    let marker = refused("a read marker", "22021");
+    let nul_channel = ChannelId::new(nul_text()).unwrap();
+    let read = store.get_unread_count(&room_id(), &nul_channel).await;
+    assert_withheld("get_unread_count", read, &marker);
+    let read = store.list_read_markers(&nul_room()).await;
+    assert_withheld("list_read_markers", read, &marker);
+}
+
+/// The reads of an identity, a verification, a verification request, the
+/// tasks and the observations, each refused a NUL in a text.
+async fn the_side_record_reads_are_refused(store: &PostgresStore) {
+    let identity_id = IdentityId::new(nul_text()).unwrap();
+    let read = store.get_identity(&identity_id).await;
+    assert_withheld("get_identity", read, &refused("an identity", "22021"));
+    let options = GetVerificationOptions::default();
+    let read = store.get_verification(&identity_id, options).await;
+    assert_withheld(
+        "get_verification",
+        read,
+        &refused("a verification", "22021"),
+    );
+    let read = store.get_verification_request(&nul_text()).await;
+    let words = refused("a verification request", "22021");
+    assert_withheld("get_verification_request", read, &words);
+    let task = refused("a task", "22021");
+    let read = store.get_task(&TaskId::new(nul_text()).unwrap()).await;
+    assert_withheld("get_task", read, &task);
+    let read = store
+        .list_tasks(&nul_room(), ListTasksOptions::default())
+        .await;
+    assert_withheld("list_tasks", read, &task);
+    let read = store.list_observations(&nul_room()).await;
+    assert_withheld(
+        "list_observations",
+        read,
+        &refused("an observation", "22021"),
+    );
+}
+
 /// A verification request of the room r1, under `id`.
 fn verification_request(id: &str) -> VerificationRequest {
     let at: Timestamp = "2026-01-01T12:00:00Z".parse().unwrap();
@@ -447,11 +586,15 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     the_verification_writes_are_refused(&store, &request).await;
     the_lookups_markers_and_deletes_are_refused(&store).await;
     the_reads_by_an_id_or_a_key_are_refused(&store).await;
+    the_room_reads_are_refused(&store).await;
+    the_timeline_reads_are_refused(&store).await;
+    the_side_record_reads_are_refused(&store).await;
     drop(capture);
 
     assert_eq!(logs.containing(SECRET), Vec::<String>::new());
-    // The identities', the tasks', the observation's and the verifications'
-    // writes have no span.
+    // The identities', the tasks', the observations', the verifications' and
+    // the read markers' operations and the lookups of a room by a channel, a
+    // binding, a participant or a key have no span.
     let failed: Vec<(String, Option<String>)> = provider
         .spans()
         .into_iter()
@@ -479,6 +622,27 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
             said("remove_binding", "a binding", "22021"),
             said("get_room", "a room", "22021"),
             said("get_event_by_idempotency_key", "an event", "22021"),
+            said("room_exists", "a room", "22021"),
+            said("get_delivered_index", "a room", "22021"),
+            said("advance_delivered_index", "a room", "22021"),
+            said("find_rooms", "a room", "22021"),
+            said("load_room_context", "a room", "22021"),
+            said("get_private_state", "a room's private state", "22021"),
+            said("binding_exists", "a binding", "22021"),
+            said("get_binding", "a binding", "22021"),
+            said("list_bindings", "a binding", "22021"),
+            said("get_participant", "a participant", "22021"),
+            said("list_participants", "a participant", "22021"),
+            said("get_event", "an event", "22021"),
+            said("list_events", "an event", "22021"),
+            said("get_thread_summaries", "an event", "22021"),
+            said("get_event_count", "an event", "22021"),
+            said("delete_event", "an event", "22021"),
+            said("commit_event", "an event", "22021"),
+            said("add_event_auto_index", "an event", "22021"),
+            said("add_event", "an event", "22021"),
+            said("update_event", "an event", "22021"),
+            said("write_change_target", "an event", "22021"),
         ]
     );
     assert_eq!(store.get_room(&room_id()).await.unwrap(), held);

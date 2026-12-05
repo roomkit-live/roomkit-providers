@@ -356,7 +356,9 @@ impl ConversationStore for PostgresStore {
     async fn room_exists(&self, room_id: &RoomId) -> Result<bool, StoreError> {
         self.spanned("room_exists", "rooms", async {
             let client = self.client().await?;
-            Ok(rooms::exists(&*client, room_id).await?)
+            Ok(rooms::exists(&*client, room_id)
+                .await
+                .map_err(values_withheld("a room"))?)
         })
         .await
     }
@@ -411,7 +413,11 @@ impl ConversationStore for PostgresStore {
     async fn find_rooms(&self, options: FindRoomsOptions) -> Result<Vec<Room>, StoreError> {
         self.spanned("find_rooms", "rooms", async {
             let client = self.client().await?;
-            decoded_after_the_span(lookups::find(&*client, options).await)
+            decoded_after_the_span(
+                lookups::find(&*client, options)
+                    .await
+                    .map_err(values_withheld("a room")),
+            )
         })
         .await?
     }
@@ -423,7 +429,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Option<Room>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(lookups::find_latest(&*client, participant_id, &options).await?)
+            Ok(lookups::find_latest(&*client, participant_id, &options)
+                .await
+                .map_err(values_withheld("a room"))?)
         })
         .await
     }
@@ -467,7 +475,11 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Option<RoomId>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(lookups::find_by_binding(&*client, channel_id, participant_id, &options).await?)
+            Ok(
+                lookups::find_by_binding(&*client, channel_id, participant_id, &options)
+                    .await
+                    .map_err(values_withheld("a room"))?,
+            )
         })
         .await
     }
@@ -482,7 +494,8 @@ impl ConversationStore for PostgresStore {
             let client = self.client().await?;
             Ok(
                 lookups::find_by_participant(&*client, channel_id, participant_id, &options)
-                    .await?,
+                    .await
+                    .map_err(values_withheld("a room"))?,
             )
         })
         .await
@@ -491,7 +504,9 @@ impl ConversationStore for PostgresStore {
     async fn get_delivered_index(&self, room_id: &RoomId) -> Result<i64, StoreError> {
         self.spanned("get_delivered_index", "rooms", async {
             let client = self.client().await?;
-            Ok(rooms::delivered_index(&*client, room_id).await?)
+            Ok(rooms::delivered_index(&*client, room_id)
+                .await
+                .map_err(values_withheld("a room"))?)
         })
         .await
     }
@@ -504,7 +519,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<bool, StoreError> {
         self.spanned("advance_delivered_index", "rooms", async {
             let client = self.client().await?;
-            Ok(rooms::advance(&*client, room_id, index, options.force).await?)
+            Ok(rooms::advance(&*client, room_id, index, options.force)
+                .await
+                .map_err(values_withheld("a room"))?)
         })
         .await
     }
@@ -516,7 +533,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Option<Metadata>, StoreError> {
         self.spanned("get_private_state", "private_state", async {
             let client = self.client().await?;
-            Ok(rooms::private_state(&*client, room_id, key).await?)
+            Ok(rooms::private_state(&*client, room_id, key)
+                .await
+                .map_err(values_withheld("a room's private state"))?)
         })
         .await
     }
@@ -557,7 +576,11 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Option<ChannelBinding>, StoreError> {
         self.spanned("get_binding", "bindings", async {
             let client = self.client().await?;
-            decoded_after_the_span(members::binding(&*client, room_id, channel_id).await)
+            decoded_after_the_span(
+                members::binding(&*client, room_id, channel_id)
+                    .await
+                    .map_err(values_withheld("a binding")),
+            )
         })
         .await?
     }
@@ -569,7 +592,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<bool, StoreError> {
         self.spanned("binding_exists", "bindings", async {
             let client = self.client().await?;
-            Ok(members::binding_exists(&*client, room_id, channel_id).await?)
+            Ok(members::binding_exists(&*client, room_id, channel_id)
+                .await
+                .map_err(values_withheld("a binding"))?)
         })
         .await
     }
@@ -603,7 +628,11 @@ impl ConversationStore for PostgresStore {
     async fn list_bindings(&self, room_id: &RoomId) -> Result<Vec<ChannelBinding>, StoreError> {
         self.spanned("list_bindings", "bindings", async {
             let client = self.client().await?;
-            decoded_after_the_span(members::bindings(&*client, room_id).await)
+            decoded_after_the_span(
+                members::bindings(&*client, room_id)
+                    .await
+                    .map_err(values_withheld("a binding")),
+            )
         })
         .await?
     }
@@ -623,7 +652,7 @@ impl ConversationStore for PostgresStore {
                 ))
             }
             .await;
-            decoded_after_the_span(read)
+            decoded_after_the_span(read.map_err(values_withheld("a room")))
         })
         .await?
     }
@@ -646,7 +675,11 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Option<Participant>, StoreError> {
         self.spanned("get_participant", "participants", async {
             let client = self.client().await?;
-            decoded_after_the_span(members::participant(&*client, room_id, participant_id).await)
+            decoded_after_the_span(
+                members::participant(&*client, room_id, participant_id)
+                    .await
+                    .map_err(values_withheld("a participant")),
+            )
         })
         .await?
     }
@@ -686,7 +719,11 @@ impl ConversationStore for PostgresStore {
     async fn list_participants(&self, room_id: &RoomId) -> Result<Vec<Participant>, StoreError> {
         self.spanned("list_participants", "participants", async {
             let client = self.client().await?;
-            decoded_after_the_span(members::participants(&*client, room_id).await)
+            decoded_after_the_span(
+                members::participants(&*client, room_id)
+                    .await
+                    .map_err(values_withheld("a participant")),
+            )
         })
         .await?
     }
@@ -705,7 +742,9 @@ impl ConversationStore for PostgresStore {
     async fn get_identity(&self, identity_id: &IdentityId) -> Result<Option<Identity>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(identities::get(&*client, identity_id).await?)
+            Ok(identities::get(&*client, identity_id)
+                .await
+                .map_err(values_withheld("an identity"))?)
         })
         .await
     }
@@ -783,7 +822,8 @@ impl ConversationStore for PostgresStore {
             let client = self.client().await?;
             Ok(
                 verifications::get(&*client, identity_id, options.organization_id.as_deref())
-                    .await?,
+                    .await
+                    .map_err(values_withheld("a verification"))?,
             )
         })
         .await
@@ -831,7 +871,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Option<VerificationRequest>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(verifications::request(&*client, request_id).await?)
+            Ok(verifications::request(&*client, request_id)
+                .await
+                .map_err(values_withheld("a verification request"))?)
         })
         .await
     }
@@ -901,7 +943,11 @@ impl ConversationStore for PostgresStore {
             let mut client = self.client().await?;
             // Boxed: a commit's statements make a future past what callers hold on
             // their stacks.
-            Ok(Box::pin(events::commit(&mut client, room_id, event, target, at)).await?)
+            Ok(
+                Box::pin(events::commit(&mut client, room_id, event, target, at))
+                    .await
+                    .map_err(values_withheld("an event"))?,
+            )
         })
         .await
     }
@@ -910,7 +956,9 @@ impl ConversationStore for PostgresStore {
         written::event(&mut event)?;
         self.spanned("add_event", "events", async {
             let mut client = self.client().await?;
-            Ok(Box::pin(events::add(&mut client, event)).await?)
+            Ok(Box::pin(events::add(&mut client, event))
+                .await
+                .map_err(values_withheld("an event"))?)
         })
         .await
     }
@@ -923,7 +971,11 @@ impl ConversationStore for PostgresStore {
         written::event(&mut event)?;
         self.spanned("add_event_auto_index", "events", async {
             let mut client = self.client().await?;
-            Ok(Box::pin(events::add_auto_indexed(&mut client, room_id, event)).await?)
+            Ok(
+                Box::pin(events::add_auto_indexed(&mut client, room_id, event))
+                    .await
+                    .map_err(values_withheld("an event"))?,
+            )
         })
         .await
     }
@@ -949,7 +1001,9 @@ impl ConversationStore for PostgresStore {
         written::event(&mut target)?;
         self.spanned("write_change_target", "events", async {
             let mut client = self.client().await?;
-            Ok(Box::pin(events::write_target(&mut client, room_id, target)).await?)
+            Ok(Box::pin(events::write_target(&mut client, room_id, target))
+                .await
+                .map_err(values_withheld("an event"))?)
         })
         .await
     }
@@ -957,7 +1011,11 @@ impl ConversationStore for PostgresStore {
     async fn get_event(&self, event_id: &EventId) -> Result<Option<RoomEvent>, StoreError> {
         self.spanned("get_event", "events", async {
             let client = self.client().await?;
-            decoded_after_the_span(events::get(&*client, event_id).await)
+            decoded_after_the_span(
+                events::get(&*client, event_id)
+                    .await
+                    .map_err(values_withheld("an event")),
+            )
         })
         .await?
     }
@@ -966,7 +1024,9 @@ impl ConversationStore for PostgresStore {
         written::event(&mut event)?;
         self.spanned("update_event", "events", async {
             let mut client = self.client().await?;
-            Ok(Box::pin(events::update(&mut client, event)).await?)
+            Ok(Box::pin(events::update(&mut client, event))
+                .await
+                .map_err(values_withheld("an event"))?)
         })
         .await
     }
@@ -979,7 +1039,11 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Vec<RoomEvent>, StoreError> {
         self.spanned("delete_event", "events", async {
             let mut client = self.client().await?;
-            Ok(events::delete(&mut client, room_id, event_id, options.cascade_replies).await?)
+            Ok(
+                events::delete(&mut client, room_id, event_id, options.cascade_replies)
+                    .await
+                    .map_err(values_withheld("an event"))?,
+            )
         })
         .await
     }
@@ -995,7 +1059,9 @@ impl ConversationStore for PostgresStore {
         }
         self.spanned("get_event_count", "events", async {
             let client = self.client().await?;
-            Ok(timeline::count(&*client, room_id, filter.as_ref()).await?)
+            Ok(timeline::count(&*client, room_id, filter.as_ref())
+                .await
+                .map_err(values_withheld("an event"))?)
         })
         .await
     }
@@ -1008,7 +1074,11 @@ impl ConversationStore for PostgresStore {
         options.validate()?;
         self.spanned("list_events", "events", async {
             let client = self.client().await?;
-            decoded_after_the_span(timeline::page(&*client, room_id, &options).await)
+            decoded_after_the_span(
+                timeline::page(&*client, room_id, &options)
+                    .await
+                    .map_err(values_withheld("an event")),
+            )
         })
         .await?
     }
@@ -1023,7 +1093,11 @@ impl ConversationStore for PostgresStore {
         }
         self.spanned("get_thread_summaries", "events", async {
             let client = self.client().await?;
-            Ok(timeline::thread_summaries(&*client, room_id, root_event_ids).await?)
+            Ok(
+                timeline::thread_summaries(&*client, room_id, root_event_ids)
+                    .await
+                    .map_err(values_withheld("an event"))?,
+            )
         })
         .await
     }
@@ -1064,7 +1138,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<u64, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(markers::unread(&*client, room_id, channel_id).await?)
+            Ok(markers::unread(&*client, room_id, channel_id)
+                .await
+                .map_err(values_withheld("a read marker"))?)
         })
         .await
     }
@@ -1075,7 +1151,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<BTreeMap<ChannelId, u64>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(markers::list(&*client, room_id).await?)
+            Ok(markers::list(&*client, room_id)
+                .await
+                .map_err(values_withheld("a read marker"))?)
         })
         .await
     }
@@ -1094,7 +1172,9 @@ impl ConversationStore for PostgresStore {
     async fn get_task(&self, task_id: &TaskId) -> Result<Option<Task>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(side_effects::task(&*client, task_id).await?)
+            Ok(side_effects::task(&*client, task_id)
+                .await
+                .map_err(values_withheld("a task"))?)
         })
         .await
     }
@@ -1128,7 +1208,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Vec<Task>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(side_effects::tasks(&*client, room_id, options.status).await?)
+            Ok(side_effects::tasks(&*client, room_id, options.status)
+                .await
+                .map_err(values_withheld("a task"))?)
         })
         .await
     }
@@ -1136,7 +1218,9 @@ impl ConversationStore for PostgresStore {
     async fn list_observations(&self, room_id: &RoomId) -> Result<Vec<Observation>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(side_effects::observations(&*client, room_id).await?)
+            Ok(side_effects::observations(&*client, room_id)
+                .await
+                .map_err(values_withheld("an observation"))?)
         })
         .await
     }

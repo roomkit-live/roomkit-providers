@@ -7,19 +7,14 @@ nothing has been released yet.
 
 ### Fixed
 
-- The Postgres store refuses a write holding a value the database refuses
-  (a NUL in a text or in a JSON member, SQLSTATE class 22) with
+- The Postgres store refuses an operation given a value the database
+  refuses (a NUL in a text or in a JSON member, SQLSTATE class 22) with
   `StoreError::Value`, naming the record and the SQLSTATE in RoomKit's
   Python words: "an event holds a value the database refuses (22P05)"
   (RMK-2565). It failed with `StoreError::Unavailable` carrying the
   server's error, whose context quotes the JSON it read up to the NUL.
-  This covers the writes of an event, a room, its private state, a
-  binding, a participant, an identity and its addresses, a task, an
-  observation, a verification, a verification request and a read marker,
-  the deletes of a room, a participant and a binding, and the reads of an
-  identity by its address, of a room by its id or its channel and of an
-  event by its key; nothing of the driver's error is kept, as a cause or
-  in a span.
+  This covers every write, delete and read that sends a caller's value;
+  nothing of the driver's error is kept, as a cause or in a span.
 
 - The SQLite store refuses a rewrite onto an index or an idempotency key
   another event of its room holds with `EventIndexTaken` or
