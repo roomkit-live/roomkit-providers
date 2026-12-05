@@ -102,7 +102,7 @@ async fn insert(transaction: &Transaction<'_>, event: &RoomEvent) -> Result<(), 
             &visibility,
             &addressed_to,
             &response_visibility,
-            &integer(event.index)?,
+            &integer(event.index).map_err(|_| unencodable("an event's index"))?,
             &i32::try_from(event.chain_depth).map_err(|_| unencodable("an event's chain_depth"))?,
             &event.correlation_id,
             &parent,
@@ -271,11 +271,20 @@ async fn reserve_index(transaction: &Transaction<'_>, room_id: &RoomId) -> Resul
 
 /// Keeps automatic assignment ahead of an index the caller supplied.
 async fn observe_index(transaction: &Transaction<'_>, event: &RoomEvent) -> Result<(), Failure> {
-    let next = integer(event.index)?
-        .checked_add(1)
-        .ok_or(Failure::OutOfRange("an index"))?;
+    let next = next_past(event.index)?;
     write_sequence(transaction, OBSERVE_THROUGH_THE_ROOM, &event.room_id, next).await?;
     Ok(())
+}
+
+/// The room's next index past `index`, as Python's `_observe_event_index`
+/// writes it (`$2::integer`): one the column cannot take is refused as
+/// Python's write refuses it, under its record's `values_withheld("an
+/// event")`, naming the event alone, never the value.
+fn next_past(index: u64) -> Result<i32, Failure> {
+    integer(index)
+        .ok()
+        .and_then(|index| index.checked_add(1))
+        .ok_or(unencodable("an event"))
 }
 
 /// Takes the room's row before its events, the order of its deletion and of a commit;
@@ -532,7 +541,7 @@ async fn update_row(
             &name(&event.visibility)?,
             &addressed_to,
             &response_visibility,
-            &integer(event.index)?,
+            &integer(event.index).map_err(|_| unencodable("an event's index"))?,
             &i32::try_from(event.chain_depth).map_err(|_| unencodable("an event's chain_depth"))?,
             &event.correlation_id,
             &parent,
@@ -552,9 +561,7 @@ async fn update_row(
         Err(Failure::Database(error)) => return Err(refused_row(error, event)),
         Err(other) => return Err(other),
     }
-    let next = integer(event.index)?
-        .checked_add(1)
-        .ok_or(Failure::OutOfRange("an index"))?;
+    let next = next_past(event.index)?;
     write_sequence(transaction, OBSERVE_THROUGH_THE_ROOM, room_id, next).await?;
     Ok(Some(match stored("delivery_results")? {
         Value::Object(results) => results,
