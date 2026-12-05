@@ -14,7 +14,8 @@ use tokio_postgres::Row;
 
 use crate::error::Failure;
 use crate::rows::{self, EVENT_COLUMNS};
-use crate::values::{Instant, Owned, borrowed, bound, name, query, query_opt};
+use crate::values::{Instant, Owned, borrowed, bound, integer, name, query, query_opt};
+use crate::withheld::unencodable;
 
 /// The conditions a row must meet, and the values they bind, numbered in
 /// order.
@@ -150,13 +151,15 @@ pub(crate) async fn page<C: GenericClient>(
     } = options;
     let mut criteria = Criteria::of(room_id);
     let cursor = after_index.is_some() || before_index.is_some();
-    // A cursor past the column's integers bounds the page as an in-memory
-    // store's: no index is above it, and every index below.
+    // A cursor past the column's 32 bits, as a limit or an offset past 64, is
+    // refused as Python refuses the argument asyncpg's client cannot encode,
+    // naming the event (RMK-2578).
     if let Some(after) = after_index {
-        let after = i32::try_from(*after).unwrap_or(i32::MAX);
+        let after = integer(*after).map_err(|_| unencodable("an event"))?;
         criteria.and("index > $", Box::new(after));
     }
-    if let Some(before) = before_index.and_then(|before| i32::try_from(before).ok()) {
+    if let Some(before) = before_index {
+        let before = integer(*before).map_err(|_| unencodable("an event"))?;
         criteria.and("index < $", Box::new(before));
     }
     let visibility = event_filter
@@ -176,11 +179,11 @@ pub(crate) async fn page<C: GenericClient>(
         criteria.values.len() + 1,
     );
     let mut values = criteria.values;
-    values.push(Box::new(bound(*limit)));
+    values.push(Box::new(bound(*limit, "an event")?));
     let sql = if cursor {
         sql
     } else {
-        values.push(Box::new(bound(*offset)));
+        values.push(Box::new(bound(*offset, "an event")?));
         format!("{sql} OFFSET ${}", values.len())
     };
     let rows: Vec<Row> = query(client, &sql, &borrowed(&values)).await?;

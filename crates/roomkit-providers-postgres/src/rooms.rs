@@ -9,6 +9,7 @@ use serde_json::Value;
 use crate::error::Failure;
 use crate::rows::{self, ROOM_COLUMNS};
 use crate::values::{Instant, execute, integer, jsonb_read, name, query_opt};
+use crate::withheld::unencodable;
 
 /// Python's `_SET_PRIVATE_STATE`: a room's private state written under a key,
 /// and the copy its metadata may still hold removed, in one statement, the
@@ -185,16 +186,15 @@ pub(crate) async fn delivered_index<C: GenericClient>(
 
 /// Atomic compare-and-set on the delivery cursor (RFC §10.1 step 14): to
 /// `index`, from `index - 1` or, `force`d, from any lower value; whether it
-/// moved.
+/// moved. An index past the column's 32 bits is refused naming the room, as
+/// Python refuses the argument asyncpg's client cannot encode (RMK-2578).
 pub(crate) async fn advance<C: GenericClient>(
     client: &C,
     room_id: &RoomId,
     index: u64,
     force: bool,
 ) -> Result<bool, Failure> {
-    let Ok(index) = i32::try_from(index) else {
-        return Ok(false);
-    };
+    let index = integer(index).map_err(|_| unencodable("a room"))?;
     let sql = if force {
         "UPDATE rooms SET delivered_index=$2 WHERE id=$1 AND delivered_index < $2"
     } else {

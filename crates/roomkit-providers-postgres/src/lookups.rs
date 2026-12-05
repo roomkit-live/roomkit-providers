@@ -64,7 +64,7 @@ pub(crate) async fn list<C: GenericClient>(
             "SELECT {ROOM_COLUMNS} FROM rooms ORDER BY created_at, id COLLATE \"C\" \
              LIMIT $1 OFFSET $2"
         ),
-        &[&bound(limit), &bound(offset)],
+        &[&bound(limit, "a room")?, &bound(offset, "a room")?],
     )
     .await?;
     rows.iter().map(rows::room).collect()
@@ -95,8 +95,8 @@ pub(crate) async fn find<C: GenericClient>(
     } else {
         format!("WHERE {}", clauses.join(" AND "))
     };
-    let limit = bind(&mut values, Box::new(bound(options.limit)));
-    let offset = bind(&mut values, Box::new(bound(options.offset)));
+    let limit = bind(&mut values, Box::new(bound(options.limit, "a room")?));
+    let offset = bind(&mut values, Box::new(bound(options.offset, "a room")?));
     let rows = query(
         client,
         &format!(
@@ -161,7 +161,7 @@ pub(crate) async fn find_ids_by_channel<C: GenericClient>(
         sql = format!("{sql} AND b.is_group = ${number}");
     }
     let limit = u64::try_from(options.limit).unwrap_or(u64::MAX);
-    let number = bind(&mut values, Box::new(bound(limit)));
+    let number = bind(&mut values, Box::new(bound(limit, "a room")?));
     let sql = format!("{sql} ORDER BY r.created_at, b.room_id COLLATE \"C\" LIMIT ${number}");
     let rows = query(client, &sql, &borrowed(&values)).await?;
     rows.iter()
