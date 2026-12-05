@@ -7,6 +7,9 @@ nothing has been released yet.
 
 ### Fixed
 
+- Gradium STT uses three consecutive semantic inactivity predictions above 0.5
+  by default so a transcribed turn can finish even with background noise.
+
 - The Postgres store refuses an operation given a value the database
   refuses (a NUL in a text or in a JSON member, SQLSTATE class 22) with
   `StoreError::Value`, naming the record and the SQLSTATE in RoomKit's

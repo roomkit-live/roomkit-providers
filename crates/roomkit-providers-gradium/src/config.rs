@@ -21,7 +21,7 @@ pub struct GradiumSttConfig {
 }
 
 impl GradiumSttConfig {
-    /// Configure a recognizer with RoomKit Python's conversational VAD defaults.
+    /// Configure a recognizer for conversational turn-taking.
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),
@@ -29,8 +29,8 @@ impl GradiumSttConfig {
             model_name: "default".into(),
             language: None,
             delay_in_frames: 7,
-            vad_threshold: 0.9,
-            vad_steps: 10,
+            vad_threshold: 0.5,
+            vad_steps: 3,
         }
     }
 }

@@ -168,3 +168,36 @@ async fn microphone_audio_keeps_flowing_during_flush_and_eos_waits_for_the_ack()
     );
     fake.await.unwrap();
 }
+
+#[test]
+fn conversational_defaults_finish_moderate_predictions_after_speech_resumes() {
+    use crate::turn::{Action, Turn};
+
+    let config = GradiumSttConfig::new("fixture");
+    let mut turn = Turn::default();
+    let text = |value| json!({"type": "text", "text": value});
+    turn.event(&text("could you"), &config, false);
+    for prob in [0.68, 0.63, 0.25, 0.61, 0.59] {
+        assert!(matches!(
+            turn.event(&prediction(prob), &config, false),
+            Action::None
+        ));
+    }
+    turn.event(&text("repeat that"), &config, false);
+    for prob in [0.56, 0.60] {
+        assert!(matches!(
+            turn.event(&prediction(prob), &config, false),
+            Action::None
+        ));
+    }
+    assert!(matches!(
+        turn.event(&prediction(0.67), &config, false),
+        Action::Flush(1)
+    ));
+    let Action::Words(result) = turn.event(&json!({"type":"flushed","flush_id":1}), &config, false)
+    else {
+        panic!("missing confirmed turn")
+    };
+    assert!(result.is_final);
+    assert_eq!(result.text, "could you repeat that");
+}

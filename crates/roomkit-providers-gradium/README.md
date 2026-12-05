@@ -31,9 +31,9 @@ The recognizer sends mono PCM16 in 80 ms blocks at its input rate. It accepts
 override it for one call. Batch transcription accepts decoded chunks and frames.
 
 A nonempty partial transcript can interrupt playback. The default decision rule
-looks at the two-second prediction horizon, using ten consecutive steps above
-0.9 and seven frames of model lookahead. A pause shorter than this sequence
-does not commit the turn. The provider requests a flush, collects outstanding
+looks at the two-second prediction horizon, using three consecutive steps above
+0.5 and seven frames of model lookahead. New speech or a prediction at or
+below the threshold restarts the count. The provider requests a flush, collects outstanding
 text, and emits one final transcript when the matching acknowledgement arrives.
 The socket then serves the next turn. [Gradium turn-taking guide](https://docs.gradium.ai/guides/recipes/turn-taking)
 
