@@ -423,6 +423,13 @@ and open either WAV in an audio player.
 
 The voice example keeps a playback marker on interrupted replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the Anthropic default). `off` keeps just the playback marker. Local voice generation requests thinking off with a zero-token reasoning budget.
 
+The example sets `VoiceChannelOptions::tts_filter` to the shared
+[`SpokenMarkdown` filter](rust-examples/shared/spoken_markdown.rs). It removes
+emphasis markers and divider lines, joins verse lines, and gives paragraphs a
+pause. The room keeps the original model text. For French Pocket, select
+`TTS_VOICE=estelle` (default) or `TTS_VOICE=fabien`. For Kokoro, select
+`TTS_PROVIDER=sherpa-onnx TTS_VOICE=ff_siwis`.
+
 Set `VOICE_TRACE_TEXT=1` with `--profile` to show the microphone transcript accepted for each turn (`STT`) and the streamed reply text passed to synthesis (`LLM -> TTS`). Both carry the turn number. Text is printed in short lines as synthesis consumes it, including unfinished text when a reply is interrupted.
 
 Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural speech detection after echo cancellation and optional denoising. TEN-VAD uses the same native Sherpa-ONNX build as Kroko. Install its model with `python -m roomkit.local_models download ten-vad`.

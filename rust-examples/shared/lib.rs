@@ -37,6 +37,7 @@ mod print;
 mod recording;
 pub mod server;
 mod sms;
+mod spoken_markdown;
 mod text;
 mod websocket;
 
@@ -48,5 +49,6 @@ pub use self::openai::{FakeOpenAi, OpenAiEndpoint, Reply};
 pub use self::print::{every_row, is_deleted, is_edited, print_timeline, timeline};
 pub use self::recording::recording;
 pub use self::sms::SmsNumber;
+pub use self::spoken_markdown::SpokenMarkdown;
 pub use self::text::text_of;
 pub use self::websocket::{ConnectionId, Registration, WebSocketChannel, row_fields};

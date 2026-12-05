@@ -1,0 +1,242 @@
+//! Render common Markdown in a spoken reply while the model is still writing it.
+use roomkit::voice::TtsStreamFilter;
+
+// Bound lookahead for a possible emphasis span. Ordinary words pass immediately.
+const LOOKAHEAD: usize = 512;
+
+/// A streaming filter for emphasis, titles, dividers and soft line breaks.
+#[derive(Clone, Default, Debug)]
+pub struct SpokenMarkdown {
+    pending: String,
+    last: Option<char>,
+    space: bool,
+    breaks: u8,
+}
+
+impl TtsStreamFilter for SpokenMarkdown {
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    fn feed(&mut self, chunk: &str) -> String {
+        self.pending.push_str(chunk);
+        self.drain(false)
+    }
+
+    fn flush(&mut self) -> String {
+        let out = self.drain(true);
+        self.reset();
+        out
+    }
+
+    fn end_segment(&mut self) -> String {
+        self.feed(" ")
+    }
+}
+
+enum Token {
+    Wait,
+    Literal(usize),
+    Skip(usize),
+    Divider(usize),
+    Span { marker: usize, end: usize },
+}
+
+impl SpokenMarkdown {
+    fn drain(&mut self, eof: bool) -> String {
+        let mut pending = std::mem::take(&mut self.pending);
+        let mut out = String::new();
+        let mut used = 0;
+        while used < pending.len() {
+            let (_, text) = pending.split_at(used);
+            let step = self.token(text, eof);
+            match step {
+                Token::Wait => break,
+                Token::Skip(n) => used += n,
+                Token::Divider(n) => {
+                    self.breaks = 2;
+                    self.space = true;
+                    used += n;
+                }
+                Token::Literal(n) => {
+                    let (literal, _) = text.split_at(n);
+                    for ch in literal.chars() {
+                        self.write(ch, &mut out);
+                    }
+                    used += n;
+                }
+                Token::Span { marker, end } => {
+                    let (span, _) = text.split_at(end);
+                    let (_, inside) = span.split_at(marker);
+                    if text.starts_with('`') {
+                        for ch in inside.chars() {
+                            self.write(ch, &mut out);
+                        }
+                    } else {
+                        self.pending.push_str(inside);
+                        out.push_str(&self.drain(true));
+                    }
+                    used += end + marker;
+                }
+            }
+        }
+        pending.drain(..used);
+        self.pending = pending;
+        out
+    }
+
+    fn token(&self, text: &str, eof: bool) -> Token {
+        let Some(first) = text.chars().next() else {
+            return Token::Wait;
+        };
+        if !matches!(first, '*' | '_' | '`' | '-' | '#') {
+            return Token::Literal(first.len_utf8());
+        }
+        let count = text.bytes().take_while(|&b| char::from(b) == first).count();
+        let (_, tail) = text.split_at(count);
+        let final_input = eof || text.len() >= LOOKAHEAD;
+        if tail.is_empty() && !final_input {
+            return Token::Wait;
+        }
+        if self.last.is_none() || self.breaks > 0 {
+            if matches!(first, '*' | '-' | '_') && count >= 3 {
+                let line = tail.trim_start_matches([' ', '\t', '\r']);
+                if line.starts_with('\n') || (line.is_empty() && eof) {
+                    return Token::Divider(text.len() - line.len());
+                }
+                if line.is_empty() && !final_input {
+                    return Token::Wait;
+                }
+            }
+            if tail.starts_with(char::is_whitespace)
+                && ((first == '#' && count <= 6) || (matches!(first, '-' | '*') && count == 1))
+            {
+                return Token::Skip(count);
+            }
+        }
+        if matches!(first, '*' | '_' | '`')
+            && (self.space || self.last.is_none_or(|c| !c.is_alphanumeric()))
+            && tail.starts_with(|c: char| !c.is_whitespace())
+        {
+            return paired_span(text, count, final_input);
+        }
+        Token::Literal(count)
+    }
+
+    fn write(&mut self, ch: char, out: &mut String) {
+        if ch.is_whitespace() {
+            self.space = true;
+            if ch == '\n' {
+                self.breaks = self.breaks.saturating_add(1);
+            }
+            return;
+        }
+        if self.space
+            && let Some(last) = self.last
+        {
+            if self.breaks >= 2 && last.is_alphanumeric() {
+                out.push('.');
+            }
+            out.push(' ');
+        }
+        self.space = false;
+        self.breaks = 0;
+        self.last = Some(ch);
+        out.push(ch);
+    }
+}
+
+fn paired_span(text: &str, width: usize, final_input: bool) -> Token {
+    let (marker, tail) = text.split_at(width);
+    let boundary = tail
+        .find("\n\n")
+        .into_iter()
+        .chain(tail.find("\r\n\r\n"))
+        .min();
+    for (i, _) in tail.match_indices(marker) {
+        if width + i + width >= LOOKAHEAD || boundary.is_some_and(|end| i >= end) {
+            break;
+        }
+        let (before, closing) = tail.split_at(i);
+        let (_, after) = closing.split_at(width);
+        if before.is_empty() || before.ends_with(char::is_whitespace) {
+            continue;
+        }
+        if after.is_empty() && !final_input {
+            return Token::Wait;
+        }
+        if !after.starts_with(|c: char| c.is_alphanumeric() || marker.starts_with(c)) {
+            return Token::Span {
+                marker: width,
+                end: width + i,
+            };
+        }
+    }
+    if final_input || boundary.is_some() {
+        Token::Literal(width)
+    } else {
+        Token::Wait
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_streamed_poem_keeps_its_title_and_verse_without_speaking_the_layout() {
+        let poem = "Of course:\n\n---\n\n**The Wind and the Dream**\n\nThe wind stirs the leaves,\na secret only dawn can read.\n\n*Listen* to the breeze.";
+        let spoken = "Of course: The Wind and the Dream. The wind stirs the leaves, a secret only dawn can read. Listen to the breeze.";
+        let mut f = SpokenMarkdown::default();
+        let mut out = String::new();
+        for ch in poem.chars() {
+            out.push_str(&f.feed(&ch.to_string()));
+        }
+        out.push_str(&f.flush());
+        assert_eq!(out, spoken);
+        assert_eq!(f.apply(poem), spoken);
+    }
+
+    #[test]
+    fn ordinary_words_are_immediate_and_literal_symbols_survive() {
+        let mut f = SpokenMarkdown::default();
+        assert_eq!(f.feed("Hello!"), "Hello!");
+        assert_eq!(f.feed("\n\n---\n"), "");
+        assert_eq!(f.flush(), "");
+        let text = "2 * 3, -2, well-known, file_name and C#.";
+        assert_eq!(f.apply(text), text);
+        assert_eq!(f.apply("## A title\r\n\r\nA `word`."), "A title. A word.");
+        assert_eq!(f.apply("---\n\n"), "");
+        assert_eq!(
+            f.apply("- first item\n* second item"),
+            "first item second item"
+        );
+        assert_eq!(f.apply("**The _wind_ blows**"), "The wind blows");
+        for literal in ["Files *.wav", "Some *unfinished", "--- words", "2*3"] {
+            assert_eq!(f.apply(literal), literal);
+        }
+        let mut math = f.feed("2*");
+        math.push_str(&f.end_segment());
+        math.push_str(&f.feed("3"));
+        math.push_str(&f.flush());
+        assert_eq!(math, "2* 3");
+        let long = format!("*{}*.", "a".repeat(LOOKAHEAD - 1));
+        let expected = f.apply(&long);
+        assert_eq!(expected, long);
+        let (head, tail) = long.split_at(LOOKAHEAD);
+        let mut streamed = f.feed(head);
+        streamed.push_str(&f.feed(tail));
+        streamed.push_str(&f.flush());
+        assert_eq!(streamed, expected);
+        let paragraphs = "*One\n\nTwo*.";
+        let whole = f.apply(paragraphs);
+        assert_eq!(whole, "*One. Two*.");
+        let mut split = f.feed("*One\n\n");
+        split.push_str(&f.feed("Two*."));
+        split.push_str(&f.flush());
+        assert_eq!(split, whole);
+        assert_eq!(f.feed("*before"), "");
+        assert_eq!(f.end_segment(), "");
+        assert_eq!(f.feed("after*."), "before after.");
+    }
+}

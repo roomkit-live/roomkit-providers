@@ -19,6 +19,7 @@ pub(super) fn options(
     Ok(VoiceChannelOptions {
         stt: Some(stt),
         tts: Some(Profile::speech(profile, tts)),
+        tts_filter: Some(Arc::new(shared::SpokenMarkdown::default())),
         backend: Some(backend),
         pipeline: pipeline()?,
         ..Default::default()
