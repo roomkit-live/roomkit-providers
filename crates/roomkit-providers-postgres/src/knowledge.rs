@@ -25,7 +25,7 @@ use crate::lent::{Lent, cancellable};
 use crate::options::{InitOptions, PostgresKnowledgeSourceOptions};
 use crate::pool;
 use crate::values::{execute, query, query_opt};
-use crate::withheld::values_withheld;
+use crate::withheld::{unencodable, values_withheld};
 
 /// Python's `_SCHEMA`, byte for byte.
 const SCHEMA: &str = include_str!("knowledge_schema.sql");
@@ -269,14 +269,17 @@ impl PostgresKnowledgeSource {
 
     /// The passages `query` finds, the room's only if it names one. A value the
     /// database refuses (a NUL in the query or the room) is refused as Python's
-    /// `ValueError`, its SQLSTATE alone kept (RFC §14.3).
+    /// `ValueError`, its SQLSTATE alone kept (RFC §14.3), and so is a limit
+    /// past the 64 bits of `LIMIT`, which asyncpg's client cannot encode, in
+    /// SQLSTATE 22000 (RMK-2585).
     async fn found(
         &self,
         query_text: &str,
         options: SearchOptions,
     ) -> Result<Vec<KnowledgeResult>, ChannelError> {
         let client = self.client().await?;
-        let limit = i64::try_from(options.limit).unwrap_or(i64::MAX);
+        let limit = i64::try_from(options.limit)
+            .map_err(|_| StoreError::from(unencodable("a document")))?;
         let rows = match &options.room_id {
             Some(room_id) => {
                 query(

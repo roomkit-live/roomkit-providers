@@ -794,32 +794,41 @@ async fn a_value_the_database_refuses_in_a_document_is_never_shown() {
 /// (RMK-2568): a search whose query or room holds a NUL, which the server
 /// refuses (22021), fails as Python's `ValueError`, "a document holds a value
 /// the database refuses (22021)", never as the driver's error a caller may
-/// retry, nothing of it kept as a cause.
+/// retry, nothing of it kept as a cause. A limit past the 64 bits of `LIMIT`,
+/// which asyncpg's client cannot encode, fails the same way in SQLSTATE 22000,
+/// the limit nowhere (RMK-2585).
 #[tokio::test]
 async fn a_value_the_database_refuses_in_a_search_is_never_shown() {
     let Some((_schema, source)) = fresh("english").await else {
         return;
     };
     let nul = "s3cr3t-token\u{0}";
-    for (query, room_id) in [(nul, None), ("refund", Some(RoomId::new(nul).unwrap()))] {
+    let some = SearchOptions::default().limit;
+    let past = usize::try_from((1_u64 << 63) + 4242).unwrap();
+    let cases = [
+        (nul, None, some, "22021"),
+        ("refund", Some(RoomId::new(nul).unwrap()), some, "22021"),
+        ("refund", None, past, "22000"),
+        ("refund", Some(RoomId::new("r1").unwrap()), past, "22000"),
+    ];
+    for (query, room_id, limit, code) in cases {
         let refused = source
-            .search(
-                query,
-                SearchOptions {
-                    room_id,
-                    ..SearchOptions::default()
-                },
-            )
+            .search(query, SearchOptions { room_id, limit })
             .await
             .unwrap_err();
-        let as_value = refused.downcast_ref::<StoreError>().is_some_and(|error| {
-            matches!(error, StoreError::Value(words)
-                if words == "a document holds a value the database refuses (22021)")
-        });
+        let words = format!("a document holds a value the database refuses ({code})");
+        let as_value = refused
+            .downcast_ref::<StoreError>()
+            .is_some_and(|error| matches!(error, StoreError::Value(said) if *said == words));
+        let shown = format!("{refused} {refused:?}");
         assert_eq!(
-            (as_value, refused.source().is_none()),
-            (true, true),
-            "{query:?}: {refused:?}"
+            (
+                as_value,
+                refused.source().is_none(),
+                shown.contains(&past.to_string())
+            ),
+            (true, true, false),
+            "{query:?}, {limit}: {refused:?}"
         );
     }
 }
