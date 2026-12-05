@@ -1,7 +1,8 @@
 //! Replay the same kind of internal playback record a voice interruption commits.
 use super::playback;
 use roomkit::{
-    ChannelError, ProcessInboundOptions, RoomKit, RoomKitOptions,
+    AttachChannelOptions, ChannelError, CommitEventOptions, CreateRoomOptions,
+    ProcessInboundOptions, RoomKit, RoomKitOptions,
     model::{
         ChannelId, ChannelType, EventSource, EventStatus, InboundMessage, RoomEvent, TextContent,
         Visibility,
@@ -43,9 +44,10 @@ async fn check_room(mode: &str) -> Result<(), ChannelError> {
             ..Default::default()
         },
     )?)?;
-    let room = kit.create_room(Default::default()).await?.id;
+    let room = kit.create_room(CreateRoomOptions::default()).await?.id;
     for id in [&voice, &agent] {
-        kit.attach_channel(&room, id, Default::default()).await?;
+        kit.attach_channel(&room, id, AttachChannelOptions::default())
+            .await?;
     }
     let say = |text: &str| {
         kit.process_inbound(
@@ -72,7 +74,8 @@ async fn check_room(mode: &str) -> Result<(), ChannelError> {
         "interrupted": true, "played_ms": 500, "played_percentage": 25,
         "answer_channel_id": agent, "answer_responds_to": answer.responds_to,
     }))?;
-    kit.commit_event(&room, cut, Default::default()).await?;
+    kit.commit_event(&room, cut, CommitEventOptions::default())
+        .await?;
     say("Where did I stop you?").await?;
     let requests = llm.calls();
     assert_eq!(requests.len(), 2);
