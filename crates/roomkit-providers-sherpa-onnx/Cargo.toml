@@ -1,0 +1,18 @@
+[package]
+name = "roomkit-providers-sherpa-onnx"
+description = "Local speech processing with sherpa-onnx for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+roomkit.workspace = true
+sha2.workspace = true
+sherpa-onnx = "=2.0.0"
+tracing.workspace = true
+
+[lints]
+workspace = true

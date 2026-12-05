@@ -354,6 +354,7 @@ nothing has been released yet.
 - The Uzu provider embeds Uzu 0.7.8 and exposes `trymirai/Qwen4-35B-A3B-M`
   in the Rust and Python model lists. Local inference now requires an Apple
   Silicon Mac running macOS 27 or later.
+- Local DPDFNet2 microphone noise suppression through sherpa-onnx, independently selectable from the voice detector and speech recognizer.
 
 - `TelegramBot` and `BotFrameworkTeams` edit and delete a message they sent
   by the platform's id (RMK-2456), as RoomKit's Python providers do:

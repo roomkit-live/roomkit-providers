@@ -29,21 +29,27 @@ pub(super) fn options(
 }
 
 fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
-    match env::var("VOICE_VAD").as_deref() {
-        Ok("provider") | Err(env::VarError::NotPresent) => Ok(None),
-        Ok("energy") => {
-            let options = EnergyVadProviderOptions::default();
-            println!(
-                "RoomKit VAD | local energy | {} ms of silence to end a turn",
-                options.silence_threshold_ms
-            );
-            Ok(Some(AudioPipelineConfig {
-                vad: Some(Arc::new(EnergyVadProvider::new(options))),
-                ..Default::default()
-            }))
-        }
-        _ => Err("VOICE_VAD must be provider or energy".into()),
-    }
+    let denoiser = super::denoise::selected()?;
+    let vad: Option<Arc<dyn roomkit::voice::pipeline::VadProvider>> =
+        match env::var("VOICE_VAD").as_deref() {
+            Ok("provider") | Err(env::VarError::NotPresent) => None,
+            Ok("energy") => {
+                let options = EnergyVadProviderOptions::default();
+                println!(
+                    "RoomKit VAD | local energy | {} ms of silence to end a turn",
+                    options.silence_threshold_ms
+                );
+                Some(Arc::new(EnergyVadProvider::new(options)))
+            }
+            _ => return Err("VOICE_VAD must be provider or energy".into()),
+        };
+    Ok(
+        (vad.is_some() || denoiser.is_some()).then_some(AudioPipelineConfig {
+            vad,
+            denoiser,
+            ..Default::default()
+        }),
+    )
 }
 
 fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {

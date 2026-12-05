@@ -29,6 +29,13 @@ ignore = [
 allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 # Any other license is allowed for the one crate that needs it.
 exceptions = [
+    # Archive codecs used by the sherpa-onnx native-library build script.
+    { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+    { crate = "ppmd-rust", allow = ["MIT-0"] },
+    { crate = "zlib-rs", allow = ["Zlib"] },
+    { crate = "zstd", allow = ["BSD-3-Clause"] },
+    { crate = "zstd-safe", allow = ["BSD-3-Clause"] },
+    { crate = "zstd-sys", allow = ["BSD-3-Clause", "BSD-2-Clause"] },
     # Dependencies of the embedded Uzu engine and its build tools.
     { crate = "av1-grain", allow = ["BSD-2-Clause"] },
     { crate = "avif-serialize", allow = ["BSD-3-Clause"] },
