@@ -373,7 +373,7 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 
 ### Talk to Claude with Deepgram and ElevenLabs
 
-The [minimal voice channel example](rust-examples/voice_channel.rs) puts a headset and one AI channel in a room. Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`, then run:
+The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a headset and one AI channel in a room. Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`, then run:
 
 ```sh
 cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_channel
@@ -499,7 +499,7 @@ read directly from recognition. The word gap requires a word timestamp.
 
 To compare pause thresholds, run with `DEEPGRAM_ENDPOINTING_MS=300` and
 `DEEPGRAM_TRACE_ENDPOINTS=1`. The trace prints the provider signal for each
-boundary, including boundaries the room may later discard as echo. Signals received while the assistant is printing a reply appear on stderr after its text ends. A `speech_final` result comes from
+boundary, including boundaries the room may later discard as echo. Signals received while the assistant is printing a reply appear on stderr after its text ends. Input timing lines stay on stdout and follow the same rule. A `speech_final` result comes from
 endpointing. `UtteranceEnd` marks a gap after finalized words. The defaults
 are 600 ms for silence and 1200 ms for the word gap. Adjust the latter independently with `DEEPGRAM_UTTERANCE_END_MS`.
 Shorter intervals can also split an intentional pause within a sentence.

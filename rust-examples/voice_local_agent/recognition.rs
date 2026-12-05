@@ -7,7 +7,7 @@ use roomkit::{
     voice::{AudioChunk, SttAudio, SttProvider, TranscriptionResult, VoiceFuture},
 };
 use roomkit_providers_deepgram::DeepgramSttProvider;
-use std::sync::Arc;
+use std::{fmt, sync::Arc};
 use std::{
     sync::{Mutex, MutexGuard, PoisonError},
     time::Duration,
@@ -30,19 +30,21 @@ pub(super) struct EndpointTiming {
     sound: Option<SoundTiming>,
 }
 
-impl EndpointTiming {
-    pub(super) fn report(&self) {
+impl fmt::Display for EndpointTiming {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if let Some(sound) = &self.sound {
-            println!("Input (audio clock) | {sound}");
+            writeln!(f, "Input (audio clock) | {sound}")?;
         } else {
-            println!("Input (audio clock) | no sound detected above -40 dBFS");
+            writeln!(f, "Input (audio clock) | no sound detected above -40 dBFS")?;
         }
         if let Some(gap) = self.word_gap {
-            println!(
+            writeln!(
+                f,
                 "Deepgram | audio fed past last word at endpoint {} ms",
                 gap.as_millis()
-            );
+            )?;
         }
+        Ok(())
     }
 }
 
@@ -108,7 +110,7 @@ impl SttProvider for MeasuredStt {
                 let mut state = self.1.state();
                 state.record(r);
                 if let Some(end) = state.endpoint.take() {
-                    end.report();
+                    super::endpoint_trace::input_timing(&end);
                     state.input.listening();
                 }
             })

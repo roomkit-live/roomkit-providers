@@ -139,7 +139,7 @@ required-features = ["local-audio"]
 
 [[example]]
 name = "voice_channel"
-path = "voice_channel.rs"
+path = "voice_channel/main.rs"
 required-features = ["local-audio"]
 
 [[example]]

@@ -1,4 +1,4 @@
-//! Keep recognizer diagnostics on stderr between streamed assistant replies.
+//! Print recognizer signals and input timings between streamed assistant replies.
 use std::{
     io::{self, Write},
     sync::{LazyLock, Mutex, PoisonError},
@@ -9,8 +9,19 @@ use tracing_subscriber::{
     prelude::*,
 };
 
-static OUTPUT: LazyLock<Mutex<TraceOutput<io::Stderr>>> =
-    LazyLock::new(|| Mutex::new(TraceOutput::new(io::stderr())));
+type Console = TraceOutput<io::Stdout, io::Stderr>;
+static OUTPUT: LazyLock<Mutex<Console>> =
+    LazyLock::new(|| Mutex::new(TraceOutput::new(io::stdout(), io::stderr())));
+
+pub(super) fn input_timing(end: &super::recognition::EndpointTiming) {
+    let text = end.to_string();
+    drop(
+        OUTPUT
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .emit(Destination::Input, text.as_bytes()),
+    );
+}
 
 pub(super) fn install() -> Result<(), roomkit::ChannelError> {
     tracing_subscriber::registry()
@@ -45,44 +56,64 @@ pub(super) fn finish_reply() {
     );
 }
 
-struct TraceOutput<W> {
-    sink: W,
-    open_replies: usize,
-    pending: Vec<u8>,
+#[derive(Clone, Copy)]
+enum Destination {
+    Input,
+    Trace,
 }
 
-impl<W: Write> TraceOutput<W> {
-    fn new(sink: W) -> Self {
+struct TraceOutput<O, E> {
+    stdout: O,
+    stderr: E,
+    open_replies: usize,
+    pending: Vec<(Destination, Vec<u8>)>,
+}
+
+impl<O: Write, E: Write> TraceOutput<O, E> {
+    fn new(stdout: O, stderr: E) -> Self {
         Self {
-            sink,
+            stdout,
+            stderr,
             open_replies: 0,
             pending: Vec::new(),
+        }
+    }
+
+    fn emit(&mut self, to: Destination, bytes: &[u8]) -> io::Result<()> {
+        if self.open_replies == 0 {
+            self.print(to, bytes)
+        } else {
+            self.pending.push((to, bytes.to_vec()));
+            Ok(())
+        }
+    }
+
+    fn print(&mut self, to: Destination, bytes: &[u8]) -> io::Result<()> {
+        match to {
+            Destination::Input => self.stdout.write_all(bytes),
+            Destination::Trace => self.stderr.write_all(bytes),
         }
     }
 
     fn finish_reply(&mut self) -> io::Result<()> {
         self.open_replies -= 1;
         if self.open_replies == 0 {
-            let result = self.sink.write_all(&self.pending);
-            self.pending.clear();
-            result?;
-            self.sink.flush()?;
+            for (to, bytes) in std::mem::take(&mut self.pending) {
+                self.print(to, &bytes)?;
+            }
         }
         Ok(())
     }
 }
 
-impl<W: Write> Write for TraceOutput<W> {
+impl<O: Write, E: Write> Write for TraceOutput<O, E> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self.open_replies == 0 {
-            self.sink.write(bytes)
-        } else {
-            self.pending.write(bytes)
-        }
+        self.emit(Destination::Trace, bytes)?;
+        Ok(bytes.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.sink.flush()
+        self.stderr.flush()
     }
 }
 
@@ -92,19 +123,22 @@ mod tests {
 
     #[test]
     fn traces_remain_in_order_without_splitting_streamed_replies() -> io::Result<()> {
-        let mut trace = TraceOutput::new(Vec::new());
+        let mut trace = TraceOutput::new(Vec::new(), Vec::new());
         trace.write_all(b"before\n")?;
         trace.open_replies += 1;
         trace.write_all(b"speech_final\n")?;
+        trace.emit(Destination::Input, b"timing\n")?;
         trace.flush()?;
-        assert_eq!(trace.sink, b"before\n");
+        assert_eq!(trace.stdout, b"");
+        assert_eq!(trace.stderr, b"before\n");
         trace.open_replies += 1;
         trace.write_all(b"UtteranceEnd\n")?;
         trace.finish_reply()?;
-        assert_eq!(trace.sink, b"before\n");
+        assert_eq!(trace.stderr, b"before\n");
         trace.finish_reply()?;
         trace.write_all(b"after\n")?;
-        assert_eq!(trace.sink, b"before\nspeech_final\nUtteranceEnd\nafter\n");
+        assert_eq!(trace.stdout, b"timing\n");
+        assert_eq!(trace.stderr, b"before\nspeech_final\nUtteranceEnd\nafter\n");
         Ok(())
     }
 }
