@@ -83,6 +83,12 @@ nothing has been released yet.
   Python's are: read every row with `i64::MAX.unsigned_abs()`, as the
   examples' `every_row()` and roomkit-rs's store contract now do.
 
+- The SQLite store's `find_rooms` with a metadata filter, which pages the
+  rooms itself, reads its limit and offset as the lookup without one
+  reads them in SQL, as RoomKit's Python store does (RMK-2581): one past
+  SQLite's 64-bit integer is refused in the same words, "a room holds a
+  value the database refuses (OverflowError)", where it answered a page.
+
 - The Postgres store refuses a delivery index or a cursor past its
   `INTEGER` column, and a limit or an offset past the 64 bits of `LIMIT`
   and `OFFSET`, as RoomKit's Python store does (RMK-2578), with
