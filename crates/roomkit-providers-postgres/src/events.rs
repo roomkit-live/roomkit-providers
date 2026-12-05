@@ -17,6 +17,11 @@ use tokio_postgres::error::SqlState;
 use crate::error::Failure;
 use crate::rows::{self, EVENT_COLUMNS, ROOM_COLUMNS};
 use crate::values::{Instant, execute, integer, jsonb_read, name, query, query_opt};
+use crate::withheld::values_withheld;
+
+/// The record an event's write names when the database refuses one of its
+/// values ([`values_withheld`]).
+const AN_EVENT: &str = "an event";
 
 /// The unique index of a key per room and source channel (RFC §13.4, §14.3).
 const KEY_INDEX: &str = "idx_events_idempotency_channel";
@@ -55,8 +60,9 @@ fn source_extra(source: &EventSource) -> Result<Value, Failure> {
 
 /// Inserts `event`'s row; an event under a key its channel holds in the room
 /// is refused [`StoreError::IdempotencyKeyTaken`] (the caller's
-/// [`a_held_id_as_such`] reads the id first), and one of a room the store
-/// lacks [`StoreError::RoomNotFound`].
+/// [`a_held_id_as_such`] reads the id first), one of a room the store lacks
+/// [`StoreError::RoomNotFound`], and a value the database refuses without it
+/// ([`values_withheld`]).
 async fn insert(transaction: &Transaction<'_>, event: &RoomEvent) -> Result<(), Failure> {
     let visibility = name(&event.visibility)?;
     let response_visibility = event.response_visibility.as_ref().map(name).transpose()?;
@@ -109,7 +115,8 @@ async fn insert(transaction: &Transaction<'_>, event: &RoomEvent) -> Result<(), 
             &Value::Object(event.delivery_results.clone()),
         ],
     )
-    .await;
+    .await
+    .map_err(values_withheld(AN_EVENT));
     match inserted {
         Ok(_) => Ok(()),
         Err(Failure::Database(error)) => Err(refused_row(error, event)),
@@ -462,7 +469,7 @@ where
 /// §8.1), the room's sequence moved past it. The delivery results stay as
 /// stored, which only `record_delivery_results` writes (RFC §10.3). An index
 /// or a key another event holds in the room is refused as an insert refuses
-/// it.
+/// it, and so is a value the database refuses ([`values_withheld`]).
 async fn update_row(
     transaction: &Transaction<'_>,
     event: &RoomEvent,
@@ -474,7 +481,8 @@ async fn update_row(
          WHERE id = $1 AND room_id = $2 FOR UPDATE",
         &[&event.id.as_str(), &room_id.as_str()],
     )
-    .await?;
+    .await
+    .map_err(values_withheld(AN_EVENT))?;
     let Some(held) = held else {
         return Ok(None);
     };
@@ -537,7 +545,8 @@ async fn update_row(
             &responds_to,
         ],
     )
-    .await;
+    .await
+    .map_err(values_withheld(AN_EVENT));
     match written {
         Ok(_) => {}
         Err(Failure::Database(error)) => return Err(refused_row(error, event)),
@@ -594,7 +603,8 @@ async fn refuse_a_held_key(
             &event.id.as_str(),
         ],
     )
-    .await?;
+    .await
+    .map_err(values_withheld(AN_EVENT))?;
     match held {
         Some(_) => Err(StoreError::IdempotencyKeyTaken {
             room_id: event.room_id.clone(),
@@ -664,7 +674,8 @@ pub(crate) async fn get<C: GenericClient>(
 }
 
 /// Writes `results` as the event's delivery results, the column alone: the
-/// rest of the row, a change committed since included, stays as stored.
+/// rest of the row, a change committed since included, stays as stored. A
+/// value the database refuses is refused without it ([`values_withheld`]).
 pub(crate) async fn record_results<C: GenericClient>(
     client: &C,
     room_id: &RoomId,
@@ -680,7 +691,8 @@ pub(crate) async fn record_results<C: GenericClient>(
             &Value::Object(results),
         ],
     )
-    .await?;
+    .await
+    .map_err(values_withheld(AN_EVENT))?;
     Ok(())
 }
 

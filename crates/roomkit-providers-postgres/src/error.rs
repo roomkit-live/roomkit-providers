@@ -2,6 +2,9 @@
 
 use roomkit::StoreError;
 use thiserror::Error;
+use tokio_postgres::error::SqlState;
+
+use crate::withheld;
 
 /// A database whose schema needs the explicit, opt-in migration: Python's
 /// `PostgresSchemaError`. [`init`](crate::PostgresStore::init) never touches
@@ -54,6 +57,10 @@ pub(crate) enum Failure {
         driver: tokio_postgres::Error,
         taken: StoreError,
     },
+    /// The database refused a value a write of `what` holds, an error of
+    /// SQLSTATE class 22 whose context can quote it: its code alone is kept
+    /// ([`values_withheld`](crate::withheld::values_withheld)).
+    Withheld { what: &'static str, code: SqlState },
     /// A row's JSON could not be read or written.
     Json(serde_json::Error),
     /// A value is out of the range its column or the model takes.
@@ -94,6 +101,7 @@ impl From<Failure> for StoreError {
             Failure::Refused(error) => error,
             Failure::Database(error) => Self::unavailable(error),
             Failure::UniqueRefused { taken, .. } => taken,
+            Failure::Withheld { what, code } => withheld::refusal(what, &code),
             Failure::Json(error) => Self::unavailable(error),
             Failure::OutOfRange(what) => Self::unavailable(format!("{what} is out of range")),
             // Python's `ValueError`, its text the same as `SqliteStore`'s.

@@ -108,6 +108,7 @@ mod timeline;
 mod tls;
 mod values;
 mod verifications;
+mod withheld;
 
 pub use self::error::PostgresSchemaError;
 pub use self::knowledge::PostgresKnowledgeSource;
