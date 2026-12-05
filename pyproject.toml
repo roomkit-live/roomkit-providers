@@ -49,8 +49,8 @@ features = ["pyo3/extension-module"]
 exclude = ["docs/**", "AGENTS.md"]
 
 [tool.maturin.target.aarch64-apple-darwin]
-# pip accepts major-version wheel tags on macOS 11+. Uzu checks the Metal
-# shaders' 26.4 minimum at provider construction.
+# The shared extension supports macOS 26. Uzu checks the shaders' macOS 27
+# minimum when its provider is constructed.
 macos-deployment-target = "26.0"
 
 [tool.ruff]

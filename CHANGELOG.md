@@ -351,6 +351,10 @@ nothing has been released yet.
 
 ### Added
 
+- The Uzu provider embeds Uzu 0.7.8 and exposes `trymirai/Qwen4-35B-A3B-M`
+  in the Rust and Python model lists. Local inference now requires an Apple
+  Silicon Mac running macOS 27 or later.
+
 - `TelegramBot` and `BotFrameworkTeams` edit and delete a message they sent
   by the platform's id (RMK-2456), as RoomKit's Python providers do:
   `editMessageText`, `deleteMessage` and `deleteMessages` by a hundred;

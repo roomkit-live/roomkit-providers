@@ -1,6 +1,6 @@
 # Local chat with Uzu
 
-On an Apple Silicon Mac running macOS 26.4 or later, the RoomKit provider embeds Uzu and runs chat models on Metal. The macOS arm64 wheel includes the engine and compiled shaders. The first generation downloads the selected model. Later runs reuse its weights and the catalogue in `~/.cache/mirai`, including compatible models previously downloaded by Uzu.
+On an Apple Silicon Mac running macOS 27 or later, the RoomKit provider embeds Uzu and runs chat models on Metal. The macOS arm64 wheel includes the engine and compiled shaders. The first generation downloads the selected model. Later runs reuse its weights and the catalogue in `~/.cache/mirai`, including compatible models previously downloaded by Uzu.
 
 ## Python
 
@@ -8,16 +8,16 @@ Install the macOS arm64 wheel into your RoomKit environment. From a checkout wit
 
 ```sh
 python -m pip install dist/roomkit_providers-*-macosx_*_arm64.whl
-python examples/uzu_chat.py --model trymirai/Qwen3.5-0.8B-M "Why is the sky blue?"
+python examples/uzu_chat.py --model trymirai/Qwen4-35B-A3B-M "Why is the sky blue?"
 ```
 
-Pass the provider to a channel as usual.
+The Qwen4 checkpoint is about 32 GB. Omit `--model` to use the smaller default, `trymirai/Qwen3.5-0.8B-M`. To use Qwen4 in a channel, pass its catalogue ID to `UzuConfig`.
 
 ```python
 from roomkit import AIChannel
 from roomkit_providers.llm.uzu import Uzu, UzuConfig
 
-provider = Uzu(UzuConfig(model="trymirai/Qwen3.5-0.8B-M"))
+provider = Uzu(UzuConfig(model="trymirai/Qwen4-35B-A3B-M"))
 channel = AIChannel("assistant", provider=provider)
 ```
 
@@ -58,7 +58,7 @@ channel = AIChannel(
 
 `await provider.list_models()` reports tool calling, multiple calls per turn, reasoning and its supported levels in `ModelInfo.capabilities`. The catalogue also reports the architectural context window when the model is downloaded.
 
-Set `enable_thinking` or `reasoning_effort` on the channel or on an individual `AIContext`. Qwen3.5-0.8B offers an on/off switch. A positive effort such as `high` enables its native reasoning. Models with adjustable effort accept their advertised levels, such as `low`, `medium` or `xhigh`. The provider rejects an unavailable level on a model with graded effort. A positive `thinking_budget` enables reasoning. Uzu 0.7.7 exposes one shared token limit for reasoning and visible output, controlled by `max_tokens`.
+Set `enable_thinking` or `reasoning_effort` on the channel or on an individual `AIContext`. Qwen3.5-0.8B offers an on/off switch. A positive effort such as `high` enables its native reasoning. Models with adjustable effort accept their advertised levels, such as `low`, `medium` or `xhigh`. The provider rejects an unavailable level on a model with graded effort. A positive `thinking_budget` enables reasoning. Uzu exposes one shared token limit for reasoning and visible output, controlled by `max_tokens`.
 
 ### Generation settings
 
@@ -98,4 +98,4 @@ async fn ask() -> Result<String, ProviderError> {
 }
 ```
 
-Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks. This provider accepts text inputs and text tool results.
+Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode 27 or later with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks. This provider accepts text inputs and text tool results.
