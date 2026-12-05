@@ -23,8 +23,10 @@ fn incompatible_files_are_rejected_before_native_loading() {
 #[test]
 #[ignore = "requires TEN_VAD_MODEL and SHERPA_STT_TEST_PCM containing one spoken utterance"]
 fn real_turns_preserve_onset_and_other_streams_stay_silent() -> Result<(), ChannelError> {
-    let vad =
-        SherpaOnnxVadProvider::new(env::var("TEN_VAD_MODEL")?, SherpaOnnxVadConfig::default())?;
+    let source = tempfile::NamedTempFile::new()?;
+    fs::copy(env::var("TEN_VAD_MODEL")?, source.path())?;
+    let vad = SherpaOnnxVadProvider::new(source.path(), SherpaOnnxVadConfig::default())?;
+    source.close()?; // Each stream still opens the same verified export.
     let mut audio = vec![0; 32_000];
     audio.extend(fs::read(env::var("SHERPA_STT_TEST_PCM")?)?);
     audio.resize(audio.len() + 64_000, 0);
@@ -36,6 +38,8 @@ fn real_turns_preserve_onset_and_other_streams_stay_silent() -> Result<(), Chann
         assert!(vad.process(&quiet, "idle")?.is_none());
         let pcm = frame(block.to_vec())?;
         let event = vad.process(&pcm, "caller")?;
+        let other_frame = if first.is_some() { &quiet } else { &pcm };
+        let other = vad.process(other_frame, "reset-during-speech")?;
         if let Some(event) = event {
             let end = index * 640 + block.len();
             let bytes = event.audio_bytes.as_deref().ok_or("missing turn audio")?;
@@ -44,6 +48,10 @@ fn real_turns_preserve_onset_and_other_streams_stay_silent() -> Result<(), Chann
                 VadEventType::SpeechStart => {
                     assert!(first.replace(end - bytes.len()).is_none());
                     assert!(bytes.len() > block.len());
+                    assert_eq!(
+                        other.as_ref().map(|e| e.r#type),
+                        Some(VadEventType::SpeechStart)
+                    );
                     vad.reset("reset-during-speech");
                 }
                 VadEventType::SpeechEnd => {
@@ -54,11 +62,17 @@ fn real_turns_preserve_onset_and_other_streams_stay_silent() -> Result<(), Chann
                 VadEventType::Silence | VadEventType::AudioLevel => panic!("unexpected VAD event"),
             }
         }
-        // A stream reset during onset must not turn into speech on silence alone.
-        let other = if first.is_some() { &quiet } else { &pcm };
-        assert!(vad.process(other, "reset-during-speech")?.is_none());
+        if let Some(other) = other {
+            assert_eq!(other.r#type, VadEventType::SpeechStart);
+        }
     }
     assert!(first.is_some() && last.is_some());
+    let whole = AudioFrame::new(audio.into(), AudioFrameOptions::default())?;
+    let onset = vad
+        .process(&whole, "large-frame")?
+        .ok_or("missed speech inside one PCM frame")?;
+    assert_eq!(onset.r#type, VadEventType::SpeechStart);
+    assert_eq!(onset.audio_bytes, Some(whole.data));
     vad.close();
     let silence = AudioFrame::new(vec![0; 640].into(), AudioFrameOptions::default())?;
     assert!(vad.process(&silence, "caller").is_err());

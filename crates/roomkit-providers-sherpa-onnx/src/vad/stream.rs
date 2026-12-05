@@ -9,6 +9,7 @@ use std::collections::VecDeque;
 
 pub(super) struct Stream {
     detector: VoiceActivityDetector,
+    samples: Vec<f32>,
     config: SherpaOnnxVadConfig,
     pre_roll: VecDeque<u8>,
     speech: Option<Vec<u8>>,
@@ -22,6 +23,7 @@ impl Stream {
             .ok_or("could not initialize the Sherpa-ONNX TEN-VAD detector")?;
         Ok(Self {
             detector,
+            samples: Vec::new(),
             config: config.clone(),
             pre_roll: VecDeque::new(),
             speech: None,
@@ -32,24 +34,19 @@ impl Stream {
     }
 
     pub(super) fn process(&mut self, pcm: &[u8]) -> Result<Option<VadEvent>, ChannelError> {
-        let count = f64::from(u32::try_from(pcm.len() / 2)?);
+        let count = f64::from(i32::try_from(pcm.len() / 2)?);
         let mut square_sum = 0.0;
-        let mut window = [0.0_f32; 256];
-        for block in pcm.chunks(2 * window.len()) {
-            let samples = block.as_chunks::<2>().0;
-            for (&raw, out) in samples.iter().zip(&mut window) {
+        self.samples.clear();
+        self.samples
+            .extend(pcm.as_chunks::<2>().0.iter().map(|&raw| {
                 let value = i16::from_le_bytes(raw);
                 square_sum += f64::from(value).powi(2);
-                *out = f32::from(value) / 32768.0;
-            }
-            self.detector.accept_waveform(
-                window
-                    .get(..samples.len())
-                    .ok_or("invalid TEN-VAD window")?,
-            );
-            while !self.detector.is_empty() {
-                self.detector.pop();
-            }
+                f32::from(value) / 32768.0
+            }));
+        // One native call per RoomKit frame preserves speech that ends inside a long frame.
+        self.detector.accept_waveform(&self.samples);
+        while !self.detector.is_empty() {
+            self.detector.pop();
         }
         let detected = self.detector.detected();
         let ms = count / 16.0;

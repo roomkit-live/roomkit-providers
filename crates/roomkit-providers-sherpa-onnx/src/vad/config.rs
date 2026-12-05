@@ -36,8 +36,8 @@ impl Default for SherpaOnnxVadConfig {
 
 impl SherpaOnnxVadConfig {
     pub(super) fn validate(&self) -> Result<(), ChannelError> {
-        if !(0.0..=1.0).contains(&self.threshold) || self.threshold == 0.0 {
-            return Err("TEN-VAD threshold must be in (0, 1]".into());
+        if !(0.01..1.0).contains(&f64::from(self.threshold)) {
+            return Err("TEN-VAD threshold must be at least 0.01 and below 1".into());
         }
         if !self.max_speech_duration.is_finite()
             || self.max_speech_duration <= 0.0
@@ -94,6 +94,23 @@ impl SherpaOnnxVadConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_threshold_bounds_are_checked_before_opening_a_stream() {
+        for (threshold, valid) in [
+            (0.005, false),
+            (0.01_f32, false),
+            (0.01_f32.next_up(), true),
+            (0.99, true),
+            (1.0, false),
+        ] {
+            let config = SherpaOnnxVadConfig {
+                threshold,
+                ..Default::default()
+            };
+            assert_eq!(config.validate().is_ok(), valid);
+        }
+    }
+
     #[test]
     fn named_settings_override_extra_and_bad_settings_are_rejected() {
         let original = SherpaOnnxVadConfig::default();

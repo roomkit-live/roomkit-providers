@@ -21,13 +21,13 @@ use stream::Stream;
 const TEN_SHA256: &str = "718cb7eef47e3cf5ddbe7e967a7503f46b8b469c0706872f494dfa921b486206";
 
 struct Registry {
+    model: tempfile::TempPath,
     config: SherpaOnnxVadConfig,
     streams: HashMap<String, Arc<Mutex<Stream>>>,
 }
 
 /// A Sherpa-ONNX TEN-VAD detector for mono 16 kHz PCM16 microphone streams.
 pub struct SherpaOnnxVadProvider {
-    model: String,
     registry: Mutex<Option<Registry>>,
 }
 impl fmt::Debug for SherpaOnnxVadProvider {
@@ -56,9 +56,22 @@ impl SherpaOnnxVadProvider {
         config: SherpaOnnxVadConfig,
     ) -> Result<Self, ChannelError> {
         config.validate()?;
+        // The native detector opens the path separately for each stream. Keep the
+        // same verified bytes available even if the shared model cache is replaced.
+        let path = model.as_ref();
+        let mut source = std::fs::File::open(path)
+            .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
+        let mut snapshot = tempfile::Builder::new()
+            .prefix("roomkit-ten-")
+            .suffix(".onnx")
+            .tempfile()?;
+        std::io::copy(&mut source, &mut snapshot)?;
+        let snapshot = snapshot.into_temp_path();
+        crate::model_file::verified(&snapshot, sha256)
+            .map_err(|e| format!("TEN-VAD model {}: {e}", path.display()))?;
         Ok(Self {
-            model: crate::model_file::verified(model.as_ref(), sha256)?,
             registry: Mutex::new(Some(Registry {
+                model: snapshot,
                 config,
                 streams: HashMap::new(),
             })),
@@ -71,7 +84,12 @@ impl SherpaOnnxVadProvider {
         if let Some(stream) = reg.streams.get(id) {
             return Ok(Arc::clone(stream));
         }
-        let stream = Arc::new(Mutex::new(Stream::new(&self.model, &reg.config)?));
+        let stream = Arc::new(Mutex::new(Stream::new(
+            reg.model
+                .to_str()
+                .ok_or("TEN-VAD needs a UTF-8 model path")?,
+            &reg.config,
+        )?));
         reg.streams.insert(id.into(), Arc::clone(&stream));
         Ok(stream)
     }
