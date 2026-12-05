@@ -19,9 +19,9 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use roomkit::model::{
-    ChannelBinding, ChannelId, ChannelType, EventId, EventSource, Identity, IdentityId, Metadata,
-    Observation, ObservationId, Participant, ParticipantId, Room, RoomEvent, RoomId, Task, TaskId,
-    TextContent, Timestamp, Verification, VerificationRequest,
+    ChannelBinding, ChannelId, ChannelType, EditContent, EventId, EventSource, EventType, Identity,
+    IdentityId, Metadata, Observation, ObservationId, Participant, ParticipantId, Room, RoomEvent,
+    RoomId, Task, TaskId, TextContent, Timestamp, Verification, VerificationRequest,
 };
 use roomkit::store::{
     AdvanceDeliveredIndexOptions, CommitEventOptions, DeleteEventOptions, FindLatestRoomOptions,
@@ -164,6 +164,96 @@ async fn a_value_the_driver_refuses_in_an_event_write_is_never_shown() {
         .await
         .unwrap();
     assert_eq!(stored, [kept]);
+}
+
+/// An index past the column's 32 bits, which the driver cannot encode.
+const REFUSED_INDEX: u64 = (1 << 31) + 4242;
+
+/// The last index the column takes: the room's next one past it does not.
+const LAST_INDEX: u64 = (1 << 31) - 1;
+
+/// `refused`, the outcome of `write` with `index`, is the store's
+/// `ValueError` in `words`, with no cause and the index nowhere.
+fn assert_index_withheld<T: std::fmt::Debug>(
+    write: &str,
+    index: u64,
+    refused: Result<T, StoreError>,
+    words: &str,
+) {
+    let error = refused.unwrap_err();
+    let shown = shown(&error);
+    assert!(
+        !shown.contains(&index.to_string()) && !shown.contains(&(index + 1).to_string()),
+        "{write} at {index}: {shown}"
+    );
+    assert!(error.source().is_none(), "{write} at {index}: {error:?}");
+    assert_eq!(
+        (write, index, error),
+        (write, index, StoreError::Value(words.to_owned()))
+    );
+}
+
+/// Python's `PostgresStore`, probed on roomkit main 663543e2f (RMK-2576): an
+/// index the `INTEGER` column cannot take is refused naming the event and
+/// the SQLSTATE, never the value, and nothing is written. An add fails in its
+/// observe of the room's next index, before its insert, naming the event
+/// alone; a rewrite fails in its `UPDATE`, naming the index, or, at the
+/// column's last index, in the observe after it, naming the event alone. An
+/// add at the room's next index takes it whatever index it carried.
+#[tokio::test]
+async fn an_index_past_the_column_is_refused_as_python_refuses_it() {
+    let Some((_schema, store, _provider)) = reporting().await else {
+        return;
+    };
+    store.create_room(Room::new(room_id())).await.unwrap();
+    let kept = store
+        .add_event_auto_index(&room_id(), event())
+        .await
+        .unwrap();
+    let the_event = "an event holds a value the database refuses (22000)";
+    let its_index = "an event's index holds a value the database refuses (22000)";
+
+    for index in [REFUSED_INDEX, LAST_INDEX] {
+        let added = store.add_event(RoomEvent { index, ..event() }).await;
+        assert_index_withheld("add_event", index, added, the_event);
+    }
+    for (index, words) in [(REFUSED_INDEX, its_index), (LAST_INDEX, the_event)] {
+        let moved = RoomEvent {
+            index,
+            ..kept.clone()
+        };
+        let updated = store.update_event(moved.clone()).await;
+        assert_index_withheld("update_event", index, updated, words);
+        let edit = RoomEvent {
+            r#type: EventType::Edit,
+            content: EditContent::new(kept.id.clone(), TextContent::new("v2")).into(),
+            ..event()
+        };
+        let options = CommitEventOptions {
+            target: Some(moved.clone()),
+            ..CommitEventOptions::default()
+        };
+        let committed = store.commit_event(&room_id(), edit, options).await;
+        assert_index_withheld("commit_event", index, committed, words);
+        let written = store.write_change_target(&room_id(), moved).await;
+        assert_index_withheld("write_change_target", index, written, words);
+    }
+    let auto = store
+        .add_event_auto_index(
+            &room_id(),
+            RoomEvent {
+                index: REFUSED_INDEX,
+                ..event()
+            },
+        )
+        .await
+        .unwrap();
+
+    let stored = store
+        .list_events(&room_id(), ListEventsOptions::default())
+        .await
+        .unwrap();
+    assert_eq!((auto.index, stored), (1, vec![kept, auto]));
 }
 
 /// The words of a refusal of a write of `record`, in `code`.
