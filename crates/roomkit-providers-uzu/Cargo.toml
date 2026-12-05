@@ -18,7 +18,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 tracing.workspace = true
 objc2 = "0.6"
-uzu = { git = "https://github.com/trymirai/uzu", rev = "e2f6ed479c5c924009de599d79cf97ade60b1ec1" }
+uzu = { git = "https://github.com/trymirai/uzu", rev = "6298012e61648b73307826ada1c79a6d825b65b2" }
 tokio = { workspace = true, features = ["sync", "macros"] }
 tokio-util = { version = "0.7", default-features = false }
 

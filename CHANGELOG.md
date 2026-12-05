@@ -19,7 +19,7 @@ nothing has been released yet.
 
 ### Added
 
-- The Uzu provider embeds Uzu 0.7.8 and exposes `trymirai/Qwen4-35B-A3B-M`
+- The Uzu provider embeds Uzu 0.7.9 and exposes `trymirai/Qwen4-35B-A3B-M`
   in the Rust and Python model lists. Local inference now requires an Apple
   Silicon Mac running macOS 27 or later.
 
