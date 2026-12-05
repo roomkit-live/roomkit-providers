@@ -15,11 +15,12 @@ nothing has been released yet.
   `netloc '` about 12 s in a release build). The words said are
   unchanged.
 - The Python package's copy of RoomKit's masking of a Buzz failure's
-  words follows RoomKit's, which masks a URL's user information and
-  urllib's NFKC refusal in a time linear in the words' length
-  (RMK-2525): a long run of a scheme's signs, or `netloc '` repeated on a
-  line, took the square of its length (100,000 letters about 10 s). The
-  masked words are unchanged.
+  words follows RoomKit's, which masks a URL's user information and the
+  URL pieces urllib names in a refusal in a time linear in the words'
+  length (RMK-2525): a long run of a scheme's signs, `netloc '` repeated
+  on a line, or a quote then escaped quotes no quote closes, took the
+  square of its length (100,000 letters about 10 s, 40 KB of escaped
+  quotes 4 s). The masked words are unchanged.
 - A delivery provider's send that got no answer writes what httpx raises,
   as RoomKit's Python providers do (RMK-2469): `All connection attempts
   failed` for a refused connection, `Server disconnected without sending a
