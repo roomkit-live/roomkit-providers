@@ -5151,7 +5151,7 @@ dependencies = [
 name = "roomkit-providers-buzz"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "buzz-core",
  "buzz-sdk",
  "futures-util",
@@ -5264,7 +5264,7 @@ name = "roomkit-providers-elevenlabs"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "reqwest 0.13.5",
@@ -5282,7 +5282,7 @@ name = "roomkit-providers-examples"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "roomkit",
@@ -5336,7 +5336,7 @@ dependencies = [
 name = "roomkit-providers-gradium"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "roomkit",
@@ -5591,7 +5591,7 @@ dependencies = [
 name = "roomkit-providers-sherpa-onnx"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "num2words",
  "piper-plus-g2p",
@@ -5762,7 +5762,7 @@ name = "roomkit-providers-websocket"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "roomkit",
