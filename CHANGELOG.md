@@ -15,6 +15,16 @@ nothing has been released yet.
   delivery keeps before the delivery leaves its place in the room, as on
   the in-memory store, rather than after it under the room lock.
 
+- The SQLite and Postgres stores refuse an event holding the character
+  U+0000 in one of its texts, a key of one of its maps included, and
+  delivery results holding one, as RoomKit's Python stores refuse it
+  (RMK-2543): `StoreError::Value` naming the event's member, never the
+  value (`an event's metadata holds the character U+0000, which a store
+  cannot keep`), nothing written. The SQLite store kept it; the Postgres
+  store failed in its driver's words. Each write of an event refuses it
+  through roomkit-rs's `store::written::event`, and
+  `record_delivery_results` through `store::written::delivery_results`.
+
 - The Postgres store refuses an operation given a value the database
   refuses (a NUL in a text or in a JSON member, SQLSTATE class 22) with
   `StoreError::Value`, naming the record and the SQLSTATE in RoomKit's
