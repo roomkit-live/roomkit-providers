@@ -30,11 +30,19 @@ fn options() -> Result<LocalAudioOptions, ChannelError> {
     };
     Ok(LocalAudioOptions {
         aec,
-        input_sample_rate: env::var("AUDIO_INPUT_RATE").map_or(Ok(16_000), |v| v.parse())?,
+        input_sample_rate: input_rate()?,
         output_sample_rate: 16_000,
-        input_device: env::var("AUDIO_INPUT_DEVICE").ok().map(AudioDevice::Name),
+        input_device: input_device(),
         output_device: env::var("AUDIO_OUTPUT_DEVICE").ok().map(AudioDevice::Name),
         mute_mic_during_playback: false,
         ..LocalAudioOptions::default()
     })
+}
+
+pub(super) fn input_device() -> Option<AudioDevice> {
+    env::var("AUDIO_INPUT_DEVICE").ok().map(AudioDevice::Name)
+}
+
+pub(super) fn input_rate() -> Result<u32, ChannelError> {
+    Ok(env::var("AUDIO_INPUT_RATE").map_or(Ok(16_000), |v| v.parse())?)
 }

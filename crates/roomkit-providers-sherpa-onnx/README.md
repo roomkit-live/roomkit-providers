@@ -49,13 +49,16 @@ for model in voxlock_enroll.onnx voxlock_chunk_int8.onnx; do
 done
 ```
 
-Set `DENOISE=voxlock` in the same microphone command. By default the first
-three seconds of detected speech on each microphone teach it which voice to
-keep. During that time the pipeline receives the normal microphone mix. Speak alone first, then have a second person speak nearby. At enrollment the
-model reprocesses recent audio, which can briefly delay microphone processing.
-To isolate from the beginning, set `VOXLOCK_VOICE_SAMPLE=/path/to/caller.wav`
-to a clean mono recording of the target speaker, at least three seconds long.
-A new microphone session starts with a fresh enrollment in automatic mode.
+Run the microphone example once with `--enrol`. Read the displayed passage
+alone for eight seconds. The command saves a reference at
+`~/roomkit-audio/references/voxlock.wav`. A successful new recording replaces it.
+Select `DENOISE=voxlock` to reuse that voice, or set `VOXLOCK_VOICE_SAMPLE` to
+another clean mono WAV of at least three seconds. If the selected reference
+is missing, the example warns and continues without speaker isolation.
+
+The provider also supports automatic enrollment for applications that request
+it by passing `None` as the voice sample. It passes through microphone audio
+until it has collected three seconds of detected speech in the session.
 Set `VOXLOCK_MODEL_DIR` to use weights outside the default cache.
 Use `DEBUG_TAPS_DIR` to compare the input with the isolated voice in the
 same take. [Upstream model and enrollment behavior](https://k2-fsa.github.io/sherpa/onnx/c-api/html/structSherpaOnnxOfflineSpeechDenoiserVoxLockModelConfig.html).

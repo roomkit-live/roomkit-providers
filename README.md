@@ -414,7 +414,7 @@ For local microphone noise suppression, build the example with `--features webrt
 install the [DPDFNet2 model](crates/roomkit-providers-sherpa-onnx/README.md), and set `DENOISE=dpdfnet`.
 For a second person speaking near the microphone, select `DENOISE=voxlock`
 and install the [VoxLock weights](crates/roomkit-providers-sherpa-onnx/README.md#voxlock-speaker-isolation).
-Speak alone at the start, or supply a reference recording with `VOXLOCK_VOICE_SAMPLE`.
+Run `voice_channel --enrol` once and read the displayed passage aloud. The example saves your microphone reference in `~/roomkit-audio/references/voxlock.wav` and reuses it on later runs. You can select a different WAV with `VOXLOCK_VOICE_SAMPLE`. If the reference is missing, the example warns and continues without speaker isolation.
 Both denoisers process audio before local VAD or provider-driven STT.
 
 To listen to the same microphone take on both sides of the denoiser, set

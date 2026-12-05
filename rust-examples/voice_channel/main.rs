@@ -12,6 +12,7 @@ mod denoise;
 #[path = "../shared/voice_device.rs"]
 mod device;
 mod diagnostics;
+mod enrol;
 mod local_tts;
 mod profile;
 mod reminder;
@@ -51,16 +52,17 @@ async fn main() -> Result<(), ChannelError> {
     match args.as_slice() {
         [] => run(false, false).await,
         [flag, path] if flag == "--sample-local-tts" => local_tts::sample(path.as_ref()).await,
+        [flag] if flag == "--enrol" => enrol::run().await,
         [flag] if flag == "--check-stt-model" => sherpa::check_model().await,
         [flag] if flag == "--profile" => run(false, true).await,
         [flag] if flag == "--reminder" => run(true, false).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder | --profile | --check-stt-model | --sample-local-tts OUTPUT.wav]\n  VOICE_GREETING  Words spoken on connection.\n  VOICE_CUT_NOTE  Interruption guidance: brief (local default), full (hosted default), or off (omit playback metadata from the LLM).\n  VOICE_TRACE_TEXT  Set to 1 with --profile to show STT transcripts and streamed LLM text sent to TTS.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         off (default), dpdfnet for noise, or voxlock to isolate one speaker.\n  VOXLOCK_VOICE_SAMPLE  Optional reference WAV with at least 3 seconds of the target voice.\n  VOXLOCK_MODEL_DIR  Directory containing the VoxLock INT8 export.\n  VOICE_VAD       provider (default), energy, or ten (local Sherpa-ONNX TEN-VAD).\n  TEN_VAD_THRESHOLD  Speech probability for TEN-VAD (default 0.35).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (local).\n  SHERPA_STT_MODEL  kroko-fr (default), nemotron, or a transducer JSON file.\n  LLM_PROVIDER    llamacpp (default) or anthropic.\n  LLM_MODEL       Local GGUF path or Hugging Face reference for llama.cpp, or Anthropic model ID.\n  TTS_PROVIDER    elevenlabs (default), gradium, sherpa-onnx (Kokoro), or pocket.\n  TTS_VOICE       ff_siwis for Kokoro or estelle/fabien for French Pocket.\n  TTS_MODEL_DIR   Path to a compatible local TTS export.\n  --sample-local-tts  Write a French voice sample without opening the microphone.\n  --check-stt-model  Load the selected Sherpa model and decode silence without opening a microphone.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder | --profile | --enrol | --check-stt-model | --sample-local-tts OUTPUT.wav]\n  VOICE_GREETING  Words spoken on connection.\n  VOICE_CUT_NOTE  Interruption guidance: brief (local default), full (hosted default), or off (omit playback metadata from the LLM).\n  VOICE_TRACE_TEXT  Set to 1 with --profile to show STT transcripts and streamed LLM text sent to TTS.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         off (default), dpdfnet for noise, or voxlock to isolate one speaker.\n  VOXLOCK_VOICE_SAMPLE  Use a different reference WAV for this conversation.\n  VOXLOCK_MODEL_DIR  Directory containing the VoxLock INT8 export.\n  VOICE_VAD       provider (default), energy, or ten (local Sherpa-ONNX TEN-VAD).\n  TEN_VAD_THRESHOLD  Speech probability for TEN-VAD (default 0.35).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (local).\n  SHERPA_STT_MODEL  kroko-fr (default), nemotron, or a transducer JSON file.\n  LLM_PROVIDER    llamacpp (default) or anthropic.\n  LLM_MODEL       Local GGUF path or Hugging Face reference for llama.cpp, or Anthropic model ID.\n  TTS_PROVIDER    elevenlabs (default), gradium, sherpa-onnx (Kokoro), or pocket.\n  TTS_VOICE       ff_siwis for Kokoro or estelle/fabien for French Pocket.\n  TTS_MODEL_DIR   Path to a compatible local TTS export.\n  --sample-local-tts  Write a French voice sample without opening the microphone.\n  --enrol         Read the displayed passage aloud to save a reusable VoxLock voice.\n  --check-stt-model  Load the selected Sherpa model and decode silence without opening a microphone.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }
-        _ => Err("usage: voice_channel [--reminder | --profile | --check-stt-model | --sample-local-tts OUTPUT.wav]".into()),
+        _ => Err("usage: voice_channel [--reminder | --profile | --enrol | --check-stt-model | --sample-local-tts OUTPUT.wav]".into()),
     }
 }
 
