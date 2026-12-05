@@ -105,8 +105,10 @@ The Teams provider (RFC Appendix A.6) is in Rust and in Python:
 `BotFrameworkTeamsProvider`, without botbuilder, beside the readers of an
 activity (`parse_teams_webhook`, `parse_teams_activity`, `is_bot_added`,
 `parse_teams_reactions`). The bot's token is roomkit-auth's Microsoft Entra
-identity; the conversation store stays RoomKit's, in Python. In Rust,
-`BotFrameworkTeams` is the core's `TeamsProvider`, the provider of its
+identity; the conversation store stays RoomKit's, in Python. It edits and
+deletes an activity it sent by the id Teams gave it (`updateActivity`,
+`deleteActivity`), so a Teams channel on it declares edits and deletes. In
+Rust, `BotFrameworkTeams` is the core's `TeamsProvider`, the provider of its
 `teams_channel`.
 
 The Telegram provider (RFC Appendix A.13) is in Rust and in Python:

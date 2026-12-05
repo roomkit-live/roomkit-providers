@@ -377,7 +377,7 @@ async fn replayed(calls: &[&str]) -> (usize, usize) {
 
 #[tokio::test]
 async fn every_send_is_made_as_python_makes_it() {
-    assert_eq!(replayed(&["teams_send"]).await, (23, 8));
+    assert_eq!(replayed(&["teams_send"]).await, (38, 8));
 }
 
 #[tokio::test]

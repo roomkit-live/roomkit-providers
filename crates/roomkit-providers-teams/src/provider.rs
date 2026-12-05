@@ -262,6 +262,13 @@ impl TeamsProvider for BotFrameworkTeams {
         self.sent(event, to)
     }
 
+    /// Edits with `updateActivity` and deletes with `deleteActivity` (RFC
+    /// Appendix A.6): Python's
+    /// `BotFrameworkTeamsProvider.changes_by_provider_message_id`.
+    fn changes_by_provider_message_id(&self) -> bool {
+        true
+    }
+
     fn verify_signature(&self, payload: &[u8], signature: &str) -> Result<bool, ChannelError> {
         Ok(Self::verify_signature(self, payload, signature))
     }

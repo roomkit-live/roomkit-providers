@@ -8,10 +8,11 @@
 //! charset=utf-8`. It waits 100 seconds at most to connect and for each
 //! read, msrest's. It is tried as urllib3 tries it under msrest's policy:
 //! up to three times more, after 0, 1.6 then 3.2 seconds, when no
-//! connection was made; a `GET` also when its answer was lost, or its
-//! status is one msrest tries again (408, 500, 502 to 504, 506 and above),
-//! after what its `Retry-After` says when it says a number of seconds. A
-//! `POST` that may have reached the connector is never sent twice.
+//! connection was made; a `GET`, a `PUT` or a `DELETE` also when its answer
+//! was lost, or its status is one msrest tries again (408, 500, 502 to 504,
+//! 506 and above), after what its `Retry-After` says when it says a number
+//! of seconds. A `POST` that may have reached the connector is never sent
+//! twice.
 //!
 //! What gives no answer fails in Python's words where the port can say
 //! them: the token's failures as botbuilder and MSAL word them; urllib3's
@@ -19,6 +20,7 @@
 
 use std::time::Duration;
 
+use reqwest::Method;
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use roomkit_auth::MicrosoftEntra;
 use roomkit_providers_client::failure::own;
@@ -166,11 +168,31 @@ impl Connector {
     ///
     /// # Errors
     ///
-    /// The bot's token that cannot be had, a call that got no answer after
-    /// its tries, or a `GET` answered a status msrest tries again past its
-    /// last try.
+    /// As [`called_as`](Self::called_as).
     pub(crate) async fn called(
         &self,
+        url: &reqwest::Url,
+        body: Option<&Value>,
+    ) -> Result<Answered, CallFailed> {
+        let method = if body.is_some() {
+            Method::POST
+        } else {
+            Method::GET
+        };
+        self.called_as(method, url, body).await
+    }
+
+    /// What the connector answers `method` of `url`, with `body` where it
+    /// has one.
+    ///
+    /// # Errors
+    ///
+    /// The bot's token that cannot be had, a call that got no answer after
+    /// its tries, or a call other than a `POST` answered a status msrest
+    /// tries again past its last try.
+    pub(crate) async fn called_as(
+        &self,
+        method: Method,
         url: &reqwest::Url,
         body: Option<&Value>,
     ) -> Result<Answered, CallFailed> {
@@ -188,16 +210,19 @@ impl Connector {
             body: body.as_deref().map(str::as_bytes),
             token: None,
         };
-        self.tried(call).await
+        self.tried(&method, call).await
     }
 
-    /// `call`, tried as urllib3 tries it.
-    async fn tried(&self, call: Call<'_>) -> Result<Answered, CallFailed> {
-        let get = call.body.is_none();
+    /// `call`, sent with `method`, tried as urllib3 tries it: a `POST` is
+    /// the one method it does not try again once it may have been sent.
+    async fn tried(&self, method: &Method, call: Call<'_>) -> Result<Answered, CallFailed> {
+        let idempotent = *method != Method::POST;
         let mut tries = Tries::default();
         loop {
-            let lost = match self.client.answer(call).await {
-                Ok(answered) if get && msrest_retries(answered.status) => Lost::Status(answered),
+            let lost = match self.client.answer_as(method, call).await {
+                Ok(answered) if idempotent && msrest_retries(answered.status) => {
+                    Lost::Status(answered)
+                }
                 Ok(answered) => return Ok(answered),
                 Err(failure) => {
                     let unsent = failure
@@ -210,7 +235,7 @@ impl Connector {
                 }
             };
             let wait = tries
-                .again(&lost, get)
+                .again(&lost, idempotent)
                 .ok_or_else(|| CallFailed::of("ClientRequestError", given_up(&lost)))?;
             self.client.wait(wait).await;
         }
@@ -248,10 +273,10 @@ impl Default for Tries {
 impl Tries {
     /// The wait before another try after `lost`, none when urllib3 gives
     /// up: a `POST` whose answer was lost is never tried again.
-    fn again(&mut self, lost: &Lost, get: bool) -> Option<Duration> {
+    fn again(&mut self, lost: &Lost, idempotent: bool) -> Option<Duration> {
         match lost {
             Lost::Transport { unsent: true, .. } => self.connect -= 1,
-            Lost::Transport { .. } if !get => return None,
+            Lost::Transport { .. } if !idempotent => return None,
             Lost::Transport { .. } => self.read -= 1,
             Lost::Status(_) => {}
         }
@@ -286,8 +311,8 @@ fn retry_after(headers: &HeaderMap) -> Option<f64> {
     (seconds > 0).then_some(f64::from(seconds))
 }
 
-/// Whether msrest tries a `GET` again after `status`: every status but
-/// those below 500 other than 408, and 501 and 505.
+/// Whether msrest tries a call other than a `POST` again after `status`:
+/// every status but those below 500 other than 408, and 501 and 505.
 fn msrest_retries(status: u16) -> bool {
     (status == 408 || status >= 500) && status != 501 && status != 505 && status < 999
 }
