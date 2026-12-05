@@ -19,13 +19,19 @@ pub(super) fn selected() -> Result<Option<Arc<dyn DenoiserProvider>>, ChannelErr
 fn voxlock() -> Result<Option<Arc<dyn DenoiserProvider>>, ChannelError> {
     use roomkit_providers_sherpa_onnx::SherpaOnnxDenoiserProvider;
     use std::path::PathBuf;
-    let reference = match env::var_os("VOXLOCK_VOICE_SAMPLE") {
-        Some(path) => PathBuf::from(path),
-        None => super::enrol::saved_path()?,
+    let reference = env::var_os("VOXLOCK_VOICE_SAMPLE")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .or_else(super::enrol::saved_path);
+    let Some(reference) = reference else {
+        eprintln!(
+            "Warning: no home directory for the VoxLock voice. Continuing without speaker isolation. Set VOXLOCK_VOICE_SAMPLE to a reference WAV."
+        );
+        return Ok(None);
     };
     if !reference.try_exists()? {
         eprintln!(
-            "Warning: no VoxLock voice at {}. Continuing without speaker isolation. Run voice_channel --enrol or set VOXLOCK_VOICE_SAMPLE to an existing WAV.",
+            "Warning: no VoxLock voice at {}. Continuing without speaker isolation. Run voice_channel --enrol for the default voice, or point VOXLOCK_VOICE_SAMPLE to an existing WAV.",
             reference.display()
         );
         return Ok(None);

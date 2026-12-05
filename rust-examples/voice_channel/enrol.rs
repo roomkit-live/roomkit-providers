@@ -16,13 +16,14 @@ use tokio::sync::mpsc;
 const PASSAGE: &str = "Ce matin, je prends le temps de parler calmement. La fenêtre est ouverte et je regarde les nuages passer dans le ciel.";
 const SECONDS: usize = 8;
 
-pub(super) fn saved_path() -> Result<PathBuf, ChannelError> {
-    let home = env::var_os("HOME").ok_or("set HOME to locate the saved VoxLock voice")?;
-    Ok(PathBuf::from(home).join("roomkit-audio/references/voxlock.wav"))
+pub(super) fn saved_path() -> Option<PathBuf> {
+    env::home_dir()
+        .filter(|home| home.is_absolute())
+        .map(|home| home.join("roomkit-audio/references/voxlock.wav"))
 }
 
 pub(super) async fn run() -> Result<(), ChannelError> {
-    let path = saved_path()?;
+    let path = saved_path().ok_or("cannot locate the home directory for the VoxLock voice")?;
     let rate = super::device::input_rate()?;
     let mic = LocalMicSource::new(
         CaptureOptions {
