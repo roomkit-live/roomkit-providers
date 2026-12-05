@@ -3,6 +3,7 @@ mod audio;
 mod config;
 mod flux;
 mod streaming;
+mod timing;
 mod transcript;
 pub use config::{DeepgramConfig, Endpointing};
 

@@ -58,6 +58,10 @@ async fn read(
         body: Some(&body),
         token: None,
     };
+    let mut first_text =
+        tracing::enabled!(target: "roomkit_providers_anthropic::latency", tracing::Level::DEBUG)
+            .then(std::time::Instant::now);
+    tracing::debug!(target: "roomkit_providers_anthropic::latency", "Claude request started");
     let mut answer = provider.client.stream(call).await?;
     let mut folding = Folding::new(&provider.config.model);
     let mut ready = Vec::new();
@@ -70,6 +74,12 @@ async fn read(
         let taken = folding.take(&data, &mut ready);
         // What an event gave before it failed is handed on first.
         for event in ready.drain(..) {
+            if matches!(&event, roomkit_ai::StreamEvent::TextDelta(delta) if !delta.text.is_empty())
+                && let Some(started) = first_text.take()
+            {
+                tracing::debug!(target: "roomkit_providers_anthropic::latency",
+                    request_to_text_ms = started.elapsed().as_millis(), "Claude first text");
+            }
             out.give(Ok(event)).await;
         }
         taken?;

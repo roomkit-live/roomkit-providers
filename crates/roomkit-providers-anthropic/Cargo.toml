@@ -20,6 +20,7 @@ categories = ["api-bindings"]
 replay = ["roomkit-providers-client/replay"]
 
 [dependencies]
+tracing.workspace = true
 # RoomKit's core: what a provider is, the request it is given and what it
 # answers; and how a text from outside is fenced and a name written.
 roomkit = { workspace = true }

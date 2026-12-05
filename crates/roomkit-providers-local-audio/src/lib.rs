@@ -229,6 +229,7 @@ impl VoiceBackend for LocalAudioBackend {
         })
     }
     fn interrupt(&self, session: &VoiceSession) {
+        tracing::debug!(target: "roomkit_providers_local_audio::latency", "Local speaker interrupt requested");
         if let Some(m) = self.media() {
             m.with_speaker(session, speaker::Speaker::interrupt);
         }

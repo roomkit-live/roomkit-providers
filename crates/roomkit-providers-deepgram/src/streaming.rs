@@ -1,5 +1,5 @@
 //! Feed audio and read hypotheses concurrently until Deepgram drains `CloseStream`.
-use super::{DeepgramSttProvider, audio::Pcm, flux, transcript};
+use super::{DeepgramSttProvider, audio::Pcm, flux, timing::StreamTiming, transcript};
 use futures_util::{
     SinkExt, StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -32,9 +32,13 @@ pub(super) fn recognize<'a>(
             config.stream_url(&provider.streaming_url, language, pcm)
         };
         let auth = format!("Token {}", provider.config.api_key);
+        let mut timing = StreamTiming::start(pcm);
         let mut socket = dial(url.as_str(), "authorization", &auth, "Deepgram").await?;
+        if let Some(t) = &timing {
+            t.connected();
+        }
         let ended = first.is_final;
-        send_audio(&mut socket, first).await?;
+        send_audio(&mut socket, first, &mut timing).await?;
         let mut state = Session {
             socket,
             audio,
@@ -42,6 +46,7 @@ pub(super) fn recognize<'a>(
             ended,
             provider,
             pending_word_end: [None; 2],
+            timing,
         };
         if ended {
             state.close_input().await?;
@@ -64,9 +69,17 @@ async fn first_samples(audio: &mut Audio<'_>) -> Result<Option<AudioChunk>, Chan
     Ok(None)
 }
 
-async fn send_audio(socket: &mut Socket, chunk: AudioChunk) -> Result<(), ChannelError> {
+async fn send_audio(
+    socket: &mut Socket,
+    chunk: AudioChunk,
+    timing: &mut Option<StreamTiming>,
+) -> Result<(), ChannelError> {
     if !chunk.data.is_empty() {
+        let bytes = chunk.data.len();
         socket.send(Message::Binary(chunk.data)).await?;
+        if let Some(t) = timing {
+            t.sent(bytes);
+        }
     }
     Ok(())
 }
@@ -77,6 +90,7 @@ struct Session<'a> {
     pcm: Pcm,
     ended: bool,
     provider: &'a DeepgramSttProvider,
+    timing: Option<StreamTiming>,
     pending_word_end: [Option<f64>; 2],
 }
 
@@ -106,6 +120,7 @@ impl Session<'_> {
                         Message::Close(_) => return Ok(None),
                         Message::Text(text) => {
                             if let Some(result) = decode(&text, self.provider.supports_diarization(), &mut self.pending_word_end)? {
+                                if let Some(t) = &mut self.timing { t.received(&result); }
                                 return Ok(Some((result, self)));
                             }
                         }
@@ -120,7 +135,7 @@ impl Session<'_> {
                                 return Err("Deepgram STT requires a fixed sample format per stream".into());
                             }
                             self.ended = chunk.is_final;
-                            send_audio(&mut self.socket, chunk).await?;
+                            send_audio(&mut self.socket, chunk, &mut self.timing).await?;
                         }
                         None => self.ended = true,
                     }
