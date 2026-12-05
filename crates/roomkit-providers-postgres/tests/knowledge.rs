@@ -739,3 +739,53 @@ asyncio.run(main())
         metadata(json!({"id": "py", "nested": {"tag": "thé"}}))
     );
 }
+
+/// Python: `test_a_value_the_driver_refuses_in_a_document_is_never_shown`
+/// (RMK-2568): a document whose content or metadata text holds a NUL is refused
+/// as Python's `ValueError`, "a document holds a value the database refuses"
+/// and the SQLSTATE, never the value, nothing of the driver's error kept as a
+/// cause; nothing is written. Python's third case, a lone surrogate, no Rust
+/// text can hold.
+#[tokio::test]
+async fn a_value_the_database_refuses_in_a_document_is_never_shown() {
+    let Some((schema, source)) = fresh("english").await else {
+        return;
+    };
+    let cases = [
+        ("s3cr3t-token\u{0}", json!({"id": "d1"}), "22021"),
+        (
+            "Refunds",
+            json!({"id": "d2", "note": "s3cr3t-token\u{0}"}),
+            "22P05",
+        ),
+    ];
+    for (content, held, code) in cases {
+        let refused = index(&source, content, held).await.unwrap_err();
+        let as_value = refused
+            .downcast_ref::<StoreError>()
+            .is_some_and(|error| matches!(error, StoreError::Value(_)));
+        assert_eq!(
+            (
+                refused.to_string(),
+                as_value,
+                refused.source().is_none(),
+                format!("{refused:?}").contains("s3cr3t-token")
+            ),
+            (
+                format!("a document holds a value the database refuses ({code})"),
+                true,
+                true,
+                false
+            ),
+            "{code}"
+        );
+    }
+    let written: i64 = schema
+        .client()
+        .await
+        .query_one("SELECT count(*) FROM knowledge_documents", &[])
+        .await
+        .unwrap()
+        .get(0);
+    assert_eq!(written, 0);
+}
