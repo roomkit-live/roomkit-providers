@@ -24,8 +24,8 @@ use roomkit::model::{
     TextContent, Timestamp, Verification, VerificationRequest,
 };
 use roomkit::store::{
-    CommitEventOptions, GetVerificationOptions, LinkAddressOptions, ListEventsOptions,
-    PatchRoomMetadataOptions, ResolveIdentityOptions, UnlinkAddressOptions,
+    CommitEventOptions, FindRoomIdByChannelOptions, GetVerificationOptions, LinkAddressOptions,
+    ListEventsOptions, PatchRoomMetadataOptions, ResolveIdentityOptions, UnlinkAddressOptions,
 };
 use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider};
 use roomkit::{ConversationStore, StoreError};
@@ -341,6 +341,25 @@ async fn the_lookups_markers_and_deletes_are_refused(store: &PostgresStore) {
     assert_withheld("remove_binding", removed, &refused("a binding", "22021"));
 }
 
+/// The reads of a room by its id or its channel and of an event by its key,
+/// each refused a NUL in a text.
+async fn the_reads_by_an_id_or_a_key_are_refused(store: &PostgresStore) {
+    let read = store.get_room(&RoomId::new(nul_text()).unwrap()).await;
+    assert_withheld("get_room", read, &refused("a room", "22021"));
+    let channel_id = ChannelId::new(nul_text()).unwrap();
+    let options = FindRoomIdByChannelOptions::default();
+    let found = store.find_room_id_by_channel(&channel_id, options).await;
+    let words = refused("a room", "22021");
+    assert_withheld("find_room_id_by_channel", found, &words);
+    let words = refused("an event", "22021");
+    let held = store.check_idempotency(&room_id(), &nul_text(), None).await;
+    assert_withheld("check_idempotency", held, &words);
+    let read = store
+        .get_event_by_idempotency_key(&room_id(), &nul_text(), Some(&channel()))
+        .await;
+    assert_withheld("get_event_by_idempotency_key", read, &words);
+}
+
 /// A verification request of the room r1, under `id`.
 fn verification_request(id: &str) -> VerificationRequest {
     let at: Timestamp = "2026-01-01T12:00:00Z".parse().unwrap();
@@ -394,11 +413,12 @@ async fn the_verification_writes_are_refused(store: &PostgresStore, held: &Verif
 }
 
 /// Python: `test_a_value_postgres_refuses_is_named_by_its_record_never_quoted`
-/// (RMK-2542): each write of a room, its private state, a binding, a
-/// participant, an identity or its addresses, a task, an observation, a
-/// verification or a verification request, a read marker's, a delete by an id
-/// and a read of an identity by its address the database refuses a value of
-/// is refused naming the record and the SQLSTATE; nothing is written.
+/// (RMK-2542): a write of a room, its private state, a binding, a participant,
+/// an identity or its addresses, a task, an observation, a verification, a
+/// verification request or a read marker, a delete by an id, and a read by an
+/// id, an address, a channel or a key, each given a value the database
+/// refuses, is refused naming the record and the SQLSTATE; nothing is
+/// written.
 #[tokio::test]
 async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     let Some((_schema, store, provider)) = reporting().await else {
@@ -426,6 +446,7 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     the_address_writes_are_refused(&store).await;
     the_verification_writes_are_refused(&store, &request).await;
     the_lookups_markers_and_deletes_are_refused(&store).await;
+    the_reads_by_an_id_or_a_key_are_refused(&store).await;
     drop(capture);
 
     assert_eq!(logs.containing(SECRET), Vec::<String>::new());
@@ -456,6 +477,8 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
             said("delete_room", "a room", "22021"),
             said("delete_participant", "a participant", "22021"),
             said("remove_binding", "a binding", "22021"),
+            said("get_room", "a room", "22021"),
+            said("get_event_by_idempotency_key", "an event", "22021"),
         ]
     );
     assert_eq!(store.get_room(&room_id()).await.unwrap(), held);

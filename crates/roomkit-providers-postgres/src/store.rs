@@ -326,7 +326,11 @@ impl ConversationStore for PostgresStore {
     async fn get_room(&self, room_id: &RoomId) -> Result<Option<Room>, StoreError> {
         self.spanned("get_room", "rooms", async {
             let client = self.client().await?;
-            decoded_after_the_span(rooms::get(&*client, room_id).await)
+            decoded_after_the_span(
+                rooms::get(&*client, room_id)
+                    .await
+                    .map_err(values_withheld("a room")),
+            )
         })
         .await?
     }
@@ -448,7 +452,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Vec<RoomId>, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(lookups::find_ids_by_channel(&*client, channel_id, &options).await?)
+            Ok(lookups::find_ids_by_channel(&*client, channel_id, &options)
+                .await
+                .map_err(values_withheld("a room"))?)
         })
         .await
     }
@@ -852,7 +858,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<bool, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(events::key_held(&*client, room_id, channel_id, key).await?)
+            Ok(events::key_held(&*client, room_id, channel_id, key)
+                .await
+                .map_err(values_withheld("an event"))?)
         })
         .await
     }
@@ -865,7 +873,11 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Option<RoomEvent>, StoreError> {
         self.spanned("get_event_by_idempotency_key", "events", async {
             let client = self.client().await?;
-            decoded_after_the_span(events::by_key(&*client, room_id, channel_id, key).await)
+            decoded_after_the_span(
+                events::by_key(&*client, room_id, channel_id, key)
+                    .await
+                    .map_err(values_withheld("an event")),
+            )
         })
         .await?
     }

@@ -16,9 +16,10 @@ nothing has been released yet.
   This covers the writes of an event, a room, its private state, a
   binding, a participant, an identity and its addresses, a task, an
   observation, a verification, a verification request and a read marker,
-  the deletes of a room, a participant and a binding, and the read of an
-  identity by its address; nothing of the driver's error is kept, as a
-  cause or in a span.
+  the deletes of a room, a participant and a binding, and the reads of an
+  identity by its address, of a room by its id or its channel and of an
+  event by its key; nothing of the driver's error is kept, as a cause or
+  in a span.
 
 - The SQLite store refuses a rewrite onto an index or an idempotency key
   another event of its room holds with `EventIndexTaken` or
