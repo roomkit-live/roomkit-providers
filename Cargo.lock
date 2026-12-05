@@ -5540,9 +5540,11 @@ dependencies = [
 name = "roomkit-providers-sherpa-onnx"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "futures-util",
  "roomkit",
  "sha2 0.11.3",
  "sherpa-onnx",
+ "tokio",
  "tracing",
 ]
 

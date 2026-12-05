@@ -86,6 +86,7 @@ impl Profile {
             .with_target("roomkit_providers_anthropic::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_deepgram::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_deepgram::endpoint", LevelFilter::DEBUG)
+            .with_target("roomkit_providers_sherpa_onnx::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_gradium::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_local_audio::latency", LevelFilter::DEBUG);
         tracing_subscriber::registry()

@@ -17,16 +17,7 @@ fn dpdfnet() -> Result<Arc<dyn DenoiserProvider>, ChannelError> {
     let model = if let Some(path) = env::var_os("DENOISE_MODEL") {
         PathBuf::from(path)
     } else {
-        let models = env::var_os("ROOMKIT_MODELS_DIR")
-            .map(PathBuf::from)
-            .or_else(|| {
-                env::var_os("XDG_CACHE_HOME")
-                    .map(PathBuf::from)
-                    .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".cache")))
-                    .map(|p| p.join("roomkit/models"))
-            })
-            .ok_or("set DENOISE_MODEL to dpdfnet2.onnx")?;
-        models.join("dpdfnet2/dpdfnet2.onnx")
+        super::model_cache()?.join("dpdfnet2/dpdfnet2.onnx")
     };
     let provider = SherpaOnnxDenoiserProvider::dpdfnet2(&model).map_err(|error|
         format!("DPDFNet2 at {}: {error}. Install with python -m roomkit.local_models download dpdfnet2", model.display()))?;

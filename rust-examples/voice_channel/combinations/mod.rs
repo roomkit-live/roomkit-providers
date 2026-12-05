@@ -1,4 +1,6 @@
 //! Run a recorded microphone turn through each provider pairing and a room.
+#[cfg(feature = "sherpa-onnx")]
+mod kroko;
 mod peers;
 use super::*;
 use bytes::Bytes;

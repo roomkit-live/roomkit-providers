@@ -58,6 +58,7 @@ fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
 
 fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
     match name {
+        "sherpa-onnx" => super::kroko::open(),
         "deepgram" => Ok(Arc::new(deepgram::open()?)),
         "gradium" => {
             let mut config = GradiumSttConfig::new(env::var("GRADIUM_API_KEY")?);
@@ -77,7 +78,7 @@ fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
             );
             Ok(Arc::new(GradiumSttProvider::new(config)?))
         }
-        _ => Err("STT_PROVIDER must be deepgram or gradium".into()),
+        _ => Err("STT_PROVIDER must be deepgram, gradium, or sherpa-onnx".into()),
     }
 }
 
