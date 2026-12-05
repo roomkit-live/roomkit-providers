@@ -55,6 +55,9 @@ const ONE_TRY: Rule = Rule {
 pub(crate) struct CallFailed {
     pub(crate) class: &'static str,
     pub(crate) words: String,
+    /// Whether the call's last try got no answer in time: what Python reads
+    /// as a `ReadTimeout` in the error's chain.
+    pub(crate) timed_out: bool,
 }
 
 impl CallFailed {
@@ -63,6 +66,7 @@ impl CallFailed {
         Self {
             class,
             words: words.into(),
+            timed_out: false,
         }
     }
 
@@ -179,7 +183,8 @@ impl Connector {
         } else {
             Method::GET
         };
-        self.called_as(method, url, body).await
+        let answer = self.called_as(method, url, body).await?;
+        Ok(answer.answered)
     }
 
     /// What the connector answers `method` of `url`, with `body` where it
@@ -195,7 +200,7 @@ impl Connector {
         method: Method,
         url: &reqwest::Url,
         body: Option<&Value>,
-    ) -> Result<Answered, CallFailed> {
+    ) -> Result<Answer, CallFailed> {
         let token = self.entra.access_token().await;
         let token = token.map_err(|error| token_failed(&error, self.entra.authority()))?;
         let headers = headers_of(token.expose_secret(), body.is_some())?;
@@ -215,15 +220,21 @@ impl Connector {
 
     /// `call`, sent with `method`, tried as urllib3 tries it: a `POST` is
     /// the one method it does not try again once it may have been sent.
-    async fn tried(&self, method: &Method, call: Call<'_>) -> Result<Answered, CallFailed> {
+    async fn tried(&self, method: &Method, call: Call<'_>) -> Result<Answer, CallFailed> {
         let idempotent = *method != Method::POST;
         let mut tries = Tries::default();
+        let mut after_a_timeout = false;
         loop {
             let lost = match self.client.answer_as(method, call).await {
                 Ok(answered) if idempotent && msrest_retries(answered.status) => {
                     Lost::Status(answered)
                 }
-                Ok(answered) => return Ok(answered),
+                Ok(answered) => {
+                    return Ok(Answer {
+                        answered,
+                        after_a_timeout,
+                    });
+                }
                 Err(failure) => {
                     let unsent = failure
                         .transport_of()
@@ -234,12 +245,29 @@ impl Connector {
                     Lost::Transport { unsent, timed_out }
                 }
             };
-            let wait = tries
-                .again(&lost, idempotent)
-                .ok_or_else(|| CallFailed::of("ClientRequestError", given_up(&lost)))?;
+            let read_timed_out = matches!(
+                lost,
+                Lost::Transport {
+                    timed_out: true,
+                    unsent: false
+                }
+            );
+            let Some(wait) = tries.again(&lost, idempotent) else {
+                let mut failed = CallFailed::of("ClientRequestError", given_up(&lost));
+                failed.timed_out = read_timed_out;
+                return Err(failed);
+            };
+            after_a_timeout |= read_timed_out;
             self.client.wait(wait).await;
         }
     }
+}
+
+/// A call's answer, and whether it was sent again after a try whose read
+/// timed out: what urllib3's retry history on Python's answer records.
+pub(crate) struct Answer {
+    pub(crate) answered: Answered,
+    pub(crate) after_a_timeout: bool,
 }
 
 /// What a try lost.

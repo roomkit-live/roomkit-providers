@@ -75,7 +75,7 @@ impl BotFrameworkTeams {
         event: &RoomEvent,
     ) -> ProviderResult {
         if let Some(change) = Change::of(&event.content) {
-            return self.changed(reference, change).await;
+            return self.changed(reference, change, event.id.as_str()).await;
         }
         let text = text_of(&event.content);
         // Python's `event.channel_data.thread_id`, when it is not empty.
@@ -116,7 +116,7 @@ pub(crate) struct Conversation {
     /// The reference, as botbuilder writes it.
     pub(crate) reference: Map<String, Value>,
     /// The conversation's id.
-    id: String,
+    pub(crate) id: String,
     /// The URL of the connector that serves it.
     service: String,
 }

@@ -18,7 +18,7 @@ use std::time::Instant;
 use reqwest::Method;
 use roomkit_core::model::{EventContent, ProviderResult};
 use roomkit_providers_client::Answered;
-use roomkit_providers_client::delivery::{failed, final_refusal, record_send_ms};
+use roomkit_providers_client::delivery::{failed, final_refusal, json_of, record_send_ms};
 use serde_json::{Map, Value};
 
 use crate::connector::CallFailed;
@@ -27,6 +27,21 @@ use crate::send::{Conversation, address, refused_words, taken_id};
 
 /// The statuses the connector answers a delete it takes with.
 const DELETED: [u16; 2] = [200, 202];
+
+/// The connector's code for an activity it no longer holds ("Message
+/// doesn't exist or it is deleted", Microsoft Teams' status codes from bot
+/// conversational APIs): Python's `_ALREADY_DELETED`.
+const ALREADY_DELETED: &str = "ActivityNotFoundInConversation";
+
+/// How far a delete went: Python's `Deleting`, its `deleted` and its
+/// `timed_out`.
+#[derive(Default)]
+struct Deletes {
+    /// The activities the connector deleted.
+    deleted: usize,
+    /// Whether the delete of the first activity timed out.
+    timed_out: bool,
+}
 
 /// What an edit or a delete asks of Teams.
 pub(crate) enum Change<'a> {
@@ -72,12 +87,17 @@ impl BotFrameworkTeams {
     /// the store keeps it: Python's `_change` once the store was read. A
     /// success names the first activity and is measured as a send is. Once
     /// one activity is deleted, a failure is final, as a retry would delete
-    /// it again. A change Teams cannot make is refused with
-    /// `unsupported_change`.
+    /// it again. An activity already deleted counts as deleted after a try
+    /// that timed out (HITL 27ccc950), when this try of the change of
+    /// `event_id` retries one whose delete in that conversation timed out,
+    /// or when the connector
+    /// was asked again after a read that timed out. A change Teams cannot
+    /// make is refused with `unsupported_change`.
     pub(crate) async fn changed(
         &self,
         kept: &Map<String, Value>,
         change: Change<'_>,
+        event_id: &str,
     ) -> ProviderResult {
         let (first, ids) = match change {
             Change::Unsupported => return final_refusal("unsupported_change"),
@@ -88,11 +108,18 @@ impl BotFrameworkTeams {
         // conversation on, whatever the turn does with it.
         let replied = self.continuation_id();
         let started = Instant::now();
-        let mut deleted = 0;
+        let mut deletes = Deletes::default();
         let outcome = match (Conversation::of(kept), change) {
             (Err(failure), _) => Err(failure),
             (Ok(at), Change::Update { id, text }) => self.updated(&at, id, text, &replied).await,
-            (Ok(at), _) => self.deleted(&at, ids, &mut deleted).await,
+            (Ok(at), _) => {
+                let retried = self.timed_out.retried(&at.id, event_id);
+                let outcome = self.deleted(&at, ids, retried, &mut deletes).await;
+                if deletes.timed_out {
+                    self.timed_out.timed_out(&at.id, event_id);
+                }
+                outcome
+            }
         };
         let Err(CallFailed { words, .. }) = outcome else {
             record_send_ms(NAME, started);
@@ -101,7 +128,7 @@ impl BotFrameworkTeams {
             return result;
         };
         let mut result = failed(words);
-        if deleted > 0 {
+        if deletes.deleted > 0 {
             result
                 .metadata
                 .insert("retryable".to_owned(), Value::Bool(false));
@@ -127,27 +154,47 @@ impl BotFrameworkTeams {
         activity.insert("replyToId".to_owned(), Value::from(replied));
         let activity = Value::Object(activity);
         let connector = self.connector();
-        let answered = connector.called_as(Method::PUT, &url, Some(&activity));
-        taken_id(&answered.await?).map(|_| ())
+        let answer = connector.called_as(Method::PUT, &url, Some(&activity));
+        taken_id(&answer.await?.answered).map(|_| ())
     }
 
     /// `DELETE`s each activity `ids` of the conversation `at`, in order,
-    /// `deleted` counting those the connector took: botbuilder's
-    /// `delete_activity`, once for each.
+    /// `deletes` counting those the connector took: botbuilder's
+    /// `delete_activity`, once for each. An activity the connector no
+    /// longer holds counts as deleted after a try that timed out: the first
+    /// when `retried` says this try retries one whose delete timed out, any
+    /// when the connector was asked again after a read that timed out.
     async fn deleted(
         &self,
         at: &Conversation,
         ids: &[String],
-        deleted: &mut usize,
+        retried: bool,
+        deletes: &mut Deletes,
     ) -> Result<(), CallFailed> {
         for id in ids {
             let url = at.activity_url(id)?;
-            let answered = self.connector().called_as(Method::DELETE, &url, None);
-            gone(&answered.await?)?;
-            *deleted += 1;
+            let asked = self.connector().called_as(Method::DELETE, &url, None);
+            let answer = asked.await.inspect_err(|failure| {
+                deletes.timed_out = deletes.deleted == 0 && failure.timed_out;
+            })?;
+            if let Err(refused) = gone(&answer.answered) {
+                let after_a_timeout = (retried && deletes.deleted == 0) || answer.after_a_timeout;
+                if !(after_a_timeout && already_deleted(&answer.answered)) {
+                    return Err(refused);
+                }
+            }
+            deletes.deleted += 1;
         }
         Ok(())
     }
+}
+
+/// Whether `answered` is the connector's answer to an activity it no longer
+/// holds, by its error's code: Python's `_code_of`.
+fn already_deleted(answered: &Answered) -> bool {
+    let error = json_of(&answered.body).and_then(|body| body.get("error").cloned());
+    let code = error.as_ref().and_then(|error| error.get("code"));
+    code.and_then(Value::as_str) == Some(ALREADY_DELETED)
 }
 
 /// Whether the connector took a delete, as msrest reads its answer; its
