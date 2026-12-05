@@ -25,7 +25,6 @@ use roomkit_providers_client::Client;
 pub(crate) use roomkit_providers_client::harness::fake;
 use roomkit_providers_client::harness::{Fixture, Replays, replayed_or_named};
 pub(crate) use roomkit_providers_client::harness::{drained, let_pass, poll_once};
-use roomkit_providers_python_forms::Form;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -146,6 +145,7 @@ async fn every_listing_case_replays_as_python_or_is_named() {
 #[tokio::test]
 async fn the_seam_of_a_replay_outside_the_crate_does_as_this_one() {
     use roomkit_ai::AiProvider as _;
+    use roomkit_providers_python_forms::Form as _;
 
     use self::fake::Fake;
 
