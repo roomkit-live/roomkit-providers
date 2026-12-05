@@ -789,3 +789,37 @@ async fn a_value_the_database_refuses_in_a_document_is_never_shown() {
         .get(0);
     assert_eq!(written, 0);
 }
+
+/// Python: `test_a_value_the_driver_refuses_in_a_search_is_never_shown`
+/// (RMK-2568): a search whose query or room holds a NUL, which the server
+/// refuses (22021), fails as Python's `ValueError`, "a document holds a value
+/// the database refuses (22021)", never as the driver's error a caller may
+/// retry, nothing of it kept as a cause.
+#[tokio::test]
+async fn a_value_the_database_refuses_in_a_search_is_never_shown() {
+    let Some((_schema, source)) = fresh("english").await else {
+        return;
+    };
+    let nul = "s3cr3t-token\u{0}";
+    for (query, room_id) in [(nul, None), ("refund", Some(RoomId::new(nul).unwrap()))] {
+        let refused = source
+            .search(
+                query,
+                SearchOptions {
+                    room_id,
+                    ..SearchOptions::default()
+                },
+            )
+            .await
+            .unwrap_err();
+        let as_value = refused.downcast_ref::<StoreError>().is_some_and(|error| {
+            matches!(error, StoreError::Value(words)
+                if words == "a document holds a value the database refuses (22021)")
+        });
+        assert_eq!(
+            (as_value, refused.source().is_none()),
+            (true, true),
+            "{query:?}: {refused:?}"
+        );
+    }
+}
