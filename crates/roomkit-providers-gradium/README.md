@@ -48,7 +48,7 @@ defaults to mono PCM16 at 16 kHz. Set `voice_id` to choose a voice.
 
 ## Try it with a headset
 
-Export `ANTHROPIC_API_KEY` and the keys of the two speech providers you select.
+Export the keys for the speech providers you select. The voice example uses a local LLM by default.
 Set `STT_PROVIDER` and `TTS_PROVIDER` separately in the
 [voice channel example](../../rust-examples/voice_channel/main.rs).
 `GRADIUM_REGION` defaults to `us` and also accepts `eu`. `GRADIUM_VOICE_ID`

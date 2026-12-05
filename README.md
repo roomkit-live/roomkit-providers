@@ -377,15 +377,17 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 
 ## Standalone speech examples
 
-### Talk to Claude with Deepgram and ElevenLabs
+### Talk to a local LFM3 model with Deepgram and ElevenLabs
 
-The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a headset and one AI channel in a room. Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`, then run:
+The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a headset and one AI channel in a room. Export `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`, then run:
 
 ```sh
 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel
 ```
 
-The example first calls `voice.say()` to speak a greeting through ElevenLabs. Set `VOICE_GREETING` to choose the words. Then speak normally to start a conversation with Claude.
+The example loads [LiquidAI LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) locally through llama.cpp before it opens the microphone. The first run downloads the server and Q4_K_M weights if needed. Set `LLM_MODEL` to a local GGUF path or a Hugging Face reference to use another model. Set `LLM_PROVIDER=anthropic` and export `ANTHROPIC_API_KEY` to use Claude Haiku instead.
+
+The example calls `voice.say()` to speak a greeting through ElevenLabs. Set `VOICE_GREETING` to choose the words. Then speak normally. The AI channel streams its reply into synthesis.
 
 WebRTC echo cancellation is enabled by default in this build. Speak over a reply to interrupt it. Use `AEC=0` to disable cancellation with headphones. Set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to select a device by name. Recognition defaults to French with Deepgram Nova-3. Set `STT_LANGUAGE` to choose another language.
 
@@ -421,14 +423,14 @@ cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example
 
 - `handshake_ms` measures the Deepgram WebSocket opening after the first mic block. Compare its completion timestamp with caller speech; it can overlap the greeting. The connection normally serves multiple turns.
 - `last_word_write_to_endpoint_ms` measures from the local WebSocket write containing the recognizer's last word end to receipt of its end-of-turn signal. It includes the silence and network delay. A recognizer that omits word times leaves this field out. The gap between this endpoint and RoomKit accepting the transcript shows any additional local wait.
-- `request_to_text_ms` ends at Claude's first nonempty text delta. `playback_wait_ms` shows any wait to start the reply stream. `tts_to_pcm_ms` covers the selected TTS connection and synthesis to the first PCM chunk. Greeting PCM is labeled separately.
+- `room_to_text_ms` measures from the accepted transcript to the first nonblank model text consumed by the TTS provider. With Anthropic, `request_to_text_ms` ends at Claude's first nonempty text delta. `playback_wait_ms` shows any wait to start the reply stream. `tts_to_pcm_ms` covers the selected TTS connection and synthesis to the first PCM chunk. Greeting PCM is labeled separately.
 - `pcm_to_output_ms` ends at the first device callback observed with newly rendered reply samples. `last_mic_sound_to_output_ms` estimates the perceived pause using the last post-AEC microphone block above −40 dBFS. Noise and residual echo can move that estimate. `room_to_output_ms` starts at the accepted transcript.
 
 To hear a proactive reminder, run the same example with `--reminder` and ask for a short poem.
 When the first reply reaches the speaker, the application calls `kit.deliver()` with
-`WaitForIdle`. After playback and a one-second buffer, Claude tells you your tea is ready
+`WaitForIdle`. After playback and a one-second buffer, the assistant tells you your tea is ready
 in the language of the conversation. The idle wait is capped at two minutes. The terminal shows the caller’s transcript, the assistant’s response, interruptions and speaker playback. Keep talking after the reminder or press Ctrl+C to quit. The [delivery call](rust-examples/voice_channel/reminder.rs)
-sets the voice channel as the transport and addresses Claude.
+sets the voice channel as the transport and addresses the assistant.
 
 ```sh
 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel -- --reminder

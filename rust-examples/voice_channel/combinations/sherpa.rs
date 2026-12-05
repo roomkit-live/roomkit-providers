@@ -73,7 +73,7 @@ async fn replay(
     expected: &str,
     local_vad: bool,
 ) -> Result<(), ChannelError> {
-    let (tts, writer) = peers::serve(Vendor::GradiumTts).await?;
+    let (tts, writer) = peers::serve(Vendor::GradiumTts(Some("Hello there."))).await?;
     let speaker = Arc::new(HeldOutput::default());
     let id = ChannelId::new("voice")?;
     let voice = VoiceChannel::new(

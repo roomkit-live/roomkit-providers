@@ -62,7 +62,14 @@ impl TtsProvider for Measured {
     ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
         let turn = self.1.state().turn.take();
         let queued = Instant::now();
-        let audio = self.0.synthesize_stream_input(text, voice, context);
+        let mut first_text = turn.clone();
+        let text = text.inspect_ok(move |delta| {
+            if !delta.trim().is_empty() && let Some(t) = first_text.take() {
+                tracing::debug!(target: TARGET, turn = t.number,
+                    room_to_text_ms = t.accepted.elapsed().as_millis(), "First model text delivered to TTS");
+            }
+        });
+        let audio = self.0.synthesize_stream_input(text.boxed(), voice, context);
         // The channel can queue this stream behind another speaker write.
         futures_util::stream::once(async move { self.measure_reply(turn, queued, audio) })
             .flatten()

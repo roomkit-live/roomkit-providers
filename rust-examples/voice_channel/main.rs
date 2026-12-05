@@ -4,6 +4,7 @@
     reason = "tell the caller when the microphone is ready"
 )]
 
+mod assistant;
 mod capture;
 #[path = "../shared/voice_deepgram.rs"]
 mod deepgram;
@@ -25,8 +26,6 @@ use roomkit::{
     model::{ChannelId, ParticipantId},
     voice::{VoiceBackend, VoiceChannelSession, VoiceSession, VoiceSessionOptions},
 };
-use roomkit_ai::{AiChannel, AiChannelOptions};
-use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_local_audio::LocalAudioBackend;
 use std::{env, sync::Arc};
 
@@ -54,7 +53,7 @@ async fn main() -> Result<(), ChannelError> {
         [flag] if flag == "--reminder" => run(true, false).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder | --profile | --check-stt-model]\n  VOICE_GREETING  Words spoken on connection.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (local).\n  SHERPA_STT_MODEL  kroko-fr (default), nemotron, or a transducer JSON file.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --check-stt-model  Load the selected Sherpa model and decode silence without opening a microphone.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder | --profile | --check-stt-model]\n  VOICE_GREETING  Words spoken on connection.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (local).\n  SHERPA_STT_MODEL  kroko-fr (default), nemotron, or a transducer JSON file.\n  LLM_PROVIDER    llamacpp (default) or anthropic.\n  LLM_MODEL       Local GGUF path or Hugging Face reference for llama.cpp, or Anthropic model ID.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --check-stt-model  Load the selected Sherpa model and decode silence without opening a microphone.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }
@@ -65,7 +64,7 @@ async fn main() -> Result<(), ChannelError> {
 async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError> {
     let kit = RoomKit::new(RoomKitOptions::default());
     let mic = ChannelId::new("voice")?;
-    let claude = ChannelId::new("claude")?;
+    let assistant = ChannelId::new("assistant")?;
     let backend = Arc::new(device::open(false)?);
     if reminder_enabled {
         diagnostics::observe(&kit, &backend)?;
@@ -78,10 +77,10 @@ async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError
         speech::options(Arc::<LocalAudioBackend>::clone(&backend), profile.as_ref())?,
     )?;
     kit.register_channel(framework_aware(voice.clone()))?;
-    kit.register_channel(assistant(claude.clone())?)?;
+    assistant::register(&kit, assistant.clone()).await?;
 
     let room = kit.create_room(CreateRoomOptions::default()).await?.id;
-    kit.attach_channel(&room, &claude, AttachChannelOptions::default())
+    kit.attach_channel(&room, &assistant, AttachChannelOptions::default())
         .await?;
     let binding = kit
         .attach_channel(&room, &mic, AttachChannelOptions::default())
@@ -94,8 +93,11 @@ async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError
         VoiceSessionOptions::default(),
     ));
     let input = voice.bind_session(Arc::clone(&session), &room, binding)?;
-    let reminder = reminder_enabled
-        .then(|| Box::pin(reminder::on_first_reply(&kit, &backend, &session, &claude)));
+    let reminder = reminder_enabled.then(|| {
+        Box::pin(reminder::on_first_reply(
+            &kit, &backend, &session, &assistant,
+        ))
+    });
     let conversation = listen(&voice, &backend, &session, &input, reminder).await;
     let closed = kit.close().await;
     conversation.and(closed.map_err(Into::into))
@@ -135,20 +137,4 @@ async fn listen(
         Ok(())
     };
     reminder::while_listening(listening, greet_and_remind).await
-}
-
-fn assistant(id: ChannelId) -> Result<AiChannel<Anthropic>, ChannelError> {
-    let model = Anthropic::new(AnthropicConfig::new(
-        env::var("ANTHROPIC_API_KEY")?,
-        "claude-haiku-5-5",
-    ))?;
-    Ok(AiChannel::new(
-        id,
-        model,
-        AiChannelOptions {
-            reasoning_effort: Some("low".into()),
-            system_prompt: Some("Reply briefly in the caller's language.".into()),
-            ..Default::default()
-        },
-    )?)
 }

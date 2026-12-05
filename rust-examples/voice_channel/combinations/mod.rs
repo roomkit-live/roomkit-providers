@@ -9,7 +9,7 @@ use roomkit::{
     VoiceChannelOptions,
     voice::{AudioChunk, SttProvider, TtsProvider},
 };
-use roomkit_ai::{MockAiProvider, MockAiProviderOptions};
+use roomkit_ai::{AiChannel, AiChannelOptions, MockAiProvider, MockAiProviderOptions};
 use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider};
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use roomkit_providers_gradium::{
@@ -80,30 +80,12 @@ async fn run_pair(
     })
     .await?;
     let (tts, writer) = peers::serve(if gradium_output {
-        Vendor::GradiumTts
+        Vendor::GradiumTts(Some("Hello there."))
     } else {
         Vendor::ElevenLabs
     })
     .await?;
-    let speaker = Arc::new(MockRealtimeTransport::new());
-    let voice_id = ChannelId::new("voice")?;
-    let voice = VoiceChannel::new(
-        voice_id.clone(),
-        VoiceChannelOptions {
-            pipeline: local_vad.then(|| roomkit::voice::pipeline::AudioPipelineConfig {
-                vad: Some(Arc::new(
-                    roomkit::voice::pipeline::EnergyVadProvider::default(),
-                )),
-                ..Default::default()
-            }),
-            stt: Some(recognition(gradium_input, stt)?),
-            tts: Some(synthesis(gradium_output, tts)?),
-            backend: Some(Arc::<MockRealtimeTransport>::clone(&speaker)),
-            ..Default::default()
-        },
-    )?;
     let kit = RoomKit::new(RoomKitOptions::default());
-    kit.register_channel(framework_aware(voice.clone()))?;
     let model_id = ChannelId::new("assistant")?;
     let model = MockAiProvider::new(MockAiProviderOptions {
         responses: vec!["Hello there.".into()],
@@ -115,8 +97,71 @@ async fn run_pair(
         model,
         AiChannelOptions::default(),
     )?)?;
+    replay_room(
+        &kit,
+        &model_id,
+        recognition(gradium_input, stt)?,
+        synthesis(gradium_output, tts)?,
+        local_vad,
+    )
+    .await?;
+    reader.await??;
+    writer.await??;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "loads a real GGUF with the local llama.cpp server"]
+async fn local_llm_speaks_through_the_voice_channel() -> Result<(), ChannelError> {
+    assert_eq!(
+        env::var("LLM_PROVIDER").as_deref().unwrap_or("llamacpp"),
+        "llamacpp"
+    );
+    let kit = RoomKit::new(RoomKitOptions::default());
+    let id = ChannelId::new("assistant")?;
+    assistant::register(&kit, id.clone()).await?;
+    let (stt, reader) = peers::serve(Vendor::Flux).await?;
+    let (tts, writer) = peers::serve(Vendor::GradiumTts(None)).await?;
+    replay_room(
+        &kit,
+        &id,
+        recognition(false, stt)?,
+        synthesis(true, tts)?,
+        false,
+    )
+    .await?;
+    reader.await??;
+    writer.await??;
+    Ok(())
+}
+
+async fn replay_room(
+    kit: &RoomKit,
+    model_id: &ChannelId,
+    stt: Arc<dyn SttProvider>,
+    tts: Arc<dyn TtsProvider>,
+    local_vad: bool,
+) -> Result<(), ChannelError> {
+    let speaker = Arc::new(MockRealtimeTransport::new());
+    let voice_id = ChannelId::new("voice")?;
+    let voice = VoiceChannel::new(
+        voice_id.clone(),
+        VoiceChannelOptions {
+            pipeline: local_vad.then(|| roomkit::voice::pipeline::AudioPipelineConfig {
+                vad: Some(Arc::new(
+                    roomkit::voice::pipeline::EnergyVadProvider::default(),
+                )),
+                ..Default::default()
+            }),
+            stt: Some(stt),
+            tts: Some(tts),
+            backend: Some(Arc::<MockRealtimeTransport>::clone(&speaker)),
+            ..Default::default()
+        },
+    )?;
+    kit.register_channel(framework_aware(voice.clone()))?;
     let room = kit.create_room(CreateRoomOptions::default()).await?.id;
-    kit.attach_channel(&room, &model_id, AttachChannelOptions::default())
+    kit.attach_channel(&room, model_id, AttachChannelOptions::default())
         .await?;
     let link = kit
         .attach_channel(&room, &voice_id, AttachChannelOptions::default())
@@ -140,7 +185,7 @@ async fn run_pair(
             .await?;
     }
     input.finish_input();
-    tokio::time::timeout(std::time::Duration::from_secs(8), input.wait()).await??;
+    tokio::time::timeout(std::time::Duration::from_secs(30), input.wait()).await??;
     assert_eq!(
         speaker
             .sent_audio()
@@ -149,8 +194,6 @@ async fn run_pair(
             .collect::<Vec<_>>(),
         [1, 2, 3, 4]
     );
-    reader.await??;
-    writer.await??;
     kit.close().await?;
     Ok(())
 }

@@ -12,7 +12,7 @@ use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
 pub(super) enum Vendor {
     GradiumStt,
     Flux,
-    GradiumTts,
+    GradiumTts(Option<&'static str>),
     ElevenLabs,
 }
 
@@ -26,7 +26,7 @@ pub(super) async fn serve(
         let mut ws = accept_async(listener.accept().await?.0).await?;
         match vendor {
             Vendor::GradiumStt | Vendor::Flux => recognize(&mut ws, &vendor).await,
-            Vendor::GradiumTts | Vendor::ElevenLabs => synthesize(&mut ws, &vendor).await,
+            Vendor::GradiumTts(_) | Vendor::ElevenLabs => synthesize(&mut ws, &vendor).await,
         }
     });
     Ok((addr, task))
@@ -77,13 +77,15 @@ async fn recognize(ws: &mut Peer, vendor: &Vendor) -> Result<(), ChannelError> {
 }
 async fn synthesize(ws: &mut Peer, vendor: &Vendor) -> Result<(), ChannelError> {
     let open = message(ws).await?;
-    let gradium = matches!(vendor, Vendor::GradiumTts);
+    let gradium = matches!(vendor, Vendor::GradiumTts(_));
     if gradium {
         assert_eq!(open["type"], "setup");
         send(ws, json!({"type":"ready","sample_rate":16000})).await?;
     } else {
         assert!(open["voices"].is_array());
     }
+    let generated = matches!(vendor, Vendor::GradiumTts(None));
+    let mut sent_first_audio = false;
     let mut reply = String::new();
     loop {
         let m = message(ws).await?;
@@ -95,11 +97,21 @@ async fn synthesize(ws: &mut Peer, vendor: &Vendor) -> Result<(), ChannelError> 
         } else {
             m.pointer("/inputs/0/text").and_then(Value::as_str)
         };
-        reply.push_str(text.ok_or("missing synthesis text")?);
+        let text = text.ok_or("missing synthesis text")?;
+        reply.push_str(text);
+        if generated && !sent_first_audio && !text.trim().is_empty() {
+            send(ws, json!({"type":"audio","audio":"AQI="})).await?;
+            sent_first_audio = true;
+        }
     }
-    assert_eq!(reply.trim(), "Hello there.");
+    match vendor {
+        Vendor::GradiumTts(None) => assert!(sent_first_audio, "empty model response"),
+        Vendor::GradiumTts(Some(expected)) => assert_eq!(reply.trim(), *expected),
+        _ => assert_eq!(reply.trim(), "Hello there."),
+    }
     if gradium {
-        send(ws, json!({"type":"audio","audio":"AQIDBA=="})).await?;
+        let remaining = if sent_first_audio { "AwQ=" } else { "AQIDBA==" };
+        send(ws, json!({"type":"audio","audio":remaining})).await?;
         send(ws, json!({"type":"end_of_stream"})).await
     } else {
         send(ws, json!({"audio":"AQIDBA==","is_final":true})).await

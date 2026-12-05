@@ -1,0 +1,50 @@
+//! Select the chat model independently of recognition and synthesis.
+use roomkit::{ChannelError, RoomKit, model::ChannelId};
+use roomkit_ai::{AiChannel, AiChannelOptions};
+use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
+use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
+use std::{env, time::Instant};
+
+const LOCAL_MODEL: &str = "LiquidAI/LFM3-1.7B-GGUF:Q4_K_M";
+
+pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), ChannelError> {
+    let options = AiChannelOptions {
+        system_prompt: Some("Reply briefly in the caller's language.".into()),
+        ..Default::default()
+    };
+    let provider = env::var("LLM_PROVIDER").unwrap_or_else(|_| "llamacpp".into());
+    match provider.as_str() {
+        "llamacpp" => {
+            let model = env::var("LLM_MODEL").unwrap_or_else(|_| LOCAL_MODEL.into());
+            println!("LLM | llama.cpp | loading {model}");
+            let started = Instant::now();
+            let llm = LlamaCpp::new(LlamaCppConfig::new(model))?;
+            llm.start().await?;
+            println!("Local LLM ready in {} ms", started.elapsed().as_millis());
+            let options = AiChannelOptions {
+                temperature: 0.1,
+                enable_thinking: Some(false),
+                ..options
+            };
+            kit.register_channel(AiChannel::new(id, llm, options)?)?;
+        }
+        "anthropic" => {
+            let model = env::var("LLM_MODEL").unwrap_or_else(|_| "claude-haiku-5-5".into());
+            let key = env::var("ANTHROPIC_API_KEY")
+                .map_err(|_| "set ANTHROPIC_API_KEY when LLM_PROVIDER=anthropic")?;
+            let llm = Anthropic::new(AnthropicConfig::new(key, &model))?;
+            println!("LLM | Anthropic | {model}");
+            let options = AiChannelOptions {
+                reasoning_effort: Some("low".into()),
+                ..options
+            };
+            kit.register_channel(AiChannel::new(id, llm, options)?)?;
+        }
+        _ => {
+            return Err(
+                format!("unknown LLM_PROVIDER '{provider}'; use llamacpp or anthropic").into(),
+            );
+        }
+    }
+    Ok(())
+}
