@@ -16,6 +16,7 @@ import unittest
 from typing import Any
 
 from pydantic import SecretStr
+from roomkit import TelegramChannel
 from roomkit.models.delivery import InboundMessage, ProviderResult
 from roomkit.models.enums import ChannelType
 from roomkit.models.event import EventSource, RoomEvent, TextContent
@@ -109,6 +110,18 @@ class CrossingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(raised.exception.args[0], "the answer does not read")
         written = ("roomkit.delivery.send_ms", 3.0, "ms", {"provider": "ScriptedTelegramProvider"})
         self.assertEqual(measures.written, [written])
+
+    # Whether the provider changes a message by Telegram's ids is the native
+    # provider's word, whatever the vendor: RoomKit's channel then declares
+    # edits and deletes on it (RFC §6.6).
+    def test_a_change_by_the_platform_s_ids_is_the_native_provider_s_word(self) -> None:
+        for said in (False, True):
+            provider = scripted(changes_by_provider_message_id=said)
+            self.assertIs(provider.changes_by_provider_message_id, said)
+            declared = TelegramChannel("tg", provider=provider).capabilities()
+            self.assertEqual(
+                (declared.supports_edit, declared.changes_by_provider_message_id), (said, said)
+            )
 
     # A provider that does not name itself as its vendor states is not
     # built.

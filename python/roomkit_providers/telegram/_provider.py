@@ -81,15 +81,24 @@ class Provider[C: BaseModel](RoomKitTelegramProvider):
         return provider
 
     def _hold(self, native: _native._TelegramProvider) -> None:
-        """Hold `native`, and the name it gives itself."""
+        """Hold `native`, the name it gives itself, and whether it changes a
+        message by Telegram's ids."""
         self._native = native
         self._name = native.name
+        self._changes_by_provider_message_id = native.changes_by_provider_message_id
 
     @property
     def name(self) -> str:
         """The name RoomKit records the provider under: its own class's in
         RoomKit, which it takes the place of."""
         return self._name
+
+    @property
+    def changes_by_provider_message_id(self) -> bool:
+        """Whether ``send`` edits and deletes a message it sent by the ids
+        Telegram gave it, as the native provider says (RFC §6.6): read
+        once, when it is built."""
+        return self._changes_by_provider_message_id
 
     async def send(self, event: RoomEvent, to: str) -> ProviderResult:
         """Send ``event`` to the Telegram chat ``to``: what the vendor makes

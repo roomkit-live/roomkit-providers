@@ -844,6 +844,7 @@
   "roomkit_providers.teams.botframework.BotFrameworkTeams": {
     "__bases__": ["bases", "roomkit.providers.teams.base.TeamsProvider"],
     "__init__": ["def", "config", "*", "conversation_store=None"],
+    "changes_by_provider_message_id": ["property"],
     "close": ["async def"],
     "conversation_store": ["property"],
     "create_channel_conversation": ["async def", "service_url", "channel_id", "*", "tenant_id=None"],
@@ -886,6 +887,7 @@
     "__bases__": ["bases", "roomkit.providers.telegram.base.TelegramProvider"],
     "__init__": ["def", "config"],
     "answer_callback_query": ["async def", "callback_query_id", "text=''"],
+    "changes_by_provider_message_id": ["property"],
     "close": ["async def"],
     "delete_webhook": ["async def", "*", "drop_pending_updates=False"],
     "download_file": ["async def", "file_path"],

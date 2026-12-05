@@ -40,6 +40,8 @@ pub(crate) struct TelegramScript {
     fails: Option<String>,
     /// The error of a refusal the send answers with.
     refuses: Option<String>,
+    /// Whether it says it changes a message by the platform's ids.
+    changes_by_provider_message_id: bool,
 }
 
 /// The scripted Telegram provider.
@@ -70,6 +72,10 @@ impl ScriptedTelegram {
 impl TelegramProvider for ScriptedTelegram {
     fn name(&self) -> &str {
         self.script.name.as_deref().unwrap_or(RECORDED_AS)
+    }
+
+    fn changes_by_provider_message_id(&self) -> bool {
+        self.script.changes_by_provider_message_id
     }
 
     // Lazy: the measure is written under the telemetry the send runs in,
