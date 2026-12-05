@@ -81,7 +81,7 @@ pub(crate) fn write_row(
     let columns = params![
         event.id.as_str(),
         event.room_id.as_str(),
-        records::integer(event.index)?,
+        records::integer(event.index, "an event's index")?,
         records::name(&event.r#type)?,
         records::name(&event.visibility)?,
         event.source.channel_id.as_str(),
@@ -134,12 +134,18 @@ pub(crate) fn write_row(
         "INSERT INTO event_sequences(room_id, next_index) VALUES(?, ?)
          ON CONFLICT(room_id) DO UPDATE SET
              next_index = MAX(event_sequences.next_index, excluded.next_index)",
-        params![
-            event.room_id.as_str(),
-            records::integer(event.index)?.saturating_add(1)
-        ],
+        params![event.room_id.as_str(), next_past(event.index)?],
     )?;
     Ok(())
+}
+
+/// The room's next index past `index`, as Python's `_observe_event_index`
+/// binds it: one past SQLite's integer is refused under the write's
+/// `values_withheld("an event")`, naming the event alone.
+fn next_past(index: u64) -> Result<i64, Failure> {
+    records::integer(index, "an event")?
+        .checked_add(1)
+        .ok_or_else(|| Failure::past_integer("an event"))
 }
 
 /// The room, the channel and the key the stored row of `event_id` holds its

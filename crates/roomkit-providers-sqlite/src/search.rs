@@ -38,7 +38,7 @@ pub(crate) fn search(
     }
     conditions.push("json_extract(e.data, '$.status') IS NOT ?");
     values.push(Value::Text("blocked".to_owned()));
-    values.push(Value::Integer(records::integer(limit)?));
+    values.push(Value::Integer(records::integer(limit, "an event")?));
     let sql = format!(
         "SELECT e.data FROM events_fts JOIN events e ON e.id = events_fts.event_id \
          WHERE {} ORDER BY events_fts.rank LIMIT ?",

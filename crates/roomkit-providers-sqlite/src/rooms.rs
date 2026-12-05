@@ -279,16 +279,15 @@ pub(crate) fn delivered_index(connection: &Connection, room_id: &RoomId) -> Resu
 }
 
 /// Moves the delivery cursor to `index`, from `index - 1` or, `force`d, from
-/// any lower value (RFC §13.5); whether it moved.
+/// any lower value (RFC §13.5); whether it moved. An index past SQLite's
+/// integer is refused naming the room, as Python refuses it (RMK-2578).
 pub(crate) fn advance(
     connection: &Connection,
     room_id: &RoomId,
     index: u64,
     force: bool,
 ) -> Result<bool, Failure> {
-    let Ok(index) = i64::try_from(index) else {
-        return Ok(false);
-    };
+    let index = records::integer(index, "a room")?;
     let moved = if force {
         connection.execute(
             "UPDATE rooms SET delivered_index = ? WHERE id = ? AND delivered_index < ?",

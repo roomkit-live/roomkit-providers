@@ -18,9 +18,10 @@ use crate::error::Failure;
 use crate::records;
 use crate::rooms::room_of;
 
-/// A count as SQLite takes it, a value past its range read as its largest.
-fn count(value: u64) -> Sql {
-    Sql::Integer(i64::try_from(value).unwrap_or(i64::MAX))
+/// A limit or an offset of a lookup of rooms as SQLite takes it: one past
+/// its integer is refused naming the room, as Python refuses it (RMK-2578).
+fn count(value: u64) -> Result<Sql, Failure> {
+    records::integer(value, "a room").map(Sql::Integer)
 }
 
 /// The room id a row's `id` column holds.
@@ -77,7 +78,7 @@ pub(crate) fn list(connection: &Connection, offset: u64, limit: u64) -> Result<V
         connection,
         "SELECT r.data, r.delivered_index FROM rooms r ORDER BY r.created_ts, r.id
          LIMIT ? OFFSET ?",
-        vec![count(limit), count(offset)],
+        vec![count(limit)?, count(offset)?],
     )
 }
 
@@ -103,7 +104,7 @@ pub(crate) fn find(
         conditions.join(" AND ")
     );
     let Some(filter) = options.metadata_filter.filter(|filter| !filter.is_empty()) else {
-        params.extend([count(options.limit), count(options.offset)]);
+        params.extend([count(options.limit)?, count(options.offset)?]);
         return rooms_of(connection, &format!("{sql} LIMIT ? OFFSET ?"), params);
     };
     let offset = usize::try_from(options.offset).unwrap_or(usize::MAX);
@@ -174,7 +175,7 @@ pub(crate) fn find_ids_by_channel(
         conditions.push("COALESCE(json_extract(b.data, '$.group'), 0) = ?".to_owned());
         params.push(Sql::Integer(i64::from(group)));
     }
-    params.push(count(u64::try_from(options.limit).unwrap_or(u64::MAX)));
+    params.push(count(u64::try_from(options.limit).unwrap_or(u64::MAX))?);
     let sql = format!(
         "SELECT r.id FROM bindings b JOIN rooms r ON r.id = b.room_id
          WHERE {} ORDER BY r.created_ts, r.id LIMIT ?",
