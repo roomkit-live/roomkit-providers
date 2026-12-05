@@ -1044,16 +1044,18 @@ await BuzzAgent(kit, [relay]).run()
     other rules are not held: RoomKit's provider fails each post on a name
     that breaks one, which this one posts through (a middle dot out of its
     context, `a·b.ü`; a character Unicode added after Python's database).
-    A label already in IDNA's ASCII form is taken as written, neither
-    decoded nor checked: one that decodes to a character the codec refuses
-    (`xn--n3h.ü`, a snowman) is posted through too, and one that does not
-    decode (`xn--zz.ü`) fails each post in the HTTP client's words.
-    RoomKit's provider posts through two names
-    written right to left that fail each post here: one with a mark a later
-    Unicode made left to right (U+1171E, U+1B3A, U+1B3C, U+1B42;
+    A label already in IDNA's ASCII form is decoded and held to the same
+    rules, as the codec does: one that does not decode (`xn--zz.ü`) or
+    decodes to a character the codec refuses (`xn--n3h.ü`, a snowman) fails
+    each post as in RoomKit's provider. RoomKit's provider posts through two
+    names written right to left that fail each post here: one with a mark a
+    later Unicode made left to right (U+1171E, U+1B3A, U+1B3C, U+1B42;
     `אᬺ.example`), in httpx's words, and one beside a label that starts
     with a digit (`1a.שלום.example`), in the HTTP client's words, which
-    checks the direction across the whole name.
+    checks the direction across the whole name. It also posts through a
+    name whose label in IDNA's ASCII form has its one hyphen after `xn--`
+    first (`xn---tda.ü`), which fails each post here in the HTTP client's
+    words: its URL parser reads that hyphen as a digit, as RFC 3492 does.
   - `NO_PROXY` is read as httpx2 2.17 reads it, as for every other provider,
     where RoomKit's provider reads it with httpx 0.29 until buzzkit moves to
     httpx2. An entry httpx 0.29 refuses, so that RoomKit's provider fails

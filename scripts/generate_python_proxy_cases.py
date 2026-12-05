@@ -265,6 +265,24 @@ CASES: list[Case] = [
         {"HTTPS_PROXY": "http://\uff50roxy.example:3128"},
         [HTTPS],
     ),
+    # A label already in IDNA's ASCII form, decoded and held to the rules of
+    # a label past ASCII: one that keeps them, one that decodes to a snowman,
+    # one that does not decode.
+    (
+        "a_proxy_whose_name_holds_a_label_in_ascii_form",
+        {"HTTPS_PROXY": "http://xn--bcher-kva.\u00fc:3128"},
+        [HTTPS],
+    ),
+    (
+        "a_proxy_whose_name_holds_a_label_in_ascii_form_idna_refuses_is_refused",
+        {"HTTPS_PROXY": "http://xn--n3h.\u00fc:3128"},
+        [HTTPS],
+    ),
+    (
+        "a_proxy_whose_name_holds_a_label_in_ascii_form_that_does_not_decode_is_refused",
+        {"HTTPS_PROXY": "http://xn--zz.\u00fc:3128"},
+        [HTTPS],
+    ),
     (
         "a_proxy_whose_host_holds_a_backslash",
         {"HTTPS_PROXY": "http://proxy.example\\.other.example:3128"},
@@ -496,11 +514,12 @@ CASES: list[Case] = [
     no_proxy(
         "an_entry_written_as_a_url_whose_name_idna_refuses_is_ignored",
         "https://-b\u00fccher.example, HTTP://user@\uff4clm.example, https://\u2603.example, "
-        "other.example",
+        "https://xn--n3h.\u00fc, other.example",
         [
             "https://xn--bcher-kva.example/v1",
             HTTPS,
             "https://xn--n3h.example/v1",
+            "https://xn--n3h.xn--tda/v1",
             "https://other.example/v1",
         ],
     ),
