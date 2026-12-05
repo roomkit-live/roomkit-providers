@@ -267,7 +267,8 @@ CASES: list[Case] = [
     ),
     # A label already in IDNA's ASCII form, decoded and held to the rules of
     # a label past ASCII: one that keeps them, one that decodes to a snowman,
-    # one that does not decode.
+    # one that does not decode, and one whose Punycode opens with its one
+    # hyphen (`xn---tda`), which the codec reads as the one that parts it.
     (
         "a_proxy_whose_name_holds_a_label_in_ascii_form",
         {"HTTPS_PROXY": "http://xn--bcher-kva.\u00fc:3128"},
@@ -281,6 +282,11 @@ CASES: list[Case] = [
     (
         "a_proxy_whose_name_holds_a_label_in_ascii_form_that_does_not_decode_is_refused",
         {"HTTPS_PROXY": "http://xn--zz.\u00fc:3128"},
+        [HTTPS],
+    ),
+    (
+        "a_proxy_whose_name_holds_a_label_in_ascii_form_with_a_lone_hyphen",
+        {"HTTPS_PROXY": "http://xn---tda.\u00fc:3128"},
         [HTTPS],
     ),
     (
