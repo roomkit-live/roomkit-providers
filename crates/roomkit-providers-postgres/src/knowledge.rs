@@ -25,6 +25,7 @@ use crate::lent::{Lent, cancellable};
 use crate::options::{InitOptions, PostgresKnowledgeSourceOptions};
 use crate::pool;
 use crate::values::{execute, query, query_opt};
+use crate::withheld::values_withheld;
 
 /// Python's `_SCHEMA`, byte for byte.
 const SCHEMA: &str = include_str!("knowledge_schema.sql");
@@ -328,7 +329,9 @@ impl PostgresKnowledgeSource {
         })
     }
 
-    /// Indexes `content` under the id its metadata names, or a new one.
+    /// Indexes `content` under the id its metadata names, or a new one. A value
+    /// the database refuses (a NUL in its content or a metadata text) is refused
+    /// as Python's `ValueError`, its SQLSTATE alone kept (RFC §14.3).
     async fn indexed(&self, content: &str, options: IndexOptions) -> Result<(), ChannelError> {
         let client = self.client().await?;
         let metadata = options.metadata.unwrap_or_default();
@@ -355,6 +358,7 @@ impl PostgresKnowledgeSource {
             ],
         )
         .await
+        .map_err(values_withheld("a document"))
         .map_err(StoreError::from)?;
         Ok(())
     }
