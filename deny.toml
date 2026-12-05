@@ -15,7 +15,7 @@ yanked = "deny"
 # it on WebAssembly targets, which no target of this workspace is. Ignored
 # until the Buzz crates move to a nostr that leaves it.
 ignore = [
-    { id = "RUSTSEC-2024-0436", reason = "paste is an unmaintained build-time macro required by Uzu 0.7.7 through tokenizers and rav1e; remove when both dependencies migrate" },
+    { id = "RUSTSEC-2024-0436", reason = "paste is an unmaintained build-time macro required by Uzu through tokenizers and rav1e; remove when both dependencies migrate" },
     { id = "RUSTSEC-2026-0543", reason = "chrono, through rmcp in the examples and buzz-core in the Buzz provider; no safe version; until both drop it" },
     { id = "RUSTSEC-2024-0384", reason = "instant, through nostr 0.44, which Block's Buzz crates pin; read on WebAssembly targets only; until they move past it" },
 ]

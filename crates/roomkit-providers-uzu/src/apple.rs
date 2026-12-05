@@ -231,7 +231,7 @@ pub(super) struct Runtime {
 
 impl Runtime {
     pub(super) fn new() -> Result<Self, ProviderError> {
-        if !objc2::available!(macos = 26.4) {
+        if !objc2::available!(macos = 27.0) {
             return Err(error(PLATFORM));
         }
         Ok(Self {

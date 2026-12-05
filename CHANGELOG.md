@@ -19,6 +19,10 @@ nothing has been released yet.
 
 ### Added
 
+- The Uzu provider embeds Uzu 0.7.8 and exposes `trymirai/Qwen4-35B-A3B-M`
+  in the Rust and Python model lists. Local inference now requires an Apple
+  Silicon Mac running macOS 27 or later.
+
 - The Rust Gemini provider supports Gemini 4 Live voice sessions with audio, transcripts and function calling. Try it in the voice example with `--serve-gemini` or `--local-gemini`.
 
 - Uzu runs local chat models on Apple Silicon. The Rust and Python providers download the selected model on first use, reuse its weights across conversations and stream responses on Metal. Function calls and their results use the RoomKit tool loop. The live catalogue reports reasoning controls, supported efforts and the context window of downloaded models. Uzu also supports constrained JSON responses and per-turn sampling options.

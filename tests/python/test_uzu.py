@@ -20,24 +20,27 @@ from roomkit import (
 from roomkit.providers.ai import AIContext, AIMessage, AITool, ProviderError, StreamThinkingDelta
 from roomkit_providers.llm.uzu import Uzu, UzuConfig
 
+SUPPORTED_HOST = (
+    sys.platform == "darwin"
+    and platform.machine() == "arm64"
+    and int(platform.mac_ver()[0].split(".")[0]) >= 27
+)
+
 
 class UzuTests(unittest.IsolatedAsyncioTestCase):
     def test_model_selection(self) -> None:
-        self.assertIn(UzuConfig().model, [model.id for model in Uzu.available_models()])
+        models = {model.id for model in Uzu.available_models()}
+        self.assertIn(UzuConfig().model, models)
+        self.assertIn("trymirai/Qwen4-35B-A3B-M", models)
         for values in ({"model": "  "}, {"max_tokens": 0}, {"cache_dir": ""}):
             with self.assertRaises(ValueError):
                 UzuConfig(**values)
 
     async def test_startup_is_lazy_and_unsupported_hosts_fail_at_construction(self) -> None:
-        supported = (
-            sys.platform == "darwin"
-            and platform.machine() == "arm64"
-            and tuple(map(int, platform.mac_ver()[0].split(".")[:2])) >= (26, 4)
-        )
         with tempfile.TemporaryDirectory() as directory:
             cache = Path(directory, "models")
             config = UzuConfig(cache_dir=str(cache))
-            if supported:
+            if SUPPORTED_HOST:
                 provider = Uzu(config)
                 self.assertEqual(provider.model_name, config.model)
                 self.assertTrue(provider.supports_structured_streaming)
@@ -75,11 +78,12 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(ProviderError, "closed"):
                     await provider.generate(AIContext())
             else:
-                with self.assertRaisesRegex(ProviderError, "Apple Silicon"):
+                with self.assertRaisesRegex(ProviderError, "Apple Silicon Mac running macOS 27"):
                     Uzu(config)
             self.assertFalse(await asyncio.to_thread(cache.exists))
 
 
+@unittest.skipUnless(SUPPORTED_HOST, "requires Apple Silicon and macOS 27 or later")
 @unittest.skipUnless(os.environ.get("ROOMKIT_UZU_TEST_CACHE"), "requires a cached Qwen3.5-0.8B-M")
 class UzuInferenceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:

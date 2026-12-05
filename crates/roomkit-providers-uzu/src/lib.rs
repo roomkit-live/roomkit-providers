@@ -23,7 +23,7 @@ impl Runtime {
     }
 }
 
-const PLATFORM: &str = "Uzu requires an Apple Silicon Mac running macOS 26.4 or later";
+const PLATFORM: &str = "Uzu requires an Apple Silicon Mac running macOS 27 or later";
 const DEFAULT_MODEL: &str = "trymirai/Qwen3.5-0.8B-M";
 
 fn error(message: impl fmt::Display) -> ProviderError {
@@ -137,6 +137,7 @@ impl AiProvider for Uzu {
             "trymirai/Qwen3.5-2B-M",
             "trymirai/Qwen3.5-4B-M",
             "trymirai/Qwen3.5-9B-M",
+            "trymirai/Qwen4-35B-A3B-M",
         ]
         .into_iter()
         .map(ModelInfo::new)
