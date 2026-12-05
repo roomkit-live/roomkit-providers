@@ -78,6 +78,8 @@ type Sending<'a> = Pin<Box<dyn Future<Output = Result<ProviderResult, ChannelErr
 trait HeldTelegram: Send + Sync {
     fn dyn_name(&self) -> &str;
 
+    fn dyn_changes_by_provider_message_id(&self) -> bool;
+
     fn dyn_send<'a>(&'a self, event: &'a RoomEvent, to: &'a str) -> Sending<'a>;
 
     fn dyn_verified(&self, payload: &[u8], signature: &str) -> Result<bool, ChannelError>;
@@ -98,6 +100,10 @@ struct Holding<V: TelegramVendor> {
 impl<V: TelegramVendor> HeldTelegram for Holding<V> {
     fn dyn_name(&self) -> &str {
         self.provider.name()
+    }
+
+    fn dyn_changes_by_provider_message_id(&self) -> bool {
+        self.provider.changes_by_provider_message_id()
     }
 
     fn dyn_send<'a>(&'a self, event: &'a RoomEvent, to: &'a str) -> Sending<'a> {
@@ -131,6 +137,7 @@ pub(crate) struct PythonTelegramProvider {
     provider: Kept<Arc<dyn HeldTelegram>>,
     name: String,
     label: String,
+    changes_by_provider_message_id: bool,
 }
 
 impl std::fmt::Debug for PythonTelegramProvider {
@@ -152,6 +159,7 @@ impl PythonTelegramProvider {
         Self {
             name: provider.dyn_name().to_owned(),
             label: V::LABEL.to_owned(),
+            changes_by_provider_message_id: provider.dyn_changes_by_provider_message_id(),
             provider: Kept::new(provider),
         }
     }
@@ -194,6 +202,13 @@ impl PythonTelegramProvider {
     #[getter]
     fn label(&self) -> &str {
         &self.label
+    }
+
+    /// Whether the provider edits and deletes a message it sent by the ids
+    /// the platform gave it (RFC §6.6).
+    #[getter]
+    const fn changes_by_provider_message_id(&self) -> bool {
+        self.changes_by_provider_message_id
     }
 
     /// Sends the event `event_json` writes to `to`: an awaitable of the

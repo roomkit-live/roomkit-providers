@@ -337,6 +337,15 @@ nothing has been released yet.
 
 ### Added
 
+- `TelegramBot` and `BotFrameworkTeams` edit and delete a message they sent
+  by the platform's id (RMK-2456), as RoomKit's Python providers do:
+  `editMessageText`, `deleteMessage` and `deleteMessages` by a hundred;
+  a `PUT` and a `DELETE` of the activity on the connector, tried again as a
+  request that may be sent twice. Both say `changes_by_provider_message_id`,
+  in Rust and in Python, so a Telegram or a Teams channel on them declares
+  edits and deletes. An edit of several messages or to anything but a text,
+  or a change naming none, is refused with `unsupported_change`.
+
 - The local voice agent accepts typed turns with `--text`. Set
   `MODEL_ROUTING_CONFIG` to choose llama.cpp, Anthropic or OpenAI for each
   route and customize the rule Jev applies to typed or spoken requests.

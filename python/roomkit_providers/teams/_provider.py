@@ -86,6 +86,7 @@ class Provider[C: BaseModel](RoomKitTeamsProvider):
         self._config = veiled.held()
         self._native = native
         self._name = native.name
+        self._changes_by_provider_message_id = native.changes_by_provider_message_id
         self._conversation_store: ConversationReferenceStore | None = (
             conversation_store or InMemoryConversationReferenceStore()
         )
@@ -95,6 +96,13 @@ class Provider[C: BaseModel](RoomKitTeamsProvider):
         """The name RoomKit records the provider under: its own class's in
         RoomKit, which it takes the place of."""
         return self._name
+
+    @property
+    def changes_by_provider_message_id(self) -> bool:
+        """Whether ``send`` edits and deletes an activity it sent by the ids
+        Teams gave it, as the native provider says (RFC §6.6): read once,
+        when it is built."""
+        return self._changes_by_provider_message_id
 
     @property
     def conversation_store(self) -> ConversationReferenceStore:

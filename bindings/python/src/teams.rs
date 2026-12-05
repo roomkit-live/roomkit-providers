@@ -96,6 +96,8 @@ pub(crate) fn exception_of(py: Python<'_>, error: ChannelError) -> PyErr {
 trait HeldTeams: Send + Sync {
     fn dyn_name(&self) -> &str;
 
+    fn dyn_changes_by_provider_message_id(&self) -> bool;
+
     fn dyn_verified(&self, payload: &[u8], signature: &str) -> bool;
 
     fn dyn_sent_to<'a>(
@@ -142,6 +144,10 @@ struct Holding<V: TeamsVendor> {
 impl<V: TeamsVendor> HeldTeams for Holding<V> {
     fn dyn_name(&self) -> &str {
         self.provider.name()
+    }
+
+    fn dyn_changes_by_provider_message_id(&self) -> bool {
+        self.provider.changes_by_provider_message_id()
     }
 
     fn dyn_verified(&self, payload: &[u8], signature: &str) -> bool {
@@ -201,6 +207,7 @@ pub(crate) struct PythonTeamsProvider {
     provider: Kept<Arc<dyn HeldTeams>>,
     name: String,
     label: String,
+    changes_by_provider_message_id: bool,
     /// The waits a replay kept, for one.
     waits: Option<ReplayWaits>,
 }
@@ -228,6 +235,7 @@ impl PythonTeamsProvider {
         Self {
             name: provider.dyn_name().to_owned(),
             label: V::LABEL.to_owned(),
+            changes_by_provider_message_id: provider.dyn_changes_by_provider_message_id(),
             provider: Kept::new(provider),
             waits,
         }
@@ -272,6 +280,13 @@ impl PythonTeamsProvider {
     #[getter]
     fn label(&self) -> &str {
         &self.label
+    }
+
+    /// Whether the provider edits and deletes an activity it sent by the
+    /// ids Teams gave it (RFC §6.6).
+    #[getter]
+    const fn changes_by_provider_message_id(&self) -> bool {
+        self.changes_by_provider_message_id
     }
 
     /// The waits a replay kept instead of taking them, in seconds.
