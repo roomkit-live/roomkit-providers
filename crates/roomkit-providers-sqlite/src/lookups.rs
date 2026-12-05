@@ -24,6 +24,14 @@ fn count(value: u64) -> Result<Sql, Failure> {
     records::integer(value, "a room").map(Sql::Integer)
 }
 
+/// A limit or an offset of a page of rooms the store reads itself, as
+/// [`count`] reads it for SQL: one past SQLite's integer is refused in the
+/// same words, as Python's store refuses it (RMK-2581).
+fn page_bound(value: u64) -> Result<usize, Failure> {
+    let value = records::integer(value, "a room")?;
+    Ok(usize::try_from(value).unwrap_or(usize::MAX))
+}
+
 /// The room id a row's `id` column holds.
 fn room_id_of(id: String) -> Result<RoomId, Failure> {
     Ok(serde_json::from_value(Value::String(id))?)
@@ -107,8 +115,7 @@ pub(crate) fn find(
         params.extend([count(options.limit)?, count(options.offset)?]);
         return rooms_of(connection, &format!("{sql} LIMIT ? OFFSET ?"), params);
     };
-    let offset = usize::try_from(options.offset).unwrap_or(usize::MAX);
-    let limit = usize::try_from(options.limit).unwrap_or(usize::MAX);
+    let (offset, limit) = (page_bound(options.offset)?, page_bound(options.limit)?);
     Ok(rooms_of(connection, &sql, params)?
         .into_iter()
         .filter(|room| {

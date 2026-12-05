@@ -15,7 +15,7 @@ use std::fmt::Write as _;
 
 use pretty_assertions::assert_eq;
 use roomkit::model::{
-    ChannelId, ChannelType, EditContent, EventSource, EventType, Room, RoomEvent, RoomId,
+    ChannelId, ChannelType, EditContent, EventSource, EventType, Metadata, Room, RoomEvent, RoomId,
     TextContent,
 };
 use roomkit::store::{
@@ -24,6 +24,7 @@ use roomkit::store::{
 };
 use roomkit::{ConversationStore, StoreError};
 use roomkit_providers_sqlite::{SearchEventsOptions, SqliteStore, SqliteStoreOptions};
+use serde_json::json;
 
 use crate::support::TempFile;
 
@@ -288,4 +289,59 @@ async fn a_read_bound_past_the_database_s_integer_is_refused_as_python_refuses_i
     });
     assert_eq!(after_a_cursor.await.unwrap(), []);
     assert_eq!(held(&store, &room).await, (vec![kept], -1));
+}
+
+/// Python: `test_a_read_bound_past_the_database_s_integer_is_refused`'s rows
+/// with a metadata filter and
+/// `tests/test_store_room_contract.py::test_a_page_of_rooms_is_the_same_in_every_store`
+/// (RMK-2581, roomkit b7d620277): a lookup of rooms by metadata, which the
+/// store pages itself, reads its bounds as the same lookup without one reads
+/// them in SQL. A limit or an offset past SQLite's integer is refused in the
+/// same words, and a page ending past `i64::MAX` holds the same rooms.
+#[tokio::test]
+async fn a_lookup_by_metadata_pages_as_the_lookup_without_one() {
+    let file = TempFile::new("past-integers-metadata");
+    let store = SqliteStore::new(SqliteStoreOptions {
+        path: file.path().into(),
+    });
+    let gold: Metadata = serde_json::from_value(json!({"tier": "gold"})).unwrap();
+    let rooms: Vec<RoomId> = ["room_1", "room_2", "room_3"]
+        .into_iter()
+        .map(|id| RoomId::new(id).unwrap())
+        .collect();
+    for room in &rooms {
+        let room = Room {
+            metadata: gold.clone(),
+            ..Room::new(room.clone())
+        };
+        store.create_room(room).await.unwrap();
+    }
+    let page = |filtered: bool, offset: u64, limit: u64| FindRoomsOptions {
+        metadata_filter: filtered.then(|| gold.clone()),
+        offset,
+        limit,
+        ..FindRoomsOptions::default()
+    };
+    let found = |options: FindRoomsOptions| async {
+        let rooms = store.find_rooms(options).await?;
+        Ok::<_, StoreError>(rooms.into_iter().map(|room| room.id).collect::<Vec<_>>())
+    };
+
+    for (offset, limit) in [(PAST, 1), (0, PAST)] {
+        let without = found(page(false, offset, limit)).await;
+        assert_eq!(without.unwrap_err(), refused("a room"));
+        let with = found(page(true, offset, limit)).await;
+        assert_refused("find_rooms by metadata", PAST, with, "a room");
+    }
+    for (offset, limit, expected) in [
+        (1 << 62, 1 << 62, vec![]),
+        (1, i64::MAX.unsigned_abs(), rooms[1..].to_vec()),
+    ] {
+        let without = found(page(false, offset, limit)).await.unwrap();
+        let with = found(page(true, offset, limit)).await.unwrap();
+        assert_eq!(
+            (offset, without, with),
+            (offset, expected.clone(), expected)
+        );
+    }
 }
