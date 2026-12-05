@@ -165,6 +165,14 @@ mod tests {
                 "http://u:pw@1a.\u{5e9}\u{5dc}\u{5d5}\u{5dd}.example:3128",
                 "http://u:pw@1a.xn--9dbne9b.example:3128",
             ),
+            (
+                "http://u:pw@xn--bcher-kva.\u{fc}:3128",
+                "http://u:pw@xn--bcher-kva.xn--tda:3128",
+            ),
+            (
+                "http://u:pw@xn---tda.\u{fc}:3128",
+                "http://u:pw@xn---tda.xn--tda:3128",
+            ),
             ("socks5://proxy.example:1080", "socks5://proxy.example:1080"),
         ];
         for (written, proxy) in taken {
@@ -183,7 +191,8 @@ mod tests {
 
     // A port Python's `int` does not read, a sign past ASCII that is no
     // number in it; a label IDNA 2008 refuses: one UTS 46 writes as another,
-    // a symbol, an old Hangul jamo, a combining mark for symbols.
+    // a symbol, an old Hangul jamo, a combining mark for symbols, and in
+    // ASCII form one that decodes to a symbol or does not decode.
     #[test]
     fn a_proxy_httpx_refuses_past_ascii_is_refused_in_its_words() {
         let port = "Invalid port: '***'";
@@ -196,6 +205,9 @@ mod tests {
             ("http://\u{2603}.example:3128", name),
             ("http://\u{1100}.example:3128", name),
             ("http://a\u{20d0}.example:3128", name),
+            ("http://xn--n3h.\u{fc}:3128", name),
+            ("http://xn--ls8h.\u{fc}:3128", name),
+            ("http://xn--zz.\u{fc}:3128", name),
         ];
         for (written, words) in refused {
             assert_eq!(
