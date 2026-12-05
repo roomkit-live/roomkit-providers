@@ -421,7 +421,7 @@ the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C
 and open either WAV in an audio player.
 
-Set `VOICE_TRACE_TEXT=1` with `--profile` to print the microphone transcript accepted for each turn.
+Set `VOICE_TRACE_TEXT=1` with `--profile` to show the microphone transcript accepted for each turn (`STT`) and the streamed reply text passed to synthesis (`LLM -> TTS`). Both carry the turn number. Text is printed in short lines as synthesis consumes it, including unfinished text when a reply is interrupted.
 
 Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural speech detection after echo cancellation and optional denoising. TEN-VAD uses the same native Sherpa-ONNX build as Kroko. Install its model with `python -m roomkit.local_models download ten-vad`.
 For TEN-VAD, `TEN_VAD_THRESHOLD=0.5` raises the speech probability required for onset from its default of 0.35.

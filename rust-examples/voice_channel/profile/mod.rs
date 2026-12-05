@@ -1,5 +1,6 @@
 //! Observe a single local conversation on one monotonic clock.
 mod speech;
+mod text;
 use roomkit::{
     ChannelError, HookOptions, HookTrigger, RoomKit,
     model::{HookResult, RoomContext, hook::AllowOptions},
@@ -30,6 +31,7 @@ impl FormatTime for Clock {
 pub(super) struct Profile {
     state: Arc<Mutex<State>>,
     backend: Weak<LocalAudioBackend>,
+    show_words: bool,
 }
 #[derive(Default)]
 struct State {
@@ -51,8 +53,11 @@ struct PendingOutput {
 }
 
 impl State {
-    fn accepted(&mut self, event: TranscriptionEvent) {
+    fn accepted(&mut self, event: TranscriptionEvent, show_words: bool) {
         self.count += 1;
+        if show_words {
+            tracing::debug!(target: TARGET, turn = self.count, text = ?event.text, "STT");
+        }
         let now = Instant::now();
         let last_sound = self.last_sound.take();
         tracing::debug!(target: TARGET, turn = self.count, last_mic_sound_to_room_ms = last_sound.map(|t| (now-t).as_millis()), "RoomKit accepted transcript");
@@ -102,18 +107,15 @@ impl Profile {
         let profile = Self {
             state: Arc::default(),
             backend: Arc::downgrade(backend),
+            show_words: std::env::var("VOICE_TRACE_TEXT").as_deref() == Ok("1"),
         };
         profile.microphone(backend);
         profile.speaker(backend);
         let caller = profile.clone();
-        let show_words = std::env::var("VOICE_TRACE_TEXT").as_deref() == Ok("1");
         kit.hook(
             HookTrigger::OnTranscription,
             move |event: TranscriptionEvent, _: RoomContext| {
-                if show_words {
-                    println!("You: {}", event.text);
-                }
-                caller.state().accepted(event);
+                caller.state().accepted(event, caller.show_words);
                 std::future::ready(HookResult::allow(AllowOptions::default()))
             },
             HookOptions::default(),
@@ -236,7 +238,7 @@ mod tests {
             last_sound: Some(Instant::now()),
             ..State::default()
         };
-        state.accepted(speech()?);
+        state.accepted(speech()?, false);
         let turn = state.turn.take().unwrap();
         assert!(turn.last_sound.is_some());
         assert!(state.rendered(800).is_none());
@@ -249,7 +251,7 @@ mod tests {
         assert!(state.rendered(800).is_none());
         assert_eq!(state.rendered(801).unwrap().turn.number, 1);
         assert!(state.rendered(1000).is_none());
-        state.accepted(speech()?);
+        state.accepted(speech()?, false);
         assert!(state.turn.as_ref().unwrap().last_sound.is_none());
         assert_eq!(state.count, 2);
         Ok(())

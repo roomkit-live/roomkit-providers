@@ -1,5 +1,5 @@
 //! Observe the first PCM before the local speaker receives the stream.
-use super::{Profile, TARGET, Turn};
+use super::{Profile, TARGET, Turn, text::ReplyText};
 use futures_util::{StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
     ChannelError,
@@ -62,8 +62,15 @@ impl TtsProvider for Measured {
     ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
         let turn = self.1.state().turn.take();
         let queued = Instant::now();
+        let mut words = turn.as_ref().filter(|_| self.1.show_words).map(|turn| {
+            let number = turn.number;
+            ReplyText::new(move |text: &str| {
+                tracing::debug!(target: TARGET, turn = number, text = ?text, "LLM -> TTS");
+            })
+        });
         let mut first_text = turn.clone();
         let text = text.inspect_ok(move |delta| {
+            if let Some(words) = &mut words { words.push(delta); }
             if !delta.trim().is_empty() && let Some(t) = first_text.take() {
                 tracing::debug!(target: TARGET, turn = t.number,
                     room_to_text_ms = t.accepted.elapsed().as_millis(), "First model text delivered to TTS");
