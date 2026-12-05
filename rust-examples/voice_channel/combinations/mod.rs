@@ -46,18 +46,31 @@ fn synthesis(gradium: bool, addr: SocketAddr) -> Result<Arc<dyn TtsProvider>, Ch
 
 #[tokio::test]
 async fn gradium_recognition_works_with_elevenlabs() -> Result<(), ChannelError> {
-    run_pair(true, false).await
+    run_pair(true, false, false).await
 }
 #[tokio::test]
 async fn flux_works_with_gradium_synthesis() -> Result<(), ChannelError> {
-    run_pair(false, true).await
+    run_pair(false, true, false).await
 }
 #[tokio::test]
 async fn gradium_works_on_both_sides() -> Result<(), ChannelError> {
-    run_pair(true, true).await
+    run_pair(true, true, false).await
 }
 
-async fn run_pair(gradium_input: bool, gradium_output: bool) -> Result<(), ChannelError> {
+#[tokio::test]
+async fn local_energy_vad_works_with_gradium_recognition() -> Result<(), ChannelError> {
+    run_pair(true, true, true).await
+}
+#[tokio::test]
+async fn local_energy_vad_works_with_flux_recognition() -> Result<(), ChannelError> {
+    run_pair(false, true, true).await
+}
+
+async fn run_pair(
+    gradium_input: bool,
+    gradium_output: bool,
+    local_vad: bool,
+) -> Result<(), ChannelError> {
     let (stt, reader) = peers::serve(if gradium_input {
         Vendor::GradiumStt
     } else {
@@ -75,6 +88,12 @@ async fn run_pair(gradium_input: bool, gradium_output: bool) -> Result<(), Chann
     let voice = VoiceChannel::new(
         voice_id.clone(),
         VoiceChannelOptions {
+            pipeline: local_vad.then(|| roomkit::voice::pipeline::AudioPipelineConfig {
+                vad: Some(Arc::new(
+                    roomkit::voice::pipeline::EnergyVadProvider::default(),
+                )),
+                ..Default::default()
+            }),
             stt: Some(recognition(gradium_input, stt)?),
             tts: Some(synthesis(gradium_output, tts)?),
             backend: Some(Arc::<MockRealtimeTransport>::clone(&speaker)),
@@ -108,9 +127,16 @@ async fn run_pair(gradium_input: bool, gradium_output: bool) -> Result<(), Chann
         VoiceSessionOptions::default(),
     ));
     let input = voice.bind_session(session, &room, link)?;
-    input
-        .feed_audio(AudioChunk::new(Bytes::from(vec![0; 2560])))
-        .await?;
+    let frames = if local_vad {
+        vec![500i16.to_le_bytes().repeat(1280), vec![0; 17_920]]
+    } else {
+        vec![vec![0; 2560]]
+    };
+    for frame in frames {
+        input
+            .feed_audio(AudioChunk::new(Bytes::from(frame)))
+            .await?;
+    }
     input.finish_input();
     tokio::time::timeout(std::time::Duration::from_secs(8), input.wait()).await??;
     assert_eq!(
@@ -133,6 +159,11 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
     const CHECK: &str = "ROOMKIT_CHECK_VOICE_SELECTION";
     if env::var_os(CHECK).is_some() {
         let options = speech::options(Arc::new(MockRealtimeTransport::new()), None).unwrap();
+        let local_vad = options.pipeline.and_then(|p| p.vad);
+        assert_eq!(
+            local_vad.as_ref().map(|v| v.name()),
+            env::var_os("VOICE_VAD").map(|_| "EnergyVADProvider")
+        );
         let stt = options.stt.unwrap();
         let tts = options.tts.unwrap();
         assert_eq!(stt.name(), env::var("EXPECTED_STT").unwrap());
@@ -161,6 +192,9 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
             child
                 .env("DEEPGRAM_API_KEY", "fixture")
                 .env("DEEPGRAM_MODEL", "flux-general-multi");
+        }
+        if stt == "gradium" {
+            child.env("VOICE_VAD", "energy");
         }
         if tts == "elevenlabs" {
             child.env("ELEVENLABS_API_KEY", "fixture");

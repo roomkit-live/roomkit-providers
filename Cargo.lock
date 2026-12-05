@@ -3005,8 +3005,7 @@ dependencies = [
 [[package]]
 name = "jsonschema"
 version = "0.64.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0fc405718cd607fb9cbcc5aad5d08f02633b3b8151a299e26d18dfc4102dd39a"
+source = "git+https://github.com/roomkit-live/jsonschema?rev=3db9f4c52fb258a2e3d8b998e5857a784dbea58e#3db9f4c52fb258a2e3d8b998e5857a784dbea58e"
 dependencies = [
  "ahash",
  "bytecount",
@@ -3033,8 +3032,7 @@ dependencies = [
 [[package]]
 name = "jsonschema-regex"
 version = "0.64.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "124760dd86ebf5d6d51b55c7011ac870a7071037414b2000320d4c1b0a802a0e"
+source = "git+https://github.com/roomkit-live/jsonschema?rev=3db9f4c52fb258a2e3d8b998e5857a784dbea58e#3db9f4c52fb258a2e3d8b998e5857a784dbea58e"
 dependencies = [
  "regex-syntax",
 ]
@@ -3042,8 +3040,7 @@ dependencies = [
 [[package]]
 name = "jsonschema-value"
 version = "0.64.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a77769282904d719e783063e972271ee6a6165405d1426ba1883f3c3aa440eb"
+source = "git+https://github.com/roomkit-live/jsonschema?rev=3db9f4c52fb258a2e3d8b998e5857a784dbea58e#3db9f4c52fb258a2e3d8b998e5857a784dbea58e"
 dependencies = [
  "ahash",
  "bytecount",
@@ -4709,8 +4706,7 @@ dependencies = [
 [[package]]
 name = "referencing"
 version = "0.64.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4df1fff99ff80158eea407a1009049b4e5decd3d6cef798104251148d65c45fb"
+source = "git+https://github.com/roomkit-live/jsonschema?rev=3db9f4c52fb258a2e3d8b998e5857a784dbea58e#3db9f4c52fb258a2e3d8b998e5857a784dbea58e"
 dependencies = [
  "ahash",
  "fluent-uri",
@@ -4930,7 +4926,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=1d0ec3e221f01ab6893d23f6d9c1b9cef1539227#1d0ec3e221f01ab6893d23f6d9c1b9cef1539227"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9ac7aeca6acaa2d782c27304eecfc5b427f8d658#9ac7aeca6acaa2d782c27304eecfc5b427f8d658"
 dependencies = [
  "bytes",
  "futures-core",
@@ -4952,7 +4948,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=1d0ec3e221f01ab6893d23f6d9c1b9cef1539227#1d0ec3e221f01ab6893d23f6d9c1b9cef1539227"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9ac7aeca6acaa2d782c27304eecfc5b427f8d658#9ac7aeca6acaa2d782c27304eecfc5b427f8d658"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -4992,7 +4988,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=1d0ec3e221f01ab6893d23f6d9c1b9cef1539227#1d0ec3e221f01ab6893d23f6d9c1b9cef1539227"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9ac7aeca6acaa2d782c27304eecfc5b427f8d658#9ac7aeca6acaa2d782c27304eecfc5b427f8d658"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -5006,7 +5002,7 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=1d0ec3e221f01ab6893d23f6d9c1b9cef1539227#1d0ec3e221f01ab6893d23f6d9c1b9cef1539227"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9ac7aeca6acaa2d782c27304eecfc5b427f8d658#9ac7aeca6acaa2d782c27304eecfc5b427f8d658"
 dependencies = [
  "jsonschema",
  "nix 0.31.4",
@@ -5634,7 +5630,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=1d0ec3e221f01ab6893d23f6d9c1b9cef1539227#1d0ec3e221f01ab6893d23f6d9c1b9cef1539227"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=9ac7aeca6acaa2d782c27304eecfc5b427f8d658#9ac7aeca6acaa2d782c27304eecfc5b427f8d658"
 dependencies = [
  "bytes",
  "futures-core",

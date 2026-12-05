@@ -41,7 +41,17 @@ async fn send(ws: &mut Peer, msg: Value) -> Result<(), ChannelError> {
 async fn recognize(ws: &mut Peer, vendor: &Vendor) -> Result<(), ChannelError> {
     if matches!(vendor, Vendor::Flux) {
         assert!(ws.next().await.ok_or("missing PCM")??.is_binary());
-        assert_eq!(message(ws).await?["type"], "ForceEndTurn");
+        loop {
+            let packet = ws.next().await.ok_or("missing end of audio")??;
+            if packet.is_text() {
+                assert_eq!(
+                    serde_json::from_str::<Value>(packet.to_text()?)?["type"],
+                    "ForceEndTurn"
+                );
+                break;
+            }
+            assert!(packet.is_binary());
+        }
         assert_eq!(message(ws).await?["type"], "CloseStream");
         send(
             ws,
@@ -53,7 +63,13 @@ async fn recognize(ws: &mut Peer, vendor: &Vendor) -> Result<(), ChannelError> {
         assert_eq!(message(ws).await?["input_format"], "pcm_16000");
         send(ws, json!({"type":"ready"})).await?;
         assert_eq!(message(ws).await?["type"], "audio");
-        assert_eq!(message(ws).await?["type"], "end_of_stream");
+        loop {
+            let packet = message(ws).await?;
+            if packet["type"] == "end_of_stream" {
+                break;
+            }
+            assert_eq!(packet["type"], "audio");
+        }
         send(ws, json!({"type":"text","text":"Hello"})).await?;
         send(ws, json!({"type":"end_of_stream"})).await?;
     }

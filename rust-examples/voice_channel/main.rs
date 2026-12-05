@@ -36,7 +36,7 @@ async fn main() -> Result<(), ChannelError> {
         [flag] if flag == "--reminder" => run(true, false).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder | --profile]\n  VOICE_GREETING  Words spoken on connection.\n  STT_PROVIDER    deepgram (default) or gradium.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder | --profile]\n  VOICE_GREETING  Words spoken on connection.\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default) or gradium.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }

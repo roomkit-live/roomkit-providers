@@ -81,6 +81,7 @@ impl Profile {
     ) -> Result<Self, ChannelError> {
         let targets = Targets::new()
             .with_target(TARGET, LevelFilter::DEBUG)
+            .with_target("roomkit::voice::vad", LevelFilter::DEBUG)
             .with_target("roomkit_providers_anthropic::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_deepgram::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_deepgram::endpoint", LevelFilter::DEBUG)

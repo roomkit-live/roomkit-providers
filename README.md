@@ -394,6 +394,11 @@ with Deepgram Flux, or `STT_PROVIDER=gradium TTS_PROVIDER=gradium` for both.
 Export `GRADIUM_API_KEY` when either uses Gradium and `GRADIUM_VOICE_ID` for a specific voice.
 The [Gradium provider guide](crates/roomkit-providers-gradium/README.md) covers turn settings.
 
+Set `VOICE_VAD=energy` to let RoomKit detect speech on microphone PCM after echo cancellation.
+The local detector ends a turn after 500 ms of silence. Each utterance opens its own recognition stream.
+In `--profile`, “Local speech start” and “Local speech end” mark the boundaries used by the channel.
+Unset `VOICE_VAD` to use the recognizer's continuous turn detection.
+
 To profile an interrupted greeting, start a fresh process with `--profile`. Speak over the greeting, then ask the same short question twice more in that session. Each line uses milliseconds on the same monotonic clock. At startup, Deepgram reports its model and endpoint settings.
 
 ```sh
