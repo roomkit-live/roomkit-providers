@@ -4,6 +4,8 @@
     reason = "tell the caller when the microphone is ready"
 )]
 
+mod reminder;
+
 use roomkit::{
     AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions, VoiceChannel,
     VoiceChannelOptions, framework_aware,
@@ -19,16 +21,34 @@ use std::{env, sync::Arc};
 
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [] => run(false).await,
+        [flag] if flag == "--reminder" => run(true).await,
+        [flag] if flag == "--help" || flag == "-h" => {
+            println!(
+                "voice_channel [--reminder]\n  --reminder  Deliver a reminder during the first spoken reply, then exit."
+            );
+            Ok(())
+        }
+        _ => Err("usage: voice_channel [--reminder]".into()),
+    }
+}
+
+async fn run(reminder_enabled: bool) -> Result<(), ChannelError> {
     let kit = RoomKit::new(RoomKitOptions::default());
     let mic = ChannelId::new("voice")?;
     let claude = ChannelId::new("claude")?;
-    let backend: Arc<dyn VoiceBackend> = Arc::new(LocalAudioBackend::new(LocalAudioOptions {
+    let backend = Arc::new(LocalAudioBackend::new(LocalAudioOptions {
         output_sample_rate: 16_000,
         mute_mic_during_playback: false,
         ..Default::default()
     })?);
 
-    let voice = VoiceChannel::new(mic.clone(), speech(Arc::clone(&backend))?)?;
+    let voice = VoiceChannel::new(
+        mic.clone(),
+        speech(Arc::<LocalAudioBackend>::clone(&backend))?,
+    )?;
     kit.register_channel(framework_aware(voice.clone()))?;
     kit.register_channel(assistant(claude.clone())?)?;
 
@@ -47,9 +67,12 @@ async fn main() -> Result<(), ChannelError> {
     ));
     let input = voice.bind_session(Arc::clone(&session), &room, binding)?;
     let conversation = async {
-        backend.accept_shared(session, Arc::new(())).await?;
+        backend
+            .accept_shared(Arc::clone(&session), Arc::new(()))
+            .await?;
         println!("Listening. Speak into your headset. Press Ctrl+C to quit.");
         tokio::select! {
+            result = reminder::on_first_reply(&kit, &backend, &session, &claude), if reminder_enabled => result,
             ended = input.wait() => ended,
             stopped = tokio::signal::ctrl_c() => Ok(stopped?),
         }

@@ -381,6 +381,16 @@ cargo run --locked -p roomkit-providers-examples --features local-audio --exampl
 
 Use headphones so that you can interrupt the assistant while it speaks. Recognition defaults to French; set `STT_LANGUAGE` to choose another language.
 
+To hear a proactive reminder, run the same example with `--reminder` and ask for a short poem.
+When the first reply reaches the speaker, the application calls `kit.deliver()` with
+`WaitForIdle`. After playback and a one-second buffer, Claude tells you your tea is ready
+in the language of the conversation. The idle wait is capped at two minutes. The demo then exits. The [delivery call](rust-examples/voice_channel/reminder.rs)
+sets the voice channel as the transport and addresses Claude.
+
+```sh
+cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_channel -- --reminder
+```
+
 The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
 to transcribe live microphone audio, Claude Haiku 5.5 to answer in a RoomKit room, and
 Eleven v4 Turbo to speak it. The microphone and speaker attach to the room through [`VoiceChannel`](rust-examples/voice_local_agent/voice.rs). It groups stable transcript segments at the recognizer’s speech boundary and interrupts playback when the caller speaks. The terminal displays each text fragment from
