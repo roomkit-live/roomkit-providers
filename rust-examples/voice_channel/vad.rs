@@ -25,15 +25,21 @@ pub(super) fn selected() -> Result<Option<Arc<dyn VadProvider>>, ChannelError> {
 fn ten() -> Result<Arc<dyn VadProvider>, ChannelError> {
     use roomkit_providers_sherpa_onnx::{SherpaOnnxVadConfig, SherpaOnnxVadProvider};
     let model = super::model_cache()?.join("ten-vad/ten-vad.onnx");
-    let config = SherpaOnnxVadConfig::default();
-    let silence = config.silence_threshold_ms;
-    let vad = SherpaOnnxVadProvider::new(&model, config).map_err(|e| {
-        format!(
-            "TEN-VAD at {}: {e}. Install with python -m roomkit.local_models download ten-vad",
-            model.display()
-        )
-    })?;
-    println!("RoomKit VAD | sherpa-onnx TEN-VAD | 16 kHz | {silence} ms of silence to end a turn");
+    let mut config = SherpaOnnxVadConfig::default();
+    if let Some(value) = env::var_os("TEN_VAD_THRESHOLD") {
+        config.threshold = value
+            .to_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or("TEN_VAD_THRESHOLD must be a speech probability, for example 0.5")?;
+    }
+    if !model.try_exists()? {
+        return Err(format!("missing TEN-VAD model at {}. Install with python -m roomkit.local_models download ten-vad", model.display()).into());
+    }
+    let (threshold, silence) = (config.threshold, config.silence_threshold_ms);
+    let vad = SherpaOnnxVadProvider::new(&model, config)?;
+    println!(
+        "RoomKit VAD | sherpa-onnx TEN-VAD | 16 kHz | threshold {threshold} | {silence} ms of silence to end a turn"
+    );
     Ok(Arc::new(vad))
 }
 #[cfg(not(feature = "sherpa-onnx"))]
