@@ -56,7 +56,14 @@ NAMED_CALLS = {
 
 # A silent answer is waited for 100 s or more, which only the Rust replay
 # lets pass at once: those cases are its own.
-SILENT_CALLS = {"the_connector_times_out", "entra_s_token_endpoint_times_out"}
+SILENT_CALLS = {
+    "the_connector_times_out",
+    "entra_s_token_endpoint_times_out",
+    "a_delete_tried_again_after_a_timeout_already_made",
+    "a_second_delete_tried_again_after_a_timeout_already_made",
+    "a_delete_retried_after_every_try_timed_out_already_made",
+    "a_retry_reads_its_first_activity_alone_as_already_deleted",
+}
 
 # The signatures decided otherwise: ring refuses a key under 2048 bits.
 NAMED_SIGNATURES = {"a_1024_bit_key": ["decided:"]}

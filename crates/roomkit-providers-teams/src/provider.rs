@@ -15,6 +15,7 @@ use roomkit::ChannelError;
 use roomkit::providers::teams::TeamsProvider;
 use roomkit_ai::ProviderError;
 use roomkit_core::model::{ProviderResult, RoomEvent};
+use roomkit_providers_client::delivery::TimedOutChanges;
 use roomkit_providers_client::{Exit, Failure};
 use serde_json::{Map, Value};
 
@@ -63,6 +64,8 @@ pub struct BotFrameworkTeams {
     ids: Ids,
     /// The keys Microsoft publishes, and how they are fetched.
     pub(crate) published: Published,
+    /// The changes whose try timed out: Python's `_timed_out`.
+    pub(crate) timed_out: Arc<TimedOutChanges>,
 }
 
 impl std::fmt::Debug for BotFrameworkTeams {
@@ -100,6 +103,7 @@ impl BotFrameworkTeams {
             connector,
             ids: Arc::new(drawn_id),
             published: Published::new()?,
+            timed_out: Arc::default(),
         })
     }
 
