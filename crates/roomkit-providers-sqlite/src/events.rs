@@ -225,15 +225,24 @@ fn deletes(event: &RoomEvent, target: &EventId) -> bool {
 }
 
 /// Refuses an event whose source channel holds its idempotency key in the
-/// room (RFC §13.4, §14.3).
+/// room for another event (RFC §13.4, §14.3), as Python's `_key_taken` reads
+/// it: an id the store holds is left to the insert, a second write of that
+/// event, the database's own refusal ([`refused_row`], [`refused_index`]).
 fn check_key(connection: &Connection, event: &RoomEvent) -> Result<(), Failure> {
     let Some(key) = &event.idempotency_key else {
         return Ok(());
     };
     let held = connection
         .query_row(
-            "SELECT 1 FROM events WHERE room_id = ? AND source_channel_id = ? AND idempotency_key = ?",
-            params![event.room_id.as_str(), event.source.channel_id.as_str(), key],
+            "SELECT 1 FROM events WHERE room_id = ?1 AND source_channel_id = ?2 \
+             AND idempotency_key = ?3 AND id <> ?4 \
+             AND NOT EXISTS (SELECT 1 FROM events WHERE id = ?4)",
+            params![
+                event.room_id.as_str(),
+                event.source.channel_id.as_str(),
+                key,
+                event.id.as_str()
+            ],
             |_| Ok(()),
         )
         .optional()?;
@@ -268,7 +277,9 @@ fn write_held(
     stored: Option<&str>,
 ) -> Result<(), Failure> {
     match write_row(connection, event, stored) {
-        Err(Failure::Database(error)) => Err(refused_row(connection, event, error)?),
+        Err(Failure::Database(error)) => {
+            Err(refused_row(connection, event, stored.is_none(), error)?)
+        }
         written => written,
     }
 }
@@ -278,15 +289,21 @@ fn write_held(
 /// unique violations (RMK-2540): the key its channel holds in the room for
 /// another event is [`StoreError::IdempotencyKeyTaken`] (RFC §13.4), an
 /// index another event holds [`StoreError::EventIndexTaken`] (RFC §8.1),
-/// nothing written; any other refusal stays the database's own.
+/// nothing written; an `insert` of an id the store holds, a second write of
+/// that event, and any other refusal stay the database's own, as Python's
+/// `_key_taken` and `_index_taken` read an insert's.
 fn refused_row(
     connection: &Connection,
     event: &RoomEvent,
+    insert: bool,
     error: rusqlite::Error,
 ) -> Result<Failure, Failure> {
     let held = |sql: &str, params: &[&dyn rusqlite::ToSql]| {
         connection.query_row(sql, params, |_| Ok(())).optional()
     };
+    if insert && held("SELECT 1 FROM events WHERE id = ?", &[&event.id.as_str()])?.is_some() {
+        return Ok(Failure::Database(error));
+    }
     let (room_id, channel_id, event_id) = (
         event.room_id.as_str(),
         event.source.channel_id.as_str(),

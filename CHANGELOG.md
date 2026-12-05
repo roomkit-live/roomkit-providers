@@ -29,6 +29,15 @@ nothing has been released yet.
   room's hold, nothing written. A second add of a stored event stays the
   driver's refusal of its id, under another event's key too.
 
+- The SQLite store reads a change's key and a second write of a stored
+  event as RoomKit's Python stores do (RMK-2557, RMK-2560): a change under
+  the key its target gives up in the same commit takes it, where it failed
+  with `IdempotencyKeyTaken`, and a change whose target is gone or
+  rewritten onto what another event holds is refused for its target
+  first. A second commit or add of a stored event under a key, its own or
+  another event's, failed with `IdempotencyKeyTaken`; it is the database's
+  refusal of its id again (`StoreError::Unavailable`), as with no key.
+
 - The Postgres store writes the whole record when it rewrites an event, as
   RoomKit's Python stores do (RMK-2540): `update_event`, and the target a
   change's commit or `write_change_target` writes, kept the stored type,
