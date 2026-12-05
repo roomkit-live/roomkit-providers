@@ -137,9 +137,12 @@ pub struct Transport {
     /// (`ECONNRESET`), one refused (`ECONNREFUSED`).
     pub os_error: Option<i32>,
     /// Whether a request that never left lost a connection once made, while
-    /// its TLS greeting (or a proxy's tunnel) was exchanged: reset by its
-    /// peer, a write's pipe broken, or closed. A connection the system
-    /// refused, and one never made, are not.
+    /// its TLS greeting was exchanged, through a proxy's tunnel too: reset by
+    /// its peer, a write's pipe broken, or closed. A connection the system
+    /// refused, and one never made, are not. A proxy that resets its
+    /// connection before it answers the tunnel's `CONNECT` reads as one, and
+    /// one that closes it does not: the client cannot tell that exchange
+    /// from the greeting, where httpx can ([`httpx_raised`]).
     pub greeting_lost: bool,
 }
 

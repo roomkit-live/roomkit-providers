@@ -11,7 +11,7 @@ use tokio::net::TcpListener;
 
 use crate::harness::fake::{Body, Ending, Fake, Reply};
 use crate::harness::tls::Authority;
-use crate::testing::{client, left, url_on, usual};
+use crate::testing::{client, ending_a_greeting, left, url_on, usual};
 use crate::{Call, Client, Cut, Pace};
 
 /// The path a test asks.
@@ -263,7 +263,8 @@ async fn greetings_failed(client: &Client) -> Vec<crate::Failure> {
     let headers = HeaderMap::new();
     let mut failed = Vec::new();
     for reset in [true, false] {
-        let (url, served) = ending_a_greeting(reset).await;
+        let (address, served) = ending_a_greeting(reset).await;
+        let url = reqwest::Url::parse(&format!("https://{address}{PATH}")).unwrap();
         let call = Call {
             url: &url,
             headers: &headers,
@@ -292,24 +293,6 @@ async fn greetings_failed(client: &Client) -> Vec<crate::Failure> {
     assert!(transport.unsent && !transport.greeting_lost && transport.os_error.is_none());
     failed.push(refused);
     failed
-}
-
-/// A server that reads the hello of a client's TLS greeting, then resets
-/// its connection where `reset`, else closes it; the HTTPS URL it is
-/// reached at, and its task.
-async fn ending_a_greeting(reset: bool) -> (reqwest::Url, tokio::task::JoinHandle<()>) {
-    let greeting = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = greeting.local_addr().unwrap();
-    let served = tokio::spawn(async move {
-        let (mut socket, _) = greeting.accept().await.unwrap();
-        let mut hello = vec![0; 4096];
-        let _ = socket.read(&mut hello).await.unwrap();
-        if reset {
-            socket.set_zero_linger().unwrap();
-        }
-    });
-    let url = reqwest::Url::parse(&format!("https://{address}{PATH}")).unwrap();
-    (url, served)
 }
 
 /// A server that answers once with a body whose head declares 20 bytes, and

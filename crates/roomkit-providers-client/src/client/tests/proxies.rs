@@ -131,6 +131,71 @@ async fn a_tunnel_a_proxy_refuses_is_a_connection_that_failed() {
     }
 }
 
+// A proxy that ends its connection before it answers the CONNECT of a
+// tunnel is a connection that failed: a ConnectError, with no words for a
+// reset, the client's own for a close. Python's httpx sends that CONNECT as
+// a request to the proxy and raises a ReadError, with no words, for a
+// reset, and a RemoteProtocolError, "Server disconnected without sending a
+// response.", for a close (probe of RMK-2517, httpx2 2.17.1 and httpx
+// 0.28.1). The client cannot tell that exchange from the TLS greeting its
+// tunnel carries: a difference kept, which the README names. Once the
+// proxy answered, a greeting lost is a ConnectError with no words, as in
+// Python, and so is the greeting of a proxy reached over TLS. A delivery
+// provider writes the words, or the class where there are none, and
+// Telegram the class. None of them reached the endpoint.
+#[tokio::test]
+async fn a_proxy_that_ends_its_connection_before_it_answers_connect_is_a_connection_that_failed() {
+    let exit = crate::harness::exit("test", []);
+    let url = reqwest::Url::parse(&format!("https://llm.example{PATH}")).unwrap();
+    let headers = HeaderMap::new();
+    let call = Call {
+        url: &url,
+        headers: &headers,
+        body: Some(b"{}"),
+        token: None,
+    };
+    let mut said = Vec::new();
+    let mut say = |failure: &Failure| {
+        let transport = failure.transport_of().unwrap();
+        let class = crate::failure::httpx_raised(transport).class;
+        let written = crate::delivery::unanswered(&exit, failure).error;
+        said.push((class, written.unwrap_or_default(), transport.unsent));
+    };
+    let proxy = Fake::serving(vec![Reply::Reset, Reply::Refused]).await;
+    let (client, _) = behind(&proxy.address.to_string(), 0);
+    for _ in 0..2 {
+        say(&client.send(call).await.unwrap_err());
+    }
+    assert_eq!(proxy.seen()[0].method, "CONNECT");
+    for reset in [true, false] {
+        let (greeting, served) = crate::testing::ending_a_greeting(reset).await;
+        let proxy = Fake::serving(vec![Reply::Tunnel(greeting)]).await;
+        let (client, _) = behind(&proxy.address.to_string(), 0);
+        say(&client.send(call).await.unwrap_err());
+        served.await.unwrap();
+    }
+    for reset in [true, false] {
+        let (greeting, served) = crate::testing::ending_a_greeting(reset).await;
+        let named = format!("https://{greeting}");
+        let proxies = Proxies::read([("ALL_PROXY".to_owned(), named)]).unwrap();
+        let client = Client::built(settings(usual(), 0), proxies, no_authority()).unwrap();
+        say(&client.send(call).await.unwrap_err());
+        served.await.unwrap();
+    }
+    let failed = "the connection to the provider failed";
+    assert_eq!(
+        said,
+        [
+            ("ConnectError", "ConnectError".to_owned(), true),
+            ("ConnectError", failed.to_owned(), true),
+            ("ConnectError", "ConnectError".to_owned(), true),
+            ("ConnectError", "ConnectError".to_owned(), true),
+            ("ConnectError", "ConnectError".to_owned(), true),
+            ("ConnectError", "ConnectError".to_owned(), true),
+        ]
+    );
+}
+
 // A redirect is not followed, a proxy's own no more than an endpoint's:
 // the request fails, for good, and nothing is asked of where it points.
 #[tokio::test]

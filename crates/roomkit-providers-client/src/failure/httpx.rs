@@ -17,6 +17,14 @@
 //! without sending a response.`, where h11 writes its parser's words
 //! (`illegal status line: bytearray(b'…')`). Those differences of words are
 //! kept.
+//!
+//! httpx sends the `CONNECT` that opens a proxy's tunnel as a request to
+//! the proxy, and raises what that exchange fails with as a request's: a
+//! reset a `ReadError`, a close a `RemoteProtocolError`, a timeout a
+//! `ReadTimeout`. The client reads that exchange and the TLS greeting its
+//! tunnel carries as one connection that could not be made (`unsent`): a
+//! `ConnectError`, or a `ConnectTimeout`. Those differences are kept, and
+//! the README names them.
 
 use super::{Cut, Transport};
 
