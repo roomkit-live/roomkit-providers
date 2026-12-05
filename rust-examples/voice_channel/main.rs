@@ -55,7 +55,7 @@ async fn main() -> Result<(), ChannelError> {
         [flag] if flag == "--reminder" => run(true, false).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder | --profile | --check-stt-model | --sample-local-tts OUTPUT.wav]\n  VOICE_GREETING  Words spoken on connection.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (local).\n  SHERPA_STT_MODEL  kroko-fr (default), nemotron, or a transducer JSON file.\n  LLM_PROVIDER    llamacpp (default) or anthropic.\n  LLM_MODEL       Local GGUF path or Hugging Face reference for llama.cpp, or Anthropic model ID.\n  TTS_PROVIDER    elevenlabs (default), gradium, sherpa-onnx (Kokoro), or pocket.\n  TTS_VOICE       ff_siwis for Kokoro or estelle/fabien for French Pocket.\n  TTS_MODEL_DIR   Path to a compatible local TTS export.\n  --sample-local-tts  Write a French voice sample without opening the microphone.\n  --check-stt-model  Load the selected Sherpa model and decode silence without opening a microphone.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder | --profile | --check-stt-model | --sample-local-tts OUTPUT.wav]\n  VOICE_GREETING  Words spoken on connection.\n  VOICE_TRACE_TEXT  Set to 1 with --profile to show accepted microphone transcripts.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default), gradium, or sherpa-onnx (local).\n  SHERPA_STT_MODEL  kroko-fr (default), nemotron, or a transducer JSON file.\n  LLM_PROVIDER    llamacpp (default) or anthropic.\n  LLM_MODEL       Local GGUF path or Hugging Face reference for llama.cpp, or Anthropic model ID.\n  TTS_PROVIDER    elevenlabs (default), gradium, sherpa-onnx (Kokoro), or pocket.\n  TTS_VOICE       ff_siwis for Kokoro or estelle/fabien for French Pocket.\n  TTS_MODEL_DIR   Path to a compatible local TTS export.\n  --sample-local-tts  Write a French voice sample without opening the microphone.\n  --check-stt-model  Load the selected Sherpa model and decode silence without opening a microphone.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }
@@ -101,8 +101,10 @@ async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError
         ))
     });
     let conversation = listen(&voice, &backend, &session, &input, reminder).await;
+    voice.unbind_session(&session);
+    let stopped = input.wait().await;
     let closed = kit.close().await;
-    conversation.and(closed.map_err(Into::into))
+    conversation.and(stopped).and(closed.map_err(Into::into))
 }
 
 async fn listen(

@@ -106,9 +106,13 @@ impl Profile {
         profile.microphone(backend);
         profile.speaker(backend);
         let caller = profile.clone();
+        let show_words = std::env::var("VOICE_TRACE_TEXT").as_deref() == Ok("1");
         kit.hook(
             HookTrigger::OnTranscription,
             move |event: TranscriptionEvent, _: RoomContext| {
+                if show_words {
+                    println!("You: {}", event.text);
+                }
                 caller.state().accepted(event);
                 std::future::ready(HookResult::allow(AllowOptions::default()))
             },

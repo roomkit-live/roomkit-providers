@@ -421,6 +421,8 @@ the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C
 and open either WAV in an audio player.
 
+Set `VOICE_TRACE_TEXT=1` with `--profile` to print the microphone transcript accepted for each turn.
+
 Set `VOICE_VAD=energy` to let RoomKit detect speech on microphone PCM after echo cancellation.
 The local detector ends a turn after 500 ms of silence. Each utterance opens its own recognition stream.
 In `--profile`, “Local speech start” and “Local speech end” mark the boundaries used by the channel.

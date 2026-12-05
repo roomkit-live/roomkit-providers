@@ -126,7 +126,21 @@ fn stream_activation_overrides_the_default_until_the_next_global_change() {
 
 #[test]
 fn the_recognizer_keeps_the_first_consonant_during_a_spoken_reply() {
-    // A weak 40 ms echo follows a voiced reply. The caller starts with a
+    let gain = consonant_gain(40, 1.0);
+    assert!(
+        gain > 0.35,
+        "gain of the caller's initial high frequencies: {gain}"
+    );
+}
+
+#[test]
+fn a_quiet_caller_can_interrupt_a_strong_speaker_return() {
+    let gain = consonant_gain(1, 0.3);
+    assert!(gain > 0.35, "gain of the quiet caller's consonant: {gain}");
+}
+
+fn consonant_gain(echo_divisor: i16, caller_level: f64) -> f64 {
+    // A 40 ms echo follows a voiced reply. The caller starts with a
     // 2.6 kHz component over a stronger 173 Hz fundamental half a second in.
     let rate = 16_000;
     let engine = WebRtcAecProvider::for_speech_recognition(Some(40));
@@ -151,11 +165,11 @@ fn the_recognizer_keeps_the_first_consonant_during_a_spoken_reply() {
             far.push(render);
             delay.push_back(render);
             let near = if block >= 100 {
-                32_768.0 * (0.25 * (173.0 * t).sin() + 0.018 * (2603.0 * t).sin())
+                caller_level * 32_768.0 * (0.25 * (173.0 * t).sin() + 0.018 * (2603.0 * t).sin())
             } else {
                 0.0
             };
-            mic.push(delay.pop_front().unwrap() / 40 + near as i16);
+            mic.push(delay.pop_front().unwrap() / echo_divisor + near as i16);
         }
         engine.feed_reference(&frame(far, rate), "room");
         let out = engine.process(frame(mic, rate), "room");
@@ -168,9 +182,51 @@ fn the_recognizer_keeps_the_first_consonant_during_a_spoken_reply() {
             }
         }
     }
-    let gain = 2.0 * sine.hypot(cosine) / (32768.0 * 0.018 * f64::from(measured));
+    2.0 * sine.hypot(cosine) / (caller_level * 32768.0 * 0.018 * f64::from(measured))
+}
+
+#[test]
+fn a_cold_recognizer_limits_loud_blocks_from_a_delayed_speaker_copy() {
+    let rate = 16_000;
+    let engine = WebRtcAecProvider::for_speech_recognition(Some(80));
+    engine.set_active(true);
+    let mut delay = VecDeque::from(vec![0i16; 1283]);
+    let mut rng = 2329u32;
+    // Count 10 ms blocks above the default RoomKit energy VAD threshold.
+    let mut loud_blocks = 0;
+    let mut previous = 0;
+    for block in 0..180 {
+        let mut far = Vec::new();
+        let mut mic = Vec::new();
+        for i in 0..160 {
+            let t = TAU * f64::from(block * 160 + i) / f64::from(rate);
+            rng = rng.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let sample = if (50..140).contains(&block) && block % 32 < 23 {
+                (32_768.0 * (0.2 * (151.0 * t).sin() + 0.12 * (673.0 * t).sin())
+                    + f64::from((rng >> 16) as i16) / 8.0) as i16
+            } else {
+                0
+            };
+            far.push(sample);
+            delay.push_back(sample);
+            let delayed = delay.pop_front().unwrap();
+            // Model a fractional sample of delay between independent device clocks.
+            mic.push(((2 * i32::from(delayed) + i32::from(previous)) / 3) as i16);
+            previous = delayed;
+        }
+        engine.feed_reference(&frame(far, rate), "room");
+        let clean = engine.process(frame(mic, rate), "room");
+        let rms = (samples(&clean.data)
+            .map(|s| f64::from(s).powi(2))
+            .sum::<f64>()
+            / 160.0)
+            .sqrt();
+        if rms >= 300.0 {
+            loud_blocks += 1;
+        }
+    }
     assert!(
-        gain > 0.35,
-        "gain of the caller's initial high frequencies: {gain}"
+        loud_blocks <= 10,
+        "{loud_blocks} echo blocks crossed the VAD threshold"
     );
 }

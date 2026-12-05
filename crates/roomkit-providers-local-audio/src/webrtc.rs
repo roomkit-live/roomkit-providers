@@ -1,5 +1,6 @@
 //! Optional WebRTC AEC3 for duplex local PCM16 devices.
 mod blocks;
+mod direct;
 #[cfg(test)]
 mod tests;
 use blocks::Blocks;

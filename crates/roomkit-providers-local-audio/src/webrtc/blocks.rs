@@ -14,6 +14,7 @@ pub(super) struct Blocks {
     scratch: Vec<f32>,
     output: VecDeque<i16>,
     delayed: bool,
+    direct: Option<super::direct::DirectEcho>,
 }
 impl Blocks {
     pub(super) fn new(rate: u32, speech_recognition: bool) -> Self {
@@ -44,9 +45,13 @@ impl Blocks {
             scratch: vec![0.; n],
             output: VecDeque::new(),
             delayed: false,
+            direct: speech_recognition.then(|| super::direct::DirectEcho::new(n)),
         }
     }
     pub(super) fn clear_timeline(&mut self) {
+        if let Some(direct) = &mut self.direct {
+            direct.clear();
+        }
         self.capture.clear();
         self.render.clear();
         self.output.clear();
@@ -57,6 +62,9 @@ impl Blocks {
         for sample in samples(pcm) {
             self.render.push(sample);
             if self.render.len() == n {
+                if let Some(direct) = &mut self.direct {
+                    direct.feed(&self.render);
+                }
                 self.ap
                     .process_render_f32(&[&self.render], &mut [&mut self.scratch])?;
                 self.render.clear();
@@ -82,6 +90,14 @@ impl Blocks {
                 self.ap.set_stream_delay_ms(i32::from(delay.min(500)))?;
                 self.ap
                     .process_capture_f32(&[&self.capture], &mut [&mut self.scratch])?;
+                // Keep AEC3 adapted to the original acoustic path, including
+                // simultaneous speech. Compare both residuals in the same block.
+                if let Some(direct) = &mut self.direct
+                    && direct.subtract(&mut self.capture)
+                    && power(&self.capture) < power(&self.scratch)
+                {
+                    self.scratch.copy_from_slice(&self.capture);
+                }
                 self.capture.clear();
                 self.output
                     .extend(self.scratch.iter().map(|s| (s * 32_768.0).round() as i16));
@@ -99,4 +115,8 @@ fn samples(pcm: &[u8]) -> impl Iterator<Item = f32> {
         .0
         .iter()
         .map(|s| f32::from(i16::from_le_bytes(*s)) / 32_768.0)
+}
+
+fn power(block: &[f32]) -> f32 {
+    block.iter().map(|s| s * s).sum()
 }
