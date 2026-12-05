@@ -389,7 +389,9 @@ impl ConversationStore for PostgresStore {
     async fn delete_room(&self, room_id: &RoomId) -> Result<bool, StoreError> {
         self.spanned("delete_room", "rooms", async {
             let client = self.client().await?;
-            Ok(rooms::delete(&*client, room_id).await?)
+            Ok(rooms::delete(&*client, room_id)
+                .await
+                .map_err(values_withheld("a room"))?)
         })
         .await
     }
@@ -585,7 +587,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<bool, StoreError> {
         self.spanned("remove_binding", "bindings", async {
             let client = self.client().await?;
-            Ok(members::remove_binding(&*client, room_id, channel_id).await?)
+            Ok(members::remove_binding(&*client, room_id, channel_id)
+                .await
+                .map_err(values_withheld("a binding"))?)
         })
         .await
     }
@@ -664,7 +668,11 @@ impl ConversationStore for PostgresStore {
     ) -> Result<(), StoreError> {
         self.spanned("delete_participant", "participants", async {
             let client = self.client().await?;
-            Ok(members::delete_participant(&*client, room_id, participant_id).await?)
+            Ok(
+                members::delete_participant(&*client, room_id, participant_id)
+                    .await
+                    .map_err(values_withheld("a participant"))?,
+            )
         })
         .await
     }
@@ -710,7 +718,8 @@ impl ConversationStore for PostgresStore {
                 address,
                 options.organization_id.as_deref(),
             )
-            .await?)
+            .await
+            .map_err(values_withheld("an identity"))?)
         })
         .await
     }
@@ -1015,7 +1024,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<(), StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(markers::mark(&*client, room_id, channel_id, event_id).await?)
+            Ok(markers::mark(&*client, room_id, channel_id, event_id)
+                .await
+                .map_err(values_withheld("a read marker"))?)
         })
         .await
     }
@@ -1027,7 +1038,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<(), StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            Ok(markers::mark_all(&*client, room_id, channel_id).await?)
+            Ok(markers::mark_all(&*client, room_id, channel_id)
+                .await
+                .map_err(values_withheld("a read marker"))?)
         })
         .await
     }
