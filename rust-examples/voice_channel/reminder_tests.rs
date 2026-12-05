@@ -9,7 +9,7 @@ use roomkit::{
 };
 use roomkit_ai::{AiChannel, AiChannelOptions, MockAiProvider, MockAiProviderOptions};
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_voice_room_publishes_one_reminder_and_the_addressed_assistant_answers()
 -> Result<(), ChannelError> {
     let kit = RoomKit::new(RoomKitOptions::default());
@@ -51,7 +51,9 @@ async fn the_voice_room_publishes_one_reminder_and_the_addressed_assistant_answe
     callback(Arc::clone(&session), &frame);
     assert!(started.notified().now_or_never().is_some());
 
+    let rendered = tokio::time::Instant::now();
     deliver(&kit, &session, &assistant).await?;
+    assert_eq!(rendered.elapsed(), Duration::from_secs(1));
     let timeline = kit
         .get_timeline(&room, GetTimelineOptions::default())
         .await?;
