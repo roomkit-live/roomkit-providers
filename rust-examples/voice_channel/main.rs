@@ -4,6 +4,7 @@
     reason = "tell the caller when the microphone is ready"
 )]
 
+mod capture;
 #[path = "../shared/voice_deepgram.rs"]
 mod deepgram;
 mod denoise;
@@ -37,7 +38,7 @@ async fn main() -> Result<(), ChannelError> {
         [flag] if flag == "--reminder" => run(true, false).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder | --profile]\n  VOICE_GREETING  Words spoken on connection.\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default) or gradium.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder | --profile]\n  VOICE_GREETING  Words spoken on connection.\n  DEBUG_TAPS_DIR  Save a microphone take before and after denoising (WAV).\n  DENOISE         dpdfnet to denoise the microphone locally (optional).\n  VOICE_VAD       provider (default) or energy (RoomKit local VAD).\n  STT_PROVIDER    deepgram (default) or gradium.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }

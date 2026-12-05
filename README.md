@@ -399,6 +399,13 @@ For local microphone noise suppression, build the example with `--features webrt
 install the [DPDFNet2 model](crates/roomkit-providers-sherpa-onnx/README.md), and set `DENOISE=dpdfnet`.
 The optional denoiser processes audio before local VAD or provider-driven STT.
 
+To listen to the same microphone take on both sides of the denoiser, set
+`DEBUG_TAPS_DIR=./debug_audio` alongside `DENOISE=dpdfnet`. The example prints
+a fresh take directory. `headset_01_raw.wav` contains microphone audio after
+the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
+sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C
+and open either WAV in an audio player.
+
 Set `VOICE_VAD=energy` to let RoomKit detect speech on microphone PCM after echo cancellation.
 The local detector ends a turn after 500 ms of silence. Each utterance opens its own recognition stream.
 In `--profile`, “Local speech start” and “Local speech end” mark the boundaries used by the channel.

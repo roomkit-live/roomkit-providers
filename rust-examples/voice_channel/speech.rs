@@ -30,6 +30,7 @@ pub(super) fn options(
 
 fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
     let denoiser = super::denoise::selected()?;
+    let debug_taps = super::capture::selected()?;
     let vad: Option<Arc<dyn roomkit::voice::pipeline::VadProvider>> =
         match env::var("VOICE_VAD").as_deref() {
             Ok("provider") | Err(env::VarError::NotPresent) => None,
@@ -44,11 +45,14 @@ fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
             _ => return Err("VOICE_VAD must be provider or energy".into()),
         };
     Ok(
-        (vad.is_some() || denoiser.is_some()).then_some(AudioPipelineConfig {
-            vad,
-            denoiser,
-            ..Default::default()
-        }),
+        (vad.is_some() || denoiser.is_some() || debug_taps.is_some()).then_some(
+            AudioPipelineConfig {
+                vad,
+                denoiser,
+                debug_taps,
+                ..Default::default()
+            },
+        ),
     )
 }
 
