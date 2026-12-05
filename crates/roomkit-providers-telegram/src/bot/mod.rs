@@ -1,8 +1,10 @@
 //! The Telegram Bot provider: Python's `TelegramBotProvider`, a room's
 //! event turned into a Telegram message and sent through the Bot API
 //! ([`TelegramBotApi`]), and the secret token a webhook carries checked.
-//! The module `send` holds how an event is sent.
+//! The module `send` holds how an event is sent, `change` how a message
+//! sent is edited or deleted.
 
+mod change;
 mod send;
 
 use std::ops::Deref;
@@ -84,6 +86,13 @@ impl TelegramProvider for TelegramBot {
     /// `invalid_media`.
     async fn send(&self, event: &RoomEvent, to: &str) -> Result<ProviderResult, ChannelError> {
         Ok(self.sent(event, to).await)
+    }
+
+    /// Edits with `editMessageText` and deletes with `deleteMessage` or
+    /// `deleteMessages` (RFC Appendix A.13): Python's
+    /// `TelegramBotProvider.changes_by_provider_message_id`.
+    fn changes_by_provider_message_id(&self) -> bool {
+        true
     }
 
     /// Whether a webhook came from Telegram: Python's

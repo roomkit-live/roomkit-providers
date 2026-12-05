@@ -34,8 +34,15 @@ impl TelegramBot {
     /// ([`delivery::fully_sent`]). Nothing to send is refused with
     /// `empty_message`, and a media Telegram cannot be sent
     /// ([`upload::upload_of`]), a reference among them, with
-    /// `invalid_media`, before any message.
+    /// `invalid_media`, before any message. An edit or a delete changes
+    /// the messages it names (`super::change`).
     pub(super) async fn sent(&self, event: &RoomEvent, to: &str) -> ProviderResult {
+        if let EventContent::Edit(edit) = &event.content {
+            return self.edited(to, edit).await;
+        }
+        if let EventContent::Delete(delete) = &event.content {
+            return self.deleted(to, delete).await;
+        }
         let parts: Vec<&EventContent> = parts_of(&event.content)
             .into_iter()
             .filter(|part| has_content(part))
@@ -352,7 +359,7 @@ fn rich_text(rich: &RichContent) -> &str {
 }
 
 /// The entities as the Bot API takes them.
-fn entities_json(entities: &[MessageEntity]) -> Value {
+pub(super) fn entities_json(entities: &[MessageEntity]) -> Value {
     Value::Array(entities.iter().map(MessageEntity::to_json).collect())
 }
 
