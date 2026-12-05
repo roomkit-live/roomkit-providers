@@ -1088,10 +1088,11 @@ async fn a_row_giving_a_key_twice_reads_its_last_value_as_python_s_does() {
     assert_eq!(read, (Ok(plain.0.clone()), Ok(plain.0), Ok(plain.1)));
 }
 
-/// Every row of a room's timeline, the refused ones included.
+/// Every row of a room's timeline, the refused ones included: the largest
+/// limit SQLite reads, which refuses one past it (RMK-2578).
 fn every_row() -> roomkit::store::ListEventsOptions {
     roomkit::store::ListEventsOptions {
-        limit: u64::MAX,
+        limit: i64::MAX.unsigned_abs(),
         event_filter: Some(roomkit::EventFilter {
             include_blocked: true,
             ..roomkit::EventFilter::default()

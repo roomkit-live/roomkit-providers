@@ -84,6 +84,19 @@ pub(crate) enum Failure {
     Unreadable(IdentityId),
 }
 
+impl Failure {
+    /// The refusal of a value of `what` ("an event's index", "a room") past
+    /// SQLite's 64-bit integer, as Python's `SQLiteStore` refuses the
+    /// `OverflowError` sqlite3 raises binding it (RMK-2578): its
+    /// `ValueError`, naming the record or its column and that class, never
+    /// the value (RFC §14.3).
+    pub(crate) fn past_integer(what: &str) -> Self {
+        Self::Refused(StoreError::Value(format!(
+            "{what} holds a value the database refuses (OverflowError)"
+        )))
+    }
+}
+
 impl From<StoreError> for Failure {
     fn from(error: StoreError) -> Self {
         Self::Refused(error)

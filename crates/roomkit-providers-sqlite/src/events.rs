@@ -197,7 +197,9 @@ pub(crate) fn add_auto_indexed(
 
 /// Reserves the room's next index, in the caller's transaction, as
 /// Python's `_reserve_event_index`: a hard-deleted index is never given
-/// again (gap G-064), nor one another writer of the file reserved.
+/// again (gap G-064), nor one another writer of the file reserved. At
+/// SQLite's last integer, whose next one the room cannot keep, the write is
+/// refused naming the event, as Python refuses sqlite3's binding of it.
 fn reserve_index(connection: &Connection, room_id: &RoomId) -> Result<u64, Failure> {
     connection.execute(
         "INSERT OR IGNORE INTO event_sequences(room_id, next_index) VALUES(?, 0)",
@@ -210,7 +212,11 @@ fn reserve_index(connection: &Connection, room_id: &RoomId) -> Result<u64, Failu
     )?;
     connection.execute(
         "UPDATE event_sequences SET next_index = ? WHERE room_id = ?",
-        params![next.saturating_add(1), room_id.as_str()],
+        params![
+            next.checked_add(1)
+                .ok_or_else(|| Failure::past_integer("an event"))?,
+            room_id.as_str()
+        ],
     )?;
     u64::try_from(next).map_err(|_| Failure::OutOfRange("an index"))
 }

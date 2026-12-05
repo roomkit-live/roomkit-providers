@@ -51,6 +51,22 @@ nothing has been released yet.
   event's chain_depth holds a value the database refuses (22000)`), where
   it failed as unavailable (`a chain depth is out of range`).
 
+- The SQLite store refuses an index, a cursor, a limit or an offset past
+  SQLite's 64-bit integer as RoomKit's Python store does (RMK-2578), with
+  `StoreError::Value` naming the record or its column, never the value:
+  "an event's index holds a value the database refuses (OverflowError)"
+  for an event's row (`add_event`, `update_event`, a change's target,
+  `write_change_target`); "an event holds …" for the room's next index
+  past SQLite's last integer, a page of events and `search_events`; "a
+  room holds …" for `advance_delivered_index`, `list_rooms`, `find_rooms`
+  and `find_room_ids_by_channel`. It failed as unavailable ("an index is
+  out of range"), answered `false`, stored an event at the last index with
+  no next one, read a bound as its largest or dropped a cursor. Nothing is
+  written. A limit, an offset or a cursor past `i64::MAX` (`u64::MAX`
+  meant as "every row", for one) is now refused by both SQL stores, as
+  Python's are: read every row with `i64::MAX.unsigned_abs()`, as the
+  examples' `every_row()` and roomkit-rs's store contract now do.
+
 - The Postgres store refuses an operation given a value the database
   refuses (a NUL in a text or in a JSON member, SQLSTATE class 22) with
   `StoreError::Value`, naming the record and the SQLSTATE in RoomKit's

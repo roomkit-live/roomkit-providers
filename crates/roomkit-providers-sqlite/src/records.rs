@@ -195,9 +195,11 @@ pub(crate) fn instant(seconds: f64) -> Result<Timestamp, Failure> {
     Timestamp::from_unix_millis(millis).map_err(|_| Failure::OutOfRange("an instant"))
 }
 
-/// A count or an index as SQLite's integer.
-pub(crate) fn integer(value: u64) -> Result<i64, Failure> {
-    i64::try_from(value).map_err(|_| Failure::OutOfRange("an index"))
+/// An index, a cursor or a bound of `what` ("an event's index", "a room") as
+/// SQLite's integer: one past it is refused as Python refuses sqlite3's
+/// binding of it ([`Failure::past_integer`]).
+pub(crate) fn integer(value: u64, what: &str) -> Result<i64, Failure> {
+    i64::try_from(value).map_err(|_| Failure::past_integer(what))
 }
 
 #[cfg(test)]

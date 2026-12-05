@@ -168,13 +168,14 @@ fn page_query(
     } = query;
     let mut criteria = criteria(room_id, event_filter.as_ref(), visibility_filter.as_ref())?;
     let cursor = after_index.is_some() || before_index.is_some();
-    // A cursor past SQLite's integers bounds the page as it bounds an
-    // in-memory store's: no index is above it, and every index below.
+    // A cursor, a limit or an offset past SQLite's integers is refused as
+    // Python refuses sqlite3's binding of it, naming the event (RMK-2578).
     if let Some(after) = after_index {
-        let after = i64::try_from(*after).unwrap_or(i64::MAX);
+        let after = records::integer(*after, "an event")?;
         criteria.and("idx > ?", [Value::Integer(after)]);
     }
-    if let Some(before) = before_index.and_then(|before| i64::try_from(before).ok()) {
+    if let Some(before) = before_index {
+        let before = records::integer(*before, "an event")?;
         criteria.and("idx < ?", [Value::Integer(before)]);
     }
     let from_newest = before_index.is_some() || (!cursor && *newest_first);
@@ -185,8 +186,8 @@ fn page_query(
         criteria.clause()
     );
     let mut values = criteria.values;
-    values.push(Value::Integer(i64::try_from(*limit).unwrap_or(i64::MAX)));
-    values.push(Value::Integer(i64::try_from(skipped).unwrap_or(i64::MAX)));
+    values.push(Value::Integer(records::integer(*limit, "an event")?));
+    values.push(Value::Integer(records::integer(skipped, "an event")?));
     Ok((sql, values, from_newest))
 }
 

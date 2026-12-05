@@ -50,10 +50,12 @@ pub fn print_timeline(events: &[RoomEvent]) {
 }
 
 /// Every row of a room's timeline, the refused ones included: the read of
-/// [`timeline`], for a store read without a kit.
+/// [`timeline`], for a store read without a kit. Its limit is the largest a
+/// SQL store reads, the 64 bits of SQLite's and Postgres's `LIMIT`: they
+/// refuse one past it, as RoomKit's Python stores do.
 pub fn every_row() -> roomkit::store::ListEventsOptions {
     roomkit::store::ListEventsOptions {
-        limit: u64::MAX,
+        limit: i64::MAX.unsigned_abs(),
         event_filter: Some(roomkit::EventFilter {
             include_blocked: true,
             ..roomkit::EventFilter::default()

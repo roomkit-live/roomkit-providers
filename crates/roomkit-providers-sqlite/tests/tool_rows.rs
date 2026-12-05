@@ -114,7 +114,7 @@ async fn overlapping_turns_read_back_from_the_file_pair_by_their_correlation_id(
         path: file.path().into(),
     });
     let query = roomkit::store::ListEventsOptions {
-        limit: u64::MAX,
+        limit: i64::MAX.unsigned_abs(),
         ..roomkit::store::ListEventsOptions::default()
     };
     let timeline = store.list_events(&room_id(), query).await.unwrap();
@@ -267,7 +267,7 @@ async fn a_restarted_kit_replays_the_rounds_its_file_holds() {
     let kit = kit_on(&file, after.clone(), false).await;
     says(&kit, "third").await;
     let query = roomkit::store::ListEventsOptions {
-        limit: u64::MAX,
+        limit: i64::MAX.unsigned_abs(),
         ..roomkit::store::ListEventsOptions::default()
     };
     let timeline = kit.store().list_events(&room_id(), query).await.unwrap();
