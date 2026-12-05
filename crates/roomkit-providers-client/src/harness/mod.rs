@@ -246,6 +246,8 @@ impl Case {
 
     /// Whether every exchange of the case is a connection refused: the
     /// provider is then asked where nothing listens, and sends no request.
+    /// The calls a case makes before its own (`before`), which the binding's
+    /// replay counts too, are not replayed here.
     fn refused_throughout(&self) -> bool {
         let refused = |e: &Exchange| e.response.failure.as_deref() == Some(CONNECTION_REFUSED);
         !self.exchanges.is_empty() && self.exchanges.iter().all(refused)

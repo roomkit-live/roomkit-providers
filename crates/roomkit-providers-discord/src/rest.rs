@@ -675,10 +675,13 @@ mod limits_tests;
 
 #[cfg(test)]
 mod tests {
-    use roomkit_providers_client::{Cut, Transport};
+    use reqwest::Method;
+    use reqwest::header::HeaderMap;
+    use roomkit_providers_client::harness::fake::{Door, Fake, Reply};
+    use roomkit_providers_client::{Call, Cut, Transport};
     use serde_json::json;
 
-    use super::{Data, Refusal, aiohttp_words, emoji_in_path};
+    use super::{Data, Refusal, Rest, aiohttp_words, emoji_in_path, sent_again};
 
     // What aiohttp raises of a request that got no answer, by what the
     // client tells of it: a session's timeout, a connection's
@@ -758,6 +761,33 @@ mod tests {
             let words = aiohttp_words(transport, &url, own.to_owned());
             assert_eq!(words, (said.to_owned(), class), "{transport:?}");
         }
+    }
+
+    // aiohttp sends an idempotent request once more where its connection
+    // was lost once the request left, and not where the connection could
+    // not be made: a lookup the system refuses is tried once
+    // (the_channel_read_refused, whose replay sees no request either way),
+    // one whose connection is lost twice (the_channel_read_lost).
+    #[tokio::test]
+    async fn a_lookup_whose_connection_is_refused_is_not_sent_again() {
+        let rest = Rest::new("token").unwrap();
+        let door = Door::open().await;
+        let lost = Fake::behind(&door, vec![Reply::Refused]);
+        let headers = HeaderMap::new();
+        let mut again = Vec::new();
+        for address in [door.refusing(), lost.address] {
+            let url = format!("http://{address}/api/v10/channels/1");
+            let url = reqwest::Url::parse(&url).unwrap();
+            let call = Call {
+                url: &url,
+                headers: &headers,
+                body: None,
+                token: None,
+            };
+            let failed = rest.client.answer_as(&Method::GET, call).await;
+            again.push(sent_again(&failed.unwrap_err()));
+        }
+        assert_eq!(again, [false, true]);
     }
 
     // What discord.py and aiohttp write of each in a reaction's path.
