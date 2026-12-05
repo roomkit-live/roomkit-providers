@@ -377,7 +377,7 @@ async fn replayed(calls: &[&str]) -> (usize, usize) {
 
 #[tokio::test]
 async fn every_send_is_made_as_python_makes_it() {
-    assert_eq!(replayed(&["teams_send"]).await, (38, 8));
+    assert_eq!(replayed(&["teams_send"]).await, (44, 8));
 }
 
 #[tokio::test]
@@ -394,5 +394,69 @@ async fn every_roster_is_read_as_python_reads_it() {
     assert_eq!(
         replayed(&["teams_get_member", "teams_list_members"]).await,
         (7, 0)
+    );
+}
+
+// Python: tests/test_providers/test_teams.py::TestBotFrameworkChanges::
+// test_a_timeout_in_one_conversation_makes_no_retry_in_another (RMK-2456,
+// review a2157d5). One provider deletes the same event's activity in two
+// conversations: the first's delete times out on every try, and the other's
+// first try, which retries nothing, meets the activity gone: it is the
+// refusal it says. The first's retry still reads it as deleted. Built on the
+// recorded case of a delivery's retry after every try timed out, its last
+// answer given to each conversation.
+#[tokio::test]
+async fn a_timeout_in_one_conversation_makes_no_retry_in_another() {
+    let fixture: Value = serde_json::from_str(CASES).unwrap();
+    let recorded = "a_delete_retried_after_every_try_timed_out_already_made";
+    let cases = fixture["cases"].as_array().unwrap();
+    let case = cases.iter().find(|case| case["name"] == recorded).unwrap();
+    let exchanges = case["exchanges"].as_array().unwrap();
+    let mut replies: Vec<Reply> = exchanges
+        .iter()
+        .map(|exchange| reply_of(&exchange["response"]))
+        .collect();
+    replies.push(reply_of(&exchanges.last().unwrap()["response"]));
+    let fake = Fake::serving(replies).await;
+    let pace = Pace {
+        now: Arc::new(|| CLOCK),
+        wait: Arc::new(|_: Duration| Box::pin(std::future::ready(()))),
+    };
+    let config: TeamsConfig = serde_json::from_value(case["config"].clone()).unwrap();
+    let provider = BotFrameworkTeams::new(config, BotFrameworkTeamsOptions::default())
+        .unwrap()
+        .faked(fake.address, pace, minted(4), minted(1));
+    let request = &case["request"];
+    let received = request["received"].as_object().unwrap();
+    provider
+        .save_conversation_reference(received)
+        .await
+        .unwrap();
+    let other = "19:other@thread.tacv2";
+    let mut elsewhere = received.clone();
+    let conversation = json!({"id": other, "conversationType": "channel"});
+    elsewhere.insert("conversation".to_owned(), conversation);
+    provider
+        .save_conversation_reference(&elsewhere)
+        .await
+        .unwrap();
+    let event = event_of(request);
+    let to = request["to"].as_str().unwrap();
+
+    let mut results = Vec::new();
+    for to in [to, other, to] {
+        let sent = async { json!(TeamsProvider::send(&provider, &event, to).await.unwrap()) };
+        results.push(driven(Box::pin(sent), &fake).await);
+    }
+
+    assert_eq!(results[0]["success"], json!(false));
+    let gone = "(ActivityNotFoundInConversation) Conversation not found.";
+    assert_eq!(
+        (&results[1]["success"], &results[1]["error"]),
+        (&json!(false), &json!(gone))
+    );
+    assert_eq!(
+        (&results[2]["success"], &results[2]["provider_message_id"]),
+        (&json!(true), &json!("1700000000099"))
     );
 }

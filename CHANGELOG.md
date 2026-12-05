@@ -15,6 +15,14 @@ nothing has been released yet.
   it says. A delivery's retry of the change was reported failed though the
   change was made.
 
+- `BotFrameworkTeams` reads a delete tried again after a try that timed out
+  as made when the connector answers 404 `ActivityNotFoundInConversation`
+  (RMK-2456, HITL 27ccc950), as RoomKit's Python provider does: a `DELETE`
+  the connector is asked again after a read that timed out, and the first
+  activity of a delivery's retry whose delete timed out. Without a timeout
+  before it, that answer stays a refusal. An update tried again is taken
+  again: Teams lists no answer to an update already made.
+
 - Gradium STT uses three consecutive semantic inactivity predictions above 0.5
   by default so a transcribed turn can finish even with background noise.
 - The SQLite and PostgreSQL stores say their record of a delivery's results

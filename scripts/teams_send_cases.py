@@ -401,6 +401,74 @@ case(
     message(edit(text("Fixed."), [SENT_ID, OTHER_ID]), to="19:another@thread.tacv2"),
 )
 
+# A delete tried again after a try that timed out (HITL 27ccc950): by
+# urllib3, which tries a DELETE again after a read that timed out, or by a
+# delivery's retry, the same event sent twice. Teams' answer to an activity
+# it no longer holds (Microsoft Teams, status codes from bot conversational
+# APIs): 404 ActivityNotFoundInConversation.
+GONE = connector_error(404, "ActivityNotFoundInConversation", "Conversation not found.")
+ONE = message(delete([SENT_ID]))
+TWO = message(delete([SENT_ID, OTHER_ID]))
+case(
+    "a_delete_tried_again_after_a_timeout_already_made",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    ONE,
+    *TOKEN,
+    TIMED_OUT,
+    GONE,
+)
+case(
+    "a_second_delete_tried_again_after_a_timeout_already_made",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    TWO,
+    *TOKEN,
+    DELETED,
+    TIMED_OUT,
+    GONE,
+)
+case(
+    "a_delete_retried_after_every_try_timed_out_already_made",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    {"twice": True, **ONE},
+    *TOKEN,
+    TIMED_OUT,
+    TIMED_OUT,
+    TIMED_OUT,
+    TIMED_OUT,
+    GONE,
+)
+case(
+    "a_retry_reads_its_first_activity_alone_as_already_deleted",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    {"twice": True, **TWO},
+    *TOKEN,
+    TIMED_OUT,
+    TIMED_OUT,
+    TIMED_OUT,
+    TIMED_OUT,
+    GONE,
+    GONE,
+)
+case("an_activity_gone_without_a_timeout", CHANGE, SEND, PASSWORD, ONE, *TOKEN, GONE)
+case(
+    "an_activity_gone_after_a_refusal",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    {"twice": True, **ONE},
+    *TOKEN,
+    connector_error(403, "NotEnoughPermissions", "Forbidden."),
+    GONE,
+)
+
 # -- The bot's token --------------------------------------------------------------------
 
 case(
