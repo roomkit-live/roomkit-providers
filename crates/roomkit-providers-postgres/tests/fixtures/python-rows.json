@@ -6,6 +6,7 @@
    "attachment_order": 4,
    "capabilities": {
     "caption_max_length": null,
+    "changes_by_provider_message_id": false,
     "custom": {},
     "max_audio_duration_seconds": null,
     "max_buttons": null,
@@ -54,6 +55,7 @@
    "attachment_order": 6,
    "capabilities": {
     "caption_max_length": null,
+    "changes_by_provider_message_id": false,
     "custom": {},
     "max_audio_duration_seconds": null,
     "max_buttons": null,
@@ -102,6 +104,7 @@
    "attachment_order": 5,
    "capabilities": {
     "caption_max_length": null,
+    "changes_by_provider_message_id": false,
     "custom": {},
     "max_audio_duration_seconds": null,
     "max_buttons": null,
@@ -150,6 +153,7 @@
    "attachment_order": 3,
    "capabilities": {
     "caption_max_length": null,
+    "changes_by_provider_message_id": false,
     "custom": {},
     "max_audio_duration_seconds": null,
     "max_buttons": null,
@@ -208,10 +212,11 @@
   },
   {
    "access": "read_write",
-   "attached_at": "2026-12-04T19:16:10.808025+00:00",
+   "attached_at": "2026-12-05T15:49:41.131995+00:00",
    "attachment_order": 1,
    "capabilities": {
     "caption_max_length": null,
+    "changes_by_provider_message_id": false,
     "custom": {},
     "max_audio_duration_seconds": null,
     "max_buttons": null,
@@ -280,345 +285,6 @@
     "thread_id": null
    },
    "content": {
-    "duration_seconds": 3.5,
-    "mime_type": "audio/ogg",
-    "transcript": "hi",
-    "type": "audio",
-    "url": "https://example.com/a.ogg"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.969038+00:00",
-   "delivery_results": {},
-   "id": "1c71577a0d5c4ec29fab9a24d9f75c44",
-   "idempotency_key": "key-4",
-   "index": 7,
-   "metadata": {
-    "author": {
-     "name": "Alice",
-     "rank": 1,
-     "source": "d2507e01b4d3ea12"
-    },
-    "sender_name": "Alice"
-   },
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "ws-user",
-   "source_channel_type": "websocket",
-   "source_direction": "inbound",
-   "source_extra": {
-    "provider_message_id": "pm-4",
-    "raw_payload": {
-     "n": 4
-    }
-   },
-   "source_participant_id": "user-1",
-   "source_provider": null,
-   "status": "delivered",
-   "type": "message",
-   "visibility": "all"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
-    "body": "**Bold**",
-    "buttons": [
-     {
-      "id": "b1",
-      "label": "Yes"
-     }
-    ],
-    "cards": [
-     {
-      "title": "Card"
-     }
-    ],
-    "format": "markdown",
-    "plain_text": "Bold",
-    "quick_replies": [
-     "yes",
-     "no"
-    ],
-    "type": "rich"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.919074+00:00",
-   "delivery_results": {},
-   "id": "45f796e194794c73a7442a5491a22558",
-   "idempotency_key": "key-1",
-   "index": 4,
-   "metadata": {
-    "author": {
-     "name": "Alice",
-     "rank": 1,
-     "source": "d2507e01b4d3ea12"
-    },
-    "sender_name": "Alice"
-   },
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "ws-user",
-   "source_channel_type": "websocket",
-   "source_direction": "inbound",
-   "source_extra": {
-    "provider_message_id": "pm-1",
-    "raw_payload": {
-     "n": 1
-    }
-   },
-   "source_participant_id": "user-1",
-   "source_provider": null,
-   "status": "delivered",
-   "type": "message",
-   "visibility": "all"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
-    "caption": "invoice",
-    "filename": "a.pdf",
-    "mime_type": "application/pdf",
-    "size_bytes": 1024,
-    "type": "media",
-    "url": "https://example.com/a.pdf"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.937553+00:00",
-   "delivery_results": {},
-   "id": "6431ce46d8d346a097da00ea774b8c93",
-   "idempotency_key": "key-2",
-   "index": 5,
-   "metadata": {
-    "author": {
-     "name": "Alice",
-     "rank": 1,
-     "source": "d2507e01b4d3ea12"
-    },
-    "deleted": true,
-    "sender_name": "Alice"
-   },
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "ws-user",
-   "source_channel_type": "websocket",
-   "source_direction": "inbound",
-   "source_extra": {
-    "provider_message_id": "pm-2",
-    "raw_payload": {
-     "n": 2
-    }
-   },
-   "source_participant_id": "user-1",
-   "source_provider": null,
-   "status": "delivered",
-   "type": "message",
-   "visibility": "all"
-  },
-  {
-   "addressed_to": [
-    "ai"
-   ],
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
-    "body": "for the agent",
-    "language": null,
-    "type": "text"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:11.127173+00:00",
-   "delivery_results": {},
-   "id": "669154eb6c3b4aa6a73a2c77cc8a3563",
-   "idempotency_key": null,
-   "index": 14,
-   "metadata": {},
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": "transport",
-   "room_id": "room-full",
-   "source_channel_id": "ws-user",
-   "source_channel_type": "websocket",
-   "source_direction": "inbound",
-   "source_extra": {},
-   "source_participant_id": "user-1",
-   "source_provider": null,
-   "status": "delivered",
-   "type": "message",
-   "visibility": "ws-user"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
-    "body": "a reply",
-    "language": null,
-    "type": "text"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:11.053529+00:00",
-   "delivery_results": {},
-   "id": "6b69f140a5974df98f3bef69f435f2f9",
-   "idempotency_key": null,
-   "index": 11,
-   "metadata": {},
-   "parent_event_id": "7658ec4bf55d4d89ad57b3dfaebabbf4",
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "ws-user",
-   "source_channel_type": "websocket",
-   "source_direction": "inbound",
-   "source_extra": {},
-   "source_participant_id": "user-1",
-   "source_provider": null,
-   "status": "delivered",
-   "type": "message",
-   "visibility": "all"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
-    "body": "Hello, my invoice for March is wrong",
-    "language": null,
-    "type": "text"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.887255+00:00",
-   "delivery_results": {},
-   "id": "7658ec4bf55d4d89ad57b3dfaebabbf4",
-   "idempotency_key": "key-0",
-   "index": 3,
-   "metadata": {
-    "author": {
-     "name": "Alice",
-     "rank": 1,
-     "source": "d2507e01b4d3ea12"
-    },
-    "edited": true,
-    "sender_name": "Alice"
-   },
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "ws-user",
-   "source_channel_type": "websocket",
-   "source_direction": "inbound",
-   "source_extra": {
-    "provider_message_id": "pm-0",
-    "raw_payload": {
-     "n": 0
-    }
-   },
-   "source_participant_id": "user-1",
-   "source_provider": null,
-   "status": "delivered",
-   "type": "message",
-   "visibility": "all"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
-    "address": "1 Main St",
-    "label": "Office",
-    "latitude": 45.5,
-    "longitude": -73.6,
-    "type": "location"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.951627+00:00",
-   "delivery_results": {},
-   "id": "96b1231d307d440abb9018a3fd960b2a",
-   "idempotency_key": "key-3",
-   "index": 6,
-   "metadata": {
-    "author": {
-     "name": "Alice",
-     "rank": 1,
-     "source": "d2507e01b4d3ea12"
-    },
-    "sender_name": "Alice"
-   },
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "ws-user",
-   "source_channel_type": "websocket",
-   "source_direction": "inbound",
-   "source_extra": {
-    "provider_message_id": "pm-3",
-    "raw_payload": {
-     "n": 3
-    }
-   },
-   "source_participant_id": "user-1",
-   "source_provider": null,
-   "status": "delivered",
-   "type": "message",
-   "visibility": "all"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
     "duration_seconds": 10.0,
     "mime_type": "video/mp4",
     "thumbnail_url": "https://example.com/t.jpg",
@@ -626,9 +292,9 @@
     "url": "https://example.com/v.mp4"
    },
    "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.988321+00:00",
+   "created_at": "2026-12-05T15:49:41.214826+00:00",
    "delivery_results": {},
-   "id": "a22a7f56bef041299580709797131806",
+   "id": "0f01205c9cb948cdb0ab32e45ca612e5",
    "idempotency_key": "key-5",
    "index": 8,
    "metadata": {
@@ -679,9 +345,9 @@
     "type": "system"
    },
    "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.817462+00:00",
+   "created_at": "2026-12-05T15:49:41.136656+00:00",
    "delivery_results": {},
-   "id": "a8656db76ee148b88e67281f48909794",
+   "id": "1b49cd2431194473b61571cad74449c6",
    "idempotency_key": null,
    "index": 0,
    "metadata": {},
@@ -710,99 +376,20 @@
     "thread_id": null
    },
    "content": {
-    "body": "Channel ws-gone attached (read_write, all)",
-    "code": "channel_attached",
-    "data": {
-     "access": "read_write",
-     "channel_id": "ws-gone",
-     "visibility": "all"
-    },
-    "type": "system"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.835005+00:00",
-   "delivery_results": {},
-   "id": "c1292779897c401698cb1be7ed08c08e",
-   "idempotency_key": null,
-   "index": 1,
-   "metadata": {},
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "system",
-   "source_channel_type": "system",
-   "source_direction": "inbound",
-   "source_extra": {},
-   "source_participant_id": null,
-   "source_provider": null,
-   "status": "delivered",
-   "type": "channel_attached",
-   "visibility": "internal"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
-    "body": "Channel ws-gone detached",
-    "code": "channel_detached",
-    "data": {
-     "channel_id": "ws-gone"
-    },
-    "type": "system"
-   },
-   "correlation_id": null,
-   "created_at": "2026-12-04T19:16:10.860532+00:00",
-   "delivery_results": {},
-   "id": "c57335b3b7fe46b093211fa61374aaa6",
-   "idempotency_key": null,
-   "index": 2,
-   "metadata": {},
-   "parent_event_id": null,
-   "responds_to": null,
-   "response_visibility": null,
-   "room_id": "room-full",
-   "source_channel_id": "system",
-   "source_channel_type": "system",
-   "source_direction": "inbound",
-   "source_extra": {},
-   "source_participant_id": null,
-   "source_provider": null,
-   "status": "delivered",
-   "type": "channel_detached",
-   "visibility": "internal"
-  },
-  {
-   "addressed_to": null,
-   "blocked_by": null,
-   "chain_depth": 0,
-   "channel_data": {
-    "external_id": null,
-    "extra": {},
-    "provider": null,
-    "thread_id": null
-   },
-   "content": {
     "edit_source": null,
     "new_content": {
      "body": "Hello, my invoice for March is wrong",
      "language": null,
      "type": "text"
     },
-    "target_event_id": "7658ec4bf55d4d89ad57b3dfaebabbf4",
+    "target_event_id": "bb2bfa9c8c414335af96cd7bb27f5d28",
+    "target_provider_message_ids": null,
     "type": "edit"
    },
    "correlation_id": null,
-   "created_at": "2026-12-04T19:16:11.078958+00:00",
+   "created_at": "2026-12-05T15:49:41.247339+00:00",
    "delivery_results": {},
-   "id": "ce5eb90037d940f3868508d368b46c93",
+   "id": "1e9b59dd84bb43d48103b3c9882b0614",
    "idempotency_key": null,
    "index": 12,
    "metadata": {},
@@ -819,6 +406,47 @@
    "status": "delivered",
    "type": "edit",
    "visibility": "all"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "body": "Channel ws-gone attached (read_write, all)",
+    "code": "channel_attached",
+    "data": {
+     "access": "read_write",
+     "channel_id": "ws-gone",
+     "visibility": "all"
+    },
+    "type": "system"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.143499+00:00",
+   "delivery_results": {},
+   "id": "1ec86a2cdb9844fb9993b6d0a1e96723",
+   "idempotency_key": null,
+   "index": 1,
+   "metadata": {},
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "system",
+   "source_channel_type": "system",
+   "source_direction": "inbound",
+   "source_extra": {},
+   "source_participant_id": null,
+   "source_provider": null,
+   "status": "delivered",
+   "type": "channel_attached",
+   "visibility": "internal"
   },
   {
    "addressed_to": null,
@@ -854,9 +482,9 @@
     "type": "composite"
    },
    "correlation_id": null,
-   "created_at": "2026-12-04T19:16:11.008202+00:00",
+   "created_at": "2026-12-05T15:49:41.224804+00:00",
    "delivery_results": {},
-   "id": "d4a470e330b143b78f0b597a817ca8d7",
+   "id": "2359ee64952a44a4af7846e5c306fb2f",
    "idempotency_key": "key-6",
    "index": 9,
    "metadata": {
@@ -899,13 +527,14 @@
    "content": {
     "delete_type": "sender",
     "reason": "oops",
-    "target_event_id": "6431ce46d8d346a097da00ea774b8c93",
+    "target_event_id": "d9d2d9d29f38476baf2527047bd18369",
+    "target_provider_message_ids": null,
     "type": "delete"
    },
    "correlation_id": null,
-   "created_at": "2026-12-04T19:16:11.099835+00:00",
+   "created_at": "2026-12-05T15:49:41.259195+00:00",
    "delivery_results": {},
-   "id": "e20d9d19a2384f3d88259c97cf8fb294",
+   "id": "2732233e561145f7857314f41e6e53a8",
    "idempotency_key": null,
    "index": 13,
    "metadata": {},
@@ -921,6 +550,307 @@
    "source_provider": null,
    "status": "delivered",
    "type": "delete",
+   "visibility": "all"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "duration_seconds": 3.5,
+    "mime_type": "audio/ogg",
+    "transcript": "hi",
+    "type": "audio",
+    "url": "https://example.com/a.ogg"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.201372+00:00",
+   "delivery_results": {},
+   "id": "2cf9450a550c42568c6185259e1bda4c",
+   "idempotency_key": "key-4",
+   "index": 7,
+   "metadata": {
+    "author": {
+     "name": "Alice",
+     "rank": 1,
+     "source": "d2507e01b4d3ea12"
+    },
+    "sender_name": "Alice"
+   },
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "ws-user",
+   "source_channel_type": "websocket",
+   "source_direction": "inbound",
+   "source_extra": {
+    "provider_message_id": "pm-4",
+    "raw_payload": {
+     "n": 4
+    }
+   },
+   "source_participant_id": "user-1",
+   "source_provider": null,
+   "status": "delivered",
+   "type": "message",
+   "visibility": "all"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "address": "1 Main St",
+    "label": "Office",
+    "latitude": 45.5,
+    "longitude": -73.6,
+    "type": "location"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.193281+00:00",
+   "delivery_results": {},
+   "id": "4bf1504a3e0c48e9a6b6ec36b1cc8d89",
+   "idempotency_key": "key-3",
+   "index": 6,
+   "metadata": {
+    "author": {
+     "name": "Alice",
+     "rank": 1,
+     "source": "d2507e01b4d3ea12"
+    },
+    "sender_name": "Alice"
+   },
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "ws-user",
+   "source_channel_type": "websocket",
+   "source_direction": "inbound",
+   "source_extra": {
+    "provider_message_id": "pm-3",
+    "raw_payload": {
+     "n": 3
+    }
+   },
+   "source_participant_id": "user-1",
+   "source_provider": null,
+   "status": "delivered",
+   "type": "message",
+   "visibility": "all"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "body": "**Bold**",
+    "buttons": [
+     {
+      "id": "b1",
+      "label": "Yes"
+     }
+    ],
+    "cards": [
+     {
+      "title": "Card"
+     }
+    ],
+    "format": "markdown",
+    "plain_text": "Bold",
+    "quick_replies": [
+     "yes",
+     "no"
+    ],
+    "type": "rich"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.175829+00:00",
+   "delivery_results": {},
+   "id": "56e240e09e834e47b9ac5985b01a9865",
+   "idempotency_key": "key-1",
+   "index": 4,
+   "metadata": {
+    "author": {
+     "name": "Alice",
+     "rank": 1,
+     "source": "d2507e01b4d3ea12"
+    },
+    "sender_name": "Alice"
+   },
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "ws-user",
+   "source_channel_type": "websocket",
+   "source_direction": "inbound",
+   "source_extra": {
+    "provider_message_id": "pm-1",
+    "raw_payload": {
+     "n": 1
+    }
+   },
+   "source_participant_id": "user-1",
+   "source_provider": null,
+   "status": "delivered",
+   "type": "message",
+   "visibility": "all"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "body": "a reply",
+    "language": null,
+    "type": "text"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.237176+00:00",
+   "delivery_results": {},
+   "id": "5ad12810ea4f476e84305ad73704599e",
+   "idempotency_key": null,
+   "index": 11,
+   "metadata": {},
+   "parent_event_id": "bb2bfa9c8c414335af96cd7bb27f5d28",
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "ws-user",
+   "source_channel_type": "websocket",
+   "source_direction": "inbound",
+   "source_extra": {},
+   "source_participant_id": "user-1",
+   "source_provider": null,
+   "status": "delivered",
+   "type": "message",
+   "visibility": "all"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "body": "Hello, my invoice for March is wrong",
+    "language": null,
+    "type": "text"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.162415+00:00",
+   "delivery_results": {},
+   "id": "bb2bfa9c8c414335af96cd7bb27f5d28",
+   "idempotency_key": "key-0",
+   "index": 3,
+   "metadata": {
+    "author": {
+     "name": "Alice",
+     "rank": 1,
+     "source": "d2507e01b4d3ea12"
+    },
+    "edited": true,
+    "sender_name": "Alice"
+   },
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "ws-user",
+   "source_channel_type": "websocket",
+   "source_direction": "inbound",
+   "source_extra": {
+    "provider_message_id": "pm-0",
+    "raw_payload": {
+     "n": 0
+    }
+   },
+   "source_participant_id": "user-1",
+   "source_provider": null,
+   "status": "delivered",
+   "type": "message",
+   "visibility": "all"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "caption": "invoice",
+    "filename": "a.pdf",
+    "mime_type": "application/pdf",
+    "size_bytes": 1024,
+    "type": "media",
+    "url": "https://example.com/a.pdf"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.184276+00:00",
+   "delivery_results": {},
+   "id": "d9d2d9d29f38476baf2527047bd18369",
+   "idempotency_key": "key-2",
+   "index": 5,
+   "metadata": {
+    "author": {
+     "name": "Alice",
+     "rank": 1,
+     "source": "d2507e01b4d3ea12"
+    },
+    "deleted": true,
+    "sender_name": "Alice"
+   },
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "ws-user",
+   "source_channel_type": "websocket",
+   "source_direction": "inbound",
+   "source_extra": {
+    "provider_message_id": "pm-2",
+    "raw_payload": {
+     "n": 2
+    }
+   },
+   "source_participant_id": "user-1",
+   "source_provider": null,
+   "status": "delivered",
+   "type": "message",
    "visibility": "all"
   },
   {
@@ -1179,6 +1109,83 @@
    "status": "pending",
    "type": "tool_call_start",
    "visibility": "all"
+  },
+  {
+   "addressed_to": [
+    "ai"
+   ],
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "body": "for the agent",
+    "language": null,
+    "type": "text"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.26947+00:00",
+   "delivery_results": {},
+   "id": "f34480928ed14b2fa225dfb0fb6bd738",
+   "idempotency_key": null,
+   "index": 14,
+   "metadata": {},
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": "transport",
+   "room_id": "room-full",
+   "source_channel_id": "ws-user",
+   "source_channel_type": "websocket",
+   "source_direction": "inbound",
+   "source_extra": {},
+   "source_participant_id": "user-1",
+   "source_provider": null,
+   "status": "delivered",
+   "type": "message",
+   "visibility": "ws-user"
+  },
+  {
+   "addressed_to": null,
+   "blocked_by": null,
+   "chain_depth": 0,
+   "channel_data": {
+    "external_id": null,
+    "extra": {},
+    "provider": null,
+    "thread_id": null
+   },
+   "content": {
+    "body": "Channel ws-gone detached",
+    "code": "channel_detached",
+    "data": {
+     "channel_id": "ws-gone"
+    },
+    "type": "system"
+   },
+   "correlation_id": null,
+   "created_at": "2026-12-05T15:49:41.153361+00:00",
+   "delivery_results": {},
+   "id": "f7798b58022744fba25d959e8d5a31e7",
+   "idempotency_key": null,
+   "index": 2,
+   "metadata": {},
+   "parent_event_id": null,
+   "responds_to": null,
+   "response_visibility": null,
+   "room_id": "room-full",
+   "source_channel_id": "system",
+   "source_channel_type": "system",
+   "source_direction": "inbound",
+   "source_extra": {},
+   "source_participant_id": null,
+   "source_provider": null,
+   "status": "delivered",
+   "type": "channel_detached",
+   "visibility": "internal"
   }
  ],
  "identities": [
@@ -1235,15 +1242,15 @@
    "organization_id": "org-1"
   },
   {
-   "address": "U024BE7LH",
-   "channel_type": "slack",
-   "identity_id": "id-jean",
-   "organization_id": "org-1"
-  },
-  {
    "address": "U07LENA",
    "channel_type": "Slack",
    "identity_id": "id-lena",
+   "organization_id": "org-1"
+  },
+  {
+   "address": "U024BE7LH",
+   "channel_type": "slack",
+   "identity_id": "id-jean",
    "organization_id": "org-1"
   },
   {
@@ -1323,7 +1330,7 @@
   {
    "agent_response_policy": "agent_chain",
    "closed_at": "2026-10-22T14:00:00.25+00:00",
-   "created_at": "2026-12-04T19:16:10.798436+00:00",
+   "created_at": "2026-12-05T15:49:41.128813+00:00",
    "delivered_index": -1,
    "event_count": 0,
    "id": "room-closed",
@@ -1335,14 +1342,14 @@
    "timers": {
     "closed_after_seconds": 86400,
     "inactive_after_seconds": 1800,
-    "last_activity_at": "2026-12-04T19:16:11.129639Z"
+    "last_activity_at": "2026-12-05T15:49:41.270335Z"
    },
-   "updated_at": "2026-12-04T19:16:10.848619+00:00"
+   "updated_at": "2026-12-05T15:49:41.149872+00:00"
   },
   {
    "agent_response_policy": "agent_chain",
    "closed_at": null,
-   "created_at": "2026-12-04T19:16:10.798436+00:00",
+   "created_at": "2026-12-05T15:49:41.128813+00:00",
    "delivered_index": 14,
    "event_count": 21,
    "id": "room-full",
@@ -1367,9 +1374,9 @@
    "timers": {
     "closed_after_seconds": 86400,
     "inactive_after_seconds": 1800,
-    "last_activity_at": "2026-12-04T19:16:11.129639Z"
+    "last_activity_at": "2026-12-05T15:49:41.270335Z"
    },
-   "updated_at": "2026-12-04T19:16:10.848619+00:00"
+   "updated_at": "2026-12-05T15:49:41.149872+00:00"
   }
  ],
  "tasks": [
