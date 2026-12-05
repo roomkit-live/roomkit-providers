@@ -247,3 +247,58 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         assert!(child.status().unwrap().success());
     }
 }
+
+#[cfg(feature = "sherpa-onnx")]
+#[tokio::test]
+#[ignore = "requires installed local STT, GGUF and TTS models and SHERPA_STT_TEST_PCM"]
+async fn offline_french_voice_agent() -> Result<(), ChannelError> {
+    let pcm = std::fs::read(env::var("SHERPA_STT_TEST_PCM")?)?;
+    let speaker = Arc::new(MockRealtimeTransport::new());
+    let options = speech::options(Arc::<MockRealtimeTransport>::clone(&speaker), None)?;
+    assert!(matches!(
+        options.tts.as_ref().unwrap().name(),
+        "PocketTTS" | "SherpaOnnxTTS"
+    ));
+    assert_eq!(env::var("STT_PROVIDER")?, "sherpa-onnx");
+    assert_eq!(
+        env::var("LLM_PROVIDER").as_deref().unwrap_or("llamacpp"),
+        "llamacpp"
+    );
+    let kit = RoomKit::new(RoomKitOptions::default());
+    let model = ChannelId::new("assistant")?;
+    assistant::register(&kit, model.clone()).await?;
+    let voice_id = ChannelId::new("voice")?;
+    let voice = VoiceChannel::new(voice_id.clone(), options)?;
+    kit.register_channel(framework_aware(voice.clone()))?;
+    let room = kit.create_room(CreateRoomOptions::default()).await?.id;
+    kit.attach_channel(&room, &model, AttachChannelOptions::default())
+        .await?;
+    let binding = kit
+        .attach_channel(&room, &voice_id, AttachChannelOptions::default())
+        .await?;
+    let session = Arc::new(VoiceSession::new(
+        "headset".into(),
+        room.clone(),
+        ParticipantId::new("caller")?,
+        voice_id,
+        VoiceSessionOptions::default(),
+    ));
+    let input = voice.bind_session(session, &room, binding)?;
+    for samples in pcm.chunks(640) {
+        input
+            .feed_audio(AudioChunk::new(Bytes::copy_from_slice(samples)))
+            .await?;
+    }
+    input
+        .feed_audio(AudioChunk::new(Bytes::from(vec![0; 32_000])))
+        .await?;
+    input.finish_input();
+    tokio::time::timeout(std::time::Duration::from_secs(80), input.wait()).await??;
+    let rendered = speaker.sent_audio();
+    assert!(
+        rendered.iter().any(|(_, pcm)| pcm.iter().any(|s| *s != 0)),
+        "no synthesized speech"
+    );
+    kit.close().await?;
+    Ok(())
+}

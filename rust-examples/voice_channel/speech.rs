@@ -84,6 +84,7 @@ fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
 
 fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
     match name {
+        "sherpa-onnx" | "pocket" => super::local_tts::open(name),
         "elevenlabs" => {
             let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
             config.stream_input = true;
@@ -104,6 +105,6 @@ fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
             );
             Ok(Arc::new(GradiumTtsProvider::new(config)?))
         }
-        _ => Err("TTS_PROVIDER must be elevenlabs or gradium".into()),
+        _ => Err("TTS_PROVIDER must be elevenlabs, gradium, sherpa-onnx or pocket".into()),
     }
 }

@@ -9,13 +9,16 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64.workspace = true
+num2words = "1.2"
+piper-plus-g2p = { version = "=0.5.4", default-features = false, features = ["french"] }
 futures-util.workspace = true
 roomkit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
 sherpa-onnx = "=2.0.0"
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]

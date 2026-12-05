@@ -15,11 +15,13 @@ name = "shared"
 path = "shared/lib.rs"
 
 [features]
-sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx"]
+sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts"]
 local-audio = ["dep:roomkit-providers-local-audio"]
 webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
 
 [dependencies]
+base64.workspace = true
+roomkit-providers-pocket-tts = { path = "../crates/roomkit-providers-pocket-tts", optional = true }
 roomkit-providers-sherpa-onnx = { path = "../crates/roomkit-providers-sherpa-onnx", optional = true }
 roomkit-providers-local-audio = { path = "../crates/roomkit-providers-local-audio", optional = true }
 roomkit = { workspace = true }

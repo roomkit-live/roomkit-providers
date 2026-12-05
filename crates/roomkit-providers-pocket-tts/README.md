@@ -1,0 +1,29 @@
+# roomkit-providers-pocket-tts
+
+Kyutai Pocket TTS produces mono PCM16 at 24 kHz from an in-memory model on the CPU. A voice is selected by name. The provider reads the ONNX graphs and reference WAVs named in the export's `pocket.json` and runs inference in the Rust process with sherpa-onnx. The French INT8 export includes Estelle and Fabien. [French export and voice attribution](https://huggingface.co/Duf-1/pocket-tts-sherpa-onnx) · [Original Pocket TTS model](https://huggingface.co/kyutai/pocket-tts)
+
+## Use in Rust
+
+```rust
+use roomkit::voice::TtsProvider;
+use roomkit_providers_pocket_tts::{PocketTtsConfig, PocketTtsProvider};
+
+let config = PocketTtsConfig::from_directory(model_directory, "estelle")?;
+let tts = PocketTtsProvider::new(config);
+tts.warmup().await?;
+let clip = tts.synthesize("Bonjour, Québec !", Some("fabien")).await?;
+```
+
+Use `synthesize` for a WAV data URL, `synthesize_stream` for PCM, or `synthesize_stream_input` to start speaking while the LLM generates more text. One generation uses the model at a time. Dropping an audio stream releases the reader immediately. Native inference stops at the next callback.
+
+## Try it with a headset
+
+From the repository root, install the verified export once (Python 3.12 or later):
+
+```sh
+python3 scripts/install_local_tts.py pocket
+TTS_PROVIDER=pocket TTS_VOICE=estelle cargo run --locked -p roomkit-providers-examples \
+  --features webrtc-aec,sherpa-onnx --example voice_channel -- --sample-local-tts estelle.wav
+```
+
+Use `--profile` in place of the sample option to talk. For an offline conversation, select `STT_PROVIDER=sherpa-onnx` with installed recognition weights, and point `LLM_MODEL` at a local GGUF. `TTS_MODEL_DIR` selects another trusted, compatible Pocket export. Exercise a new export with `--sample-local-tts` before loading it in a service. Incompatible ONNX graphs can terminate the native runtime. [Recognition model setup](../roomkit-providers-sherpa-onnx/README.md#french-speech-recognition)

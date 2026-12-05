@@ -392,6 +392,17 @@ The example calls `voice.say()` to speak a greeting through ElevenLabs. Set `VOI
 WebRTC echo cancellation is enabled by default in this build. Speak over a reply to interrupt it. Use `AEC=0` to disable cancellation with headphones. Set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to select a device by name. Recognition defaults to French with Deepgram Nova-3. Set `STT_LANGUAGE` to choose another language.
 
 Select recognition and synthesis independently with `STT_PROVIDER` and `TTS_PROVIDER`.
+For an entirely local conversation in French, install the [recognizer and Kokoro](crates/roomkit-providers-sherpa-onnx/README.md)
+or [Pocket TTS](crates/roomkit-providers-pocket-tts/README.md). Set `LLM_MODEL` to the path of your downloaded GGUF for offline use.
+
+```sh
+STT_PROVIDER=sherpa-onnx STT_LANGUAGE=fr TTS_PROVIDER=pocket VOICE_VAD=energy \
+  cargo run --locked -p roomkit-providers-examples --features webrtc-aec,sherpa-onnx --example voice_channel -- --profile
+```
+
+Replace `TTS_PROVIDER=pocket` with `TTS_PROVIDER=sherpa-onnx` to use Kokoro.
+Run `--sample-local-tts output.wav` to hear the chosen voice say the same French sentence without opening the microphone.
+
 For local French recognition, use `STT_PROVIDER=sherpa-onnx` with the
 [model selection and native build instructions](crates/roomkit-providers-sherpa-onnx/README.md#french-speech-recognition).
 Use `STT_PROVIDER=gradium` with ElevenLabs, `DEEPGRAM_MODEL=flux-general-multi TTS_PROVIDER=gradium`

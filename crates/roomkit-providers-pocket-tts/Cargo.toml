@@ -1,0 +1,19 @@
+[package]
+name = "roomkit-providers-pocket-tts"
+description = "In-process Kyutai Pocket TTS for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+roomkit.workspace = true
+roomkit-providers-sherpa-onnx = { path = "../roomkit-providers-sherpa-onnx" }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+sherpa-onnx = "=2.0.0"
+
+[lints]
+workspace = true

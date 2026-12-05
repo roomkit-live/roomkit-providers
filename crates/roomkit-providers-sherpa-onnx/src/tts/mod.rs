@@ -1,0 +1,247 @@
+//! Local speech engines driving RoomKit's incremental text and PCM streams.
+mod french;
+mod kokoro;
+pub use french::spoken_numbers;
+mod phrases;
+mod wav;
+use futures_util::{
+    StreamExt, TryStreamExt,
+    stream::{self, BoxStream},
+};
+pub use kokoro::KokoroFrench;
+use roomkit::{
+    ChannelError,
+    model::AudioContent,
+    voice::{AudioChunk, TtsContext, TtsProvider, VoiceFuture},
+};
+use sherpa_onnx::{GenerationConfig, OfflineTts, OfflineTtsConfig, OfflineTtsModelConfig};
+use std::{fmt, path::Path, sync::Arc};
+use tokio::sync::{Mutex, mpsc};
+
+/// Model files, voice selection and native per-utterance inputs.
+pub trait SpeechModel: Send + Sync + 'static {
+    /// Provider label for diagnostics.
+    fn name(&self) -> &'static str;
+    /// Default voice name or speaker index.
+    fn default_voice(&self) -> String;
+    /// Sampling rate of an empty utterance before the model has loaded.
+    fn sample_rate(&self) -> u32 {
+        24_000
+    }
+    /// Check the requested voice, including for a silent utterance.
+    /// # Errors
+    /// The configured export does not recognize the name or speaker index.
+    fn validate_voice(&self, voice: &str) -> Result<(), ChannelError>;
+    /// Resolve native files before calling the inference library.
+    /// # Errors
+    /// A required file is missing or has an unsupported path.
+    fn native(&self) -> Result<OfflineTtsModelConfig, ChannelError>;
+    /// Resolve the selected voice and prepare one phrase.
+    /// # Errors
+    /// The voice or input is unsupported.
+    fn request(
+        &self,
+        text: String,
+        voice: &str,
+        speakers: i32,
+    ) -> Result<(String, GenerationConfig), ChannelError>;
+}
+
+/// Check a local native asset and convert its path to the UTF-8 required by sherpa.
+///
+/// # Errors
+/// The file is missing or its name cannot cross the native boundary.
+pub fn file(path: &Path) -> Result<String, ChannelError> {
+    if !path.is_file() {
+        return Err(format!("missing TTS file {}", path.display()).into());
+    }
+    path.to_str()
+        .filter(|s| !s.contains('\0'))
+        .map(ToOwned::to_owned)
+        .ok_or_else(|| "TTS paths must be UTF-8 without NUL".into())
+}
+
+/// A local model retained across utterances. Dropping a stream cancels its native callback.
+pub struct SherpaOnnxTtsProvider<M = KokoroFrench> {
+    model: Arc<M>,
+    voice: String,
+    engine: Arc<Mutex<Option<OfflineTts>>>,
+}
+impl<M: SpeechModel> fmt::Debug for SherpaOnnxTtsProvider<M> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct(self.model.name())
+            .field("voice", &self.voice)
+            .finish_non_exhaustive()
+    }
+}
+type Audio<'a> = BoxStream<'a, Result<AudioChunk, ChannelError>>;
+impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
+    /// Configure a model. The first synthesis or warmup loads the weights.
+    pub fn new(model: M) -> Self {
+        Self {
+            voice: model.default_voice(),
+            model: Arc::new(model),
+            engine: Arc::new(Mutex::new(None)),
+        }
+    }
+    async fn loaded(
+        &self,
+    ) -> Result<tokio::sync::OwnedMutexGuard<Option<OfflineTts>>, ChannelError> {
+        let mut slot = Arc::clone(&self.engine).lock_owned().await;
+        if slot.is_none() {
+            let model = Arc::clone(&self.model);
+            slot = tokio::task::spawn_blocking(move || -> Result<_, ChannelError> {
+                let config = OfflineTtsConfig {
+                    model: model.native()?,
+                    max_num_sentences: 1,
+                    ..Default::default()
+                };
+                *slot = Some(OfflineTts::create(&config).ok_or("could not load native TTS model")?);
+                Ok(slot)
+            })
+            .await??;
+        }
+        Ok(slot)
+    }
+    async fn phrase(&self, text: String, voice: String) -> Result<Audio<'static>, ChannelError> {
+        let slot = self.loaded().await?;
+        let model = Arc::clone(&self.model);
+        let (tx, rx) = mpsc::channel(2);
+        let task = tokio::task::spawn_blocking(move || -> Result<(), ChannelError> {
+            if tx.is_closed() {
+                return Ok(());
+            }
+            let engine = slot.as_ref().ok_or("TTS engine closed")?;
+            let rate = u32::try_from(engine.sample_rate())?;
+            let (text, config) = model.request(text, &voice, engine.num_speakers())?;
+            let output = tx.clone();
+            let audio = engine.generate_with_config(
+                &text,
+                &config,
+                Some(move |samples: &[f32], _| {
+                    if samples.is_empty() {
+                        return !output.is_closed();
+                    }
+                    output.blocking_send(pcm(samples, rate)).is_ok()
+                }),
+            );
+            if !tx.is_closed() && audio.is_none_or(|a| a.samples().is_empty()) {
+                return Err("native TTS returned no audio".into());
+            }
+            Ok(())
+        });
+        Ok(
+            stream::unfold((rx, Some(task)), |(mut rx, mut task)| async move {
+                if let Some(chunk) = rx.recv().await {
+                    return Some((Ok(chunk), (rx, task)));
+                }
+                let err = match task.take()?.await {
+                    Ok(res) => res.err(),
+                    Err(e) => Some(e.into()),
+                };
+                err.map(|e| (Err(e), (rx, None)))
+            })
+            .boxed(),
+        )
+    }
+    fn render<'a>(
+        &'a self,
+        text: BoxStream<'a, Result<String, ChannelError>>,
+        voice: Option<&str>,
+    ) -> Audio<'a> {
+        let selected = voice.filter(|v| !v.is_empty()).unwrap_or(&self.voice);
+        if let Err(err) = self.model.validate_voice(selected) {
+            return stream::once(async move { Err(err) }).boxed();
+        }
+        let voice = selected.to_owned();
+        let audio = phrases::phrases(text)
+            .and_then(move |phrase| self.phrase(phrase, voice.clone()))
+            .try_flatten()
+            .boxed();
+        let rate = self.model.sample_rate();
+        stream::try_unfold((audio, Some(rate)), |(mut audio, last_rate)| async move {
+            let Some(rate) = last_rate else {
+                return Ok(None);
+            };
+            if let Some(chunk) = audio.try_next().await? {
+                let rate = chunk.sample_rate;
+                Ok(Some((chunk, (audio, Some(rate)))))
+            } else {
+                let end = AudioChunk {
+                    sample_rate: rate,
+                    is_final: true,
+                    ..AudioChunk::new(Vec::new().into())
+                };
+                Ok(Some((end, (audio, None))))
+            }
+        })
+        .boxed()
+    }
+}
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "clamped normalized PCM fits in i16"
+)]
+fn pcm(samples: &[f32], sample_rate: u32) -> AudioChunk {
+    let data = samples
+        .iter()
+        .flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes())
+        .collect::<Vec<_>>();
+    AudioChunk {
+        sample_rate,
+        ..AudioChunk::new(data.into())
+    }
+}
+impl<M: SpeechModel> TtsProvider for SherpaOnnxTtsProvider<M> {
+    fn name(&self) -> &str {
+        self.model.name()
+    }
+    fn default_voice(&self) -> Option<&str> {
+        Some(&self.voice)
+    }
+    fn supports_streaming_input(&self) -> bool {
+        true
+    }
+    fn warmup(&self) -> VoiceFuture<'_> {
+        Box::pin(async move {
+            drop(self.loaded().await?);
+            Ok(())
+        })
+    }
+    fn close(&self) -> VoiceFuture<'_> {
+        Box::pin(async move {
+            let engine = self.engine.lock().await.take();
+            tokio::task::spawn_blocking(move || drop(engine)).await?;
+            Ok(())
+        })
+    }
+    fn synthesize<'a>(
+        &'a self,
+        text: &'a str,
+        voice: Option<&'a str>,
+    ) -> VoiceFuture<'a, AudioContent> {
+        Box::pin(wav::collect(
+            self.synthesize_stream(text, voice, None),
+            text,
+        ))
+    }
+    fn synthesize_stream<'a>(
+        &'a self,
+        text: &'a str,
+        voice: Option<&'a str>,
+        _: Option<&'a TtsContext>,
+    ) -> Audio<'a> {
+        self.render(
+            stream::once(async move { Ok(text.to_owned()) }).boxed(),
+            voice,
+        )
+    }
+    fn synthesize_stream_input<'a>(
+        &'a self,
+        text: BoxStream<'a, Result<String, ChannelError>>,
+        voice: Option<&'a str>,
+        _: Option<&'a TtsContext>,
+    ) -> Audio<'a> {
+        self.render(text, voice)
+    }
+}

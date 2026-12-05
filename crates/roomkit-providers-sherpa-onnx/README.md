@@ -75,3 +75,26 @@ let options = VoiceChannelOptions {
 ```
 
 The provider loads the weights once. Each input stream has its own decoder for mono 16 kHz PCM16 on CPU. Partials support interruption during playback. Sherpa detects utterance boundaries in continuous mode. With `VOICE_VAD=energy`, RoomKit closes the utterances locally. Choose the synthesizer independently with `TTS_PROVIDER`.
+
+## French speech synthesis
+
+The French Kokoro provider loads a multilingual v1.0 INT8 ONNX model in process. It converts French text to IPA with a Rust phonemizer and returns mono PCM16 at the model's native rate (24 kHz with this export). `ff_siwis` is speaker 30. [Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M) · [Sherpa-ONNX TTS releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models)
+
+```rust
+use roomkit::voice::TtsProvider;
+use roomkit_providers_sherpa_onnx::{KokoroFrench, SherpaOnnxTtsProvider};
+
+let tts = SherpaOnnxTtsProvider::new(KokoroFrench::from_directory(model_directory));
+tts.warmup().await?;
+let clip = tts.synthesize("Bonjour, Québec !", None).await?;
+```
+
+From the repository root, install the archive once (Python 3.12 or later):
+
+```sh
+python3 scripts/install_local_tts.py kokoro
+TTS_PROVIDER=sherpa-onnx cargo run --locked -p roomkit-providers-examples \
+  --features webrtc-aec,sherpa-onnx --example voice_channel -- --sample-local-tts siwis.wav
+```
+
+The same binary accepts `--profile` for a microphone conversation. Set `TTS_MODEL_DIR` to a compatible trusted Kokoro export and `TTS_VOICE` to its speaker index. The phonemizer in this example reads French. `synthesize_stream_input` buffers a clause or short phrase for the native engine. Dropping the stream stops output immediately and native generation stops at its next callback. Use `--sample-local-tts` as a standalone check before using custom graphs in a service.
