@@ -68,7 +68,6 @@ pub(crate) fn commit(
     // A blank key is no key: the event is stored with none (RFC §13.4).
     event.idempotency_key = idempotency::key(event.idempotency_key);
     let rooms::Stored { mut room, data } = rooms::held(connection, room_id)?;
-    check_key(connection, &event)?;
     if let Some(mut target) = target {
         let Some(held) = stored(connection, &target.id, Some(room_id))? else {
             return Err(StoreError::EventNotFound(target.id).into());
@@ -79,6 +78,10 @@ pub(crate) fn commit(
             mark_edits_deleted(connection, room_id, &target.id)?;
         }
     }
+    // The change's key as its target's rewrite left the room, as Python's
+    // store reads it: one its target gave up is the change's to take, one
+    // its target took is refused (RMK-2553, RMK-2557).
+    check_key(connection, &event)?;
     event.index = reserve_index(connection, room_id)?;
     room.event_count = room.event_count.saturating_add(1);
     room.latest_index = Some(event.index);
@@ -86,7 +89,6 @@ pub(crate) fn commit(
         lifecycle::commit_activity(&mut room, at);
     }
     rooms::write(connection, &room, &data)?;
-    // The key its target's rewrite took, refused as any held key (RMK-2555).
     write_held(connection, &event, None)?;
     Ok(event)
 }
