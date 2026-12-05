@@ -9,6 +9,11 @@ nothing has been released yet.
 
 - Gradium STT uses three consecutive semantic inactivity predictions above 0.5
   by default so a transcribed turn can finish even with background noise.
+- The SQLite and PostgreSQL stores say their record of a delivery's results
+  writes the map alone (`records_delivery_results_alone`), as RoomKit's
+  Python stores do (RMK-2456): the kit then records the platform's ids a
+  delivery keeps before the delivery leaves its place in the room, as on
+  the in-memory store, rather than after it under the room lock.
 
 - The Postgres store refuses an operation given a value the database
   refuses (a NUL in a text or in a JSON member, SQLSTATE class 22) with
