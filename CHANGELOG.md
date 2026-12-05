@@ -46,6 +46,15 @@ nothing has been released yet.
   any other control character (a DEL, an escape, a line break) is refused
   before any request with aiohttp's `ValueError` words, where the bot sent
   it or percent-encoded it.
+- The shared HTTP client's reading of Python's IDNA codec (`idna_encoded`)
+  decodes a label already in its ASCII form (`xn--`) and holds it to the
+  rules of a label past ASCII, as the codec does (RMK-2448): one that
+  decodes to a character the codec refuses (`xn--n3h.ü`, a snowman) or
+  does not decode (`xn--zz.ü`) is refused. A proxy so named is refused,
+  where one that decodes was dialed as written, and an entry of `NO_PROXY`
+  written as a URL so named is ignored, where the provider could not be
+  built, as Python's client does; the Rust Buzz provider fails each post
+  on such a proxy in httpx's words.
 - The Telegram rendering follows telegramify-markdown 1.4.4, the version
   an install of RoomKit's `telegram` extra takes (RMK-2468): a rich
   message closes a spoiler left open at the end of its paragraph, heading

@@ -14,18 +14,18 @@
 //!   musical symbol, and ten it names;
 //! - holds one UTS 46, the URL parser's codec, writes as another or refuses
 //!   (a full-width letter, a character Unicode does not assign);
+//! - is already in ASCII form (`xn--`, then Punycode) and has nothing after
+//!   `xn--`, ends with a hyphen, does not decode (`xn--zz`), or decodes to
+//!   a label refused here (`xn--n3h`, `☃`);
 //!
 //! or when the name is longer than 254 characters, or than 253 once
 //! written in ASCII, or one of its labels longer than 63 once written in
 //! ASCII.
 //!
 //! The codec refuses more, which is not refused here: a character out of
-//! its context (a middle dot between other letters than two `l`), a
+//! its context (a middle dot between other letters than two `l`), and a
 //! character Unicode added after Python's database (15.1 for Python 3.13),
-//! and a label already in ASCII form (`xn--`) that it refuses. Such a label
-//! is taken here as written, neither decoded nor checked, its length aside:
-//! one that does not decode (`xn--zz`), or that decodes to a character the
-//! codec refuses (`xn--n3h`, `☃`).
+//! written as it is or in a label in ASCII form.
 //!
 //! It refuses less in one case. UTS 46 checks the direction of a label
 //! with the Unicode of the URL parser's data (18), the codec with Python's
@@ -107,21 +107,58 @@ fn never_taken(c: char) -> bool {
     !letter_digit_or_mark && !TAKEN_BEYOND_LETTERS.contains(&c)
 }
 
-/// `label` as the codec writes it in ASCII; none when it refuses it. A
-/// label already in ASCII form (`xn--`) is taken as written, neither
-/// decoded nor checked, its length aside.
-fn written(label: &str) -> Option<String> {
-    if label.is_ascii() {
-        let refused = !label.starts_with("xn--") && breaks_a_rule(label);
-        return (!refused && label.len() <= LONGEST_LABEL).then(|| label.to_owned());
-    }
+/// Whether the codec refuses `label`, a label past ASCII or the one a label
+/// in ASCII form decodes to: it breaks a rule of every label, or holds a
+/// character IDNA 2008 takes in no label, or one UTS 46 writes as another
+/// or refuses.
+fn refused(label: &str) -> bool {
     // UTS 46 writes a character IDNA 2008 refuses as another, or refuses
     // it: a label it writes otherwise is refused.
     let unwritten = url::quirks::domain_to_unicode(label) != label;
-    if breaks_a_rule(label) || label.chars().any(never_taken) || unwritten {
+    breaks_a_rule(label) || label.chars().any(never_taken) || unwritten
+}
+
+/// The prefix of a label in ASCII form, whose Punycode follows.
+const IN_ASCII_FORM: &str = "xn--";
+
+/// What `label`, in ASCII form (`xn--`, then Punycode), decodes to, as the
+/// codec decodes it; none where it refuses it: nothing follows `xn--`, a
+/// hyphen ends it, or its Punycode does not decode. Punycode writes
+/// letters, digits and hyphens alone: a label that holds another sign is
+/// refused here, before the URL parser's codec would percent-decode it
+/// (`xn--td%61` as `xn--tda`).
+fn decoded(label: &str) -> Option<String> {
+    let punycode = label.strip_prefix(IN_ASCII_FORM)?;
+    let of_punycode = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    if punycode.is_empty() || punycode.ends_with('-') || !punycode.chars().all(of_punycode) {
         return None;
     }
-    let ascii = url::quirks::domain_to_ascii(label);
+    // Python's Punycode codec parts what it copies from what it decodes at
+    // the last hyphen, one with nothing before it too (`xn---tda`, `ü`);
+    // RFC 3492, which the URL parser's codec follows, reads that one as a
+    // digit, and refuses it.
+    let after_a_lone_hyphen = punycode
+        .strip_prefix('-')
+        .filter(|rest| !rest.contains('-'));
+    let label = after_a_lone_hyphen
+        .map_or_else(|| label.to_owned(), |rest| format!("{IN_ASCII_FORM}{rest}"));
+    // The URL parser's codec writes no label for one it does not decode.
+    let decoded = url::quirks::domain_to_unicode(&label);
+    (!decoded.is_empty()).then_some(decoded)
+}
+
+/// `label` as the codec writes it in ASCII; none when it refuses it. A
+/// label already in ASCII form (`xn--`) is written as it is once it decodes
+/// to a label the codec takes, as the codec decodes one.
+fn written(label: &str) -> Option<String> {
+    let ascii = if !label.is_ascii() {
+        (!refused(label)).then(|| url::quirks::domain_to_ascii(label))
+    } else if label.starts_with(IN_ASCII_FORM) {
+        let taken = decoded(label).is_some_and(|decoded| !refused(&decoded));
+        taken.then(|| label.to_owned())
+    } else {
+        (!breaks_a_rule(label)).then(|| label.to_owned())
+    }?;
     (ascii.len() <= LONGEST_LABEL).then_some(ascii)
 }
 
@@ -219,6 +256,33 @@ mod tests {
         ];
         for (host, encoded) in cases {
             assert_eq!(idna_encoded(&host), encoded, "{host}");
+        }
+    }
+
+    // A label already in ASCII form (`xn--`), decoded and held to the rules
+    // of a label past ASCII, as the codec holds it. Python's verdicts:
+    // httpx2 2.17.1's `encode_host`, idna 3.18.
+    #[test]
+    fn a_label_in_ascii_form_is_written_as_it_is_when_it_decodes_to_a_label_the_codec_takes() {
+        let cases = [
+            ("XN--TDA.\u{fc}", Some("xn--tda.xn--tda")),
+            ("\u{fc}.xn--bcher-kva.", Some("xn--tda.xn--bcher-kva.")),
+            ("\u{fc}.xn--9dbne9b", Some("xn--tda.xn--9dbne9b")),
+            ("xn---tda.\u{fc}", Some("xn---tda.xn--tda")),
+            // A snowman, a pile of poo, U+0082: no label takes them.
+            ("xn--n3h.\u{fc}", None),
+            ("xn--ls8h.\u{fc}", None),
+            ("xn--abc.\u{fc}", None),
+            // Punycode that does not decode, none, a hyphen at its end.
+            ("xn--zz.\u{fc}", None),
+            ("\u{fc}.xn--", None),
+            ("xn--a-.\u{fc}", None),
+            // A sign Punycode does not write.
+            ("xn--td%61.\u{fc}", None),
+            ("xn--tda_.\u{fc}", None),
+        ];
+        for (host, encoded) in cases {
+            assert_eq!(idna_encoded(host).as_deref(), encoded, "{host}");
         }
     }
 }
