@@ -1576,6 +1576,51 @@
    "asked": []
   },
   {
+   "name": "a_proxy_whose_name_holds_a_label_in_ascii_form",
+   "environment": [
+    [
+     "HTTPS_PROXY",
+     "http://xn--bcher-kva.\u00fc:3128"
+    ]
+   ],
+   "refused": null,
+   "asked": [
+    {
+     "url": "https://llm.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "xn--bcher-kva.xn--tda",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    }
+   ]
+  },
+  {
+   "name": "a_proxy_whose_name_holds_a_label_in_ascii_form_idna_refuses_is_refused",
+   "environment": [
+    [
+     "HTTPS_PROXY",
+     "http://xn--n3h.\u00fc:3128"
+    ]
+   ],
+   "refused": "InvalidURL",
+   "asked": []
+  },
+  {
+   "name": "a_proxy_whose_name_holds_a_label_in_ascii_form_that_does_not_decode_is_refused",
+   "environment": [
+    [
+     "HTTPS_PROXY",
+     "http://xn--zz.\u00fc:3128"
+    ]
+   ],
+   "refused": "InvalidURL",
+   "asked": []
+  },
+  {
    "name": "a_proxy_whose_host_holds_a_backslash",
    "environment": [
     [
@@ -3973,7 +4018,7 @@
     ],
     [
      "NO_PROXY",
-     "https://-b\u00fccher.example, HTTP://user@\uff4clm.example, https://\u2603.example, other.example"
+     "https://-b\u00fccher.example, HTTP://user@\uff4clm.example, https://\u2603.example, https://xn--n3h.\u00fc, other.example"
     ]
    ],
    "refused": null,
@@ -4002,6 +4047,17 @@
     },
     {
      "url": "https://xn--n3h.example/v1",
+     "proxy": {
+      "scheme": "http",
+      "host": "proxy.example",
+      "port": 3128
+     },
+     "credentials": null,
+     "user": null,
+     "password": null
+    },
+    {
+     "url": "https://xn--n3h.xn--tda/v1",
      "proxy": {
       "scheme": "http",
       "host": "proxy.example",
