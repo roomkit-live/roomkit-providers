@@ -7,6 +7,13 @@ nothing has been released yet.
 
 ### Fixed
 
+- The Buzz relay source masks urllib's refusal of a network location
+  NFKC gives a delimiter, and a host urllib names as no address, in a
+  time linear in the words' length, as RoomKit's Python masking does
+  (RMK-2526): `netloc '` repeated on a line, or a quote then escaped
+  quotes no quote closes, took the square of its length (312 KB of
+  `netloc '` about 12 s in a release build). The words said are
+  unchanged.
 - A delivery provider's send that got no answer writes what httpx raises,
   as RoomKit's Python providers do (RMK-2469): `All connection attempts
   failed` for a refused connection, `Server disconnected without sending a

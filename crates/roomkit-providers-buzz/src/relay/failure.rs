@@ -61,8 +61,8 @@ pub(super) fn said(words: &str) -> String {
 /// information.
 fn without_refused_url_pieces(text: &str) -> String {
     let text = substituted(text, refused_piece);
-    let text = substituted(&text, refused_host);
-    let text = substituted(&text, refused_network_location);
+    let text = without_refused_hosts(&text);
+    let text = without_refused_network_locations(&text);
     let text = substituted(&text, nonnumeric_port);
     substituted(&text, refused_proxy_scheme)
 }
@@ -132,34 +132,96 @@ fn is_python_word(sign: char) -> bool {
         )
 }
 
-/// At the head of `text`, a host urllib names as no address: Python's
-/// `_NOT_AN_ADDRESS`. Credentials in brackets (`ws://[user:s3cret]`), or a
-/// password's tail after an unencoded `@` and `[` (`ws://user:p@[ss:s3cret]`),
-/// read as a host in brackets, which urllib repeats as `repr()` writes it
-/// where no address reads in it (`'user:s3cret' does not appear to be an
-/// IPv4 or IPv6 address`).
-fn refused_host(text: &str) -> Option<(usize, String)> {
-    let (_, host) = repr_at(text)?;
-    text.get(host..)?.strip_prefix(NOT_AN_ADDRESS)?;
-    Some((
-        host + NOT_AN_ADDRESS.len(),
-        format!("'***'{NOT_AN_ADDRESS}"),
-    ))
+/// `text` with each host urllib names as no address written `'***'`:
+/// Python's `_without_not_an_address`. Credentials in brackets
+/// (`ws://[user:s3cret]`), or a password's tail after an unencoded `@` and
+/// `[` (`ws://user:p@[ss:s3cret]`), read as a host in brackets, which
+/// urllib repeats as `repr()` writes it where no address reads in it
+/// (`'user:s3cret' does not appear to be an IPv4 or IPv6 address`): the
+/// leftmost string `repr()` writes that ends right before
+/// [`NOT_AN_ADDRESS`] is masked.
+///
+/// Each quote is read once (RMK-2526). A quote within a string read from
+/// an earlier quote of its kind is one that string escaped: the string read
+/// from it ends where that one does, and is not read again.
+fn without_refused_hosts(text: &str) -> String {
+    let mut said = String::with_capacity(text.len());
+    let mut kept = 0;
+    // For each quote, where the last string read from one of its kind ends.
+    let (mut single, mut double) = (0, 0);
+    let mut from = 0;
+    while let Some((start, quote)) = text.get(from..).and_then(|rest| {
+        rest.char_indices()
+            .find(|&(_, sign)| matches!(sign, '\'' | '"'))
+            .map(|(at, quote)| (from + at, quote))
+    }) {
+        from = start + 1;
+        let read_to = if quote == '\'' {
+            &mut single
+        } else {
+            &mut double
+        };
+        if start < *read_to {
+            continue;
+        }
+        let closing = start + repr_head(text.get(start..).unwrap_or_default(), quote);
+        *read_to = closing;
+        let named = text
+            .get(closing..)
+            .and_then(|rest| rest.strip_prefix(quote)?.strip_prefix(NOT_AN_ADDRESS));
+        if named.is_some() {
+            said.push_str(text.get(kept..start).unwrap_or_default());
+            said.push_str("'***'");
+            said.push_str(NOT_AN_ADDRESS);
+            kept = closing + quote.len_utf8() + NOT_AN_ADDRESS.len();
+            from = kept;
+        }
+    }
+    said.push_str(text.get(kept..).unwrap_or_default());
+    said
 }
 
-/// At the head of `text`, urllib's refusal of a network location NFKC
-/// gives a delimiter (a fullwidth `＠`): Python's `_NFKC_REFUSED_NETLOC`.
-/// urllib writes the network location, a password with it, between bare
-/// quotes, whatever it holds: up to the last quote [`NFKC_REFUSED`]
-/// follows on its line, as Python's `.*` reads no line feed.
-fn refused_network_location(text: &str) -> Option<(usize, String)> {
+/// `text` with urllib's refusal of a network location NFKC gives a
+/// delimiter (a fullwidth `＠`) masked: Python's
+/// `_without_nfkc_refused_netloc`. urllib writes the network location, a
+/// password with it, between bare quotes, whatever it holds: from
+/// `netloc '` up to the last quote [`NFKC_REFUSED`] follows on its line, as
+/// Python's `.*` reads no line feed.
+///
+/// Each line is read once (RMK-2526): a `netloc '` the words follow nowhere
+/// after it on its line leaves none after it there to mask.
+fn without_refused_network_locations(text: &str) -> String {
     const NETLOC: &str = "netloc '";
-    let line = text.strip_prefix(NETLOC)?.split('\n').next()?;
-    let closing = line.rfind(&format!("'{NFKC_REFUSED}"))?;
-    Some((
-        NETLOC.len() + closing + 1 + NFKC_REFUSED.len(),
-        format!("{NETLOC}***'{NFKC_REFUSED}"),
-    ))
+    let closing_words = format!("'{NFKC_REFUSED}");
+    let mut said = String::with_capacity(text.len());
+    let mut kept = 0;
+    let mut from = 0;
+    while let Some(found) = text
+        .get(from..)
+        .and_then(|rest| rest.find(NETLOC))
+        .map(|at| from + at)
+    {
+        let netloc = found + NETLOC.len();
+        let line_end = text
+            .get(netloc..)
+            .and_then(|rest| rest.find('\n'))
+            .map_or(text.len(), |at| netloc + at);
+        let closing = text
+            .get(netloc..line_end)
+            .and_then(|line| line.rfind(closing_words.as_str()));
+        let Some(closing) = closing else {
+            from = line_end;
+            continue;
+        };
+        said.push_str(text.get(kept..found).unwrap_or_default());
+        said.push_str(NETLOC);
+        said.push_str("***");
+        said.push_str(&closing_words);
+        kept = netloc + closing + closing_words.len();
+        from = kept;
+    }
+    said.push_str(text.get(kept..).unwrap_or_default());
+    said
 }
 
 /// At the head of `text`, http.client's refusal of a port that is no
@@ -205,24 +267,37 @@ fn repr_at(text: &str) -> Option<(char, usize)> {
 }
 
 /// The length of the string `repr()` writes at the head of `text`, which
-/// opens with `quote`: up to the next `quote` no backslash escapes. A
-/// backslash escapes any sign but a line feed, as Python's `\\.` does;
-/// `None` where no such string stands there.
+/// opens with `quote`: up to the next `quote` no backslash escapes
+/// ([`repr_head`]); `None` where no such string stands there.
 fn repr_length(text: &str, quote: char) -> Option<usize> {
+    let head = repr_head(text, quote);
+    text.get(head..)?
+        .starts_with(quote)
+        .then(|| head + quote.len_utf8())
+}
+
+/// Where the string `repr()` writes at the head of `text`, which opens
+/// with `quote`, stops: at the next `quote` no backslash escapes, which
+/// closes it; else at a backslash that escapes nothing (before a line
+/// feed, or last), or at the end of `text`, where nothing closes it. A
+/// backslash escapes any sign but a line feed, as Python's `\\.` does.
+fn repr_head(text: &str, quote: char) -> usize {
     let mut signs = text.char_indices().skip(1);
     while let Some((at, sign)) = signs.next() {
         if sign == quote {
-            return Some(at + sign.len_utf8());
+            return at;
         }
         if sign == '\\' && !matches!(signs.next(), Some((_, escaped)) if escaped != '\n') {
-            return None;
+            return at;
         }
     }
-    None
+    text.len()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::said;
 
     #[test]
@@ -284,6 +359,11 @@ mod tests {
                  'b' does not appear to be an IPv4 or IPv6 address",
                 "'***' does not appear to be an IPv4 or IPv6 address; \
                  '***' does not appear to be an IPv4 or IPv6 address",
+            ),
+            // The leftmost string that ends right before the words.
+            (
+                "x'a'b' does not appear to be an IPv4 or IPv6 address",
+                "x'a'***' does not appear to be an IPv4 or IPv6 address",
             ),
             // No string as repr() writes one ends before the words.
             (
@@ -451,5 +531,26 @@ mod tests {
         ] {
             assert_eq!(said(&words), shown, "{words}");
         }
+    }
+
+    // Each took seconds, a match tried at each sign reading to the end of
+    // the line or of the text, the square of its length (RMK-2526):
+    // "netloc '" repeated on a line the refusal's words do not end, and a
+    // quote then escaped quotes no quote closes. Each is now read once.
+    #[test]
+    fn a_long_text_is_said_in_a_time_its_length_bounds() {
+        let slow: Vec<_> = [
+            "netloc '".repeat(15_000),
+            format!("'{}", "\\'".repeat(20_000)),
+        ]
+        .into_iter()
+        .filter_map(|words| {
+            let started = Instant::now();
+            assert_eq!(said(&words), words);
+            let took = started.elapsed();
+            (took >= Duration::from_millis(500)).then(|| (words.get(..16).map(str::to_owned), took))
+        })
+        .collect();
+        assert!(slow.is_empty(), "{slow:?}");
     }
 }
