@@ -1050,9 +1050,10 @@ await BuzzAgent(kit, [relay]).run()
     each post as in RoomKit's provider. RoomKit's provider posts through two
     names written right to left that fail each post here: one with a mark a
     later Unicode made left to right (U+1171E, U+1B3A, U+1B3C, U+1B42;
-    `אᬺ.example`), in httpx's words, and one beside a label that starts
-    with a digit (`1a.שלום.example`), in the HTTP client's words, which
-    checks the direction across the whole name. It also posts through a
+    `אᬺ.example`, or `xn--4db870i.ü` in IDNA's ASCII form), in httpx's
+    words, and one beside a label that starts with a digit
+    (`1a.שלום.example`), in the HTTP client's words, which checks the
+    direction across the whole name. It also posts through a
     name whose label in IDNA's ASCII form has its one hyphen after `xn--`
     first (`xn---tda.ü`), which fails each post here in the HTTP client's
     words: its URL parser reads that hyphen as a digit, as RFC 3492 does.

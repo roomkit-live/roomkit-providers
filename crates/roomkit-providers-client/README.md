@@ -199,9 +199,10 @@ Where the client differs from Python's:
   character the codec refuses (`xn--n3h.ü`, a snowman) is refused too.
   The direction of a label is checked with a newer Unicode than Python's:
   in a label written right to left, four marks a later Unicode made left
-  to right (U+1171E, U+1B3A, U+1B3C, U+1B42; `אᬺ.example`) break that rule
-  here alone. A proxy so named is refused and an entry of `NO_PROXY`
-  written as a URL so named is ignored, where Python's client reads both.
+  to right (U+1171E, U+1B3A, U+1B3C, U+1B42; `אᬺ.example`, or
+  `xn--4db870i.ü` in IDNA's ASCII form) break that rule here alone. A
+  proxy so named is refused and an entry of `NO_PROXY` written as a URL
+  so named is ignored, where Python's client reads both.
   A proxy whose name holds a label written right to left beside one that
   starts with a digit (`1a.שלום.example`, or `1a.xn--9dbne9b.example`) is
   refused too, where Python's client reads it: the URL parser of the HTTP

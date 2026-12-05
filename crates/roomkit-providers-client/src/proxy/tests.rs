@@ -51,10 +51,16 @@ struct Dialed {
 /// each with the reason: a proxy Python's client could not reach, a port
 /// its number parser alone reads, a name it holds to rules this one does
 /// not hold in full.
-const REFUSED_HERE_ALONE: [(&str, &str); 10] = [
+const REFUSED_HERE_ALONE: [(&str, &str); 11] = [
     (
         "a_proxy_without_a_host",
         "Python's client takes it, and connects to no host",
+    ),
+    (
+        "a_proxy_whose_name_holds_a_label_in_ascii_form_with_a_lone_hyphen",
+        "Python's IDNA codec reads the hyphen its Punycode opens with as the one that parts it \
+         (`xn---tda`, `\u{fc}`); the URL parser of the HTTP client reads it as a digit, as RFC \
+         3492 does, and refuses the name",
     ),
     (
         "a_proxy_whose_host_holds_a_backslash",
@@ -192,7 +198,7 @@ fn an_environment_names_the_proxies_python_s_client_reads_of_it() {
     }
     assert_eq!(
         (as_python, refused_here_alone, exempted_here_alone),
-        (148, 10, 4)
+        (148, 11, 4)
     );
 }
 
