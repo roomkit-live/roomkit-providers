@@ -12,12 +12,20 @@ pub(super) fn selected() -> Result<Option<Arc<dyn DenoiserProvider>>, ChannelErr
 }
 
 #[cfg(feature = "sherpa-onnx")]
+fn voxlock() -> Result<Option<Arc<dyn DenoiserProvider>>, ChannelError> {
+    match env::var("VOXLOCK_ENROLLMENT").as_deref() {
+        Err(env::VarError::NotPresent) | Ok("saved") => saved_voxlock(),
+        Ok("auto") => Ok(Some(open_voxlock(None)?)),
+        _ => Err("VOXLOCK_ENROLLMENT must be saved or auto".into()),
+    }
+}
+
+#[cfg(feature = "sherpa-onnx")]
 #[expect(
     clippy::print_stderr,
     reason = "warn when the requested voice isolation is unavailable"
 )]
-fn voxlock() -> Result<Option<Arc<dyn DenoiserProvider>>, ChannelError> {
-    use roomkit_providers_sherpa_onnx::SherpaOnnxDenoiserProvider;
+fn saved_voxlock() -> Result<Option<Arc<dyn DenoiserProvider>>, ChannelError> {
     use std::path::PathBuf;
     let reference = env::var_os("VOXLOCK_VOICE_SAMPLE")
         .filter(|path| !path.is_empty())
@@ -36,16 +44,26 @@ fn voxlock() -> Result<Option<Arc<dyn DenoiserProvider>>, ChannelError> {
         );
         return Ok(None);
     }
+    Ok(Some(open_voxlock(Some(&reference))?))
+}
+
+#[cfg(feature = "sherpa-onnx")]
+fn open_voxlock(
+    reference: Option<&std::path::Path>,
+) -> Result<Arc<dyn DenoiserProvider>, ChannelError> {
+    use roomkit_providers_sherpa_onnx::SherpaOnnxDenoiserProvider;
+    use std::path::PathBuf;
     let dir = match env::var_os("VOXLOCK_MODEL_DIR") {
         Some(path) => PathBuf::from(path),
         None => super::model_cache()?.join("voxlock-1.2.0-int8"),
     };
-    let provider = SherpaOnnxDenoiserProvider::voxlock(&dir, Some(&reference))?;
-    println!(
-        "RoomKit denoiser | sherpa-onnx VoxLock 1.2.0 INT8 | reference {}",
-        reference.display()
+    let provider = SherpaOnnxDenoiserProvider::voxlock(&dir, reference)?;
+    let mode = reference.map_or_else(
+        || "automatic | speak alone for the first 3 s of detected speech".to_owned(),
+        |path| format!("reference {}", path.display()),
     );
-    Ok(Some(Arc::new(provider)))
+    println!("RoomKit denoiser | sherpa-onnx VoxLock 1.2.0 INT8 | {mode}");
+    Ok(Arc::new(provider))
 }
 
 #[cfg(feature = "sherpa-onnx")]

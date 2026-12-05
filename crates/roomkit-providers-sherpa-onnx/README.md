@@ -56,9 +56,10 @@ Select `DENOISE=voxlock` to reuse that voice, or set `VOXLOCK_VOICE_SAMPLE` to
 another clean mono WAV of at least three seconds. If the selected reference
 is missing, the example warns and continues without speaker isolation.
 
-The provider also supports automatic enrollment for applications that request
-it by passing `None` as the voice sample. It passes through microphone audio
-until it has collected three seconds of detected speech in the session.
+Select `VOXLOCK_ENROLLMENT=auto` for a fresh reference at each session. The
+example passes `None` as the provider's voice sample. Speak alone at the
+start. VoxLock passes through the microphone mix until it has collected
+three seconds of detected speech. Switch back to `saved` to reuse the WAV.
 Set `VOXLOCK_MODEL_DIR` to use weights outside the default cache.
 Use `DEBUG_TAPS_DIR` to compare the input with the isolated voice in the
 same take. [Upstream model and enrollment behavior](https://k2-fsa.github.io/sherpa/onnx/c-api/html/structSherpaOnnxOfflineSpeechDenoiserVoxLockModelConfig.html).

@@ -415,6 +415,7 @@ install the [DPDFNet2 model](crates/roomkit-providers-sherpa-onnx/README.md), an
 For a second person speaking near the microphone, select `DENOISE=voxlock`
 and install the [VoxLock weights](crates/roomkit-providers-sherpa-onnx/README.md#voxlock-speaker-isolation).
 Run `voice_channel --enrol` once and read the displayed passage aloud. The example saves your microphone reference in `~/roomkit-audio/references/voxlock.wav` and reuses it on later runs. You can select a different WAV with `VOXLOCK_VOICE_SAMPLE`. If the reference is missing, the example warns and continues without speaker isolation.
+Alternatively, set `VOXLOCK_ENROLLMENT=auto` to learn the voice in each conversation. Speak alone for the first three seconds of detected speech. The saved WAV is used again when you switch back to `saved` (the default).
 Both denoisers process audio before local VAD or provider-driven STT.
 
 To listen to the same microphone take on both sides of the denoiser, set
