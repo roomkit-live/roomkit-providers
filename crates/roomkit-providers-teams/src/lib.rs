@@ -38,6 +38,7 @@ mod auth;
 mod bot_token;
 #[cfg(test)]
 mod calls_replay;
+mod change;
 mod config;
 mod connector;
 mod create;
@@ -50,6 +51,8 @@ mod replay;
 mod roster;
 mod send;
 mod store;
+#[cfg(test)]
+mod tests;
 mod webhook;
 
 pub use config::TeamsConfig;

@@ -19,7 +19,14 @@ from contextlib import suppress
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
-from roomkit.models import InboundMessage, ProviderResult, RoomEvent
+from roomkit.models import (
+    DeleteContent,
+    EditContent,
+    InboundMessage,
+    ProviderResult,
+    RoomEvent,
+    TextContent,
+)
 from roomkit.providers.teams import (
     ConversationReferenceStore,
     InMemoryConversationReferenceStore,
@@ -115,14 +122,14 @@ class Provider[C: BaseModel](RoomKitTeamsProvider):
 
     async def send(self, event: RoomEvent, to: str) -> ProviderResult:
         """Send ``event`` to the Teams conversation ``to``, whose reference
-        the store keeps, as RoomKit's provider of the vendor sends it. An
-        event with no text, or a conversation the store does not keep, is
-        refused, final (``retryable`` false), as RoomKit's provider refuses
-        it."""
-        if not extract_event_text(event):
-            return ProviderResult(
-                success=False, error="empty_message", metadata={"retryable": False}
-            )
+        the store keeps, as RoomKit's provider of the vendor sends it; an
+        edit or a delete changes the activities it names. An event with no
+        text, a change the provider cannot make, or a conversation the store
+        does not keep, is refused, final (``retryable`` false), as RoomKit's
+        provider refuses it."""
+        refused = _refused(event)
+        if refused is not None:
+            return ProviderResult(success=False, error=refused, metadata={"retryable": False})
         reference = await self.conversation_store.get(to)
         if reference is None:
             return ProviderResult(
@@ -283,3 +290,18 @@ def reactions_reader(vendor: str) -> Callable[[dict[str, Any]], list[dict[str, A
         return read
 
     return parse
+
+
+def _refused(event: RoomEvent) -> str | None:
+    """What RoomKit's provider of the vendor refuses ``event`` with before
+    it reads the store: a change it cannot make, an edit naming no activity
+    or several or to anything but a text, a delete naming none
+    (``unsupported_change``); a message with no text (``empty_message``)."""
+    content = event.content
+    if isinstance(content, DeleteContent):
+        return None if content.target_provider_message_ids else "unsupported_change"
+    if isinstance(content, EditContent):
+        ids = content.target_provider_message_ids or []
+        edits_one_text = len(ids) == 1 and isinstance(content.new_content, TextContent)
+        return None if edits_one_text else "unsupported_change"
+    return None if extract_event_text(event) else "empty_message"

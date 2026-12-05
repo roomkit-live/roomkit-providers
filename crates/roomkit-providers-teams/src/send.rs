@@ -20,6 +20,7 @@ use roomkit_providers_client::delivery::{
 };
 use serde_json::{Map, Value};
 
+use crate::change::Change;
 use crate::connector::CallFailed;
 use crate::provider::{BotFrameworkTeams, NAME};
 use crate::reference::stored_reference;
@@ -41,9 +42,12 @@ impl BotFrameworkTeams {
         event: &RoomEvent,
         to: &str,
     ) -> Result<ProviderResult, ChannelError> {
-        let text = text_of(&event.content);
-        if text.is_empty() {
-            return Ok(final_refusal("empty_message"));
+        match Change::of(&event.content) {
+            Some(Change::Unsupported) => return Ok(final_refusal("unsupported_change")),
+            None if text_of(&event.content).is_empty() => {
+                return Ok(final_refusal("empty_message"));
+            }
+            Some(_) | None => {}
         }
         let Some(kept) = self.conversation_store()?.get(to).await? else {
             // A retry would meet the same unknown conversation: final.
@@ -62,12 +66,17 @@ impl BotFrameworkTeams {
     /// Sends `event` to the conversation `reference` refers to, a reference
     /// as the store keeps it: what [`send`](roomkit::providers::teams::TeamsProvider::send)
     /// does once it read the store, for a binding whose store is its host's.
+    /// An edit or a delete changes the activities it names
+    /// ([`changed`](Self::changed)).
     #[doc(hidden)]
     pub async fn send_to_reference(
         &self,
         reference: &Map<String, Value>,
         event: &RoomEvent,
     ) -> ProviderResult {
+        if let Some(change) = Change::of(&event.content) {
+            return self.changed(reference, change).await;
+        }
         let text = text_of(&event.content);
         // Python's `event.channel_data.thread_id`, when it is not empty.
         let thread = event.channel_data.thread_id.as_deref();
@@ -93,27 +102,62 @@ impl BotFrameworkTeams {
         text: &str,
         thread: Option<&str>,
     ) -> Result<Option<String>, CallFailed> {
+        let conversation = Conversation::of(kept)?;
+        let replied = thread.map_or_else(|| self.continuation_id(), str::to_owned);
+        let url = conversation.activity_url(&replied)?;
+        let activity = outgoing(&conversation.reference, text, &replied);
+        let answered = self.connector().called(&url, Some(&activity)).await?;
+        taken_id(&answered)
+    }
+}
+
+/// A conversation the provider keeps, as botbuilder reads its reference.
+pub(crate) struct Conversation {
+    /// The reference, as botbuilder writes it.
+    pub(crate) reference: Map<String, Value>,
+    /// The conversation's id.
+    id: String,
+    /// The URL of the connector that serves it.
+    service: String,
+}
+
+impl Conversation {
+    /// The conversation `kept` refers to, a reference as the store keeps
+    /// it.
+    ///
+    /// # Errors
+    ///
+    /// A reference botbuilder cannot read, or one that names no
+    /// conversation, in msrest's words.
+    pub(crate) fn of(kept: &Map<String, Value>) -> Result<Self, CallFailed> {
         let reference = stored_reference(kept)
             .map_err(|error| CallFailed::of("DeserializationError", error.to_string()))?;
-        let replied = thread.map_or_else(|| self.continuation_id(), str::to_owned);
-        let conversation = reference
+        let id = reference
             .get("conversation")
             .and_then(|conversation| conversation.get("id"))
             .and_then(Value::as_str)
-            .ok_or_else(|| CallFailed::of("ValueError", "No value for given attribute"))?;
+            .ok_or_else(|| CallFailed::of("ValueError", "No value for given attribute"))?
+            .to_owned();
         let service = reference
             .get("serviceUrl")
             .and_then(Value::as_str)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .to_owned();
+        Ok(Self {
+            reference,
+            id,
+            service,
+        })
+    }
+
+    /// The URL of the conversation's activity `activity`.
+    pub(crate) fn activity_url(&self, activity: &str) -> Result<reqwest::Url, CallFailed> {
         let path = format!(
             "v3/conversations/{}/activities/{}",
-            quote(conversation),
-            quote(&replied)
+            quote(&self.id),
+            quote(activity)
         );
-        let url = connector_url(service, &path)?;
-        let activity = outgoing(&reference, text, &replied);
-        let answered = self.connector().called(&url, Some(&activity)).await?;
-        taken_id(&answered)
+        connector_url(&self.service, &path)
     }
 }
 
@@ -122,6 +166,18 @@ impl BotFrameworkTeams {
 fn outgoing(reference: &Map<String, Value>, text: &str, replied: &str) -> Value {
     let mut activity = Map::new();
     activity.insert("type".to_owned(), Value::from("message"));
+    address(&mut activity, reference);
+    activity.insert("text".to_owned(), Value::from(text));
+    activity.insert("inputHint".to_owned(), Value::from("acceptingInput"));
+    activity.insert("replyToId".to_owned(), Value::from(replied));
+    Value::Object(activity)
+}
+
+/// Addresses `activity` as botbuilder addresses one it sends in the
+/// conversation of `reference`: the reference's service URL, channel and
+/// conversation, the bot as its sender and the user as its recipient, in
+/// botbuilder's order.
+pub(crate) fn address(activity: &mut Map<String, Value>, reference: &Map<String, Value>) {
     let members = [
         ("serviceUrl", "serviceUrl"),
         ("channelId", "channelId"),
@@ -134,15 +190,11 @@ fn outgoing(reference: &Map<String, Value>, text: &str, replied: &str) -> Value 
             activity.insert(name.to_owned(), value.clone());
         }
     }
-    activity.insert("text".to_owned(), Value::from(text));
-    activity.insert("inputHint".to_owned(), Value::from("acceptingInput"));
-    activity.insert("replyToId".to_owned(), Value::from(replied));
-    Value::Object(activity)
 }
 
 /// The id the connector's `answered` gives the message, as msrest reads a
 /// `ResourceResponse`; its refusal in msrest's words.
-fn taken_id(answered: &Answered) -> Result<Option<String>, CallFailed> {
+pub(crate) fn taken_id(answered: &Answered) -> Result<Option<String>, CallFailed> {
     if !TAKEN.contains(&answered.status) {
         return Err(CallFailed::of(
             "ErrorResponseException",

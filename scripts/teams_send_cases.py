@@ -22,7 +22,7 @@ from typing import Any
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.x509.oid import NameOID
-from sms_capture import rich, text
+from sms_capture import media, picture, rich, text
 from wire_capture import KEY, REFUSED, TIMED_OUT, Case, Reply, answer, registrar
 
 CASES: list[Case] = []
@@ -277,6 +277,128 @@ case(
     SEND,
     PASSWORD,
     message(to="19:another@thread.tacv2"),
+)
+
+# -- A change of an activity it sent, by Teams' ids (RMK-2456) -----------------------------
+
+CHANGE = "change"
+TARGET = "evt-target"
+SENT_ID = "1700000000099"
+OTHER_ID = "1700000000100"
+DELETED = Reply(status=200, headers={}, text="")
+BUSY = connector_error(503, "ServiceUnavailable", "The service is busy.")
+
+
+def edit(new: dict[str, Any], ids: list[str] | None = None) -> dict[str, Any]:
+    """An edit of the activity the ids name, as the room delivers it."""
+    return {
+        "type": "edit",
+        "target_event_id": TARGET,
+        "new_content": new,
+        "target_provider_message_ids": ids,
+    }
+
+
+def delete(ids: list[str] | None) -> dict[str, Any]:
+    """A delete of the activities the ids name, as the room delivers it."""
+    return {"type": "delete", "target_event_id": TARGET, "target_provider_message_ids": ids}
+
+
+FIXED = edit(text("Your order has shipped, fixed."), [SENT_ID])
+case("an_edit_by_teams_id", CHANGE, SEND, PASSWORD, message(FIXED), *TOKEN, SENT)
+case(
+    "an_edit_in_a_personal_chat",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(FIXED, to=PERSONAL, received=IN_PERSONAL),
+    *TOKEN,
+    SENT,
+)
+case(
+    "an_edit_refused",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(FIXED),
+    *TOKEN,
+    connector_error(404, "ActivityNotFound", "The activity was not found."),
+)
+case(
+    "an_edit_tried_again_after_a_busy_connector",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(FIXED),
+    *TOKEN,
+    BUSY,
+    SENT,
+)
+case(
+    "an_edit_of_several_activities",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(edit(text("Fixed."), [SENT_ID, OTHER_ID])),
+)
+case("an_edit_to_a_picture", CHANGE, SEND, PASSWORD, message(edit(media(picture(1)), [SENT_ID])))
+case("an_edit_naming_no_activity", CHANGE, SEND, PASSWORD, message(edit(text("Fixed."))))
+case(
+    "a_delete_of_one_activity", CHANGE, SEND, PASSWORD, message(delete([SENT_ID])), *TOKEN, DELETED
+)
+case(
+    "a_delete_of_two_activities",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(delete([SENT_ID, OTHER_ID])),
+    *TOKEN,
+    DELETED,
+    DELETED,
+)
+case(
+    "a_delete_refused_at_its_first_activity",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(delete([SENT_ID, OTHER_ID])),
+    *TOKEN,
+    connector_error(404, "ActivityNotFound", "The activity was not found."),
+)
+case(
+    "a_delete_refused_once_one_is_gone",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(delete([SENT_ID, OTHER_ID])),
+    *TOKEN,
+    DELETED,
+    connector_error(403, "Forbidden", "The bot cannot delete this activity."),
+)
+case(
+    "a_delete_tried_again_after_a_busy_connector",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(delete([SENT_ID])),
+    *TOKEN,
+    BUSY,
+    DELETED,
+)
+case("a_delete_naming_no_activity", CHANGE, SEND, PASSWORD, message(delete([])))
+case(
+    "a_change_of_a_conversation_never_seen",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(delete([SENT_ID]), to="19:another@thread.tacv2"),
+)
+case(
+    "an_unsupported_change_of_a_conversation_never_seen",
+    CHANGE,
+    SEND,
+    PASSWORD,
+    message(edit(text("Fixed."), [SENT_ID, OTHER_ID]), to="19:another@thread.tacv2"),
 )
 
 # -- The bot's token --------------------------------------------------------------------
