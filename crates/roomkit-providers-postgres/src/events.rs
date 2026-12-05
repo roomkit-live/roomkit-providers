@@ -300,10 +300,11 @@ pub(crate) async fn add(client: &mut Object, mut event: RoomEvent) -> Result<Roo
 
 async fn add_in_transaction(client: &mut Object, event: RoomEvent) -> Result<RoomEvent, Failure> {
     let transaction = client.transaction().await?;
-    // The key first, as the other stores refuse an event at an index and a
-    // key both held (RFC §13.4).
-    refuse_a_held_key(&transaction, &event, &event.room_id, HELD_KEY_OF_AN_ADD).await?;
+    // The room first, then the key, read under its hold (RFC §14.3), before
+    // the index: the other stores refuse an event at an index and a key both
+    // held for its key (RFC §13.4).
     observe_index(&transaction, &event).await?;
+    refuse_a_held_key(&transaction, &event, &event.room_id, HELD_KEY_OF_AN_ADD).await?;
     insert(&transaction, &event).await?;
     transaction.commit().await?;
     Ok(event)

@@ -20,6 +20,15 @@ nothing has been released yet.
   repeat. roomkit-rs is pinned at 6fa4356bf, whose store contract checks
   these rewrites.
 
+- The Postgres store refuses an event for its idempotency key before its
+  index, as RoomKit's Python stores do (RMK-2557, RMK-2560): a rewrite
+  (`update_event`, a change's target, `write_change_target`) or an
+  `add_event` at an index and under a key both held by other events of
+  the room failed with `EventIndexTaken`, the first unique index Postgres
+  checks. It now fails with `IdempotencyKeyTaken`, the key read under the
+  room's hold, nothing written. A second add of a stored event stays the
+  driver's refusal of its id, under another event's key too.
+
 - The Postgres store writes the whole record when it rewrites an event, as
   RoomKit's Python stores do (RMK-2540): `update_event`, and the target a
   change's commit or `write_change_target` writes, kept the stored type,

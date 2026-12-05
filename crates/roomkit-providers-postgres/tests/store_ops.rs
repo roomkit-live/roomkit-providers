@@ -1130,6 +1130,49 @@ async fn an_add_waiting_on_a_commit_holds_nothing_the_commit_needs() {
     }
 }
 
+/// Python: `test_an_add_reads_its_key_under_the_room` (RMK-2560, RFC §13.4,
+/// §14.3): an add reads whether another event holds its key under the room's
+/// hold, where a key is checked: an add waiting on a commit that takes its key
+/// and its index is refused for its key once that commit is done.
+#[tokio::test]
+async fn an_add_reads_its_key_under_the_room() {
+    let Some((schema, store)) = fresh().await else {
+        return;
+    };
+    let room = room_id("r1");
+    store.create_room(Room::new(room.clone())).await.unwrap();
+    let mut template = event("r1", "template");
+    template.index = 5;
+    let template = store.add_event(template).await.unwrap();
+    let committer = schema.client().await;
+    committer
+        .batch_execute(&format!(
+            "BEGIN; SELECT 1 FROM rooms WHERE id = 'r1' FOR UPDATE; \
+             CREATE TEMP TABLE taken AS SELECT * FROM events WHERE id = '{}'; \
+             UPDATE taken SET id = 'evt_taken', \"index\" = 0, idempotency_key = 'k'; \
+             INSERT INTO events SELECT * FROM taken",
+            template.id.as_str()
+        ))
+        .await
+        .unwrap();
+    let adding = {
+        let store = store.clone();
+        tokio::spawn(async move {
+            let mut added = event("r1", "y");
+            added.index = 0;
+            added.idempotency_key = Some("k".to_owned());
+            store.add_event(added).await
+        })
+    };
+    until_blocked_by(&schema, &committer).await;
+    committer.batch_execute("COMMIT").await.unwrap();
+    let refused = adding.await.unwrap();
+    assert!(
+        matches!(&refused, Err(StoreError::IdempotencyKeyTaken { key, .. }) if key == "k"),
+        "{refused:?}"
+    );
+}
+
 /// Python: `test_an_add_holds_its_room_so_that_no_stream_of_them_starves_a_commit`
 /// (HITL 0affbb3b): an add waiting on the sequence holds the room in a mode the next
 /// add cannot share, and that a foreign key can: `FOR NO KEY UPDATE`.
