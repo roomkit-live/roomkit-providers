@@ -21,6 +21,11 @@ nothing has been released yet.
   on a line, or a quote then escaped quotes no quote closes, took the
   square of its length (100,000 letters about 10 s, 40 KB of escaped
   quotes 4 s). The masked words are unchanged.
+- The Discord bot names a file whose name opens with `SPOILER_` as
+  discord.py does (RMK-2516): every `SPOILER_` it opens with taken off
+  and one written back, in the message's attachments and its file part.
+  `SPOILER_SPOILER_a.png` was sent as given, and is now sent as
+  `SPOILER_a.png`.
 - A delivery provider's send that got no answer writes what httpx raises,
   as RoomKit's Python providers do (RMK-2469): `All connection attempts
   failed` for a refused connection, `Server disconnected without sending a

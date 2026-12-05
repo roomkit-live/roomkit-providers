@@ -324,6 +324,32 @@ case(
     send(media(data_uri(PDF, "application/pdf"), "application/pdf", filename="receipt.pdf")),
     uploaded("receipt.pdf", len(PDF)),
 )
+# discord.py's File, given a name and no spoiler flag, as the provider
+# gives it, takes every SPOILER_ the name opens with off and writes one back
+# where there was any, in the message's attachments and its file part. A
+# spoiler_ in another case is part of the name (RMK-2516).
+for name, given, written in [
+    ("a_data_uri_whose_filename_is_a_spoiler", "SPOILER_receipt.pdf", "SPOILER_receipt.pdf"),
+    (
+        "a_data_uri_whose_filename_repeats_the_spoiler_prefix",
+        "SPOILER_SPOILER_receipt.pdf",
+        "SPOILER_receipt.pdf",
+    ),
+    ("a_data_uri_whose_filename_is_only_spoiler_prefixes", "SPOILER_SPOILER_", "SPOILER_"),
+    (
+        "a_data_uri_whose_filename_holds_a_lowercase_spoiler",
+        "spoiler_receipt.pdf",
+        "spoiler_receipt.pdf",
+    ),
+]:
+    case(
+        name,
+        SENT_KIND,
+        CALL,
+        CONFIG,
+        send(media(data_uri(PDF, "application/pdf"), "application/pdf", filename=given)),
+        uploaded(written, len(PDF)),
+    )
 # discord.py writes its form through aiohttp (quote_fields=False): a file
 # name's quote is escaped with a backslash, a tab sent as is, and any other
 # control character refused with a ValueError before any request (RMK-2443).

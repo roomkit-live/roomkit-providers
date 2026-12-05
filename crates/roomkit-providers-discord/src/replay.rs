@@ -322,7 +322,7 @@ async fn every_call_replays_as_python() {
     let fixture = discord::read(&reset_as_on(FIXTURE, &host_reset()));
     NAMED.set_apart(&fixture);
     let (as_python, named) = replayed_or_named::<ReplayedBot>(&fixture, &NAMED).await;
-    assert_eq!((as_python, named), (114, 14));
+    assert_eq!((as_python, named), (118, 14));
 }
 
 // The fixture's words of a reset, captured on Linux, are replayed in the

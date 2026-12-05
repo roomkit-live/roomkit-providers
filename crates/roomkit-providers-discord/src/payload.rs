@@ -225,15 +225,34 @@ fn data_uri_bytes(url: &str) -> Option<Vec<u8>> {
 }
 
 /// The file a `data:` URI decodes to: its bytes, under the media's file
-/// name, else [`default_filename`]. `None` for a URL that is no `data:`
-/// URI, and for one that does not read (Python's `_decode_data_uri`).
+/// name as discord.py names it ([`spoiler_named`]), else
+/// [`default_filename`]. `None` for a URL that is no `data:` URI, and for
+/// one that does not read (Python's `_decode_data_uri`).
 fn file_of(media: &MediaContent) -> Option<File> {
     let uri = media.url.strip_prefix("data:")?;
     let header = uri.split_once(',').map_or(uri, |(header, _)| header);
     let data = data_uri_bytes(&media.url)?;
     let named = media.filename.as_deref().filter(|name| !name.is_empty());
-    let filename = named.map_or_else(|| default_filename(header, &media.mime_type), str::to_owned);
+    let filename = named.map_or_else(|| default_filename(header, &media.mime_type), spoiler_named);
     Some(File { filename, data })
+}
+
+/// `name` as discord.py's `File` names a file it is given with no spoiler
+/// flag, as Python's provider gives it: every `SPOILER_` it opens with
+/// taken off, then one written back where there was any. The message's
+/// attachment and its file part both carry it: `SPOILER_SPOILER_a.png` is
+/// sent as `SPOILER_a.png`.
+fn spoiler_named(name: &str) -> String {
+    const SPOILER: &str = "SPOILER_";
+    let mut bare = name;
+    while let Some(rest) = bare.strip_prefix(SPOILER) {
+        bare = rest;
+    }
+    if bare.len() == name.len() {
+        name.to_owned()
+    } else {
+        format!("{SPOILER}{bare}")
+    }
 }
 
 /// The name of a file whose URI's header, past `data:`, is `header`, sent
@@ -255,7 +274,7 @@ fn default_filename(header: &str, mime_type: &str) -> String {
 mod tests {
     use roomkit_core::model::{CompositeContent, EventContent, MediaContent, TextContent};
 
-    use super::{default_filename, media_in, undecodable};
+    use super::{default_filename, file_of, media_in, undecodable};
 
     // Python's `_undecodable_media`: a media whose `data:` URI
     // `parse_data_uri` refuses. Its missing padding is repaired; a sign
@@ -322,5 +341,26 @@ mod tests {
         // A type without a subtype.
         assert_eq!(named("image/;base64", ""), "attachment.bin");
         assert_eq!(named(";base64", "text"), "attachment.bin");
+    }
+
+    // discord.py's `File`, given a name and no spoiler flag: every leading
+    // `SPOILER_` taken off, then one written back where there was any. A
+    // `SPOILER_` elsewhere, or in another case, is part of the name.
+    #[test]
+    fn a_spoiler_s_file_is_named_as_discord_py_names_it() {
+        for (given, named) in [
+            ("a.png", "a.png"),
+            ("SPOILER_a.png", "SPOILER_a.png"),
+            ("SPOILER_SPOILER_a.png", "SPOILER_a.png"),
+            ("SPOILER_SPOILER_SPOILER_a.png", "SPOILER_a.png"),
+            ("SPOILER_SPOILER_", "SPOILER_"),
+            ("SPOILER__a.png", "SPOILER__a.png"),
+            ("spoiler_a.png", "spoiler_a.png"),
+            ("xSPOILER_a.png", "xSPOILER_a.png"),
+        ] {
+            let mut media = MediaContent::new("data:image/png;base64,eA==", "image/png").unwrap();
+            media.filename = Some(given.to_owned());
+            assert_eq!(file_of(&media).unwrap().filename, named, "{given}");
+        }
     }
 }
