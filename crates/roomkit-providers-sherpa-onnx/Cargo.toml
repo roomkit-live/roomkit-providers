@@ -17,7 +17,7 @@ roomkit.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true
-sherpa-onnx = "=2.0.0"
+sherpa-onnx = "=2.0.3"
 tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 

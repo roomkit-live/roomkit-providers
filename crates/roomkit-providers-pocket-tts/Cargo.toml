@@ -13,7 +13,7 @@ roomkit.workspace = true
 roomkit-providers-sherpa-onnx = { path = "../roomkit-providers-sherpa-onnx" }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-sherpa-onnx = "=2.0.0"
+sherpa-onnx = "=2.0.3"
 
 [lints]
 workspace = true
