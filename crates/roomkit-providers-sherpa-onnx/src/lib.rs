@@ -1,6 +1,9 @@
 //! Local sherpa-onnx voice providers for RoomKit.
 mod denoiser;
+mod model_file;
 mod stream;
+mod vad;
+pub use vad::{SherpaOnnxVadConfig, SherpaOnnxVadProvider};
 mod stt;
 
 pub use denoiser::SherpaOnnxDenoiserProvider;

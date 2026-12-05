@@ -2,16 +2,10 @@
 use super::config::SherpaOnnxSttConfig;
 use roomkit::ChannelError;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
 use sherpa_onnx::{
     OnlineModelConfig, OnlineRecognizer, OnlineRecognizerConfig, OnlineTransducerModelConfig,
 };
-use std::{
-    fmt::Write,
-    fs::File,
-    io::Read,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,30 +16,7 @@ pub(super) struct ModelFile {
 
 impl ModelFile {
     fn verified(&self, dir: &Path) -> Result<String, ChannelError> {
-        let file = dir.join(&self.path);
-        let path = file
-            .canonicalize()
-            .map_err(|e| format!("cannot open {}: {e}", file.display()))?;
-        let mut file = File::open(&path)?;
-        let mut digest = Sha256::new();
-        let mut buf = [0; 8192];
-        loop {
-            let count = file.read(&mut buf)?;
-            if count == 0 {
-                break;
-            }
-            digest.update(buf.get(..count).ok_or("invalid model read size")?);
-        }
-        let mut actual = String::with_capacity(64);
-        for byte in digest.finalize() {
-            write!(actual, "{byte:02x}")?;
-        }
-        if !actual.eq_ignore_ascii_case(&self.sha256) {
-            return Err(format!("SHA-256 mismatch for {}", path.display()).into());
-        }
-        path.into_os_string()
-            .into_string()
-            .map_err(|_| "sherpa-onnx needs a UTF-8 model path".into())
+        crate::model_file::verified(&dir.join(&self.path), &self.sha256)
     }
 }
 

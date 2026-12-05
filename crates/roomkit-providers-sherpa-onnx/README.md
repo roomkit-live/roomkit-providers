@@ -74,7 +74,23 @@ let options = VoiceChannelOptions {
 };
 ```
 
-The provider loads the weights once. Each input stream has its own decoder for mono 16 kHz PCM16 on CPU. Partials support interruption during playback. Sherpa detects utterance boundaries in continuous mode. With `VOICE_VAD=energy`, RoomKit closes the utterances locally. Choose the synthesizer independently with `TTS_PROVIDER`.
+The provider loads the weights once. Each input stream has its own decoder for mono 16 kHz PCM16 on CPU. Partials support interruption during playback. Sherpa detects utterance boundaries in continuous mode. With `VOICE_VAD=energy` or `VOICE_VAD=ten`, RoomKit closes the utterances locally. Choose the synthesizer independently with `TTS_PROVIDER`.
+
+## Voice activity detection
+
+Install the `ten-vad` export with `python -m roomkit.local_models download ten-vad`. Set `VOICE_VAD=ten` in the voice channel example to detect speech locally with any recognizer. TEN-VAD processes mono 16 kHz PCM16 on CPU. To load another trusted export of the same TEN-VAD architecture, use `SherpaOnnxVadProvider::from_export` with its path and SHA-256. Each stream has its own detector. RoomKit keeps up to one second of pre-roll for the first word and closes the turn after 500 ms of silence by default.
+
+```rust
+use roomkit::voice::pipeline::AudioPipelineConfig;
+use roomkit_providers_sherpa_onnx::{SherpaOnnxVadConfig, SherpaOnnxVadProvider};
+use std::sync::Arc;
+
+let vad = SherpaOnnxVadProvider::new(model_path, SherpaOnnxVadConfig::default())?;
+let pipeline = AudioPipelineConfig {
+    vad: Some(Arc::new(vad)),
+    ..Default::default()
+};
+```
 
 ## French speech synthesis
 

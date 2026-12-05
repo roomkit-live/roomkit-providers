@@ -425,6 +425,8 @@ nothing has been released yet.
 
 ### Added
 
+- Local TEN-VAD speech boundaries through the Sherpa-ONNX 2.0.3 provider, including microphone pre-roll and independent state per stream. Select it with `VOICE_VAD=ten` in `voice_channel`.
+
 - The sherpa-onnx STT provider loads local streaming transducers from a model
   definition. The voice example includes French Kroko and multilingual Nemotron
   3.5 and accepts custom model definitions at runtime.

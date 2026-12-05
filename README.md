@@ -423,7 +423,7 @@ and open either WAV in an audio player.
 
 Set `VOICE_TRACE_TEXT=1` with `--profile` to print the microphone transcript accepted for each turn.
 
-Set `VOICE_VAD=energy` to let RoomKit detect speech on microphone PCM after echo cancellation.
+Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural speech detection after echo cancellation and optional denoising. TEN-VAD uses the same native Sherpa-ONNX build as Kroko. Install its model with `python -m roomkit.local_models download ten-vad`.
 The local detector ends a turn after 500 ms of silence. Each utterance opens its own recognition stream.
 In `--profile`, “Local speech start” and “Local speech end” mark the boundaries used by the channel.
 Unset `VOICE_VAD` to use the recognizer's continuous turn detection.

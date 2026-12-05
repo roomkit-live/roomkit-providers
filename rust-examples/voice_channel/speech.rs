@@ -2,10 +2,7 @@
 use super::{deepgram, profile::Profile};
 use roomkit::{
     ChannelError, VoiceChannelOptions,
-    voice::{
-        SttProvider, TtsProvider, VoiceBackend,
-        pipeline::{AudioPipelineConfig, EnergyVadProvider, EnergyVadProviderOptions},
-    },
+    voice::{SttProvider, TtsProvider, VoiceBackend, pipeline::AudioPipelineConfig},
 };
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use roomkit_providers_gradium::{
@@ -31,19 +28,7 @@ pub(super) fn options(
 fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
     let denoiser = super::denoise::selected()?;
     let debug_taps = super::capture::selected()?;
-    let vad: Option<Arc<dyn roomkit::voice::pipeline::VadProvider>> =
-        match env::var("VOICE_VAD").as_deref() {
-            Ok("provider") | Err(env::VarError::NotPresent) => None,
-            Ok("energy") => {
-                let options = EnergyVadProviderOptions::default();
-                println!(
-                    "RoomKit VAD | local energy | {} ms of silence to end a turn",
-                    options.silence_threshold_ms
-                );
-                Some(Arc::new(EnergyVadProvider::new(options)))
-            }
-            _ => return Err("VOICE_VAD must be provider or energy".into()),
-        };
+    let vad = super::vad::selected()?;
     Ok(
         (vad.is_some() || denoiser.is_some() || debug_taps.is_some()).then_some(
             AudioPipelineConfig {
