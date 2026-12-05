@@ -7,6 +7,14 @@ nothing has been released yet.
 
 ### Fixed
 
+- `TelegramBot` reads an edit or a delete retried after a try that timed
+  out as made when Telegram answers that it is (RMK-2456, HITL 27ccc950),
+  as RoomKit's Python provider does: an edit's "Bad Request: message is
+  not modified", a delete of one message's "Bad Request: message to delete
+  not found". Without a timeout before it, that answer stays the refusal
+  it says. A delivery's retry of the change was reported failed though the
+  change was made.
+
 - Gradium STT uses three consecutive semantic inactivity predictions above 0.5
   by default so a transcribed turn can finish even with background noise.
 - The SQLite and PostgreSQL stores say their record of a delivery's results

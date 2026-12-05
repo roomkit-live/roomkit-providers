@@ -7,17 +7,18 @@
 use std::sync::Arc;
 
 use roomkit::model::{
-    ChannelId, ChannelType, DeleteContent, EditContent, EventType, InboundMessage, ParticipantId,
-    RoomId, TextContent,
+    ChannelId, ChannelType, DeleteContent, EditContent, EventContent, EventId, EventType,
+    InboundMessage, ParticipantId, RetryPolicy, RoomId, TextContent,
 };
 use roomkit::providers::telegram::TelegramProvider;
 use roomkit::telemetry::MockTelemetryProvider;
 use roomkit::testing::{RecordingTransport, RecordingTransportOptions};
 use roomkit::{
-    AttachChannelOptions, CreateRoomOptions, ProcessInboundOptions, RoomKit, RoomKitOptions,
-    SendEventOptions, TelegramChannelOptions, TransportProvider, telegram_channel,
+    AttachChannelOptions, ConversationStore, CreateRoomOptions, ProcessInboundOptions, RoomKit,
+    RoomKitOptions, SendEventOptions, TelegramChannelOptions, TransportProvider, telegram_channel,
 };
 use roomkit_providers_client::harness::fake::{Body, Fake, Reply};
+use roomkit_providers_client::harness::telegram::event;
 use serde_json::{Value, json};
 
 use crate::{TelegramBot, TelegramConfig};
@@ -123,7 +124,7 @@ fn ok(result: &Value) -> Reply {
 
 /// A room on a kit, a recording WebSocket channel `ws` and the Telegram
 /// channel `tg` on `provider` attached to it, for the chat -100777.
-async fn room_with(provider: TelegramBot) -> (RoomKit, RoomId) {
+async fn room_with(provider: TelegramBot, retry_policy: Option<RetryPolicy>) -> (RoomKit, RoomId) {
     let kit = RoomKit::new(RoomKitOptions::default());
     let ws = ChannelId::new("ws").unwrap();
     let tg = ChannelId::new("tg").unwrap();
@@ -146,6 +147,7 @@ async fn room_with(provider: TelegramBot) -> (RoomKit, RoomId) {
         .unwrap();
     let attach = AttachChannelOptions {
         metadata: serde_json::from_value(json!({"telegram_chat_id": -100_777})).unwrap(),
+        retry_policy,
         ..AttachChannelOptions::default()
     };
     kit.attach_channel(&room, &tg, attach).await.unwrap();
@@ -165,7 +167,7 @@ async fn a_message_is_edited_then_deleted_by_its_telegram_id_through_the_kit() {
     let mut config = TelegramConfig::new("123:placeholder-not-a-token");
     config.api_base_url = format!("http://{}", fake.address);
     let provider = TelegramBot::new(config).unwrap();
-    let (kit, room) = room_with(provider).await;
+    let (kit, room) = room_with(provider, None).await;
     let ws = ChannelId::new("ws").unwrap();
     let said = |event_type| SendEventOptions {
         event_type,
@@ -211,4 +213,137 @@ async fn a_message_is_edited_then_deleted_by_its_telegram_id_through_the_kit() {
         ),
     ];
     assert_eq!(seen, asked);
+}
+
+// Python: tests/test_providers/test_telegram_bot.py::TestTelegramChanges::
+// test_an_edit_whose_try_timed_out_is_made_once_through_the_kit (RMK-2456,
+// HITL 27ccc950). The edit's try times out, the kit's retry policy tries it
+// again, and Telegram answers that the message already holds its text: the
+// edit's delivery succeeds, nothing recorded as failed.
+#[tokio::test]
+async fn an_edit_whose_try_timed_out_is_made_once_through_the_kit() {
+    let not_modified = json!({
+        "ok": false,
+        "error_code": 400,
+        "description": "Bad Request: message is not modified: specified new message content \
+                        and reply markup are exactly the same as a current content and reply \
+                        markup of the message",
+    });
+    let refused = Reply::Answer {
+        status: 400,
+        headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+        body: Body::Whole(not_modified.to_string().into_bytes()),
+    };
+    let sent = json!({"message_id": 501, "date": 1});
+    let fake = Fake::serving(vec![ok(&sent), Reply::Silent, refused]).await;
+    let mut config = TelegramConfig::new("123:placeholder-not-a-token");
+    config.api_base_url = format!("http://{}", fake.address);
+    config.timeout = std::time::Duration::from_millis(200);
+    let provider = TelegramBot::new(config).unwrap();
+    let retry = RetryPolicy {
+        max_retries: 1,
+        base_delay_seconds: 0.001,
+        ..RetryPolicy::default()
+    };
+    let (kit, room) = room_with(provider, Some(retry)).await;
+    let ws = ChannelId::new("ws").unwrap();
+    let said = |event_type| SendEventOptions {
+        event_type,
+        participant_id: Some(ParticipantId::new("u1").unwrap()),
+        ..SendEventOptions::default()
+    };
+    let hello = TextContent::new("Hello");
+    let hello = kit.send_event(&room, &ws, hello, said(EventType::Message));
+    let hello = hello.await.unwrap();
+    let edit = EditContent::new(hello.id.clone(), TextContent::new("Hello, fixed"));
+    let edited = kit.send_event(&room, &ws, edit, said(EventType::Edit));
+    let edited = edited.await.unwrap();
+    let stored = kit.store().get_event(&edited.id).await.unwrap().unwrap();
+    kit.close().await.unwrap();
+
+    let methods: Vec<String> = fake
+        .seen()
+        .iter()
+        .map(|seen| {
+            seen.target
+                .rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(
+        methods,
+        ["sendMessage", "editMessageText", "editMessageText"]
+    );
+    assert!(
+        stored.delivery_results.is_empty(),
+        "{:?}",
+        stored.delivery_results
+    );
+}
+
+/// Telegram's refusal of a request, in `description`.
+fn refused(description: &str) -> Reply {
+    let body = json!({"ok": false, "error_code": 400, "description": description});
+    Reply::Answer {
+        status: 400,
+        headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+        body: Body::Whole(body.to_string().into_bytes()),
+    }
+}
+
+// Python: tests/test_providers/test_telegram_bot.py::TestTelegramChanges::
+// test_a_timeout_to_one_chat_makes_no_retry_to_another (RMK-2456, review
+// a2157d5). One provider sends the same change to two chats: chat 9's try
+// times out, and chat 10's first try, which retries nothing, meets
+// Telegram's answer to a change already made: it is the refusal it says.
+// Chat 9's retry still reads it as made.
+#[tokio::test]
+async fn a_timeout_to_one_chat_makes_no_retry_to_another() {
+    for (change, answer) in [
+        (
+            EventContent::Edit(EditContent {
+                target_provider_message_ids: Some(vec!["70".to_owned()]),
+                ..EditContent::new(EventId::new("e1").unwrap(), TextContent::new("Hi"))
+            }),
+            "Bad Request: message is not modified: specified new message content and reply \
+             markup are exactly the same as a current content and reply markup of the message",
+        ),
+        (
+            EventContent::Delete(DeleteContent {
+                target_provider_message_ids: Some(vec!["70".to_owned()]),
+                ..DeleteContent::new(EventId::new("e1").unwrap())
+            }),
+            "Bad Request: message to delete not found",
+        ),
+    ] {
+        let replies = vec![Reply::Silent, refused(answer), refused(answer)];
+        let fake = Fake::serving(replies).await;
+        let mut config = TelegramConfig::new("123:placeholder-not-a-token");
+        config.api_base_url = format!("http://{}", fake.address);
+        config.timeout = std::time::Duration::from_millis(200);
+        let provider = TelegramBot::new(config).unwrap();
+        let event = event(change);
+
+        let first = TelegramProvider::send(&provider, &event, "9")
+            .await
+            .unwrap();
+        let other_chat = TelegramProvider::send(&provider, &event, "10")
+            .await
+            .unwrap();
+        let retried = TelegramProvider::send(&provider, &event, "9")
+            .await
+            .unwrap();
+
+        assert_eq!(first.error.as_deref(), Some("timeout"));
+        assert_eq!(
+            (other_chat.success, other_chat.error.as_deref()),
+            (false, Some("telegram_400"))
+        );
+        assert_eq!(
+            (retried.success, retried.provider_message_id.as_deref()),
+            (true, Some("70"))
+        );
+    }
 }

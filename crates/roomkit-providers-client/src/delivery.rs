@@ -4,7 +4,9 @@
 //! the bodies an email takes of an event's content, the text and the
 //! pictures an SMS or an RCS message takes of it ([`sms_body`],
 //! [`media_urls`]), what a vendor takes of that text ([`cut`],
-//! [`sms_cut`]), and an RCS send's result ([`rcs_result`]).
+//! [`sms_cut`]), an RCS send's result ([`rcs_result`]), and the changes
+//! whose try timed out, whose retry may meet a change already made
+//! ([`TimedOutChanges`]).
 //!
 //! Such a provider answers a refusal with a result, never an error: it
 //! reads every answer itself ([`Client::answer`](crate::Client::answer)),
@@ -24,10 +26,12 @@ use crate::{Answered, Exit, Failure};
 mod length;
 mod rcs;
 mod sms;
+mod timed_out;
 
 pub use self::length::{cut, sms_cut};
 pub use self::rcs::rcs_result;
 pub use self::sms::{media_urls, sms_body};
+pub use self::timed_out::TimedOutChanges;
 
 /// What a vendor's provider reads of the JSON body of a refusal of status
 /// 400: the result's error and its data, Python's `parse_400` callback.

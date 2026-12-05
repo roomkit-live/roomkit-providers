@@ -40,6 +40,10 @@ pub enum Asked {
         content: EventContent,
         /// The chat.
         to: String,
+        /// Whether the event is sent twice, as a delivery's retry sends
+        /// it again: the second's result is the one written.
+        #[serde(default)]
+        twice: bool,
     },
     /// `get_me()`.
     GetMe {},
