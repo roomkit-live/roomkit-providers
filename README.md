@@ -253,7 +253,7 @@ provider.
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
-| [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and DPDFNet2 noise suppression at 16 kHz |
+| [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-messenger` | The Facebook Messenger provider (`FacebookMessenger`): a room's message sent through the Send API, its webhook's signature checked, its webhook read (`parse_messenger_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, what its signature check decides, and what its webhook reader makes of a payload |
@@ -412,10 +412,13 @@ The [Gradium provider guide](crates/roomkit-providers-gradium/README.md) covers 
 
 For local microphone noise suppression, build the example with `--features webrtc-aec,sherpa-onnx`,
 install the [DPDFNet2 model](crates/roomkit-providers-sherpa-onnx/README.md), and set `DENOISE=dpdfnet`.
-The optional denoiser processes audio before local VAD or provider-driven STT.
+For a second person speaking near the microphone, select `DENOISE=voxlock`
+and install the [VoxLock weights](crates/roomkit-providers-sherpa-onnx/README.md#voxlock-speaker-isolation).
+Speak alone at the start, or supply a reference recording with `VOXLOCK_VOICE_SAMPLE`.
+Both denoisers process audio before local VAD or provider-driven STT.
 
 To listen to the same microphone take on both sides of the denoiser, set
-`DEBUG_TAPS_DIR=./debug_audio` alongside `DENOISE=dpdfnet`. The example prints
+`DEBUG_TAPS_DIR=./debug_audio` alongside `DENOISE=dpdfnet` or `DENOISE=voxlock`. The example prints
 a fresh take directory. `headset_01_raw.wav` contains microphone audio after
 the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C

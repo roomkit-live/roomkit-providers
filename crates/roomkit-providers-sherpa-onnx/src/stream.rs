@@ -1,5 +1,6 @@
+use crate::denoiser::model::Model;
 use roomkit::ChannelError;
-use sherpa_onnx::{OnlineSpeechDenoiser, OnlineSpeechDenoiserConfig};
+use sherpa_onnx::OnlineSpeechDenoiser;
 use std::collections::VecDeque;
 
 pub(super) const RATE: u32 = 16_000;
@@ -9,32 +10,54 @@ const QUIET_RMS: f64 = 0.005;
 pub(super) struct Stream {
     native: OnlineSpeechDenoiser,
     pending: VecDeque<f32>,
-    hop: usize,
-    quiet_samples: usize,
+    initial_padding: usize,
+    quiet_samples: Option<usize>,
 }
 
 impl Stream {
-    pub(super) fn load(model: &str) -> Result<Self, ChannelError> {
-        let mut config = OnlineSpeechDenoiserConfig::default();
-        config.model.dpdfnet.model = Some(model.to_owned());
-        let native = OnlineSpeechDenoiser::create(&config).ok_or("could not load DPDFNet2")?;
-        let hop = usize::try_from(native.frame_shift_in_samples())?;
-        if native.sample_rate() != 16_000 || hop != 160 {
-            return Err("expected the 16 kHz DPDFNet2 model with a 10 ms hop".into());
+    pub(super) fn load(model: &Model) -> Result<Self, ChannelError> {
+        let native = model.open()?;
+        // The 512-sample FFT in the VoxLock export can withhold up to 511 samples
+        // depending on the microphone block size. A fixed cushion keeps both
+        // voices and pauses on the same clock across automatic enrollment.
+        let (hop, initial_padding, quiet_samples) = match model {
+            Model::DpdfNet2(_) => (160, 160, Some(QUIET_TAIL)),
+            Model::VoxLock { .. } => (128, 512, None),
+        };
+        if native.sample_rate() != 16_000 || native.frame_shift_in_samples() != hop {
+            return Err(format!("unexpected sample rate or hop for {}", model.name()).into());
         }
         Ok(Self {
             native,
-            pending: VecDeque::from(vec![0.0; hop]),
-            hop,
-            quiet_samples: QUIET_TAIL,
+            pending: VecDeque::from(vec![0.0; initial_padding]),
+            initial_padding,
+            quiet_samples,
         })
     }
 
     pub(super) fn reset(&mut self) {
         self.native.reset();
         self.pending.clear();
-        self.pending.resize(self.hop, 0.0);
-        self.quiet_samples = QUIET_TAIL;
+        self.pending.resize(self.initial_padding, 0.0);
+        if let Some(quiet) = &mut self.quiet_samples {
+            *quiet = QUIET_TAIL;
+        }
+    }
+
+    fn active_samples(&mut self, samples: &[f32], count: i32) -> usize {
+        let Some(quiet) = &mut self.quiet_samples else {
+            // VoxLock uses the noise floor for enrollment and tracks overlapping speakers.
+            return samples.len();
+        };
+        let energy: f64 = samples.iter().map(|&v| f64::from(v).powi(2)).sum();
+        if energy < QUIET_RMS.powi(2) * f64::from(count) {
+            let tail = QUIET_TAIL.saturating_sub(*quiet);
+            *quiet = quiet.saturating_add(samples.len());
+            samples.len().min(tail)
+        } else {
+            *quiet = 0;
+            samples.len()
+        }
     }
 
     pub(super) fn process(&mut self, pcm: &[u8]) -> Result<Vec<u8>, ChannelError> {
@@ -45,15 +68,7 @@ impl Stream {
             .map(|&b| f32::from(i16::from_le_bytes(b)) / 32768.0)
             .collect();
         let count = i32::try_from(samples.len())?;
-        let energy: f64 = samples.iter().map(|&v| f64::from(v).powi(2)).sum();
-        let active = if energy < QUIET_RMS.powi(2) * f64::from(count) {
-            let tail = QUIET_TAIL.saturating_sub(self.quiet_samples);
-            self.quiet_samples = self.quiet_samples.saturating_add(samples.len());
-            samples.len().min(tail)
-        } else {
-            self.quiet_samples = 0;
-            samples.len()
-        };
+        let active = self.active_samples(&samples, count);
         if active == 0 {
             return Ok(vec![0; pcm.len()]);
         }

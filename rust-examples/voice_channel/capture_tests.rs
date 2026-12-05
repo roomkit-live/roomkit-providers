@@ -8,11 +8,11 @@ use roomkit::{
 use std::{env, fs, path::PathBuf, sync::Arc};
 
 #[tokio::test]
-#[ignore = "requires DEBUG_TAPS_DIR, DENOISE=dpdfnet, the model, and DENOISE_TEST_PCM (16 kHz mono speech)"]
+#[ignore = "requires DEBUG_TAPS_DIR, a local DENOISE model, and DENOISE_TEST_PCM (16 kHz mono speech)"]
 async fn compare_a_recorded_take_through_the_real_pipeline() -> Result<(), ChannelError> {
     let taps = super::selected()?.ok_or("set DEBUG_TAPS_DIR")?;
     let dir = PathBuf::from(&taps.output_dir);
-    let denoiser = super::super::denoise::selected()?.ok_or("set DENOISE=dpdfnet")?;
+    let denoiser = super::super::denoise::selected()?.ok_or("select a local denoiser")?;
     let kit = RoomKit::new(RoomKitOptions::default());
     let id = ChannelId::new("mic")?;
     let room = kit.create_room(CreateRoomOptions::default()).await?.id;

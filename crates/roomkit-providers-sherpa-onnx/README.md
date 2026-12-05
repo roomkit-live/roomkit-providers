@@ -1,6 +1,6 @@
 # roomkit-providers-sherpa-onnx
 
-Local speech processing with the native sherpa-onnx Rust library. It supports streaming transducer speech recognition and runs the streaming DPDFNet2 denoiser on mono 16 kHz PCM16. Each microphone has its own recurrent state. The provider returns one frame of the original length per call, with approximately 50 ms of algorithmic delay for 20 ms microphone frames.
+Local speech processing with the native sherpa-onnx Rust library. It supports streaming transducer speech recognition and runs streaming DPDFNet2 noise suppression or VoxLock speaker isolation on mono 16 kHz PCM16. Each microphone has its own recurrent state. The provider returns one frame of the original length per call, with approximately 50 ms of algorithmic delay for DPDFNet2 on 20 ms microphone frames.
 
 The first build obtains the native library for the target. For an offline build, set `SHERPA_ONNX_ARCHIVE_DIR` to a directory containing the official archive for that target, or set `SHERPA_ONNX_LIB_DIR` to the extracted library directory.
 
@@ -35,6 +35,30 @@ The microphone example uses the catalog cache by default. Set `DENOISE_MODEL` to
 DENOISE=dpdfnet VOICE_VAD=energy cargo run --locked -p roomkit-providers-examples \
   --example voice_channel --features webrtc-aec,sherpa-onnx -- --profile
 ```
+
+## VoxLock speaker isolation
+
+`SherpaOnnxDenoiserProvider::voxlock(model_dir, voice_sample)?` fits the same
+`AudioPipelineConfig::denoiser` slot. Install the streaming VoxLock 1.2.0 INT8 export once. Its enrollment model computes the speaker features once per session.
+
+```sh
+dir=~/.cache/roomkit/models/voxlock-1.2.0-int8
+mkdir -p "$dir"
+for model in voxlock_enroll.onnx voxlock_chunk_int8.onnx; do
+  curl -fL "https://github.com/arbazsiddiqui/voxlock/releases/download/sherpa-onnx-models-v2/$model" -o "$dir/$model"
+done
+```
+
+Set `DENOISE=voxlock` in the same microphone command. By default the first
+three seconds of detected speech on each microphone teach it which voice to
+keep. During that time the pipeline receives the normal microphone mix. Speak alone first, then have a second person speak nearby. At enrollment the
+model reprocesses recent audio, which can briefly delay microphone processing.
+To isolate from the beginning, set `VOXLOCK_VOICE_SAMPLE=/path/to/caller.wav`
+to a clean mono recording of the target speaker, at least three seconds long.
+A new microphone session starts with a fresh enrollment in automatic mode.
+Set `VOXLOCK_MODEL_DIR` to use weights outside the default cache.
+Use `DEBUG_TAPS_DIR` to compare the input with the isolated voice in the
+same take. [Upstream model and enrollment behavior](https://k2-fsa.github.io/sherpa/onnx/c-api/html/structSherpaOnnxOfflineSpeechDenoiserVoxLockModelConfig.html).
 
 ## French speech recognition
 

@@ -1,23 +1,17 @@
+pub(crate) mod model;
+mod reference;
 use super::stream::{RATE, Stream};
+use model::Model;
 use roomkit::{
     ChannelError,
     voice::{AudioFrame, pipeline::DenoiserProvider},
 };
-use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
     fmt,
-    fs::File,
-    io::Read,
     path::Path,
     sync::{Arc, Mutex, MutexGuard, Once, PoisonError},
 };
-
-// The 16 kHz export in RoomKit's local-model catalog.
-const MODEL_SHA256: [u8; 32] = [
-    0xce, 0x35, 0xd6, 0x02, 0x5f, 0xc7, 0x1d, 0xf0, 0xef, 0x10, 0xd1, 0x54, 0x0e, 0x1b, 0x79, 0x16,
-    0x83, 0x7b, 0xbf, 0xe5, 0xf6, 0x89, 0x6d, 0xeb, 0x74, 0x45, 0x08, 0xd2, 0xca, 0xd4, 0x87, 0xa9,
-];
 
 type Slot = Arc<Mutex<Option<Stream>>>;
 #[derive(Default)]
@@ -28,14 +22,14 @@ struct Pool {
 
 /// A streaming noise suppressor with a separate recurrent state per microphone.
 pub struct SherpaOnnxDenoiserProvider {
-    model: String,
+    model: Model,
     pool: Mutex<Option<Pool>>,
     unsupported: Once,
 }
 impl fmt::Debug for SherpaOnnxDenoiserProvider {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SherpaOnnxDenoiserProvider")
-            .field("model", &self.model)
+            .field("model", &self.model.name())
             .finish_non_exhaustive()
     }
 }
@@ -50,25 +44,23 @@ impl SherpaOnnxDenoiserProvider {
     /// # Errors
     /// The model is missing, is a different export, or cannot be opened.
     pub fn dpdfnet2(model: impl AsRef<Path>) -> Result<Self, ChannelError> {
-        let path = model.as_ref().canonicalize()?;
-        let model = path
-            .to_str()
-            .ok_or("sherpa-onnx needs a UTF-8 model path")?
-            .to_owned();
-        // Passing an incompatible ONNX export to the native constructor can terminate the host.
-        let mut file = File::open(path)?;
-        let mut hash = Sha256::new();
-        let mut buf = [0u8; 8192];
-        loop {
-            let n = file.read(&mut buf)?;
-            if n == 0 {
-                break;
-            }
-            hash.update(buf.get(..n).ok_or("invalid model read size")?);
-        }
-        if hash.finalize().as_slice() != MODEL_SHA256 {
-            return Err("expected the dpdfnet2.onnx file from the RoomKit model catalog".into());
-        }
+        Self::new(Model::dpdfnet2(model.as_ref())?)
+    }
+
+    /// Isolate one speaker using the official streaming `VoxLock` 1.2.0 INT8 model directory.
+    /// Pass a reference WAV with at least three seconds of that speaker, or let each
+    /// microphone learn its speaker from the first three seconds of detected speech.
+    ///
+    /// # Errors
+    /// The weights are missing or incompatible, or a supplied reference cannot be used.
+    pub fn voxlock(
+        model_dir: impl AsRef<Path>,
+        voice_sample: Option<&Path>,
+    ) -> Result<Self, ChannelError> {
+        Self::new(Model::voxlock(model_dir.as_ref(), voice_sample)?)
+    }
+
+    fn new(model: Model) -> Result<Self, ChannelError> {
         let first = Stream::load(&model)?;
         let pool = Pool {
             idle: vec![first],
@@ -105,7 +97,10 @@ impl DenoiserProvider for SherpaOnnxDenoiserProvider {
             || !frame.data.len().is_multiple_of(2)
         {
             self.unsupported.call_once(|| {
-                tracing::warn!("DPDFNet2 expects mono 16 kHz PCM16, forwarding other formats");
+                tracing::warn!(
+                    model = self.model.name(),
+                    "expected mono 16 kHz PCM16, forwarding other formats"
+                );
             });
             return Ok(frame.clone());
         }
