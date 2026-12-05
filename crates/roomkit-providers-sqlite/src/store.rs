@@ -139,6 +139,7 @@ type RoomRead = (Option<Room>, Vec<ChannelBinding>, Vec<Participant>);
 
 impl ConversationStore for SqliteStore {
     async fn create_room(&self, room: Room) -> Result<Room, StoreError> {
+        written::record(&room)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -163,6 +164,7 @@ impl ConversationStore for SqliteStore {
         paused_at: Option<Timestamp>,
         last_activity_at: Option<Timestamp>,
     ) -> Result<Option<Room>, StoreError> {
+        written::record(&room)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -180,6 +182,7 @@ impl ConversationStore for SqliteStore {
     }
 
     async fn update_room(&self, room: Room) -> Result<Room, StoreError> {
+        written::record(&room)?;
         self.database()
             .await?
             .write(move |connection| rooms::update(connection, room))
@@ -194,6 +197,7 @@ impl ConversationStore for SqliteStore {
         patch: Metadata,
         options: PatchRoomMetadataOptions,
     ) -> Result<Option<Room>, StoreError> {
+        written::room_metadata(&patch)?;
         let room_id = room_id.clone();
         let now = written::now();
         self.database()
@@ -336,6 +340,7 @@ impl ConversationStore for SqliteStore {
         key: &str,
         value: Option<Metadata>,
     ) -> Result<(), StoreError> {
+        written::private_state(room_id, key, value.as_ref())?;
         let (room_id, key) = (room_id.clone(), key.to_owned());
         self.database()
             .await?
@@ -416,6 +421,7 @@ impl ConversationStore for SqliteStore {
     }
 
     async fn add_participant(&self, participant: Participant) -> Result<Participant, StoreError> {
+        written::record(&participant)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -441,6 +447,7 @@ impl ConversationStore for SqliteStore {
         &self,
         participant: Participant,
     ) -> Result<Participant, StoreError> {
+        written::record(&participant)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -473,6 +480,7 @@ impl ConversationStore for SqliteStore {
     }
 
     async fn create_identity(&self, identity: Identity) -> Result<Identity, StoreError> {
+        written::record(&identity)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -530,6 +538,19 @@ impl ConversationStore for SqliteStore {
         address: &str,
         options: LinkAddressOptions,
     ) -> Result<(), StoreError> {
+        let channel_type_text = channel_type.to_string();
+        written::texts(
+            "an identity",
+            &[
+                ("identity_id", identity_id.as_str()),
+                ("channel_type", channel_type_text.as_str()),
+                ("address", address),
+                (
+                    "organization_id",
+                    options.organization_id.as_deref().unwrap_or_default(),
+                ),
+            ],
+        )?;
         let (identity_id, channel_type) = (identity_id.clone(), channel_type.clone());
         let address = address.to_owned();
         self.database()
@@ -587,6 +608,7 @@ impl ConversationStore for SqliteStore {
         &self,
         verification: Verification,
     ) -> Result<Verification, StoreError> {
+        written::record(&verification)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -607,6 +629,7 @@ impl ConversationStore for SqliteStore {
         &self,
         request: VerificationRequest,
     ) -> Result<VerificationRequest, StoreError> {
+        written::record(&request)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -631,6 +654,7 @@ impl ConversationStore for SqliteStore {
         &self,
         request: VerificationRequest,
     ) -> Result<VerificationRequest, StoreError> {
+        written::record(&request)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -822,6 +846,14 @@ impl ConversationStore for SqliteStore {
         channel_id: &ChannelId,
         event_id: &EventId,
     ) -> Result<(), StoreError> {
+        written::texts(
+            "a read marker",
+            &[
+                ("room_id", room_id.as_str()),
+                ("channel_id", channel_id.as_str()),
+                ("event_id", event_id.as_str()),
+            ],
+        )?;
         let (room_id, channel_id, event_id) =
             (room_id.clone(), channel_id.clone(), event_id.clone());
         self.database()
@@ -835,6 +867,13 @@ impl ConversationStore for SqliteStore {
         room_id: &RoomId,
         channel_id: &ChannelId,
     ) -> Result<(), StoreError> {
+        written::texts(
+            "a read marker",
+            &[
+                ("room_id", room_id.as_str()),
+                ("channel_id", channel_id.as_str()),
+            ],
+        )?;
         let (room_id, channel_id) = (room_id.clone(), channel_id.clone());
         self.database()
             .await?
@@ -866,6 +905,7 @@ impl ConversationStore for SqliteStore {
     }
 
     async fn add_task(&self, task: Task) -> Result<Task, StoreError> {
+        written::record(&task)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -885,6 +925,7 @@ impl ConversationStore for SqliteStore {
     }
 
     async fn update_task(&self, task: Task) -> Result<Task, StoreError> {
+        written::record(&task)?;
         self.database()
             .await?
             .write(move |connection| {
@@ -895,6 +936,7 @@ impl ConversationStore for SqliteStore {
     }
 
     async fn add_observation(&self, observation: Observation) -> Result<Observation, StoreError> {
+        written::record(&observation)?;
         self.database()
             .await?
             .write(move |connection| {
