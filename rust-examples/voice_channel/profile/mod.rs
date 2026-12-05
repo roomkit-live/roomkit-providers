@@ -5,7 +5,6 @@ use roomkit::{
     model::{HookResult, RoomContext, hook::AllowOptions},
     voice::{TranscriptionEvent, TtsProvider, VoiceBackend, VoiceSession},
 };
-use roomkit_providers_elevenlabs::ElevenLabsTtsProvider;
 use roomkit_providers_local_audio::LocalAudioBackend;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{
@@ -85,6 +84,7 @@ impl Profile {
             .with_target("roomkit_providers_anthropic::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_deepgram::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_deepgram::endpoint", LevelFilter::DEBUG)
+            .with_target("roomkit_providers_gradium::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_local_audio::latency", LevelFilter::DEBUG);
         tracing_subscriber::registry()
             .with(targets)
@@ -140,14 +140,14 @@ impl Profile {
         }));
     }
 
-    fn first_pcm(&self, turn: Arc<Turn>, started: Instant) {
+    fn first_pcm(&self, turn: Arc<Turn>, started: Instant, provider: &str) {
         let pcm = Instant::now();
         let Some(device) = self.backend.upgrade() else {
             return;
         };
         let baseline = device.rendered_samples(&turn.session);
-        tracing::debug!(target: TARGET, turn = turn.number, tts_to_pcm_ms = (pcm - started).as_millis(),
-            "ElevenLabs first reply PCM");
+        tracing::debug!(target: TARGET, provider, turn = turn.number, tts_to_pcm_ms = (pcm - started).as_millis(),
+            "First reply PCM");
         let mut state = self.state();
         if state.count == turn.number {
             state.speaker = Some(PendingOutput {
@@ -180,11 +180,11 @@ impl Profile {
     }
     pub(super) fn speech(
         profile: Option<&Self>,
-        tts: ElevenLabsTtsProvider,
+        tts: Arc<dyn TtsProvider>,
     ) -> Arc<dyn TtsProvider> {
         match profile {
             Some(p) => Arc::new(speech::Measured(tts, p.clone())),
-            None => Arc::new(tts),
+            None => tts,
         }
     }
 }

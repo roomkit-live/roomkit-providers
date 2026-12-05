@@ -11,16 +11,19 @@ mod device;
 mod diagnostics;
 mod profile;
 mod reminder;
+mod speech;
+
+#[cfg(test)]
+mod combinations;
 
 use roomkit::{
     AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions, VoiceChannel,
-    VoiceChannelOptions, framework_aware,
+    framework_aware,
     model::{ChannelId, ParticipantId},
     voice::{VoiceBackend, VoiceChannelSession, VoiceSession, VoiceSessionOptions},
 };
 use roomkit_ai::{AiChannel, AiChannelOptions};
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
-use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use roomkit_providers_local_audio::LocalAudioBackend;
 use std::{env, sync::Arc};
 
@@ -33,7 +36,7 @@ async fn main() -> Result<(), ChannelError> {
         [flag] if flag == "--reminder" => run(true, false).await,
         [flag] if flag == "--help" || flag == "-h" => {
             println!(
-                "voice_channel [--reminder | --profile]\n  VOICE_GREETING  Words spoken on connection.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
+                "voice_channel [--reminder | --profile]\n  VOICE_GREETING  Words spoken on connection.\n  STT_PROVIDER    deepgram (default) or gradium.\n  TTS_PROVIDER    elevenlabs (default) or gradium.\n  --profile       Time the first and subsequent spoken turns.\n  --reminder      Deliver a reminder after the first spoken reply. Press Ctrl+C to quit."
             );
             Ok(())
         }
@@ -54,7 +57,7 @@ async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError
         .transpose()?;
     let voice = VoiceChannel::new(
         mic.clone(),
-        speech(Arc::<LocalAudioBackend>::clone(&backend), profile.as_ref())?,
+        speech::options(Arc::<LocalAudioBackend>::clone(&backend), profile.as_ref())?,
     )?;
     kit.register_channel(framework_aware(voice.clone()))?;
     kit.register_channel(assistant(claude.clone())?)?;
@@ -114,24 +117,6 @@ async fn listen(
         Ok(())
     };
     reminder::while_listening(listening, greet_and_remind).await
-}
-
-fn speech(
-    backend: Arc<dyn VoiceBackend>,
-    profile: Option<&profile::Profile>,
-) -> Result<VoiceChannelOptions, ChannelError> {
-    let mut tts = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
-    tts.stream_input = true;
-    tts.output_format = "pcm_16000".into();
-    Ok(VoiceChannelOptions {
-        stt: Some(Arc::new(deepgram::open()?)),
-        tts: Some(profile::Profile::speech(
-            profile,
-            ElevenLabsTtsProvider::new(tts)?,
-        )),
-        backend: Some(backend),
-        ..Default::default()
-    })
 }
 
 fn assistant(id: ChannelId) -> Result<AiChannel<Anthropic>, ChannelError> {

@@ -1,0 +1,170 @@
+//! Run a recorded microphone turn through each provider pairing and a room.
+mod peers;
+use super::*;
+use bytes::Bytes;
+use peers::Vendor;
+use roomkit::{
+    VoiceChannelOptions,
+    voice::{AudioChunk, SttProvider, TtsProvider},
+};
+use roomkit_ai::{MockAiProvider, MockAiProviderOptions};
+use roomkit_providers_deepgram::{DeepgramConfig, DeepgramSttProvider};
+use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
+use roomkit_providers_gradium::{
+    GradiumSttConfig, GradiumSttProvider, GradiumTtsConfig, GradiumTtsProvider,
+};
+use roomkit_realtime::MockRealtimeTransport;
+use std::net::SocketAddr;
+
+fn recognition(gradium: bool, addr: SocketAddr) -> Result<Arc<dyn SttProvider>, ChannelError> {
+    if gradium {
+        let mut p = GradiumSttProvider::new(GradiumSttConfig::new("fixture"))?;
+        p.point_at(addr)?;
+        Ok(Arc::new(p))
+    } else {
+        let mut c = DeepgramConfig::new("fixture");
+        c.model = "flux-general-multi".into();
+        let mut p = DeepgramSttProvider::new(c)?;
+        p.point_stream_at(addr)?;
+        Ok(Arc::new(p))
+    }
+}
+fn synthesis(gradium: bool, addr: SocketAddr) -> Result<Arc<dyn TtsProvider>, ChannelError> {
+    if gradium {
+        let mut p = GradiumTtsProvider::new(GradiumTtsConfig::new("fixture"))?;
+        p.point_at(addr)?;
+        Ok(Arc::new(p))
+    } else {
+        let mut c = ElevenLabsConfig::new("fixture");
+        c.output_format = "pcm_16000".into();
+        c.stream_input = true;
+        let mut p = ElevenLabsTtsProvider::new(c)?;
+        p.point_at(addr)?;
+        Ok(Arc::new(p))
+    }
+}
+
+#[tokio::test]
+async fn gradium_recognition_works_with_elevenlabs() -> Result<(), ChannelError> {
+    run_pair(true, false).await
+}
+#[tokio::test]
+async fn flux_works_with_gradium_synthesis() -> Result<(), ChannelError> {
+    run_pair(false, true).await
+}
+#[tokio::test]
+async fn gradium_works_on_both_sides() -> Result<(), ChannelError> {
+    run_pair(true, true).await
+}
+
+async fn run_pair(gradium_input: bool, gradium_output: bool) -> Result<(), ChannelError> {
+    let (stt, reader) = peers::serve(if gradium_input {
+        Vendor::GradiumStt
+    } else {
+        Vendor::Flux
+    })
+    .await?;
+    let (tts, writer) = peers::serve(if gradium_output {
+        Vendor::GradiumTts
+    } else {
+        Vendor::ElevenLabs
+    })
+    .await?;
+    let speaker = Arc::new(MockRealtimeTransport::new());
+    let voice_id = ChannelId::new("voice")?;
+    let voice = VoiceChannel::new(
+        voice_id.clone(),
+        VoiceChannelOptions {
+            stt: Some(recognition(gradium_input, stt)?),
+            tts: Some(synthesis(gradium_output, tts)?),
+            backend: Some(Arc::<MockRealtimeTransport>::clone(&speaker)),
+            ..Default::default()
+        },
+    )?;
+    let kit = RoomKit::new(RoomKitOptions::default());
+    kit.register_channel(framework_aware(voice.clone()))?;
+    let model_id = ChannelId::new("assistant")?;
+    let model = MockAiProvider::new(MockAiProviderOptions {
+        responses: vec!["Hello there.".into()],
+        streaming: true,
+        ..Default::default()
+    });
+    kit.register_channel(AiChannel::new(
+        model_id.clone(),
+        model,
+        AiChannelOptions::default(),
+    )?)?;
+    let room = kit.create_room(CreateRoomOptions::default()).await?.id;
+    kit.attach_channel(&room, &model_id, AttachChannelOptions::default())
+        .await?;
+    let link = kit
+        .attach_channel(&room, &voice_id, AttachChannelOptions::default())
+        .await?;
+    let session = Arc::new(VoiceSession::new(
+        "headset".into(),
+        room.clone(),
+        ParticipantId::new("caller")?,
+        voice_id,
+        VoiceSessionOptions::default(),
+    ));
+    let input = voice.bind_session(session, &room, link)?;
+    input
+        .feed_audio(AudioChunk::new(Bytes::from(vec![0; 2560])))
+        .await?;
+    input.finish_input();
+    tokio::time::timeout(std::time::Duration::from_secs(8), input.wait()).await??;
+    assert_eq!(
+        speaker
+            .sent_audio()
+            .into_iter()
+            .flat_map(|(_, b)| b.to_vec())
+            .collect::<Vec<_>>(),
+        [1, 2, 3, 4]
+    );
+    reader.await??;
+    writer.await??;
+    kit.close().await?;
+    Ok(())
+}
+
+#[test]
+fn the_example_reads_only_credentials_for_the_selected_pair() {
+    // Re-enter this test in a child so concurrently running tests keep their environment.
+    const CHECK: &str = "ROOMKIT_CHECK_VOICE_SELECTION";
+    if env::var_os(CHECK).is_some() {
+        let options = speech::options(Arc::new(MockRealtimeTransport::new()), None).unwrap();
+        let stt = options.stt.unwrap();
+        let tts = options.tts.unwrap();
+        assert_eq!(stt.name(), env::var("EXPECTED_STT").unwrap());
+        assert_eq!(tts.name(), env::var("EXPECTED_TTS").unwrap());
+        return;
+    }
+    for (stt, tts, expected_stt, expected_tts) in [
+        ("gradium", "elevenlabs", "GradiumSTT", "ElevenLabsTTS"),
+        ("deepgram", "gradium", "DeepgramSTT", "GradiumTTS"),
+        ("gradium", "gradium", "GradiumSTT", "GradiumTTS"),
+    ] {
+        let mut child = std::process::Command::new(env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "combinations::the_example_reads_only_credentials_for_the_selected_pair",
+            ])
+            .env_clear()
+            .env(CHECK, "1")
+            .env("GRADIUM_API_KEY", "fixture")
+            .env("STT_PROVIDER", stt)
+            .env("TTS_PROVIDER", tts)
+            .env("EXPECTED_STT", expected_stt)
+            .env("EXPECTED_TTS", expected_tts);
+        if stt == "deepgram" {
+            child
+                .env("DEEPGRAM_API_KEY", "fixture")
+                .env("DEEPGRAM_MODEL", "flux-general-multi");
+        }
+        if tts == "elevenlabs" {
+            child.env("ELEVENLABS_API_KEY", "fixture");
+        }
+        assert!(child.status().unwrap().success());
+    }
+}

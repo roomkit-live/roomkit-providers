@@ -1,0 +1,230 @@
+use crate::{GradiumTtsConfig, wire};
+use base64::{Engine, engine::general_purpose::STANDARD};
+use bytes::Bytes;
+use futures_util::{
+    StreamExt, TryStreamExt,
+    stream::{self, BoxStream},
+};
+use roomkit::{
+    ChannelError,
+    model::AudioContent,
+    voice::{AudioChunk, TtsContext, TtsProvider, VoiceFuture},
+};
+use roomkit_providers_client::realtime::Socket;
+use serde_json::{Value, json};
+use tokio::time::{Instant, sleep_until};
+
+const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+type Text<'a> = BoxStream<'a, Result<String, ChannelError>>;
+type Audio<'a> = BoxStream<'a, Result<AudioChunk, ChannelError>>;
+
+/// Gradium streaming synthesis. Each reply owns its socket, including on cancellation.
+#[derive(Debug)]
+pub struct GradiumTtsProvider {
+    config: GradiumTtsConfig,
+    url: String,
+    rate: u32,
+}
+
+impl GradiumTtsProvider {
+    /// Direct this provider at a local peer for offline integration tests.
+    ///
+    /// # Errors
+    /// Refuses addresses outside loopback.
+    #[doc(hidden)]
+    pub fn point_at(&mut self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
+        self.url = wire::loopback(peer, "tts")?;
+        Ok(())
+    }
+
+    /// Configure conversational PCM synthesis.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid region or unsupported output format.
+    pub fn new(config: GradiumTtsConfig) -> Result<Self, ChannelError> {
+        let url = wire::endpoint(&config.region, "tts")?;
+        let rate = match config.output_format.as_str() {
+            "pcm" => 48_000,
+            fmt => fmt
+                .strip_prefix("pcm_")
+                .and_then(|n| n.parse().ok())
+                .filter(|&n| wire::pcm_rate(n))
+                .ok_or("Gradium conversational synthesis requires a supported PCM format")?,
+        };
+        Ok(Self { config, url, rate })
+    }
+
+    fn render<'a>(&'a self, text: Text<'a>, voice: Option<&'a str>) -> Audio<'a> {
+        stream::once(async move {
+            let c = &self.config;
+            let voice = voice.filter(|s| !s.is_empty()).unwrap_or(&c.voice_id);
+            let voice_key = if voice == "default" {
+                "voice"
+            } else {
+                "voice_id"
+            };
+            let setup = json!({"type":"setup", "model_name":c.model_name,
+                "output_format":c.output_format,(voice_key):voice});
+            let (socket, ready) = wire::open(&self.url, &c.api_key, &setup).await?;
+            let rate = ready
+                .get("sample_rate")
+                .and_then(Value::as_u64)
+                .map(u32::try_from)
+                .transpose()?
+                .unwrap_or(self.rate);
+            if rate != self.rate {
+                return Err("Gradium returned an unexpected PCM sample rate".into());
+            }
+            let session = Session {
+                socket,
+                text,
+                rate,
+                pending: String::new(),
+                sent_eos: false,
+                finished: false,
+                deadline: Instant::now(),
+            };
+            Ok::<_, ChannelError>(stream::try_unfold(session, Session::next).boxed())
+        })
+        .try_flatten()
+        .boxed()
+    }
+}
+
+struct Session<'a> {
+    socket: Socket,
+    text: Text<'a>,
+    rate: u32,
+    pending: String,
+    sent_eos: bool,
+    finished: bool,
+    deadline: Instant,
+}
+
+impl Session<'_> {
+    async fn next(mut self) -> Result<Option<(AudioChunk, Self)>, ChannelError> {
+        if self.finished {
+            return Ok(None);
+        }
+        loop {
+            tokio::select! {
+                event = wire::receive(&mut self.socket) => {
+                    if let Some(chunk) = self.audio(&event?)? { return Ok(Some((chunk, self))); }
+                }
+                piece = self.text.try_next(), if !self.sent_eos => self.feed(piece?).await?,
+                () = sleep_until(self.deadline), if self.sent_eos => {
+                    return Err("timed out draining Gradium synthesis".into());
+                }
+            }
+        }
+    }
+
+    async fn feed(&mut self, text: Option<String>) -> Result<(), ChannelError> {
+        if let Some(part) = text {
+            self.pending.push_str(&part);
+            // A model token can end in the middle of a word. Preserve punctuation and spaces.
+            if let Some((at, space)) = self.pending.rmatch_indices(char::is_whitespace).next() {
+                let tail = self.pending.split_off(at + space.len());
+                let words = std::mem::replace(&mut self.pending, tail);
+                wire::write(&mut self.socket, &json!({"type":"text","text":words})).await?;
+            }
+        } else {
+            if !self.pending.is_empty() {
+                wire::write(
+                    &mut self.socket,
+                    &json!({"type":"text","text":self.pending}),
+                )
+                .await?;
+            }
+            wire::write(&mut self.socket, &json!({"type":"end_of_stream"})).await?;
+            self.sent_eos = true;
+            self.deadline = Instant::now() + DRAIN_TIMEOUT;
+        }
+        Ok(())
+    }
+
+    fn audio(&mut self, evt: &Value) -> Result<Option<AudioChunk>, ChannelError> {
+        let bytes = match evt["type"].as_str() {
+            Some("audio") => {
+                let b64 = evt["audio"]
+                    .as_str()
+                    .ok_or("Gradium audio message has no audio")?;
+                let data = STANDARD.decode(b64)?;
+                if data.is_empty() {
+                    return Ok(None);
+                }
+                if !data.len().is_multiple_of(2) {
+                    return Err("Gradium returned an incomplete PCM sample".into());
+                }
+                if self.sent_eos {
+                    self.deadline = Instant::now() + DRAIN_TIMEOUT;
+                }
+                Bytes::from(data)
+            }
+            Some("end_of_stream") if self.sent_eos => {
+                self.finished = true;
+                Bytes::new()
+            }
+            Some("end_of_stream") => {
+                return Err("Gradium ended synthesis before the text stream closed".into());
+            }
+            _ => return Ok(None),
+        };
+        let mut chunk = AudioChunk::new(bytes);
+        chunk.sample_rate = self.rate;
+        chunk.is_final = self.finished;
+        Ok(Some(chunk))
+    }
+}
+
+impl TtsProvider for GradiumTtsProvider {
+    fn name(&self) -> &'static str {
+        "GradiumTTS"
+    }
+    fn default_voice(&self) -> Option<&str> {
+        Some(&self.config.voice_id)
+    }
+    fn supports_streaming_input(&self) -> bool {
+        true
+    }
+    fn synthesize_stream<'a>(
+        &'a self,
+        text: &'a str,
+        voice: Option<&'a str>,
+        _: Option<&'a TtsContext>,
+    ) -> Audio<'a> {
+        self.render(stream::iter([Ok(text.to_owned())]).boxed(), voice)
+    }
+    fn synthesize_stream_input<'a>(
+        &'a self,
+        text: Text<'a>,
+        voice: Option<&'a str>,
+        _: Option<&'a TtsContext>,
+    ) -> Audio<'a> {
+        self.render(text, voice)
+    }
+    fn synthesize<'a>(
+        &'a self,
+        text: &'a str,
+        voice: Option<&'a str>,
+    ) -> VoiceFuture<'a, AudioContent> {
+        Box::pin(async move {
+            let mut input = self.synthesize_stream(text, voice, None);
+            let mut data = Vec::new();
+            while let Some(chunk) = input.try_next().await? {
+                data.extend_from_slice(&chunk.data);
+            }
+            let mut result =
+                AudioContent::new(format!("data:audio/pcm;base64,{}", STANDARD.encode(&data)))?;
+            result.mime_type = "audio/pcm".into();
+            result.transcript = Some(text.to_owned());
+            let samples = u64::try_from(data.len() / 2)?;
+            let rate = u64::from(self.rate);
+            let duration = std::time::Duration::from_secs(samples / rate)
+                + std::time::Duration::from_nanos((samples % rate) * 1_000_000_000 / rate);
+            result.duration_seconds = Some(duration.as_secs_f64());
+            Ok(result)
+        })
+    }
+}

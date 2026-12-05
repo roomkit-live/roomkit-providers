@@ -4,15 +4,26 @@ use futures_util::{StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
     ChannelError,
     model::AudioContent,
-    voice::{AudioChunk, TtsContext, TtsProvider, VoiceFuture},
+    voice::{AudioChunk, TtsContext, TtsContextLevel, TtsProvider, VoiceFuture},
 };
-use roomkit_providers_elevenlabs::ElevenLabsTtsProvider;
 use std::{sync::Arc, time::Instant};
 
-pub(super) struct Measured(pub(super) ElevenLabsTtsProvider, pub(super) Profile);
+pub(super) struct Measured(pub(super) Arc<dyn TtsProvider>, pub(super) Profile);
 impl TtsProvider for Measured {
     fn name(&self) -> &str {
         self.0.name()
+    }
+    fn default_voice(&self) -> Option<&str> {
+        self.0.default_voice()
+    }
+    fn context_level(&self) -> TtsContextLevel {
+        self.0.context_level()
+    }
+    fn release_context(&self, context_id: &str) {
+        self.0.release_context(context_id);
+    }
+    fn warmup(&self) -> VoiceFuture<'_> {
+        self.0.warmup()
     }
     fn synthesize<'a>(
         &'a self,
@@ -32,7 +43,7 @@ impl TtsProvider for Measured {
     ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
         let mut first = true;
         let start = Instant::now();
-        tracing::debug!(target: TARGET, "Greeting synthesis started");
+        tracing::debug!(target: TARGET, provider = self.name(), "Greeting synthesis started");
         self.0.synthesize_stream(text, voice, context)
             .inspect_ok(move |chunk| {
                 if first && !chunk.data.is_empty() {
@@ -72,14 +83,14 @@ impl Measured {
         let started = Instant::now();
         if let Some(t) = &turn {
             tracing::debug!(target: TARGET, turn = t.number,
-                playback_wait_ms = (started - queued).as_millis(), "ElevenLabs reply synthesis started");
+                playback_wait_ms = (started - queued).as_millis(), provider = self.name(), "Reply synthesis started");
         }
         audio
             .inspect_ok(move |chunk| {
                 if !chunk.data.is_empty()
                     && let Some(t) = turn.take()
                 {
-                    self.1.first_pcm(t, started);
+                    self.1.first_pcm(t, started, self.name());
                 }
             })
             .boxed()

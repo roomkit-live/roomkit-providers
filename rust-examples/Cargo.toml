@@ -51,6 +51,7 @@ roomkit-providers-llamacpp = { path = "../crates/roomkit-providers-llamacpp" }
 roomkit-providers-jev = { path = "../crates/roomkit-providers-jev" }
 roomkit-providers-deepgram = { path = "../crates/roomkit-providers-deepgram" }
 roomkit-providers-elevenlabs = { path = "../crates/roomkit-providers-elevenlabs" }
+roomkit-providers-gradium = { path = "../crates/roomkit-providers-gradium" }
 roomkit-providers-gemini = { path = "../crates/roomkit-providers-gemini", features = ["live"] }
 roomkit-realtime = { workspace = true }
 roomkit-providers-websocket = { path = "../crates/roomkit-providers-websocket" }

@@ -248,6 +248,7 @@ provider.
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
+| [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-messenger` | The Facebook Messenger provider (`FacebookMessenger`): a room's message sent through the Send API, its webhook's signature checked, its webhook read (`parse_messenger_webhook`), its configuration, and the cases captured on RoomKit's Python provider that it replays: what it sends and gives, what its signature check decides, and what its webhook reader makes of a payload |
@@ -383,6 +384,12 @@ The example first calls `voice.say()` to speak a greeting through ElevenLabs. Se
 
 WebRTC echo cancellation is enabled by default in this build. Speak over a reply to interrupt it. Use `AEC=0` to disable cancellation with headphones. Set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to select a device by name. Recognition defaults to French with Deepgram Nova-3. Set `STT_LANGUAGE` to choose another language.
 
+Select recognition and synthesis independently with `STT_PROVIDER` and `TTS_PROVIDER`.
+Use `STT_PROVIDER=gradium` with ElevenLabs, `DEEPGRAM_MODEL=flux-general-multi TTS_PROVIDER=gradium`
+with Deepgram Flux, or `STT_PROVIDER=gradium TTS_PROVIDER=gradium` for both.
+Export `GRADIUM_API_KEY` when either uses Gradium and `GRADIUM_VOICE_ID` for a specific voice.
+The [Gradium provider guide](crates/roomkit-providers-gradium/README.md) covers turn settings.
+
 To profile an interrupted greeting, start a fresh process with `--profile`. Speak over the greeting, then ask the same short question twice more in that session. Each line uses milliseconds on the same monotonic clock. At startup, Deepgram reports its model and endpoint settings.
 
 ```sh
@@ -391,7 +398,7 @@ cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example
 
 - `handshake_ms` measures the Deepgram WebSocket opening after the first mic block. Compare its completion timestamp with caller speech; it can overlap the greeting. The connection normally serves multiple turns.
 - `last_word_write_to_endpoint_ms` measures from the local WebSocket write containing the recognizer's last word end to receipt of its end-of-turn signal. It includes the silence and network delay. A recognizer that omits word times leaves this field out. The gap between this endpoint and RoomKit accepting the transcript shows any additional local wait.
-- `request_to_text_ms` ends at Claude's first nonempty text delta. `playback_wait_ms` shows any wait to start the reply stream. `tts_to_pcm_ms` covers the ElevenLabs reply connection and synthesis to the first PCM chunk. Greeting PCM is labeled separately.
+- `request_to_text_ms` ends at Claude's first nonempty text delta. `playback_wait_ms` shows any wait to start the reply stream. `tts_to_pcm_ms` covers the selected TTS connection and synthesis to the first PCM chunk. Greeting PCM is labeled separately.
 - `pcm_to_output_ms` ends at the first device callback observed with newly rendered reply samples. `last_mic_sound_to_output_ms` estimates the perceived pause using the last post-AEC microphone block above −40 dBFS. Noise and residual echo can move that estimate. `room_to_output_ms` starts at the accepted transcript.
 
 To hear a proactive reminder, run the same example with `--reminder` and ask for a short poem.

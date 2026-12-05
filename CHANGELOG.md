@@ -332,6 +332,8 @@ nothing has been released yet.
 - The local Rust voice agent has an offline `--demo-speaking` mode that shows
   how a room keeps listening across silent turns and sends a direct answer to synthesis.
 
+- Gradium streaming STT and TTS can be selected independently in the local voice channel. Its profile includes semantic turn decisions and flush acknowledgements.
+
 - The Rust Deepgram provider supports conversational turn detection with Flux.
   Select `DEEPGRAM_MODEL=flux-general-multi` in the local voice agent to use it
   with a French microphone.

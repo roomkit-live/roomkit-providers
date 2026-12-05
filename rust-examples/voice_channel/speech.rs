@@ -1,0 +1,76 @@
+//! Choose recognition and synthesis independently for the same voice channel.
+use super::{deepgram, profile::Profile};
+use roomkit::{
+    ChannelError, VoiceChannelOptions,
+    voice::{SttProvider, TtsProvider, VoiceBackend},
+};
+use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
+use roomkit_providers_gradium::{
+    GradiumSttConfig, GradiumSttProvider, GradiumTtsConfig, GradiumTtsProvider,
+};
+use std::{env, sync::Arc};
+
+pub(super) fn options(
+    backend: Arc<dyn VoiceBackend>,
+    profile: Option<&Profile>,
+) -> Result<VoiceChannelOptions, ChannelError> {
+    let stt = recognizer(&env::var("STT_PROVIDER").unwrap_or_else(|_| "deepgram".into()))?;
+    let tts = synthesizer(&env::var("TTS_PROVIDER").unwrap_or_else(|_| "elevenlabs".into()))?;
+    Ok(VoiceChannelOptions {
+        stt: Some(stt),
+        tts: Some(Profile::speech(profile, tts)),
+        backend: Some(backend),
+        ..Default::default()
+    })
+}
+
+fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
+    match name {
+        "deepgram" => Ok(Arc::new(deepgram::open()?)),
+        "gradium" => {
+            let mut config = GradiumSttConfig::new(env::var("GRADIUM_API_KEY")?);
+            config.language = Some(env::var("STT_LANGUAGE").unwrap_or_else(|_| "fr".into()));
+            if let Ok(region) = env::var("GRADIUM_REGION") {
+                config.region = region;
+            }
+            if let Ok(value) = env::var("GRADIUM_VAD_THRESHOLD") {
+                config.vad_threshold = value.parse()?;
+            }
+            if let Ok(value) = env::var("GRADIUM_VAD_STEPS") {
+                config.vad_steps = value.parse()?;
+            }
+            println!(
+                "Gradium STT | {} | inactivity threshold {} | {} consecutive steps",
+                config.model_name, config.vad_threshold, config.vad_steps
+            );
+            Ok(Arc::new(GradiumSttProvider::new(config)?))
+        }
+        _ => Err("STT_PROVIDER must be deepgram or gradium".into()),
+    }
+}
+
+fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
+    match name {
+        "elevenlabs" => {
+            let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
+            config.stream_input = true;
+            config.output_format = "pcm_16000".into();
+            Ok(Arc::new(ElevenLabsTtsProvider::new(config)?))
+        }
+        "gradium" => {
+            let mut config = GradiumTtsConfig::new(env::var("GRADIUM_API_KEY")?);
+            if let Ok(region) = env::var("GRADIUM_REGION") {
+                config.region = region;
+            }
+            if let Ok(voice) = env::var("GRADIUM_VOICE_ID") {
+                config.voice_id = voice;
+            }
+            println!(
+                "Gradium TTS | {} | {}",
+                config.model_name, config.output_format
+            );
+            Ok(Arc::new(GradiumTtsProvider::new(config)?))
+        }
+        _ => Err("TTS_PROVIDER must be elevenlabs or gradium".into()),
+    }
+}

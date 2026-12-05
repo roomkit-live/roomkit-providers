@@ -1,0 +1,64 @@
+# roomkit-providers-gradium
+
+Gradium speech recognition and synthesis for RoomKit. Use either provider
+independently in a voice channel. The example below uses the regional WebSocket
+API and mono PCM16 for both directions.
+
+```rust
+use std::sync::Arc;
+use roomkit::{ChannelError, VoiceChannelOptions};
+use roomkit_providers_gradium::{
+    GradiumSttConfig, GradiumSttProvider, GradiumTtsConfig, GradiumTtsProvider,
+};
+
+fn speech() -> Result<VoiceChannelOptions, ChannelError> {
+    let key = std::env::var("GRADIUM_API_KEY")?;
+    let mut stt = GradiumSttConfig::new(key.clone());
+    stt.language = Some("en".into());
+    let tts = GradiumTtsConfig::new(key);
+    Ok(VoiceChannelOptions {
+        stt: Some(Arc::new(GradiumSttProvider::new(stt)?)),
+        tts: Some(Arc::new(GradiumTtsProvider::new(tts)?)),
+        ..Default::default()
+    })
+}
+```
+
+## Recognition and turn boundaries
+
+The recognizer sends mono PCM16 in 80 ms blocks at its input rate. It accepts
+8, 16, 22.05, 24, 44.1 and 48 kHz. Set `language` on the configuration or
+override it for one call. Batch transcription accepts decoded chunks and frames.
+
+A nonempty partial transcript can interrupt playback. The default decision rule
+looks at the two-second prediction horizon, using ten consecutive steps above
+0.9 and seven frames of model lookahead. A pause shorter than this sequence
+does not commit the turn. The provider requests a flush, collects outstanding
+text, and emits one final transcript when the matching acknowledgement arrives.
+The socket then serves the next turn. [Gradium turn-taking guide](https://docs.gradium.ai/guides/recipes/turn-taking)
+
+## Streaming synthesis
+
+Give `synthesize_stream_input` the model's incremental text. It keeps split
+words together and yields PCM as Gradium generates it. Dropping the stream on
+an interruption releases the connection for that reply. `synthesize_stream`
+takes a complete phrase and `synthesize` returns a complete audio clip. Output
+defaults to mono PCM16 at 16 kHz. Set `voice_id` to choose a voice.
+[Gradium streaming TTS guide](https://docs.gradium.ai/guides/recipes/llm-to-tts)
+
+## Try it with a headset
+
+Export `ANTHROPIC_API_KEY` and the keys of the two speech providers you select.
+Set `STT_PROVIDER` and `TTS_PROVIDER` separately in the
+[voice channel example](../../rust-examples/voice_channel/main.rs).
+`GRADIUM_REGION` defaults to `us` and also accepts `eu`. `GRADIUM_VOICE_ID`
+selects the voice, and `GRADIUM_VAD_THRESHOLD` and `GRADIUM_VAD_STEPS`
+override the recognition defaults.
+
+```sh
+STT_PROVIDER=gradium TTS_PROVIDER=gradium cargo run --locked \
+  -p roomkit-providers-examples --features webrtc-aec --example voice_channel -- --profile
+```
+
+The profile timestamps the STT turn decision, its flush acknowledgement, the
+first model text, the first synthesized PCM and the observed speaker output.

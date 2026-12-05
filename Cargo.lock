@@ -5182,6 +5182,7 @@ dependencies = [
  "roomkit-providers-deepgram",
  "roomkit-providers-elevenlabs",
  "roomkit-providers-gemini",
+ "roomkit-providers-gradium",
  "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
  "roomkit-providers-local-audio",
@@ -5217,6 +5218,21 @@ dependencies = [
  "tokio",
  "tokio-tungstenite 0.30.0",
  "unicode-properties",
+]
+
+[[package]]
+name = "roomkit-providers-gradium"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "roomkit",
+ "roomkit-providers-client",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+ "tracing",
 ]
 
 [[package]]

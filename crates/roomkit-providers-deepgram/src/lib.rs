@@ -53,6 +53,19 @@ impl DeepgramSttProvider {
         })
     }
 
+    /// Direct only the live recognizer at a local peer for offline integration tests.
+    ///
+    /// # Errors
+    /// Refuses addresses outside loopback.
+    #[doc(hidden)]
+    pub fn point_stream_at(&mut self, peer: std::net::SocketAddr) -> Result<(), ChannelError> {
+        if !peer.ip().is_loopback() {
+            return Err("the Deepgram test endpoint must be loopback".into());
+        }
+        self.streaming_url = Url::parse(&format!("ws://{peer}{}", self.streaming_url.path()))?;
+        Ok(())
+    }
+
     async fn recognize(
         &self,
         audio: SttAudio,
