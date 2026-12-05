@@ -96,7 +96,11 @@ async def called(provider: Any, asked: dict[str, Any]) -> Any:
     arguments = {key: value for key, value in asked.items() if key != "method"}
     method = asked["method"]
     if method == "send":
-        result = await provider.send(_event(asked["content"]), asked["to"])
+        event = _event(asked["content"])
+        # A delivery's retry sends the same event again.
+        if asked.get("twice"):
+            await provider.send(event, asked["to"])
+        result = await provider.send(event, asked["to"])
         return result.model_dump(mode="json")
     if method == "get_file":
         return {"file_path": await provider.get_file(**arguments)}

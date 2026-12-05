@@ -471,6 +471,72 @@ case(
 )
 case("a_delete_naming_no_message", CHANGE, CALL, CONFIG, send(delete([])))
 
+# A change tried again after a try that timed out, the same event sent
+# twice as a delivery's retry sends it (HITL 27ccc950). Telegram's answers
+# to a change already made, as its Bot API server words them
+# (tdlib/telegram-bot-api, Client.cpp): MESSAGE_NOT_MODIFIED, and the check
+# of "message to delete".
+NOT_MODIFIED = (
+    "Bad Request: message is not modified: specified new message content and reply markup "
+    "are exactly the same as a current content and reply markup of the message"
+)
+NOT_FOUND = "Bad Request: message to delete not found"
+EDIT_AGAIN = {**send(edit(text("Your order has shipped."), ["42"])), "twice": True}
+DELETE_AGAIN = {**send(delete(["42"])), "twice": True}
+case(
+    "an_edit_retried_after_a_timeout_already_made",
+    CHANGE,
+    CALL,
+    CONFIG,
+    EDIT_AGAIN,
+    TIMED_OUT,
+    refused(400, telegram_error(400, NOT_MODIFIED)),
+)
+case(
+    "a_delete_retried_after_a_timeout_already_made",
+    CHANGE,
+    CALL,
+    CONFIG,
+    DELETE_AGAIN,
+    TIMED_OUT,
+    refused(400, telegram_error(400, NOT_FOUND)),
+)
+case(
+    "a_split_delete_retried_after_a_timeout",
+    CHANGE,
+    CALL,
+    CONFIG,
+    {**send(delete(["42", "43"])), "twice": True},
+    TIMED_OUT,
+    ok(True),
+)
+case(
+    "an_edit_retried_after_a_refusal_not_modified",
+    CHANGE,
+    CALL,
+    CONFIG,
+    EDIT_AGAIN,
+    refused(502, telegram_error(502, "Bad Gateway")),
+    refused(400, telegram_error(400, NOT_MODIFIED)),
+)
+case(
+    "a_delete_not_found_without_a_timeout",
+    CHANGE,
+    CALL,
+    CONFIG,
+    send(delete(["42"])),
+    refused(400, telegram_error(400, NOT_FOUND)),
+)
+case(
+    "an_edit_retried_after_a_timeout_and_refused",
+    CHANGE,
+    CALL,
+    CONFIG,
+    EDIT_AGAIN,
+    TIMED_OUT,
+    refused(400, telegram_error(400, "Bad Request: message to edit not found")),
+)
+
 # -- The Bot API's other methods ----------------------------------------------------------
 
 API = "api"

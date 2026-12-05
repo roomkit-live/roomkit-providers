@@ -4,7 +4,7 @@
 //! `target_provider_message_ids`, which the kit reads from the delivery of
 //! the message it changes.
 
-use roomkit_core::model::{DeleteContent, EditContent, EventContent, ProviderResult};
+use roomkit_core::model::{DeleteContent, EditContent, EventContent, ProviderResult, RoomEvent};
 use roomkit_providers_client::delivery;
 use serde_json::{Value, json};
 
@@ -17,7 +17,45 @@ use crate::render;
 /// `_DELETE_BATCH`.
 const DELETE_BATCH: usize = 100;
 
+/// What Telegram's Bot API server answers an edit to the text the message
+/// holds (tdlib/telegram-bot-api, `Client.cpp`, `MESSAGE_NOT_MODIFIED`):
+/// Python's `_NOT_MODIFIED`.
+const NOT_MODIFIED: &str = "Bad Request: message is not modified";
+
+/// What it answers a delete of a message it cannot find, the check of
+/// "message to delete": Python's `_NOT_FOUND`. `deleteMessages` skips a
+/// message it cannot find.
+const NOT_FOUND: &str = "Bad Request: message to delete not found";
+
 impl TelegramBot {
+    /// Python's `_retried_change`: the edit or the delete `event` holds,
+    /// made ([`edited`](Self::edited), [`deleted`](Self::deleted)) in chat
+    /// `to`. When this try retries one to that chat that timed out,
+    /// Telegram's answer to a change already made is its success (HITL
+    /// 27ccc950).
+    pub(super) async fn retried_change(&self, to: &str, event: &RoomEvent) -> ProviderResult {
+        let id = event.id.as_str();
+        let retried = self.timed_out.retried(to, id);
+        let (result, ids, edit) = if let EventContent::Edit(edit) = &event.content {
+            let ids = edit.target_provider_message_ids.as_deref();
+            (self.edited(to, edit).await, ids, true)
+        } else if let EventContent::Delete(delete) = &event.content {
+            let ids = delete.target_provider_message_ids.as_deref();
+            (self.deleted(to, delete).await, ids, false)
+        } else {
+            return delivery::final_refusal("unsupported_change");
+        };
+        let ids = ids.unwrap_or_default();
+        if result.error.as_deref() == Some("timeout") {
+            self.timed_out.timed_out(to, id);
+        } else if retried && already_made(edit, ids, &result) {
+            let mut made = ProviderResult::new(true);
+            made.provider_message_id = ids.first().cloned();
+            return made;
+        }
+        result
+    }
+
     /// Python's `_change` for an edit: the one message a text was sent as
     /// rewritten with the new text, rendered as a message is,
     /// `editMessageText`. An edit naming no message or several, or to
@@ -76,6 +114,22 @@ impl TelegramBot {
         result.provider_message_id = ids.first().cloned();
         result
     }
+}
+
+/// Whether `result` is Telegram's answer to a change already made: an
+/// edit's "message is not modified", a delete of one message's "message to
+/// delete not found": Python's `_already_made`.
+fn already_made(edit: bool, ids: &[String], result: &ProviderResult) -> bool {
+    if result.error.as_deref() != Some("telegram_400") {
+        return false;
+    }
+    let Some(Value::String(description)) = result.metadata.get("description") else {
+        return false;
+    };
+    if edit {
+        return description.starts_with(NOT_MODIFIED);
+    }
+    ids.len() == 1 && description == NOT_FOUND
 }
 
 /// A message id as the Bot API takes it, an integer, from the text the
