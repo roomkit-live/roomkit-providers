@@ -3,6 +3,7 @@
 //! no environment: it is given its proxies and its TLS.
 
 use std::future::Future;
+use std::net::SocketAddr;
 use std::pin::pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
@@ -10,6 +11,9 @@ use std::time::Duration;
 
 use futures_core::Stream;
 use roomkit_ai::ProviderError;
+use tokio::io::AsyncReadExt;
+use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
 
 use crate::failure::{Exit, Failure, Secrets, Stated};
 use crate::harness::fake::Fake;
@@ -65,6 +69,23 @@ pub(crate) fn left(failure: &Failure) -> ProviderError {
 /// The URL of `path` on `fake`.
 pub(crate) fn url_on(fake: &Fake, path: &str) -> reqwest::Url {
     reqwest::Url::parse(&format!("http://{}{path}", fake.address)).unwrap()
+}
+
+/// A server that reads the hello of a client's TLS greeting, then resets
+/// its connection where `reset`, else closes it; the address it is reached
+/// at, and its task.
+pub(crate) async fn ending_a_greeting(reset: bool) -> (SocketAddr, JoinHandle<()>) {
+    let greeting = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = greeting.local_addr().unwrap();
+    let served = tokio::spawn(async move {
+        let (mut socket, _) = greeting.accept().await.unwrap();
+        let mut hello = vec![0; 4096];
+        let _ = socket.read(&mut hello).await.unwrap();
+        if reset {
+            socket.set_zero_linger().unwrap();
+        }
+    });
+    (address, served)
 }
 
 /// The polls after which a future still pending is taken for stuck.

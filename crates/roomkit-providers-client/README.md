@@ -584,6 +584,28 @@ proxy's (httpx's `ProxyError`, a `ConnectError` here). A head that does not
 parse reads as a connection closed before its head, where h11 writes its
 parser's words (`illegal status line: bytearray(b'...')`).
 
+**A proxy that fails a tunnel's `CONNECT` reads as a connection that
+failed.** httpx sends the `CONNECT` that opens a proxy's tunnel as a request
+to the proxy, and raises what that exchange fails with as a request's. The
+client reads the tunnel's exchange and the TLS greeting it carries as one
+connection that could not be made: reqwest, through which the client
+opens the tunnel, tells them apart only by an error type it does not make
+public. Four differences are kept:
+
+| The proxy, before it answers the `CONNECT` | Python's httpx | The client |
+| --- | --- | --- |
+| resets its connection | `ReadError`, no words | `ConnectError`, no words |
+| closes its connection | `RemoteProtocolError`, `Server disconnected without sending a response.` | `ConnectError`, `the connection to the provider failed` |
+| does not answer in time | `ReadTimeout`, after the read timeout | `ConnectTimeout`, after the connect timeout, which runs over the proxy's connection, its `CONNECT` and the TLS greeting as one |
+| answers what does not parse | `RemoteProtocolError`, h11's words | `ConnectError`, the proxy's refusal |
+
+Once the proxy answered, a TLS greeting the tunnel carries is lost as an
+endpoint's own: a `ConnectError` with no words, in both. An image provider
+reads a request as never sent, and tries it again, by the same reading
+(`Transport::unsent`): a proxy that fails its `CONNECT` is a request
+retried here, where Python's `never_sent` reads a `ReadError`, a
+`RemoteProtocolError` or a `ReadTimeout` as one that may have been sent.
+
 ### Streams
 
 `Client::stream(call)` sends the request until the head of an answer comes,
