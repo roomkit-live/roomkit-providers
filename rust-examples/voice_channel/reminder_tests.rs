@@ -2,8 +2,8 @@
 use super::*;
 use futures_util::{FutureExt, StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
-    AttachChannelOptions, CreateRoomOptions, RoomKitOptions, VoiceChannel, VoiceChannelOptions,
-    framework_aware,
+    AttachChannelOptions, CreateRoomOptions, GetTimelineOptions, RoomKitOptions, VoiceChannel,
+    VoiceChannelOptions, framework_aware,
     model::{AudioContent, EventContent, ParticipantId, RoomId},
     voice::{
         AudioChunk, AudioFrame, AudioFrameOptions, TtsContext, TtsProvider, VoiceFuture,
@@ -184,7 +184,7 @@ async fn the_output_receives_both_complete_replies_and_the_call_stays_open()
         assert_eq!(call.heard(), [pcm(POEM), pcm(TEA)].concat());
         let events = call
             .kit
-            .get_timeline(&call.session.room_id, Default::default())
+            .get_timeline(&call.session.room_id, GetTimelineOptions::default())
             .await?;
         let reminders: Vec<_> = events
             .iter()
