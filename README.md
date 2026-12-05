@@ -421,7 +421,7 @@ the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C
 and open either WAV in an audio player.
 
-The voice example keeps a playback marker on interrupted replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the Anthropic default). `off` keeps just the playback marker. Local voice generation requests thinking off with a zero-token reasoning budget.
+The voice example can tell the model where the caller interrupted its previous replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the Anthropic default). `off` omits the explanation and the playback markers from the model’s input. Interruption and playback records still work in every mode. Local voice generation requests thinking off with a zero-token reasoning budget.
 
 The example sets `VoiceChannelOptions::tts_filter` to the shared
 [`SpokenMarkdown` filter](rust-examples/shared/spoken_markdown.rs). It removes

@@ -1,5 +1,6 @@
 //! Select the chat model independently of recognition and synthesis.
 mod playback;
+mod playback_marks;
 #[cfg(test)]
 mod playback_room;
 
