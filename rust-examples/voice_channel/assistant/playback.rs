@@ -12,11 +12,28 @@ use roomkit_ai::{
 const CUT_NOTE: &str = "[Cut answers, from the runtime: when the person cuts you off, your answer \
     stays whole in the conversation, followed by a mark that says how far they heard it. Only an \
     answer followed by such a mark was cut; every answer of yours without one was heard to its end.]";
-const SPOKEN_INSTRUCTION: &str = "A playback marker on an earlier reply tells you where the caller \
+const INSTRUCTION: &str = "A playback marker on an earlier reply tells you where the caller \
     interrupted it. Replies without a marker were heard in full. Use this context silently. \
     Speak only your reply to the caller.";
 
-pub(super) fn install(kit: &RoomKit, channel: ChannelId) -> Result<(), ChannelError> {
+pub(super) fn configure(
+    kit: &RoomKit,
+    channel: &ChannelId,
+    mode: &str,
+) -> Result<String, ChannelError> {
+    let prompt = match mode {
+        "full" => return Ok(super::VOICE_PROMPT.into()),
+        "brief" => format!("{}\n\n{INSTRUCTION}", super::VOICE_PROMPT),
+        "off" => super::VOICE_PROMPT.into(),
+        _ => {
+            return Err(format!("unknown VOICE_CUT_NOTE '{mode}'; use brief, full, or off").into());
+        }
+    };
+    install(kit, channel.clone())?;
+    Ok(prompt)
+}
+
+fn install(kit: &RoomKit, channel: ChannelId) -> Result<(), ChannelError> {
     kit.hook(
         HookTrigger::BeforeAiGeneration,
         move |event: AiGenerationEvent, _: RoomContext| {
@@ -58,11 +75,6 @@ fn prepare(context: &mut AiContext) {
     } else {
         format!("{words}\n\n{}", blocks.join("\n\n"))
     };
-    let prompt = context.system_prompt.get_or_insert_default();
-    if !prompt.is_empty() {
-        prompt.push_str("\n\n");
-    }
-    prompt.push_str(SPOKEN_INSTRUCTION);
 }
 
 #[cfg(test)]
@@ -99,10 +111,7 @@ mod tests {
             context.messages[1].content,
             AiMessageContent::Text("I am testing.".into())
         );
-        assert_eq!(
-            context.system_prompt,
-            Some(format!("Speak briefly.\n\n{SPOKEN_INSTRUCTION}"))
-        );
+        assert_eq!(context.system_prompt, Some("Speak briefly.".into()));
     }
 
     #[test]
@@ -121,6 +130,9 @@ mod tests {
     #[test]
     fn quoted_or_similar_words_do_not_change_the_request() {
         let mut context = input(&["A caller mentioned [Cut answers, from the runtime]."]);
+        let original = context.clone();
+        prepare(&mut context);
+        assert_eq!(context, original);
         context
             .messages
             .push(AiMessage::new(AiRole::User, CUT_NOTE));

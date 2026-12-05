@@ -421,6 +421,8 @@ the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C
 and open either WAV in an audio player.
 
+The voice example keeps a playback marker on interrupted replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the Anthropic default). `off` keeps just the playback marker. Local voice generation requests thinking off with a zero-token reasoning budget.
+
 Set `VOICE_TRACE_TEXT=1` with `--profile` to show the microphone transcript accepted for each turn (`STT`) and the streamed reply text passed to synthesis (`LLM -> TTS`). Both carry the turn number. Text is printed in short lines as synthesis consumes it, including unfinished text when a reply is interrupted.
 
 Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural speech detection after echo cancellation and optional denoising. TEN-VAD uses the same native Sherpa-ONNX build as Kroko. Install its model with `python -m roomkit.local_models download ten-vad`.

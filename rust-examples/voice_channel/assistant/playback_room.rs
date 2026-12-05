@@ -8,11 +8,20 @@ use roomkit::{
     },
     testing::{RecordingTransport, RecordingTransportOptions},
 };
-use roomkit_ai::{AiChannel, AiMessageContent, MockAiProvider, MockAiProviderOptions};
+use roomkit_ai::{
+    AiChannel, AiChannelOptions, AiMessageContent, MockAiProvider, MockAiProviderOptions,
+};
 
 #[tokio::test]
-async fn an_interrupted_answer_keeps_its_marker_without_putting_instructions_in_the_callers_words()
+async fn the_note_mode_changes_only_the_explanation_of_an_interrupted_answer()
 -> Result<(), ChannelError> {
+    for mode in ["brief", "off", "full"] {
+        check_room(mode).await?;
+    }
+    Ok(())
+}
+
+async fn check_room(mode: &str) -> Result<(), ChannelError> {
     let kit = RoomKit::new(RoomKitOptions::default());
     let voice = ChannelId::new("voice")?;
     let agent = ChannelId::new("assistant")?;
@@ -29,9 +38,11 @@ async fn an_interrupted_answer_keeps_its_marker_without_putting_instructions_in_
     kit.register_channel(AiChannel::new(
         agent.clone(),
         llm.clone(),
-        Default::default(),
+        AiChannelOptions {
+            system_prompt: Some(playback::configure(&kit, &agent, mode)?),
+            ..Default::default()
+        },
     )?)?;
-    playback::install(&kit, agent.clone())?;
     let room = kit.create_room(Default::default()).await?.id;
     for id in [&voice, &agent] {
         kit.attach_channel(&room, id, Default::default()).await?;
@@ -66,21 +77,28 @@ async fn an_interrupted_answer_keeps_its_marker_without_putting_instructions_in_
     let requests = llm.calls();
     assert_eq!(requests.len(), 2);
     let request = &requests[1];
-    assert_eq!(
-        request.messages.last().unwrap().content,
-        AiMessageContent::Text("Where did I stop you?".into())
-    );
+    assert_eq!(request.system_prompt, requests[0].system_prompt);
+    let last = &request.messages.last().unwrap().content;
+    if mode == "full" {
+        assert!(last.text().contains("[Cut answers, from the runtime:"));
+    } else {
+        assert_eq!(
+            *last,
+            AiMessageContent::Text("Where did I stop you?".into())
+        );
+    }
     assert!(request.messages.iter().any(|m| {
         m.content
             .text()
             .contains("[The person cut you off during this answer")
     }));
-    assert!(
+    assert_eq!(
         request
             .system_prompt
             .as_deref()
             .unwrap_or_default()
-            .contains("playback marker")
+            .contains("playback marker"),
+        mode == "brief"
     );
     kit.close().await?;
     Ok(())
