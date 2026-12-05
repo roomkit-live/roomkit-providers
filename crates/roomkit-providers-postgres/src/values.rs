@@ -12,6 +12,7 @@ use tokio_postgres::types::{FromSql, IsNull, ToSql, Type, to_sql_checked};
 use tokio_postgres::{Row, Statement};
 
 use crate::error::Failure;
+use crate::withheld::unencodable;
 
 /// A JSONB column in SQL as Python's store reads it (`rows::jsonb_value`): a
 /// JSON string as the value its text holds, so that a merge over a column
@@ -103,10 +104,11 @@ pub(crate) fn integer(value: u64) -> Result<i32, Failure> {
     i32::try_from(value).map_err(|_| Failure::OutOfRange("an index"))
 }
 
-/// A page's bound as `LIMIT` and `OFFSET` take it, a value past their range
-/// read as its largest.
-pub(crate) fn bound(value: u64) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
+/// A page's bound as `LIMIT` and `OFFSET` take it: one past their 64 bits is
+/// refused as Python refuses the argument asyncpg's client cannot encode,
+/// naming `what` the page reads ("a room"), in SQLSTATE 22000 (RMK-2578).
+pub(crate) fn bound(value: u64, what: &'static str) -> Result<i64, Failure> {
+    i64::try_from(value).map_err(|_| unencodable(what))
 }
 
 /// The name a value of the model's enumerations, or of its open names, is

@@ -83,6 +83,15 @@ nothing has been released yet.
   Python's are: read every row with `i64::MAX.unsigned_abs()`, as the
   examples' `every_row()` and roomkit-rs's store contract now do.
 
+- The Postgres store refuses a delivery index or a cursor past its
+  `INTEGER` column, and a limit or an offset past the 64 bits of `LIMIT`
+  and `OFFSET`, as RoomKit's Python store does (RMK-2578), with
+  `StoreError::Value`: "a room holds a value the database refuses
+  (22000)" for `advance_delivered_index`, `list_rooms`, `find_rooms` and
+  `find_room_ids_by_channel`, "an event holds …" for a page of events. It
+  answered `false`, read a cursor as the column's largest or dropped it,
+  and read a bound as its largest.
+
 - The Postgres store refuses an operation given a value the database
   refuses (a NUL in a text or in a JSON member, SQLSTATE class 22) with
   `StoreError::Value`, naming the record and the SQLSTATE in RoomKit's
