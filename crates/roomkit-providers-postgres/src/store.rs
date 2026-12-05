@@ -778,7 +778,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<Verification, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            verifications::put(&*client, &verification).await?;
+            verifications::put(&*client, &verification)
+                .await
+                .map_err(values_withheld("a verification"))?;
             Ok(verification)
         })
         .await
@@ -798,7 +800,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<VerificationRequest, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            verifications::create_request(&*client, &request).await?;
+            verifications::create_request(&*client, &request)
+                .await
+                .map_err(values_withheld("a verification request"))?;
             Ok(request)
         })
         .await
@@ -821,7 +825,9 @@ impl ConversationStore for PostgresStore {
     ) -> Result<VerificationRequest, StoreError> {
         cancellable(async {
             let client = self.client().await?;
-            verifications::update_request(&*client, &request).await?;
+            verifications::update_request(&*client, &request)
+                .await
+                .map_err(values_withheld("a verification request"))?;
             Ok(request)
         })
         .await

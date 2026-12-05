@@ -21,9 +21,11 @@ use pretty_assertions::assert_eq;
 use roomkit::model::{
     ChannelBinding, ChannelId, ChannelType, EventId, EventSource, Identity, IdentityId, Metadata,
     Observation, ObservationId, Participant, ParticipantId, Room, RoomEvent, RoomId, Task, TaskId,
-    TextContent,
+    TextContent, Timestamp, Verification, VerificationRequest,
 };
-use roomkit::store::{CommitEventOptions, ListEventsOptions, PatchRoomMetadataOptions};
+use roomkit::store::{
+    CommitEventOptions, GetVerificationOptions, ListEventsOptions, PatchRoomMetadataOptions,
+};
 use roomkit::telemetry::{MockTelemetryProvider, TelemetryProvider};
 use roomkit::{ConversationStore, StoreError};
 use roomkit_providers_postgres::PostgresStore;
@@ -286,10 +288,63 @@ async fn the_other_writes_are_refused(store: &PostgresStore) {
     );
 }
 
+/// A verification request of the room r1, under `id`.
+fn verification_request(id: &str) -> VerificationRequest {
+    let at: Timestamp = "2026-01-01T12:00:00Z".parse().unwrap();
+    let expires_at: Timestamp = "2026-01-01T12:05:00Z".parse().unwrap();
+    let identity_id = IdentityId::new("i1").unwrap();
+    VerificationRequest::new(
+        id,
+        identity_id,
+        room_id(),
+        channel(),
+        "otp",
+        "h",
+        at,
+        at,
+        expires_at,
+        3,
+    )
+}
+
+/// A verification's and a verification request's writes, each refused a NUL
+/// in a text or in a JSON member; the request q1 stays as stored. The words
+/// are not yet checked against Python's, whose lot is to come.
+async fn the_verification_writes_are_refused(store: &PostgresStore, held: &VerificationRequest) {
+    let mut verification = Verification::new(IdentityId::new("i1").unwrap());
+    verification.method = Some(nul_text());
+    let put = store.put_verification(verification).await;
+    assert_withheld("put_verification", put, &refused("a verification", "22P05"));
+    let mut request = verification_request("q2");
+    request.method = nul_text();
+    let created = store.create_verification_request(request).await;
+    let words = refused("a verification request", "22P05");
+    assert_withheld("create_verification_request", created, &words);
+    let created = store
+        .create_verification_request(verification_request(&nul_text()))
+        .await;
+    let words = refused("a verification request", "22021");
+    assert_withheld("create_verification_request", created, &words);
+    let mut request = held.clone();
+    request.method = nul_text();
+    let updated = store.update_verification_request(request).await;
+    let words = refused("a verification request", "22P05");
+    assert_withheld("update_verification_request", updated, &words);
+    let identity_id = IdentityId::new("i1").unwrap();
+    let options = GetVerificationOptions::default();
+    let stored = store.get_verification(&identity_id, options).await.unwrap();
+    let requests = (
+        store.get_verification_request("q1").await.unwrap(),
+        store.get_verification_request("q2").await.unwrap(),
+    );
+    assert_eq!((stored, requests), (None, (Some(held.clone()), None)));
+}
+
 /// Python: `test_a_value_postgres_refuses_is_named_by_its_record_never_quoted`
 /// (RMK-2542): each write of a room, its private state, a binding, a
-/// participant, an identity, a task or an observation the database refuses a
-/// value of is refused naming the record and the SQLSTATE; nothing is written.
+/// participant, an identity, a task, an observation, a verification or a
+/// verification request the database refuses a value of is refused naming
+/// the record and the SQLSTATE; nothing is written.
 #[tokio::test]
 async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     let Some((_schema, store, provider)) = reporting().await else {
@@ -303,16 +358,23 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
     store.add_binding(binding).await.unwrap();
     let task = Task::new(TaskId::new("t1").unwrap(), room_id(), "t1");
     store.add_task(task.clone()).await.unwrap();
+    let request = verification_request("q1");
+    store
+        .create_verification_request(request.clone())
+        .await
+        .unwrap();
     let held = store.get_room(&room_id()).await.unwrap();
     let (logs, capture) = Warnings::capture();
 
     the_room_writes_are_refused(&store, &room).await;
     the_member_writes_are_refused(&store).await;
     the_other_writes_are_refused(&store).await;
+    the_verification_writes_are_refused(&store, &request).await;
     drop(capture);
 
     assert_eq!(logs.containing(SECRET), Vec::<String>::new());
-    // The identity's, the task's and the observation's writes have no span.
+    // The identity's, the task's, the observation's and the verifications'
+    // writes have no span.
     let failed: Vec<(String, Option<String>)> = provider
         .spans()
         .into_iter()

@@ -14,8 +14,9 @@ nothing has been released yet.
   (RMK-2565). It failed with `StoreError::Unavailable` carrying the
   server's error, whose context quotes the JSON it read up to the NUL.
   This covers the writes of an event, a room, its private state, a
-  binding, a participant, an identity, a task and an observation; nothing
-  of the driver's error is kept, as a cause or in a span.
+  binding, a participant, an identity, a task, an observation, a
+  verification and a verification request; nothing of the driver's error
+  is kept, as a cause or in a span.
 
 - The SQLite store refuses a rewrite onto an index or an idempotency key
   another event of its room holds with `EventIndexTaken` or
