@@ -721,6 +721,7 @@ impl ConversationStore for SqliteStore {
         event_id: &EventId,
         results: Metadata,
     ) -> Result<(), StoreError> {
+        written::delivery_results(&results)?;
         let (room_id, event_id) = (room_id.clone(), event_id.clone());
         self.database()
             .await?

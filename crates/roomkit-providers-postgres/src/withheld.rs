@@ -11,9 +11,12 @@
 //! cause.
 //!
 //! Python names the column too where asyncpg's client refuses an argument it
-//! cannot encode (a lone surrogate in a text). The driver here encodes every
-//! value the model holds, so that only the server refuses one, and Python
-//! names no column for the server's refusal either.
+//! cannot encode, in SQLSTATE 22000: a chain depth past the column's 32 bits
+//! (`an event's chain_depth holds a value the database refuses (22000)`).
+//! The store refuses that one the same way, before the driver is asked
+//! ([`unencodable`]). The driver here encodes every other value the model
+//! holds, so that only the server refuses one, and Python names no column
+//! for the server's refusal either.
 
 use roomkit::StoreError;
 use tokio_postgres::error::SqlState;
@@ -38,6 +41,17 @@ pub(crate) fn values_withheld(what: &'static str) -> impl Fn(Failure) -> Failure
             };
         }
         failure
+    }
+}
+
+/// The refusal of a write whose `column` (`an event's chain_depth`) holds a
+/// value its column's type cannot take, as Python refuses an argument
+/// asyncpg's client cannot encode: [`Failure::Withheld`] in SQLSTATE 22000,
+/// the value withheld.
+pub(crate) const fn unencodable(column: &'static str) -> Failure {
+    Failure::Withheld {
+        what: column,
+        code: SqlState::DATA_EXCEPTION,
     }
 }
 

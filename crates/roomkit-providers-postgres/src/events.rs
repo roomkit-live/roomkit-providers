@@ -17,7 +17,7 @@ use tokio_postgres::error::SqlState;
 use crate::error::Failure;
 use crate::rows::{self, EVENT_COLUMNS, ROOM_COLUMNS};
 use crate::values::{Instant, execute, integer, jsonb_read, name, query, query_opt};
-use crate::withheld::values_withheld;
+use crate::withheld::{unencodable, values_withheld};
 
 /// The record an event's write names when the database refuses one of its
 /// values ([`values_withheld`]).
@@ -103,7 +103,7 @@ async fn insert(transaction: &Transaction<'_>, event: &RoomEvent) -> Result<(), 
             &addressed_to,
             &response_visibility,
             &integer(event.index)?,
-            &i32::try_from(event.chain_depth).map_err(|_| Failure::OutOfRange("a chain depth"))?,
+            &i32::try_from(event.chain_depth).map_err(|_| unencodable("an event's chain_depth"))?,
             &event.correlation_id,
             &parent,
             &event.idempotency_key,
@@ -533,7 +533,7 @@ async fn update_row(
             &addressed_to,
             &response_visibility,
             &integer(event.index)?,
-            &i32::try_from(event.chain_depth).map_err(|_| Failure::OutOfRange("a chain depth"))?,
+            &i32::try_from(event.chain_depth).map_err(|_| unencodable("an event's chain_depth"))?,
             &event.correlation_id,
             &parent,
             // A blank key is no key (RFC §13.4).

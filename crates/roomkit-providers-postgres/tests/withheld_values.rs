@@ -105,11 +105,15 @@ fn assert_withheld<T: std::fmt::Debug>(write: &str, refused: Result<T, StoreErro
     assert_eq!((write, error), (write, StoreError::Value(words.to_owned())));
 }
 
+/// A chain depth past the column's 32 bits, which the driver cannot encode.
+const REFUSED_DEPTH: u32 = (1 << 31) + 4242;
+
 /// Python: `test_a_value_the_driver_refuses_in_an_event_write_is_never_shown`
-/// (RMK-2543): each event write the database refuses a value of (the insert of
-/// an add and of a commit, a rewrite, its reads of the row and of a held key,
-/// a delivery record) is refused naming the event and the SQLSTATE; nothing
-/// is written.
+/// (RMK-2543): an event's insert and its rewrite whose chain depth the
+/// driver cannot encode are refused naming the column and the SQLSTATE,
+/// never the value; nothing is written. A U+0000, which the server refused
+/// too, every store now refuses before it (roomkit-rs's store contract,
+/// `a_text_holding_u_0000_is_never_written`).
 #[tokio::test]
 async fn a_value_the_driver_refuses_in_an_event_write_is_never_shown() {
     let Some((_schema, store, provider)) = reporting().await else {
@@ -120,62 +124,39 @@ async fn a_value_the_driver_refuses_in_an_event_write_is_never_shown() {
         .add_event_auto_index(&room_id(), event())
         .await
         .unwrap();
-    let (logs, capture) = Warnings::capture();
-    let in_json = "an event holds a value the database refuses (22P05)";
-    let in_text = "an event holds a value the database refuses (22021)";
+    let refusal = "an event's chain_depth holds a value the database refuses (22000)";
 
-    let mut payload = event();
-    payload.source.raw_payload = with_nul();
-    let refused = store.add_event_auto_index(&room_id(), payload).await;
-    assert_withheld("add_event_auto_index", refused, in_json);
-    let mut provider_name = event();
-    provider_name.source.provider = Some(format!("{SECRET}\0"));
-    let refused = store.add_event_auto_index(&room_id(), provider_name).await;
-    assert_withheld("add_event_auto_index", refused, in_text);
-    let mut indexed = event();
-    indexed.index = 5;
-    indexed.metadata = with_nul();
-    assert_withheld("add_event", store.add_event(indexed).await, in_json);
-    let mut committed = event();
-    committed.source.raw_payload = with_nul();
-    let refused = store
-        .commit_event(&room_id(), committed, CommitEventOptions::default())
-        .await;
-    assert_withheld("commit_event", refused, in_json);
+    let mut deep = event();
+    deep.chain_depth = REFUSED_DEPTH;
+    let added = store.add_event_auto_index(&room_id(), deep).await;
     let mut rewritten = kept.clone();
-    rewritten.metadata = with_nul();
-    assert_withheld("update_event", store.update_event(rewritten).await, in_json);
-    let mut keyed = kept.clone();
-    keyed.idempotency_key = Some(format!("{SECRET}\0"));
-    assert_withheld("update_event", store.update_event(keyed).await, in_text);
-    let mut renamed = kept.clone();
-    renamed.id = EventId::new(format!("{SECRET}\0")).unwrap();
-    assert_withheld("update_event", store.update_event(renamed).await, in_text);
-    let results = store
-        .record_delivery_results(&room_id(), &kept.id, with_nul())
-        .await;
-    assert_withheld("record_delivery_results", results, in_json);
-    drop(capture);
+    rewritten.chain_depth = REFUSED_DEPTH;
+    let updated = store.update_event(rewritten).await;
+    for (write, refused) in [("add_event_auto_index", added), ("update_event", updated)] {
+        let error = refused.unwrap_err();
+        assert!(
+            !shown(&error).contains(&REFUSED_DEPTH.to_string()),
+            "{write}: {error:?}"
+        );
+        assert!(error.source().is_none(), "{write}: {error:?}");
+        assert_eq!(
+            (write, error),
+            (write, StoreError::Value(refusal.to_owned()))
+        );
+    }
 
-    assert_eq!(logs.containing(SECRET), Vec::<String>::new());
     let failed: Vec<(String, Option<String>)> = provider
         .spans()
         .into_iter()
         .filter(|span| span.status == "error")
         .map(|span| (span.name, span.error_message))
         .collect();
-    let said = |words: &str| Some(words.to_owned());
+    let said = Some(refusal.to_owned());
     assert_eq!(
         failed,
         [
-            ("store.add_event_auto_index".to_owned(), said(in_json)),
-            ("store.add_event_auto_index".to_owned(), said(in_text)),
-            ("store.add_event".to_owned(), said(in_json)),
-            ("store.commit_event".to_owned(), said(in_json)),
-            ("store.update_event".to_owned(), said(in_json)),
-            ("store.update_event".to_owned(), said(in_text)),
-            ("store.update_event".to_owned(), said(in_text)),
-            ("store.record_delivery_results".to_owned(), said(in_json)),
+            ("store.add_event_auto_index".to_owned(), said.clone()),
+            ("store.update_event".to_owned(), said),
         ]
     );
     let stored = store
@@ -449,15 +430,6 @@ async fn the_timeline_reads_are_refused(store: &PostgresStore) {
     assert_withheld("commit_event", committed, &words);
     let added = store.add_event_auto_index(&nul_room(), event()).await;
     assert_withheld("add_event_auto_index", added, &words);
-    let mut elsewhere = event();
-    elsewhere.room_id = nul_room();
-    assert_withheld(
-        "add_event",
-        store.add_event(elsewhere.clone()).await,
-        &words,
-    );
-    let updated = store.update_event(elsewhere.clone()).await;
-    assert_withheld("update_event", updated, &words);
     let written = store.write_change_target(&nul_room(), event()).await;
     assert_withheld("write_change_target", written, &words);
     let marker = refused("a read marker", "22021");
@@ -640,8 +612,6 @@ async fn a_value_postgres_refuses_is_named_by_its_record_never_quoted() {
             said("delete_event", "an event", "22021"),
             said("commit_event", "an event", "22021"),
             said("add_event_auto_index", "an event", "22021"),
-            said("add_event", "an event", "22021"),
-            said("update_event", "an event", "22021"),
             said("write_change_target", "an event", "22021"),
         ]
     );

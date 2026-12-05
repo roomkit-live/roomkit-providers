@@ -993,6 +993,7 @@ impl ConversationStore for PostgresStore {
         event_id: &EventId,
         results: Metadata,
     ) -> Result<(), StoreError> {
+        written::delivery_results(&results)?;
         self.spanned("record_delivery_results", "events", async {
             let client = self.client().await?;
             Ok(events::record_results(&*client, room_id, event_id, results).await?)
