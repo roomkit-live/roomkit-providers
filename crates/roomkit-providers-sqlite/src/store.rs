@@ -708,6 +708,13 @@ impl ConversationStore for SqliteStore {
             .await
     }
 
+    /// Python's `records_delivery_results_alone = True`: the record writes
+    /// the event's `delivery_results` alone, in one statement no change of
+    /// the event can come between (RFC §5.13).
+    fn records_delivery_results_alone(&self) -> bool {
+        true
+    }
+
     async fn record_delivery_results(
         &self,
         room_id: &RoomId,
