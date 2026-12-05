@@ -89,6 +89,11 @@ nothing has been released yet.
   SQLite's 64-bit integer is refused in the same words, "a room holds a
   value the database refuses (OverflowError)", where it answered a page.
 
+- `PostgresKnowledgeSource`'s search refuses a limit past the 64 bits of
+  `LIMIT` as RoomKit's Python source does (RMK-2585): `StoreError::Value`,
+  "a document holds a value the database refuses (22000)", the limit
+  nowhere, where it read the limit as the largest.
+
 - The Postgres store refuses a delivery index or a cursor past its
   `INTEGER` column, and a limit or an offset past the 64 bits of `LIMIT`
   and `OFFSET`, as RoomKit's Python store does (RMK-2578), with
