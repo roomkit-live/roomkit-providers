@@ -10,6 +10,18 @@ use tokio::sync::Notify;
 
 const MESSAGE: &str = "Remind the caller that their tea is ready, in the caller's language.";
 
+pub(super) async fn while_listening(
+    listening: impl Future<Output = Result<(), ChannelError>>,
+    reminder: impl Future<Output = Result<(), ChannelError>>,
+) -> Result<(), ChannelError> {
+    tokio::pin!(listening);
+    tokio::select! {
+        ended = &mut listening => return ended,
+        published = reminder => published?,
+    }
+    listening.await
+}
+
 pub(super) async fn on_first_reply(
     kit: &RoomKit,
     backend: &LocalAudioBackend,
@@ -53,7 +65,7 @@ async fn deliver(
         )
         .into());
     }
-    println!("Reminder sent.");
+    println!("Reminder published. Listening continues.");
     Ok(())
 }
 

@@ -376,19 +376,19 @@ To run a standalone copy, place the skill at `skills/order-status/SKILL.md` besi
 The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a headset and one AI channel in a room. Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`, then run:
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_channel
+cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel
 ```
 
-Use headphones so that you can interrupt the assistant while it speaks. Recognition defaults to French; set `STT_LANGUAGE` to choose another language.
+WebRTC echo cancellation is enabled by default in this build. Speak over a reply to interrupt it. Use `AEC=0` to disable cancellation with headphones. Set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to select a device by name. Recognition defaults to French with Deepgram Nova-3. Set `STT_LANGUAGE` to choose another language.
 
 To hear a proactive reminder, run the same example with `--reminder` and ask for a short poem.
 When the first reply reaches the speaker, the application calls `kit.deliver()` with
 `WaitForIdle`. After playback and a one-second buffer, Claude tells you your tea is ready
-in the language of the conversation. The idle wait is capped at two minutes. The demo then exits. The [delivery call](rust-examples/voice_channel/reminder.rs)
+in the language of the conversation. The idle wait is capped at two minutes. The terminal shows the caller’s transcript, the assistant’s response, interruptions and speaker playback. Keep talking after the reminder or press Ctrl+C to quit. The [delivery call](rust-examples/voice_channel/reminder.rs)
 sets the voice channel as the transport and addresses Claude.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_channel -- --reminder
+cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel -- --reminder
 ```
 
 The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3

@@ -1,46 +1,67 @@
-//! Exercise the example's delivery call without credentials or audio devices.
+//! The reminder uses the real room and deterministic streaming PCM on a test output.
 use super::*;
-use futures_util::FutureExt;
+use futures_util::{FutureExt, StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
-    AttachChannelOptions, CreateRoomOptions, GetTimelineOptions, RoomKitOptions, VoiceChannel,
-    VoiceChannelOptions, framework_aware,
-    model::{EventContent, ParticipantId},
-    voice::{AudioFrame, AudioFrameOptions, VoiceSessionOptions},
+    AttachChannelOptions, CreateRoomOptions, RoomKitOptions, VoiceChannel, VoiceChannelOptions,
+    framework_aware,
+    model::{AudioContent, EventContent, ParticipantId, RoomId},
+    voice::{
+        AudioChunk, AudioFrame, AudioFrameOptions, TtsContext, TtsProvider, VoiceFuture,
+        VoiceSessionOptions,
+    },
 };
 use roomkit_ai::{AiChannel, AiChannelOptions, MockAiProvider, MockAiProviderOptions};
+use roomkit_realtime::MockRealtimeTransport;
 
-#[tokio::test(start_paused = true)]
-async fn the_voice_room_publishes_one_reminder_and_the_addressed_assistant_answers()
--> Result<(), ChannelError> {
-    let kit = RoomKit::new(RoomKitOptions::default());
-    let voice = ChannelId::new("voice")?;
-    let assistant = ChannelId::new("claude")?;
-    let room = kit.create_room(CreateRoomOptions::default()).await?.id;
-    kit.register_channel(framework_aware(VoiceChannel::new(
-        voice.clone(),
-        VoiceChannelOptions::default(),
-    )?))?;
-    let model = MockAiProvider::new(MockAiProviderOptions {
-        responses: vec!["Your tea is ready.".into()],
-        ..Default::default()
-    });
-    kit.register_channel(AiChannel::new(
-        assistant.clone(),
-        model.clone(),
-        AiChannelOptions::default(),
-    )?)?;
-    for channel in [&voice, &assistant] {
-        kit.attach_channel(&room, channel, AttachChannelOptions::default())
-            .await?;
+const POEM: &str = "The stars are bright tonight.";
+const TEA: &str = "Your tea is ready.";
+const SAMPLE_PERIOD: Duration = Duration::from_millis(10);
+
+fn pcm(text: &str) -> Vec<u8> {
+    text.bytes()
+        .flat_map(|b| i16::from(b).to_le_bytes())
+        .collect()
+}
+
+struct Speech;
+impl TtsProvider for Speech {
+    fn synthesize<'a>(&'a self, _: &'a str, _: Option<&'a str>) -> VoiceFuture<'a, AudioContent> {
+        Box::pin(async { Err("expected streaming synthesis".into()) })
     }
-    let session = Arc::new(VoiceSession::new(
+    fn supports_streaming_input(&self) -> bool {
+        true
+    }
+    fn synthesize_stream_input<'a>(
+        &'a self,
+        text: BoxStream<'a, Result<String, ChannelError>>,
+        _: Option<&'a str>,
+        _: Option<&'a TtsContext>,
+    ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
+        text.map_ok(|piece| {
+            let samples = piece.into_bytes().into_iter();
+            futures_util::stream::iter(samples).then(|b| async move {
+                tokio::time::sleep(SAMPLE_PERIOD).await;
+                Ok(AudioChunk::new(i16::from(b).to_le_bytes().to_vec().into()))
+            })
+        })
+        .try_flatten()
+        .boxed()
+    }
+}
+
+fn caller(voice: &ChannelId, room: &RoomId) -> Result<Arc<VoiceSession>, ChannelError> {
+    Ok(Arc::new(VoiceSession::new(
         "headset".into(),
         room.clone(),
         ParticipantId::new("caller")?,
         voice.clone(),
         VoiceSessionOptions::default(),
-    ));
+    )))
+}
 
+#[test]
+fn silence_from_the_device_does_not_trigger_a_reminder() -> Result<(), ChannelError> {
+    let session = caller(&ChannelId::new("voice")?, &RoomId::new("room")?)?;
     let started = Arc::new(Notify::new());
     let callback = notify_when_playing(Arc::clone(&started));
     let mut frame = AudioFrame::new(vec![0, 0].into(), AudioFrameOptions::default())?;
@@ -48,39 +69,145 @@ async fn the_voice_room_publishes_one_reminder_and_the_addressed_assistant_answe
     callback(Arc::clone(&session), &frame);
     assert!(started.notified().now_or_never().is_none());
     frame.metadata.insert("played_bytes".into(), 2.into());
-    callback(Arc::clone(&session), &frame);
+    callback(session, &frame);
     assert!(started.notified().now_or_never().is_some());
-
-    let rendered = tokio::time::Instant::now();
-    deliver(&kit, &session, &assistant).await?;
-    assert_eq!(rendered.elapsed(), Duration::from_secs(1));
-    let timeline = kit
-        .get_timeline(&room, GetTimelineOptions::default())
-        .await?;
-    let messages: Vec<_> = timeline
-        .iter()
-        .filter_map(|event| {
-            if let EventContent::Text(text) = &event.content {
-                Some((
-                    &event.source.channel_id,
-                    text.body.as_str(),
-                    event.addressed_to.as_deref(),
-                ))
-            } else {
-                None
-            }
-        })
-        .collect();
-    assert_eq!(messages.len(), 2);
-    assert_eq!(
-        messages[0],
-        (&voice, MESSAGE, Some(std::slice::from_ref(&assistant)))
-    );
-    assert_eq!(
-        (messages[1].0, messages[1].1),
-        (&assistant, "Your tea is ready.")
-    );
-    assert_eq!(model.calls().len(), 1);
-    kit.close().await?;
     Ok(())
+}
+
+struct Call {
+    kit: RoomKit,
+    assistant: ChannelId,
+    session: Arc<VoiceSession>,
+    speaker: Arc<MockRealtimeTransport>,
+}
+impl Call {
+    async fn open() -> Result<Self, ChannelError> {
+        let kit = RoomKit::new(RoomKitOptions::default());
+        let voice = ChannelId::new("voice")?;
+        let assistant = ChannelId::new("claude")?;
+        let room = kit.create_room(CreateRoomOptions::default()).await?.id;
+        let speaker = Arc::new(MockRealtimeTransport::new());
+        let channel = VoiceChannel::new(
+            voice.clone(),
+            VoiceChannelOptions {
+                tts: Some(Arc::new(Speech)),
+                backend: Some(Arc::<MockRealtimeTransport>::clone(&speaker)),
+                ..Default::default()
+            },
+        )?;
+        kit.register_channel(framework_aware(channel.clone()))?;
+        let model = MockAiProvider::new(MockAiProviderOptions {
+            responses: vec![POEM.into(), TEA.into()],
+            streaming: true,
+            ..Default::default()
+        });
+        kit.register_channel(AiChannel::new(
+            assistant.clone(),
+            model,
+            AiChannelOptions::default(),
+        )?)?;
+        kit.attach_channel(&room, &assistant, AttachChannelOptions::default())
+            .await?;
+        let binding = kit
+            .attach_channel(&room, &voice, AttachChannelOptions::default())
+            .await?;
+        let session = caller(&voice, &room)?;
+        channel.bind_session(Arc::clone(&session), &room, binding)?;
+        Ok(Self {
+            kit,
+            assistant,
+            session,
+            speaker,
+        })
+    }
+
+    fn heard(&self) -> Vec<u8> {
+        self.speaker
+            .sent_audio()
+            .into_iter()
+            .flat_map(|(_, b)| b.to_vec())
+            .collect()
+    }
+
+    async fn poem(&self) -> Result<(), ChannelError> {
+        let result = self
+            .kit
+            .deliver(
+                &self.session.room_id,
+                "A short poem, please.",
+                DeliverOptions {
+                    channel_id: Some(self.session.channel_id.clone()),
+                    addressed_to: Some(vec![self.assistant.clone()]),
+                    ..Default::default()
+                },
+            )
+            .await?;
+        assert_eq!(result.status, DeliveryOutcomeStatus::Sent);
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_output_receives_both_complete_replies_and_the_call_stays_open()
+-> Result<(), ChannelError> {
+    let call = Call::open().await?;
+    let published = Notify::new();
+    let stop = Notify::new();
+    let run = while_listening(
+        async {
+            stop.notified().await;
+            Ok(())
+        },
+        async {
+            // Submit mid-poem, after the first samples reach the output.
+            while call.heard().is_empty() {
+                tokio::time::sleep(SAMPLE_PERIOD).await;
+            }
+            assert!(call.heard().len() < pcm(POEM).len());
+            deliver(&call.kit, &call.session, &call.assistant).await?;
+            published.notify_one();
+            Ok(())
+        },
+    );
+    tokio::pin!(run);
+    let interact = async {
+        call.poem().await?;
+        let poem_finished = tokio::time::Instant::now();
+        published.notified().await;
+        let tea_playback = SAMPLE_PERIOD * u32::try_from(TEA.len())?;
+        assert_eq!(
+            poem_finished.elapsed(),
+            Duration::from_secs(1) + tea_playback
+        );
+        assert_eq!(call.heard(), [pcm(POEM), pcm(TEA)].concat());
+        let events = call
+            .kit
+            .get_timeline(&call.session.room_id, Default::default())
+            .await?;
+        let reminders: Vec<_> = events
+            .iter()
+            .filter(|e| matches!(&e.content, EventContent::Text(t) if t.body == MESSAGE))
+            .collect();
+        assert_eq!(reminders.len(), 1);
+        assert_eq!(reminders[0].source.channel_id, call.session.channel_id);
+        assert_eq!(
+            reminders[0].addressed_to.as_deref(),
+            Some(std::slice::from_ref(&call.assistant))
+        );
+        Ok::<_, ChannelError>(())
+    };
+    tokio::select! {
+        ended = &mut run => panic!("conversation ended on publication: {ended:?}"),
+        result = tokio::time::timeout(Duration::from_secs(5), interact) => result??,
+    }
+    assert!(run.as_mut().now_or_never().is_none());
+    stop.notify_one();
+    run.await?;
+    call.kit.close().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn quitting_while_waiting_for_the_first_reply_stops_the_call() -> Result<(), ChannelError> {
+    while_listening(async { Ok(()) }, std::future::pending()).await
 }

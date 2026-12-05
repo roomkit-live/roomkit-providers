@@ -11,9 +11,6 @@ pub(super) fn open() -> Result<DeepgramSttProvider, ChannelError> {
     } else {
         configure_nova(&mut config)?;
     }
-    if env::var("DEEPGRAM_TRACE_ENDPOINTS").as_deref() == Ok("1") {
-        super::endpoint_trace::install()?;
-    }
     DeepgramSttProvider::new(config)
 }
 

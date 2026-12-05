@@ -7,7 +7,9 @@
 mod assistant;
 mod conversation;
 mod decisions;
+#[path = "../shared/voice_deepgram.rs"]
 mod deepgram;
+#[path = "../shared/voice_device.rs"]
 mod device;
 mod endpoint_trace;
 mod input;
@@ -50,6 +52,9 @@ async fn main() -> Result<(), ChannelError> {
         input::Input::Microphone => None,
         input::Input::Recording(audio) => Some(audio),
     };
+    if env::var("DEEPGRAM_TRACE_ENDPOINTS").as_deref() == Ok("1") {
+        endpoint_trace::install()?;
+    }
     let stt = deepgram::open()?;
 
     let assistant = Assistant::from_env()?;
