@@ -107,7 +107,8 @@ async fn synthesize(ws: &mut Peer, vendor: &Vendor) -> Result<(), ChannelError> 
     match vendor {
         Vendor::GradiumTts(None) => assert!(sent_first_audio, "empty model response"),
         Vendor::GradiumTts(Some(expected)) => assert_eq!(reply.trim(), *expected),
-        _ => assert_eq!(reply.trim(), "Hello there."),
+        Vendor::ElevenLabs => assert_eq!(reply.trim(), "Hello there."),
+        Vendor::GradiumStt | Vendor::Flux => return Err("expected a synthesis peer".into()),
     }
     if gradium {
         let remaining = if sent_first_audio { "AwQ=" } else { "AQIDBA==" };
