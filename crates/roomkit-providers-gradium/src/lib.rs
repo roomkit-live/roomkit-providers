@@ -1,5 +1,6 @@
 //! Gradium's streaming speech recognition and synthesis on the RoomKit voice interfaces.
 mod config;
+mod input_trace;
 mod pcm;
 mod stt;
 mod tts;

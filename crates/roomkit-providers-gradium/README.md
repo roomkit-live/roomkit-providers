@@ -62,3 +62,6 @@ STT_PROVIDER=gradium TTS_PROVIDER=gradium cargo run --locked \
 
 The profile timestamps the STT turn decision, its flush acknowledgement, the
 first model text, the first synthesized PCM and the observed speaker output.
+Every two seconds of microphone audio sent, it also reports the loudest block's
+RMS amplitude (0 for digital silence, up to 32768 for PCM16) and the number of
+server `step` or `vad` messages received. The first partial transcript gets a timestamp.

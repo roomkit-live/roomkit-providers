@@ -1,5 +1,7 @@
 use crate::{
-    GradiumSttConfig, pcm,
+    GradiumSttConfig,
+    input_trace::InputTrace,
+    pcm,
     turn::{Action, Turn},
     wire,
 };
@@ -76,12 +78,13 @@ impl GradiumSttProvider {
             "input_format":format!("pcm_{rate}"), "json_config":options});
         let start = Instant::now();
         let (socket, _) = wire::open(&self.url, &self.config.api_key, &setup).await?;
-        tracing::debug!(target: wire::LATENCY, connect_to_ready_ms = start.elapsed().as_millis(), "Gradium STT ready");
+        tracing::debug!(target: wire::LATENCY, input_rate_hz = rate, connect_to_ready_ms = start.elapsed().as_millis(), "Gradium STT ready");
         let state = Session {
             socket,
             audio: pcm::packets(first, audio),
             config: &self.config,
             turn: Turn::default(),
+            trace: InputTrace::enabled(rate),
             input: Input::Open,
             done: false,
             deadline: Instant::now(),
@@ -102,6 +105,7 @@ struct Session<'a> {
     audio: pcm::Packets<'a>,
     config: &'a GradiumSttConfig,
     turn: Turn,
+    trace: Option<InputTrace>,
     input: Input,
     done: bool,
     deadline: Instant,
@@ -112,9 +116,12 @@ impl Session<'_> {
         if let Some(data) = packet {
             wire::write(
                 &mut self.socket,
-                &json!({"type":"audio","audio":STANDARD.encode(data)}),
+                &json!({"type":"audio","audio":STANDARD.encode(&data)}),
             )
             .await?;
+            if let Some(trace) = &mut self.trace {
+                trace.written(&data);
+            }
         } else if self.turn.pending() {
             self.input = Input::WaitingToClose;
         } else {
@@ -164,6 +171,11 @@ impl Session<'_> {
             )
         {
             self.deadline = Instant::now() + wire::IO_TIMEOUT;
+        }
+        if let Some(trace) = &mut self.trace
+            && matches!(msg["type"].as_str(), Some("step" | "vad"))
+        {
+            trace.step();
         }
         let action = self.turn.event(msg, self.config, self.input != Input::Open);
         if self.input == Input::WaitingToClose && !self.turn.pending() {

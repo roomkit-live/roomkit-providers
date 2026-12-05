@@ -51,6 +51,9 @@ impl Turn {
             return Action::None;
         };
         let first = self.text.is_empty();
+        if first {
+            tracing::debug!(target: LATENCY, "Gradium first partial transcript received");
+        }
         let start = msg["start_s"].as_f64();
         if let Some((previous, offset)) = self.segment
             && start == Some(previous)
