@@ -7,6 +7,19 @@ nothing has been released yet.
 
 ### Fixed
 
+- The SQLite store refuses a rewrite onto an index or an idempotency key
+  another event of its room holds with `EventIndexTaken` or
+  `IdempotencyKeyTaken`, as an insert is refused and as RoomKit's Python
+  stores refuse it (RMK-2555): `update_event`, the target a change's commit
+  writes and `write_change_target` failed with the database's unique
+  violation (`StoreError::Unavailable`), as did a change whose own key is
+  the one its commit gives its target. Nothing is written, as before. A
+  rewrite that gives its event another key now frees the old one in the
+  key table Python's store reads (RMK-2551), which kept it, so that a
+  Python process reading the file took a new message under it for a
+  repeat. roomkit-rs is pinned at 6fa4356bf, whose store contract checks
+  these rewrites.
+
 - The Postgres store writes the whole record when it rewrites an event, as
   RoomKit's Python stores do (RMK-2540): `update_event`, and the target a
   change's commit or `write_change_target` writes, kept the stored type,

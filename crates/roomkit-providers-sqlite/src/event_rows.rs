@@ -4,7 +4,7 @@
 
 use roomkit::model::{EventContent, EventId, ParticipantId, RoomEvent, RoomId};
 use roomkit_core::rules::edits;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::Failure;
 use crate::records::{self, Kind};
@@ -65,15 +65,19 @@ fn text_of(content: &EventContent) -> Option<&str> {
 }
 
 /// Writes `event`'s row, over the one `stored` read when it is a rewrite,
-/// with its idempotency key, its text in the full-text index, which a
-/// deleted message leaves (RFC §10.3), and its room's next index kept ahead
-/// of it.
+/// with its idempotency key, the one a rewrite moves it off freed, its text
+/// in the full-text index, which a deleted message leaves (RFC §10.3), and
+/// its room's next index kept ahead of it.
 pub(crate) fn write_row(
     connection: &Connection,
     event: &RoomEvent,
     stored: Option<&str>,
 ) -> Result<(), Failure> {
     let data = records::written(event, Kind::Event, stored)?;
+    let moved_from = match stored {
+        Some(_) => held_key(connection, &event.id)?,
+        None => None,
+    };
     let columns = params![
         event.id.as_str(),
         event.room_id.as_str(),
@@ -122,6 +126,9 @@ pub(crate) fn write_row(
             ],
         )?;
     }
+    if let Some(held) = moved_from {
+        free_moved_key(connection, &held, event)?;
+    }
     index_text(connection, event)?;
     connection.execute(
         "INSERT INTO event_sequences(room_id, next_index) VALUES(?, ?)
@@ -132,6 +139,40 @@ pub(crate) fn write_row(
             records::integer(event.index)?.saturating_add(1)
         ],
     )?;
+    Ok(())
+}
+
+/// The room, the channel and the key the stored row of `event_id` holds its
+/// key under, if it has one.
+fn held_key(connection: &Connection, event_id: &EventId) -> Result<Option<[String; 3]>, Failure> {
+    Ok(connection
+        .query_row(
+            "SELECT room_id, source_channel_id, idempotency_key FROM events
+             WHERE id = ? AND idempotency_key IS NOT NULL",
+            [event_id.as_str()],
+            |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]),
+        )
+        .optional()?)
+}
+
+/// Frees the key a rewritten row held, `held`, when `event` holds another
+/// one now (RFC §13.4): its row in the key table Python reads goes, as an
+/// event's delete takes it (Python's `_free_moved_key`, RMK-2551).
+fn free_moved_key(
+    connection: &Connection,
+    held: &[String; 3],
+    event: &RoomEvent,
+) -> Result<(), Failure> {
+    let [room_id, channel_id, key] = held;
+    let kept = room_id == event.room_id.as_str()
+        && channel_id == event.source.channel_id.as_str()
+        && event.idempotency_key.as_ref() == Some(key);
+    if !kept {
+        connection.execute(
+            "DELETE FROM idempotency WHERE room_id = ? AND channel_id = ? AND key = ?",
+            params![room_id, channel_id, key],
+        )?;
+    }
     Ok(())
 }
 

@@ -74,7 +74,7 @@ pub(crate) fn commit(
             return Err(StoreError::EventNotFound(target.id).into());
         };
         target.delivery_results = held.event.delivery_results;
-        write_row(connection, &target, Some(&held.data))?;
+        write_held(connection, &target, Some(&held.data))?;
         if deletes(&event, &target.id) {
             mark_edits_deleted(connection, room_id, &target.id)?;
         }
@@ -86,7 +86,8 @@ pub(crate) fn commit(
         lifecycle::commit_activity(&mut room, at);
     }
     rooms::write(connection, &room, &data)?;
-    write_row(connection, &event, None)?;
+    // The key its target's rewrite took, refused as any held key (RMK-2555).
+    write_held(connection, &event, None)?;
     Ok(event)
 }
 
@@ -104,7 +105,7 @@ pub(crate) fn write_target(
         return Err(StoreError::EventNotFound(target.id).into());
     };
     target.delivery_results = held.event.delivery_results;
-    write_row(connection, &target, Some(&held.data))?;
+    write_held(connection, &target, Some(&held.data))?;
     if edits::is_deleted(&target) {
         mark_edits_deleted(connection, room_id, &target.id)?;
     }
@@ -252,8 +253,71 @@ pub(crate) fn update(connection: &Connection, mut event: RoomEvent) -> Result<Ro
         return Err(StoreError::EventNotFound(event.id).into());
     };
     event.delivery_results = held.event.delivery_results;
-    write_row(connection, &event, Some(&held.data))?;
+    write_held(connection, &event, Some(&held.data))?;
     Ok(event)
+}
+
+/// Writes `event`'s row ([`write_row`]), over the one `stored` read when it
+/// is a rewrite, a refusal of what another event holds read as the store's
+/// own ([`refused_row`]).
+fn write_held(
+    connection: &Connection,
+    event: &RoomEvent,
+    stored: Option<&str>,
+) -> Result<(), Failure> {
+    match write_row(connection, event, stored) {
+        Err(Failure::Database(error)) => Err(refused_row(connection, event, error)?),
+        written => written,
+    }
+}
+
+/// What the database's refusal `error` of `event`'s row means when another
+/// event holds what the row takes, as Python's store reads its rewrite's
+/// unique violations (RMK-2540): the key its channel holds in the room for
+/// another event is [`StoreError::IdempotencyKeyTaken`] (RFC §13.4), an
+/// index another event holds [`StoreError::EventIndexTaken`] (RFC §8.1),
+/// nothing written; any other refusal stays the database's own.
+fn refused_row(
+    connection: &Connection,
+    event: &RoomEvent,
+    error: rusqlite::Error,
+) -> Result<Failure, Failure> {
+    let held = |sql: &str, params: &[&dyn rusqlite::ToSql]| {
+        connection.query_row(sql, params, |_| Ok(())).optional()
+    };
+    let (room_id, channel_id, event_id) = (
+        event.room_id.as_str(),
+        event.source.channel_id.as_str(),
+        event.id.as_str(),
+    );
+    if let Some(key) = &event.idempotency_key {
+        let taken = held(
+            "SELECT 1 FROM events
+             WHERE room_id = ? AND source_channel_id = ? AND idempotency_key = ? AND id != ?",
+            &[&room_id, &channel_id, key, &event_id],
+        )?;
+        if taken.is_some() {
+            return Ok(StoreError::IdempotencyKeyTaken {
+                room_id: event.room_id.clone(),
+                channel_id: event.source.channel_id.clone(),
+                key: key.clone(),
+            }
+            .into());
+        }
+    }
+    let index = i64::try_from(event.index).map_err(|_| Failure::OutOfRange("index"))?;
+    let taken = held(
+        "SELECT 1 FROM events WHERE room_id = ? AND idx = ? AND id != ?",
+        &[&room_id, &index, &event_id],
+    )?;
+    Ok(match taken {
+        Some(()) => StoreError::EventIndexTaken {
+            room_id: event.room_id.clone(),
+            index: event.index,
+        }
+        .into(),
+        None => Failure::Database(error),
+    })
 }
 
 /// The room's events `sql` selects, in its order.
