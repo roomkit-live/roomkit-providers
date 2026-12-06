@@ -433,7 +433,7 @@ first delegation. Both models must fit the machine. LFM3 stays on the headset an
 another question while the specialist works. You can also ask for a second city. Each lookup runs
 in its own task room and can return before an earlier lookup. With the local voice model, the
 specialist receives the exact transcript and up to three recent messages for follow-up questions.
-RoomKit waits for active playback before returning a result to the voice assistant. With
+The local voice model keeps the record of earlier tool calls and receives each returning result independently. The specialist uses the configured recognition language for its answer. RoomKit waits for active playback before returning a result to the voice assistant. With
 `--profile`, the example logs delegation, the weather lookup and task completion.
 
 Try “What is the weather in Quebec City, Canada?” followed by “While you check, what is two plus
@@ -445,11 +445,11 @@ non-commercial endpoint used by this example needs no API key.
 The example sets `VoiceChannelOptions::tts_filter` to the shared
 [`SpokenMarkdown` filter](rust-examples/shared/spoken_markdown.rs). It removes
 emphasis markers and divider lines, joins verse lines, and gives paragraphs and
-list items a spoken pause. The room keeps the original model text. For French Pocket, select
+list items a spoken pause. For llama.cpp, the example also removes inline `<think>` blocks and stray closing tags as text streams in. The room keeps the original model text. For French Pocket, select
 `TTS_VOICE=estelle` (default) or `TTS_VOICE=fabien`. For Kokoro, select
 `TTS_PROVIDER=sherpa-onnx TTS_VOICE=ff_siwis`.
 
-Set `VOICE_TRACE_TEXT=1` with `--profile` to show the microphone transcript accepted for each turn (`STT`) and the streamed reply text passed to synthesis (`LLM -> TTS`). Both carry the turn number. Text is printed in short lines as synthesis consumes it, including unfinished text when a reply is interrupted.
+Set `VOICE_TRACE_TEXT=1` with `--profile` to show the microphone transcript accepted for each turn (`STT`) and the streamed reply text passed to synthesis (`LLM -> TTS`). Each speaker stream has its own ID. Text is printed in short lines as synthesis consumes it, including unfinished text when a reply is interrupted.
 
 Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural speech detection after echo cancellation and optional denoising. TEN-VAD uses the same native Sherpa-ONNX build as Kroko. Install its model with `python -m roomkit.local_models download ten-vad`.
 For TEN-VAD, `TEN_VAD_THRESHOLD=0.5` raises the speech probability required for onset from its default of 0.35.
@@ -466,6 +466,7 @@ cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example
 - `handshake_ms` measures the Deepgram WebSocket opening after the first mic block. Compare its completion timestamp with caller speech; it can overlap the greeting. The connection normally serves multiple turns.
 - `last_word_write_to_endpoint_ms` measures from the local WebSocket write containing the recognizer's last word end to receipt of its end-of-turn signal. It includes the silence and network delay. A recognizer that omits word times leaves this field out. The gap between this endpoint and RoomKit accepting the transcript shows any additional local wait.
 - `room_to_text_ms` measures from the accepted transcript to the first nonblank model text consumed by the TTS provider. With Anthropic, `request_to_text_ms` ends at Claude's first nonempty text delta. `playback_wait_ms` shows any wait to start the reply stream. `tts_to_pcm_ms` covers the selected TTS connection and synthesis to the first PCM chunk. Greeting PCM is labeled separately.
+- With a background model, `request_to_first_token_ms` measures each model request up to its first text or reasoning token. The generation ID connects the metric to the caller or task result. After the first result starts returning, the TTS provider can receive either source. The profile then reports TTS and playback timings by stream and omits microphone-to-speaker timings that it cannot attribute.
 - `pcm_to_output_ms` ends at the first device callback observed with newly rendered reply samples. `last_mic_sound_to_output_ms` estimates the perceived pause using the last post-AEC microphone block above −40 dBFS. Noise and residual echo can move that estimate. `room_to_output_ms` starts at the accepted transcript.
 
 To hear a proactive reminder, run the same example with `--reminder` and ask for a short poem.

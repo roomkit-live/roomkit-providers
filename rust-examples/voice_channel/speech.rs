@@ -1,8 +1,11 @@
 //! Choose recognition and synthesis independently for the same voice channel.
+mod local_text;
 use super::{deepgram, profile::Profile};
 use roomkit::{
     ChannelError, VoiceChannelOptions,
-    voice::{SttProvider, TtsProvider, VoiceBackend, pipeline::AudioPipelineConfig},
+    voice::{
+        SttProvider, TtsProvider, TtsStreamFilter, VoiceBackend, pipeline::AudioPipelineConfig,
+    },
 };
 use roomkit_providers_elevenlabs::{ElevenLabsConfig, ElevenLabsTtsProvider};
 use roomkit_providers_gradium::{
@@ -19,11 +22,19 @@ pub(super) fn options(
     Ok(VoiceChannelOptions {
         stt: Some(stt),
         tts: Some(Profile::speech(profile, tts)),
-        tts_filter: Some(Arc::new(shared::SpokenMarkdown::default())),
+        tts_filter: Some(text_filter()),
         backend: Some(backend),
         pipeline: pipeline()?,
         ..Default::default()
     })
+}
+
+pub(super) fn text_filter() -> Arc<dyn TtsStreamFilter> {
+    if env::var("LLM_PROVIDER").as_deref().unwrap_or("llamacpp") == "llamacpp" {
+        Arc::new(local_text::LocalSpeechText::default())
+    } else {
+        Arc::new(shared::SpokenMarkdown::default())
+    }
 }
 
 fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {

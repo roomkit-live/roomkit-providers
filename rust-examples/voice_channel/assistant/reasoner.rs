@@ -15,30 +15,24 @@ use roomkit_ai::{
 use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
 use std::{sync::Arc, time::Duration};
 
-const FRONT_DESK: &str = "\n\nYou are the conversational expert. Answer greetings, arithmetic, \
-    general knowledge and ordinary follow-ups yourself. A specialist handles live weather and \
-    explicitly requested in-depth analysis. For these, call delegate_task with agent reasoner. \
-    Ask for the city if a weather request omits it. Acknowledge once. Task results arrive \
-    automatically. Never poll a task ID. An interruption starts a new question. Answer the \
-    caller's latest words directly. If the caller requests another lookup while one is running, \
-    delegate only the new lookup. When a result arrives, \
-    give just its requested facts.";
+const FRONT_DESK: &str = "\n\nCall delegate_task with agent reasoner for live weather, including a forecast for another place or day, \
+    or an in-depth investigation. Call the tool before speaking. A new city needs a fresh lookup. The weather tool returns today and tomorrow together. Answer ordinary conversation yourself. \
+    When the caller trails off, let them finish or ask what they meant. \
+    Speak directly to the caller. Results will arrive automatically; keep tool operations out of spoken replies.";
 const SPECIALIST: &str = "Solve the assigned task. The caller’s words determine the request. Use a suggested focus \
     only if it matches part of that request. For weather, call get_weather and use its data. \
     If it fails, report the failure. Give only the requested facts in one or two spoken sentences.";
 
 pub(super) fn instructions(prompt: &mut String, language: Option<&str>) {
     prompt.push_str(FRONT_DESK);
-    if language.is_some_and(|tag| tag.split('-').next() == Some("fr")) {
-        prompt.push_str(
-            " The caller speaks French. After delegating, just say « Je vérifie. ». \
-            Give each subsequent answer in French using only the facts requested. \
-            Keep tool status updates out of ordinary answers.",
-        );
-    } else if let Some(language) = language {
-        prompt.push_str(" Give all spoken replies in the configured language: ");
+    spoken_language(prompt, language);
+}
+
+fn spoken_language(prompt: &mut String, language: Option<&str>) {
+    if let Some(language) = language {
+        prompt.push_str(" Answer in the caller's configured language (");
         prompt.push_str(language);
-        prompt.push('.');
+        prompt.push_str(").");
     }
 }
 
@@ -56,11 +50,16 @@ pub(super) fn register(
         .tool_loop_timeout
         .map(|budget| budget + config.startup_timeout);
     let llm = LlamaCpp::new(config)?;
+    let mut worker_prompt = SPECIALIST.to_owned();
+    spoken_language(
+        &mut worker_prompt,
+        std::env::var("STT_LANGUAGE").ok().as_deref(),
+    );
     kit.register_channel(AiChannel::new(
         worker.clone(),
         llm,
         AiChannelOptions {
-            system_prompt: Some(SPECIALIST.into()),
+            system_prompt: Some(worker_prompt),
             enable_thinking: Some(true),
             thinking_budget: Some(512),
             max_tokens: Some(1536),
@@ -101,10 +100,21 @@ fn connect(
             ..Default::default()
         },
     );
-    let tool = build_delegate_tool(&[(
+    let mut tool = build_delegate_tool(&[(
         worker.to_string(),
         Some("Weather and in-depth reasoning".into()),
     )]);
+    if local_caller {
+        tool.description = "Start a NEW weather lookup for the requested city and date or research an explicit complex question.".into();
+        // The example supplies the conversation excerpt and the original utterance.
+        if let Some(fields) = tool
+            .parameters
+            .get_mut("properties")
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            fields.retain(|key, _| matches!(key.as_str(), "agent" | "task"));
+        }
+    }
     setup_delegation(
         assistant,
         &handler,

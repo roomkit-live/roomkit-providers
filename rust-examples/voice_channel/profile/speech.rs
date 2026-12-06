@@ -1,5 +1,5 @@
 //! Observe the first PCM before the local speaker receives the stream.
-use super::{Profile, TARGET, Turn, text::ReplyText};
+use super::{Profile, Reply, TARGET, text::ReplyText};
 use futures_util::{StreamExt, TryStreamExt, stream::BoxStream};
 use roomkit::{
     ChannelError,
@@ -60,25 +60,29 @@ impl TtsProvider for Measured {
         voice: Option<&'a str>,
         context: Option<&'a TtsContext>,
     ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
-        let turn = self.1.state().turn.take();
+        let reply = self.1.state().reply();
+        let stream = reply.stream;
+        let input = reply.microphone_turn();
+        let number = input.map(|t| t.number);
+        let accepted = input.map(|t| t.accepted);
         let queued = Instant::now();
-        let mut words = turn.as_ref().filter(|_| self.1.show_words).map(|turn| {
-            let number = turn.number;
+        let mut words = self.1.show_words.then(|| {
             ReplyText::new(move |text: &str| {
-                tracing::debug!(target: TARGET, turn = number, text = ?text, "LLM -> TTS");
+                tracing::debug!(target: TARGET, stream, turn = number, text = ?text, "LLM -> TTS");
             })
         });
-        let mut first_text = turn.clone();
+        let mut first_text = true;
         let text = text.inspect_ok(move |delta| {
             if let Some(words) = &mut words { words.push(delta); }
-            if !delta.trim().is_empty() && let Some(t) = first_text.take() {
-                tracing::debug!(target: TARGET, turn = t.number,
-                    room_to_text_ms = t.accepted.elapsed().as_millis(), "First model text delivered to TTS");
+            if !delta.trim().is_empty() && first_text {
+                first_text = false;
+                tracing::debug!(target: TARGET, stream, turn = number, tts_input_wait_ms=queued.elapsed().as_millis(),
+                    room_to_text_ms = accepted.map(|at| at.elapsed().as_millis()), "First model text delivered to TTS");
             }
         });
         let audio = self.0.synthesize_stream_input(text.boxed(), voice, context);
         // The channel can queue this stream behind another speaker write.
-        futures_util::stream::once(async move { self.measure_reply(turn, queued, audio) })
+        futures_util::stream::once(async move { self.measure_reply(reply, queued, audio) })
             .flatten()
             .boxed()
     }
@@ -90,21 +94,21 @@ impl TtsProvider for Measured {
 impl Measured {
     fn measure_reply<'a>(
         &'a self,
-        mut turn: Option<Arc<Turn>>,
+        reply: Reply,
         queued: Instant,
         audio: BoxStream<'a, Result<AudioChunk, ChannelError>>,
     ) -> BoxStream<'a, Result<AudioChunk, ChannelError>> {
         let started = Instant::now();
-        if let Some(t) = &turn {
-            tracing::debug!(target: TARGET, turn = t.number,
-                playback_wait_ms = (started - queued).as_millis(), provider = self.name(), "Reply synthesis started");
-        }
+        let stream = reply.stream;
+        let number = reply.microphone_turn().map(|t| t.number);
+        tracing::debug!(target: TARGET, stream, turn = number,
+            playback_wait_ms = (started - queued).as_millis(), provider = self.name(), "Reply synthesis started");
+        let mut first = true;
         audio
             .inspect_ok(move |chunk| {
-                if !chunk.data.is_empty()
-                    && let Some(t) = turn.take()
-                {
-                    self.1.first_pcm(t, started, self.name());
+                if first && !chunk.data.is_empty() {
+                    first = false;
+                    self.1.first_pcm(&reply, started, self.name());
                 }
             })
             .boxed()

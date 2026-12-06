@@ -1,4 +1,5 @@
 //! Observe a single local conversation on one monotonic clock.
+pub(super) mod metrics;
 mod speech;
 mod text;
 use roomkit::{
@@ -36,6 +37,9 @@ pub(super) struct Profile {
 #[derive(Default)]
 struct State {
     count: u64,
+    streams: u64,
+    handback_seen: bool,
+    turn_claimed: bool,
     last_sound: Option<Instant>,
     turn: Option<Arc<Turn>>,
     speaker: Option<PendingOutput>,
@@ -46,7 +50,21 @@ struct Turn {
     last_sound: Option<Instant>,
     session: Arc<VoiceSession>,
 }
+struct Reply {
+    stream: u64,
+    turn: Option<Arc<Turn>>,
+    overlapping_sources: bool,
+}
+
+impl Reply {
+    fn microphone_turn(&self) -> Option<&Turn> {
+        self.turn.as_deref().filter(|_| !self.overlapping_sources)
+    }
+}
+
 struct PendingOutput {
+    stream: u64,
+    background: bool,
     turn: Arc<Turn>,
     pcm: Instant,
     baseline: u64,
@@ -61,6 +79,7 @@ impl State {
         let now = Instant::now();
         let last_sound = self.last_sound.take();
         tracing::debug!(target: TARGET, turn = self.count, last_mic_sound_to_room_ms = last_sound.map(|t| (now-t).as_millis()), "RoomKit accepted transcript");
+        self.turn_claimed = false;
         self.turn = Some(Arc::new(Turn {
             number: self.count,
             accepted: now,
@@ -68,6 +87,18 @@ impl State {
             session: event.session,
         }));
         self.speaker = None;
+    }
+
+    fn reply(&mut self) -> Reply {
+        self.streams += 1;
+        // A hand-back shares the headset, but does not answer the latest STT turn.
+        let overlapping_sources = self.handback_seen || self.turn_claimed;
+        self.turn_claimed = true;
+        Reply {
+            stream: self.streams,
+            turn: self.turn.clone(),
+            overlapping_sources,
+        }
     }
 
     fn rendered(&mut self, total: u64) -> Option<PendingOutput> {
@@ -83,6 +114,7 @@ impl Profile {
     pub(super) fn install(
         kit: &RoomKit,
         backend: &Arc<LocalAudioBackend>,
+        assistant: &roomkit::model::ChannelId,
     ) -> Result<Self, ChannelError> {
         let targets = Targets::new()
             .with_target(TARGET, LevelFilter::DEBUG)
@@ -109,6 +141,9 @@ impl Profile {
             backend: Arc::downgrade(backend),
             show_words: std::env::var("VOICE_TRACE_TEXT").as_deref() == Ok("1"),
         };
+        if std::env::var_os("VOICE_REASONING_MODEL").is_some() {
+            profile.watch_generations(kit, assistant)?;
+        }
         profile.microphone(backend);
         profile.speaker(backend);
         let caller = profile.clone();
@@ -121,6 +156,43 @@ impl Profile {
             HookOptions::default(),
         )?;
         Ok(profile)
+    }
+
+    fn watch_generations(
+        &self,
+        kit: &RoomKit,
+        assistant: &roomkit::model::ChannelId,
+    ) -> Result<(), ChannelError> {
+        let profile = self.clone();
+        kit.hook(
+            HookTrigger::BeforeAiGeneration,
+            move |event: roomkit_ai::AiGenerationEvent, _: RoomContext| {
+                if let Some(turn) = event.trigger {
+                    let result = turn
+                        .metadata
+                        .get("runtime_record")
+                        .and_then(serde_json::Value::as_str)
+                        == Some("handback");
+                    if result {
+                        // TTS doesn't receive the trigger. After this point a queued
+                        // result can share the speaker with a new caller turn.
+                        profile.state().handback_seen = true;
+                    }
+                    let source = if result { "task result" } else { "caller" };
+                    tracing::debug!(target: TARGET, source, event=%turn.id,
+                        generation=roomkit::current_turn_id().as_deref(),
+                        task=turn.metadata.get("task_id").and_then(serde_json::Value::as_str),
+                        "Voice model generation started");
+                }
+                std::future::ready(HookResult::allow(AllowOptions::default()))
+            },
+            HookOptions {
+                channel_ids: Some([assistant.clone()].into()),
+                priority: 250,
+                ..Default::default()
+            },
+        )?;
+        Ok(())
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -149,18 +221,24 @@ impl Profile {
         }));
     }
 
-    fn first_pcm(&self, turn: Arc<Turn>, started: Instant, provider: &str) {
+    fn first_pcm(&self, reply: &Reply, started: Instant, provider: &str) {
         let pcm = Instant::now();
+        let stream = reply.stream;
+        let number = reply.microphone_turn().map(|t| t.number);
+        tracing::debug!(target: TARGET, provider, stream, turn=number, tts_to_pcm_ms = (pcm - started).as_millis(), "First reply PCM");
+        let Some(turn) = reply.turn.as_ref() else {
+            return;
+        };
         let Some(device) = self.backend.upgrade() else {
             return;
         };
         let baseline = device.rendered_samples(&turn.session);
-        tracing::debug!(target: TARGET, provider, turn = turn.number, tts_to_pcm_ms = (pcm - started).as_millis(),
-            "First reply PCM");
         let mut state = self.state();
-        if state.count == turn.number {
+        if state.streams == stream && (reply.overlapping_sources || state.count == turn.number) {
             state.speaker = Some(PendingOutput {
-                turn,
+                stream,
+                background: reply.overlapping_sources,
+                turn: Arc::clone(turn),
                 pcm,
                 baseline,
             });
@@ -202,10 +280,10 @@ impl PendingOutput {
     fn report(&self) {
         let now = Instant::now();
         tracing::debug!(target: TARGET,
-            turn = self.turn.number,
+            stream = self.stream, turn = (!self.background).then_some(self.turn.number),
             pcm_to_output_ms = (now - self.pcm).as_millis(),
-            room_to_output_ms = (now - self.turn.accepted).as_millis(),
-            last_mic_sound_to_output_ms = self.turn.last_sound.map(|t| (now - t).as_millis()),
+            room_to_output_ms = (!self.background).then(|| (now - self.turn.accepted).as_millis()),
+            last_mic_sound_to_output_ms = self.turn.last_sound.filter(|_| !self.background).map(|t| (now - t).as_millis()),
             "First reply output observed");
     }
 }
@@ -232,6 +310,23 @@ mod tests {
         ))
     }
     #[test]
+    fn background_outputs_have_separate_streams_on_the_same_headset() -> Result<(), ChannelError> {
+        let mut state = State::default();
+        state.accepted(speech()?, false);
+        let first = state.reply();
+        assert_eq!(first.microphone_turn().unwrap().number, 1);
+        state.accepted(speech()?, false);
+        state.handback_seen = true;
+        let second = state.reply();
+        let third = state.reply();
+        assert_ne!(second.stream, third.stream);
+        assert!(second.microphone_turn().is_none());
+        assert!(third.microphone_turn().is_none());
+        assert!(Arc::ptr_eq(&second.turn.unwrap(), &third.turn.unwrap()));
+        Ok(())
+    }
+
+    #[test]
     fn the_greeting_and_late_device_callbacks_do_not_count_as_the_reply() -> Result<(), ChannelError>
     {
         let mut state = State {
@@ -243,6 +338,8 @@ mod tests {
         assert!(turn.last_sound.is_some());
         assert!(state.rendered(800).is_none());
         state.speaker = Some(PendingOutput {
+            stream: 1,
+            background: false,
             turn,
             pcm: Instant::now(),
             baseline: 800,

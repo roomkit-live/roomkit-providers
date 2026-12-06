@@ -10,9 +10,13 @@ use roomkit::{
     model::{ChannelId, RetryPolicy},
 };
 use roomkit_ai::{AiChannel, AiChannelOptions};
+use roomkit_ai::{
+    ToolEntry,
+    tasks::{TaskStatusTool, TaskStatusToolOptions},
+};
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
-use std::{env, time::Instant};
+use std::{env, sync::Arc, time::Instant};
 
 const VOICE_PROMPT: &str = "Reply briefly in the caller's language, in sentences that sound natural \
     when spoken aloud. Use short clauses and pause between list items. Give only the answer to the caller.";
@@ -49,6 +53,15 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
                 started.elapsed().as_millis()
             );
             let options = AiChannelOptions {
+                tools: specialist
+                    .iter()
+                    .map(|_| {
+                        ToolEntry::Tool(Arc::new(TaskStatusTool::new(
+                            kit,
+                            TaskStatusToolOptions::default(),
+                        )))
+                    })
+                    .collect(),
                 temperature: 0.1,
                 // A dropped local generation may be retried before it emits anything.
                 retry_policy: specialist.as_ref().map(|_| RetryPolicy {

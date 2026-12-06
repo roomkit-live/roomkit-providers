@@ -67,7 +67,14 @@ async fn main() -> Result<(), ChannelError> {
 }
 
 async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError> {
-    let kit = RoomKit::new(RoomKitOptions::default());
+    let kit = RoomKit::new(RoomKitOptions {
+        telemetry: profiling.then(|| {
+            let metrics: Arc<dyn roomkit::telemetry::TelemetryProvider> =
+                Arc::new(profile::metrics::ModelLatency);
+            metrics.into()
+        }),
+        ..Default::default()
+    });
     let mic = ChannelId::new("voice")?;
     let assistant = ChannelId::new("assistant")?;
     let backend = Arc::new(device::open(false)?);
@@ -75,7 +82,7 @@ async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError
         diagnostics::observe(&kit, &backend)?;
     }
     let profile = profiling
-        .then(|| profile::Profile::install(&kit, &backend))
+        .then(|| profile::Profile::install(&kit, &backend, &assistant))
         .transpose()?;
     let voice = VoiceChannel::new(
         mic.clone(),

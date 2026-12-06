@@ -245,6 +245,9 @@ async fn conversation() -> Result<(), ChannelError> {
     headset.say("Check the weather.").await?;
     worker.busy.notified().await;
     assert_eq!(headset.spoken.recv().await.as_deref(), Some("Checking."));
+    headset.say("So,").await?;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(model.calls().len(), 2, "a filler started a new generation");
     headset.say("What is two plus two?").await?;
     assert_eq!(headset.spoken.recv().await.as_deref(), Some("Four."));
     worker.finish.notify_one();
@@ -275,13 +278,15 @@ async fn conversation() -> Result<(), ChannelError> {
             .iter()
             .any(|m| m.role == roomkit_ai::AiRole::Tool)
     );
+    assert!(calls[1].tools.iter().all(|t| t.name != "delegate_task"));
     let second = &calls[2];
-    assert!(
-        !second
-            .messages
-            .iter()
-            .any(|m| m.role == roomkit_ai::AiRole::Tool)
-    );
+    let receipts: Vec<_> = second
+        .messages
+        .iter()
+        .flat_map(|m| m.tool_results())
+        .collect();
+    assert_eq!(receipts.len(), 1);
+    assert_eq!(receipts[0].as_text(), "Lookup accepted.");
     assert!(
         second
             .messages
@@ -289,10 +294,15 @@ async fn conversation() -> Result<(), ChannelError> {
             .unwrap()
             .content
             .text()
-            .ends_with("Caller: What is two plus two?")
+            .eq("What is two plus two?")
     );
     assert!(second.tools.iter().any(|tool| tool.name == "delegate_task"));
     let handback = calls.last().unwrap();
+    assert_eq!(
+        handback.messages.len(),
+        1,
+        "only the returning task should be announced"
+    );
     assert!(
         !handback
             .tools
