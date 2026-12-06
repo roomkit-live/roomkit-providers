@@ -5,7 +5,10 @@ mod playback_marks;
 mod playback_room;
 mod reasoner;
 
-use roomkit::{ChannelError, RoomKit, model::ChannelId};
+use roomkit::{
+    ChannelError, RoomKit,
+    model::{ChannelId, RetryPolicy},
+};
 use roomkit_ai::{AiChannel, AiChannelOptions};
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
@@ -47,6 +50,12 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
             );
             let options = AiChannelOptions {
                 temperature: 0.1,
+                // A dropped local generation may be retried before it emits anything.
+                retry_policy: specialist.as_ref().map(|_| RetryPolicy {
+                    max_retries: 1,
+                    base_delay_seconds: 0.1,
+                    ..Default::default()
+                }),
                 enable_thinking: Some(false),
                 thinking_budget: Some(0),
                 ..options
@@ -72,7 +81,7 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
         }
     }
     if let Some(model) = specialist {
-        reasoner::register(kit, id, &model)?;
+        reasoner::register(kit, id, &model, provider == "llamacpp")?;
     }
     Ok(())
 }

@@ -234,6 +234,7 @@ async fn conversation() -> Result<(), ChannelError> {
         research,
         AiChannelOptions::default(),
     )?)?;
+    context::install(&kit, &assistant)?;
     connect(&kit, assistant.clone(), &worker)?;
     let worker = worker_signals(&kit, worker)?;
     let mut headset = Headset::attach(&kit, &assistant).await?;
@@ -263,7 +264,37 @@ async fn conversation() -> Result<(), ChannelError> {
         .flat_map(|(_, bytes)| bytes.to_vec())
         .collect();
     assert_eq!(pcm, b"Checking.Four.Snow today.");
-    let handback = model.calls().pop().unwrap();
+    let calls = model.calls();
+    assert!(
+        calls[1]
+            .messages
+            .iter()
+            .any(|m| m.role == roomkit_ai::AiRole::Tool)
+    );
+    let second = &calls[2];
+    assert!(
+        !second
+            .messages
+            .iter()
+            .any(|m| m.role == roomkit_ai::AiRole::Tool)
+    );
+    assert!(
+        second
+            .messages
+            .last()
+            .unwrap()
+            .content
+            .text()
+            .ends_with("Caller: What is two plus two?")
+    );
+    assert!(second.tools.iter().any(|tool| tool.name == "delegate_task"));
+    let handback = calls.last().unwrap();
+    assert!(
+        !handback
+            .tools
+            .iter()
+            .any(|tool| tool.name == "delegate_task")
+    );
     assert!(
         handback
             .messages

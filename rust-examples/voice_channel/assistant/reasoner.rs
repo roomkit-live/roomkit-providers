@@ -1,4 +1,5 @@
 //! A second llama.cpp model works in a task room while the headset stays with the caller.
+mod context;
 mod weather;
 
 use roomkit::{
@@ -14,10 +15,13 @@ use roomkit_ai::{
 use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
 use std::{sync::Arc, time::Duration};
 
-const FRONT_DESK: &str = "\n\nFor live weather or in-depth reasoning, call delegate_task with agent \
-    reasoner. Include the city and country for weather. If the city is missing, ask for it. \
-    While waiting, acknowledge briefly and answer new questions normally. When the specialist \
-    returns, speak only the requested result in one or two natural sentences.";
+const FRONT_DESK: &str = "\n\nYou are the conversational expert. Answer greetings, arithmetic, \
+    general knowledge and ordinary follow-ups yourself. A specialist handles live weather and \
+    explicitly requested in-depth analysis. For these, call delegate_task with agent reasoner. \
+    Ask for the city if a weather request omits it. Acknowledge once. Task results arrive \
+    automatically. Never poll a task ID. An interruption starts a new question. Answer the \
+    caller's latest words directly, even while a previous task runs. When a result arrives, \
+    give just its requested facts.";
 const SPECIALIST: &str = "Solve the assigned task. For weather, call get_weather and use its data. \
     If it fails, report the failure. Give only the requested facts in one or two spoken sentences.";
 
@@ -40,6 +44,7 @@ pub(super) fn register(
     kit: &RoomKit,
     assistant: ChannelId,
     model: &str,
+    local_caller: bool,
 ) -> Result<(), ChannelError> {
     let worker = ChannelId::new("reasoner")?;
     let config = LlamaCppConfig::new(model);
@@ -62,6 +67,9 @@ pub(super) fn register(
             ..defaults
         },
     )?)?;
+    if local_caller {
+        context::install(kit, &assistant)?;
+    }
     connect(kit, assistant, &worker)?;
     if tracing::enabled!(target: "voice_channel::latency", tracing::Level::DEBUG) {
         observe(kit)?;
