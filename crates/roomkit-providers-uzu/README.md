@@ -108,7 +108,7 @@ Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or l
 
 ### Linux with Vulkan
 
-Uzu 0.7.10 offers an experimental Vulkan backend. Install a Vulkan 1.3 driver. Building the shaders requires libclang and either the Vulkan SDK (`VULKAN_SDK`) or Slang 2026.17 or later (`SLANG_DIR`). Add the `vulkan` feature to your Rust dependency, or build from this workspace:
+Uzu 0.7.10 offers an experimental Vulkan backend. Install a Vulkan 1.3 driver. Building the engine requires ALSA development headers (`libasound2-dev` on Ubuntu). Building its shaders requires libclang and either the Vulkan SDK (`VULKAN_SDK`) or Slang 2026.17 or later (`SLANG_DIR`). Add the `vulkan` feature to your Rust dependency, or build from this workspace:
 
 ```sh
 cargo build --locked --release -p roomkit-providers-uzu --features vulkan

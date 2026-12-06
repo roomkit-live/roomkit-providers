@@ -270,6 +270,13 @@ pub(super) struct Runtime {
 }
 
 impl Runtime {
+    #[cfg_attr(
+        target_os = "linux",
+        expect(
+            clippy::unnecessary_wraps,
+            reason = "the shared constructor checks the OS version on macOS"
+        )
+    )]
     pub(super) fn new() -> Result<Self, ProviderError> {
         #[cfg(target_os = "macos")]
         if !objc2::available!(macos = 27.0) {
