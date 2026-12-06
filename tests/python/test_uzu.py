@@ -40,7 +40,12 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
         models = {model.id for model in Uzu.available_models()}
         self.assertIn(UzuConfig().model, models)
         self.assertIn("trymirai/Qwen4-35B-A3B-M", models)
-        for values in ({"model": "  "}, {"max_tokens": 0}, {"context_window": 0}, {"cache_dir": ""}):
+        for values in (
+            {"model": "  "},
+            {"max_tokens": 0},
+            {"context_window": 0},
+            {"cache_dir": ""},
+        ):
             with self.assertRaises(ValueError):
                 UzuConfig(**values)
 
