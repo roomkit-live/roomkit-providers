@@ -79,13 +79,12 @@ pub(super) async fn save(
     let parent = path
         .parent()
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
-    match std::fs::DirBuilder::new().mode(0o700).create(parent) {
-        Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
-            if !std::fs::symlink_metadata(parent)?.is_dir() {
-                return Err(io::Error::from(io::ErrorKind::NotADirectory).into());
-            }
-        }
-        result => result?,
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(parent)?;
+    if !std::fs::symlink_metadata(parent)?.is_dir() {
+        return Err(io::Error::from(io::ErrorKind::NotADirectory).into());
     }
     let data = serde_json::to_vec(&chat.tool_replies)?;
     chat.session

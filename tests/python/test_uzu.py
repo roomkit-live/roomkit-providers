@@ -147,6 +147,58 @@ class UzuInferenceTests(unittest.IsolatedAsyncioTestCase):
         self.provider = Uzu(UzuConfig(cache_dir=os.environ["ROOMKIT_UZU_TEST_CACHE"]))
         self.addAsyncCleanup(self.provider.close)
 
+    async def test_private_checkpoint_and_live_cache_opt_out(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp, "project", "checkpoints")
+            config = UzuConfig(
+                cache_dir=os.environ["ROOMKIT_UZU_TEST_CACHE"], checkpoint_dir=str(directory)
+            )
+            context = AIContext(
+                messages=[AIMessage(role="user", content="Remember MARIGOLD. Reply only OK.")],
+                temperature=0,
+                max_tokens=64,
+                reasoning_effort="none",
+                metadata={"uzu_session_id": "checkpoint-test"},
+            )
+            provider = Uzu(config)
+            try:
+                first = await provider.generate(context)
+            finally:
+                await provider.close()
+            (checkpoint,) = await asyncio.to_thread(lambda: list(directory.glob("*.kv")))
+            saved = await asyncio.to_thread(checkpoint.stat)
+            context.messages.extend(
+                [
+                    AIMessage(role="assistant", content=first.content),
+                    AIMessage(role="user", content="Which word did I give you?"),
+                ]
+            )
+            disabled = Uzu(config.model_copy(update={"persist_kv_cache": False}))
+            try:
+                cold = await disabled.generate(context)
+                self.assertEqual(cold.usage["cache_read_input_tokens"], 0)
+                followup = context.model_copy(
+                    update={
+                        "messages": [
+                            *context.messages,
+                            AIMessage(role="assistant", content=cold.content),
+                            AIMessage(role="user", content="Repeat it."),
+                        ]
+                    }
+                )
+                warm = await disabled.generate(followup)
+                self.assertGreater(warm.usage["cache_read_input_tokens"], 0)
+            finally:
+                await disabled.close()
+            after = await asyncio.to_thread(checkpoint.stat)
+            self.assertEqual((after.st_ino, after.st_mtime_ns), (saved.st_ino, saved.st_mtime_ns))
+            resumed = Uzu(config)
+            try:
+                restored = await resumed.generate(context)
+                self.assertGreater(restored.usage["cache_read_input_tokens"], 0)
+            finally:
+                await resumed.close()
+
     async def test_roomkit_executes_the_call_and_returns_its_result(self) -> None:
         received = []
         answers = []
