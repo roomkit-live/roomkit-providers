@@ -42,6 +42,7 @@ with an existing llama-server that serves a speech model. It requests mono
 PCM16 from `POST /v1/audio/speech` and reads the server's sample rate. A voice
 channel can start playing the first phrase while its LLM is still writing.
 Interrupting playback drops the active HTTP stream. The server keeps running.
+One-shot synthesis buffers up to 32 MiB of PCM for its WAV. Use streaming for longer audio.
 
 Select the TTS independently of the conversation model in the voice example:
 

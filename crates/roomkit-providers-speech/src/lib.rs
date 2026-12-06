@@ -7,7 +7,7 @@ use futures_util::{
 };
 pub use phrases::{has_speech, phrases};
 use roomkit::{ChannelError, voice::AudioChunk};
-pub use wav::collect_wav;
+pub use wav::{collect_wav, collect_wav_bounded};
 
 /// Fallible stream of audio frames.
 pub type Audio<'a> = BoxStream<'a, Result<AudioChunk, ChannelError>>;

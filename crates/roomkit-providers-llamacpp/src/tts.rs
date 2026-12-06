@@ -13,8 +13,10 @@ use roomkit::{
     model::AudioContent,
     voice::{TtsContext, TtsProvider, VoiceFuture},
 };
-use roomkit_providers_speech::{Audio, collect_wav, finish_audio, has_speech, phrases};
+use roomkit_providers_speech::{Audio, collect_wav_bounded, finish_audio, has_speech, phrases};
 use std::time::Duration;
+
+const MAX_BUFFERED_PCM_BYTES: usize = 32 * 1024 * 1024;
 
 /// An HTTP client for a llama.cpp server's speech model.
 pub struct LlamaCppTtsProvider {
@@ -128,7 +130,11 @@ impl TtsProvider for LlamaCppTtsProvider {
         text: &'a str,
         voice: Option<&'a str>,
     ) -> VoiceFuture<'a, AudioContent> {
-        Box::pin(collect_wav(self.synthesize_stream(text, voice, None), text))
+        Box::pin(collect_wav_bounded(
+            self.synthesize_stream(text, voice, None),
+            text,
+            MAX_BUFFERED_PCM_BYTES,
+        ))
     }
 
     fn synthesize_stream<'a>(

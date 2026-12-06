@@ -6,13 +6,28 @@ use roomkit::{ChannelError, model::AudioContent};
 /// # Errors
 /// Propagates stream errors and rejects invalid WAV lengths or rates.
 pub async fn collect_wav(
+    stream: super::Audio<'_>,
+    text: &str,
+) -> Result<AudioContent, ChannelError> {
+    collect_wav_bounded(stream, text, u32::MAX as usize - 36).await
+}
+
+/// Collect a WAV up to the given PCM byte budget.
+///
+/// # Errors
+/// Returns a stream or encoding error, or a size error as soon as the limit is exceeded.
+pub async fn collect_wav_bounded(
     mut stream: super::Audio<'_>,
     text: &str,
+    max_pcm_bytes: usize,
 ) -> Result<AudioContent, ChannelError> {
     let mut pcm = Vec::new();
     let mut rate = 0;
     while let Some(chunk) = stream.try_next().await? {
         rate = chunk.sample_rate;
+        if chunk.data.len() > max_pcm_bytes.saturating_sub(pcm.len()) {
+            return Err(format!("WAV exceeds its {max_pcm_bytes}-byte PCM limit").into());
+        }
         pcm.extend_from_slice(&chunk.data);
     }
     let length = u32::try_from(pcm.len())?;
@@ -39,4 +54,21 @@ pub async fn collect_wav(
     audio.transcript = Some(text.to_owned());
     audio.duration_seconds = Some(f64::from(length) / f64::from(bytes_per_sec));
     Ok(audio)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures_util::{StreamExt, stream};
+    use roomkit::voice::AudioChunk;
+
+    #[tokio::test]
+    async fn rejects_the_frame_over_budget_without_reading_to_the_end() {
+        let chunks = [2, 2].map(|n| Ok(AudioChunk::new(vec![0; n].into())));
+        let frames = stream::iter(chunks).chain(stream::poll_fn(|_| panic!("read past limit")));
+        let error = collect_wav_bounded(frames.boxed(), "hello", 3)
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("3-byte PCM limit"));
+    }
 }
