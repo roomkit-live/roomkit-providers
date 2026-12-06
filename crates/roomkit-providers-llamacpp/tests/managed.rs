@@ -18,6 +18,7 @@ async fn main() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let fixture: Value = serde_json::from_str(include_str!("fixtures/python.json"))?;
     requests(&fixture, dir.path()).await?;
+    external_chat().await?;
     reasoning_budgets(dir.path()).await?;
     failures(dir.path()).await?;
     cancel_loading(dir.path()).await?;
@@ -100,6 +101,49 @@ async fn requests(fixture: &Value, dir: &Path) -> Result<()> {
     assert!(tokio::net::TcpStream::connect(address).await.is_err());
     provider.start().await?;
     provider.close().await;
+    Ok(())
+}
+
+async fn external_chat() -> Result<()> {
+    let mut fixture = LlamaCppConfig::new("example/model");
+    fixture.binary = Some(env::current_exe()?);
+    let owner = LlamaCpp::new(fixture)?;
+    owner.start().await?;
+    let base = owner.base_url();
+    let remote = LlamaCpp::connect(&base, "local-model")?;
+    assert_eq!(remote.base_url(), base);
+    assert_eq!(remote.model_name(), "local-model");
+    let request = AiContext {
+        messages: vec![AiMessage::new(AiRole::User, "Look up the record.")],
+        tools: vec![AiTool::new("lookup", "Read a record")?],
+        ..Default::default()
+    };
+    let events: Vec<_> = remote
+        .generate_structured_stream(&request)
+        .try_collect()
+        .await?;
+    assert!(
+        events
+            .iter()
+            .any(|ev| matches!(ev, StreamEvent::ToolCall(_)))
+    );
+    remote.close().await;
+    assert_eq!(owner.list_models().await?.len(), 1);
+    assert_eq!(
+        remote.generate(&request).await?.tool_calls[0].name,
+        "lookup"
+    );
+    owner.close().await;
+    for url in [
+        "file:///tmp/model",
+        "http://user:secret@localhost/v1",
+        "http://localhost/v1?a=b",
+    ] {
+        assert!(LlamaCpp::connect(url, "model").is_err());
+    }
+    assert!(LlamaCpp::connect(&base, " ").is_err());
+    let private = LlamaCpp::connect("http://localhost/secret-route/v1", "model")?;
+    assert!(!format!("{private:?}").contains("secret-route"));
     Ok(())
 }
 

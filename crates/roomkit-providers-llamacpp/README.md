@@ -1,4 +1,4 @@
-# Managed llama.cpp
+# llama.cpp
 
 `LlamaCpp` runs a GGUF model locally. Pass a file path or a Hugging Face
 reference such as `unsloth/Qwen3-4B-Instruct-2507-GGUF:Q4_K_M`. The first
@@ -34,6 +34,14 @@ Run the example with a local file, optionally followed by a server executable:
 ```sh
 cargo run -p roomkit-providers-llamacpp --example managed_gguf -- /models/local.gguf
 ```
+
+## Chat on an HTTP server
+
+Use `LlamaCpp::connect("http://localhost:8080/v1", "bolt")?` to chat with a
+model already served under that alias. It uses the same streaming, tool calls
+and reasoning settings as managed inference. The server stays up when the
+RoomKit client closes. In the voice example set `LLM_BASE_URL` to the API base
+and `LLM_MODEL` to the served alias. The speech endpoint is configured separately.
 
 ## Speech from an HTTP server
 

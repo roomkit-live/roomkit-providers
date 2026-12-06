@@ -43,17 +43,7 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
     };
     match provider.as_str() {
         "llamacpp" => {
-            let model = env::var("LLM_MODEL").unwrap_or_else(|_| LOCAL_MODEL.into());
-            println!("LLM | llama.cpp | loading {model}");
-            let started = Instant::now();
-            let mut config = LlamaCppConfig::new(model);
-            config.binary = env::var_os("LLM_SERVER_BINARY").map(Into::into);
-            let llm = LlamaCpp::new(config)?;
-            llm.start().await?;
-            println!(
-                "Local LLM ready in {} ms (thinking off, budget 0 tokens)",
-                started.elapsed().as_millis()
-            );
+            let llm = conversation_llama().await?;
             let options = AiChannelOptions {
                 tools: specialist
                     .iter()
@@ -100,6 +90,28 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
         reasoner::register(kit, id, &model, provider == "llamacpp")?;
     }
     Ok(())
+}
+
+async fn conversation_llama() -> Result<LlamaCpp, ChannelError> {
+    if let Ok(base) = env::var("LLM_BASE_URL") {
+        let alias = env::var("LLM_MODEL")
+            .map_err(|_| "set LLM_MODEL to the model alias served at LLM_BASE_URL")?;
+        let llm = LlamaCpp::connect(&base, &alias)?;
+        println!("LLM | llama.cpp HTTP | {alias} (thinking off, budget 0 tokens)");
+        return Ok(llm);
+    }
+    let model = env::var("LLM_MODEL").unwrap_or_else(|_| LOCAL_MODEL.into());
+    println!("LLM | llama.cpp | loading {model}");
+    let started = Instant::now();
+    let mut config = LlamaCppConfig::new(model);
+    config.binary = env::var_os("LLM_SERVER_BINARY").map(Into::into);
+    let llm = LlamaCpp::new(config)?;
+    llm.start().await?;
+    println!(
+        "Local LLM ready in {} ms (thinking off, budget 0 tokens)",
+        started.elapsed().as_millis()
+    );
+    Ok(llm)
 }
 
 fn anthropic(model: &str) -> Result<Anthropic, ChannelError> {

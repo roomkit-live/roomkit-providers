@@ -141,18 +141,33 @@ impl OpenAi {
         Self::for_vendor(config, Vendor::OpenAi)
     }
 
-    /// The provider for `config`, applying `vendor`'s rules.
     /// Chat Completions for a managed llama.cpp server on this machine.
     /// Applies its chat template settings, including on turns that use tools.
     ///
     /// # Errors
     /// The HTTP client could not be built.
     pub fn for_llamacpp(
-        mut config: OpenAiConfig,
+        config: OpenAiConfig,
         port: u16,
         enable_thinking: Option<bool>,
     ) -> Result<Self, ProviderError> {
-        config.base_url = Some(format!("http://127.0.0.1:{port}/v1"));
+        Self::for_llamacpp_endpoint(
+            config,
+            &format!("http://127.0.0.1:{port}/v1"),
+            enable_thinking,
+        )
+    }
+
+    /// Chat Completions at an explicitly configured llama.cpp API base.
+    ///
+    /// # Errors
+    /// Returns a configuration error for an invalid URL or HTTP client.
+    pub fn for_llamacpp_endpoint(
+        mut config: OpenAiConfig,
+        base_url: &str,
+        enable_thinking: Option<bool>,
+    ) -> Result<Self, ProviderError> {
+        config.base_url = Some(base_url.to_owned());
         Self::for_vendor(config, Vendor::LlamaCpp { enable_thinking })
     }
 

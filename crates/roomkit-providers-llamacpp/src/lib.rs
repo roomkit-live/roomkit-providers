@@ -1,4 +1,4 @@
-//! A local model served by a managed llama.cpp process.
+//! Models served by a managed llama.cpp process or an existing HTTP server.
 
 mod binary;
 mod child_env;
@@ -38,11 +38,17 @@ fn error(message: impl Into<String>) -> ProviderError {
     )
 }
 
-/// A managed llama.cpp server. Clones use the same process.
+#[derive(Clone)]
+enum Server {
+    Managed(Arc<server::Server>),
+    External(String),
+}
+
+/// A llama.cpp model. Managed instances share their process with their clones.
 #[derive(Clone)]
 pub struct LlamaCpp {
     wire: OpenAi,
-    server: Arc<server::Server>,
+    server: Server,
     #[cfg(feature = "replay")]
     replay: bool,
 }
@@ -54,6 +60,31 @@ impl LlamaCpp {
     /// Invalid settings, no available local port, or an unavailable HTTP client.
     pub fn new(config: LlamaCppConfig) -> Result<Self, ProviderError> {
         Self::from_host(config, None)
+    }
+
+    /// Use a model alias served by an existing llama.cpp HTTP API.
+    /// The first request connects to the server. Its operator controls the process.
+    ///
+    /// # Errors
+    /// The URL or model is invalid, or the HTTP client could not be built.
+    pub fn connect(base_url: &str, model: &str) -> Result<Self, ProviderError> {
+        let base = roomkit_providers_client::endpoint::joined(base_url, "")
+            .map_err(|_| error("invalid llama.cpp API base URL"))?;
+        if roomkit_providers_client::endpoint::has_user_information(&base) {
+            return Err(error("the llama.cpp URL must not contain credentials"));
+        }
+        if model.trim().is_empty() {
+            return Err(error("a llama.cpp model alias is required"));
+        }
+        let config = LlamaCppConfig::new(model);
+        let wire =
+            OpenAi::for_llamacpp_endpoint(chat_config(&config), base_url, config.enable_thinking)?;
+        Ok(Self {
+            wire,
+            server: Server::External(base_url.to_owned()),
+            #[cfg(feature = "replay")]
+            replay: false,
+        })
     }
 
     /// Configure the child of a host whose packager redirected its shared-library paths.
@@ -73,16 +104,12 @@ impl LlamaCpp {
                 .map_err(|e| error(format!("cannot allocate a loopback port: {e}")))?
                 .port(),
         };
-        // The reference local server client uses this sentinel on unauthenticated endpoints.
-        let mut http = OpenAiConfig::new("none", &config.model);
-        http.max_tokens = Some(config.max_tokens);
-        http.timeout = config.timeout;
-        let wire = OpenAi::for_llamacpp(http, port, config.enable_thinking)?;
+        let wire = OpenAi::for_llamacpp(chat_config(&config), port, config.enable_thinking)?;
         Ok(Self {
             wire,
             #[cfg(feature = "replay")]
             replay: false,
-            server: Arc::new(server::Server::new(config, port, bundle)),
+            server: Server::Managed(Arc::new(server::Server::new(config, port, bundle))),
         })
     }
 
@@ -91,13 +118,16 @@ impl LlamaCpp {
         PROVIDER
     }
 
-    /// The local OpenAI-compatible endpoint.
+    /// The configured OpenAI-compatible API base.
     pub fn base_url(&self) -> String {
-        format!("http://127.0.0.1:{}/v1", self.server.port)
+        match &self.server {
+            Server::Managed(server) => format!("http://127.0.0.1:{}/v1", server.port),
+            Server::External(base) => base.clone(),
+        }
     }
 
     /// Download missing resources and wait for the server to become ready.
-    /// Concurrent calls share the same startup.
+    /// Concurrent calls share managed startup. External instances have no startup work.
     ///
     /// # Errors
     /// The binary or model could not be loaded or the server did not become ready.
@@ -106,7 +136,10 @@ impl LlamaCpp {
         if self.replay {
             return Ok(());
         }
-        self.server.start().await
+        match &self.server {
+            Server::Managed(server) => server.start().await,
+            Server::External(_) => Ok(()),
+        }
     }
 
     /// Route a wire fixture to its loopback fake without starting a child.
@@ -137,10 +170,21 @@ impl LlamaCpp {
     }
 }
 
+fn chat_config(config: &LlamaCppConfig) -> OpenAiConfig {
+    // The reference local server client uses this sentinel on unauthenticated endpoints.
+    let mut http = OpenAiConfig::new("none", &config.model);
+    http.max_tokens = Some(config.max_tokens);
+    http.timeout = config.timeout;
+    http
+}
+
 impl fmt::Debug for LlamaCpp {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LlamaCpp")
-            .field("port", &self.server.port)
+            .field(
+                "endpoint",
+                &roomkit_providers_client::endpoint::shown_url(&self.base_url()),
+            )
             .finish_non_exhaustive()
     }
 }
@@ -189,7 +233,9 @@ impl AiProvider for LlamaCpp {
         )
     }
     async fn close(&self) {
-        self.server.close().await;
+        if let Server::Managed(server) = &self.server {
+            server.close().await;
+        }
     }
 }
 

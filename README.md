@@ -385,7 +385,7 @@ The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a 
 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel
 ```
 
-The example loads [LiquidAI LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) locally through llama.cpp before it opens the microphone. The first run downloads the server and Q4_K_M weights if needed. Set `LLM_MODEL` to a local GGUF path or a Hugging Face reference to use another model. Set `LLM_SERVER_BINARY` to a compatible llama-server executable when the local conversation model needs a newer build. The background model keeps its own runtime configuration. Set `LLM_PROVIDER=anthropic` and export `ANTHROPIC_API_KEY` to use Claude Haiku instead.
+The example loads [LiquidAI LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) locally through llama.cpp before it opens the microphone. The first run downloads the server and Q4_K_M weights if needed. Set `LLM_MODEL` to a local GGUF path or a Hugging Face reference to use another model. Set `LLM_SERVER_BINARY` to a compatible llama-server executable when the local conversation model needs a newer build. For an existing llama.cpp chat server, set `LLM_BASE_URL` to its API base including `/v1` and `LLM_MODEL` to its served alias. The background model keeps its own runtime configuration. Set `LLM_PROVIDER=anthropic` and export `ANTHROPIC_API_KEY` to use Claude Haiku instead.
 
 The example calls `voice.say()` to speak a greeting through ElevenLabs. Set `VOICE_GREETING` to choose the words. Then speak normally. The AI channel streams its reply into synthesis.
 
