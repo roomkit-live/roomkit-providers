@@ -5,6 +5,9 @@ nothing has been released yet.
 
 ## Unreleased
 
+- Uzu accepts image attachments and tool screenshots for vision-capable Mirai checkpoints and reports image support per model.
+- Uzu honors an explicit context window, including the full Qwen4-35B-A3B-M window when its bundled speculative decoder has a smaller limit.
+
 ### Fixed
 
 - Uzu reuses the conversation cache after a generated tool call when RoomKit sends back the typed arguments, such as a numeric timeout.

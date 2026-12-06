@@ -15,6 +15,8 @@ roomkit-providers-client.workspace = true
 serde = { workspace = true, features = ["derive"] }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+base64.workspace = true
+tempfile = "3"
 serde_json.workspace = true
 tracing.workspace = true
 objc2 = "0.6"

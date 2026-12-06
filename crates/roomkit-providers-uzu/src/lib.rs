@@ -37,7 +37,7 @@ fn error(message: impl fmt::Display) -> ProviderError {
 }
 
 /// Which Uzu model to download and run locally.
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(default)]
 pub struct UzuConfig {
     /// Repository ID in the Mirai catalogue.
@@ -46,6 +46,8 @@ pub struct UzuConfig {
     pub cache_dir: Option<String>,
     /// Fetch missing weights during generation. Disable for applications with a model library.
     pub download_missing: bool,
+    /// Explicit context capacity in tokens. None uses the native engine recommendation.
+    pub context_window: Option<u32>,
     /// Default output limit. A request's own limit takes precedence.
     pub max_tokens: u32,
 }
@@ -56,6 +58,7 @@ impl Default for UzuConfig {
             model: DEFAULT_MODEL.into(),
             cache_dir: None,
             download_missing: true,
+            context_window: None,
             max_tokens: 1024,
         }
     }
@@ -84,6 +87,8 @@ pub struct ManagedModel {
 pub struct Uzu {
     config: UzuConfig,
     runtime: Runtime,
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    vision: std::sync::OnceLock<bool>,
 }
 
 impl Uzu {
@@ -102,12 +107,17 @@ impl Uzu {
         {
             return Err(error("cache_dir must name a directory"));
         }
+        if config.context_window == Some(0) {
+            return Err(error("context_window must be positive"));
+        }
         if config.max_tokens == 0 {
             return Err(error("max_tokens must be positive"));
         }
         Ok(Self {
             config,
             runtime: Runtime::new()?,
+            #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+            vision: std::sync::OnceLock::new(),
         })
     }
 
@@ -134,15 +144,32 @@ impl AiProvider for Uzu {
     }
     fn available_models() -> Vec<ModelInfo> {
         [
-            DEFAULT_MODEL,
-            "trymirai/Qwen3.5-2B-M",
-            "trymirai/Qwen3.5-4B-M",
-            "trymirai/Qwen3.5-9B-M",
-            "trymirai/Qwen4-35B-A3B-M",
+            (DEFAULT_MODEL, false),
+            ("trymirai/Qwen3.5-2B-M", false),
+            ("trymirai/Qwen3.5-4B-M", false),
+            ("trymirai/Qwen3.5-9B-M", true),
+            ("trymirai/Qwen4-35B-A3B-M", true),
         ]
         .into_iter()
-        .map(ModelInfo::new)
+        .map(|(id, vision)| {
+            let mut info = ModelInfo::new(id);
+            info.supports_vision = Some(vision);
+            info
+        })
         .collect()
+    }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    fn supports_vision(&self) -> bool {
+        *self.vision.get_or_init(|| {
+            apple::cached_vision(&self.config)
+                .or_else(|| self.catalog_entry().and_then(|m| m.supports_vision))
+                // Before the first registry refresh, allow an unknown checkpoint
+                // to receive images. Generation checks the actual model before loading it.
+                .unwrap_or(true)
+        })
+    }
+    fn context_window(&self) -> Option<u64> {
+        self.config.context_window.map(u64::from)
     }
     fn supports_streaming(&self) -> bool {
         true

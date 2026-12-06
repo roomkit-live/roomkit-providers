@@ -1,5 +1,6 @@
 //! Lazy model acquisition and independent sessions over the loaded weights.
 
+mod context;
 mod history;
 mod library;
 mod sampling;
@@ -17,7 +18,7 @@ use uzu::{
     types::{
         basic::ReasoningEffort,
         model::Model,
-        session::chat::{ChatConfig, ChatMessage, ChatModelCapabilities},
+        session::chat::{ChatContentBlock, ChatMessage, ChatModelCapabilities},
     },
 };
 
@@ -27,7 +28,7 @@ use super::{PLATFORM, UzuConfig, error};
 struct Resources {
     engine: OnceCell<Engine>,
     model: OnceCell<LocalModel>,
-    instance: OnceCell<ChatInstance>,
+    instance: OnceCell<context::Loaded>,
     // Keep at most one idle KV cache per loaded model. In-flight requests own their session.
     idle: Mutex<Option<(String, CachedChat)>>,
 }
@@ -71,6 +72,17 @@ impl Resources {
             .model
             .get_or_try_init(|| describe(engine, &config.model))
             .await?;
+        if !model.model.is_vision_capable()
+            && messages
+                .iter()
+                .flat_map(|m| &m.content)
+                .any(|b| matches!(b, ChatContentBlock::Image { .. }))
+        {
+            return Err(error(format!(
+                "{} does not support image input",
+                config.model
+            )));
+        }
         let caps = &model.capabilities;
         if !context.tools.is_empty() && !caps.supports_tools {
             return Err(error(format!("{} does not support tools", config.model)));
@@ -84,9 +96,13 @@ impl Resources {
         turn::set_reasoning(messages, context, caps)?;
         let instance = self
             .instance
-            .get_or_try_init(|| load(engine, &model.model, config.download_missing))
+            .get_or_try_init(|| load(engine, &model.model, config))
             .await?;
-        Ok((engine, instance, caps.supports_multiple_tool_calls))
+        Ok((
+            engine,
+            &instance.instance,
+            caps.supports_multiple_tool_calls,
+        ))
     }
 
     async fn resume(
@@ -135,10 +151,10 @@ async fn describe(engine: &Engine, id: &str) -> Result<LocalModel, ProviderError
 async fn load(
     engine: &Engine,
     model: &Model,
-    download_missing: bool,
-) -> Result<ChatInstance, ProviderError> {
+    config: &UzuConfig,
+) -> Result<context::Loaded, ProviderError> {
     if engine.model_path(model).await.is_none() {
-        if !download_missing {
+        if !config.download_missing {
             // A separate library engine may have installed the model since the previous turn.
             let state = engine.refresh_download_state(model).await.map_err(error)?;
             if !matches!(state.phase, DownloadPhase::Downloaded {}) {
@@ -160,10 +176,7 @@ async fn load(
             .await?;
         }
     }
-    engine
-        .chat_instance(model.clone(), ChatConfig::default())
-        .await
-        .map_err(error)
+    context::load(engine, model, config.context_window).await
 }
 
 fn local_chat(model: &Model) -> bool {
@@ -173,6 +186,23 @@ fn local_chat(model: &Model) -> bool {
             .backends
             .first()
             .is_some_and(|b| b.identifier == "uzu")
+}
+
+// The RoomKit channel asks synchronously, before the engine is started.
+// Read the SDK's cached model descriptors without starting Metal or a download.
+pub(super) fn cached_vision(config: &UzuConfig) -> Option<bool> {
+    let base = config
+        .cache_dir
+        .as_ref()
+        .map(std::path::PathBuf::from)
+        .or_else(uzu::storage::default_base_path)?;
+    let bytes = std::fs::read(base.join("registry.json")).ok()?;
+    let models: Vec<Model> = serde_json::from_slice(&bytes).ok()?;
+    models
+        .into_iter()
+        .filter(local_chat)
+        .find(|m| m.identifier == config.model || m.repo_ids().contains(&config.model))
+        .map(|m| m.is_vision_capable())
 }
 
 async fn catalogue(engine: &Engine) -> Result<Vec<ModelInfo>, ProviderError> {
@@ -192,7 +222,10 @@ async fn model_entry(engine: &Engine, model: &Model) -> ModelInfo {
         .unwrap_or_else(|| model.identifier.clone());
     let mut entry = ModelInfo::new(id);
     entry.display_name = Some(model.name());
-    entry.supports_vision = Some(false);
+    entry.supports_vision = Some(model.is_vision_capable());
+    if model.is_vision_capable() {
+        entry.capabilities.push("vision".into());
+    }
     match engine.chat_model_info(model).await {
         Ok(Some(info)) => {
             entry.context_window = info.context_length.map(u64::from);

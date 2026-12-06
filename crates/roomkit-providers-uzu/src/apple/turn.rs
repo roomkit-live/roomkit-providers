@@ -1,8 +1,9 @@
-//! Translation between a RoomKit text turn and Uzu's cumulative chat replies.
+//! Translation between a RoomKit turn and Uzu's cumulative chat replies.
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use roomkit_ai::{
-    AiContentPart, AiContext, AiMessageContent, AiRole, FinishReason, ProviderError, StreamDone,
-    StreamEvent, StreamTextDelta, StreamThinkingDelta, schema_for_generate,
+    AiContentPart, AiContext, AiImagePart, AiMessageContent, AiRole, FinishReason, ProviderError,
+    StreamDone, StreamEvent, StreamTextDelta, StreamThinkingDelta, schema_for_generate,
 };
 use roomkit_providers_client::{items::Yielder, reasoning::thinking_switch};
 use uzu::{
@@ -19,6 +20,34 @@ use uzu::{
 use super::tools::Tools;
 use crate::{UzuConfig, error};
 
+fn image_block(image: &AiImagePart) -> Result<ChatContentBlock, ProviderError> {
+    let (_, data) = image
+        .url
+        .split_once(',')
+        .filter(|(header, _)| header.starts_with("data:") && header.ends_with(";base64"))
+        .ok_or_else(|| {
+            error("Uzu requires an inline base64 image. Attach the image bytes as a data URL.")
+        })?;
+    if data.is_empty() {
+        return Err(error("The attached Uzu image is empty"));
+    }
+    let bytes = STANDARD
+        .decode(data)
+        .map_err(|_| error("Invalid base64 in the attached Uzu image"))?;
+    Ok(ChatContentBlock::Image { bytes })
+}
+
+// Uzu accepts images in user messages. Keep parallel tool replies together,
+// then present their images in call order before the next conversation message.
+fn flush_tool_images(messages: &mut Vec<ChatMessage>, images: &mut Vec<ChatContentBlock>) {
+    if !images.is_empty() {
+        messages.push(ChatMessage {
+            content: std::mem::take(images),
+            ..ChatMessage::user()
+        });
+    }
+}
+
 pub(super) fn request(
     context: &AiContext,
     config: &UzuConfig,
@@ -28,6 +57,7 @@ pub(super) fn request(
     if let Some(prompt) = &context.system_prompt {
         messages.push(ChatMessage::system().with_text(prompt.clone()));
     }
+    let mut tool_images = Vec::new();
     for message in &context.messages {
         let mut native = match message.role {
             AiRole::System => ChatMessage::system(),
@@ -36,6 +66,9 @@ pub(super) fn request(
             AiRole::Tool => ChatMessage::tool(),
         };
         let mut wrote_result = false;
+        if matches!(message.content, AiMessageContent::Text(_)) && message.role != AiRole::Tool {
+            flush_tool_images(&mut messages, &mut tool_images);
+        }
         match &message.content {
             AiMessageContent::Text(text) if message.role == AiRole::Tool => {
                 native = native.with_block(ChatContentBlock::ToolCallResult {
@@ -55,8 +88,16 @@ pub(super) fn request(
             AiMessageContent::Text(text) => native = native.with_text(text.clone()),
             AiMessageContent::Parts(parts) => {
                 for part in parts {
+                    if !matches!(part, AiContentPart::ToolResult(_)) {
+                        flush_tool_images(&mut messages, &mut tool_images);
+                    }
                     native = match part {
-                        AiContentPart::Text(part) => native.with_text(part.text.clone()),
+                        AiContentPart::Text(part) => {
+                            native.content.push(ChatContentBlock::Text {
+                                value: part.text.clone(),
+                            });
+                            continue;
+                        }
                         AiContentPart::Thinking(part) => {
                             native.with_reasoning(part.thinking.clone())
                         }
@@ -65,13 +106,27 @@ pub(super) fn request(
                             name: call.name.clone(),
                             arguments: serde_json::Value::Object(call.arguments.clone()).into(),
                         }),
-                        AiContentPart::Image(_) => {
-                            return Err(error("Uzu does not support image inputs"));
+                        AiContentPart::Image(image) => {
+                            if message.role != AiRole::User {
+                                return Err(error(
+                                    "Uzu requires image attachments in a user message or tool result",
+                                ));
+                            }
+                            native.content.push(image_block(image)?);
+                            continue;
                         }
                         AiContentPart::ToolResult(result) => {
                             let (text, images) = result.split_for_message();
                             if !images.is_empty() {
-                                return Err(error("Uzu does not support images in tool results"));
+                                tool_images.push(ChatContentBlock::Text {
+                                    value: format!(
+                                        "Images from {} (call {}):",
+                                        result.name, result.tool_call_id
+                                    ),
+                                });
+                                for image in &images {
+                                    tool_images.push(image_block(image)?);
+                                }
                             }
                             if !native.content.is_empty() {
                                 let next = ChatMessage::for_role(native.role.clone());
@@ -97,6 +152,7 @@ pub(super) fn request(
             messages.push(native);
         }
     }
+    flush_tool_images(&mut messages, &mut tool_images);
     let limit = context.max_tokens.unwrap_or(config.max_tokens);
     if limit == 0 {
         return Err(error("max_tokens must be positive"));
@@ -222,7 +278,18 @@ pub(super) async fn read(
     while let Some(chunk) = stream.next().await {
         let replies = match chunk {
             ChatSessionStreamChunk::Replies { replies } => replies,
-            ChatSessionStreamChunk::Error { error: failure } => return Err(error(failure)),
+            ChatSessionStreamChunk::Error { error: failure } => {
+                let mut failure = error(failure);
+                if failure
+                    .message
+                    .to_ascii_lowercase()
+                    .ends_with("context overflow")
+                {
+                    failure.message = "The conversation exceeds the Uzu context window".into();
+                    failure.context_overflow = Some(true);
+                }
+                return Err(failure);
+            }
             ChatSessionStreamChunk::ToolResults { .. } => {
                 return Err(error("Unexpected tool result from Uzu"));
             }
@@ -260,6 +327,69 @@ mod tests {
     use super::*;
     use roomkit_ai::{AiMessage, AiRole};
     use uzu::types::basic::{SamplingMethod, SamplingPolicy};
+
+    #[test]
+    fn attachments_keep_their_order_and_parallel_tool_images_follow_the_results() {
+        use roomkit_ai::{AiTextPart, AiToolResultPart};
+        let image = AiImagePart::new("data:image/png;base64,AQID");
+        let result = |id: &str| {
+            AiMessage::new(
+                AiRole::Tool,
+                AiMessageContent::Parts(vec![AiContentPart::ToolResult(AiToolResultPart::new(
+                    id,
+                    "inspect",
+                    serde_json::json!([
+                        {"type":"image", "url":image.url}
+                    ]),
+                ))]),
+            )
+        };
+        let context = AiContext {
+            messages: vec![
+                AiMessage::new(
+                    AiRole::User,
+                    AiMessageContent::Parts(vec![
+                        AiContentPart::Text(AiTextPart::new("before")),
+                        AiContentPart::Image(image.clone()),
+                        AiContentPart::Text(AiTextPart::new("after")),
+                    ]),
+                ),
+                result("one"),
+                result("two"),
+                AiMessage::new(AiRole::Assistant, "seen"),
+            ],
+            ..Default::default()
+        };
+        let (messages, _) = request(&context, &UzuConfig::default()).unwrap();
+        assert_eq!(messages.len(), 5);
+        let pixels = ChatContentBlock::Image {
+            bytes: vec![1, 2, 3],
+        };
+        assert_eq!(messages[0].content[1], pixels);
+        for (message, id) in messages[1..3].iter().zip(["one", "two"]) {
+            assert_eq!(message.role, ChatRole::Tool {});
+            assert!(
+                matches!(&message.content[..], [ChatContentBlock::ToolCallResult { identifier: Some(call), .. }] if call == id)
+            );
+        }
+        assert_eq!(messages[3].role, ChatRole::User {});
+        assert_eq!(messages[3].content.len(), 4);
+        assert_eq!(messages[3].content[1], pixels);
+        assert_eq!(messages[3].content[3], pixels);
+        assert_eq!(messages[4].text().as_deref(), Some("seen"));
+    }
+
+    #[test]
+    fn invalid_attachments_report_the_problem_without_echoing_image_data() {
+        for url in [
+            "https://example.org/private",
+            "data:image/png;base64,private!",
+            "data:image/png;base64,",
+        ] {
+            let err = image_block(&AiImagePart::new(url)).unwrap_err();
+            assert!(!err.message.contains("private"));
+        }
+    }
 
     #[test]
     fn effort_goes_on_the_first_system_message_with_or_without_a_prompt() {

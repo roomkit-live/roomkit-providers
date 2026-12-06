@@ -40,17 +40,18 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
         models = {model.id for model in Uzu.available_models()}
         self.assertIn(UzuConfig().model, models)
         self.assertIn("trymirai/Qwen4-35B-A3B-M", models)
-        for values in ({"model": "  "}, {"max_tokens": 0}, {"cache_dir": ""}):
+        for values in ({"model": "  "}, {"max_tokens": 0}, {"context_window": 0}, {"cache_dir": ""}):
             with self.assertRaises(ValueError):
                 UzuConfig(**values)
 
     async def test_startup_is_lazy_and_unsupported_hosts_fail_at_construction(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             cache = Path(directory, "models")
-            config = UzuConfig(cache_dir=str(cache))
+            config = UzuConfig(cache_dir=str(cache), context_window=8192)
             if SUPPORTED_HOST:
                 provider = Uzu(config)
                 self.assertEqual(provider.model_name, config.model)
+                self.assertEqual(provider.context_window, 8192)
                 self.assertTrue(provider.supports_structured_streaming)
                 try:
                     tool = AITool(name="test", description="test", parameters={})
@@ -175,6 +176,8 @@ class UzuInferenceTests(unittest.IsolatedAsyncioTestCase):
         model = next(
             m for m in await self.provider.list_models() if m.id == self.provider.model_name
         )
+        self.assertFalse(model.supports_vision)
+        self.assertFalse(self.provider.supports_vision)
         self.assertIn("tools", model.capabilities)
         self.assertIn("reasoning_toggle", model.capabilities)
         self.assertGreater(model.context_window, 0)

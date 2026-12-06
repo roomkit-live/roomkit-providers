@@ -13,6 +13,7 @@ class UzuConfig(Config, vendor="uzu"):
 
     model: str = "trymirai/Qwen3.5-0.8B-M"
     cache_dir: str | None = None
+    context_window: int | None = Field(default=None, gt=0, le=2**32 - 1)
     max_tokens: int = Field(default=1024, gt=0, le=2**32 - 1)
 
     @field_validator("model", "cache_dir")

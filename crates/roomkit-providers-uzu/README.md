@@ -31,6 +31,10 @@ previous reasoning when echoing its reply. Callers without a RoomKit room
 snapshot can supply a stable, conversation-specific `metadata["uzu_session_id"]`.
 Concurrent generations get independent sessions.
 
+### Image inputs
+
+The catalogue reports image support per checkpoint in `ModelInfo.supports_vision`. Qwen4-35B-A3B-M accepts image attachments and images returned by tools. Supply an `AIImagePart` with an inline base64 data URL, such as `data:image/png;base64,…`. The local engine reads the decoded bytes.
+
 ### Tools and reasoning
 
 Pass standard RoomKit tools and their handler to `AIChannel`. The provider sends their parameter schemas to Uzu. RoomKit receives typed arguments and call IDs, executes the tools through its usual handlers, and sends their results back to the model.
@@ -61,6 +65,8 @@ channel = AIChannel(
 Set `enable_thinking` or `reasoning_effort` on the channel or on an individual `AIContext`. Qwen3.5-0.8B offers an on/off switch. A positive effort such as `high` enables its native reasoning. Models with adjustable effort accept their advertised levels, such as `low`, `medium` or `xhigh`. The provider rejects an unavailable level on a model with graded effort. A positive `thinking_budget` enables reasoning. Uzu exposes one shared token limit for reasoning and visible output, controlled by `max_tokens`.
 
 ### Generation settings
+
+Set `UzuConfig(context_window=1048576)` to request the full Qwen4-35B-A3B-M context. With the option omitted, Uzu uses its native recommendation. If the requested window exceeds the bundled speculative decoder’s capacity, the provider uses the main model alone for that configuration. This can reduce generation speed. The installed checkpoint is shared by both configurations.
 
 A request with `response_schema` uses Uzu's JSON Schema grammar and RoomKit's output validation. Use a separate turn for a constrained JSON answer after executing tools. For repeatable sampling, set a seed and the native sampling options on the request.
 
@@ -98,4 +104,4 @@ async fn ask() -> Result<String, ProviderError> {
 }
 ```
 
-Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode 27 or later with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks. This provider accepts text inputs and text tool results.
+Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode 27 or later with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks.
