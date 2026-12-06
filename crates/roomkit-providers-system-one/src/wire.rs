@@ -59,7 +59,12 @@ fn write_questions<S: Serializer>(asked: &Questions, serializer: S) -> Result<S:
     serializer.collect_map(asked.iter().map(|(name, q)| (name, Asked::from(q))))
 }
 
-pub(super) fn request(
+/// Encode a decision batch with a model identifier and a snapshot of the shared state.
+///
+/// # Errors
+/// Returns an error for an empty batch or a value that cannot be serialized.
+pub fn request(
+    service: &str,
     model: &str,
     state: &Value,
     questions: &Questions,
@@ -72,5 +77,5 @@ pub(super) fn request(
         state,
         questions,
     })
-    .map_err(|_| ClassifierError::new("invalid Jev request"))
+    .map_err(|_| ClassifierError::new(format!("invalid {service} request")))
 }

@@ -230,7 +230,7 @@ fn score_keys_and_required_fields_follow_the_python_sdk() {
     let mut alias = response.clone();
     alias["answers"]["urgency"]["probabilities"] = json!({"01":1.0});
     let decode =
-        |value: &Value| response::answers(&serde_json::to_vec(value).unwrap(), &questions());
+        |value: &Value| protocol::answers("Jev", &serde_json::to_vec(value).unwrap(), &questions());
     let answers = decode(&alias).unwrap();
     assert_eq!(
         serde_json::to_value(answers.get("urgency").unwrap()).unwrap()["probabilities"],
@@ -292,6 +292,8 @@ fn envelopes_and_usage_must_be_objects() {
     let mut bad_usage = valid;
     bad_usage["usage"] = json!([12, 5]);
     for invalid in [array, bad_usage] {
-        assert!(response::answers(&serde_json::to_vec(&invalid).unwrap(), &questions()).is_err());
+        assert!(
+            protocol::answers("Jev", &serde_json::to_vec(&invalid).unwrap(), &questions()).is_err()
+        );
     }
 }

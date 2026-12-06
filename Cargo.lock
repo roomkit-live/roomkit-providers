@@ -5442,6 +5442,7 @@ dependencies = [
  "roomkit-ai",
  "roomkit-providers-client",
  "roomkit-providers-http",
+ "roomkit-providers-system-one",
  "serde",
  "serde_json",
  "tokio",
@@ -5452,6 +5453,7 @@ name = "roomkit-providers-llamacpp"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "flate2",
  "futures-util",
  "nix 0.32.0",
@@ -5462,12 +5464,14 @@ dependencies = [
  "roomkit-providers-http",
  "roomkit-providers-openai",
  "roomkit-providers-speech",
+ "roomkit-providers-system-one",
  "serde",
  "serde_json",
  "sha2 0.11.3",
  "tar",
  "tempfile",
  "tokio",
+ "tokio-tungstenite 0.30.0",
  "zip",
 ]
 
@@ -5733,6 +5737,15 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "roomkit-providers-system-one"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "roomkit-ai",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

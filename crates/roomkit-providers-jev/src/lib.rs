@@ -1,8 +1,7 @@
 //! TypeSafe's Jev decision model as a RoomKit classifier.
 
 mod client;
-mod response;
-mod wire;
+use roomkit_providers_system_one as protocol;
 
 use roomkit_ai::classifiers::{
     Answers, Classifier, ClassifierError, ClassifierFuture, Questions, SharedState,
@@ -99,7 +98,7 @@ impl Classifier for JevClassifier {
                 .unwrap_or(&client.model);
             // Both the request and its answer must refer to the same questions across the await.
             let asked: Questions = questions.iter().collect();
-            let body = wire::request(model, &state.snapshot(), &asked)?;
+            let body = protocol::request("Jev", model, &state.snapshot(), &asked)?;
             let response = tokio::time::timeout(self.timeout, client.send(&body))
                 .await
                 .map_err(|_| {
@@ -108,7 +107,7 @@ impl Classifier for JevClassifier {
                         self.timeout.as_secs_f64()
                     ))
                 })??;
-            Ok(response::answers(&response, &asked)?)
+            Ok(protocol::answers("Jev", &response, &asked)?)
         })
     }
 

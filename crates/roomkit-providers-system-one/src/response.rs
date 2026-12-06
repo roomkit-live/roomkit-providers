@@ -151,16 +151,20 @@ fn legend<'de, D: Deserializer<'de>>(input: D) -> Result<(), D::Error> {
     }
 }
 
-pub(super) fn answers(body: &[u8], asked: &Questions) -> Result<Answers, ClassifierError> {
-    let response =
-        envelope(body).ok_or_else(|| ClassifierError::new("invalid Jev response envelope"))?;
+/// Decode the response envelope and validate each answer against its requested type.
+///
+/// # Errors
+/// Returns a classifier error when the message does not satisfy the protocol.
+pub fn answers(service: &str, body: &[u8], asked: &Questions) -> Result<Answers, ClassifierError> {
+    let response = envelope(body)
+        .ok_or_else(|| ClassifierError::new(format!("invalid {service} response envelope")))?;
     let mut decoded = BTreeMap::new();
     for (name, value) in response {
         let received: Received = serde_json::from_value(value).map_err(|_| {
             if asked.get(&name).is_some() {
-                ClassifierError::new(format!("invalid Jev answer for {name:?}"))
+                ClassifierError::new(format!("invalid {service} answer for {name:?}"))
             } else {
-                ClassifierError::new("invalid extra Jev answer")
+                ClassifierError::new(format!("invalid extra {service} answer"))
             }
         })?;
         decoded.insert(name, received);

@@ -1,4 +1,5 @@
 //! Choose recognition and synthesis independently for the same voice channel.
+mod llama;
 mod local_text;
 use super::{deepgram, profile::Profile};
 use roomkit::{
@@ -58,6 +59,7 @@ fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
 fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
     match name {
         "sherpa-onnx" => super::sherpa::open(),
+        "llamacpp" => llama::recognizer(),
         "deepgram" => Ok(Arc::new(deepgram::open()?)),
         "gradium" => {
             let mut config = GradiumSttConfig::new(env::var("GRADIUM_API_KEY")?);
@@ -77,22 +79,14 @@ fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
             );
             Ok(Arc::new(GradiumSttProvider::new(config)?))
         }
-        _ => Err("STT_PROVIDER must be deepgram, gradium, or sherpa-onnx".into()),
+        _ => Err("STT_PROVIDER must be deepgram, gradium, sherpa-onnx or llamacpp".into()),
     }
 }
 
 pub(super) fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
     match name {
         "sherpa-onnx" | "pocket" => super::local_tts::open(name),
-        "llamacpp" => {
-            let base = env::var("TTS_BASE_URL")
-                .map_err(|_| "set TTS_BASE_URL to the llama-server API base including /v1")?;
-            let model = env::var("TTS_MODEL")
-                .map_err(|_| "set TTS_MODEL to the server's speech model or alias")?;
-            let tts = roomkit_providers_llamacpp::LlamaCppTtsProvider::new(&base, &model)?;
-            println!("TTS | llama.cpp HTTP | {model}");
-            Ok(Arc::new(tts))
-        }
+        "llamacpp" => llama::synthesizer(),
         "elevenlabs" => {
             let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
             config.stream_input = true;

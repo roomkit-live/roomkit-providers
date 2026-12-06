@@ -207,7 +207,9 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         let local_vad = options.pipeline.and_then(|p| p.vad);
         assert_eq!(
             local_vad.as_ref().map(|v| v.name()),
-            env::var_os("VOICE_VAD").map(|_| "EnergyVADProvider")
+            (env::var_os("VOICE_VAD").is_some()
+                || env::var("STT_PROVIDER").as_deref() == Ok("llamacpp"))
+            .then_some("EnergyVADProvider")
         );
         let stt = options.stt.unwrap();
         let tts = options.tts.unwrap();
@@ -219,6 +221,7 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         ("gradium", "elevenlabs", "GradiumSTT", "ElevenLabsTTS"),
         ("deepgram", "gradium", "DeepgramSTT", "GradiumTTS"),
         ("gradium", "llamacpp", "GradiumSTT", "LlamaCppTTS"),
+        ("llamacpp", "llamacpp", "LlamaCppSTT", "LlamaCppTTS"),
         ("gradium", "gradium", "GradiumSTT", "GradiumTTS"),
     ] {
         let mut child = std::process::Command::new(env::current_exe().unwrap());
@@ -241,6 +244,11 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         }
         if stt == "gradium" {
             child.env("VOICE_VAD", "energy");
+        }
+        if stt == "llamacpp" {
+            child
+                .env("STT_BASE_URL", "http://localhost:8083/v1")
+                .env("STT_MODEL", "asr");
         }
         if tts == "llamacpp" {
             child
@@ -265,7 +273,10 @@ async fn offline_french_voice_agent() -> Result<(), ChannelError> {
         options.tts.as_ref().unwrap().name(),
         "PocketTTS" | "SherpaOnnxTTS" | "LlamaCppTTS"
     ));
-    assert_eq!(env::var("STT_PROVIDER")?, "sherpa-onnx");
+    assert!(matches!(
+        env::var("STT_PROVIDER")?.as_str(),
+        "sherpa-onnx" | "llamacpp"
+    ));
     assert_eq!(
         env::var("LLM_PROVIDER").as_deref().unwrap_or("llamacpp"),
         "llamacpp"

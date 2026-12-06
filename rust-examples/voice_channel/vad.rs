@@ -6,9 +6,19 @@ use roomkit::{
 use std::{env, sync::Arc};
 
 pub(super) fn selected() -> Result<Option<Arc<dyn VadProvider>>, ChannelError> {
-    match env::var("VOICE_VAD").as_deref() {
-        Ok("provider") | Err(env::VarError::NotPresent) => Ok(None),
-        Ok("energy") => {
+    let needs_local = env::var("STT_PROVIDER").as_deref() == Ok("llamacpp");
+    let selected = match env::var("VOICE_VAD") {
+        Ok(value) => value,
+        Err(env::VarError::NotPresent) if needs_local => "energy".into(),
+        Err(env::VarError::NotPresent) => "provider".into(),
+        Err(e) => return Err(e.into()),
+    };
+    match selected.as_str() {
+        "provider" if needs_local => {
+            Err("llama.cpp STT needs VOICE_VAD=energy or ten to end an utterance".into())
+        }
+        "provider" => Ok(None),
+        "energy" => {
             let options = EnergyVadProviderOptions::default();
             println!(
                 "RoomKit VAD | local energy | {} ms of silence to end a turn",
@@ -16,7 +26,7 @@ pub(super) fn selected() -> Result<Option<Arc<dyn VadProvider>>, ChannelError> {
             );
             Ok(Some(Arc::new(EnergyVadProvider::new(options))))
         }
-        Ok("ten") => Ok(Some(ten()?)),
+        "ten" => Ok(Some(ten()?)),
         _ => Err("VOICE_VAD must be provider, energy or ten".into()),
     }
 }

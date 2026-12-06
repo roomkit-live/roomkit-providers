@@ -134,3 +134,46 @@ async fn redirects_with_pcm_are_errors_and_private_base_paths_stay_out_of_diagno
     assert!(!format!("{tts:?}").contains("private-path"));
     task.abort();
 }
+
+#[tokio::test]
+async fn one_reference_conditions_the_greeting_and_every_streamed_phrase() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    let (tx, mut requests) = mpsc::unbounded_channel();
+    let route = post(move |Json(body): Json<Value>| {
+        let tx = tx.clone();
+        async move {
+            tx.send(body).unwrap();
+            (
+                [("content-type", "audio/pcm;rate=44100")],
+                [1_u8, 2].to_vec(),
+            )
+        }
+    });
+    let task = tokio::spawn(async move {
+        axum::serve(listener, Router::new().route("/v1/audio/speech", route))
+            .await
+            .unwrap();
+    });
+    let wav = b"RIFF0000WAVEfmt test data";
+    let tts = LlamaCppTtsProvider::new(&base, "drama")
+        .unwrap()
+        .with_speaker_reference(wav, "Hello there.")
+        .unwrap();
+    tts.synthesize("Welcome.", None).await.unwrap();
+    let text = stream::iter(["One.", " Two!"].map(|s| Ok(s.to_owned()))).boxed();
+    tts.synthesize_stream_input(text, None, None)
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+    for phrase in ["Welcome.", "One.", "Two!"] {
+        let body = requests.try_recv().unwrap();
+        assert_eq!(body["input"].as_str().unwrap().trim(), phrase);
+        assert_eq!(body["speaker_ref_b64"], STANDARD.encode(wav));
+        assert_eq!(body["speaker_ref_text"], "Hello there.");
+        assert!(body.get("voice").is_none());
+    }
+    assert!(tts.synthesize("Conflict.", Some("reader")).await.is_err());
+    assert!(!format!("{tts:?}").contains("Hello there."));
+    task.abort();
+}

@@ -13,13 +13,24 @@ pub async fn dial(
     credential: &str,
     provider: &str,
 ) -> Result<Socket, roomkit::ChannelError> {
+    dial_with_header(url, Some((header, credential)), provider).await
+}
+
+/// Open a configured WebSocket, optionally authenticating it.
+pub async fn dial_with_header(
+    url: &str,
+    header: Option<(&'static str, &str)>,
+    provider: &str,
+) -> Result<Socket, roomkit::ChannelError> {
     let mut request = url
         .into_client_request()
         .map_err(|_| format!("invalid {provider} WebSocket URL"))?;
-    let mut auth =
-        HeaderValue::from_str(credential).map_err(|_| format!("invalid {provider} API key"))?;
-    auth.set_sensitive(true);
-    request.headers_mut().insert(header, auth);
+    if let Some((header, credential)) = header {
+        let mut auth =
+            HeaderValue::from_str(credential).map_err(|_| format!("invalid {provider} API key"))?;
+        auth.set_sensitive(true);
+        request.headers_mut().insert(header, auth);
+    }
     let connector = if request.uri().scheme_str() == Some("wss") {
         let tls = tokio::task::spawn_blocking(roomkit_providers_http::tls_config).await??;
         Some(Connector::Rustls(Arc::new(tls)))

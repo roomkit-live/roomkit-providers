@@ -3,6 +3,7 @@ mod pcm;
 #[cfg(test)]
 mod tests;
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -23,6 +24,7 @@ pub struct LlamaCppTtsProvider {
     endpoint: Url,
     model: String,
     client: Client,
+    reference: Option<SpeakerReference>,
 }
 
 impl std::fmt::Debug for LlamaCppTtsProvider {
@@ -38,6 +40,12 @@ impl std::fmt::Debug for LlamaCppTtsProvider {
 }
 
 #[derive(serde::Serialize)]
+struct SpeakerReference {
+    speaker_ref_b64: String,
+    speaker_ref_text: String,
+}
+
+#[derive(serde::Serialize)]
 struct SpeechRequest<'a> {
     model: &'a str,
     input: &'a str,
@@ -45,6 +53,8 @@ struct SpeechRequest<'a> {
     stream_format: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     voice: Option<&'a str>,
+    #[serde(flatten)]
+    reference: Option<&'a SpeakerReference>,
 }
 
 impl LlamaCppTtsProvider {
@@ -75,7 +85,35 @@ impl LlamaCppTtsProvider {
             endpoint,
             model: model.to_owned(),
             client: builder.build()?,
+            reference: None,
         })
+    }
+
+    /// Condition every utterance and streamed phrase on the same WAV and its exact transcript.
+    /// The speech server needs a projector with a speaker encoder.
+    ///
+    /// # Errors
+    /// Returns an error for an empty transcript, invalid WAV header or reference over 12 MiB.
+    pub fn with_speaker_reference(
+        mut self,
+        wav: &[u8],
+        transcript: &str,
+    ) -> Result<Self, ChannelError> {
+        if wav.len() <= 12
+            || wav.len() > 12 * 1024 * 1024
+            || !wav.starts_with(b"RIFF")
+            || wav.get(8..12) != Some(b"WAVE")
+        {
+            return Err("expected a speaker reference WAV up to 12 MiB".into());
+        }
+        if transcript.trim().is_empty() {
+            return Err("the speaker reference needs its transcript".into());
+        }
+        self.reference = Some(SpeakerReference {
+            speaker_ref_b64: STANDARD.encode(wav),
+            speaker_ref_text: transcript.trim().to_owned(),
+        });
+        Ok(self)
     }
 
     async fn request(
@@ -83,10 +121,15 @@ impl LlamaCppTtsProvider {
         text: String,
         voice: Option<&str>,
     ) -> Result<Audio<'static>, ChannelError> {
+        let voice = voice.filter(|s| !s.is_empty());
+        if voice.is_some() && self.reference.is_some() {
+            return Err("select either a named voice or a speaker reference for llama.cpp".into());
+        }
         let body = SpeechRequest {
             model: &self.model,
             input: &text,
-            voice: voice.filter(|s| !s.is_empty()),
+            voice,
+            reference: self.reference.as_ref(),
             response_format: "pcm",
             stream_format: "audio",
         };

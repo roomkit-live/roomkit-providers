@@ -1,4 +1,5 @@
 //! Select the chat model independently of recognition and synthesis.
+mod decisions;
 mod playback;
 mod playback_marks;
 #[cfg(test)]
@@ -39,6 +40,7 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
     }
     let options = AiChannelOptions {
         system_prompt: Some(prompt),
+        speak_policy: decisions::selected(kit).await?,
         ..Default::default()
     };
     match provider.as_str() {

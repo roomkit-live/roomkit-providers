@@ -4438,6 +4438,7 @@ dependencies = [
  "roomkit-providers-client",
  "roomkit-providers-http",
  "roomkit-providers-openai",
+ "roomkit-providers-system-one",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -4594,6 +4595,15 @@ dependencies = [
  "roomkit-core",
  "roomkit-providers-client",
  "roomkit-providers-http",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-system-one"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "roomkit-ai",
  "serde",
  "serde_json",
 ]

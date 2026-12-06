@@ -2,13 +2,19 @@
 
 mod binary;
 mod child_env;
+mod classifier;
 mod config;
+pub use classifier::LlamaCppClassifier;
 mod diagnostics;
 mod install;
 mod loader;
 mod server;
 #[cfg(feature = "voice")]
+mod stt;
+#[cfg(feature = "voice")]
 mod tts;
+#[cfg(feature = "voice")]
+pub use stt::LlamaCppSttProvider;
 #[cfg(feature = "voice")]
 pub use tts::LlamaCppTtsProvider;
 

@@ -394,7 +394,10 @@ WebRTC echo cancellation is enabled by default in this build. Speak over a reply
 Select recognition and synthesis independently with `STT_PROVIDER` and `TTS_PROVIDER`.
 To run speech synthesis on another machine with llama-server, select `TTS_PROVIDER=llamacpp`,
 set `TTS_BASE_URL` to its API base including `/v1`, and set `TTS_MODEL` to its speech model alias.
-See the [llama.cpp speech example](crates/roomkit-providers-llamacpp/README.md#speech-from-an-http-server).
+For Drama 3, set `TTS_REFERENCE_WAV` to a speaker sample with its matching `.txt` transcript.
+Use `STT_PROVIDER=llamacpp`, `STT_BASE_URL` and `STT_MODEL` for a realtime transcription server.
+Set `CLASSIFIER=llamacpp` to select a separate System One decision model for the speaking policy.
+See the [llama.cpp provider examples](crates/roomkit-providers-llamacpp/README.md#speech-from-an-http-server).
 
 For an entirely local conversation in French, install the [recognizer and Kokoro](crates/roomkit-providers-sherpa-onnx/README.md)
 or [Pocket TTS](crates/roomkit-providers-pocket-tts/README.md). Set `LLM_MODEL` to the path of your downloaded GGUF for offline use.

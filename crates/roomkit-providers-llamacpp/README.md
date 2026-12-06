@@ -62,3 +62,43 @@ TTS_PROVIDER=llamacpp TTS_BASE_URL=http://localhost:8081/v1 TTS_MODEL=drama3 \
 
 Use the same three variables with your usual `voice_channel --profile` command
 to speak through a headset. A server on another machine can use its LAN address.
+
+For a consistent Drama 3 speaker across separate requests, call
+`tts.with_speaker_reference(&wav_bytes, transcript)?`. RoomKit includes the same
+audio and exact transcript in every request, including the greeting and each
+streamed phrase. In the example set `TTS_REFERENCE_WAV=/path/to/speaker.wav`
+and put the transcript in `/path/to/speaker.txt`. Use a short, clean clip of
+one speaker. The server needs a projector with a voice encoder. The
+[LattifAI Drama 3 export](https://huggingface.co/LattifAI/Drama-3-GGUF)
+provides one as `mmproj-drama3-q8_0.gguf` for llama-server's `--mmproj` option.
+
+## Streaming recognition
+
+With the `voice` feature, `LlamaCppSttProvider::new(base_url, model)?` implements
+RoomKit's streaming STT interface. Use a llama-server with realtime transcription
+support, such as a Voxtral Mini Realtime server. It accepts decoded mono PCM16
+and emits cumulative partial words followed by a final transcript. Closing the input
+commits the utterance. The example uses local energy VAD by default for this
+provider. Select `VOICE_VAD=ten` for TEN-VAD. Voxtral detects the language.
+
+```sh
+export STT_PROVIDER=llamacpp STT_BASE_URL=http://localhost:8083/v1 STT_MODEL=voxtral
+```
+
+## System One decisions
+
+`LlamaCppClassifier` implements RoomKit's `Classifier` interface for yes/no,
+choice and score questions through `POST /v1/systemone`. Use
+`LlamaCppClassifier::new(LlamaCppConfig::new(model))?` to manage a local
+decision model, or `LlamaCppClassifier::connect(base_url, alias)?` for a
+separately running server.
+
+```sh
+export CLASSIFIER=llamacpp CLASSIFIER_MODEL=LiquidAI/d1-2B-GGUF:Q8_0
+```
+
+The voice example uses the classifier to decide whether the assistant should
+speak. Set `VOICE_ASSISTANT_NAME` to the name the caller uses (default
+`Claude`). For an existing decision server, set `CLASSIFIER_BASE_URL` to its
+API base including `/v1` and `CLASSIFIER_MODEL` to its served alias. Chat,
+recognition, synthesis and decisions can each use their own model and endpoint.

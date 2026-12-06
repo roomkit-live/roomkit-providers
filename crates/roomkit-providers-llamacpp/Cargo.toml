@@ -10,10 +10,13 @@ publish.workspace = true
 readme = "README.md"
 
 [features]
-voice = ["dep:roomkit", "dep:roomkit-providers-speech", "reqwest/json"]
+voice = ["dep:roomkit", "dep:roomkit-providers-speech", "reqwest/json", "dep:base64", "roomkit-providers-client/realtime", "dep:tokio-tungstenite", "tokio/macros"]
 replay = ["roomkit-providers-openai/replay"]
 
 [dependencies]
+base64 = { workspace = true, optional = true }
+tokio-tungstenite = { workspace = true, optional = true }
+roomkit-providers-system-one = { version = "0.1.0-alpha.1", path = "../roomkit-providers-system-one" }
 roomkit = { workspace = true, optional = true }
 roomkit-providers-speech = { path = "../roomkit-providers-speech", optional = true }
 roomkit-ai.workspace = true
