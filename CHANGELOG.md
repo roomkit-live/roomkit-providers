@@ -432,6 +432,8 @@ nothing has been released yet.
 
 ### Added
 
+- Local Smart Turn v3.2 CPU inference and optional semantic endpoints in the voice channel example.
+
 - The local voice example can delegate concurrent reasoning and Open-Meteo weather requests to a second llama.cpp model while the caller continues speaking. The example accepts a custom llama-server executable for the local conversation model. An Anthropic specialist can also run independently of the headset model. Pairing Anthropic in both roles uses Haiku with thinking off for conversation and Sonnet at medium effort for background work.
 
 - The Sherpa-ONNX denoiser can isolate one microphone speaker with VoxLock. Run `voice_channel --enrol` once to save a microphone reference for `DENOISE=voxlock`, or select an existing WAV with `VOXLOCK_VOICE_SAMPLE`. Set `VOXLOCK_ENROLLMENT=auto` to learn the speaker at the start of each session.

@@ -41,10 +41,12 @@ fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
     let denoiser = super::denoise::selected()?;
     let debug_taps = super::capture::selected()?;
     let vad = super::vad::selected()?;
+    let turn_detector = super::turn::selected(vad.is_some())?;
     Ok(
         (vad.is_some() || denoiser.is_some() || debug_taps.is_some()).then_some(
             AudioPipelineConfig {
                 vad,
+                turn_detector,
                 denoiser,
                 debug_taps,
                 ..Default::default()
