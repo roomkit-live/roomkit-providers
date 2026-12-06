@@ -81,9 +81,18 @@ fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
     }
 }
 
-fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
+pub(super) fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
     match name {
         "sherpa-onnx" | "pocket" => super::local_tts::open(name),
+        "llamacpp" => {
+            let base = env::var("TTS_BASE_URL")
+                .map_err(|_| "set TTS_BASE_URL to the llama-server API base including /v1")?;
+            let model = env::var("TTS_MODEL")
+                .map_err(|_| "set TTS_MODEL to the server's speech model or alias")?;
+            let tts = roomkit_providers_llamacpp::LlamaCppTtsProvider::new(&base, &model)?;
+            println!("TTS | llama.cpp HTTP | {model} | {base}");
+            Ok(Arc::new(tts))
+        }
         "elevenlabs" => {
             let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
             config.stream_input = true;
@@ -104,6 +113,8 @@ fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
             );
             Ok(Arc::new(GradiumTtsProvider::new(config)?))
         }
-        _ => Err("TTS_PROVIDER must be elevenlabs, gradium, sherpa-onnx or pocket".into()),
+        _ => {
+            Err("TTS_PROVIDER must be elevenlabs, gradium, sherpa-onnx, pocket or llamacpp".into())
+        }
     }
 }

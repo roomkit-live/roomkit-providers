@@ -7,6 +7,10 @@ mod diagnostics;
 mod install;
 mod loader;
 mod server;
+#[cfg(feature = "voice")]
+mod tts;
+#[cfg(feature = "voice")]
+pub use tts::LlamaCppTtsProvider;
 
 pub use config::LlamaCppConfig;
 

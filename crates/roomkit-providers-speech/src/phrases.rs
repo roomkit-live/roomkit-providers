@@ -1,18 +1,20 @@
-//! Feed native models a phrase while the LLM is writing the next one.
+//! Feed speech models a phrase while the LLM is writing the next one.
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
 };
 use roomkit::ChannelError;
 
-pub(super) fn has_speech(text: &str) -> bool {
+/// Whether a phrase contains more than punctuation and whitespace.
+pub fn has_speech(text: &str) -> bool {
     text.chars()
         .any(|c| !c.is_whitespace() && !",.!?…;:«»“”".contains(c))
 }
 
 type Text<'a> = BoxStream<'a, Result<String, ChannelError>>;
 
-pub(super) fn phrases(input: Text<'_>) -> Text<'_> {
+/// Yield speakable phrases without waiting for the input to close.
+pub fn phrases(input: Text<'_>) -> Text<'_> {
     stream::try_unfold(
         (input, String::new(), false),
         |(mut input, mut buf, mut ended)| async move {

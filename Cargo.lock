@@ -5456,10 +5456,12 @@ dependencies = [
  "futures-util",
  "nix 0.32.0",
  "reqwest 0.13.5",
+ "roomkit",
  "roomkit-ai",
  "roomkit-providers-client",
  "roomkit-providers-http",
  "roomkit-providers-openai",
+ "roomkit-providers-speech",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -5663,11 +5665,11 @@ dependencies = [
 name = "roomkit-providers-sherpa-onnx"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
  "futures-util",
  "num2words",
  "piper-plus-g2p",
  "roomkit",
+ "roomkit-providers-speech",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -5704,6 +5706,16 @@ dependencies = [
  "roomkit",
  "sherpa-onnx-sys",
  "tracing",
+]
+
+[[package]]
+name = "roomkit-providers-speech"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "roomkit",
+ "tokio",
 ]
 
 [[package]]

@@ -10,9 +10,12 @@ publish.workspace = true
 readme = "README.md"
 
 [features]
+voice = ["dep:roomkit", "dep:roomkit-providers-speech", "reqwest/json"]
 replay = ["roomkit-providers-openai/replay"]
 
 [dependencies]
+roomkit = { workspace = true, optional = true }
+roomkit-providers-speech = { path = "../roomkit-providers-speech", optional = true }
 roomkit-ai.workspace = true
 roomkit-providers-openai = { version = "0.1.0-alpha.1", path = "../roomkit-providers-openai" }
 roomkit-providers-client.workspace = true

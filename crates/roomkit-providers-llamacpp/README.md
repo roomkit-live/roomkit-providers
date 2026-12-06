@@ -34,3 +34,22 @@ Run the example with a local file, optionally followed by a server executable:
 ```sh
 cargo run -p roomkit-providers-llamacpp --example managed_gguf -- /models/local.gguf
 ```
+
+## Speech from an HTTP server
+
+Enable the `voice` feature to use `LlamaCppTtsProvider::new(base_url, model)`
+with an existing llama-server that serves a speech model. It requests mono
+PCM16 from `POST /v1/audio/speech` and reads the server's sample rate. A voice
+channel can start playing the first phrase while its LLM is still writing.
+Interrupting playback drops the active HTTP stream. The server keeps running.
+
+Select the TTS independently of the conversation model in the voice example:
+
+```sh
+TTS_PROVIDER=llamacpp TTS_BASE_URL=http://localhost:8081/v1 TTS_MODEL=drama3 \
+  cargo run -p roomkit-providers-examples --features local-audio \
+  --example voice_channel -- --sample-local-tts sample.wav
+```
+
+Use the same three variables with your usual `voice_channel --profile` command
+to speak through a headset. A server on another machine can use its LAN address.

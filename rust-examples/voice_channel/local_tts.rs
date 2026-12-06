@@ -51,10 +51,12 @@ pub(super) async fn sample(path: &std::path::Path) -> Result<(), ChannelError> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     use std::{env, io::Write, time::Instant};
     let name = env::var("TTS_PROVIDER").unwrap_or_else(|_| "sherpa-onnx".into());
-    if !matches!(name.as_str(), "pocket" | "sherpa-onnx") {
-        return Err("choose TTS_PROVIDER=pocket or sherpa-onnx for a local sample".into());
+    if !matches!(name.as_str(), "pocket" | "sherpa-onnx" | "llamacpp") {
+        return Err(
+            "choose TTS_PROVIDER=pocket, sherpa-onnx or llamacpp for a local sample".into(),
+        );
     }
-    let tts = open(&name)?;
+    let tts = super::speech::synthesizer(&name)?;
     let start = Instant::now();
     tts.warmup().await?;
     let loaded = start.elapsed();

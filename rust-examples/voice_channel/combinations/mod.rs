@@ -218,6 +218,7 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
     for (stt, tts, expected_stt, expected_tts) in [
         ("gradium", "elevenlabs", "GradiumSTT", "ElevenLabsTTS"),
         ("deepgram", "gradium", "DeepgramSTT", "GradiumTTS"),
+        ("gradium", "llamacpp", "GradiumSTT", "LlamaCppTTS"),
         ("gradium", "gradium", "GradiumSTT", "GradiumTTS"),
     ] {
         let mut child = std::process::Command::new(env::current_exe().unwrap());
@@ -241,6 +242,11 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         if stt == "gradium" {
             child.env("VOICE_VAD", "energy");
         }
+        if tts == "llamacpp" {
+            child
+                .env("TTS_BASE_URL", "http://localhost:8081/v1")
+                .env("TTS_MODEL", "speech");
+        }
         if tts == "elevenlabs" {
             child.env("ELEVENLABS_API_KEY", "fixture");
         }
@@ -250,14 +256,14 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
 
 #[cfg(feature = "sherpa-onnx")]
 #[tokio::test]
-#[ignore = "requires installed local STT, GGUF and TTS models and SHERPA_STT_TEST_PCM"]
+#[ignore = "requires local STT and GGUF, the selected TTS and SHERPA_STT_TEST_PCM"]
 async fn offline_french_voice_agent() -> Result<(), ChannelError> {
     let pcm = std::fs::read(env::var("SHERPA_STT_TEST_PCM")?)?;
     let speaker = Arc::new(MockRealtimeTransport::new());
     let options = speech::options(Arc::<MockRealtimeTransport>::clone(&speaker), None)?;
     assert!(matches!(
         options.tts.as_ref().unwrap().name(),
-        "PocketTTS" | "SherpaOnnxTTS"
+        "PocketTTS" | "SherpaOnnxTTS" | "LlamaCppTTS"
     ));
     assert_eq!(env::var("STT_PROVIDER")?, "sherpa-onnx");
     assert_eq!(

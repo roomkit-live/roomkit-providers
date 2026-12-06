@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-base64.workspace = true
+roomkit-providers-speech = { path = "../roomkit-providers-speech" }
 num2words = "1.2"
 piper-plus-g2p = { version = "=0.5.4", default-features = false, features = ["french"] }
 futures-util.workspace = true

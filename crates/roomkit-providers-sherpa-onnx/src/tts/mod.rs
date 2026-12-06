@@ -2,8 +2,6 @@
 mod french;
 mod kokoro;
 pub use french::spoken_numbers;
-mod phrases;
-mod wav;
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
@@ -14,6 +12,7 @@ use roomkit::{
     model::AudioContent,
     voice::{AudioChunk, TtsContext, TtsProvider, VoiceFuture},
 };
+use roomkit_providers_speech::{collect_wav, finish_audio, has_speech, phrases};
 use sherpa_onnx::{GenerationConfig, OfflineTts, OfflineTtsConfig, OfflineTtsModelConfig};
 use std::{fmt, path::Path, sync::Arc};
 use tokio::sync::{Mutex, mpsc};
@@ -115,9 +114,7 @@ impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
             let rate = u32::try_from(engine.sample_rate())?;
             let (text, config) = model.request(text, &voice, engine.num_speakers())?;
             // Some models bypass the text frontend with precomputed phonemes or tokens.
-            if config.phoneme_codepoints.is_none()
-                && config.tokens.is_none()
-                && !phrases::has_speech(&text)
+            if config.phoneme_codepoints.is_none() && config.tokens.is_none() && !has_speech(&text)
             {
                 return Ok(());
             }
@@ -161,28 +158,11 @@ impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
             return stream::once(async move { Err(err) }).boxed();
         }
         let voice = selected.to_owned();
-        let audio = phrases::phrases(text)
+        let audio = phrases(text)
             .and_then(move |phrase| self.phrase(phrase, voice.clone()))
             .try_flatten()
             .boxed();
-        let rate = self.model.sample_rate();
-        stream::try_unfold((audio, Some(rate)), |(mut audio, last_rate)| async move {
-            let Some(rate) = last_rate else {
-                return Ok(None);
-            };
-            if let Some(chunk) = audio.try_next().await? {
-                let rate = chunk.sample_rate;
-                Ok(Some((chunk, (audio, Some(rate)))))
-            } else {
-                let end = AudioChunk {
-                    sample_rate: rate,
-                    is_final: true,
-                    ..AudioChunk::new(Vec::new().into())
-                };
-                Ok(Some((end, (audio, None))))
-            }
-        })
-        .boxed()
+        finish_audio(audio, self.model.sample_rate())
     }
 }
 #[expect(
@@ -227,10 +207,7 @@ impl<M: SpeechModel> TtsProvider for SherpaOnnxTtsProvider<M> {
         text: &'a str,
         voice: Option<&'a str>,
     ) -> VoiceFuture<'a, AudioContent> {
-        Box::pin(wav::collect(
-            self.synthesize_stream(text, voice, None),
-            text,
-        ))
+        Box::pin(collect_wav(self.synthesize_stream(text, voice, None), text))
     }
     fn synthesize_stream<'a>(
         &'a self,

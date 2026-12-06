@@ -1,7 +1,11 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::TryStreamExt;
 use roomkit::{ChannelError, model::AudioContent};
-pub(super) async fn collect(
+/// Collect a mono PCM16 stream into a playable WAV data URL.
+///
+/// # Errors
+/// Propagates stream errors and rejects invalid WAV lengths or rates.
+pub async fn collect_wav(
     mut stream: super::Audio<'_>,
     text: &str,
 ) -> Result<AudioContent, ChannelError> {

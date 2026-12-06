@@ -6,6 +6,7 @@ nothing has been released yet.
 ## Unreleased
 
 - Update Uzu to 0.7.10. Linux source builds can opt into its experimental Vulkan backend.
+- The llama.cpp provider supports streaming speech from an existing HTTP server in the Rust voice channel.
 
 - Uzu accepts image attachments and tool screenshots for vision-capable Mirai checkpoints and reports image support per model.
 - Uzu honors an explicit context window, including the full Qwen4-35B-A3B-M window when its bundled speculative decoder has a smaller limit.

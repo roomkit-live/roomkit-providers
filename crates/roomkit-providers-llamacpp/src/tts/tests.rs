@@ -1,0 +1,102 @@
+use super::*;
+use axum::{
+    Json, Router,
+    body::{Body, Bytes},
+    http::Response,
+    routing::post,
+};
+use futures_util::stream;
+use serde_json::{Value, json};
+use std::convert::Infallible;
+use tokio::{net::TcpListener, sync::mpsc};
+
+#[tokio::test]
+async fn speaks_before_text_or_audio_ends_and_releases_the_http_body_on_interrupt() {
+    let (calls, mut received) = mpsc::unbounded_channel();
+    let route = post(move |Json(body): Json<Value>| {
+        let calls = calls.clone();
+        async move {
+            let (send, rx) = mpsc::channel::<Bytes>(3);
+            calls.send((body, send)).unwrap();
+            let bytes = stream::unfold(rx, |mut rx| async move {
+                rx.recv().await.map(|b| (Ok::<_, Infallible>(b), rx))
+            });
+            Response::builder()
+                .header(
+                    "content-type",
+                    "audio/pcm;rate=44100;encoding=signed-int;bits=16",
+                )
+                .body(Body::from_stream(bytes))
+                .unwrap()
+        }
+    });
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        axum::serve(listener, Router::new().route("/v1/audio/speech", route))
+            .await
+            .unwrap();
+    });
+    let tts = LlamaCppTtsProvider::new(&base, "test-model").unwrap();
+    let open_text = stream::once(async { Ok("Hello!".to_owned()) })
+        .chain(stream::pending())
+        .boxed();
+    let mut audio = tts.synthesize_stream_input(open_text, None, None);
+    let peer = async {
+        let (call, send) = received.recv().await.unwrap();
+        assert_eq!(
+            call,
+            json!({"model":"test-model","input":"Hello!","stream_format":"audio","response_format":"pcm"})
+        );
+        send.send(Bytes::from_static(&[1])).await.unwrap();
+        send.send(Bytes::from_static(&[2])).await.unwrap();
+        send
+    };
+    let (first, send) = tokio::join!(audio.try_next(), peer);
+    let first = first.unwrap().unwrap();
+    assert_eq!(first.sample_rate, 44_100);
+    assert_eq!(first.data.as_ref(), &[1, 2]);
+    assert!(!first.is_final);
+    drop(audio);
+    send.closed().await;
+    let next = tts
+        .synthesize_stream("Next", Some("reader"), None)
+        .try_collect::<Vec<_>>();
+    let peer = async {
+        let (call, send) = received.recv().await.unwrap();
+        assert_eq!(call["input"], "Next");
+        assert_eq!(call["voice"], "reader");
+        send.send(Bytes::from_static(&[5, 6])).await.unwrap();
+    };
+    let (frames, ()) = tokio::join!(next, peer);
+    let frames = frames.unwrap();
+    assert_eq!(frames[0].data.as_ref(), &[5, 6]);
+    assert_eq!(frames.len(), 2);
+    assert!(frames[1].data.is_empty() && frames[1].is_final);
+    assert_eq!(frames[1].sample_rate, 44_100);
+    server.abort();
+}
+
+#[tokio::test]
+async fn rejects_truncated_or_mislabeled_audio() {
+    for (kind, body) in [
+        ("audio/pcm;rate=44100", vec![1]),
+        ("audio/pcm;rate=44100", vec![]),
+        ("audio/pcm", vec![1, 2]),
+        ("audio/pcm;rate=24000;bits=32", vec![1, 2]),
+        ("audio/pcm;rate=48000;channels=2", vec![1, 2]),
+        ("application/json", vec![1, 2]),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1/", listener.local_addr().unwrap());
+        let route = post(move || async move { ([("content-type", kind)], body) });
+        let task = tokio::spawn(async move {
+            axum::serve(listener, Router::new().route("/v1/audio/speech", route))
+                .await
+                .unwrap();
+        });
+        let tts = LlamaCppTtsProvider::new(&base, "tts").unwrap();
+        assert!(tts.synthesize("test", None).await.is_err(), "{kind}");
+        task.abort();
+    }
+}
