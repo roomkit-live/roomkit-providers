@@ -457,6 +457,8 @@ Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural 
 For TEN-VAD, `TEN_VAD_THRESHOLD=0.5` raises the speech probability required for onset from its default of 0.35.
 The local detector ends a turn after 500 ms of silence. Each utterance opens its own recognition stream.
 In `--profile`, “Local speech start” and “Local speech end” mark the boundaries used by the channel.
+With local VAD, build the example with the additional `smart-turn` feature and set `VOICE_TURN_DETECTOR=smart-turn` to judge whether the speaker has finished. The default silence wait after an incomplete decision is 1500 ms. The profile prints each decision, inference time and release after silence. See the [Smart Turn provider](crates/roomkit-providers-smart-turn/README.md) for model and runtime setup.
+
 Unset `VOICE_VAD` to use the recognizer's continuous turn detection.
 
 To profile an interrupted greeting, start a fresh process with `--profile`. Speak over the greeting, then ask the same short question twice more in that session. Each line uses milliseconds on the same monotonic clock. At startup, Deepgram reports its model and endpoint settings.
