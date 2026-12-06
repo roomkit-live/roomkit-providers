@@ -110,18 +110,21 @@ impl Resources {
         room: Option<&str>,
         messages: &mut Vec<ChatMessage>,
         tools: &tools::Tools<'_>,
-    ) -> Option<CachedChat> {
-        let room = room?;
-        let (previous, chat) = self.idle.lock().await.take()?;
+    ) -> Result<CachedChat, serde_json::Value> {
+        let room = room.ok_or_else(|| serde_json::json!({"reason":"no_room"}))?;
+        let (previous, chat) = self
+            .idle
+            .lock()
+            .await
+            .take()
+            .ok_or_else(|| serde_json::json!({"reason":"no_session"}))?;
         if previous != room {
-            return None;
+            return Err(serde_json::json!({"reason":"different_room"}));
         }
         let history = chat.session.messages().await;
-        if !history::extends(messages, &history, &chat.tool_replies, tools) {
-            return None;
-        }
+        history::check_extension(messages, &history, &chat.tool_replies, tools)?;
         messages.drain(..history.len());
-        Some(chat)
+        Ok(chat)
     }
 }
 
@@ -316,16 +319,23 @@ impl Runtime {
                     let room = context.room.as_ref().map(|r| r.room.id.as_str())
                         .or_else(|| context.metadata.get("uzu_session_id").and_then(|id| id.as_str()));
                     let reply_index = messages.len();
-                    let mut chat = match resources.resume(room, &mut messages, &tools).await {
-                        Some(chat) => chat,
-                        None => CachedChat {
+                    let (mut chat, miss) = match resources.resume(room, &mut messages, &tools).await {
+                        Ok(chat) => (chat, None),
+                        Err(reason) => (CachedChat {
                             session: engine.chat_with_instance(instance).await.map_err(error)?,
                             tool_replies: Vec::new(),
-                        },
+                        }, Some(reason)),
                     };
                     let replies = chat.session.reply_with_stream(messages, settings).await;
                     let _cancel = replies.cancel_token().into_inner().drop_guard();
-                    let done = turn::read(&replies, &config.model, &tools, multiple, &out).await?;
+                    let mut done = turn::read(&replies, &config.model, &tools, multiple, &out).await?;
+                    // A compatible message history can still be re-prefilled by the SDK
+                    // when its rendered tokens or image prefix differ.
+                    let miss = miss.or_else(|| (done.usage.get("cache_read_input_tokens").and_then(serde_json::Value::as_u64) == Some(0))
+                        .then(|| serde_json::json!({"reason":"native_reprefill"})));
+                    if let Some(reason) = miss {
+                        done.metadata.insert("uzu_cache_miss".into(), reason);
+                    }
                     if let Some(room) = room {
                         // EOF follows SDK history finalization and its transition back to Idle.
                         if replies.next().await.is_none() {

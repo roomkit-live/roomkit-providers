@@ -3,52 +3,79 @@ use uzu::types::session::chat::{ChatContentBlock, ChatMessage, ChatRole};
 
 use super::tools::Tools;
 
-pub(super) fn extends(
+/// The first incompatible message or native content block. Keep this diagnostic
+/// structural: messages can contain credentials, tool arguments and screenshots.
+pub(super) fn check_extension(
     request: &[ChatMessage],
     history: &[ChatMessage],
     tool_replies: &[usize],
     tools: &Tools<'_>,
-) -> bool {
+) -> Result<(), serde_json::Value> {
+    use serde_json::json;
+
     if history.is_empty() || request.len() <= history.len() {
-        return false;
+        return Err(
+            json!({"reason": "not_an_extension", "stored": history.len(), "sent": request.len()}),
+        );
     }
     for (index, (stored, sent)) in history.iter().zip(request).enumerate() {
-        if stored.role != sent.role || stored.metadata != sent.metadata {
-            return false;
+        if stored.role != sent.role {
+            return Err(
+                json!({"reason":"role", "message":index, "stored":role_kind(&stored.role), "sent":role_kind(&sent.role)}),
+            );
+        }
+        if stored.metadata != sent.metadata {
+            return Err(json!({"reason":"message_metadata", "message":index}));
         }
         // As in Uzu's chat server, an echoed assistant reply may omit its reasoning.
         let omit_reasoning =
             sent.role == ChatRole::Assistant {} && !sent.content.iter().any(is_reasoning);
         let mut echoed = sent.content.iter();
-        for original in stored
+        for (part, original) in stored
             .content
             .iter()
             .filter(|b| !(omit_reasoning && is_reasoning(b)))
+            .enumerate()
         {
-            let Some(echo) = echoed.next() else {
-                return false;
-            };
-            if original == echo {
+            let echo = echoed.next();
+            if echo == Some(original) {
                 continue;
             }
             // The session keeps the model's markup. RoomKit echoes our schema-typed call.
             // Only replies we actually generated may differ in this way.
             if let (
                 ChatContentBlock::ToolCall { value },
-                ChatContentBlock::ToolCall { value: typed },
+                Some(ChatContentBlock::ToolCall { value: typed }),
             ) = (original, echo)
                 && tool_replies.binary_search(&index).is_ok()
                 && tools.typed_call(value) == *typed
             {
                 continue;
             }
-            return false;
+            return Err(
+                json!({"reason":"content", "message":index, "part":part, "role":role_kind(&stored.role),
+                "stored":original.get_type(), "sent":echo.map(ChatContentBlock::get_type)}),
+            );
         }
-        if echoed.next().is_some() {
-            return false;
+        if let Some(extra) = echoed.next() {
+            return Err(
+                json!({"reason":"content", "message":index, "part":sent.content.len() - echoed.len() - 1,
+                "role":role_kind(&stored.role), "stored":null, "sent":extra.get_type()}),
+            );
         }
     }
-    true
+    Ok(())
+}
+
+fn role_kind(role: &ChatRole) -> &str {
+    match role {
+        ChatRole::User {} => "user",
+        ChatRole::Assistant {} => "assistant",
+        ChatRole::System {} => "system",
+        ChatRole::Developer {} => "developer",
+        ChatRole::Tool {} => "tool",
+        ChatRole::Custom { .. } => "custom",
+    }
 }
 
 fn is_reasoning(block: &ChatContentBlock) -> bool {
@@ -63,7 +90,7 @@ mod tests {
     fn only_omitted_assistant_reasoning_may_differ_on_a_continuation() {
         let tools = Tools::declare(&[], &mut Vec::new());
         let matches = |request: &[ChatMessage], history: &[ChatMessage]| {
-            extends(request, history, &[], &tools)
+            check_extension(request, history, &[], &tools).is_ok()
         };
         let q = ChatMessage::user().with_text("How many?".into());
         let plain = ChatMessage::assistant().with_text("Two".into());
@@ -87,6 +114,23 @@ mod tests {
             &[ChatMessage::user().with_text("Edited".into()), reply, q],
             &history
         ));
+    }
+
+    #[test]
+    fn a_miss_identifies_the_first_changed_block_without_its_contents() {
+        let tools = Tools::declare(&[], &mut Vec::new());
+        let q = ChatMessage::user().with_text("private input".into());
+        let stored = ChatMessage::assistant()
+            .with_reasoning("private thought".into())
+            .with_text("private answer".into());
+        let sent = ChatMessage::assistant().with_text("different answer".into());
+        let miss = check_extension(&[q.clone(), sent, q.clone()], &[q, stored], &[], &tools);
+        assert_eq!(
+            miss,
+            Err(serde_json::json!({
+                "reason":"content", "message":1, "part":0, "role":"assistant", "stored":"text", "sent":"text"
+            }))
+        );
     }
 
     #[test]
@@ -114,12 +158,13 @@ mod tests {
         let result = ChatMessage::tool().with_text("Sample found".into());
         let history = [query.clone(), raw.clone(), result.clone()];
         let matches = |echo, indexes: &[usize]| {
-            extends(
+            check_extension(
                 &[query.clone(), echo, result.clone(), query.clone()],
                 &history,
                 indexes,
                 &tools,
             )
+            .is_ok()
         };
         assert!(matches(raw, &[]));
         assert!(matches(typed.clone(), &[1]));
