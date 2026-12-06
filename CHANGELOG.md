@@ -15,6 +15,8 @@ nothing has been released yet.
 
 ### Fixed
 
+- The headset example registers its caller and configures System One for a one-to-one conversation. Greetings and direct questions can start a spoken reply without the assistant’s name.
+
 - Uzu reuses the conversation cache after a generated tool call when RoomKit sends back the typed arguments, such as a numeric timeout.
 
 - The local voice example keeps real tool calls in conversation history, isolates returned task results and filters inline reasoning tags before synthesis. Its profiler distinguishes model latency from background result playback. The weather tool groups temperatures, precipitation and sky conditions by local forecast date and accepts a requested period.

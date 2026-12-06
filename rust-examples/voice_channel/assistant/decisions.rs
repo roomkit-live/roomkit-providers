@@ -1,9 +1,10 @@
 //! Optional local System One model for the voice channel's speaking policy.
+mod headset;
 use roomkit::{
     ChannelError, HookOptions, HookTrigger, RoomKit,
     model::{HookResult, RoomContext, hook::AllowOptions},
 };
-use roomkit_ai::{ClassifierSpeakPolicy, ClassifierSpeakPolicyOptions, SpeakPolicy};
+use roomkit_ai::{ClassifierSpeakPolicy, SpeakPolicy};
 use roomkit_providers_llamacpp::{LlamaCppClassifier, LlamaCppConfig};
 use std::{env, sync::Arc};
 
@@ -31,12 +32,12 @@ pub(super) async fn selected(kit: &RoomKit) -> Result<Option<Arc<dyn SpeakPolicy
     };
     classifier.start().await?;
     let name = env::var("VOICE_ASSISTANT_NAME").unwrap_or_else(|_| "Claude".into());
-    println!("Speaking policy | llama.cpp System One | {model} | listening for {name}");
+    println!("Speaking policy | llama.cpp System One | {model} | headset conversation with {name}");
     observe(kit)?;
     Ok(Some(Arc::new(ClassifierSpeakPolicy::new(
         Arc::new(classifier),
         &name,
-        ClassifierSpeakPolicyOptions::default(),
+        headset::options(),
     )?)))
 }
 
@@ -56,3 +57,6 @@ fn observe(kit: &RoomKit) -> Result<(), ChannelError> {
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

@@ -6,7 +6,7 @@ use super::*;
 use bytes::Bytes;
 use peers::Vendor;
 use roomkit::{
-    VoiceChannelOptions,
+    ConversationStore, VoiceChannelOptions,
     voice::{AudioChunk, SttProvider, TtsProvider},
 };
 use roomkit_ai::{AiChannel, AiChannelOptions, MockAiProvider, MockAiProviderOptions};
@@ -166,13 +166,13 @@ async fn replay_room(
     let link = kit
         .attach_channel(&room, &voice_id, AttachChannelOptions::default())
         .await?;
-    let session = Arc::new(VoiceSession::new(
-        "headset".into(),
-        room.clone(),
-        ParticipantId::new("caller")?,
-        voice_id,
-        VoiceSessionOptions::default(),
-    ));
+    let session = headset_session(kit, &room, voice_id).await?;
+    let roster = kit.store().list_participants(&room).await?;
+    assert_eq!(roster.len(), 1);
+    assert_eq!(
+        roster.first().map(|caller| &caller.id),
+        Some(&session.participant_id)
+    );
     let input = voice.bind_session(session, &room, link)?;
     let frames = if local_vad {
         vec![500i16.to_le_bytes().repeat(1280), vec![0; 17_920]]
@@ -293,13 +293,7 @@ async fn offline_french_voice_agent() -> Result<(), ChannelError> {
     let binding = kit
         .attach_channel(&room, &voice_id, AttachChannelOptions::default())
         .await?;
-    let session = Arc::new(VoiceSession::new(
-        "headset".into(),
-        room.clone(),
-        ParticipantId::new("caller")?,
-        voice_id,
-        VoiceSessionOptions::default(),
-    ));
+    let session = headset_session(&kit, &room, voice_id).await?;
     let input = voice.bind_session(session, &room, binding)?;
     for samples in pcm.chunks(640) {
         input

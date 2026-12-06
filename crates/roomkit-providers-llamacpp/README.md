@@ -98,8 +98,11 @@ export CLASSIFIER=llamacpp CLASSIFIER_MODEL=LiquidAI/d1-2B-GGUF:Q8_0
 ```
 
 The voice example uses the classifier to decide whether the assistant should
-speak. Set `VOICE_ASSISTANT_NAME` to the name the caller uses (default
-`Claude`). For an existing decision server, set `CLASSIFIER_BASE_URL` to its
+speak. On the headset a greeting or direct question can start the conversation
+without a wake word. Ask the assistant to listen for a while to keep it quiet.
+A direct question while listening can get one answer. Explicit permission to
+speak again resumes normal conversation. Set `VOICE_ASSISTANT_NAME` to choose
+the assistant’s name (default `Claude`). For an existing decision server, set `CLASSIFIER_BASE_URL` to its
 API base including `/v1` and `CLASSIFIER_MODEL` to its served alias. Set
 `CLASSIFIER_SERVER_BINARY` to override the managed decision executable independently. Chat,
 recognition, synthesis and decisions can each use their own model and endpoint.

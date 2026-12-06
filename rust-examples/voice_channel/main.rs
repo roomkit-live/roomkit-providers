@@ -27,7 +27,7 @@ mod combinations;
 use roomkit::{
     AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions, VoiceChannel,
     framework_aware,
-    model::{ChannelId, ParticipantId},
+    model::{ChannelId, ParticipantId, RoomId},
     voice::{VoiceBackend, VoiceChannelSession, VoiceSession, VoiceSessionOptions},
 };
 use roomkit_providers_local_audio::LocalAudioBackend;
@@ -98,13 +98,7 @@ async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError
     let binding = kit
         .attach_channel(&room, &mic, AttachChannelOptions::default())
         .await?;
-    let session = Arc::new(VoiceSession::new(
-        "headset".into(),
-        room.clone(),
-        ParticipantId::new("caller")?,
-        mic,
-        VoiceSessionOptions::default(),
-    ));
+    let session = headset_session(&kit, &room, mic).await?;
     let input = voice.bind_session(Arc::clone(&session), &room, binding)?;
     let reminder = reminder_enabled.then(|| {
         Box::pin(reminder::on_first_reply(
@@ -116,6 +110,31 @@ async fn run(reminder_enabled: bool, profiling: bool) -> Result<(), ChannelError
     let stopped = input.wait().await;
     let closed = kit.close().await;
     conversation.and(stopped).and(closed.map_err(Into::into))
+}
+
+async fn headset_session(
+    kit: &RoomKit,
+    room: &RoomId,
+    mic: ChannelId,
+) -> Result<Arc<VoiceSession>, ChannelError> {
+    let caller = ParticipantId::new("caller")?;
+    kit.ensure_participant(
+        room,
+        &mic,
+        &caller,
+        roomkit::EnsureParticipantOptions {
+            display_name: Some("Caller".into()),
+            ..Default::default()
+        },
+    )
+    .await?;
+    Ok(Arc::new(VoiceSession::new(
+        "headset".into(),
+        room.clone(),
+        caller,
+        mic,
+        VoiceSessionOptions::default(),
+    )))
 }
 
 async fn listen(
