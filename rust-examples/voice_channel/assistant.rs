@@ -93,10 +93,11 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
 }
 
 async fn conversation_llama() -> Result<LlamaCpp, ChannelError> {
-    if let Ok(base) = env::var("LLM_BASE_URL") {
+    if let Some(base) = env::var_os("LLM_BASE_URL") {
+        let base = base.to_str().ok_or("LLM_BASE_URL must be valid UTF-8")?;
         let alias = env::var("LLM_MODEL")
             .map_err(|_| "set LLM_MODEL to the model alias served at LLM_BASE_URL")?;
-        let llm = LlamaCpp::connect(&base, &alias)?;
+        let llm = LlamaCpp::connect(base, &alias)?;
         println!("LLM | llama.cpp HTTP | {alias} (thinking off, budget 0 tokens)");
         return Ok(llm);
     }

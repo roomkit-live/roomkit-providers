@@ -130,7 +130,13 @@ async fn external_chat() -> Result<()> {
     remote.close().await;
     assert_eq!(owner.list_models().await?.len(), 1);
     assert_eq!(
-        remote.generate(&request).await?.tool_calls[0].name,
+        remote
+            .generate(&request)
+            .await?
+            .tool_calls
+            .first()
+            .ok_or("missing remote call")?
+            .name,
         "lookup"
     );
     owner.close().await;
