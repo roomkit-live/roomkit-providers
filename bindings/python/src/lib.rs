@@ -60,6 +60,10 @@ mod vendors;
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     runtime::install(module)?;
+    module.add(
+        "_uzu_vulkan",
+        cfg!(all(target_os = "linux", feature = "uzu-vulkan")),
+    )?;
     module.add_class::<provider::PythonProvider>()?;
     module.add_class::<stream::PythonStream>()?;
     vendor::register(module)?;

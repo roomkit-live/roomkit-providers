@@ -39,7 +39,7 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
     # The license and copyright notices are kept in this file.
     "r-efi-*": ("AUTHORS",),
     # The package and its sibling share the same upstream revision.
-    "shader-slang-sys-0.1.0": ("../shader-slang-0.1.0/LICENSE-MIT",),
+    "shader-slang-sys-0.1.0": ("../LICENSE-MIT",),
     "winapi-*-pc-windows-gnu-*": ("../winapi-0.3.9/LICENSE-MIT",),
     # Upstream publishes its license declaration at the end of its README.
     "eventsource-stream-0.2.3": ("README.md",),

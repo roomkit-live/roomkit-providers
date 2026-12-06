@@ -201,7 +201,10 @@ deny:
 	$(CARGO) deny $(DENY_FLAGS) check
 
 msrv:
-	$(CARGO) +$(MSRV) check --workspace --all-targets --all-features --locked
+	# Uzu's optional Vulkan engine requires Rust 1.98. Check the standard
+	# Linux provider at the workspace minimum and all other crates with every feature.
+	$(CARGO) +$(MSRV) check --workspace --exclude roomkit-providers-uzu --all-targets --all-features --locked
+	$(CARGO) +$(MSRV) check -p roomkit-providers-uzu --all-targets --locked
 	$(CARGO) +$(ENGINE_MSRV) check $(ENGINE_MSRV_CRATES) --all-targets --all-features --locked
 
 msrv-toolchain:
@@ -244,7 +247,7 @@ python-check:
 	MATURIN="$(MATURIN)" $(PYTHON) scripts/check-python.py
 
 python-msrv:
-	$(CARGO) +$(MSRV) check --manifest-path $(PYTHON_MANIFEST) --all-targets --all-features --locked
+	$(CARGO) +$(MSRV) check --manifest-path $(PYTHON_MANIFEST) --all-targets --features testing --locked
 
 # Rewrites the snapshot of the Python public API from a freshly built wheel.
 # The Python tests fail while the snapshot differs from the code: the commit

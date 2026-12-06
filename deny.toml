@@ -136,4 +136,4 @@ unknown-git = "deny"
 # pins: the events of the Buzz provider, built and verified as Block's relay
 # reads them.
 required-git-spec = "rev"
-allow-git = ["https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/jsonschema", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres", "https://github.com/block/buzz", "https://github.com/trymirai/uzu"]
+allow-git = ["https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/jsonschema", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres", "https://github.com/block/buzz", "https://github.com/trymirai/uzu", "https://github.com/FloatyMonkey/slang-rs"]

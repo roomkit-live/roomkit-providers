@@ -37,6 +37,7 @@ jobs:
           make no-network-test
       - name: Install ALSA development headers
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - uses: ./.github/actions/setup-slang
       - run: make fmt-check clippy test doc
 
   python:
@@ -80,6 +81,7 @@ jobs:
       # replay of the recorded cases against a local fake, a RoomKit agent,
       # cancellation, the event loop, the interpreter's exit and the API
       # snapshot.
+      - uses: ./.github/actions/setup-slang
       - run: make python-check
       - if: matrix.python == '3.12'
         run: make msrv-toolchain python-msrv
