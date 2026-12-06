@@ -17,6 +17,8 @@ from roomkit import (
     TextContent,
     WebSocketChannel,
 )
+from roomkit.models.context import RoomContext
+from roomkit.models.room import Room
 from roomkit.providers.ai import (
     AIContext,
     AIMessage,
@@ -48,6 +50,21 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaises(ValueError):
                 UzuConfig(**values)
+
+    @unittest.skipUnless(SUPPORTED_HOST, "requires a native Uzu build")
+    async def test_session_identity_crosses_without_room_data(self) -> None:
+        provider = Uzu(UzuConfig())
+        self.addAsyncCleanup(provider.close)
+        context = AIContext(metadata={"uzu_session_id": "explicit", "private": "secret"})
+        self.assertEqual(
+            json.loads(provider._request(context))["metadata"], {"uzu_session_id": "explicit"}
+        )
+        for room_id in ("first-room", "second-room"):
+            room = RoomContext(room=Room(id=room_id, metadata={"private": "secret"}))
+            asked = json.loads(provider._request(context.model_copy(update={"room": room})))
+            self.assertEqual(asked["metadata"], {"uzu_session_id": room_id})
+            self.assertNotIn("room", asked)
+        self.assertEqual(context.metadata["uzu_session_id"], "explicit")
 
     async def test_startup_is_lazy_and_unsupported_hosts_fail_at_construction(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
