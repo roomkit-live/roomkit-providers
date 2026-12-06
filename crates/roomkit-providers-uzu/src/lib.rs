@@ -57,6 +57,10 @@ pub struct UzuConfig {
     pub model: String,
     /// Directory for the registry and downloaded weights. Defaults to Uzu's cache.
     pub cache_dir: Option<String>,
+    /// Keep completed room sessions on disk across process restarts.
+    pub persist_kv_cache: bool,
+    /// Private directory for room checkpoints. Defaults to uzu-checkpoints under the model cache.
+    pub checkpoint_dir: Option<std::path::PathBuf>,
     /// Fetch missing weights during generation. Disable for applications with a model library.
     pub download_missing: bool,
     /// Explicit context capacity in tokens. None uses the native engine recommendation.
@@ -70,6 +74,8 @@ impl Default for UzuConfig {
         Self {
             model: DEFAULT_MODEL.into(),
             cache_dir: None,
+            persist_kv_cache: true,
+            checkpoint_dir: None,
             download_missing: true,
             context_window: None,
             max_tokens: 1024,
@@ -123,6 +129,13 @@ impl Uzu {
         {
             return Err(error("cache_dir must name a directory"));
         }
+        if config
+            .checkpoint_dir
+            .as_ref()
+            .is_some_and(|dir| dir.as_os_str().is_empty())
+        {
+            return Err(error("checkpoint_dir must name a directory"));
+        }
         if config.context_window == Some(0) {
             return Err(error("context_window must be positive"));
         }
@@ -138,6 +151,18 @@ impl Uzu {
             ))]
             vision: std::sync::OnceLock::new(),
         })
+    }
+
+    /// The file to erase with a conversation when durable checkpoints are enabled.
+    pub fn checkpoint_filename(room: &str) -> String {
+        use sha2::{Digest, Sha256};
+        use std::fmt::Write;
+        let mut name = String::with_capacity(67);
+        for byte in Sha256::digest(room.as_bytes()) {
+            let _ = write!(&mut name, "{byte:02x}");
+        }
+        name.push_str(".kv");
+        name
     }
 
     /// The label on failures of this provider.

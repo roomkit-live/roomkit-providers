@@ -1,5 +1,6 @@
 //! Lazy model acquisition and independent sessions over the loaded weights.
 
+mod checkpoint;
 mod context;
 mod history;
 mod library;
@@ -121,9 +122,7 @@ impl Resources {
         if previous != room {
             return Err(serde_json::json!({"reason":"different_room"}));
         }
-        let history = chat.session.messages().await;
-        history::check_extension(messages, &history, &chat.tool_replies, tools)?;
-        messages.drain(..history.len());
+        chat.extend(messages, tools).await?;
         Ok(chat)
     }
 }
@@ -319,12 +318,27 @@ impl Runtime {
                     let room = context.room.as_ref().map(|r| r.room.id.as_str())
                         .or_else(|| context.metadata.get("uzu_session_id").and_then(|id| id.as_str()));
                     let reply_index = messages.len();
+                    let file = checkpoint::path(config, room);
+                    let mut restored = false;
                     let (mut chat, miss) = match resources.resume(room, &mut messages, &tools).await {
                         Ok(chat) => (chat, None),
-                        Err(reason) => (CachedChat {
-                            session: engine.chat_with_instance(instance).await.map_err(error)?,
-                            tool_replies: Vec::new(),
-                        }, Some(reason)),
+                        Err(reason) => {
+                            let resume = if let Some(path) = file.as_deref() {
+                                checkpoint::restore(path, engine, instance, &mut messages, &tools).await
+                            } else {
+                                Ok(None)
+                            };
+                            match resume {
+                                Ok(Some(chat)) => {
+                                    restored = true;
+                                    (chat, None)
+                                }
+                                fallback => (CachedChat {
+                                    session: engine.chat_with_instance(instance).await.map_err(error)?,
+                                    tool_replies: Vec::new(),
+                                }, Some(fallback.err().unwrap_or(reason))),
+                            }
+                        }
                     };
                     let replies = chat.session.reply_with_stream(messages, settings).await;
                     let _cancel = replies.cancel_token().into_inner().drop_guard();
@@ -333,6 +347,9 @@ impl Runtime {
                     // when its rendered tokens or image prefix differ.
                     let miss = miss.or_else(|| (done.usage.get("cache_read_input_tokens").and_then(serde_json::Value::as_u64) == Some(0))
                         .then(|| serde_json::json!({"reason":"native_reprefill"})));
+                    if restored && let Some(tokens) = done.usage.get("cache_read_input_tokens").and_then(serde_json::Value::as_u64).filter(|n| *n > 0) {
+                        done.metadata.insert("uzu_checkpoint_restore".into(), serde_json::json!({"cached_tokens":tokens}));
+                    }
                     if let Some(reason) = miss {
                         done.metadata.insert("uzu_cache_miss".into(), reason);
                     }
@@ -341,6 +358,11 @@ impl Runtime {
                         if replies.next().await.is_none() {
                             if done.finish_reason == Some(FinishReason::ToolCalls) {
                                 chat.tool_replies.push(reply_index);
+                            } else if let Some(path) = file.as_deref()
+                                && let Err(err) = checkpoint::save(path, &chat).await
+                            {
+                                tracing::warn!(error = %err, "Could not save Uzu session checkpoint");
+                                done.metadata.insert("uzu_checkpoint_save_failed".into(), true.into());
                             }
                             *resources.idle.lock().await = Some((room.to_owned(), chat));
                         }

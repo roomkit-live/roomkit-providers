@@ -627,7 +627,7 @@
   },
   "roomkit_providers.llm.uzu.UzuConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "model='trymirai/Qwen3.5-0.8B-M'", "cache_dir=None", "max_tokens=1024"],
+    "__init__": ["def", "*", "model='trymirai/Qwen3.5-0.8B-M'", "cache_dir=None", "persist_kv_cache=True", "checkpoint_dir=None", "context_window=None", "max_tokens=1024"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.vertex.GeminiVertex": {

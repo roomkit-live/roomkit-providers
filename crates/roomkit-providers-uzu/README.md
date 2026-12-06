@@ -31,6 +31,19 @@ previous reasoning when echoing its reply. Callers without a RoomKit room
 snapshot can supply a stable, conversation-specific `metadata["uzu_session_id"]`.
 Concurrent generations get independent sessions.
 
+For requests with a room ID, completed turns also save a private checkpoint on disk.
+A new process can reuse it when the model and the request history match.
+By default checkpoints live in `uzu-checkpoints/` under the Mirai cache.
+Set `checkpoint_dir` to give an application its own directory, or set
+`persist_kv_cache=False` in Python (`false` in Rust) to use only the in-memory
+cache. The provider then skips both disk reads and writes. Existing files can
+be used again if persistence is re-enabled. Model weights use `cache_dir`
+independently.
+
+The native dependency is pinned to the
+[RoomKit checkpoint branch of Uzu](https://github.com/sboily/uzu/tree/feat/persistent-kv-cache)
+on both Metal and Vulkan.
+
 ### Image inputs
 
 The catalogue reports image support per checkpoint in `ModelInfo.supports_vision`. Qwen4-35B-A3B-M accepts image attachments and images returned by tools. Supply an `AIImagePart` with an inline base64 data URL, such as `data:image/png;base64,…`. The local engine reads the decoded bytes.

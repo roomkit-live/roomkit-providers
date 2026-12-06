@@ -42,11 +42,16 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
         models = {model.id for model in Uzu.available_models()}
         self.assertIn(UzuConfig().model, models)
         self.assertIn("trymirai/Qwen4-35B-A3B-M", models)
+        self.assertTrue(UzuConfig().persist_kv_cache)
+        config = UzuConfig(persist_kv_cache=False, checkpoint_dir="project-cache")
+        self.assertFalse(config.model_dump()["persist_kv_cache"])
+        self.assertEqual(config.model_dump()["checkpoint_dir"], "project-cache")
         for values in (
             {"model": "  "},
             {"max_tokens": 0},
             {"context_window": 0},
             {"cache_dir": ""},
+            {"checkpoint_dir": "  "},
         ):
             with self.assertRaises(ValueError):
                 UzuConfig(**values)

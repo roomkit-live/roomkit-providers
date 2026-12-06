@@ -13,6 +13,7 @@ readme = "README.md"
 vulkan = ["dep:uzu"]
 
 [dependencies]
+sha2.workspace = true
 roomkit-ai.workspace = true
 roomkit-providers-client.workspace = true
 serde = { workspace = true, features = ["derive"] }
@@ -27,10 +28,10 @@ tokio-util = { version = "0.7", default-features = false }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 objc2 = "0.6"
-uzu = { git = "https://github.com/trymirai/uzu", rev = "d024defc23c6d4b410b02c8eae889ef84409562a" }
+uzu = { git = "https://github.com/sboily/uzu", rev = "b14d824c7fbe61a5dedc55322fbc9b3b80418482" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-uzu = { git = "https://github.com/trymirai/uzu", rev = "d024defc23c6d4b410b02c8eae889ef84409562a", default-features = false, optional = true }
+uzu = { git = "https://github.com/sboily/uzu", rev = "b14d824c7fbe61a5dedc55322fbc9b3b80418482", default-features = false, optional = true }
 
 [lints]
 workspace = true
