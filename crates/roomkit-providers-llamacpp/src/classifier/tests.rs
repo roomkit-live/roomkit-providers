@@ -70,3 +70,11 @@ async fn managed_decision_distinguishes_a_request_from_a_request_for_silence() {
     }
     model.close().await.unwrap();
 }
+
+#[test]
+fn managed_decisions_use_the_configured_request_timeout() {
+    let mut config = LlamaCppConfig::new("model.gguf");
+    config.timeout = Duration::from_millis(800);
+    let model = LlamaCppClassifier::new(config).unwrap();
+    assert_eq!(model.timeout, Duration::from_millis(800));
+}

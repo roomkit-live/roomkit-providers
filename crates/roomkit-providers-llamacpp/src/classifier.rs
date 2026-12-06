@@ -32,7 +32,9 @@ impl LlamaCppClassifier {
     /// # Errors
     /// Returns an error for an invalid server or HTTP configuration.
     pub fn new(config: LlamaCppConfig) -> Result<Self, ClassifierError> {
-        Self::from_server(LlamaCpp::new(config).map_err(|e| ClassifierError::new(e.to_string()))?)
+        let timeout = config.timeout;
+        let server = LlamaCpp::new(config).map_err(|e| ClassifierError::new(e.to_string()))?;
+        Self::from_server(server, timeout)
     }
 
     /// Connect to an existing model alias under a llama.cpp API base including `/v1`.
@@ -42,11 +44,11 @@ impl LlamaCppClassifier {
     pub fn connect(base_url: &str, model: &str) -> Result<Self, ClassifierError> {
         Self::from_server(
             LlamaCpp::connect(base_url, model).map_err(|e| ClassifierError::new(e.to_string()))?,
+            Duration::from_secs(30),
         )
     }
 
-    fn from_server(server: LlamaCpp) -> Result<Self, ClassifierError> {
-        let timeout = Duration::from_secs(30);
+    fn from_server(server: LlamaCpp, timeout: Duration) -> Result<Self, ClassifierError> {
         let endpoint = roomkit_providers_client::endpoint::joined(&server.base_url(), "/systemone")
             .map_err(|_| ClassifierError::new("invalid llama.cpp decision URL"))?;
         let settings = Settings {

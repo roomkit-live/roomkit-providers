@@ -5,6 +5,7 @@ use axum::{
     http::Response,
     routing::post,
 };
+use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::stream;
 use serde_json::{Value, json};
 use std::convert::Infallible;
@@ -155,7 +156,7 @@ async fn one_reference_conditions_the_greeting_and_every_streamed_phrase() {
             .await
             .unwrap();
     });
-    let wav = b"RIFF0000WAVEfmt test data";
+    let wav = b"RIFF\x26\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\x3e\x00\x00\x00\x7d\x00\x00\x02\x00\x10\x00data\x02\x00\x00\x00\x11\x00";
     let tts = LlamaCppTtsProvider::new(&base, "drama")
         .unwrap()
         .with_speaker_reference(wav, "Hello there.")
@@ -176,4 +177,16 @@ async fn one_reference_conditions_the_greeting_and_every_streamed_phrase() {
     assert!(tts.synthesize("Conflict.", Some("reader")).await.is_err());
     assert!(!format!("{tts:?}").contains("Hello there."));
     task.abort();
+}
+
+#[test]
+fn rejects_empty_or_truncated_reference_data_before_synthesis() {
+    for wav in [
+        b"RIFF0000WAVEfmt test data".as_slice(),
+        b"RIFF\x0c\0\0\0WAVEdata\0\0\0\0",
+        b"RIFF\x0c\0\0\0WAVEdata\x10\0\0\0",
+    ] {
+        let tts = LlamaCppTtsProvider::new("http://localhost:8081/v1", "speech").unwrap();
+        assert!(tts.with_speaker_reference(wav, "Reference.").is_err());
+    }
 }

@@ -1,13 +1,14 @@
 //! Speech from a separately running llama-server.
 mod pcm;
+mod reference;
 #[cfg(test)]
 mod tests;
 
-use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{
     StreamExt, TryStreamExt,
     stream::{self, BoxStream},
 };
+use reference::SpeakerReference;
 use reqwest::{Client, Url};
 use roomkit::{
     ChannelError,
@@ -37,12 +38,6 @@ impl std::fmt::Debug for LlamaCppTtsProvider {
             .field("model", &self.model)
             .finish_non_exhaustive()
     }
-}
-
-#[derive(serde::Serialize)]
-struct SpeakerReference {
-    speaker_ref_b64: String,
-    speaker_ref_text: String,
 }
 
 #[derive(serde::Serialize)]
@@ -99,20 +94,7 @@ impl LlamaCppTtsProvider {
         wav: &[u8],
         transcript: &str,
     ) -> Result<Self, ChannelError> {
-        if wav.len() <= 12
-            || wav.len() > 12 * 1024 * 1024
-            || !wav.starts_with(b"RIFF")
-            || wav.get(8..12) != Some(b"WAVE")
-        {
-            return Err("expected a speaker reference WAV up to 12 MiB".into());
-        }
-        if transcript.trim().is_empty() {
-            return Err("the speaker reference needs its transcript".into());
-        }
-        self.reference = Some(SpeakerReference {
-            speaker_ref_b64: STANDARD.encode(wav),
-            speaker_ref_text: transcript.trim().to_owned(),
-        });
+        self.reference = Some(SpeakerReference::new(wav, transcript)?);
         Ok(self)
     }
 
