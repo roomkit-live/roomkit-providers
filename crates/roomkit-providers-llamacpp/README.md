@@ -100,5 +100,6 @@ export CLASSIFIER=llamacpp CLASSIFIER_MODEL=LiquidAI/d1-2B-GGUF:Q8_0
 The voice example uses the classifier to decide whether the assistant should
 speak. Set `VOICE_ASSISTANT_NAME` to the name the caller uses (default
 `Claude`). For an existing decision server, set `CLASSIFIER_BASE_URL` to its
-API base including `/v1` and `CLASSIFIER_MODEL` to its served alias. Chat,
+API base including `/v1` and `CLASSIFIER_MODEL` to its served alias. Set
+`CLASSIFIER_SERVER_BINARY` to override the managed decision executable independently. Chat,
 recognition, synthesis and decisions can each use their own model and endpoint.
