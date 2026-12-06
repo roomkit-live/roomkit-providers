@@ -24,7 +24,7 @@ installs the pinned server or runs an explicit binary. In Python, import
 `LlamaCpp` and `LlamaCppConfig` from `roomkit_providers.llm.llamacpp`.
 
 On Apple Silicon with macOS 27 or later, the [Uzu provider](crates/roomkit-providers-uzu/README.md)
-runs Qwen in process. Select Qwen4 with `Uzu(UzuConfig(model="trymirai/Qwen4-35B-A3B-M"))`.
+runs Qwen in process. Linux source builds can enable the experimental Vulkan backend. Select Qwen4 with `Uzu(UzuConfig(model="trymirai/Qwen4-35B-A3B-M"))`.
 RoomKit downloads the weights on first use and reuses them offline.
 
 DeepSeek, Kimi, MiniMax, xAI, Cerebras, Qwen, Meta, OpenRouter, LiteLLM, Azure

@@ -22,7 +22,7 @@ use uzu::{
     },
 };
 
-use super::{PLATFORM, UzuConfig, error};
+use super::{UzuConfig, error};
 
 #[derive(Default)]
 struct Resources {
@@ -154,16 +154,7 @@ async fn load(
     config: &UzuConfig,
 ) -> Result<context::Loaded, ProviderError> {
     if engine.model_path(model).await.is_none() {
-        if !config.download_missing {
-            // A separate library engine may have installed the model since the previous turn.
-            let state = engine.refresh_download_state(model).await.map_err(error)?;
-            if !matches!(state.phase, DownloadPhase::Downloaded {}) {
-                return Err(error(format!(
-                    "Mirai model {} is not installed. Install it in the model library before sending a message.",
-                    model.name()
-                )));
-            }
-        } else {
+        if config.download_missing {
             tracing::info!(model = %model.identifier, "Downloading Uzu model");
             let mut next = 10;
             library::download(engine, model, &CancellationToken::new(), |done, total| {
@@ -174,6 +165,15 @@ async fn load(
                 }
             })
             .await?;
+        } else {
+            // A separate library engine may have installed the model since the previous turn.
+            let state = engine.refresh_download_state(model).await.map_err(error)?;
+            if !matches!(state.phase, DownloadPhase::Downloaded {}) {
+                return Err(error(format!(
+                    "Mirai model {} is not installed. Install it in the model library before sending a message.",
+                    model.name()
+                )));
+            }
         }
     }
     context::load(engine, model, config.context_window).await
@@ -271,8 +271,9 @@ pub(super) struct Runtime {
 
 impl Runtime {
     pub(super) fn new() -> Result<Self, ProviderError> {
+        #[cfg(target_os = "macos")]
         if !objc2::available!(macos = 27.0) {
-            return Err(error(PLATFORM));
+            return Err(error(super::PLATFORM));
         }
         Ok(Self {
             resources: RwLock::default(),

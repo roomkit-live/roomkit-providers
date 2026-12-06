@@ -28,7 +28,7 @@ from roomkit.providers.ai import (
 from roomkit_providers import _native
 from roomkit_providers.llm.uzu import Uzu, UzuConfig
 
-SUPPORTED_HOST = (
+SUPPORTED_HOST = _native._uzu_vulkan or (
     sys.platform == "darwin"
     and platform.machine() == "arm64"
     and int(platform.mac_ver()[0].split(".")[0]) >= 27
@@ -113,7 +113,7 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(asked["metadata"], {"uzu_sampling": options, "api_key": "**********"})
 
 
-@unittest.skipUnless(SUPPORTED_HOST, "requires Apple Silicon and macOS 27 or later")
+@unittest.skipUnless(SUPPORTED_HOST, "requires a native Uzu build")
 @unittest.skipUnless(os.environ.get("ROOMKIT_UZU_TEST_CACHE"), "requires a cached Qwen3.5-0.8B-M")
 class UzuInferenceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:

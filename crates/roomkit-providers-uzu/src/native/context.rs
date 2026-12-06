@@ -80,7 +80,7 @@ fn target_directory_for(checkpoint: &Path, window: u32) -> Result<Option<TempDir
         return Ok(None);
     }
 
-    // Uzu 0.7.9 loads a "speculator" subdirectory automatically. A custom
+    // Uzu loads a "speculator" subdirectory automatically. A custom
     // capacity above its RoPE table exceeds the combined model limit.
     // Give Uzu the target checkpoint alone, without editing or copying weights.
     let dir = tempfile::Builder::new()
@@ -114,8 +114,8 @@ mod tests {
         .unwrap();
         fs::write(path.join("model.safetensors"), b"weights").unwrap();
         fs::create_dir(path.join("assets")).unwrap();
-        assert!(target_directory_for(path, 262144).unwrap().is_none());
-        let target = target_directory_for(path, 1048576).unwrap().unwrap();
+        assert!(target_directory_for(path, 262_144).unwrap().is_none());
+        let target = target_directory_for(path, 1_048_576).unwrap().unwrap();
         assert!(!target.path().join("speculator").exists());
         assert!(target.path().join("assets").is_dir());
         assert_eq!(

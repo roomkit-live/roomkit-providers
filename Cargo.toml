@@ -191,8 +191,6 @@ opt-level = 3
 [profile.dev.package.sha2]
 opt-level = 3
 
-# Uzu declares a Vulkan build tool through a git branch. This provider
-# builds Metal only. Resolve the unused compiler from its published crate
-# so fetching the workspace needs only immutable sources.
+# Pin Uzu's Linux shader compiler bindings, including their ARM c_char fix.
 [patch."https://github.com/trymirai/slang-rs.git"]
-shader-slang = "=0.1.0"
+shader-slang = { git = "https://github.com/FloatyMonkey/slang-rs", rev = "2e6d0c23aa2eadf79ed5ecd8ac5b5bcd57bc30f0" }

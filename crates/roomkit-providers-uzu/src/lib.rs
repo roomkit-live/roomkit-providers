@@ -1,4 +1,4 @@
-//! On-device text generation with Uzu on Apple Silicon.
+//! On-device text generation with Uzu on Metal or Vulkan.
 
 use std::fmt;
 
@@ -9,21 +9,34 @@ use roomkit_ai::{
 use roomkit_providers_client::stream;
 use serde::{Deserialize, Serialize};
 
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-mod apple;
-#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-use apple::Runtime;
-#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+#[cfg(any(
+    all(target_os = "macos", target_arch = "aarch64"),
+    all(target_os = "linux", feature = "vulkan")
+))]
+mod native;
+#[cfg(any(
+    all(target_os = "macos", target_arch = "aarch64"),
+    all(target_os = "linux", feature = "vulkan")
+))]
+use native::Runtime;
+#[cfg(not(any(
+    all(target_os = "macos", target_arch = "aarch64"),
+    all(target_os = "linux", feature = "vulkan")
+)))]
 enum Runtime {}
 
-#[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+#[cfg(not(any(
+    all(target_os = "macos", target_arch = "aarch64"),
+    all(target_os = "linux", feature = "vulkan")
+)))]
 impl Runtime {
     fn new() -> Result<Self, ProviderError> {
         Err(error(PLATFORM))
     }
 }
 
-const PLATFORM: &str = "Uzu requires an Apple Silicon Mac running macOS 27 or later";
+#[cfg(not(all(target_os = "linux", feature = "vulkan")))]
+const PLATFORM: &str = "Uzu requires an Apple Silicon Mac running macOS 27 or later, or a Linux build with the vulkan feature and a Vulkan 1.3 driver";
 const DEFAULT_MODEL: &str = "trymirai/Qwen3.5-0.8B-M";
 
 fn error(message: impl fmt::Display) -> ProviderError {
@@ -87,7 +100,10 @@ pub struct ManagedModel {
 pub struct Uzu {
     config: UzuConfig,
     runtime: Runtime,
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", feature = "vulkan")
+    ))]
     vision: std::sync::OnceLock<bool>,
 }
 
@@ -95,7 +111,7 @@ impl Uzu {
     /// Configure a provider. The first generation downloads and loads its model.
     ///
     /// # Errors
-    /// The configuration is invalid or the host cannot run the Metal backend.
+    /// The configuration is invalid or the host cannot run this Uzu build.
     pub fn new(config: UzuConfig) -> Result<Self, ProviderError> {
         if config.model.trim().is_empty() {
             return Err(error("model must name a Uzu chat model"));
@@ -116,7 +132,10 @@ impl Uzu {
         Ok(Self {
             config,
             runtime: Runtime::new()?,
-            #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+            #[cfg(any(
+                all(target_os = "macos", target_arch = "aarch64"),
+                all(target_os = "linux", feature = "vulkan")
+            ))]
             vision: std::sync::OnceLock::new(),
         })
     }
@@ -158,10 +177,13 @@ impl AiProvider for Uzu {
         })
         .collect()
     }
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", feature = "vulkan")
+    ))]
     fn supports_vision(&self) -> bool {
         *self.vision.get_or_init(|| {
-            apple::cached_vision(&self.config)
+            native::cached_vision(&self.config)
                 .or_else(|| self.catalog_entry().and_then(|m| m.supports_vision))
                 // Before the first registry refresh, allow an unknown checkpoint
                 // to receive images. Generation checks the actual model before loading it.
@@ -186,7 +208,10 @@ impl AiProvider for Uzu {
     fn generate_stream<'a>(&'a self, request: &'a AiContext) -> TextStream<'a> {
         stream::text(self.generate_structured_stream(request))
     }
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", feature = "vulkan")
+    ))]
     fn generate_structured_stream<'a>(&'a self, request: &'a AiContext) -> ProviderStream<'a> {
         roomkit_ai::checked_stream(
             self.runtime.events(&self.config, request),
@@ -195,15 +220,24 @@ impl AiProvider for Uzu {
             |_| None,
         )
     }
-    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
+    #[cfg(not(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", feature = "vulkan")
+    )))]
     fn generate_structured_stream<'a>(&'a self, _: &'a AiContext) -> ProviderStream<'a> {
         match self.runtime {}
     }
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", feature = "vulkan")
+    ))]
     async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError> {
         self.runtime.models(&self.config).await
     }
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(target_os = "linux", feature = "vulkan")
+    ))]
     async fn close(&self) {
         self.runtime.close().await;
     }

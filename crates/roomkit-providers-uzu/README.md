@@ -105,3 +105,13 @@ async fn ask() -> Result<String, ProviderError> {
 ```
 
 Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or later and Xcode 27 or later with the Metal toolchain. Applications using the prebuilt wheel only need the system frameworks.
+
+### Linux with Vulkan
+
+Uzu 0.7.10 offers an experimental Vulkan backend. Install a Vulkan 1.3 driver. Building the shaders requires libclang and either the Vulkan SDK (`VULKAN_SDK`) or Slang 2026.17 or later (`SLANG_DIR`). Add the `vulkan` feature to your Rust dependency, or build from this workspace:
+
+```sh
+cargo build --locked --release -p roomkit-providers-uzu --features vulkan
+```
+
+For Python, build the wheel from the repository root with `maturin build --locked --release --features uzu-vulkan`. Standard Linux builds omit the embedded engine. Use a dense checkpoint on Vulkan. Uzu 0.7.10 has no Vulkan kernel for mixture-of-experts models such as Qwen4-35B-A3B-M. See the [upstream Vulkan prerequisites](https://github.com/trymirai/uzu/blob/0.7.10/README.md#development).

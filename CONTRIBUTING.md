@@ -6,7 +6,7 @@ distinct from what is planned.
 
 ## Development environment
 
-Rustup selects the toolchain pinned in `rust-toolchain.toml`; the MSRV is 1.94.
+Rustup selects the toolchain pinned in `rust-toolchain.toml`; the MSRV is 1.94. Linux checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
 Install cargo-deny for dependency checks:
 
 ```sh

@@ -1,4 +1,4 @@
-"""On-device chat on Apple Silicon with the embedded Uzu engine."""
+"""On-device chat with the embedded Uzu engine."""
 
 from pydantic import Field, field_validator
 
@@ -25,4 +25,4 @@ class UzuConfig(Config, vendor="uzu"):
 
 
 class Uzu(Provider[UzuConfig], config=UzuConfig, metadata=("uzu_sampling",)):
-    """Download the selected model on first use and generate locally with Metal."""
+    """Download the selected model on first use and generate locally."""

@@ -501,8 +501,8 @@ dependencies = [
 
 [[package]]
 name = "backend-remote"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "async-openai",
  "futures",
@@ -582,8 +582,8 @@ dependencies = [
 
 [[package]]
 name = "bindings"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "convert_case 0.12.0",
  "heck",
@@ -1817,8 +1817,8 @@ dependencies = [
 
 [[package]]
 name = "download-manager"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "async-trait",
  "bindings",
@@ -2340,8 +2340,8 @@ dependencies = [
 
 [[package]]
 name = "hanashi"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "indexmap 2.14.2",
  "jiff 0.2.46",
@@ -3043,8 +3043,8 @@ dependencies = [
 
 [[package]]
 name = "json-transform"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "fancy-regex 0.19.2",
  "indexmap 2.14.2",
@@ -3109,8 +3109,8 @@ dependencies = [
 
 [[package]]
 name = "kanka"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "libc",
  "obfstr",
@@ -3119,8 +3119,8 @@ dependencies = [
 
 [[package]]
 name = "keisoku"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "bitflags 2.13.2",
  "kanka",
@@ -3136,8 +3136,8 @@ dependencies = [
 
 [[package]]
 name = "kiban"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -3564,8 +3564,8 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "nagare"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "bindings",
  "blake3",
@@ -3591,8 +3591,8 @@ dependencies = [
 
 [[package]]
 name = "nagare-macros"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -6312,8 +6312,7 @@ dependencies = [
 [[package]]
 name = "shader-slang"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5f87ca0837663794c1d9db2c8c9383832557605a354a60ae754c7e56015596b7"
+source = "git+https://github.com/FloatyMonkey/slang-rs?rev=2e6d0c23aa2eadf79ed5ecd8ac5b5bcd57bc30f0#2e6d0c23aa2eadf79ed5ecd8ac5b5bcd57bc30f0"
 dependencies = [
  "shader-slang-sys",
 ]
@@ -6321,8 +6320,7 @@ dependencies = [
 [[package]]
 name = "shader-slang-sys"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "279effb991b113c13e73108899aad05fabbf0d7a62b51c646ebad0512c40a1e3"
+source = "git+https://github.com/FloatyMonkey/slang-rs?rev=2e6d0c23aa2eadf79ed5ecd8ac5b5bcd57bc30f0#2e6d0c23aa2eadf79ed5ecd8ac5b5bcd57bc30f0"
 dependencies = [
  "bindgen",
 ]
@@ -6373,8 +6371,8 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shoji"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "bindings",
  "futures",
@@ -6986,8 +6984,8 @@ dependencies = [
 
 [[package]]
 name = "token-stream-parser"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "indexmap 2.14.2",
  "json-transform",
@@ -7590,8 +7588,8 @@ dependencies = [
 
 [[package]]
 name = "uzu"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "async-openai",
  "backend-remote",
@@ -7641,8 +7639,8 @@ dependencies = [
 
 [[package]]
 name = "uzu-engine"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "anyhow",
  "ash",
@@ -7694,8 +7692,8 @@ dependencies = [
 
 [[package]]
 name = "uzu-engine-macros"
-version = "0.7.9"
-source = "git+https://github.com/trymirai/uzu?rev=6298012e61648b73307826ada1c79a6d825b65b2#6298012e61648b73307826ada1c79a6d825b65b2"
+version = "0.7.10"
+source = "git+https://github.com/trymirai/uzu?rev=d024defc23c6d4b410b02c8eae889ef84409562a#d024defc23c6d4b410b02c8eae889ef84409562a"
 dependencies = [
  "quote",
  "syn 3.0.10",

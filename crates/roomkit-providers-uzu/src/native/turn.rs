@@ -48,11 +48,7 @@ fn flush_tool_images(messages: &mut Vec<ChatMessage>, images: &mut Vec<ChatConte
     }
 }
 
-pub(super) fn request(
-    context: &AiContext,
-    config: &UzuConfig,
-) -> Result<(Vec<ChatMessage>, ChatReplyConfig), ProviderError> {
-    let schema = schema_for_generate(context, true, false, "uzu")?;
+fn chat_messages(context: &AiContext) -> Result<Vec<ChatMessage>, ProviderError> {
     let mut messages = Vec::with_capacity(context.messages.len() + 1);
     if let Some(prompt) = &context.system_prompt {
         messages.push(ChatMessage::system().with_text(prompt.clone()));
@@ -153,6 +149,15 @@ pub(super) fn request(
         }
     }
     flush_tool_images(&mut messages, &mut tool_images);
+    Ok(messages)
+}
+
+pub(super) fn request(
+    context: &AiContext,
+    config: &UzuConfig,
+) -> Result<(Vec<ChatMessage>, ChatReplyConfig), ProviderError> {
+    let schema = schema_for_generate(context, true, false, "uzu")?;
+    let messages = chat_messages(context)?;
     let limit = context.max_tokens.unwrap_or(config.max_tokens);
     if limit == 0 {
         return Err(error("max_tokens must be positive"));

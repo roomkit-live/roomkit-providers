@@ -29,7 +29,7 @@ impl Uzu {
         let engine = resources.engine(&self.config).await?;
         let mut entries = Vec::new();
         for model in engine
-            .models()
+            .refresh_models()
             .await
             .map_err(error)?
             .into_iter()
@@ -54,7 +54,7 @@ impl Uzu {
                     .chain([model.identifier.clone()])
                     .collect(),
                 revision,
-                bytes: state.total_bytes.max(0) as u64,
+                bytes: state.total_bytes.max(0).cast_unsigned(),
                 installed,
                 context_window: info.context_window,
                 capabilities: info.capabilities,
@@ -125,8 +125,8 @@ pub(super) async fn download(
     }
     let initial = engine.ready_download_state(model).await.map_err(error)?;
     progress(
-        initial.downloaded_bytes.max(0) as u64,
-        initial.total_bytes.max(0) as u64,
+        initial.downloaded_bytes.max(0).cast_unsigned(),
+        initial.total_bytes.max(0).cast_unsigned(),
     );
     if matches!(initial.phase, DownloadPhase::Downloaded {}) {
         return Ok(());
@@ -146,8 +146,8 @@ pub(super) async fn download(
         };
         let Some(state) = state else { break };
         progress(
-            state.downloaded_bytes.max(0) as u64,
-            state.total_bytes.max(0) as u64,
+            state.downloaded_bytes.max(0).cast_unsigned(),
+            state.total_bytes.max(0).cast_unsigned(),
         );
         if matches!(state.phase, DownloadPhase::Locked { .. }) {
             return Err(error("Another process is downloading this model"));
@@ -159,7 +159,11 @@ pub(super) async fn download(
         DownloadPhase::Error { message } => {
             Err(error(format!("Uzu model download failed: {message}")))
         }
-        _ => Err(error(format!(
+        DownloadPhase::NotDownloaded { .. }
+        | DownloadPhase::Downloading { .. }
+        | DownloadPhase::Paused { .. }
+        | DownloadPhase::Locked { .. }
+        | DownloadPhase::Initializing { .. } => Err(error(format!(
             "Uzu model download stopped: {}",
             state.name()
         ))),
