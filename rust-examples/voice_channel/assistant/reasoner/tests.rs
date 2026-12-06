@@ -1,4 +1,6 @@
 //! Exercise two turns on the same open headset while the worker is still busy.
+mod parallel;
+
 use super::*;
 use futures_util::{
     StreamExt, TryStreamExt,
@@ -147,19 +149,21 @@ impl Headset {
     }
 }
 
+fn delegation(id: &str, task: &str) -> AiResponse {
+    let mut call = AiToolCall::new(id, "delegate_task");
+    call.arguments =
+        serde_json::from_value(serde_json::json!({"agent":"reasoner", "task":task})).unwrap();
+    AiResponse {
+        finish_reason: Some(FinishReason::ToolCalls),
+        tool_calls: vec![call],
+        ..AiResponse::new("")
+    }
+}
+
 fn front_model() -> MockAiProvider {
-    let mut call = AiToolCall::new("weather-task", "delegate_task");
-    call.arguments = serde_json::from_value(
-        serde_json::json!({"agent":"reasoner", "task":"Look up the weather."}),
-    )
-    .unwrap();
     MockAiProvider::new(MockAiProviderOptions {
         ai_responses: Some(vec![
-            AiResponse {
-                finish_reason: Some(FinishReason::ToolCalls),
-                tool_calls: vec![call],
-                ..AiResponse::new("")
-            },
+            delegation("weather-task", "Look up the weather."),
             AiResponse::new("Checking."),
             AiResponse::new("Four."),
             AiResponse::new("Snow today."),
@@ -235,7 +239,7 @@ async fn conversation() -> Result<(), ChannelError> {
         AiChannelOptions::default(),
     )?)?;
     context::install(&kit, &assistant)?;
-    connect(&kit, assistant.clone(), &worker)?;
+    connect(&kit, assistant.clone(), &worker, true)?;
     let worker = worker_signals(&kit, worker)?;
     let mut headset = Headset::attach(&kit, &assistant).await?;
     headset.say("Check the weather.").await?;

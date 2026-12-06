@@ -20,9 +20,11 @@ const FRONT_DESK: &str = "\n\nYou are the conversational expert. Answer greeting
     explicitly requested in-depth analysis. For these, call delegate_task with agent reasoner. \
     Ask for the city if a weather request omits it. Acknowledge once. Task results arrive \
     automatically. Never poll a task ID. An interruption starts a new question. Answer the \
-    caller's latest words directly, even while a previous task runs. When a result arrives, \
+    caller's latest words directly. If the caller requests another lookup while one is running, \
+    delegate only the new lookup. When a result arrives, \
     give just its requested facts.";
-const SPECIALIST: &str = "Solve the assigned task. For weather, call get_weather and use its data. \
+const SPECIALIST: &str = "Solve the assigned task. The caller’s words determine the request. Use a suggested focus \
+    only if it matches part of that request. For weather, call get_weather and use its data. \
     If it fails, report the failure. Give only the requested facts in one or two spoken sentences.";
 
 pub(super) fn instructions(prompt: &mut String, language: Option<&str>) {
@@ -70,7 +72,7 @@ pub(super) fn register(
     if local_caller {
         context::install(kit, &assistant)?;
     }
-    connect(kit, assistant, &worker)?;
+    connect(kit, assistant, &worker, local_caller)?;
     if tracing::enabled!(target: "voice_channel::latency", tracing::Level::DEBUG) {
         observe(kit)?;
     }
@@ -78,10 +80,20 @@ pub(super) fn register(
     Ok(())
 }
 
-fn connect(kit: &RoomKit, assistant: ChannelId, worker: &ChannelId) -> Result<(), ChannelError> {
+fn connect(
+    kit: &RoomKit,
+    assistant: ChannelId,
+    worker: &ChannelId,
+    local_caller: bool,
+) -> Result<(), ChannelError> {
     let handler = DelegateHandler::new(
         kit,
         DelegateHandlerOptions {
+            max_conversation: if local_caller {
+                context::CONVERSATION_MESSAGES
+            } else {
+                0
+            },
             delivery_strategy: Some(Arc::new(WaitForIdle::new(WaitForIdleOptions {
                 buffer: Duration::from_millis(250),
                 playback_timeout: Duration::from_secs(120),

@@ -430,9 +430,11 @@ The voice example can tell the model where the caller interrupted its previous r
 To add a background reasoning model, set `VOICE_REASONING_MODEL=Qwen/Qwen3-4B-GGUF:Q4_K_M`
 or pass the path to a tool-capable GGUF. The example starts a second llama.cpp server on the
 first delegation. Both models must fit the machine. LFM3 stays on the headset and can answer
-another question while the specialist works in its own room. RoomKit waits for active playback
-before returning the result to the voice assistant. With `--profile`, the example logs delegation,
-the weather lookup and task completion.
+another question while the specialist works. You can also ask for a second city. Each lookup runs
+in its own task room and can return before an earlier lookup. With the local voice model, the
+specialist receives the exact transcript and up to three recent messages for follow-up questions.
+RoomKit waits for active playback before returning a result to the voice assistant. With
+`--profile`, the example logs delegation, the weather lookup and task completion.
 
 Try “What is the weather in Quebec City, Canada?” followed by “While you check, what is two plus
 two?” The specialist can fetch current conditions and a two-day forecast. The specialist runs locally. The headset uses the provider selected by
