@@ -427,6 +427,19 @@ and open either WAV in an audio player.
 
 The voice example can tell the model where the caller interrupted its previous replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the Anthropic default). `off` omits the explanation and the playback markers from the model’s input. Interruption and playback records still work in every mode. Local voice generation requests thinking off with a zero-token reasoning budget.
 
+To add a background reasoning model, set `VOICE_REASONING_MODEL=Qwen/Qwen3-4B-GGUF:Q4_K_M`
+or pass the path to a tool-capable GGUF. The example starts a second llama.cpp server on the
+first delegation. Both models must fit the machine. LFM3 stays on the headset and can answer
+another question while the specialist works in its own room. RoomKit waits for active playback
+before returning the result to the voice assistant. With `--profile`, the example logs delegation,
+the weather lookup and task completion.
+
+Try “What is the weather in Quebec City, Canada?” followed by “While you check, what is two plus
+two?” The specialist can fetch current conditions and a two-day forecast. The specialist runs locally. The headset uses the provider selected by
+`LLM_PROVIDER` (llama.cpp by default). The lookup sends the place name and optional country to [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api)
+and its coordinates to the [Open-Meteo Weather API](https://open-meteo.com/en/docs). The public
+non-commercial endpoint used by this example needs no API key.
+
 The example sets `VoiceChannelOptions::tts_filter` to the shared
 [`SpokenMarkdown` filter](rust-examples/shared/spoken_markdown.rs). It removes
 emphasis markers and divider lines, joins verse lines, and gives paragraphs and

@@ -425,6 +425,8 @@ nothing has been released yet.
 
 ### Added
 
+- The local voice example can delegate reasoning and live Open-Meteo weather to a second llama.cpp model while the caller continues speaking.
+
 - The Sherpa-ONNX denoiser can isolate one microphone speaker with VoxLock. Run `voice_channel --enrol` once to save a microphone reference for `DENOISE=voxlock`, or select an existing WAV with `VOXLOCK_VOICE_SAMPLE`. Set `VOXLOCK_ENROLLMENT=auto` to learn the speaker at the start of each session.
 
 - Local TEN-VAD speech boundaries through the Sherpa-ONNX 2.0.3 provider, including microphone pre-roll and independent state per stream. Select it with `VOICE_VAD=ten` in `voice_channel`.

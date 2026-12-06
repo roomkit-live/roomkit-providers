@@ -3,6 +3,7 @@ mod playback;
 mod playback_marks;
 #[cfg(test)]
 mod playback_room;
+mod reasoner;
 
 use roomkit::{ChannelError, RoomKit, model::ChannelId};
 use roomkit_ai::{AiChannel, AiChannelOptions};
@@ -24,8 +25,13 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
         }
         .into()
     });
+    let specialist = env::var("VOICE_REASONING_MODEL").ok();
+    let mut prompt = playback::configure(kit, &id, &note)?;
+    if specialist.is_some() {
+        reasoner::instructions(&mut prompt, env::var("STT_LANGUAGE").ok().as_deref());
+    }
     let options = AiChannelOptions {
-        system_prompt: Some(playback::configure(kit, &id, &note)?),
+        system_prompt: Some(prompt),
         ..Default::default()
     };
     match provider.as_str() {
@@ -45,7 +51,7 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
                 thinking_budget: Some(0),
                 ..options
             };
-            kit.register_channel(AiChannel::new(id, llm, options)?)?;
+            kit.register_channel(AiChannel::new(id.clone(), llm, options)?)?;
         }
         "anthropic" => {
             let model = env::var("LLM_MODEL").unwrap_or_else(|_| "claude-haiku-5-5".into());
@@ -57,13 +63,16 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
                 reasoning_effort: Some("low".into()),
                 ..options
             };
-            kit.register_channel(AiChannel::new(id, llm, options)?)?;
+            kit.register_channel(AiChannel::new(id.clone(), llm, options)?)?;
         }
         _ => {
             return Err(
                 format!("unknown LLM_PROVIDER '{provider}'; use llamacpp or anthropic").into(),
             );
         }
+    }
+    if let Some(model) = specialist {
+        reasoner::register(kit, id, &model)?;
     }
     Ok(())
 }

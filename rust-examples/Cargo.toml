@@ -48,6 +48,8 @@ tokio-tungstenite = { workspace = true }
 # example when it serves, and the process the web chat's check reads its
 # page's script with (web_chat.rs, `node --check`).
 [dev-dependencies]
+reqwest = { workspace = true, features = ["json", "query", "rustls-no-provider"] }
+roomkit-providers-http.workspace = true
 hound = "3.5"
 tempfile = "3"
 tracing.workspace = true

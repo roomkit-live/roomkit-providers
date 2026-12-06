@@ -1,0 +1,120 @@
+//! A second llama.cpp model works in a task room while the headset stays with the caller.
+mod weather;
+
+use roomkit::{
+    ChannelError, HookExecution, HookOptions, HookTrigger, RoomKit, WaitForIdle,
+    WaitForIdleOptions,
+    model::{ChannelId, RoomEvent},
+    tasks::{DelegateHandler, DelegateHandlerOptions},
+};
+use roomkit_ai::{
+    AiChannel, AiChannelOptions,
+    tasks::{SetupDelegationOptions, build_delegate_tool, setup_delegation},
+};
+use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
+use std::{sync::Arc, time::Duration};
+
+const FRONT_DESK: &str = "\n\nFor live weather or in-depth reasoning, call delegate_task with agent \
+    reasoner. Include the city and country for weather. If the city is missing, ask for it. \
+    While waiting, acknowledge briefly and answer new questions normally. When the specialist \
+    returns, speak only the requested result in one or two natural sentences.";
+const SPECIALIST: &str = "Solve the assigned task. For weather, call get_weather and use its data. \
+    If it fails, report the failure. Give only the requested facts in one or two spoken sentences.";
+
+pub(super) fn instructions(prompt: &mut String, language: Option<&str>) {
+    prompt.push_str(FRONT_DESK);
+    if language.is_some_and(|tag| tag.split('-').next() == Some("fr")) {
+        prompt.push_str(
+            " The caller speaks French. After delegating, just say « Je vérifie. ». \
+            Give each subsequent answer in French using only the facts requested. \
+            Keep tool status updates out of ordinary answers.",
+        );
+    } else if let Some(language) = language {
+        prompt.push_str(" Give all spoken replies in the configured language: ");
+        prompt.push_str(language);
+        prompt.push('.');
+    }
+}
+
+pub(super) fn register(
+    kit: &RoomKit,
+    assistant: ChannelId,
+    model: &str,
+) -> Result<(), ChannelError> {
+    let worker = ChannelId::new("reasoner")?;
+    let config = LlamaCppConfig::new(model);
+    let defaults = AiChannelOptions::default();
+    // The first tool round includes downloading and loading the specialist.
+    let tool_loop_timeout = defaults
+        .tool_loop_timeout
+        .map(|budget| budget + config.startup_timeout);
+    let llm = LlamaCpp::new(config)?;
+    kit.register_channel(AiChannel::new(
+        worker.clone(),
+        llm,
+        AiChannelOptions {
+            system_prompt: Some(SPECIALIST.into()),
+            enable_thinking: Some(true),
+            thinking_budget: Some(512),
+            max_tokens: Some(1536),
+            tools: vec![weather::tool()?],
+            tool_loop_timeout,
+            ..defaults
+        },
+    )?)?;
+    connect(kit, assistant, &worker)?;
+    if tracing::enabled!(target: "voice_channel::latency", tracing::Level::DEBUG) {
+        observe(kit)?;
+    }
+    println!("Background reasoner | llama.cpp | {model} | weather via Open-Meteo");
+    Ok(())
+}
+
+fn connect(kit: &RoomKit, assistant: ChannelId, worker: &ChannelId) -> Result<(), ChannelError> {
+    let handler = DelegateHandler::new(
+        kit,
+        DelegateHandlerOptions {
+            delivery_strategy: Some(Arc::new(WaitForIdle::new(WaitForIdleOptions {
+                buffer: Duration::from_millis(250),
+                playback_timeout: Duration::from_secs(120),
+            }))),
+            ..Default::default()
+        },
+    );
+    let tool = build_delegate_tool(&[(
+        worker.to_string(),
+        Some("Weather and in-depth reasoning".into()),
+    )]);
+    setup_delegation(
+        assistant,
+        &handler,
+        SetupDelegationOptions { tool: Some(tool) },
+    )?;
+    Ok(())
+}
+
+fn observe(kit: &RoomKit) -> Result<(), ChannelError> {
+    for (trigger, action) in [
+        (HookTrigger::OnTaskDelegated, "delegated"),
+        (HookTrigger::OnTaskCompleted, "finished"),
+    ] {
+        kit.hook(
+            trigger,
+            move |event: RoomEvent, _| {
+                tracing::debug!(target: "voice_channel::latency", action,
+                task = event.metadata.get("task_id").and_then(serde_json::Value::as_str),
+                status = event.metadata.get("task_status").and_then(serde_json::Value::as_str),
+                "Background reasoner");
+                std::future::ready(())
+            },
+            HookOptions {
+                execution: HookExecution::Async,
+                ..Default::default()
+            },
+        )?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;
