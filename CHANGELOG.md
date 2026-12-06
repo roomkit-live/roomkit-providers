@@ -7,7 +7,7 @@ nothing has been released yet.
 
 ### Fixed
 
-- The local voice example keeps real tool calls in conversation history, isolates returned task results and filters inline reasoning tags before synthesis. Its profiler distinguishes model latency from background result playback.
+- The local voice example keeps real tool calls in conversation history, isolates returned task results and filters inline reasoning tags before synthesis. Its profiler distinguishes model latency from background result playback. The weather tool groups temperatures, precipitation and sky conditions by local forecast date and accepts a requested period.
 
 - The Postgres store refuses an event index its `INTEGER` column cannot
   take as RoomKit's Python store does (RMK-2576), with `StoreError::Value`

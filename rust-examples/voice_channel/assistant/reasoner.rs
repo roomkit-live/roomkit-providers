@@ -20,7 +20,7 @@ const FRONT_DESK: &str = "\n\nCall delegate_task with agent reasoner for live we
     When the caller trails off, let them finish or ask what they meant. \
     Speak directly to the caller. Results will arrive automatically; keep tool operations out of spoken replies.";
 const SPECIALIST: &str = "Solve the assigned task. The caller’s words determine the request. Use a suggested focus \
-    only if it matches part of that request. For weather, call get_weather and use its data. \
+    only if it matches part of that request. For weather, call get_weather for the requested period and use only that period’s measurements and conditions. \
     If it fails, report the failure. Give only the requested facts in one or two spoken sentences.";
 
 pub(super) fn instructions(prompt: &mut String, language: Option<&str>) {
