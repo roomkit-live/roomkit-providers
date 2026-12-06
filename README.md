@@ -427,18 +427,20 @@ and open either WAV in an audio player.
 
 The voice example can tell the model where the caller interrupted its previous replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the Anthropic default). `off` omits the explanation and the playback markers from the model’s input. Interruption and playback records still work in every mode. Local voice generation requests thinking off with a zero-token reasoning budget.
 
-To add a background reasoning model, set `VOICE_REASONING_MODEL=Qwen/Qwen3-4B-GGUF:Q4_K_M`
+To add a local background reasoning model, set `VOICE_REASONING_MODEL=Qwen/Qwen3-4B-GGUF:Q4_K_M`
 or pass the path to a tool-capable GGUF. The example starts a second llama.cpp server on the
 first delegation. Both models must fit the machine. LFM3 stays on the headset and can answer
 another question while the specialist works. You can also ask for a second city. Each lookup runs
 in its own task room and can return before an earlier lookup. With the local voice model, the
 specialist receives the exact transcript and up to three recent messages for follow-up questions.
-The local voice model keeps the record of earlier tool calls and receives each returning result independently. The specialist uses the configured recognition language for its answer. RoomKit waits for active playback before returning a result to the voice assistant. With
+When this specialist is hosted, those messages and the delegated transcript reach its provider. The local voice model keeps the record of earlier tool calls and receives each returning result independently. The specialist uses the configured recognition language for its answer. RoomKit waits for active playback before returning a result to the voice assistant. With
 `--profile`, the example logs delegation, the weather lookup and task completion.
 
 Try “What is the weather in Quebec City, Canada?” followed by “While you check, what is two plus
-two?” The specialist can fetch current conditions and a two-day forecast. The specialist runs locally. The headset uses the provider selected by
-`LLM_PROVIDER` (llama.cpp by default). The lookup sends the place name and optional country to [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api)
+two?” The specialist can fetch current conditions and a two-day forecast. With `VOICE_REASONING_PROVIDER=anthropic`, the specialist instead uses Claude Sonnet with adaptive thinking and medium effort. Set `LLM_PROVIDER=anthropic` as well to put Claude Haiku on the headset with thinking disabled. Export `ANTHROPIC_API_KEY` for either Anthropic role. `LLM_MODEL` and `VOICE_REASONING_MODEL` override their respective models. With this pairing, Anthropic receives conversation text and the specialist’s tool results. Recognition and synthesis can both run locally.
+
+The headset uses the provider selected by
+`LLM_PROVIDER` (llama.cpp by default). The weather tool sends the place name and optional country to [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api)
 and its coordinates to the [Open-Meteo Weather API](https://open-meteo.com/en/docs). The public
 non-commercial endpoint used by this example needs no API key.
 

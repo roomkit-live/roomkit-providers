@@ -1,5 +1,7 @@
-//! A second llama.cpp model works in a task room while the headset stays with the caller.
+//! The specialist works in a task room while the headset stays with the caller.
 mod context;
+mod model;
+pub(super) use model::Specialist;
 mod weather;
 
 use roomkit::{
@@ -9,10 +11,9 @@ use roomkit::{
     tasks::{DelegateHandler, DelegateHandlerOptions},
 };
 use roomkit_ai::{
-    AiChannel, AiChannelOptions,
+    AiChannelOptions,
     tasks::{SetupDelegationOptions, build_delegate_tool, setup_delegation},
 };
-use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
 use std::{sync::Arc, time::Duration};
 
 const FRONT_DESK: &str = "\n\nCall delegate_task with agent reasoner for live weather, including a forecast for another place or day, \
@@ -39,35 +40,24 @@ fn spoken_language(prompt: &mut String, language: Option<&str>) {
 pub(super) fn register(
     kit: &RoomKit,
     assistant: ChannelId,
-    model: &str,
+    specialist: &Specialist,
     local_caller: bool,
 ) -> Result<(), ChannelError> {
     let worker = ChannelId::new("reasoner")?;
-    let config = LlamaCppConfig::new(model);
-    let defaults = AiChannelOptions::default();
-    // The first tool round includes downloading and loading the specialist.
-    let tool_loop_timeout = defaults
-        .tool_loop_timeout
-        .map(|budget| budget + config.startup_timeout);
-    let llm = LlamaCpp::new(config)?;
     let mut worker_prompt = SPECIALIST.to_owned();
     spoken_language(
         &mut worker_prompt,
         std::env::var("STT_LANGUAGE").ok().as_deref(),
     );
-    kit.register_channel(AiChannel::new(
+    specialist.register(
+        kit,
         worker.clone(),
-        llm,
         AiChannelOptions {
             system_prompt: Some(worker_prompt),
-            enable_thinking: Some(true),
-            thinking_budget: Some(512),
-            max_tokens: Some(1536),
             tools: vec![weather::tool()?],
-            tool_loop_timeout,
-            ..defaults
+            ..Default::default()
         },
-    )?)?;
+    )?;
     if local_caller {
         context::install(kit, &assistant)?;
     }
@@ -75,7 +65,6 @@ pub(super) fn register(
     if tracing::enabled!(target: "voice_channel::latency", tracing::Level::DEBUG) {
         observe(kit)?;
     }
-    println!("Background reasoner | llama.cpp | {model} | weather via Open-Meteo");
     Ok(())
 }
 

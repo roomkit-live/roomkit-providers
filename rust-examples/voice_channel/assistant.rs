@@ -32,7 +32,7 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
         }
         .into()
     });
-    let specialist = env::var("VOICE_REASONING_MODEL").ok();
+    let specialist = reasoner::Specialist::configured()?;
     let mut prompt = playback::configure(kit, &id, &note)?;
     if specialist.is_some() {
         reasoner::instructions(&mut prompt, env::var("STT_LANGUAGE").ok().as_deref());
@@ -77,14 +77,15 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
         }
         "anthropic" => {
             let model = env::var("LLM_MODEL").unwrap_or_else(|_| "claude-haiku-5-5".into());
-            let key = env::var("ANTHROPIC_API_KEY")
-                .map_err(|_| "set ANTHROPIC_API_KEY when LLM_PROVIDER=anthropic")?;
-            let llm = Anthropic::new(AnthropicConfig::new(key, &model))?;
-            println!("LLM | Anthropic | {model}");
-            let options = AiChannelOptions {
-                reasoning_effort: Some("low".into()),
-                ..options
-            };
+            let llm = anthropic(&model)?;
+            let mut options = options;
+            if matches!(specialist, Some(reasoner::Specialist::Anthropic(_))) {
+                options.enable_thinking = Some(false);
+                println!("LLM | Anthropic | {model} | thinking off");
+            } else {
+                options.reasoning_effort = Some("low".into());
+                println!("LLM | Anthropic | {model} | effort low");
+            }
             kit.register_channel(AiChannel::new(id.clone(), llm, options)?)?;
         }
         _ => {
@@ -97,4 +98,10 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
         reasoner::register(kit, id, &model, provider == "llamacpp")?;
     }
     Ok(())
+}
+
+fn anthropic(model: &str) -> Result<Anthropic, ChannelError> {
+    let key = env::var("ANTHROPIC_API_KEY")
+        .map_err(|_| "set ANTHROPIC_API_KEY for the Anthropic voice or reasoning model")?;
+    Ok(Anthropic::new(AnthropicConfig::new(key, model))?)
 }

@@ -141,7 +141,9 @@ impl Profile {
             backend: Arc::downgrade(backend),
             show_words: std::env::var("VOICE_TRACE_TEXT").as_deref() == Ok("1"),
         };
-        if std::env::var_os("VOICE_REASONING_MODEL").is_some() {
+        if std::env::var_os("VOICE_REASONING_MODEL").is_some()
+            || std::env::var_os("VOICE_REASONING_PROVIDER").is_some()
+        {
             profile.watch_generations(kit, assistant)?;
         }
         profile.microphone(backend);

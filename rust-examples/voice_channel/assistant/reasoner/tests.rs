@@ -16,7 +16,8 @@ use roomkit::{
     },
 };
 use roomkit_ai::{
-    AiGenerationEvent, AiResponse, AiToolCall, FinishReason, MockAiProvider, MockAiProviderOptions,
+    AiChannel, AiGenerationEvent, AiResponse, AiToolCall, FinishReason, MockAiProvider,
+    MockAiProviderOptions,
 };
 use roomkit_realtime::MockRealtimeTransport;
 use tokio::sync::{Notify, mpsc};
