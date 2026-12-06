@@ -6,7 +6,7 @@ mod sampling;
 mod tools;
 mod turn;
 
-use roomkit_ai::{AiContext, ModelInfo, ProviderError, ProviderStream, StreamEvent};
+use roomkit_ai::{AiContext, FinishReason, ModelInfo, ProviderError, ProviderStream, StreamEvent};
 use roomkit_providers_client::items::items;
 use tokio::sync::{Mutex, OnceCell, RwLock};
 use tokio_util::sync::CancellationToken;
@@ -29,7 +29,13 @@ struct Resources {
     model: OnceCell<LocalModel>,
     instance: OnceCell<ChatInstance>,
     // Keep at most one idle KV cache per loaded model. In-flight requests own their session.
-    idle: Mutex<Option<(String, ChatSession)>>,
+    idle: Mutex<Option<(String, CachedChat)>>,
+}
+
+struct CachedChat {
+    session: ChatSession,
+    // Positions of replies whose tool calls we returned with schema-typed arguments.
+    tool_replies: Vec<usize>,
 }
 
 struct LocalModel {
@@ -87,18 +93,19 @@ impl Resources {
         &self,
         room: Option<&str>,
         messages: &mut Vec<ChatMessage>,
-    ) -> Option<ChatSession> {
+        tools: &tools::Tools<'_>,
+    ) -> Option<CachedChat> {
         let room = room?;
-        let (previous, session) = self.idle.lock().await.take()?;
+        let (previous, chat) = self.idle.lock().await.take()?;
         if previous != room {
             return None;
         }
-        let history = session.messages().await;
-        if !history::extends(messages, &history) {
+        let history = chat.session.messages().await;
+        if !history::extends(messages, &history, &chat.tool_replies, tools) {
             return None;
         }
         messages.drain(..history.len());
-        Some(session)
+        Some(chat)
     }
 }
 
@@ -267,17 +274,24 @@ impl Runtime {
                     let tools = tools::Tools::declare(&context.tools, &mut messages);
                     let room = context.room.as_ref().map(|r| r.room.id.as_str())
                         .or_else(|| context.metadata.get("uzu_session_id").and_then(|id| id.as_str()));
-                    let session = match resources.resume(room, &mut messages).await {
-                        Some(session) => session,
-                        None => engine.chat_with_instance(instance).await.map_err(error)?,
+                    let reply_index = messages.len();
+                    let mut chat = match resources.resume(room, &mut messages, &tools).await {
+                        Some(chat) => chat,
+                        None => CachedChat {
+                            session: engine.chat_with_instance(instance).await.map_err(error)?,
+                            tool_replies: Vec::new(),
+                        },
                     };
-                    let replies = session.reply_with_stream(messages, settings).await;
+                    let replies = chat.session.reply_with_stream(messages, settings).await;
                     let _cancel = replies.cancel_token().into_inner().drop_guard();
                     let done = turn::read(&replies, &config.model, &tools, multiple, &out).await?;
                     if let Some(room) = room {
                         // EOF follows SDK history finalization and its transition back to Idle.
                         if replies.next().await.is_none() {
-                            *resources.idle.lock().await = Some((room.to_owned(), session));
+                            if done.finish_reason == Some(FinishReason::ToolCalls) {
+                                chat.tool_replies.push(reply_index);
+                            }
+                            *resources.idle.lock().await = Some((room.to_owned(), chat));
                         }
                     }
                     drop(resources);

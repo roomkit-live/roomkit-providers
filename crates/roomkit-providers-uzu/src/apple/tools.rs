@@ -7,7 +7,7 @@ use uzu::{
         tool_call::{ToolParameterTypes, coerce_tool_call},
     },
     types::{
-        basic::{ToolDescription, ToolFunction, ToolNamespace},
+        basic::{ToolCall, ToolDescription, ToolFunction, ToolNamespace},
         session::chat::{ChatContentBlock, ChatMessage, ChatRole},
     },
 };
@@ -64,6 +64,10 @@ impl<'a> Tools<'a> {
         !self.declarations.is_empty() && (trimmed.is_empty() || trimmed.starts_with('{'))
     }
 
+    pub(super) fn typed_call(&self, call: &ToolCall) -> ToolCall {
+        coerce_tool_call(call, &self.types)
+    }
+
     pub(super) fn finish(
         &self,
         message: &ChatMessage,
@@ -92,7 +96,7 @@ impl<'a> Tools<'a> {
             if !self.declarations.iter().any(|tool| tool.name == call.name) {
                 return (FinishReason::UnexpectedCall, Vec::new());
             }
-            let call = coerce_tool_call(&call, &self.types);
+            let call = self.typed_call(&call);
             let id = ids.call(call.identifier.as_deref().unwrap_or_default(), &call.name);
             let parsed = AiToolCall::read(id, call.name, &call.arguments.json, Some(reason), false);
             if parsed.partial || parsed.arguments.contains_key(UNPARSED_ARGUMENTS_KEY) {
