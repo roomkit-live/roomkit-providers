@@ -19,8 +19,9 @@ use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
 use std::{env, sync::Arc, time::Instant};
 
-const VOICE_PROMPT: &str = "Reply briefly in the caller's language, in sentences that sound natural \
-    when spoken aloud. Use short clauses and pause between list items. Give only the answer to the caller.";
+const VOICE_PROMPT: &str = "You are having a conversation out loud. Use the caller's language and \
+    match their tone. A greeting or acknowledgment can be one sentence. When the caller asks about \
+    a topic, explain it in a few connected sentences with concrete details. Let them ask for more.";
 const LOCAL_MODEL: &str = "LiquidAI/LFM3-1.7B-GGUF:Q4_K_M";
 
 pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), ChannelError> {

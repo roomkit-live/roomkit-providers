@@ -15,6 +15,8 @@ nothing has been released yet.
 
 ### Fixed
 
+- The headset conversation model now gives connected explanations when the caller asks about a topic and keeps greetings brief.
+
 - The headset example registers its caller and configures System One for a one-to-one conversation. Greetings and direct questions can start a spoken reply without the assistant’s name.
 
 - Uzu reuses the conversation cache after a generated tool call when RoomKit sends back the typed arguments, such as a numeric timeout.
