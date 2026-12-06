@@ -17,11 +17,22 @@ use roomkit_providers_speech::{Audio, collect_wav, finish_audio, has_speech, phr
 use std::time::Duration;
 
 /// An HTTP client for a llama.cpp server's speech model.
-#[derive(Debug)]
 pub struct LlamaCppTtsProvider {
     endpoint: Url,
     model: String,
     client: Client,
+}
+
+impl std::fmt::Debug for LlamaCppTtsProvider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LlamaCppTtsProvider")
+            .field(
+                "endpoint",
+                &roomkit_providers_client::endpoint::shown_url(self.endpoint.as_str()),
+            )
+            .field("model", &self.model)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -82,8 +93,11 @@ impl LlamaCppTtsProvider {
             .post(self.endpoint.clone())
             .json(&body)
             .send()
-            .await?
-            .error_for_status()?;
+            .await
+            .map_err(reqwest::Error::without_url)?;
+        if !response.status().is_success() {
+            return Err(format!("llama.cpp speech returned HTTP {}", response.status()).into());
+        }
         pcm::audio(response)
     }
 

@@ -41,7 +41,11 @@ pub(super) fn audio(response: Response) -> Result<Audio<'static>, ChannelError> 
     Ok(stream::try_unfold(
         (response, None, false),
         move |(mut response, mut carry, sent)| async move {
-            while let Some(bytes) = response.chunk().await? {
+            while let Some(bytes) = response
+                .chunk()
+                .await
+                .map_err(reqwest::Error::without_url)?
+            {
                 let mut data = Vec::with_capacity(bytes.len() + usize::from(carry.is_some()));
                 data.extend(carry.take());
                 data.extend_from_slice(&bytes);

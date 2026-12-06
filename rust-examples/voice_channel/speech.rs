@@ -90,7 +90,7 @@ pub(super) fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelErr
             let model = env::var("TTS_MODEL")
                 .map_err(|_| "set TTS_MODEL to the server's speech model or alias")?;
             let tts = roomkit_providers_llamacpp::LlamaCppTtsProvider::new(&base, &model)?;
-            println!("TTS | llama.cpp HTTP | {model} | {base}");
+            println!("TTS | llama.cpp HTTP | {model}");
             Ok(Arc::new(tts))
         }
         "elevenlabs" => {

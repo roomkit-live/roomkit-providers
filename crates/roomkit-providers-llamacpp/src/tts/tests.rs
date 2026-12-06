@@ -12,6 +12,12 @@ use tokio::{net::TcpListener, sync::mpsc};
 
 #[tokio::test]
 async fn speaks_before_text_or_audio_ends_and_releases_the_http_body_on_interrupt() {
+    tokio::time::timeout(Duration::from_secs(10), interrupt_and_start_next_turn())
+        .await
+        .expect("live text, playback cancellation and the next turn must all make progress");
+}
+
+async fn interrupt_and_start_next_turn() {
     let (calls, mut received) = mpsc::unbounded_channel();
     let route = post(move |Json(body): Json<Value>| {
         let calls = calls.clone();
@@ -99,4 +105,32 @@ async fn rejects_truncated_or_mislabeled_audio() {
         assert!(tts.synthesize("test", None).await.is_err(), "{kind}");
         task.abort();
     }
+}
+
+#[tokio::test]
+async fn redirects_with_pcm_are_errors_and_private_base_paths_stay_out_of_diagnostics() {
+    use axum::http::StatusCode;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/private-path/v1", listener.local_addr().unwrap());
+    let route = post(|| async {
+        (
+            StatusCode::FOUND,
+            [("content-type", "audio/pcm;rate=44100")],
+            vec![1u8, 2],
+        )
+    });
+    let task = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            Router::new().route("/private-path/v1/audio/speech", route),
+        )
+        .await
+        .unwrap();
+    });
+    let tts = LlamaCppTtsProvider::new(&base, "reader").unwrap();
+    let err = tts.synthesize("test", None).await.unwrap_err().to_string();
+    assert!(err.contains("302"));
+    assert!(!err.contains("private-path"));
+    assert!(!format!("{tts:?}").contains("private-path"));
+    task.abort();
 }
