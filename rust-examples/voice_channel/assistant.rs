@@ -46,7 +46,9 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
             let model = env::var("LLM_MODEL").unwrap_or_else(|_| LOCAL_MODEL.into());
             println!("LLM | llama.cpp | loading {model}");
             let started = Instant::now();
-            let llm = LlamaCpp::new(LlamaCppConfig::new(model))?;
+            let mut config = LlamaCppConfig::new(model);
+            config.binary = env::var_os("LLM_SERVER_BINARY").map(Into::into);
+            let llm = LlamaCpp::new(config)?;
             llm.start().await?;
             println!(
                 "Local LLM ready in {} ms (thinking off, budget 0 tokens)",
