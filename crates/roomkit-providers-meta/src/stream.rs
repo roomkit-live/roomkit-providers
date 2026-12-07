@@ -33,7 +33,9 @@ async fn open<'a>(
     let socket = timeout(
         Duration::from_secs(p.config.handshake_timeout_s.into()),
         async {
-            let mut socket = dial_with_header(&p.config.realtime_url, None, "Meta STT").await?;
+            let mut socket = dial_with_header(&p.config.realtime_url, None, "Meta STT")
+                .await
+                .map_err(super::MetaSttError::upgrade)?;
             let mut setup = p.config.fields(p.config.mode);
             setup.insert(
                 "authorization".into(),

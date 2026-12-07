@@ -202,3 +202,36 @@ async fn microphone_failure_drains_the_last_turn_before_reporting_the_error()
     server.await??;
     Ok(())
 }
+
+#[tokio::test]
+async fn a_forbidden_upgrade_is_permanent_but_a_rate_limit_can_be_retried()
+-> Result<(), ChannelError> {
+    use axum::{Router, http::StatusCode};
+    for (status, retryable) in [
+        (StatusCode::FORBIDDEN, false),
+        (StatusCode::TOO_MANY_REQUESTS, true),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let mut config = config();
+        config.realtime_url = format!("ws://{}/v1/asr/realtime", listener.local_addr()?);
+        let server = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                Router::new().fallback(move || async move { status }),
+            )
+            .await
+        });
+        let provider = MetaSttProvider::new(config)?;
+        let input = stream::iter([Ok(AudioChunk::new(vec![0, 0].into()))]).boxed();
+        let error = provider
+            .transcribe_stream(input, None)
+            .try_next()
+            .await
+            .unwrap_err();
+        let refused = roomkit_providers_meta::MetaSttError::from_channel(&error).unwrap();
+        assert_eq!(refused.status_code, Some(status.as_u16()));
+        assert_eq!(refused.retryable, retryable);
+        server.abort();
+    }
+    Ok(())
+}

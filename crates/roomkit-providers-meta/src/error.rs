@@ -35,6 +35,18 @@ impl MetaSttError {
     pub fn from_channel(error: &ChannelError) -> Option<&Self> {
         error.downcast_ref::<io::Error>()?.get_ref()?.downcast_ref()
     }
+    pub(super) fn upgrade(error: ChannelError) -> ChannelError {
+        if let Some(refused) =
+            error.downcast_ref::<roomkit_providers_client::realtime::UpgradeRefusal>()
+        {
+            return Self::response(
+                "Meta refused the WebSocket connection",
+                &Value::Null,
+                Some(refused.status.as_u16()),
+            );
+        }
+        error
+    }
     fn boxed(self) -> ChannelError {
         let kind = if self.retryable {
             io::ErrorKind::ConnectionReset

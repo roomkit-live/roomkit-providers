@@ -5,7 +5,7 @@ mod socket;
 
 pub use callbacks::{Callbacks, Event, IN_CALLBACK};
 pub use sessions::{Connection, Protocol, Sessions, send};
-pub use socket::{Socket, dial, dial_with_header, websocket_url};
+pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, websocket_url};
 type Result<T> = std::result::Result<T, roomkit::ChannelError>;
 fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex

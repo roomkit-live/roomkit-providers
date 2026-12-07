@@ -6,6 +6,23 @@ use tokio_tungstenite::{
     tungstenite::{Error, client::IntoClientRequest, http::HeaderValue},
 };
 
+/// HTTP status of a refused WebSocket upgrade, without the request or its headers.
+#[derive(Debug)]
+pub struct UpgradeRefusal {
+    provider: String,
+    pub status: reqwest::StatusCode,
+}
+impl std::fmt::Display for UpgradeRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} WebSocket handshake refused ({})",
+            self.provider, self.status
+        )
+    }
+}
+impl std::error::Error for UpgradeRefusal {}
+
 pub type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 pub async fn dial(
     url: &str,
@@ -39,24 +56,27 @@ pub async fn dial_with_header(
     };
     let (socket, _response) = connect_async_tls_with_config(request, None, false, connector)
         .await
-        .map_err(|error| match error {
-            Error::Http(response) => {
-                format!(
-                    "{provider} WebSocket handshake refused ({})",
-                    response.status()
-                )
+        .map_err(|error| -> roomkit::ChannelError {
+            match error {
+                Error::Http(response) => UpgradeRefusal {
+                    provider: provider.into(),
+                    status: response.status(),
+                }
+                .into(),
+                Error::Io(io) => {
+                    format!("{provider} WebSocket connection failed ({})", io.kind()).into()
+                }
+                Error::Tls(_) => format!("{provider} TLS handshake failed").into(),
+                Error::ConnectionClosed
+                | Error::AlreadyClosed
+                | Error::Capacity(_)
+                | Error::Protocol(_)
+                | Error::WriteBufferFull(_)
+                | Error::Utf8(_)
+                | Error::AttackAttempt
+                | Error::Url(_)
+                | Error::HttpFormat(_) => format!("{provider} WebSocket handshake failed").into(),
             }
-            Error::Io(io) => format!("{provider} WebSocket connection failed ({})", io.kind()),
-            Error::Tls(_) => format!("{provider} TLS handshake failed"),
-            Error::ConnectionClosed
-            | Error::AlreadyClosed
-            | Error::Capacity(_)
-            | Error::Protocol(_)
-            | Error::WriteBufferFull(_)
-            | Error::Utf8(_)
-            | Error::AttackAttempt
-            | Error::Url(_)
-            | Error::HttpFormat(_) => format!("{provider} WebSocket handshake failed"),
         })?;
     Ok(socket)
 }
