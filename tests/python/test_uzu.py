@@ -60,14 +60,14 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
     async def test_session_identity_crosses_without_room_data(self) -> None:
         provider = Uzu(UzuConfig())
         self.addAsyncCleanup(provider.close)
-        context = AIContext(metadata={"uzu_session_id": "explicit", "private": "secret"})
-        self.assertEqual(
-            json.loads(provider._request(context))["metadata"], {"uzu_session_id": "explicit"}
-        )
+        layout = {"channel": "reader", "start": 3, "end": 12, "sha256": "a" * 64}
+        metadata = {"uzu_session_id": "explicit", "capability_prompt": layout}
+        context = AIContext(metadata={**metadata, "private": "secret"})
+        self.assertEqual(json.loads(provider._request(context))["metadata"], metadata)
         for room_id in ("first-room", "second-room"):
             room = RoomContext(room=Room(id=room_id, metadata={"private": "secret"}))
             asked = json.loads(provider._request(context.model_copy(update={"room": room})))
-            self.assertEqual(asked["metadata"], {"uzu_session_id": room_id})
+            self.assertEqual(asked["metadata"], {**metadata, "uzu_session_id": room_id})
             self.assertNotIn("room", asked)
         self.assertEqual(context.metadata["uzu_session_id"], "explicit")
 
