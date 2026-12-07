@@ -43,6 +43,17 @@ each session the PCM actually rendered by the device, including priming and
 silence, converted to the microphone rate. Captured audio reaches that
 session after processing. A shared microphone's replay buffer retains raw PCM.
 
+Enable `webrtc-agc` for standalone WebRTC AGC2 through the RoomKit pipeline.
+Pass `Arc::new(WebRtcAgcProvider::default())` as `AudioPipelineConfig.agc`.
+The adaptive digital controller uses Sonora's default speech and noise settings and its limiter.
+Use mono or stereo PCM16 at 8, 16, 32, 44.1, or 48 kHz. Each stream has
+independent state. WebRTC processes contiguous 10 ms blocks across microphone
+callbacks. A callback ending partway through a block returns those samples with
+the last measured gain (unity at startup), limited to preserve peaks. At 8 and
+44.1 kHz the provider also applies WebRTC's measured block gain to the original
+samples to preserve their timing across callbacks.
+A backend with native AGC bypasses the stage.
+
 Enable the optional `webrtc-aec` feature for `WebRtcAecProvider`, backed by
 Sonora's Rust implementation of WebRTC AEC3. `WebRtcAecProvider::new(None)`
 uses device timestamps; pass a fixed delay in milliseconds when calibrated.

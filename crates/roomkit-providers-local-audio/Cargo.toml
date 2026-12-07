@@ -12,6 +12,7 @@ include = ["/LICENSE", "/README.md", "/src", "/tests"]
 
 [features]
 webrtc-aec = ["dep:sonora"]
+webrtc-agc = ["dep:sonora"]
 
 [dependencies]
 sonora = { workspace = true, optional = true }

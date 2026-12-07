@@ -20,6 +20,7 @@ smart-turn = ["dep:roomkit-providers-smart-turn"]
 sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts"]
 local-audio = ["dep:roomkit-providers-local-audio", "dep:terminal_size", "dep:unicode-width"]
 webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
+webrtc-agc = ["local-audio", "roomkit-providers-local-audio/webrtc-agc"]
 
 [dependencies]
 terminal_size = { version = "0.4", optional = true }

@@ -61,6 +61,7 @@ async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError
         },
         _ => return Err("VOICE_DIARIZATION must be meta, nemotron or parakeet (local modes require nemotron and sherpa-onnx features)".into()),
     };
+    crate::capture::configure(options.pipeline.get_or_insert_with(Default::default))?;
     let backend = recording
         .is_none()
         .then(|| device::open(false).map(Arc::new))

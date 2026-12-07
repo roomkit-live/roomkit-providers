@@ -1,12 +1,45 @@
-//! Capture one microphone take on both sides of the denoiser.
-use roomkit::{ChannelError, voice::pipeline::PipelineDebugTaps};
+//! Configure microphone gain, denoising and optional WAV captures for the example.
+use roomkit::{
+    ChannelError,
+    voice::pipeline::{AgcConfig, AudioPipelineConfig, PipelineDebugTaps},
+};
 use std::{
     env,
     path::PathBuf,
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub(super) fn selected() -> Result<Option<PipelineDebugTaps>, ChannelError> {
+pub(super) fn configure(pipeline: &mut AudioPipelineConfig) -> Result<(), ChannelError> {
+    match env::var("VOICE_AGC").as_deref() {
+        Ok("simple") => {
+            let config = AgcConfig::default();
+            println!(
+                "RoomKit AGC | simple | target {} dBFS | maximum gain {} dB",
+                config.target_level_dbfs, config.max_gain_db
+            );
+            pipeline.agc_config = Some(config);
+        }
+        #[cfg(feature = "webrtc-agc")]
+        Ok("webrtc") => {
+            pipeline.agc = Some(std::sync::Arc::new(
+                roomkit_providers_local_audio::WebRtcAgcProvider::default(),
+            ));
+            println!("RoomKit AGC | WebRTC AGC2 | adaptive digital gain");
+        }
+        #[cfg(not(feature = "webrtc-agc"))]
+        Ok("webrtc") => return Err("enable the webrtc-agc feature for VOICE_AGC=webrtc".into()),
+        Err(env::VarError::NotPresent) | Ok("off") => {}
+        _ => return Err("VOICE_AGC must be off, simple or webrtc".into()),
+    }
+    pipeline.denoiser = super::denoise::selected()?;
+    pipeline.debug_taps = selected(pipeline.agc.is_some() || pipeline.agc_config.is_some())?;
+    if pipeline.debug_taps.is_some() && pipeline.denoiser.is_none() {
+        println!("RoomKit denoiser | off | 04_post_denoiser contains the input to this stage");
+    }
+    Ok(())
+}
+
+fn selected(with_gain: bool) -> Result<Option<PipelineDebugTaps>, ChannelError> {
     let Some(base) = env::var_os("DEBUG_TAPS_DIR").filter(|dir| !dir.is_empty()) else {
         return Ok(None);
     };
@@ -31,8 +64,14 @@ pub(super) fn selected() -> Result<Option<PipelineDebugTaps>, ChannelError> {
     let _subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::WARN)
         .try_init();
+    let mut stages = vec!["raw".into()];
+    if with_gain {
+        stages.push("post_agc".into());
+    }
+    stages.push("post_denoiser".into());
+    let gain = if with_gain { ", 03_post_agc" } else { "" };
     println!(
-        "Microphone WAVs | {} | 01_raw before denoising, 04_post_denoiser after",
+        "Microphone WAVs | {} | 01_raw{gain}, 04_post_denoiser",
         dir.display()
     );
     Ok(Some(PipelineDebugTaps {
@@ -40,7 +79,7 @@ pub(super) fn selected() -> Result<Option<PipelineDebugTaps>, ChannelError> {
             .into_os_string()
             .into_string()
             .map_err(|_| "DEBUG_TAPS_DIR must be UTF-8")?,
-        stages: vec!["raw".into(), "post_denoiser".into()],
+        stages,
         ..Default::default()
     }))
 }

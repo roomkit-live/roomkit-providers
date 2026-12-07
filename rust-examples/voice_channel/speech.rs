@@ -39,17 +39,14 @@ pub(super) fn text_filter() -> Arc<dyn TtsStreamFilter> {
 }
 
 pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
-    let denoiser = super::denoise::selected()?;
-    let debug_taps = super::capture::selected()?;
     let vad = super::vad::selected()?;
     let turn_detector = super::turn::selected(vad.is_some())?;
     let mut pipeline = AudioPipelineConfig {
         vad,
         turn_detector,
-        denoiser,
-        debug_taps,
         ..Default::default()
     };
+    super::capture::configure(&mut pipeline)?;
     match env::var("VOICE_BACKCHANNEL").as_deref() {
         Ok("phrases") => {
             use roomkit::voice::{
@@ -70,7 +67,9 @@ pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
         Ok("off") | Err(env::VarError::NotPresent) => {}
         _ => return Err("VOICE_BACKCHANNEL must be off or phrases".into()),
     }
-    let active = pipeline.vad.is_some()
+    let active = pipeline.agc.is_some()
+        || pipeline.agc_config.is_some()
+        || pipeline.vad.is_some()
         || pipeline.denoiser.is_some()
         || pipeline.debug_taps.is_some()
         || pipeline.interruption.is_some();

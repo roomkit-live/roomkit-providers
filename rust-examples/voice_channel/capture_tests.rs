@@ -10,20 +10,19 @@ use std::{env, fs, path::PathBuf, sync::Arc};
 #[tokio::test]
 #[ignore = "requires DEBUG_TAPS_DIR, a local DENOISE model, and DENOISE_TEST_PCM (16 kHz mono speech)"]
 async fn compare_a_recorded_take_through_the_real_pipeline() -> Result<(), ChannelError> {
-    let taps = super::selected()?.ok_or("set DEBUG_TAPS_DIR")?;
+    let mut pipeline = AudioPipelineConfig::default();
+    super::configure(&mut pipeline)?;
+    let with_gain = pipeline.agc.is_some() || pipeline.agc_config.is_some();
+    let taps = pipeline.debug_taps.as_ref().ok_or("set DEBUG_TAPS_DIR")?;
     let dir = PathBuf::from(&taps.output_dir);
-    let denoiser = super::super::denoise::selected()?.ok_or("select a local denoiser")?;
+    assert!(pipeline.denoiser.is_some(), "select a local denoiser");
     let kit = RoomKit::new(RoomKitOptions::default());
     let id = ChannelId::new("mic")?;
     let room = kit.create_room(CreateRoomOptions::default()).await?.id;
     let voice = VoiceChannel::new(
         id.clone(),
         VoiceChannelOptions {
-            pipeline: Some(AudioPipelineConfig {
-                debug_taps: Some(taps),
-                denoiser: Some(denoiser),
-                ..Default::default()
-            }),
+            pipeline: Some(pipeline),
             ..Default::default()
         },
     )?;
@@ -53,6 +52,13 @@ async fn compare_a_recorded_take_through_the_real_pipeline() -> Result<(), Chann
     assert_eq!(before.get(44..), Some(source.as_slice()));
     assert_eq!(before.get(..44), after.get(..44));
     assert_eq!(before.len(), after.len());
-    assert_ne!(before, after);
+    let denoiser_input = if with_gain {
+        let gained = fs::read(dir.join("headset_03_post_agc.wav"))?;
+        assert_ne!(before, gained);
+        gained
+    } else {
+        before
+    };
+    assert_ne!(denoiser_input, after);
     Ok(())
 }

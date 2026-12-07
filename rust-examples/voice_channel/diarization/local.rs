@@ -20,7 +20,6 @@ pub(super) fn options(profile: bool) -> Result<VoiceChannelOptions, ChannelError
         pipeline: Some(AudioPipelineConfig {
             vad: Some(selected_vad()?),
             diarization: Some(Arc::new(stage)),
-            debug_taps: crate::capture::selected()?,
             ..Default::default()
         }),
         pipeline_speakers: true,
@@ -88,7 +87,6 @@ pub(super) fn multitalker(profile: bool) -> Result<VoiceChannelOptions, ChannelE
         stt: Some(std::sync::Arc::new(stt)),
         pipeline: Some(roomkit::voice::pipeline::AudioPipelineConfig {
             vad: Some(selected_vad()?),
-            debug_taps: crate::capture::selected()?,
             ..Default::default()
         }),
         ..Default::default()

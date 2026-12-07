@@ -461,6 +461,8 @@ nothing has been released yet.
 
 ### Added
 
+- Local audio offers standalone WebRTC AGC2 via the `webrtc-agc` feature. Compare it with the RoomKit reference controller in `voice_channel` using `VOICE_AGC=webrtc` or `simple`.
+
 - Local Smart Turn v3.2 CPU inference and optional semantic endpoints in the voice channel example.
 
 - The local voice example can delegate concurrent reasoning and Open-Meteo weather requests to a second llama.cpp model while the caller continues speaking. The example accepts a custom llama-server executable for the local conversation model. An Anthropic specialist can also run independently of the headset model. Pairing Anthropic in both roles uses Haiku with thinking off for conversation and Sonnet at medium effort for background work.

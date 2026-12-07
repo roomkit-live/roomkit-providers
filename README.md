@@ -431,6 +431,14 @@ Run `voice_channel --enrol` once and read the displayed passage aloud. The examp
 Alternatively, set `VOXLOCK_ENROLLMENT=auto` to learn the voice in each conversation. Speak alone for the first three seconds of detected speech. The saved WAV is used again when you switch back to `saved` (the default).
 Both denoisers process audio before local VAD or provider-driven STT.
 
+Set `VOICE_AGC=simple` to use RoomKit's reference controller, or `VOICE_AGC=webrtc`
+to use the local-audio provider's WebRTC AGC2 (build the example with `webrtc-agc`).
+Both adjust microphone levels before denoising, VAD and recognition.
+With `DEBUG_TAPS_DIR=./debug_audio`, listen to the same passage in `01_raw` and
+`03_post_agc` to compare the gain. Live `--diarization` accepts the same capture settings. Add
+`DENOISE=dpdfnet` and compare `03_post_agc` with `04_post_denoiser` to hear
+the effect of noise reduction on that take. With denoising off, both contain the same samples.
+
 To listen to the same microphone take on both sides of the denoiser, set
 `DEBUG_TAPS_DIR=./debug_audio` alongside `DENOISE=dpdfnet` or `DENOISE=voxlock`. The example prints
 a fresh take directory. `headset_01_raw.wav` contains microphone audio after
