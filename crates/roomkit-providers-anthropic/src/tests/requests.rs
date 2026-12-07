@@ -330,6 +330,31 @@ fn references_stay_alone_and_results_follow_every_tool_result() {
     assert_eq!(body["tools"][1]["defer_loading"], true);
 }
 
+// Python: tests/test_deferred_tools.py::test_anthropic_flags_an_error_on_text_alone_and_loses_nothing[empty-referencing]
+#[test]
+fn a_failure_with_no_message_that_references_its_tool_still_says_it_failed() {
+    let mut failed = AiToolResultPart::new("c1", "refund", "");
+    failed.is_error = true;
+    failed.references = vec!["refund".to_owned()];
+    let results = vec![AiContentPart::ToolResult(failed)];
+    let request = AiContext {
+        messages: vec![AiMessage::new(AiRole::Tool, results)],
+        ..AiContext::default()
+    };
+    let body = body_of(unmarked("claude-haiku-5-5"), &request);
+    assert_eq!(
+        body["messages"][0]["content"],
+        json!([
+            {
+                "type": "tool_result",
+                "tool_use_id": "c1",
+                "content": [{"type": "tool_reference", "tool_name": "refund"}],
+            },
+            {"type": "text", "text": "[Error of refund]"},
+        ])
+    );
+}
+
 // Python: tests/test_deferred_tools.py::test_anthropic_flags_no_error_on_a_refusal_that_references_its_tool
 #[test]
 fn a_refusal_that_references_its_tool_is_not_flagged_and_says_it_failed() {

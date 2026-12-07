@@ -5,7 +5,7 @@ nothing has been released yet.
 
 ## Unreleased
 
-- The Anthropic provider no longer gets a 400 after a held tool is called with invalid arguments, or after a failed tool result that holds an image: the error flag is sent on a result's text alone, and what the result could not carry follows it, named `[Error of <tool>]`.
+- The Anthropic provider no longer gets a 400 after a held tool is called with invalid arguments, or after a failed tool result that holds an image: the error flag is sent on a result's text alone, and what the result could not carry follows it, named `[Error of <tool>]`, a failure with no message included.
 
 - Gemini Live exposes replaceable microphone captions in Rust. Applications can enable a separately billed Gemini Transcribe stream to preview words while the user is speaking.
 
