@@ -18,7 +18,7 @@ pub(super) fn options(
     backend: Arc<dyn VoiceBackend>,
     profile: Option<&Profile>,
 ) -> Result<VoiceChannelOptions, ChannelError> {
-    let stt = recognizer(&env::var("STT_PROVIDER").unwrap_or_else(|_| "deepgram".into()))?;
+    let stt = recognizer()?;
     let tts = synthesizer(&env::var("TTS_PROVIDER").unwrap_or_else(|_| "elevenlabs".into()))?;
     Ok(VoiceChannelOptions {
         stt: Some(stt),
@@ -38,7 +38,7 @@ pub(super) fn text_filter() -> Arc<dyn TtsStreamFilter> {
     }
 }
 
-fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
+pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
     let denoiser = super::denoise::selected()?;
     let debug_taps = super::capture::selected()?;
     let vad = super::vad::selected()?;
@@ -74,8 +74,8 @@ fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
     Ok(active.then_some(pipeline))
 }
 
-fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {
-    match name {
+pub(super) fn recognizer() -> Result<Arc<dyn SttProvider>, ChannelError> {
+    match env::var("STT_PROVIDER").as_deref().unwrap_or("deepgram") {
         "sherpa-onnx" => super::sherpa::open(),
         "llamacpp" => llama::recognizer(),
         "deepgram" => Ok(Arc::new(deepgram::open()?)),

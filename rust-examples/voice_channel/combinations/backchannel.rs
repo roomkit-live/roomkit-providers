@@ -43,15 +43,23 @@ async fn feed(input: &VoiceChannelSession, path: &str) -> Result<(), ChannelErro
 }
 
 #[tokio::test]
-#[ignore = "requires the selected recognizer and two mono PCM16 16 kHz recordings"]
+#[ignore = "requires VOICE_BACKCHANNEL=phrases, the selected STT and two PCM16 mono 16 kHz recordings"]
 async fn recorded_backchannel_preserves_the_reply_until_the_caller_interrupts()
 -> Result<(), ChannelError> {
     let ack = env::var("BACKCHANNEL_ACK_PCM")?;
     let cut = env::var("BACKCHANNEL_CUT_PCM")?;
     let kit = RoomKit::new(RoomKitOptions::default());
     let speaker = Arc::new(MockRealtimeTransport::new());
-    let mut options = speech::options(Arc::<MockRealtimeTransport>::clone(&speaker), None)?;
-    options.tts = Some(Arc::new(HeldReply));
+    if env::var("VOICE_BACKCHANNEL").as_deref() != Ok("phrases") {
+        return Err("set VOICE_BACKCHANNEL=phrases for this replay".into());
+    }
+    let options = VoiceChannelOptions {
+        backend: Some(Arc::<MockRealtimeTransport>::clone(&speaker)),
+        stt: Some(speech::recognizer()?),
+        tts: Some(Arc::new(HeldReply)),
+        pipeline: speech::pipeline()?,
+        ..Default::default()
+    };
     let voice_id = ChannelId::new("voice")?;
     let channel = VoiceChannel::new(voice_id.clone(), options)?;
     kit.register_channel(framework_aware(channel.clone()))?;
