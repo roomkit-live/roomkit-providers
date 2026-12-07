@@ -55,6 +55,7 @@ impl Uzu {
                     .collect(),
                 revision,
                 bytes: state.total_bytes.max(0).cast_unsigned(),
+                quantization: model.quantization.as_ref().map(|q| q.method.clone()),
                 installed,
                 context_window: info.context_window,
                 capabilities: info.capabilities,

@@ -94,6 +94,8 @@ pub struct ManagedModel {
     pub revision: String,
     /// Total size of the checkpoint files.
     pub bytes: u64,
+    /// Compression method declared by the registry, when available.
+    pub quantization: Option<String>,
     /// Whether all files for this revision are present.
     pub installed: bool,
     /// Capability tags reported by the same model in the provider catalogue.
