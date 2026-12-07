@@ -21,30 +21,24 @@ pub(super) struct Tools {
 }
 
 impl Tools {
+    #[cfg(test)]
     pub(super) fn declare(tools: &[AiTool], messages: &mut Vec<ChatMessage>) -> Self {
-        let functions: Vec<_> = tools
-            .iter()
-            .map(|tool| ToolFunction {
-                name: tool.name.clone(),
-                description: tool.description.clone(),
-                parameters: Some(declared_parameters(Some(&tool.parameters)).into()),
-                return_definition: None,
-            })
-            .collect();
+        Self::for_request(tools, messages, false)
+    }
+
+    pub(super) fn for_request(
+        tools: &[AiTool],
+        messages: &mut Vec<ChatMessage>,
+        updates: bool,
+    ) -> Self {
+        let functions = Self::functions(tools);
         let types = ToolParameterTypes::from_parameters(
             functions
                 .iter()
                 .filter_map(|f| f.parameters.as_ref().map(|p| (f.name.as_str(), p))),
         );
-        if !functions.is_empty() {
-            let namespace = ToolNamespace {
-                name: "functions".to_owned(),
-                description: None,
-                tools: functions
-                    .into_iter()
-                    .map(|tool_function| ToolDescription::Function { tool_function })
-                    .collect(),
-            };
+        if !updates && !functions.is_empty() {
+            let namespace = Self::namespace(functions);
             let position = messages
                 .iter()
                 .take_while(|m| m.role == (ChatRole::System {}))
@@ -57,6 +51,29 @@ impl Tools {
         Self {
             enabled: !tools.is_empty(),
             types,
+        }
+    }
+
+    pub(super) fn functions(tools: &[AiTool]) -> Vec<ToolFunction> {
+        tools
+            .iter()
+            .map(|tool| ToolFunction {
+                name: tool.name.clone(),
+                description: tool.description.clone(),
+                parameters: Some(declared_parameters(Some(&tool.parameters)).into()),
+                return_definition: None,
+            })
+            .collect()
+    }
+
+    pub(super) fn namespace(functions: Vec<ToolFunction>) -> ToolNamespace {
+        ToolNamespace {
+            name: "functions".into(),
+            description: None,
+            tools: functions
+                .into_iter()
+                .map(|tool_function| ToolDescription::Function { tool_function })
+                .collect(),
         }
     }
 

@@ -28,10 +28,10 @@ tokio-util = { version = "0.7", default-features = false }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 objc2 = "0.6"
-uzu = { git = "https://github.com/sboily/uzu", rev = "b14d824c7fbe61a5dedc55322fbc9b3b80418482" }
+uzu = { git = "https://github.com/sboily/uzu", rev = "1114a94387aefd9d2d6e6a6d26b59da698d9cae0" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-uzu = { git = "https://github.com/sboily/uzu", rev = "b14d824c7fbe61a5dedc55322fbc9b3b80418482", default-features = false, optional = true }
+uzu = { git = "https://github.com/sboily/uzu", rev = "1114a94387aefd9d2d6e6a6d26b59da698d9cae0", default-features = false, optional = true }
 
 [lints]
 workspace = true

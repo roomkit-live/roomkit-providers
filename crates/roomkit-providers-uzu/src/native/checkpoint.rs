@@ -1,6 +1,10 @@
 //! A checkpoint belongs to one room. Accept a restored prefix only after matching
 //! the authoritative request, exactly as for an in-memory continuation.
-use super::{CachedChat, ChatInstance, Engine, history, tools::Tools};
+use super::{
+    CachedChat, ChatInstance, Engine,
+    capabilities::{Capabilities, Replay},
+    tools::Tools,
+};
 use crate::{Uzu, UzuConfig};
 use serde_json::{Value, json};
 use std::{
@@ -25,14 +29,13 @@ pub(super) fn path(config: &UzuConfig, room: Option<&str>) -> Option<PathBuf> {
 
 impl CachedChat {
     pub(super) async fn extend(
-        &self,
+        &mut self,
         messages: &mut Vec<ChatMessage>,
         tools: &Tools,
+        current: Option<&Capabilities>,
     ) -> Result<(), Value> {
         let history = self.session.messages().await;
-        history::check_extension(messages, &history, &self.tool_replies, tools)?;
-        messages.drain(..history.len());
-        Ok(())
+        self.replay.extend(messages, history, tools, current)
     }
 }
 
@@ -42,6 +45,7 @@ pub(super) async fn restore(
     instance: &ChatInstance,
     messages: &mut Vec<ChatMessage>,
     tools: &Tools,
+    current: Option<&Capabilities>,
 ) -> Result<Option<CachedChat>, Value> {
     let invalid = || json!({"reason":"checkpoint_unavailable"});
     let parent = path.parent().ok_or_else(invalid)?;
@@ -63,12 +67,18 @@ pub(super) async fn restore(
             tracing::debug!(error = %err, "Could not restore Uzu session checkpoint");
             invalid()
         })?;
-    let tool_replies = serde_json::from_slice(&bytes).map_err(|_| invalid())?;
-    let chat = CachedChat {
-        session,
-        tool_replies,
-    };
-    chat.extend(messages, tools).await?;
+    let replay = serde_json::from_slice::<Replay>(&bytes)
+        .or_else(|_| {
+            // Checkpoints written before capability updates stored only tool positions.
+            serde_json::from_slice(&bytes).map(|positions| {
+                let mut replay = Replay::default();
+                replay.tool_replies = positions;
+                replay
+            })
+        })
+        .map_err(|_| invalid())?;
+    let mut chat = CachedChat { session, replay };
+    chat.extend(messages, tools, current).await?;
     Ok(Some(chat))
 }
 
@@ -86,7 +96,7 @@ pub(super) async fn save(
     if !std::fs::symlink_metadata(parent)?.is_dir() {
         return Err(io::Error::from(io::ErrorKind::NotADirectory).into());
     }
-    let data = serde_json::to_vec(&chat.tool_replies)?;
+    let data = serde_json::to_vec(&chat.replay)?;
     chat.session
         .save_checkpoint_with_metadata(path, data)
         .await?;

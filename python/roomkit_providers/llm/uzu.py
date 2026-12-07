@@ -27,7 +27,7 @@ class UzuConfig(Config, vendor="uzu"):
         return value
 
 
-class Uzu(Provider[UzuConfig], config=UzuConfig, metadata=("uzu_sampling", "uzu_session_id")):
+class Uzu(Provider[UzuConfig], config=UzuConfig, metadata=("uzu_sampling", "uzu_session_id", "capability_prompt")):
     """Download the selected model on first use and generate locally."""
 
     def _request(self, context: AIContext) -> str:

@@ -1,5 +1,6 @@
 //! Lazy model acquisition and independent sessions over the loaded weights.
 
+mod capabilities;
 mod checkpoint;
 mod context;
 mod history;
@@ -37,7 +38,7 @@ struct Resources {
 struct CachedChat {
     session: ChatSession,
     // Positions of replies whose tool calls we returned with schema-typed arguments.
-    tool_replies: Vec<usize>,
+    replay: capabilities::Replay,
 }
 
 struct LocalModel {
@@ -67,7 +68,7 @@ impl Resources {
         config: &UzuConfig,
         context: &AiContext,
         messages: &mut Vec<ChatMessage>,
-    ) -> Result<(&Engine, &ChatInstance, bool), ProviderError> {
+    ) -> Result<(&Engine, &ChatInstance, bool, bool), ProviderError> {
         let engine = self.engine(config).await?;
         let model = self
             .model
@@ -103,6 +104,12 @@ impl Resources {
             engine,
             &instance.instance,
             caps.supports_multiple_tool_calls,
+            model
+                .model
+                .encoding
+                .as_ref()
+                .and_then(|v| serde_json::from_str::<serde_json::Value>(&v.json).ok())
+                .is_some_and(|v| v["type"] == "hanashi" && v["name"] == "qwen4"),
         ))
     }
 
@@ -111,9 +118,10 @@ impl Resources {
         room: Option<&str>,
         messages: &mut Vec<ChatMessage>,
         tools: &tools::Tools,
+        current: Option<&capabilities::Capabilities>,
     ) -> Result<CachedChat, serde_json::Value> {
         let room = room.ok_or_else(|| serde_json::json!({"reason":"no_room"}))?;
-        let (previous, chat) = self
+        let (previous, mut chat) = self
             .idle
             .lock()
             .await
@@ -122,7 +130,7 @@ impl Resources {
         if previous != room {
             return Err(serde_json::json!({"reason":"different_room"}));
         }
-        chat.extend(messages, tools).await?;
+        chat.extend(messages, tools, current).await?;
         Ok(chat)
     }
 }
@@ -313,18 +321,20 @@ impl Runtime {
                 result = async {
                     let (mut messages, settings) = turn::request(context, config)?;
                     let resources = self.resources.read().await;
-                    let (engine, instance, multiple) = resources.instance(config, context, &mut messages).await?;
-                    let tools = tools::Tools::declare(&context.tools, &mut messages);
+                    let (engine, instance, multiple, updates) = resources.instance(config, context, &mut messages).await?;
                     let room = context.room.as_ref().map(|r| r.room.id.as_str())
                         .or_else(|| context.metadata.get("uzu_session_id").and_then(|id| id.as_str()));
+                    let capabilities = (updates && room.is_some()).then(|| capabilities::Capabilities::prepare(context, &mut messages)).flatten();
+                    let tools = tools::Tools::for_request(&context.tools, &mut messages, capabilities.is_some());
+                    let current = capabilities.as_ref();
                     let reply_index = messages.len();
                     let file = checkpoint::path(config, room);
                     let mut restored = false;
-                    let (mut chat, miss) = match resources.resume(room, &mut messages, &tools).await {
+                    let (mut chat, miss) = match resources.resume(room, &mut messages, &tools, current).await {
                         Ok(chat) => (chat, None),
                         Err(reason) => {
                             let resume = if let Some(path) = file.as_deref() {
-                                checkpoint::restore(path, engine, instance, &mut messages, &tools).await
+                                checkpoint::restore(path, engine, instance, &mut messages, &tools, current).await
                             } else {
                                 Ok(None)
                             };
@@ -335,7 +345,7 @@ impl Runtime {
                                 }
                                 fallback => (CachedChat {
                                     session: engine.chat_with_instance(instance).await.map_err(error)?,
-                                    tool_replies: Vec::new(),
+                                    replay: capabilities::Replay::cold(&mut messages, current),
                                 }, Some(fallback.err().unwrap_or(reason))),
                             }
                         }
@@ -357,7 +367,7 @@ impl Runtime {
                         // EOF follows SDK history finalization and its transition back to Idle.
                         if replies.next().await.is_none() {
                             if done.finish_reason == Some(FinishReason::ToolCalls) {
-                                chat.tool_replies.push(reply_index);
+                                chat.replay.tool_replies.push(reply_index);
                             } else if let Some(path) = file.as_deref()
                                 && let Err(err) = checkpoint::save(path, &chat).await
                             {
