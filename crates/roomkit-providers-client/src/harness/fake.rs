@@ -165,7 +165,7 @@ struct Told {
 /// may share one: a port a server closed its connections on stays taken for
 /// a minute, and a test that opens hundreds of them leaves none to open.
 #[derive(Clone, Debug)]
-pub struct Door(Arc<TcpListener>, Arc<TcpSocket>);
+pub struct Door(Arc<TcpListener>, Arc<TcpStream>);
 
 impl std::fmt::Debug for Fake {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -181,6 +181,13 @@ impl Door {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let refusing = TcpSocket::new_v4().unwrap();
         refusing.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        // An idle bound socket can time out on macOS. Reserve its port as the
+        // client of a loopback connection, so an incoming SYN gets ECONNREFUSED.
+        let refusing = refusing
+            .connect(listener.local_addr().unwrap())
+            .await
+            .unwrap();
+        let (_peer, _) = listener.accept().await.unwrap();
         Self(Arc::new(listener), Arc::new(refusing))
     }
 
