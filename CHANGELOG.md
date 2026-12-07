@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The Rust headset example supports optional English and French backchannel detection during playback.
+
 - The Rust llama.cpp provider supports realtime transcription and System One decisions. Drama 3 speech can reuse a reference speaker across the greeting and streamed replies.
 
 - Update Uzu to 0.7.10. Linux source builds can opt into its experimental Vulkan backend.

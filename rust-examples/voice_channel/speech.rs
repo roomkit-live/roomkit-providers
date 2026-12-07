@@ -43,17 +43,35 @@ fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
     let debug_taps = super::capture::selected()?;
     let vad = super::vad::selected()?;
     let turn_detector = super::turn::selected(vad.is_some())?;
-    Ok(
-        (vad.is_some() || denoiser.is_some() || debug_taps.is_some()).then_some(
-            AudioPipelineConfig {
-                vad,
-                turn_detector,
-                denoiser,
-                debug_taps,
+    let mut pipeline = AudioPipelineConfig {
+        vad,
+        turn_detector,
+        denoiser,
+        debug_taps,
+        ..Default::default()
+    };
+    match env::var("VOICE_BACKCHANNEL").as_deref() {
+        Ok("phrases") => {
+            use roomkit::voice::{
+                InterruptionConfig, InterruptionStrategy, PhraseBackchannelDetector,
+            };
+            pipeline.interruption = Some(InterruptionConfig {
+                strategy: InterruptionStrategy::Semantic,
                 ..Default::default()
-            },
-        ),
-    )
+            });
+            pipeline.backchannel_detector = Some(Arc::new(
+                PhraseBackchannelDetector::default().with_cut_without_words(false),
+            ));
+            println!("RoomKit backchannel | English and French phrases | semantic interruption");
+        }
+        Ok("off") | Err(env::VarError::NotPresent) => {}
+        _ => return Err("VOICE_BACKCHANNEL must be off or phrases".into()),
+    }
+    let active = pipeline.vad.is_some()
+        || pipeline.denoiser.is_some()
+        || pipeline.debug_taps.is_some()
+        || pipeline.interruption.is_some();
+    Ok(active.then_some(pipeline))
 }
 
 fn recognizer(name: &str) -> Result<Arc<dyn SttProvider>, ChannelError> {

@@ -1,4 +1,5 @@
 //! Run a recorded microphone turn through each provider pairing and a room.
+mod backchannel;
 mod peers;
 #[cfg(feature = "sherpa-onnx")]
 mod sherpa;

@@ -119,6 +119,7 @@ impl Profile {
         let targets = Targets::new()
             .with_target(TARGET, LevelFilter::DEBUG)
             .with_target("roomkit::voice::vad", LevelFilter::DEBUG)
+            .with_target("roomkit::voice::backchannel", LevelFilter::DEBUG)
             .with_target("roomkit::voice::turn", LevelFilter::DEBUG)
             .with_target("roomkit::voice::pipeline::debug_taps", LevelFilter::WARN)
             .with_target("roomkit_providers_anthropic::latency", LevelFilter::DEBUG)

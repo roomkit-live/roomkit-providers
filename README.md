@@ -466,6 +466,8 @@ The local detector ends a turn after 500 ms of silence. Each utterance opens its
 In `--profile`, “Local speech start” and “Local speech end” mark the boundaries used by the channel.
 With local VAD, build the example with the additional `smart-turn` feature and set `VOICE_TURN_DETECTOR=smart-turn` to judge whether the speaker has finished. The default silence wait after an incomplete decision is 1500 ms. The profile prints each decision, inference time and release after silence. See the [Smart Turn provider](crates/roomkit-providers-smart-turn/README.md) for model and runtime setup.
 
+Set `VOICE_BACKCHANNEL=phrases` to enable semantic interruption during playback with any recognizer. Ask for a story and say “okay” while it plays. The reply continues and `--profile` prints “Backchannel acknowledged”. Say “okay, but why?” or “wait” to take the floor. During silence, “okay” starts a normal turn. The phrase detector runs locally and recognizes English and French. This example waits for recognized words before interrupting, including when STT returns only a final transcript. Unset the option or use `off` for the default interruption behavior.
+
 Unset `VOICE_VAD` to use the recognizer's continuous turn detection.
 
 To profile an interrupted greeting, start a fresh process with `--profile`. Speak over the greeting, then ask the same short question twice more in that session. Each line uses milliseconds on the same monotonic clock. At startup, Deepgram reports its model and endpoint settings.
