@@ -59,9 +59,12 @@ pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
                 strategy: InterruptionStrategy::Semantic,
                 ..Default::default()
             });
-            pipeline.backchannel_detector = Some(Arc::new(
-                PhraseBackchannelDetector::default().with_cut_without_words(false),
-            ));
+            pipeline.backchannel_detector = Some(Arc::new(PhraseBackchannelDetector::new(
+                roomkit::voice::PhraseBackchannelDetectorOptions {
+                    cut_without_words: false,
+                    ..Default::default()
+                },
+            )));
             println!("RoomKit backchannel | English and French phrases | semantic interruption");
         }
         Ok("off") | Err(env::VarError::NotPresent) => {}
