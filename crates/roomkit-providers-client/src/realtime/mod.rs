@@ -3,7 +3,7 @@ mod callbacks;
 mod sessions;
 mod socket;
 
-pub use callbacks::{Callbacks, Event, IN_CALLBACK};
+pub use callbacks::{Callbacks, Event, IN_CALLBACK, InputPreviewCallback};
 pub use sessions::{Connection, Protocol, Sessions, send};
 pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, websocket_url};
 type Result<T> = std::result::Result<T, roomkit::ChannelError>;

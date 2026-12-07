@@ -13,6 +13,7 @@ use super::turn::Turn;
 
 pub(super) enum Action {
     Send(Value),
+    Audio(Value),
     ToolResult {
         id: String,
         text: String,
@@ -64,7 +65,7 @@ pub(super) async fn open(
 }
 
 // Google also sends UTF-8 JSON in binary WebSocket frames.
-fn payload(message: &Message, config: &GeminiLiveConfig) -> Result<Option<Value>> {
+pub(super) fn payload(message: &Message, config: &GeminiLiveConfig) -> Result<Option<Value>> {
     let value: Value = match message {
         Message::Text(text) => serde_json::from_str(text)?,
         Message::Binary(bytes) => serde_json::from_slice(bytes)?,
@@ -85,6 +86,8 @@ fn payload(message: &Message, config: &GeminiLiveConfig) -> Result<Option<Value>
 pub(super) struct Wire {
     config: Arc<GeminiLiveConfig>,
     turn: Turn,
+    captions: Option<super::captions::Captions>,
+    start_captions: bool,
     // The function response must carry both the id and the original function name.
     pending: HashMap<String, String>,
 }
@@ -92,8 +95,10 @@ pub(super) struct Wire {
 impl Wire {
     pub(super) fn new(config: Arc<GeminiLiveConfig>) -> Self {
         Self {
+            start_captions: config.live_captions,
             config,
             turn: Turn::default(),
+            captions: None,
             pending: HashMap::new(),
         }
     }
@@ -101,9 +106,35 @@ impl Wire {
 impl Protocol for Wire {
     type Action = Action;
 
+    async fn background(&mut self) -> Vec<Event> {
+        let Some(captions) = &mut self.captions else {
+            return std::future::pending().await;
+        };
+        if let Some(update) = captions.next().await {
+            return self.turn.caption(update);
+        }
+        self.captions = None;
+        let mut events = self.turn.caption(super::captions::Update::SegmentEnd);
+        events.push(Event::Error(
+            "input_captions_unavailable".into(),
+            "Live microphone captions are unavailable for this call.".into(),
+        ));
+        events
+    }
+
     async fn write(&mut self, socket: &mut Socket, action: Action) -> Result<()> {
         let message = match action {
             Action::Send(value) => value,
+            Action::Audio(value) => {
+                if std::mem::take(&mut self.start_captions) {
+                    self.captions =
+                        Some(super::captions::Captions::start(Arc::clone(&self.config)));
+                }
+                if let Some(captions) = &mut self.captions {
+                    captions.offer(&value);
+                }
+                value
+            }
             Action::ToolResult { id, text, is_error } => {
                 let Some(name) = self.pending.remove(&id) else {
                     return Ok(());

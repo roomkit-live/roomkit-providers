@@ -13,6 +13,10 @@ use tokio_tungstenite::tungstenite::Message;
 
 pub trait Protocol: Send + 'static {
     type Action: Send;
+    /// Optional events from an auxiliary stream. Polled alongside the main socket.
+    fn background(&mut self) -> impl Future<Output = Vec<Event>> + Send {
+        std::future::pending()
+    }
     fn write(
         &mut self,
         socket: &mut Socket,
@@ -337,6 +341,7 @@ async fn drive<P: Protocol>(
                     slot?.send(event);
                 }
             }
+            events = protocol.background(), if pending.is_empty() => pending.extend(events),
             message = socket.next(), if pending.is_empty() => {
                 match message.transpose()? {
                     Some(Message::Close(_)) => {

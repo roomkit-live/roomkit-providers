@@ -10,8 +10,12 @@ use roomkit_realtime::{
 };
 use std::sync::{Arc, Mutex};
 
+/// A replaceable microphone caption. An empty snapshot clears the provisional text.
+pub type InputPreviewCallback = Arc<dyn Fn(&VoiceSession, &str) + Send + Sync>;
+
 #[derive(Default)]
 pub struct Callbacks {
+    pub input_preview: Mutex<Vec<InputPreviewCallback>>,
     pub audio: Mutex<Vec<RealtimeAudioCallback>>,
     pub transcription: Mutex<Vec<RealtimeTranscriptionCallback>>,
     pub speech_start: Mutex<Vec<RealtimeSpeechStartCallback>>,
@@ -27,6 +31,7 @@ pub struct Callbacks {
 
 #[derive(Debug)]
 pub enum Event {
+    InputPreview(String),
     Audio(Bytes),
     Transcript(TranscriptionRole, String, bool),
     Boundary(TranscriptionRole, bool),
@@ -56,6 +61,15 @@ impl Callbacks {
             }};
         }
         match event {
+            Event::InputPreview(text) => {
+                let callbacks = lock(&self.input_preview).clone();
+                for callback in callbacks {
+                    if !active() {
+                        break;
+                    }
+                    callback(s, &text);
+                }
+            }
             Event::Audio(bytes) => fire!(audio, bytes.clone()),
             Event::Transcript(role, text, done) => fire!(transcription, text.clone(), role, done),
             Event::Boundary(TranscriptionRole::User, true) => fire!(speech_start),
