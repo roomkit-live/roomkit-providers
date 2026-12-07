@@ -29,6 +29,8 @@ mod image;
 mod image_vendor;
 mod messenger;
 mod messenger_vendor;
+#[cfg(feature = "parakeet")]
+mod parakeet;
 mod provider;
 mod rcs;
 mod rcs_vendor;
@@ -66,6 +68,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     module.add_class::<provider::PythonProvider>()?;
     module.add_class::<stream::PythonStream>()?;
+    #[cfg(feature = "parakeet")]
+    module.add_class::<parakeet::ParakeetRecognizer>()?;
     vendor::register(module)?;
     image_vendor::register(module)?;
     email_vendor::register(module)?;

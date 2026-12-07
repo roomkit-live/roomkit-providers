@@ -29,7 +29,7 @@ pub(super) async fn command(args: &[std::ffi::OsString]) -> Result<(), ChannelEr
             return Err("usage: voice_channel --diarization --multitalker INPUT.wav".into());
         };
         #[cfg(feature = "nemotron")]
-        return multitalker::transcribe(Path::new(wav));
+        return multitalker::transcribe(Path::new(wav)).await;
         #[cfg(not(feature = "nemotron"))]
         return Err(format!(
             "build voice_channel with the nemotron feature to transcribe {}",
@@ -52,12 +52,14 @@ async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError
     let kit = RoomKit::new(roomkit::RoomKitOptions::default());
     let mic = ChannelId::new("voice")?;
     let mut options = match env::var("VOICE_DIARIZATION").as_deref() {
+        #[cfg(all(feature = "nemotron", feature = "sherpa-onnx"))]
+        Ok("parakeet") => local::multitalker(profile)?,
         Ok("nemotron") => local::options(profile)?,
         Err(env::VarError::NotPresent) | Ok("meta") => VoiceChannelOptions {
             stt: Some(Arc::new(recognizer()?)),
             ..Default::default()
         },
-        _ => return Err("VOICE_DIARIZATION must be meta or nemotron".into()),
+        _ => return Err("VOICE_DIARIZATION must be meta, nemotron or parakeet (local modes require nemotron and sherpa-onnx features)".into()),
     };
     let backend = recording
         .is_none()

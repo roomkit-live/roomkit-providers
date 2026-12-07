@@ -475,6 +475,10 @@ is `Anthropic`. What is Anthropic's own:
 - **The `anthropic` SDK is not needed.** The provider runs without
   RoomKit's `anthropic` extra.
 
+## Local speech recognition
+
+The optional `parakeet` build exposes `roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider`. Give it the Multitalker TDT model directory and the Sortformer ONNX path. A voice channel with a local VAD submits each completed passage and publishes the words attributed to each speaker. Independent bindings have their own speaker labels. See the [provider guide](../crates/roomkit-providers-nemotron/README.md#python) for installation and a channel example.
+
 ## Image providers
 
 `roomkit_providers.image` holds the image providers (RFC §25), one module per

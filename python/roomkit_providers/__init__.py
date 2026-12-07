@@ -6,6 +6,7 @@ and each module holds the provider's class and its configuration:
 
     roomkit_providers.llm        the providers of language models
     roomkit_providers.image      the image providers
+    roomkit_providers.stt        the speech recognizers
 """
 
 __version__ = "0.1.0a1"

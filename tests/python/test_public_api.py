@@ -69,7 +69,7 @@ class NativeStubTests(unittest.TestCase):
         stub = Path(_native.__file__).with_name("_native.pyi")
         tree = ast.parse(stub.read_text(encoding="utf-8"))
         defined = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-        return {
+        declared = {
             node.name: {
                 member.name for member in getattr(node, "body", []) if isinstance(member, defined)
             }
@@ -78,6 +78,18 @@ class NativeStubTests(unittest.TestCase):
             for node in tree.body
             if isinstance(node, defined)
         }
+
+        declared.update(
+            {
+                node.target.id: set()
+                for node in tree.body
+                if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+            }
+        )
+        # The Parakeet class is compiled only in local STT builds.
+        if not hasattr(_native, "ParakeetRecognizer"):
+            del declared["ParakeetRecognizer"]
+        return declared
 
     def test_the_stub_declares_what_the_module_holds_and_no_more(self):
         declared = self.declared()
@@ -94,6 +106,8 @@ class NativeStubTests(unittest.TestCase):
             with self.subTest(name=name):
                 given = {member for member in vars(held) if not member.startswith("__")}
                 given |= {"__call__"} & set(vars(held))
+                if "__init__" in members and "__new__" in vars(held):
+                    given.add("__init__")  # PyO3 implements the typed constructor in __new__.
                 self.assertEqual(given, members)
 
 

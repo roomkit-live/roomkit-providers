@@ -1,4 +1,6 @@
 //! In-process CPU speaker diarization with NVIDIA's Nemotron 3 Sortformer.
+mod multitalker;
+pub use multitalker::ParakeetMultitalkerStt;
 mod overlap;
 mod profile;
 use parakeet_rs::{
@@ -82,7 +84,7 @@ impl NemotronDiarizationProvider {
 impl VoiceStream {
     fn open(path: &Path) -> Result<Self, ChannelError> {
         let cpu = ExecutionConfig::default()
-            .with_environment(parakeet_rs::ort::init().build()?)
+            .with_environment(roomkit_providers_ort::environment()?)
             .with_intra_threads(4)
             .with_inter_threads(1);
         let mut model = Sortformer::with_config(path, Some(cpu), DiarizationConfig::default())?;

@@ -5460,7 +5460,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0af67af48a3c1cb1bb2271780ebc97da0db25355#0af67af48a3c1cb1bb2271780ebc97da0db25355"
 dependencies = [
  "bytes",
  "futures-core",
@@ -5483,7 +5483,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0af67af48a3c1cb1bb2271780ebc97da0db25355#0af67af48a3c1cb1bb2271780ebc97da0db25355"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -5523,7 +5523,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0af67af48a3c1cb1bb2271780ebc97da0db25355#0af67af48a3c1cb1bb2271780ebc97da0db25355"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -5537,7 +5537,7 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0af67af48a3c1cb1bb2271780ebc97da0db25355#0af67af48a3c1cb1bb2271780ebc97da0db25355"
 dependencies = [
  "jsonschema",
  "nix 0.31.4",
@@ -5708,7 +5708,6 @@ dependencies = [
  "bytes",
  "futures-util",
  "hound",
- "parakeet-rs",
  "reqwest 0.13.5",
  "roomkit",
  "roomkit-ai",
@@ -5909,8 +5908,10 @@ dependencies = [
  "ort-sys",
  "parakeet-rs",
  "roomkit",
+ "roomkit-providers-ort",
  "serde_json",
  "sherpa-onnx-sys",
+ "tokio",
  "tracing",
 ]
 
@@ -5965,6 +5966,14 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "roomkit-providers-ort"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ort",
+ "ort-sys",
 ]
 
 [[package]]
@@ -6101,6 +6110,7 @@ dependencies = [
  "ort-sys",
  "realfft",
  "roomkit",
+ "roomkit-providers-ort",
  "sherpa-onnx-sys",
  "tracing",
 ]
@@ -6296,7 +6306,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=0af67af48a3c1cb1bb2271780ebc97da0db25355#0af67af48a3c1cb1bb2271780ebc97da0db25355"
 dependencies = [
  "bytes",
  "futures-core",

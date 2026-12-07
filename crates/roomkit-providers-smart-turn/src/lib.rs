@@ -98,7 +98,7 @@ impl SmartTurnDetector {
 
     fn session<'s>(&self, runtime: &'s mut Runtime) -> Result<&'s mut Session, ChannelError> {
         if runtime.session.is_none() {
-            let environment = ort::init().build()?;
+            let environment = roomkit_providers_ort::environment()?;
             let session = Session::builder(&environment)?
                 .with_intra_threads(self.config.num_threads)
                 .map_err(|e| e.to_string())?

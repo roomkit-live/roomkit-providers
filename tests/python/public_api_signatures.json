@@ -841,6 +841,15 @@
   "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
     "__call__": ["def", "payload"]
   },
+  "roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "model_dir", "diarizer_path"],
+    "close": ["async def"],
+    "open_diarization_session": ["def"],
+    "supports_diarization": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"]
+  },
   "roomkit_providers.teams.botframework.BotFrameworkTeams": {
     "__bases__": ["bases", "roomkit.providers.teams.base.TeamsProvider"],
     "__init__": ["def", "config", "*", "conversation_store=None"],

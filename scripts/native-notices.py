@@ -43,6 +43,7 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
     "winapi-*-pc-windows-gnu-*": ("../winapi-0.3.9/LICENSE-MIT",),
     # Upstream publishes its license declaration at the end of its README.
     "eventsource-stream-0.2.3": ("README.md",),
+    "realfft-3.5.0": ("README.md",),
     # RoomKit's Rust core, taken from its repository: the license is at the
     # root of the workspace its crates are members of.
     "roomkit-0.3.0": ("../../LICENSE",),
@@ -111,6 +112,8 @@ def cargo_metadata() -> dict[str, Any]:
                 "metadata",
                 "--manifest-path",
                 str(ROOT / MANIFEST),
+                "--features",
+                "parakeet",
                 "--format-version",
                 "1",
                 "--locked",

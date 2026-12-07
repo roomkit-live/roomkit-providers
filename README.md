@@ -211,6 +211,8 @@ Items 5 and 6 are not started.
 
 ## Python
 
+For a local speech recognizer, the optional `parakeet` build exposes `ParakeetMultitalkerSTTProvider`. See [per-speaker microphone transcription](crates/roomkit-providers-nemotron/README.md#python) for the models and voice channel setup.
+
 The Python package holds the same providers behind a native extension,
 OpenAI's and Anthropic's, for RoomKit on CPython 3.12 or newer. A provider
 is a RoomKit
@@ -250,7 +252,7 @@ provider.
 | `crates/roomkit-providers-ollama` | The Ollama provider (`Ollama`): whole answers, streams of JSON lines and the listing of the models a server holds, on Ollama's native API, its configuration (`OllamaConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
-| [`crates/roomkit-providers-nemotron`](crates/roomkit-providers-nemotron/README.md) | Local streaming speaker diarization using Nemotron 3 and CPU ONNX Runtime |
+| [`crates/roomkit-providers-nemotron`](crates/roomkit-providers-nemotron/README.md) | Local Nemotron 3 streaming speaker activity and Parakeet per-speaker STT on CPU |
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization and WAV transcription |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |

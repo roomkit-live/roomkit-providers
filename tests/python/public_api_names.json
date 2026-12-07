@@ -176,6 +176,9 @@
     "VoiceMeUpSMS",
     "extract_voicemeup_meta"
   ],
+  "roomkit_providers.stt.parakeet": [
+    "ParakeetMultitalkerSTTProvider"
+  ],
   "roomkit_providers.teams.botframework": [
     "BotFrameworkTeams",
     "TeamsConfig",

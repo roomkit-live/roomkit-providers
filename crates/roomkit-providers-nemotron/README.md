@@ -38,9 +38,9 @@ The local transcript displays a `Mixed voices A + B` marker when both voices rea
 
 Use `--diarization --profile` on the microphone or append a WAV path to replay the same audio. In each window, the profiler considers 10 ms frames where at least one speaker scores 0.5 or higher. The `Nemotron activity` line shows the two highest probabilities from the frame where the second speaker scored highest. Timestamps use the provider's input audio clock. `overlap_ms` counts the time within that window with at least two simultaneous scores at or above 0.5. The final Kroko transcript still carries a single speaker label.
 
-## Offline per-speaker transcription
+## Parakeet per-speaker transcription
 
-For a mixed French recording, the example can also decode one transcript per speaker with the community Multitalker TDT model and Nemotron. This processes a complete 16 kHz mono PCM16 WAV locally. Install the export compatible with `parakeet-rs` 0.4.4 in the same model cache (the subsequent export adds a required encoder input):
+ParakeetMultitalkerStt uses the community Multitalker TDT model and Nemotron to decode overlapping speech on local CPU. With a local VAD the channel submits one complete passage at a time. Each binding keeps its own Sortformer speaker history while sharing the decoder. Input is 16 kHz mono PCM16. Install the export compatible with `parakeet-rs` 0.4.4 in the same model cache (the subsequent export adds a required encoder input):
 
 ```sh
 hf download altunenes/parakeet-rs --revision 7f997807e4dcfae115c260a4a537a1d3bfb2e738 \
@@ -52,4 +52,31 @@ cargo run -p roomkit-providers-examples --features local-audio,nemotron \
 
 Each line gives the speaker, the time range in seconds and the decoded words. Speaker labels are local to that run.
 
+To use the same model in a live voice channel, run:
+
+```sh
+VOICE_DIARIZATION=parakeet cargo run -p roomkit-providers-examples \
+  --features local-audio,sherpa-onnx,nemotron --example voice_channel -- --diarization
+```
+
+Append a WAV path to replay it through the same VAD and room routing as the microphone.
+The channel publishes one message per speaker utterance after the VAD ends the passage.
+
 To compare both modes on your own microphone, set `DEBUG_TAPS_DIR` to a recording directory when running local live diarization. After Ctrl+C, pass the take's `headset_01_raw.wav` to `--diarization --multitalker`.
+
+### Python
+
+Build the optional native STT binding with `maturin develop --features parakeet`.
+Use a RoomKit Python checkout with binding-scoped diarization support. The
+recognizer accepts the same two model paths as the Rust provider.
+
+```python
+from roomkit import VoiceChannel
+from roomkit.voice.pipeline import AudioPipelineConfig
+from roomkit.voice.pipeline.vad.energy import EnergyVADProvider
+from roomkit_providers.stt.parakeet import ParakeetMultitalkerSTTProvider
+
+stt = ParakeetMultitalkerSTTProvider(model_dir, diarizer_path)
+voice = VoiceChannel("voice", backend=backend, stt=stt,
+                     pipeline=AudioPipelineConfig(vad=EnergyVADProvider()))
+```
