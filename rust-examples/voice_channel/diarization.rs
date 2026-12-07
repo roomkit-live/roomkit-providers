@@ -1,9 +1,9 @@
 //! Two people speaking into one microphone, attributed in the room timeline.
+mod display;
 use super::{device, headset_session};
 use roomkit::{
-    ChannelError, HookExecution, HookOptions, HookTrigger, RoomKit, VoiceChannel,
-    VoiceChannelOptions, framework_aware,
-    model::{ChannelId, EventContent, RoomContext, RoomEvent},
+    ChannelError, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware,
+    model::ChannelId,
     voice::{AudioChunk, VoiceBackend, VoiceChannelSession},
 };
 use roomkit_providers_meta::{MetaSttConfig, MetaSttMode, MetaSttProvider};
@@ -20,7 +20,19 @@ pub(super) fn recognizer() -> Result<MetaSttProvider, ChannelError> {
     println!("Meta STT | {} | DIARIZATION", config.model);
     MetaSttProvider::new(config)
 }
-pub(super) async fn run(recording: Option<&Path>) -> Result<(), ChannelError> {
+pub(super) async fn command(args: &[std::ffi::OsString]) -> Result<(), ChannelError> {
+    let (profile, args) = match args {
+        [flag, rest @ ..] if flag == "--profile" => (true, rest),
+        _ => (false, args),
+    };
+    let recording = match args {
+        [] => None,
+        [path] if !path.as_encoded_bytes().starts_with(b"--") => Some(Path::new(path)),
+        _ => return Err("usage: voice_channel --diarization [--profile] [INPUT.wav]".into()),
+    };
+    run(recording, profile).await
+}
+async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError> {
     let kit = RoomKit::new(roomkit::RoomKitOptions::default());
     let mic = ChannelId::new("voice")?;
     let stt = recognizer()?;
@@ -38,23 +50,7 @@ pub(super) async fn run(recording: Option<&Path>) -> Result<(), ChannelError> {
         },
     )?;
     kit.register_channel(framework_aware(voice.clone()))?;
-    kit.hook(
-        HookTrigger::AfterBroadcast,
-        |event: RoomEvent, _: RoomContext| async move {
-            if let EventContent::Text(text) = event.content {
-                let name = event
-                    .metadata
-                    .get("sender_name")
-                    .and_then(|s| s.as_str())
-                    .unwrap_or("Unknown speaker");
-                println!("{name}: {}", text.body);
-            }
-        },
-        HookOptions {
-            execution: HookExecution::Async,
-            ..Default::default()
-        },
-    )?;
+    let _display = display::attach(&kit, profile)?;
     let room = kit
         .create_room(roomkit::CreateRoomOptions::default())
         .await?

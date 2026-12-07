@@ -14,7 +14,10 @@ LANGUAGE_BIAS=French cargo run --locked -p roomkit-providers-examples \
 ```
 
 Take turns speaking into the same microphone. The example prints the room's
-speaker name and transcript for each turn. It needs no voice enrollment, LLM,
+speaker name and transcript for each turn. While someone is talking, the terminal
+shows a provisional caption on stderr. Only the final appears on stdout with a
+speaker name. Add `--profile` immediately after `--diarization` to timestamp
+speech start notifications, cumulative partials and final turns from the room. It needs no voice enrollment, LLM,
 or TTS. To replay a recording, append its mono PCM16 WAV path to the command.
 
 ## RoomKit integration
