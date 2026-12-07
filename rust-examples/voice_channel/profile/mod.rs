@@ -74,7 +74,7 @@ impl State {
     fn accepted(&mut self, event: TranscriptionEvent, show_words: bool) {
         self.count += 1;
         if show_words {
-            tracing::debug!(target: TARGET, turn = self.count, text = ?event.text, "STT");
+            tracing::debug!(target: TARGET, turn = self.count, speaker = event.sender_name.as_deref(), text = ?event.text, "STT");
         }
         let now = Instant::now();
         let last_sound = self.last_sound.take();

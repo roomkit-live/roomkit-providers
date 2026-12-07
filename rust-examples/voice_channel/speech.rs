@@ -82,6 +82,7 @@ pub(super) fn recognizer() -> Result<Arc<dyn SttProvider>, ChannelError> {
         "sherpa-onnx" => super::sherpa::open(),
         "llamacpp" => llama::recognizer(),
         "deepgram" => Ok(Arc::new(deepgram::open()?)),
+        "meta" => Ok(Arc::new(super::diarization::recognizer()?)),
         "gradium" => {
             let mut config = GradiumSttConfig::new(env::var("GRADIUM_API_KEY")?);
             config.language = Some(env::var("STT_LANGUAGE").unwrap_or_else(|_| "fr".into()));
@@ -100,7 +101,7 @@ pub(super) fn recognizer() -> Result<Arc<dyn SttProvider>, ChannelError> {
             );
             Ok(Arc::new(GradiumSttProvider::new(config)?))
         }
-        _ => Err("STT_PROVIDER must be deepgram, gradium, sherpa-onnx or llamacpp".into()),
+        _ => Err("STT_PROVIDER must be meta, deepgram, gradium, sherpa-onnx or llamacpp".into()),
     }
 }
 
