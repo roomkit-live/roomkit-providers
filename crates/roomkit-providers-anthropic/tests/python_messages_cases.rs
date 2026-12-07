@@ -630,5 +630,5 @@ fn the_fixture_covers_every_kind_of_case() {
         calls("generate_structured_stream")
     );
     assert!(calls("list_models") >= 18, "{}", calls("list_models"));
-    assert!(fixture.cases.len() >= 377, "the fixture lost cases");
+    assert!(fixture.cases.len() >= 378, "the fixture lost cases");
 }

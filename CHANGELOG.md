@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The Anthropic provider no longer gets a 400 after a held tool is called with invalid arguments, or after a failed tool result that holds an image: the error flag is sent on a result's text alone, and what the result could not carry follows it, named `[Error of <tool>]`.
+
 - The Meta crate exports the Muse chat, vision and image providers alongside its STT provider. The headset can use Muse for conversation and background reasoning independently.
 
 - The diarization example shows live provisional captions and can time partial and final transcripts with `--diarization --profile`.
