@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- On macOS, opening a local microphone no longer changes its sample rate for the whole system, which silenced the microphone of other applications. A shared microphone that stops delivering audio is reopened by the next call to `start`.
+
 - The headset example can attenuate synthesized speech and save a before-and-after Pocket TTS sample.
 
 - The Anthropic provider no longer gets a 400 after a held tool is called with invalid arguments, or after a failed tool result that holds an image: the error flag is sent on a result's text alone, and what the result could not carry follows it, named `[Error of <tool>]`.
