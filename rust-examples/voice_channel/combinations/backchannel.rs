@@ -31,7 +31,8 @@ impl TtsProvider for HeldReply {
 
 async fn feed(input: &VoiceChannelSession, path: &str) -> Result<(), ChannelError> {
     let mut pcm = std::fs::read(path)?;
-    pcm.extend(vec![0; 32_000]);
+    // Feed silence past the continuous recognizer’s endpoint before starting the next recording.
+    pcm.extend(vec![0; 64_000]);
     let mut clock = tokio::time::interval(Duration::from_millis(20));
     for block in pcm.chunks(640) {
         clock.tick().await;
@@ -43,11 +44,12 @@ async fn feed(input: &VoiceChannelSession, path: &str) -> Result<(), ChannelErro
 }
 
 #[tokio::test]
-#[ignore = "requires VOICE_BACKCHANNEL=phrases, the selected STT and two PCM16 mono 16 kHz recordings"]
+#[ignore = "requires VOICE_BACKCHANNEL=phrases, the selected STT and two PCM16 mono 16 kHz recordings and BACKCHANNEL_EXPECTED_TEXT"]
 async fn recorded_backchannel_preserves_the_reply_until_the_caller_interrupts()
 -> Result<(), ChannelError> {
     let ack = env::var("BACKCHANNEL_ACK_PCM")?;
     let cut = env::var("BACKCHANNEL_CUT_PCM")?;
+    let expected = env::var("BACKCHANNEL_EXPECTED_TEXT")?;
     let kit = RoomKit::new(RoomKitOptions::default());
     let speaker = Arc::new(MockRealtimeTransport::new());
     if env::var("VOICE_BACKCHANNEL").as_deref() != Ok("phrases") {
@@ -121,6 +123,13 @@ async fn recorded_backchannel_preserves_the_reply_until_the_caller_interrupts()
         .collect();
     println!("Caller turns: {turns:?}");
     assert_eq!(turns.len(), 1);
+    let words = |line: &str| {
+        line.split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_lowercase)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(words(turns[0]), words(&expected));
     kit.close().await?;
     Ok(())
 }
