@@ -5,7 +5,7 @@ mod text;
 use roomkit::{
     ChannelError, HookOptions, HookTrigger, RoomKit,
     model::{HookResult, RoomContext, hook::AllowOptions},
-    voice::{TranscriptionEvent, TtsProvider, VoiceBackend, VoiceSession},
+    voice::{BackchannelEvent, TranscriptionEvent, TtsProvider, VoiceBackend, VoiceSession},
 };
 use roomkit_providers_local_audio::LocalAudioBackend;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -116,10 +116,10 @@ impl Profile {
         backend: &Arc<LocalAudioBackend>,
         assistant: &roomkit::model::ChannelId,
     ) -> Result<Self, ChannelError> {
+        let show_words = std::env::var("VOICE_TRACE_TEXT").as_deref() == Ok("1");
         let targets = Targets::new()
             .with_target(TARGET, LevelFilter::DEBUG)
             .with_target("roomkit::voice::vad", LevelFilter::DEBUG)
-            .with_target("roomkit::voice::backchannel", LevelFilter::DEBUG)
             .with_target("roomkit::voice::turn", LevelFilter::DEBUG)
             .with_target("roomkit::voice::pipeline::debug_taps", LevelFilter::WARN)
             .with_target("roomkit_providers_anthropic::latency", LevelFilter::DEBUG)
@@ -128,6 +128,12 @@ impl Profile {
             .with_target("roomkit_providers_sherpa_onnx::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_gradium::latency", LevelFilter::DEBUG)
             .with_target("roomkit_providers_local_audio::latency", LevelFilter::DEBUG);
+        // Use the event text only when requested. Otherwise keep the core's anonymous marker.
+        let targets = if show_words {
+            targets
+        } else {
+            targets.with_target("roomkit::voice::backchannel", LevelFilter::DEBUG)
+        };
         tracing_subscriber::registry()
             .with(targets)
             .with(
@@ -141,12 +147,15 @@ impl Profile {
         let profile = Self {
             state: Arc::default(),
             backend: Arc::downgrade(backend),
-            show_words: std::env::var("VOICE_TRACE_TEXT").as_deref() == Ok("1"),
+            show_words,
         };
         if std::env::var_os("VOICE_REASONING_MODEL").is_some()
             || std::env::var_os("VOICE_REASONING_PROVIDER").is_some()
         {
             profile.watch_generations(kit, assistant)?;
+        }
+        if show_words {
+            Self::watch_backchannel_text(kit)?;
         }
         profile.microphone(backend);
         profile.speaker(backend);
@@ -160,6 +169,20 @@ impl Profile {
             HookOptions::default(),
         )?;
         Ok(profile)
+    }
+
+    fn watch_backchannel_text(kit: &RoomKit) -> Result<(), ChannelError> {
+        kit.hook(
+            HookTrigger::OnBackchannel,
+            |event: BackchannelEvent, _: RoomContext| async move {
+                tracing::debug!(target: TARGET, text = ?event.text, "Backchannel acknowledged");
+            },
+            HookOptions {
+                execution: roomkit::HookExecution::Async,
+                ..Default::default()
+            },
+        )?;
+        Ok(())
     }
 
     fn watch_generations(
