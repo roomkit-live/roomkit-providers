@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- Gemini Live exposes replaceable microphone captions in Rust. Applications can enable a separately billed Gemini Transcribe stream to preview words while the user is speaking.
+
 - Rust and Python voice channels can now use local Parakeet Multitalker TDT to transcribe overlapping speakers after each VAD passage. The microphone example supports this mode with `VOICE_DIARIZATION=parakeet`.
 
 - The WebRTC voice backend connects browsers to realtime and cascaded voice channels over Opus. The GPT-Live browser example supports WebRTC with its offline echo or a live model.
