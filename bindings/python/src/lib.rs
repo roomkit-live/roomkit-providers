@@ -29,8 +29,6 @@ mod image;
 mod image_vendor;
 mod messenger;
 mod messenger_vendor;
-#[cfg(feature = "parakeet")]
-mod parakeet;
 mod provider;
 mod rcs;
 mod rcs_vendor;
@@ -38,6 +36,7 @@ mod runtime;
 mod sms;
 mod sms_vendor;
 mod stream;
+mod stt;
 mod teams;
 mod teams_vendor;
 mod telegram;
@@ -68,8 +67,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     module.add_class::<provider::PythonProvider>()?;
     module.add_class::<stream::PythonStream>()?;
-    #[cfg(feature = "parakeet")]
-    module.add_class::<parakeet::ParakeetRecognizer>()?;
+    module.add_class::<stt::SttRecognizer>()?;
     vendor::register(module)?;
     image_vendor::register(module)?;
     email_vendor::register(module)?;

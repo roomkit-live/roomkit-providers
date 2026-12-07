@@ -65,6 +65,9 @@ SHARED_MODULES = {
     "python/roomkit_providers/_native.pyi",
     "python/roomkit_providers/_process.py",
     "python/roomkit_providers/_unheld.py",
+    "python/roomkit_providers/stt/__init__.py",
+    "python/roomkit_providers/stt/_config.py",
+    "python/roomkit_providers/stt/_provider.py",
     "python/roomkit_providers/llm/__init__.py",
     "python/roomkit_providers/llm/_config.py",
     "python/roomkit_providers/llm/_failure.py",
@@ -125,6 +128,7 @@ SHARED_MODULES = {
     "bindings/python/src/sms.rs",
     "bindings/python/src/sms_vendor.rs",
     "bindings/python/src/stream.rs",
+    "bindings/python/src/stt.rs",
     "bindings/python/src/testing.rs",
     "bindings/python/src/testing_image.rs",
     "bindings/python/src/testing_email.rs",
@@ -789,7 +793,7 @@ class GenericTests(unittest.TestCase):
         for module in sorted(binding_modules().values()):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
-                kinds = "Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord|Buzz"
+                kinds = "Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord|Buzz|Stt"
                 self.assertRegex(text, rf"impl ({kinds})?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)

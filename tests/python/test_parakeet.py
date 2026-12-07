@@ -3,8 +3,7 @@
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from roomkit.voice.audio_frame import AudioFrame
-from roomkit.voice.base import AudioChunk
+from roomkit.voice import AudioChunk, AudioFrame
 from roomkit_providers import _native
 from roomkit_providers.stt.parakeet import ParakeetMultitalkerSTTProvider
 
@@ -16,12 +15,18 @@ class ParakeetTests(unittest.IsolatedAsyncioTestCase):
             return_value=("hello hi", [("A", "hello", 0, 60), ("B", "hi", 20, 80)])
         )
         second.transcribe = AsyncMock(return_value=("again", [("A", "again", None, None)]))
-        with patch.object(_native, "ParakeetRecognizer", create=True) as constructor:
+        with patch.object(_native, "SttRecognizer") as constructor:
+            constructor.return_value.capabilities.return_value = (True, True)
             constructor.return_value.open_session.side_effect = [first, second]
             provider = ParakeetMultitalkerSTTProvider("models", "sortformer.onnx")
+            self.assertTrue(provider.supports_segmented_diarization)
+            self.assertTrue(provider.supports_diarization)
+            constructor.assert_called_once_with(
+                "parakeet", '{"model_dir":"models","diarizer_path":"sortformer.onnx"}'
+            )
             one, two = provider.open_diarization_session(), provider.open_diarization_session()
-            result = await one.transcribe(AudioFrame(data=b"\x01\x00"))
-            first.transcribe.assert_awaited_once_with(b"\x01\x00", 16000, 1, "pcm_s16le")
+            result = await one.transcribe(AudioFrame(data=b"\x01\x00"), language="fr")
+            first.transcribe.assert_awaited_once_with(b"\x01\x00", 16000, 1, "pcm_s16le", "fr")
             self.assertEqual(
                 [(s.speaker, s.start_ms, s.end_ms) for s in result.segments],
                 [("A", 0, 60), ("B", 20, 80)],
@@ -32,6 +37,12 @@ class ParakeetTests(unittest.IsolatedAsyncioTestCase):
                 provider.open_diarization_session()
 
     async def test_build_without_the_optional_feature(self):
-        with patch.object(_native, "ParakeetRecognizer", None, create=True):
+        with (
+            patch.object(_native, "SttRecognizer") as recognizer,
+            patch("roomkit_providers._process.start") as start,
+        ):
+            recognizer.require.side_effect = RuntimeError("parakeet feature disabled")
             with self.assertRaisesRegex(RuntimeError, "parakeet feature"):
                 ParakeetMultitalkerSTTProvider("models", "sortformer.onnx")
+            start.assert_not_called()
+            recognizer.assert_not_called()

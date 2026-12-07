@@ -86,9 +86,6 @@ class NativeStubTests(unittest.TestCase):
                 if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
             }
         )
-        # The Parakeet class is compiled only in local STT builds.
-        if not hasattr(_native, "ParakeetRecognizer"):
-            del declared["ParakeetRecognizer"]
         return declared
 
     def test_the_stub_declares_what_the_module_holds_and_no_more(self):

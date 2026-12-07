@@ -4,7 +4,7 @@ use roomkit::{
     voice::{AudioChunk, SttAudio, SttProvider},
 };
 use roomkit_providers_nemotron::ParakeetMultitalkerStt;
-use std::{env, path::Path};
+use std::{env, path::Path, time::Duration};
 
 pub(super) fn provider() -> Result<ParakeetMultitalkerStt, ChannelError> {
     let root = crate::model_cache()?;
@@ -36,11 +36,16 @@ pub(super) async fn transcribe(path: &Path) -> Result<(), ChannelError> {
     for turn in result.segments {
         println!(
             "[{:.2}–{:.2} s] Speaker {}: {}",
-            turn.start_ms.unwrap_or_default() as f64 / 1000.0,
-            turn.end_ms.unwrap_or_default() as f64 / 1000.0,
+            file_seconds(turn.start_ms)?,
+            file_seconds(turn.end_ms)?,
             turn.speaker.as_deref().unwrap_or("?"),
             turn.text
         );
     }
     Ok(())
+}
+
+fn file_seconds(offset_ms: Option<i64>) -> Result<f64, ChannelError> {
+    let millis = u64::try_from(offset_ms.ok_or("missing file timestamp")?)?;
+    Ok(Duration::from_millis(millis).as_secs_f64())
 }

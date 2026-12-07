@@ -49,6 +49,7 @@ mod openai;
 mod openai_image;
 mod openrouter;
 mod openrouter_image;
+mod parakeet_stt;
 mod polargrid;
 mod qwen;
 mod relay_buzz;
@@ -141,3 +142,7 @@ pub(crate) static DISCORD_VENDORS: &[DiscordEntries] =
 /// The entries of every Buzz vendor.
 pub(crate) static BUZZ_VENDORS: &[BuzzEntries] =
     &[BuzzEntries::of::<relay_buzz::BuzzRelayVendor>()];
+
+/// Speech recognizers registered by the Python binding.
+pub(crate) static STT_VENDORS: &[super::stt::SttEntry] =
+    &[super::stt::SttEntry::of::<parakeet_stt::Parakeet>()];

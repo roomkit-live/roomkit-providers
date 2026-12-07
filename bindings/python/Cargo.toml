@@ -68,7 +68,7 @@ futures-core = { version = "0.3", default-features = false }
 # Stable CPython ABI.
 pyo3 = { version = "0.30", features = ["abi3-py312"] }
 # The contract's values are written as JSON text.
-serde = "1"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # One small runtime for every call, independent of Python event-loop
 # lifetimes, and the token that stops its calls when the interpreter exits.
