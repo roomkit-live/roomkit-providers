@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GPT-Live voice · RoomKit</title>
   <link rel="stylesheet" href="/voice.css">
+  <script defer src="/webrtc.js"></script>
   <script defer src="/voice.js"></script>
 </head>
 <body>
   <main>
     <header><h1>GPT-Live voice</h1><p>Use a headset. Your browser will ask for microphone access.</p></header>
     <section class="controls" aria-label="Call controls">
+      <label>Transport <select id="transport"><option>WebSocket</option><option>WebRTC</option></select></label>
       <button id="toggle" type="button">Start conversation</button>
       <span id="status" role="status">Ready to call</span>
     </section>

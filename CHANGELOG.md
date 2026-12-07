@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The WebRTC voice backend connects browsers to realtime and cascaded voice channels over Opus. The GPT-Live browser example supports WebRTC with its offline echo or a live model.
+
 - The local diarization example marks overlapping voices on the microphone timeline and can transcribe a mixed WAV per speaker with Parakeet Multitalker TDT.
 
 - The Meta crate exports the Muse chat, vision and image providers alongside its STT provider. The headset can use Muse for conversation and background reasoning independently.

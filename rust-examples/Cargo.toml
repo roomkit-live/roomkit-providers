@@ -46,7 +46,7 @@ tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "sync
 # limit, and its store, on which the skills example (agent_skills.rs)
 # restarts as well. The server examples' checks connect with
 # tokio-tungstenite's client.
-axum = { workspace = true }
+axum = { workspace = true, features = ["json"] }
 futures-util = { workspace = true }
 roomkit-providers-sqlite = { workspace = true }
 tokio-tungstenite = { workspace = true }
@@ -55,6 +55,7 @@ tokio-tungstenite = { workspace = true }
 # example when it serves, and the process the web chat's check reads its
 # page's script with (web_chat.rs, `node --check`).
 [dev-dependencies]
+roomkit-providers-webrtc = { path = "../crates/roomkit-providers-webrtc" }
 reqwest = { workspace = true, features = ["json", "query", "rustls-no-provider"] }
 roomkit-providers-http.workspace = true
 hound = "3.5"
