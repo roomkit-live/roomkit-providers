@@ -49,7 +49,7 @@ async fn overlapping_turns_keep_their_own_speaker_until_the_server_drains()
             json!({"type":"speechStart","turnId":1,"audioProcessedMs":10}),
             json!({"type":"transcript","transcript":"hel"}),
             json!({"type":"speechStart","turnId":2,"audioProcessedMs":600}),
-            json!({"type":"speaker","label":"A"}),
+            json!({"type":"speaker","label":"speaker_A"}),
             json!({"type":"speechEnd","turnId":1,"audioProcessedMs":650}),
             json!({"type":"speaker","label":"B"}),
             json!({"type":"speechComplete","turnId":1,"transcript":"hello"}),
@@ -131,4 +131,74 @@ fn language_hints_and_credentials_are_validated() {
     c.language_bias = vec!["fr".into()];
     assert!(MetaSttProvider::new(c).is_err());
     assert!(MetaSttProvider::new(MetaSttConfig::new("")).is_err());
+}
+
+#[tokio::test]
+async fn service_refusal_preserves_the_code_without_exposing_the_message()
+-> Result<(), ChannelError> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let mut config = config();
+    config.realtime_url = format!("ws://{}/v1/asr/realtime", listener.local_addr()?);
+    let server = tokio::spawn(async move {
+        let mut ws = accept_async(listener.accept().await?.0).await?;
+        ws.next().await.ok_or("missing setup")??;
+        ws.send(Message::text(r#"{"type":"error","errorCode":"billing_not_configured","errorType":"billing_error","message":"private"}"#)).await?;
+        Ok::<_, ChannelError>(())
+    });
+    let provider = MetaSttProvider::new(config)?;
+    let audio = stream::iter([Ok(AudioChunk::new(vec![0, 0].into()))]).boxed();
+    let error = provider
+        .transcribe_stream(audio, None)
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap_err();
+    let refusal = roomkit_providers_meta::MetaSttError::from_channel(&error).unwrap();
+    assert_eq!(refusal.code.as_deref(), Some("billing_not_configured"));
+    assert_eq!(refusal.error_type.as_deref(), Some("billing_error"));
+    assert!(!refusal.retryable);
+    assert!(!error.to_string().contains("private"));
+    server.await??;
+    Ok(())
+}
+
+#[tokio::test]
+async fn microphone_failure_drains_the_last_turn_before_reporting_the_error()
+-> Result<(), ChannelError> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let mut config = config();
+    config.realtime_url = format!("ws://{}/v1/asr/realtime", listener.local_addr()?);
+    let server = tokio::spawn(async move {
+        let mut ws = accept_async(listener.accept().await?.0).await?;
+        ws.next().await.ok_or("missing setup")??;
+        ws.send(Message::text(r#"{"sessionId":"one"}"#)).await?;
+        assert!(ws.next().await.ok_or("missing PCM")??.is_binary());
+        assert_eq!(
+            ws.next().await.ok_or("missing endStream")??.to_text()?,
+            r#"{"type":"endStream"}"#
+        );
+        ws.send(Message::text(
+            r#"{"type":"speechComplete","turnId":1,"transcript":"bonjour"}"#,
+        ))
+        .await?;
+        ws.close(Some(CloseFrame {
+            code: CloseCode::Normal,
+            reason: "".into(),
+        }))
+        .await?;
+        Ok::<_, ChannelError>(())
+    });
+    let provider = MetaSttProvider::new(config)?;
+    let audio = stream::iter([
+        Ok(AudioChunk::new(vec![0, 0].into())),
+        Err("microphone unplugged".into()),
+    ])
+    .boxed();
+    let mut results = provider.transcribe_stream(audio, None);
+    assert_eq!(results.try_next().await?.unwrap().text, "bonjour");
+    assert_eq!(
+        results.try_next().await.unwrap_err().to_string(),
+        "microphone unplugged"
+    );
+    server.await??;
+    Ok(())
 }

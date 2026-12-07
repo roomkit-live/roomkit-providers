@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The Rust Meta Muse STT provider transcribes live and recorded audio. The headset example can show which speaker said each phrase on a shared microphone.
+
 - The Rust headset example supports optional English and French backchannel detection during playback.
 
 - The Rust llama.cpp provider supports realtime transcription and System One decisions. Drama 3 speech can reuse a reference speaker across the greeting and streamed replies.

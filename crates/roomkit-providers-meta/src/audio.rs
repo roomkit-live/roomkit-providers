@@ -47,3 +47,17 @@ impl Pcm {
         self.converter.flush()
     }
 }
+
+pub(super) fn pcm16(data: Bytes, width: u16) -> Result<Bytes, ChannelError> {
+    match width {
+        1 => Ok(data.iter().flat_map(|b| [0, *b]).collect()),
+        2 => Ok(data),
+        4 if data.len().is_multiple_of(4) => Ok(data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|s| [s[2], s[3]])
+            .collect()),
+        _ => Err("Meta STT expects complete 8, 16 or 32 bit PCM frames".into()),
+    }
+}

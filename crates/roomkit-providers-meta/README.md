@@ -36,4 +36,6 @@ The provider also supports `Endpointing` for continuous transcription and
 `PushToTalk` for externally delimited utterances. Use Meta's language names
 for hints. Segment timestamps are milliseconds from the start of the stream.
 
+The WebSocket handshake carries the bearer token in its first frame. For wire diagnostics with a global trace subscriber, set `tungstenite=info` to keep frame contents out of logs.
+
 [Meta realtime API](https://dev.meta.ai/docs/api-reference/voice/realtime)

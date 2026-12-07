@@ -1,6 +1,8 @@
 //! Meta Muse Voice Transcribe for RoomKit, including stream-local speaker attribution.
 mod audio;
 mod batch;
+mod error;
+pub use error::MetaSttError;
 mod protocol;
 mod stream;
 use roomkit::{
@@ -38,6 +40,14 @@ const LANGUAGES: &[&str] = &[
     "Vietnamese",
 ];
 
+fn loopback(url: &url::Url) -> bool {
+    url.host_str().is_some_and(|h| {
+        h == "localhost"
+            || h.trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+    })
+}
 /// How Meta delimits turns and whether finals carry speaker labels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MetaSttMode {
@@ -132,14 +142,7 @@ impl MetaSttProvider {
         }
         roomkit_providers_client::realtime::websocket_url(&config.realtime_url, "Meta")?;
         let url = url::Url::parse(&config.base_url)?;
-        if !(url.scheme() == "https"
-            || url.scheme() == "http"
-                && url.host_str().is_some_and(|h| {
-                    h == "localhost"
-                        || h.trim_matches(['[', ']'])
-                            .parse::<std::net::IpAddr>()
-                            .is_ok_and(|ip| ip.is_loopback())
-                }))
+        if !(url.scheme() == "https" || url.scheme() == "http" && loopback(&url))
             || !url.username().is_empty()
             || url.password().is_some()
         {

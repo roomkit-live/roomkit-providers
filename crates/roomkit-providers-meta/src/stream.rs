@@ -57,10 +57,17 @@ async fn open<'a>(
                         {
                             break Ok::<_, ChannelError>(socket);
                         }
-                        return Err("Meta STT rejected its handshake".into());
+                        return Err(super::MetaSttError::response(
+                            "Meta STT rejected its handshake",
+                            &ack,
+                            None,
+                        ));
                     }
                     Some(Message::Ping(_)) => socket.flush().await?,
                     Some(Message::Pong(_)) => {}
+                    Some(Message::Close(Some(frame))) => {
+                        return Err(super::MetaSttError::closed(u16::from(frame.code)));
+                    }
                     _ => return Err("Meta STT closed before acknowledging the handshake".into()),
                 }
             }
@@ -73,6 +80,7 @@ async fn open<'a>(
     let state = Session {
         rx,
         sender: Some(sender),
+        source_error: None,
         diarized: p.supports_diarization(),
         turns: Turns::default(),
         drain_timeout: Duration::from_secs(p.config.timeout_s.into()),
@@ -82,7 +90,8 @@ async fn open<'a>(
 }
 struct Session<'a> {
     rx: SplitStream<Socket>,
-    sender: Option<VoiceFuture<'a>>,
+    sender: Option<VoiceFuture<'a, Option<ChannelError>>>,
+    source_error: Option<ChannelError>,
     diarized: bool,
     turns: Turns,
     drain_timeout: Duration,
@@ -93,7 +102,12 @@ impl Session<'_> {
         loop {
             let frame = if let Some(send) = self.sender.as_mut() {
                 tokio::select! {
-                    finished=send=>{finished?;self.sender=None;self.deadline=Some(Instant::now()+self.drain_timeout);continue;},
+                    finished = send => {
+                        self.source_error = finished?;
+                        self.sender = None;
+                        self.deadline = Some(Instant::now() + self.drain_timeout);
+                        continue;
+                    },
                     frame=self.rx.next()=>frame,
                 }
             } else {
@@ -113,12 +127,10 @@ impl Session<'_> {
                     }
                 }
                 Some(Message::Close(Some(close))) if close.code == CloseCode::Normal => {
-                    return Ok(None);
+                    return self.source_error.map_or(Ok(None), Err);
                 }
                 Some(Message::Close(Some(close))) => {
-                    return Err(
-                        format!("Meta STT closed with code {}", u16::from(close.code)).into(),
-                    );
+                    return Err(super::MetaSttError::closed(u16::from(close.code)));
                 }
                 Some(Message::Close(None)) | None => {
                     return Err("Meta STT disconnected without a normal close".into());
@@ -133,12 +145,20 @@ async fn upload(
     mut tx: SplitSink<Socket, Message>,
     mut audio: Audio<'_>,
     mut pcm: Pcm,
-) -> Result<(), ChannelError> {
+) -> Result<Option<ChannelError>, ChannelError> {
     // Virtual time allows a three-second burst, refilled at twice real time.
     let burst = Duration::from_millis(1500);
     let mut due = Instant::now();
     let block = usize::try_from(pcm.target)? * 2 / 10;
-    while let Some(c) = audio.try_next().await? {
+    let mut source_error = None;
+    while let Some(item) = audio.next().await {
+        let c = match item {
+            Ok(chunk) => chunk,
+            Err(error) => {
+                source_error = Some(error);
+                break;
+            }
+        };
         let final_ = c.is_final;
         if !c.data.is_empty() {
             let bytes = pcm.push(c)?;
@@ -158,5 +178,5 @@ async fn upload(
         tx.send(Message::Binary(tail)).await?;
     }
     tx.send(Message::text(r#"{"type":"endStream"}"#)).await?;
-    Ok(())
+    Ok(source_error)
 }

@@ -5,6 +5,23 @@ use roomkit::{
 };
 use serde_json::Value;
 use std::collections::VecDeque;
+fn trim_prefix(label: &str) -> &str {
+    let Some((prefix, rest)) = label.split_at_checked(7) else {
+        return label;
+    };
+    if !prefix.eq_ignore_ascii_case("speaker") {
+        return label;
+    }
+    let trimmed =
+        rest.trim_start_matches(|c: char| c.is_whitespace() || matches!(c, '_' | ':' | '#' | '-'));
+    if !trimmed.is_empty()
+        && (trimmed.len() < rest.len() || rest.starts_with(|c: char| c.is_ascii_digit()))
+    {
+        trimmed
+    } else {
+        label
+    }
+}
 pub(super) fn label(value: &Value) -> Result<Option<String>, ChannelError> {
     Ok(match value {
         Value::Null => None,
@@ -16,7 +33,7 @@ pub(super) fn label(value: &Value) -> Result<Option<String>, ChannelError> {
         {
             None
         }
-        Value::String(s) => Some(s.trim().into()),
+        Value::String(s) => Some(trim_prefix(s.trim()).into()),
         Value::Number(n) if n.is_i64() || n.is_u64() => Some(n.to_string()),
         Value::Array(_) | Value::Object(_) | Value::Bool(_) | Value::Number(_) => {
             return Err("Meta sent an invalid speaker label".into());
@@ -59,7 +76,11 @@ impl Turns {
             .as_str()
             .ok_or("Meta sent an event without a type")?;
         if kind == "error" {
-            return Err("Meta refused the transcription request".into());
+            return Err(super::MetaSttError::response(
+                "Meta refused the transcription request",
+                msg,
+                None,
+            ));
         }
         if diarized {
             match kind {

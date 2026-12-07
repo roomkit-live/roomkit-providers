@@ -3,12 +3,12 @@ use super::{
     audio::Pcm,
     protocol::{label, offset, transcript},
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
 use reqwest::multipart::{Form, Part};
 use roomkit::{
     ChannelError,
     voice::{AudioChunk, SpeakerSegment, SttAudio, SttProvider, TranscriptionResult},
 };
+use roomkit_ai::image::{ParseDataUriOptions, parse_data_uri};
 use serde_json::Value;
 use std::io::Cursor;
 
@@ -38,8 +38,12 @@ impl MetaSttProvider {
             .http
             .get_or_try_init(|| async {
                 let tls = tokio::task::spawn_blocking(roomkit_providers_http::tls_config).await??;
+                let mut client = reqwest::Client::builder();
+                if super::loopback(&url::Url::parse(&self.config.base_url)?) {
+                    client = client.no_proxy();
+                }
                 Ok::<_, ChannelError>(
-                    reqwest::Client::builder()
+                    client
                         .tls_backend_preconfigured(tls)
                         .timeout(Duration::from_secs(self.config.timeout_s.into()))
                         .redirect(reqwest::redirect::Policy::none())
@@ -51,15 +55,22 @@ impl MetaSttProvider {
             "{}/asr/transcribe",
             self.config.base_url.trim_end_matches('/')
         );
-        let reply = client
+        let response = client
             .post(url)
             .bearer_auth(&self.config.api_key)
             .multipart(form)
             .send()
-            .await?
-            .error_for_status()?
-            .json::<Value>()
             .await?;
+        let status = response.status();
+        if !status.is_success() {
+            let detail = response.json::<Value>().await.unwrap_or(Value::Null);
+            return Err(super::MetaSttError::response(
+                "Meta refused the audio upload",
+                &detail,
+                Some(status.as_u16()),
+            ));
+        }
+        let reply = response.json::<Value>().await?;
         if !reply.is_object() {
             return Err("Meta returned an invalid transcript".into());
         }
@@ -94,42 +105,12 @@ impl MetaSttProvider {
 fn wav(audio: SttAudio) -> Result<Vec<u8>, ChannelError> {
     let chunk = match audio {
         SttAudio::Chunk(c) => c,
-        SttAudio::Frame(f) if f.sample_width == 2 => AudioChunk {
+        SttAudio::Frame(f) => AudioChunk {
             sample_rate: f.sample_rate,
             channels: f.channels,
-            ..AudioChunk::new(f.data)
+            ..AudioChunk::new(super::audio::pcm16(f.data, f.sample_width)?)
         },
-        SttAudio::Frame(_) => return Err("Meta STT expects PCM16 frames".into()),
-        SttAudio::Content(c) => {
-            let (mime, data) = c
-                .url
-                .split_once(',')
-                .ok_or("Meta STT needs a WAV data URI")?;
-            if !matches!(
-                mime,
-                "data:audio/wav;base64"
-                    | "data:audio/x-wav;base64"
-                    | "data:audio/wave;base64"
-                    | "data:audio/vnd.wave;base64"
-            ) || data.len() > LIMIT.div_ceil(3) * 4
-            {
-                return Err("expected a WAV data URI up to 32 MB".into());
-            }
-            let mut r = hound::WavReader::new(Cursor::new(STANDARD.decode(data)?))?;
-            let spec = r.spec();
-            if spec.sample_format != hound::SampleFormat::Int || spec.bits_per_sample != 16 {
-                return Err("Meta STT expects PCM16 WAV".into());
-            }
-            let mut bytes = Vec::new();
-            for s in r.samples::<i16>() {
-                bytes.extend(s?.to_le_bytes());
-            }
-            AudioChunk {
-                sample_rate: spec.sample_rate,
-                channels: spec.channels,
-                ..AudioChunk::new(bytes.into())
-            }
-        }
+        SttAudio::Content(c) => decode_wav(&c.url, c.mime_type)?,
     };
     if chunk.sample_rate == 0
         || chunk.channels == 0
@@ -156,4 +137,44 @@ fn wav(audio: SttAudio) -> Result<Vec<u8>, ChannelError> {
     }
     writer.finalize()?;
     Ok(wav.into_inner())
+}
+
+fn decode_wav(uri: &str, fallback: String) -> Result<AudioChunk, ChannelError> {
+    if uri.len() > LIMIT * 3 + 128 {
+        return Err("Meta STT supports WAV uploads up to 32 MB".into());
+    }
+    let (mime, data) = parse_data_uri(
+        uri,
+        ParseDataUriOptions {
+            fallback_mime: Some(fallback),
+        },
+    )?;
+    if !matches!(
+        mime.as_str(),
+        "audio/wav" | "audio/x-wav" | "audio/wave" | "audio/vnd.wave"
+    ) || data.len() > LIMIT
+    {
+        return Err("expected a WAV data URI up to 32 MB".into());
+    }
+    let mut wav = hound::WavReader::new(Cursor::new(data))?;
+    let spec = wav.spec();
+    if spec.sample_format != hound::SampleFormat::Int
+        || !matches!(spec.bits_per_sample, 8 | 16 | 32)
+    {
+        return Err("Meta STT expects 8, 16 or 32 bit integer PCM".into());
+    }
+    let mut bytes = Vec::new();
+    for sample in wav.samples::<i32>() {
+        let value = if spec.bits_per_sample == 8 {
+            sample? << 8
+        } else {
+            sample? >> (spec.bits_per_sample - 16)
+        };
+        bytes.extend(i16::try_from(value)?.to_le_bytes());
+    }
+    Ok(AudioChunk {
+        sample_rate: spec.sample_rate,
+        channels: spec.channels,
+        ..AudioChunk::new(bytes.into())
+    })
 }
