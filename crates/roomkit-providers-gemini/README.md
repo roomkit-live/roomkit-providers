@@ -41,6 +41,15 @@ Server voice activity detection handles turn boundaries and spoken
 interruptions. The channel receives audio, transcripts, function calls and
 usage. Text and image injections support silent context updates.
 
+Register `on_input_preview` to display replaceable microphone captions. An empty
+snapshot clears the preview. Gemini 4 Live can send the first input transcript
+after the speaker pauses. To also see words while speaking, enable
+`GeminiLiveConfig::live_captions`. On the first audio frame the provider opens
+a separately billed Gemini Transcribe connection with the same credentials.
+It receives only microphone audio. The conversational session supplies the final
+transcript and handles tool calls. If transcription becomes unavailable,
+`on_error` reports `input_captions_unavailable` and the conversation continues.
+
 To resume a conversation, pass recent messages in `provider_config.history`
 as an array of objects with a `role` (`user` or `assistant`) and a `text` field.
 After setup, these turns seed the session without starting a spoken response.

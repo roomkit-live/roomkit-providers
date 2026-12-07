@@ -12,6 +12,8 @@ pub struct GeminiLiveConfig {
     pub model: String,
     /// Complete `BidiGenerateContent` WebSocket endpoint.
     pub base_url: String,
+    /// Open a separately metered Gemini Transcribe session for live microphone captions.
+    pub live_captions: bool,
 }
 
 impl GeminiLiveConfig {
@@ -20,6 +22,7 @@ impl GeminiLiveConfig {
         Self {
             api_key: api_key.into(),
             model: "gemini-4-live".into(),
+            live_captions: false,
             base_url: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent".into(),
         }
     }

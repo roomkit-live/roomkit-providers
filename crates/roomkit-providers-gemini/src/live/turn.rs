@@ -1,5 +1,5 @@
 //! Voice activity, transcriptions and audio can arrive together in one server message.
-use super::Result;
+use super::{Result, captions::Update};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use roomkit_providers_client::realtime::Event;
 use roomkit_realtime::TranscriptionRole::{self, Assistant, User};
@@ -43,14 +43,61 @@ fn flag(value: &Value, field: &str) -> bool {
     value.get(field).and_then(Value::as_bool) == Some(true)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PreviewSource {
+    Agent,
+    Transcriber,
+}
+
+#[derive(Default, PartialEq, Eq)]
+enum Segment {
+    #[default]
+    Listening,
+    Ended,
+    AwaitingEnd,
+}
+
 #[derive(Default)]
 pub(super) struct Turn {
+    preview: Option<PreviewSource>,
+    segment: Segment,
     user: Speaker,
     assistant: Speaker,
     reasoning_in_progress: bool,
 }
 impl Turn {
+    pub(super) fn clear_preview(&mut self) -> Vec<Event> {
+        self.preview
+            .take()
+            .map(|_| Event::InputPreview(String::new()))
+            .into_iter()
+            .collect()
+    }
+
+    pub(super) fn caption(&mut self, update: Update) -> Vec<Event> {
+        match update {
+            Update::SegmentEnd => {
+                self.segment = Segment::Ended;
+                if self.preview == Some(PreviewSource::Transcriber) {
+                    return self.clear_preview();
+                }
+            }
+            Update::Interim(text)
+                if self.segment != Segment::AwaitingEnd
+                    && self.user.words.is_empty()
+                    && self.preview != Some(PreviewSource::Agent) =>
+            {
+                self.segment = Segment::Listening;
+                self.preview = Some(PreviewSource::Transcriber);
+                return vec![Event::InputPreview(text)];
+            }
+            Update::Interim(_) => {}
+        }
+        Vec::new()
+    }
+
     pub(super) fn finish_input(&mut self, events: &mut Vec<Event>) {
+        events.extend(self.clear_preview());
         self.user.finish(User, events);
         self.user.boundary(User, false, events);
     }
@@ -59,14 +106,28 @@ impl Turn {
         let activity = value.get("voiceActivity");
         let kind = activity.and_then(|v| v.get("type").or_else(|| v.get("voiceActivityType")));
         match kind.and_then(Value::as_str) {
-            Some("ACTIVITY_START") => self.user.boundary(User, true, events),
+            Some("ACTIVITY_START") => {
+                self.segment = Segment::Listening;
+                self.user.boundary(User, true, events);
+            }
             Some("ACTIVITY_END") => self.finish_input(events),
             _ => {}
         }
         let Some(content) = value.get("serverContent") else {
             return Ok(());
         };
+        if let Some(text) = content
+            .pointer("/interimInputTranscription/text")
+            .and_then(Value::as_str)
+        {
+            self.preview = Some(PreviewSource::Agent);
+            events.push(Event::InputPreview(format!("{}{text}", self.user.words)));
+        }
         if let Some(chunk) = content.get("inputTranscription") {
+            if self.segment != Segment::Ended {
+                self.segment = Segment::AwaitingEnd;
+            }
+            events.extend(self.clear_preview());
             self.user.transcript(User, chunk, events);
         }
         if flag(content, "interrupted") {
@@ -83,6 +144,7 @@ impl Turn {
             _ => {}
         }
         if flag(content, "turnComplete") || status == Some("IDLE") {
+            events.extend(self.clear_preview());
             self.user.finish(User, events);
             self.assistant.finish(Assistant, events);
             if !self.reasoning_in_progress {

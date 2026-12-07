@@ -417,3 +417,6 @@ async fn silent_image_context_and_usage_reach_the_same_session() {
     p.disconnect(&s).await.unwrap();
     peer.finish().await.unwrap();
 }
+
+#[path = "live/captions.rs"]
+mod captions;

@@ -1,4 +1,5 @@
 //! Gemini 4 Live speech-to-speech sessions on the Gemini Developer API.
+mod captions;
 mod config;
 mod turn;
 mod wire;
@@ -43,6 +44,11 @@ impl GeminiLiveProvider {
             sessions: Sessions::default(),
             callbacks: Arc::default(),
         })
+    }
+
+    /// Observe speculative user text. Each update replaces the previous preview.
+    pub fn on_input_preview(&self, cb: roomkit_providers_client::realtime::InputPreviewCallback) {
+        lock(&self.callbacks.input_preview).push(cb);
     }
 
     async fn tool_result(
@@ -129,7 +135,7 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 if !pcm.len().is_multiple_of(2) {
                     return Err("incomplete PCM16 sample".into());
                 }
-                c.command(Action::Send(json!({"realtimeInput":{"audio":{
+                c.command(Action::Audio(json!({"realtimeInput":{"audio":{
                     "mimeType":format!("audio/pcm;rate={}",c.settings),"data":STANDARD.encode(pcm)
                 }}})))
                 .await?;
