@@ -32,11 +32,7 @@ impl Tools {
         updates: bool,
     ) -> Self {
         let functions = Self::functions(tools);
-        let types = ToolParameterTypes::from_parameters(
-            functions
-                .iter()
-                .filter_map(|f| f.parameters.as_ref().map(|p| (f.name.as_str(), p))),
-        );
+        let catalog = Self::from_functions(functions.iter());
         if !updates && !functions.is_empty() {
             let namespace = Self::namespace(functions);
             let position = messages
@@ -48,10 +44,22 @@ impl Tools {
                 ChatMessage::developer().with_tool_namespaces(vec![namespace]),
             );
         }
-        Self {
-            enabled: !tools.is_empty(),
-            types,
-        }
+        catalog
+    }
+
+    fn from_functions<'a>(functions: impl Iterator<Item = &'a ToolFunction>) -> Self {
+        let mut functions = functions.peekable();
+        let enabled = functions.peek().is_some();
+        let types = ToolParameterTypes::from_parameters(
+            functions.filter_map(|f| f.parameters.as_ref().map(|p| (f.name.as_str(), p))),
+        );
+        Self { enabled, types }
+    }
+
+    pub(super) fn from_namespace(namespace: &ToolNamespace) -> Self {
+        Self::from_functions(namespace.tools.iter().map(|description| match description {
+            ToolDescription::Function { tool_function } => tool_function,
+        }))
     }
 
     pub(super) fn functions(tools: &[AiTool]) -> Vec<ToolFunction> {

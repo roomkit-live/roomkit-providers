@@ -1,7 +1,7 @@
 //! Qwen4 can read an additional system message at a continuation boundary. Only
 //! the capability span certified by the channel moves there. The rest of the
 //! system message and every real transcript message still match exactly.
-use std::fmt::Write;
+use std::{collections::BTreeMap, fmt::Write};
 
 use roomkit_ai::{AiContext, AiRole};
 use serde::{Deserialize, Serialize};
@@ -164,13 +164,31 @@ impl Replay {
         {
             return Err(json!({"reason":"capability_layout"}));
         }
+        // A historical assistant call was coerced with its own parameters.
+        // Rechecking it with today's schema can both reject a valid old integer
+        // and accept an edit to its type after a tool was removed or replaced.
+        let mut declarations = BTreeMap::new();
+        for (skipped, &position) in self.updates.iter().enumerate() {
+            let update = stored
+                .get(position)
+                .ok_or_else(|| json!({"reason":"capability_layout"}))?;
+            if let Some(namespace) = update.tool_namespaces().first() {
+                declarations.insert(position - skipped, Tools::from_namespace(namespace));
+            }
+        }
         let mut index = 0;
         stored.retain(|_| {
             let keep = self.updates.binary_search(&index).is_err();
             index += 1;
             keep
         });
-        history::check_extension(input, &stored, &self.tool_replies, tools)?;
+        history::check_extension(input, &stored, &self.tool_replies, |i| {
+            if current.is_some() {
+                declarations.range(..=i).next_back().map(|(_, tools)| tools)
+            } else {
+                Some(tools)
+            }
+        })?;
         input.drain(..stored.len());
         if let Some(current) = current {
             self.append(input, 0, physical, current);

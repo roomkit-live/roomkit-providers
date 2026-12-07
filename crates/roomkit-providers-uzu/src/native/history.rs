@@ -5,11 +5,11 @@ use super::tools::Tools;
 
 /// The first incompatible message or native content block. Keep this diagnostic
 /// structural: messages can contain credentials, tool arguments and screenshots.
-pub(super) fn check_extension(
+pub(super) fn check_extension<'a>(
     request: &[ChatMessage],
     history: &[ChatMessage],
     tool_replies: &[usize],
-    tools: &Tools,
+    tools_at: impl Fn(usize) -> Option<&'a Tools>,
 ) -> Result<(), serde_json::Value> {
     use serde_json::json;
 
@@ -48,7 +48,7 @@ pub(super) fn check_extension(
                 Some(ChatContentBlock::ToolCall { value: typed }),
             ) = (original, echo)
                 && tool_replies.binary_search(&index).is_ok()
-                && tools.typed_call(value) == *typed
+                && tools_at(index).is_some_and(|tools| tools.typed_call(value) == *typed)
             {
                 continue;
             }
@@ -90,7 +90,7 @@ mod tests {
     fn only_omitted_assistant_reasoning_may_differ_on_a_continuation() {
         let tools = Tools::declare(&[], &mut Vec::new());
         let matches = |request: &[ChatMessage], history: &[ChatMessage]| {
-            check_extension(request, history, &[], &tools).is_ok()
+            check_extension(request, history, &[], |_| Some(&tools)).is_ok()
         };
         let q = ChatMessage::user().with_text("How many?".into());
         let plain = ChatMessage::assistant().with_text("Two".into());
@@ -124,7 +124,9 @@ mod tests {
             .with_reasoning("private thought".into())
             .with_text("private answer".into());
         let sent = ChatMessage::assistant().with_text("different answer".into());
-        let miss = check_extension(&[q.clone(), sent, q.clone()], &[q, stored], &[], &tools);
+        let miss = check_extension(&[q.clone(), sent, q.clone()], &[q, stored], &[], |_| {
+            Some(&tools)
+        });
         assert_eq!(
             miss,
             Err(serde_json::json!({
@@ -162,7 +164,7 @@ mod tests {
                 &[query.clone(), echo, result.clone(), query.clone()],
                 &history,
                 indexes,
-                &tools,
+                |_| Some(&tools),
             )
             .is_ok()
         };

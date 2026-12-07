@@ -103,6 +103,40 @@ fn changes_extend_only_the_matching_authoritative_conversation() {
     assert!(Capabilities::prepare(&next, &mut vec![]).is_none());
 }
 
+#[test]
+fn removing_a_tool_keeps_its_original_typed_history() {
+    use uzu::types::basic::ToolCall;
+    let mut ctx = request("Policy", "Catalogue.");
+    let mut old_tool = AiTool::new("mcp__test__sample", "Read a sample").unwrap();
+    old_tool.parameters = json!({"properties":{"count":{"type":"integer"}}});
+    ctx.tools.push(old_tool);
+    ctx.messages.push(AiMessage::new(AiRole::User, "Sample"));
+    let (mut stored, cap, _) = native(&ctx);
+    let mut replay = Replay::cold(&mut stored, Some(&cap));
+    let call = |count: Value| ToolCall {
+        identifier: Some("id".into()),
+        name: "mcp__test__sample".into(),
+        arguments: json!({"count":count}).into(),
+    };
+    stored.push(ChatMessage::assistant().with_tool_call(call(json!("5"))));
+    replay.tool_replies.push(2);
+    ctx.tools.pop();
+    let (mut next, cap, tools) = native(&ctx);
+    next.push(ChatMessage::assistant().with_tool_call(call(json!(5))));
+    next.push(ChatMessage::tool().with_text("result".into()));
+    let mut edited = next.clone();
+    edited[2] = ChatMessage::assistant().with_tool_call(call(json!(6)));
+    assert!(
+        replay
+            .extend(&mut edited, stored.clone(), &tools, Some(&cap))
+            .is_err()
+    );
+    replay
+        .extend(&mut next, stored, &tools, Some(&cap))
+        .unwrap();
+    assert_eq!(next.len(), 2);
+}
+
 #[tokio::test]
 #[ignore = "requires a locally installed Qwen4 checkpoint"]
 async fn local_qwen4_reuses_a_checkpoint_and_calls_a_new_function() {
