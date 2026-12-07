@@ -32,7 +32,7 @@ pub(super) fn selected() -> Result<Option<Arc<dyn VadProvider>>, ChannelError> {
 }
 
 #[cfg(feature = "sherpa-onnx")]
-fn ten() -> Result<Arc<dyn VadProvider>, ChannelError> {
+pub(super) fn ten() -> Result<Arc<dyn VadProvider>, ChannelError> {
     use roomkit_providers_sherpa_onnx::{SherpaOnnxVadConfig, SherpaOnnxVadProvider};
     let model = super::model_cache()?.join("ten-vad/ten-vad.onnx");
     let mut config = SherpaOnnxVadConfig::default();
@@ -53,6 +53,6 @@ fn ten() -> Result<Arc<dyn VadProvider>, ChannelError> {
     Ok(Arc::new(vad))
 }
 #[cfg(not(feature = "sherpa-onnx"))]
-fn ten() -> Result<Arc<dyn VadProvider>, ChannelError> {
+pub(super) fn ten() -> Result<Arc<dyn VadProvider>, ChannelError> {
     Err("build voice_channel with --features sherpa-onnx to use TEN-VAD".into())
 }

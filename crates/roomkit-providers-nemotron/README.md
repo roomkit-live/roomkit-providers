@@ -1,0 +1,35 @@
+# RoomKit Nemotron diarization provider
+
+Identify up to eight speakers on a live mono 16 kHz PCM16 stream. The provider runs NVIDIA Nemotron 3 Diarization inside the application using parakeet-rs and CPU ONNX Runtime. Each stream assigns A, B and subsequent labels in order of first appearance. No enrollment or service key is required.
+
+Download the [Sortformer v3 ONNX export](https://huggingface.co/altunenes/parakeet-rs/tree/main/nemotron-3-diarization) of the [NVIDIA model](https://huggingface.co/nvidia/Nemotron-3-Diarization). Provide the path when constructing the stage.
+
+```rust
+use std::sync::Arc;
+use roomkit::VoiceChannelOptions;
+use roomkit::voice::pipeline::AudioPipelineConfig;
+use roomkit_providers_nemotron::NemotronDiarizationProvider;
+
+let options = VoiceChannelOptions {
+    pipeline: Some(AudioPipelineConfig {
+        diarization: Some(Arc::new(NemotronDiarizationProvider::new(model_path)?)),
+        ..Default::default()
+    }),
+    pipeline_speakers: true,
+    ..Default::default()
+};
+```
+
+The model buffers 640 ms of audio. The stage reports the speaker with the longest activity in the window. Confidence is the mean model probability over that speaker’s active frames. The channel can attribute a plain STT transcript to one dominant speaker, including when voices overlap. STT providers with their own diarization retain their native attribution.
+
+## Microphone example
+
+With the French Kroko STT and TEN-VAD models installed, run:
+
+```sh
+VOICE_DIARIZATION=nemotron STT_LANGUAGE=fr NEMOTRON_DIAR_MODEL=/path/to/nemotron3_diar_v3.onnx \
+  cargo run -p roomkit-providers-examples --features local-audio,sherpa-onnx,nemotron \
+  --example voice_channel -- --diarization
+```
+
+The example also accepts a mono PCM16 WAV at 16 kHz. Without a model override it looks for `nemotron-3-diarization/nemotron3_diar_v3.onnx` in the RoomKit model cache. The example's default diarization mode uses Meta.

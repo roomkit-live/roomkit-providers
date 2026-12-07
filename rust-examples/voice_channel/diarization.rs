@@ -1,5 +1,6 @@
 //! Two people speaking into one microphone, attributed in the room timeline.
 mod display;
+mod local;
 use super::{device, headset_session};
 use roomkit::{
     ChannelError, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware,
@@ -35,20 +36,22 @@ pub(super) async fn command(args: &[std::ffi::OsString]) -> Result<(), ChannelEr
 async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError> {
     let kit = RoomKit::new(roomkit::RoomKitOptions::default());
     let mic = ChannelId::new("voice")?;
-    let stt = recognizer()?;
+    let mut options = match env::var("VOICE_DIARIZATION").as_deref() {
+        Ok("nemotron") => local::options()?,
+        Err(env::VarError::NotPresent) | Ok("meta") => VoiceChannelOptions {
+            stt: Some(Arc::new(recognizer()?)),
+            ..Default::default()
+        },
+        _ => return Err("VOICE_DIARIZATION must be meta or nemotron".into()),
+    };
     let backend = recording
         .is_none()
         .then(|| device::open(false).map(Arc::new))
         .transpose()?;
-    let voice = VoiceChannel::new(
-        mic.clone(),
-        VoiceChannelOptions {
-            stt: Some(Arc::new(stt)),
-            backend: backend.clone().map(|b| -> Arc<dyn VoiceBackend> { b }),
-            enable_barge_in: false,
-            ..Default::default()
-        },
-    )?;
+    let local_vad = options.pipeline.as_ref().is_some_and(|p| p.vad.is_some());
+    options.backend = backend.clone().map(|b| -> Arc<dyn VoiceBackend> { b });
+    options.enable_barge_in = false;
+    let voice = VoiceChannel::new(mic.clone(), options)?;
     kit.register_channel(framework_aware(voice.clone()))?;
     let _display = display::attach(&kit, profile)?;
     let room = kit
@@ -61,7 +64,7 @@ async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError
     let session = headset_session(&kit, &room, mic).await?;
     let input = voice.bind_session(Arc::clone(&session), &room, binding)?;
     let outcome = if let Some(path) = recording {
-        playback(path, &input).await
+        playback(path, &input, local_vad).await
     } else if let Some(backend) = backend {
         backend
             .accept_shared(Arc::clone(&session), Arc::new(()))
@@ -77,7 +80,11 @@ async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError
     kit.close().await?;
     outcome
 }
-async fn playback(path: &Path, input: &VoiceChannelSession) -> Result<(), ChannelError> {
+async fn playback(
+    path: &Path,
+    input: &VoiceChannelSession,
+    local_vad: bool,
+) -> Result<(), ChannelError> {
     let mut wav = hound::WavReader::open(path)?;
     let spec = wav.spec();
     if spec.channels != 1
@@ -102,6 +109,18 @@ async fn playback(path: &Path, input: &VoiceChannelSession) -> Result<(), Channe
                 ..AudioChunk::new(bytes.into())
             })
             .await?;
+    }
+    // A finite WAV may stop on the last voiced sample. Give the local VAD its
+    // trailing silence so it can finalize the STT and diarization together.
+    if local_vad {
+        for _ in 0..50 {
+            input
+                .feed_audio(AudioChunk {
+                    sample_rate: spec.sample_rate,
+                    ..AudioChunk::new(vec![0; size * 2].into())
+                })
+                .await?;
+        }
     }
     input.finish_input();
     input.wait().await

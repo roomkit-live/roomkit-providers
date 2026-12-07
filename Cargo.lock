@@ -1504,6 +1504,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "daachorse"
+version = "3.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5614204febbc33cc07a2806aa6440b904ac012b68eecc37f4493ea4a76455a3d"
+
+[[package]]
 name = "darling"
 version = "0.20.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1975,6 +1981,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "af9673d8203fcb076b19dfd17e38b3d4ae9f44959416ea532ce72415a6020365"
 
 [[package]]
+name = "eyre"
+version = "0.6.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c08309dbcc659c5549a24ddb9b27027640641b282ef5768267c7e675558986a3"
+dependencies = [
+ "autocfg",
+ "indenter",
+ "once_cell",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2354,7 +2371,7 @@ dependencies = [
  "shoji",
  "thiserror 2.0.21",
  "token-stream-parser",
- "tokenizers",
+ "tokenizers 0.22.2",
  "tracing",
 ]
 
@@ -2729,6 +2746,12 @@ name = "imgref"
 version = "1.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
+
+[[package]]
+name = "indenter"
+version = "0.3.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "964de6e86d545b246d84badc0fef527924ace5134f30641c203ef52ba83f58d5"
 
 [[package]]
 name = "indexmap"
@@ -3593,7 +3616,7 @@ dependencies = [
  "shoji",
  "tempfile",
  "thiserror 2.0.21",
- "tokenizers",
+ "tokenizers 0.22.2",
  "tokio",
  "tokio-util",
  "tracing",
@@ -4067,6 +4090,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
+name = "onig"
+version = "6.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0cc3cbf698f9438986c11a880c90a6d04b9de27575afd28bbf45b154b6c709e2"
+dependencies = [
+ "bitflags 2.13.2",
+ "libc",
+ "once_cell",
+ "onig_sys",
+]
+
+[[package]]
+name = "onig_sys"
+version = "69.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e68317604e77e53b85896388e1a803c1d21b74c899ec9e5e1112db90735edd7"
+dependencies = [
+ "cc",
+ "pkg-config",
+]
+
+[[package]]
 name = "opaque-debug"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4170,6 +4215,22 @@ name = "outref"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
+
+[[package]]
+name = "parakeet-rs"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "70583860165ab384ca96be333714623f062fba83029957be843208f934262ba1"
+dependencies = [
+ "eyre",
+ "hound",
+ "ndarray",
+ "ort",
+ "realfft",
+ "serde",
+ "serde_json",
+ "tokenizers 0.23.2",
+]
 
 [[package]]
 name = "parking"
@@ -5107,7 +5168,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=02338fd2c2fd0113be44c52ebc1d985e360087e1#02338fd2c2fd0113be44c52ebc1d985e360087e1"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
 dependencies = [
  "bytes",
  "futures-core",
@@ -5122,6 +5183,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "unicode-general-category",
  "unicode-normalization",
  "uuid",
 ]
@@ -5129,7 +5191,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=02338fd2c2fd0113be44c52ebc1d985e360087e1#02338fd2c2fd0113be44c52ebc1d985e360087e1"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -5169,7 +5231,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=02338fd2c2fd0113be44c52ebc1d985e360087e1#02338fd2c2fd0113be44c52ebc1d985e360087e1"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -5183,7 +5245,7 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=02338fd2c2fd0113be44c52ebc1d985e360087e1#02338fd2c2fd0113be44c52ebc1d985e360087e1"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
 dependencies = [
  "jsonschema",
  "nix 0.31.4",
@@ -5368,6 +5430,7 @@ dependencies = [
  "roomkit-providers-llamacpp",
  "roomkit-providers-local-audio",
  "roomkit-providers-meta",
+ "roomkit-providers-nemotron",
  "roomkit-providers-openai",
  "roomkit-providers-pocket-tts",
  "roomkit-providers-sherpa-onnx",
@@ -5543,6 +5606,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "roomkit-providers-nemotron"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "ort-sys",
+ "parakeet-rs",
+ "roomkit",
+ "serde_json",
+ "sherpa-onnx-sys",
 ]
 
 [[package]]
@@ -5911,7 +5985,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=02338fd2c2fd0113be44c52ebc1d985e360087e1#02338fd2c2fd0113be44c52ebc1d985e360087e1"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=fae99e8dab378bad1a3a96dc1443907df831df39#fae99e8dab378bad1a3a96dc1443907df831df39"
 dependencies = [
  "bytes",
  "futures-core",
@@ -6525,7 +6599,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "tokenizers",
+ "tokenizers 0.22.2",
  "tokio-util",
 ]
 
@@ -7189,6 +7263,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokenizers"
+version = "0.23.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7afbf6e88718afcc138bad01d6ccc3051dbbc3b2ce9793d8b8a3aeb610969cfc"
+dependencies = [
+ "ahash",
+ "compact_str 0.9.1",
+ "daachorse",
+ "dary_heap",
+ "derive_builder",
+ "esaxx-rs",
+ "getrandom 0.3.4",
+ "itertools 0.14.0",
+ "log",
+ "macro_rules_attribute",
+ "monostate 0.1.18",
+ "onig",
+ "paste",
+ "rand 0.9.5",
+ "rayon",
+ "rayon-cond",
+ "regex",
+ "regex-syntax",
+ "serde",
+ "serde_json",
+ "spm_precompiled",
+ "thiserror 2.0.21",
+ "unicode-normalization-alignments",
+ "unicode-segmentation",
+ "unicode_categories",
+]
+
+[[package]]
 name = "tokio"
 version = "1.54.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7800,7 +7907,7 @@ dependencies = [
  "shoji",
  "sysinfo",
  "thiserror 2.0.21",
- "tokenizers",
+ "tokenizers 0.22.2",
  "tokio",
  "tokio-stream",
  "tokio-util",
@@ -7856,7 +7963,7 @@ dependencies = [
  "syn 3.0.10",
  "tempfile",
  "thiserror 2.0.21",
- "tokenizers",
+ "tokenizers 0.22.2",
  "uzu-engine-macros",
  "vk-mem",
  "walkdir",
@@ -8497,7 +8604,7 @@ dependencies = [
  "serde_json",
  "smallvec",
  "thiserror 2.0.21",
- "tokenizers",
+ "tokenizers 0.22.2",
 ]
 
 [[package]]

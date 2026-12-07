@@ -99,7 +99,7 @@ pub(super) fn attach(kit: &RoomKit, profile: bool) -> Result<Display, ChannelErr
         kit.hook(
             HookTrigger::OnSpeechStart,
             move |_: SpeechBoundary<true>, _: RoomContext| {
-                output.mark("Meta speech start received");
+                output.mark("Speech start received");
                 async {}
             },
             hook.clone(),
