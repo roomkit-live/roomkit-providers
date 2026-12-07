@@ -27,7 +27,7 @@ impl CachedChat {
     pub(super) async fn extend(
         &self,
         messages: &mut Vec<ChatMessage>,
-        tools: &Tools<'_>,
+        tools: &Tools,
     ) -> Result<(), Value> {
         let history = self.session.messages().await;
         history::check_extension(messages, &history, &self.tool_replies, tools)?;
@@ -41,7 +41,7 @@ pub(super) async fn restore(
     engine: &Engine,
     instance: &ChatInstance,
     messages: &mut Vec<ChatMessage>,
-    tools: &Tools<'_>,
+    tools: &Tools,
 ) -> Result<Option<CachedChat>, Value> {
     let invalid = || json!({"reason":"checkpoint_unavailable"});
     let parent = path.parent().ok_or_else(invalid)?;

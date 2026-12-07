@@ -110,7 +110,7 @@ impl Resources {
         &self,
         room: Option<&str>,
         messages: &mut Vec<ChatMessage>,
-        tools: &tools::Tools<'_>,
+        tools: &tools::Tools,
     ) -> Result<CachedChat, serde_json::Value> {
         let room = room.ok_or_else(|| serde_json::json!({"reason":"no_room"}))?;
         let (previous, chat) = self

@@ -274,7 +274,7 @@ fn done(reply: &ChatReply, finish_reason: FinishReason, model: &str) -> StreamDo
 pub(super) async fn read(
     stream: &ChatSessionStream,
     model: &str,
-    tools: &Tools<'_>,
+    tools: &Tools,
     multiple: bool,
     out: &Yielder<Result<StreamEvent, ProviderError>>,
 ) -> Result<StreamDone, ProviderError> {

@@ -1,6 +1,9 @@
 //! Uzu describes functions in a developer message. RoomKit owns their execution.
 
-use roomkit_ai::{AiTool, AiToolCall, CallIds, FinishReason, StreamToolCall, declared_parameters};
+use roomkit_ai::{
+    AiTool, AiToolCall, CallIds, FinishReason, StreamToolCall, declared_parameters,
+    some_vendor_accepts_tool_name,
+};
 use uzu::{
     session::chat::{
         UNPARSED_ARGUMENTS_KEY,
@@ -12,13 +15,13 @@ use uzu::{
     },
 };
 
-pub(super) struct Tools<'a> {
-    declarations: &'a [AiTool],
+pub(super) struct Tools {
+    enabled: bool,
     types: ToolParameterTypes,
 }
 
-impl<'a> Tools<'a> {
-    pub(super) fn declare(tools: &'a [AiTool], messages: &mut Vec<ChatMessage>) -> Self {
+impl Tools {
+    pub(super) fn declare(tools: &[AiTool], messages: &mut Vec<ChatMessage>) -> Self {
         let functions: Vec<_> = tools
             .iter()
             .map(|tool| ToolFunction {
@@ -52,7 +55,7 @@ impl<'a> Tools<'a> {
             );
         }
         Self {
-            declarations: tools,
+            enabled: !tools.is_empty(),
             types,
         }
     }
@@ -61,7 +64,7 @@ impl<'a> Tools<'a> {
     // it with a call. Emit that prefix only once its final role is known.
     pub(super) fn hold_text(&self, text: &str) -> bool {
         let trimmed = text.trim_start();
-        !self.declarations.is_empty() && (trimmed.is_empty() || trimmed.starts_with('{'))
+        self.enabled && (trimmed.is_empty() || trimmed.starts_with('{'))
     }
 
     pub(super) fn typed_call(&self, call: &ToolCall) -> ToolCall {
@@ -90,11 +93,16 @@ impl<'a> Tools<'a> {
         if calls.is_empty() {
             return (reason, Vec::new());
         }
+        if !self.enabled {
+            return (FinishReason::UnexpectedCall, Vec::new());
+        }
         let mut ids = CallIds::new();
         let mut complete = Vec::with_capacity(calls.len());
         for call in calls {
-            if !self.declarations.iter().any(|tool| tool.name == call.name) {
-                return (FinishReason::UnexpectedCall, Vec::new());
+            // Tool search can omit a configured schema from this request. RoomKit
+            // resolves each complete call against the turn catalogue and its policy.
+            if !some_vendor_accepts_tool_name(&call.name) {
+                return (FinishReason::MalformedCall, Vec::new());
             }
             let call = self.typed_call(&call);
             let id = ids.call(call.identifier.as_deref().unwrap_or_default(), &call.name);
@@ -151,12 +159,40 @@ mod tests {
             tools.finish(&pending, FinishReason::ToolCalls, true),
             (FinishReason::MalformedCall, vec![])
         );
-        let unknown = batch.with_tool_call(ToolCall {
-            name: "other".into(),
+        let invalid = ChatMessage::assistant().with_tool_call(ToolCall {
+            name: " ".into(),
             ..call
         });
         assert_eq!(
-            tools.finish(&unknown, FinishReason::ToolCalls, true),
+            tools.finish(&invalid, FinishReason::ToolCalls, true),
+            (FinishReason::MalformedCall, vec![])
+        );
+    }
+
+    #[test]
+    fn a_deferred_mcp_call_and_discovery_reach_the_host_in_order() {
+        let definitions = [AiTool::new("find_tools", "Search the catalogue").unwrap()];
+        let tools = Tools::declare(&definitions, &mut Vec::new());
+        let batch = ChatMessage::assistant()
+            .with_tool_call(ToolCall {
+                identifier: None,
+                name: "mcp__dnd-1__list_campaigns".into(),
+                arguments: json!({}).into(),
+            })
+            .with_tool_call(ToolCall {
+                identifier: None,
+                name: "find_tools".into(),
+                arguments: json!({"query": "campaign"}).into(),
+            });
+        let (reason, calls) = tools.finish(&batch, FinishReason::Stop, true);
+        assert_eq!(reason, FinishReason::ToolCalls);
+        assert_eq!(calls.len(), 2);
+        assert_eq!(calls[0].name, "mcp__dnd-1__list_campaigns");
+        assert_eq!(calls[1].name, "find_tools");
+        assert_eq!(calls[1].arguments["query"], "campaign");
+        let disabled = Tools::declare(&[], &mut Vec::new());
+        assert_eq!(
+            disabled.finish(&batch, FinishReason::ToolCalls, true),
             (FinishReason::UnexpectedCall, vec![])
         );
     }

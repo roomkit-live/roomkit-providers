@@ -15,6 +15,8 @@ nothing has been released yet.
 
 ### Fixed
 
+- Uzu forwards complete tool calls to RoomKit for catalogue lookup and permission checks, including MCP tools whose schemas are deferred behind tool search.
+
 - The headset conversation model now gives connected explanations when the caller asks about a topic and keeps greetings brief.
 
 - The headset example registers its caller and configures System One for a one-to-one conversation. Greetings and direct questions can start a spoken reply without the assistant’s name.

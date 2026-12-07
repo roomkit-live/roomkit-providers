@@ -9,7 +9,7 @@ pub(super) fn check_extension(
     request: &[ChatMessage],
     history: &[ChatMessage],
     tool_replies: &[usize],
-    tools: &Tools<'_>,
+    tools: &Tools,
 ) -> Result<(), serde_json::Value> {
     use serde_json::json;
 
