@@ -30,7 +30,7 @@ pub(super) fn open(
     options: &LocalAudioOptions,
     observers: Arc<Observers>,
 ) -> Result<Running, ChannelError> {
-    let input = Direction::Input.configure(
+    let input = Direction::Input.configure_shared(
         options.input_device.as_ref(),
         options.input_sample_rate,
         options.block_duration_ms,

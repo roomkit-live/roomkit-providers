@@ -11,7 +11,9 @@ use cpal::{
 };
 use roomkit::{
     ChannelError,
-    voice::{AudioCaptureSource, AudioFrame, CaptureBuffer, CaptureOptions},
+    voice::{
+        AudioCaptureSource, AudioFrame, CaptureBuffer, CaptureOptions, pipeline::PcmRateConverter,
+    },
 };
 use std::{
     fmt,
@@ -19,9 +21,19 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU32, Ordering},
     },
+    time::{Duration, Instant},
 };
 
+/// An open microphone delivers audio all the time, silence included. One that has
+/// delivered nothing for this long is dead, even if the host reported no error.
+const STALLED: Duration = Duration::from_secs(3);
+
 /// A local microphone whose device lifetime is independent of its subscribers.
+///
+/// A device can stop without an error, for instance when another application
+/// changes its rate on macOS. Calling `start` again reopens a microphone that
+/// failed or went silent, and does nothing to one that works: an application that
+/// listens for a long time calls it regularly.
 pub struct LocalMicSource {
     buffer: CaptureBuffer,
     input_device: Option<AudioDevice>,
@@ -60,18 +72,20 @@ impl LocalMicSource {
     }
 }
 impl LocalMicSource {
-    fn open_device(&self, failed: &Arc<AtomicBool>) -> Result<Stream, ChannelError> {
-        let mut input = Direction::Input.configure(
-            self.input_device.as_ref(),
-            self.sample_rate(),
-            self.block_duration_ms(),
-            self.channels(),
-        )?;
-        match self.open_config(&input, failed) {
+    fn open_device(&self, health: &Arc<Health>) -> Result<Stream, ChannelError> {
+        let (device, rate) = (self.input_device.as_ref(), self.sample_rate());
+        let (block, channels) = (self.block_duration_ms(), self.channels());
+        // The converter reads one channel. A stereo source opens at its own rate.
+        let mut input = if channels == 1 {
+            Direction::Input.configure_shared(device, rate, block, channels)?
+        } else {
+            Direction::Input.configure(device, rate, block, channels)?
+        };
+        match self.open_config(&input, health) {
             Err(e)
                 if super::hardware::can_retry(&e) && Direction::Input.use_default(&mut input) =>
             {
-                self.open_config(&input, failed)
+                self.open_config(&input, health)
             }
             other => other,
         }
@@ -79,12 +93,12 @@ impl LocalMicSource {
     fn open_config(
         &self,
         input: &DeviceConfig,
-        failed: &Arc<AtomicBool>,
+        health: &Arc<Health>,
     ) -> Result<Stream, ChannelError> {
         if input.config.channels < self.channels() {
             return Err("the input device has too few channels".into());
         }
-        if input.config.sample_rate != self.sample_rate() {
+        if input.config.sample_rate != self.sample_rate() && self.channels() != 1 {
             return Err(format!(
                 "microphone does not support {} Hz; select {} Hz for this source",
                 self.sample_rate(),
@@ -92,15 +106,27 @@ impl LocalMicSource {
             )
             .into());
         }
+        let mut converter = PcmRateConverter::new(input.config.sample_rate, self.sample_rate())?;
         let buffer = self.buffer.clone();
         let latency = Arc::clone(&self.latency_us);
+        let alive = Arc::clone(health);
         let capture = move |data, timestamp: cpal::InputStreamTimestamp| {
+            alive.heard();
             let age = timestamp
                 .callback
                 .duration_since(&timestamp.capture)
                 .and_then(|delay| u32::try_from(delay.as_micros()).ok())
                 .filter(|us| *us <= 1_000_000);
             latency.store(age.unwrap_or_default(), Ordering::Relaxed);
+            let data = match converter.push(data) {
+                // The converter holds back the first samples it needs.
+                Ok(data) if data.is_empty() => return,
+                Ok(data) => data,
+                Err(error) => {
+                    tracing::warn!(%error, "discarding malformed microphone audio");
+                    return;
+                }
+            };
             buffer.dispatch(&AudioFrame {
                 data,
                 sample_rate: buffer.options().sample_rate,
@@ -113,10 +139,10 @@ impl LocalMicSource {
                     .collect(),
             });
         };
-        let failed = Arc::clone(failed);
+        let health = Arc::clone(health);
         let latency = Arc::clone(&self.latency_us);
         let input = open(input, self.channels(), capture, move |error| {
-            stream_error(&error, &failed, &latency);
+            stream_error(&error, &health.failed, &latency);
         })?;
         input.play()?;
         Ok(input)
@@ -133,26 +159,65 @@ fn stream_error(error: &StreamError, failed: &AtomicBool, latency: &AtomicU32) {
     }
 }
 
+/// What the device callbacks last said of their stream.
+struct Health {
+    failed: AtomicBool,
+    opened: Instant,
+    /// Milliseconds from the opening to the last audio.
+    last_audio: AtomicU32,
+}
+impl Health {
+    fn new() -> Self {
+        Self {
+            failed: AtomicBool::new(false),
+            opened: Instant::now(),
+            last_audio: AtomicU32::new(0),
+        }
+    }
+    fn elapsed(&self) -> u32 {
+        // Wraps after 49 days, as does the difference below.
+        #[expect(clippy::cast_possible_truncation, reason = "a wrapping clock")]
+        let elapsed = self.opened.elapsed().as_millis() as u32;
+        elapsed
+    }
+    fn heard(&self) {
+        self.last_audio.store(self.elapsed(), Ordering::Relaxed);
+    }
+    fn is_good(&self) -> bool {
+        if self.failed.load(Ordering::Acquire) {
+            return false;
+        }
+        let last = self.last_audio.load(Ordering::Relaxed);
+        let silent = Duration::from_millis(self.elapsed().wrapping_sub(last).into());
+        if silent >= STALLED {
+            tracing::warn!(
+                ?silent,
+                "shared microphone went silent; reopening the device"
+            );
+        }
+        silent < STALLED
+    }
+}
+
 struct ActiveStream<T> {
     _stream: T,
-    failed: Arc<AtomicBool>,
+    health: Arc<Health>,
 }
 fn start_stream<T>(
     slot: &mut Option<ActiveStream<T>>,
-    open: impl FnOnce(&Arc<AtomicBool>) -> Result<T, ChannelError>,
+    open: impl FnOnce(&Arc<Health>) -> Result<T, ChannelError>,
 ) -> Result<(), ChannelError> {
-    if slot
-        .as_ref()
-        .is_some_and(|s| !s.failed.load(Ordering::Acquire))
-    {
+    if slot.as_ref().is_some_and(|s| s.health.is_good()) {
         return Ok(());
     }
     slot.take();
-    let failed = Arc::new(AtomicBool::new(false));
-    let stream = open(&failed)?;
+    let health = Arc::new(Health::new());
+    let stream = open(&health)?;
+    // Opening may itself take a while: the silence is counted from its end.
+    health.heard();
     *slot = Some(ActiveStream {
         _stream: stream,
-        failed,
+        health,
     });
     Ok(())
 }
@@ -161,7 +226,7 @@ impl AudioCaptureSource for LocalMicSource {
         &self.buffer
     }
     fn start(&self) -> Result<(), ChannelError> {
-        start_stream(&mut lock(&self.stream), |failed| self.open_device(failed))
+        start_stream(&mut lock(&self.stream), |health| self.open_device(health))
     }
     fn input_latency_ms(&self) -> Option<f64> {
         let micros = self.latency_us.load(Ordering::Relaxed);
@@ -231,7 +296,7 @@ mod tests {
         let mut slot = None;
         start_stream(&mut slot, |_| Ok(())).unwrap();
         start_stream(&mut slot, |_| Err("healthy stream opened twice".into())).unwrap();
-        let failed = &slot.as_ref().unwrap().failed;
+        let failed = &slot.as_ref().unwrap().health.failed;
         let latency = AtomicU32::new(20000);
         stream_error(&StreamError::BufferUnderrun, failed, &latency);
         assert!(!failed.load(Ordering::Acquire));
@@ -241,6 +306,27 @@ mod tests {
         assert!(start_stream(&mut slot, |_| Err("device unplugged".into())).is_err());
         assert!(slot.is_none());
         start_stream(&mut slot, |_| Ok(())).unwrap();
+    }
+    #[test]
+    fn a_microphone_that_went_silent_without_an_error_is_reopened() {
+        let mut slot = None;
+        start_stream(&mut slot, |_| Ok(())).unwrap();
+        let long_ago = Instant::now().checked_sub(STALLED * 2).unwrap();
+        let health = Arc::new(Health {
+            opened: long_ago,
+            ..Health::new()
+        });
+        slot.as_mut().unwrap().health = Arc::clone(&health);
+        health.heard();
+        start_stream(&mut slot, |_| Err("a working stream was reopened".into())).unwrap();
+        health.last_audio.store(0, Ordering::Relaxed);
+        let mut reopened = false;
+        start_stream(&mut slot, |_| {
+            reopened = true;
+            Ok(())
+        })
+        .unwrap();
+        assert!(reopened);
     }
     #[test]
     fn source_format_selects_raw_stereo_or_downmixed_mono() {

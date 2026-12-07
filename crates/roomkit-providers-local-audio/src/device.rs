@@ -62,6 +62,32 @@ impl Direction {
             format,
         })
     }
+    /// Keep the rate the device runs at where every application shares it.
+    ///
+    /// On macOS, opening a microphone at another rate changes it for the whole
+    /// system, and the streams other applications hold on it go silent.
+    pub(super) fn configure_shared(
+        self,
+        selector: Option<&AudioDevice>,
+        rate: u32,
+        block_ms: u32,
+        min_channels: u16,
+    ) -> Result<DeviceConfig, ChannelError> {
+        let preferred = self.configure(selector, rate, block_ms, min_channels)?;
+        if cfg!(not(target_os = "macos")) {
+            return Ok(preferred);
+        }
+        let current = match self {
+            Self::Input => preferred.device.default_input_config(),
+            Self::Output => preferred.device.default_output_config(),
+        };
+        match current {
+            Ok(current) if current.sample_rate() != preferred.config.sample_rate => {
+                self.configure(selector, current.sample_rate(), block_ms, min_channels)
+            }
+            _ => Ok(preferred),
+        }
+    }
     pub(super) fn use_default(self, device: &mut DeviceConfig) -> bool {
         let default = match self {
             Self::Input => device.device.default_input_config(),

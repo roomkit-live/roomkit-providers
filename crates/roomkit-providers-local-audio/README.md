@@ -28,6 +28,12 @@ Use `--local-replay-mock` to hear the same sequence as a local echo.
 The shared microphone uses 48 kHz by default in this example. Set `AUDIO_INPUT_RATE`
 to a rate supported by your input device.
 
+On macOS every application shares the rate of a microphone, so RoomKit keeps the one
+in use: a session publishes it, and a mono shared microphone converts it to its own.
+Another application may still change it, which stops the audio without an error. Call
+`start` on a shared microphone every few seconds while you listen: it reopens a device
+that failed or delivered nothing for three seconds, and leaves a working one alone.
+
 In an application, start a `LocalMicSource` and take `mic.mark()` when speech begins.
 Create the transport using `LocalAudioBackend::with_capture_source(options, mic.clone())`.
 Pass `serde_json::to_value(mark)?` as `"capture_since"` in `StartSessionOptions.metadata`.
