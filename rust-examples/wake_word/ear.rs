@@ -55,7 +55,7 @@ impl Ear {
 
     /// Alternate between the local recognizer and a call, until Ctrl-C.
     pub(super) async fn serve(&self, assistant: &Assistant) -> Result<(), ChannelError> {
-        let quiet = Duration::from_secs(setting("QUIET_SECONDS", 12)?);
+        let quiet = Duration::from_secs(setting("QUIET_SECONDS", 30)?);
         self.microphone.start()?;
         let result = tokio::select! {
             result = self.answer(assistant, quiet) => result,

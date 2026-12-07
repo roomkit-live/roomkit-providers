@@ -375,8 +375,10 @@ python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06
 cargo run --release --locked -p roomkit-providers-examples --features webrtc-aec,sherpa-onnx --example wake_word -- "salut marcel"
 ```
 
-Say “Salut Marcel, quelle est la capitale du Canada ?” in one breath. Say goodbye to hang up.
-The recognizer then listens again. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` to ask
+Say “Salut Marcel, quelle est la capitale du Canada ?” in one breath. The call stays open for
+what follows. It ends when you say goodbye or have not spoken for 30 seconds (`QUIET_SECONDS`), and
+the recognizer listens again. `OPENAI_LIVE_VOICE` selects the voice and `VOICE_STYLE` describes how
+it should sound. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` to ask
 for music too. The example's header explains how to create them. The weights of the recognizer
 are for [noncommercial use](crates/roomkit-providers-sherpa-onnx/README.md#wake-phrases).
 

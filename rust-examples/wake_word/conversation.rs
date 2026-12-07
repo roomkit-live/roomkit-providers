@@ -20,23 +20,20 @@ pub(super) const HANG_UP: &str = "hang_up";
 const GOODBYE: Duration = Duration::from_secs(2);
 /// Time for it to end.
 const GOODBYE_LIMIT: Duration = Duration::from_secs(4);
+/// A call costs money. No misunderstanding keeps one open longer than this.
+const LONGEST_CALL: Duration = Duration::from_mins(15);
+
 /// What the assistant is told, and what it can do beside hanging up.
-/// By default it only talks, for as long as the caller likes.
 #[derive(Default)]
 pub(super) struct Role {
     pub(super) prompt: String,
     pub(super) tools: Vec<Value>,
     pub(super) tool_handler: Option<ToolHandler>,
-    /// The tools that complete a request: the call ends once one has succeeded.
-    pub(super) completing: &'static [&'static str],
-    /// The longest a call may last, whoever is still heard.
-    pub(super) limit: Option<Duration>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Ending {
     HungUp,
-    Done,
     Quiet,
     TooLong,
     Disconnected,
@@ -45,7 +42,6 @@ impl fmt::Display for Ending {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::HungUp => "The assistant hung up.",
-            Self::Done => "The request is done. Call ended.",
             Self::TooLong => "The call reached its limit. Call ended.",
             Self::Quiet => "Nobody spoke for a while. Call ended.",
             Self::Disconnected => "The call was disconnected.",
@@ -53,14 +49,35 @@ impl fmt::Display for Ending {
     }
 }
 
+/// The last sign of a conversation.
+#[derive(Clone, Copy)]
+struct Activity {
+    /// Someone spoke, or lyrics were taken for it.
+    heard: Instant,
+    /// The assistant spoke or worked: someone is talking to it.
+    answered: Instant,
+}
+impl Activity {
+    fn now() -> Self {
+        let now = Instant::now();
+        Self {
+            heard: now,
+            answered: now,
+        }
+    }
+    /// When to stop waiting. Speech the assistant does not answer, as lyrics should be,
+    /// only holds the call twice as long as silence.
+    fn end(self, quiet: Duration) -> Instant {
+        (self.heard + quiet).min(self.answered + quiet * 2)
+    }
+}
+
 pub(super) struct Assistant {
     kit: RoomKit,
     channel: RealtimeVoiceChannel,
     room: RoomId,
-    last_words: watch::Sender<Instant>,
-    /// Why the call should end, once something said so.
-    over: watch::Sender<Option<Ending>>,
-    limit: Option<Duration>,
+    activity: watch::Sender<Activity>,
+    hung_up: watch::Sender<bool>,
 }
 
 impl Assistant {
@@ -70,12 +87,13 @@ impl Assistant {
         voice: RealtimeVoiceChannelOptions,
         role: Role,
     ) -> Result<Self, ChannelError> {
-        let over = watch::Sender::new(None);
+        let activity = watch::Sender::new(Activity::now());
+        let hung_up = watch::Sender::new(false);
         let mut tools = role.tools;
         tools.push(hang_up_definition());
-        let mut tool_handler = hang_up_handler(over.clone());
+        let mut tool_handler = hang_up_handler(hung_up.clone());
         if let Some(handler) = role.tool_handler {
-            let handler = completing_handler(handler, role.completing, over.clone());
+            let handler = followed_handler(handler, activity.clone());
             tool_handler = compose_tool_handlers(vec![tool_handler, handler])?;
         }
         let kit = RoomKit::new(RoomKitOptions::default());
@@ -88,8 +106,7 @@ impl Assistant {
         };
         let channel = RealtimeVoiceChannel::new(id.clone(), provider, transport, options)?;
         kit.register_channel(channel.clone())?;
-        let last_words = watch::Sender::new(Instant::now());
-        follow(&kit, &last_words)?;
+        follow(&kit, &activity)?;
         let room = kit.create_room(CreateRoomOptions::default()).await?.id;
         kit.attach_channel(&room, &id, AttachChannelOptions::default())
             .await?;
@@ -97,20 +114,19 @@ impl Assistant {
             kit,
             channel,
             room,
-            last_words,
-            over,
-            limit: role.limit,
+            activity,
+            hung_up,
         })
     }
 
     /// Open a session that replays the microphone from the wake word, and stay
-    /// until the model hangs up, the request is done or both sides have been quiet.
+    /// until the model hangs up or nobody has talked to it for this long.
     pub(super) async fn converse(
         &self,
         wake: &WakeWord,
         quiet: Duration,
     ) -> Result<Ending, ChannelError> {
-        self.over.send_replace(None);
+        self.hung_up.send_replace(false);
         let session = self
             .channel
             .start_session(
@@ -123,49 +139,39 @@ impl Assistant {
                 },
             )
             .await?;
-        self.last_words.send_replace(Instant::now());
+        self.activity.send_replace(Activity::now());
         let ending = tokio::select! {
-            ending = self.over() => ending,
+            () = self.goodbye() => Ending::HungUp,
             () = self.quiet_for(quiet) => Ending::Quiet,
-            () = limit(self.limit) => Ending::TooLong,
+            () = tokio::time::sleep(LONGEST_CALL) => Ending::TooLong,
             () = super::headset::disconnected(&session) => Ending::Disconnected,
         };
         self.channel.end_session(&session).await;
         Ok(ending)
     }
 
-    /// Wait for a reason to end the call, then for the end of what is being said
-    /// and done. Work that continues meanwhile postpones the end.
-    async fn over(&self) -> Ending {
-        let mut over = self.over.subscribe();
-        loop {
-            let ending = over.wait_for(Option::is_some).await.ok().and_then(|e| *e);
-            let Some(ending) = ending else {
-                return std::future::pending().await;
-            };
-            tokio::time::sleep(GOODBYE).await;
-            // A model that said goodbye before it called the tool adds nothing.
-            self.idle_within(GOODBYE_LIMIT).await;
-            if !over.has_changed().unwrap_or(false) {
-                return ending;
-            }
+    /// Wait for the model to hang up, then for the end of what it is saying.
+    async fn goodbye(&self) {
+        let mut hung_up = self.hung_up.subscribe();
+        if hung_up.wait_for(|hung_up| *hung_up).await.is_err() {
+            return std::future::pending().await;
         }
+        tokio::time::sleep(GOODBYE).await;
+        // A model that said goodbye before it called the tool adds nothing.
+        self.idle_within(GOODBYE_LIMIT).await;
     }
 
-    /// Wait until nobody has spoken, and no tool has run, for this long.
+    /// Wait until nobody has talked to the assistant for this long.
+    ///
+    /// The transcripts tell, at the pace of the voices. `wait_idle` does not: a session
+    /// is busy while lyrics play, and after a tool whose result the model does not comment.
     async fn quiet_for(&self, quiet: Duration) {
         loop {
-            let last = *self.last_words.borrow();
-            tokio::time::sleep_until(last + quiet).await;
-            if *self.last_words.borrow() != last {
-                continue;
-            }
-            if self.idle_within(Duration::ZERO).await {
+            let end = self.activity.borrow().end(quiet);
+            tokio::time::sleep_until(end).await;
+            if self.activity.borrow().end(quiet) <= end {
                 return;
             }
-            // Still speaking or working. The silence starts when that is over.
-            self.idle_within(Duration::from_mins(1)).await;
-            self.last_words.send_replace(Instant::now());
         }
     }
 
@@ -191,43 +197,53 @@ impl Assistant {
 }
 
 /// Note when anyone speaks, and print what each side said.
-fn follow(kit: &RoomKit, last_words: &watch::Sender<Instant>) -> Result<(), ChannelError> {
+fn follow(kit: &RoomKit, activity: &watch::Sender<Activity>) -> Result<(), ChannelError> {
     let hook = HookOptions {
         execution: HookExecution::Async,
         ..Default::default()
     };
-    let heard = last_words.clone();
+    let seen = activity.clone();
     kit.hook(
         HookTrigger::OnSpeechStart,
         move |_: SpeechBoundary<true>, _: RoomContext| {
-            heard.send_replace(Instant::now());
+            seen.send_modify(|activity| activity.heard = Instant::now());
             async {}
         },
         hook.clone(),
     )?;
-    let heard = last_words.clone();
+    let seen = activity.clone();
     kit.hook(
         HookTrigger::OnPartialTranscription,
-        move |_: PartialTranscriptionEvent, _: RoomContext| {
-            heard.send_replace(Instant::now());
+        move |event: PartialTranscriptionEvent, _: RoomContext| {
+            if event.role == "user" {
+                seen.send_modify(|activity| activity.heard = Instant::now());
+            } else {
+                seen.send_replace(Activity::now());
+            }
             async {}
         },
         hook.clone(),
     )?;
+    let seen = activity.clone();
     kit.hook(
         HookTrigger::OnRealtimeDelegation,
         move |_: RealtimeDelegationEvent, _: RoomContext| {
             println!("(work delegated to the backend)");
+            seen.send_replace(Activity::now());
             async {}
         },
         hook.clone(),
     )?;
+    let seen = activity.clone();
     kit.hook(
         HookTrigger::OnTranscription,
         move |event: RealtimeTranscriptionEvent, _: RoomContext| {
             let speaker = match event.role {
                 TranscriptionRole::User => "You",
-                TranscriptionRole::Assistant => "Assistant",
+                TranscriptionRole::Assistant => {
+                    seen.send_replace(Activity::now());
+                    "Assistant"
+                }
             };
             println!("{speaker}: {}", event.text);
             async {}
@@ -245,55 +261,33 @@ fn hang_up_definition() -> Value {
     })
 }
 
-fn hang_up_handler(over: watch::Sender<Option<Ending>>) -> ToolHandler {
+fn hang_up_handler(hung_up: watch::Sender<bool>) -> ToolHandler {
     ToolHandler::new(move |name: String, _: Metadata| {
-        let over = over.clone();
+        let hung_up = hung_up.clone();
         async move {
             if name != HANG_UP {
                 return Err(ToolError::unserved(name));
             }
             println!("(hang_up called)");
-            over.send_replace(Some(Ending::HungUp));
+            hung_up.send_replace(true);
             Ok(ToolResult::Json(json!({"status": "hanging up"})))
         }
     })
 }
 
-/// Serve the role's tools, and end the call once one that completes a request succeeded.
-fn completing_handler(
-    handler: ToolHandler,
-    completing: &'static [&'static str],
-    over: watch::Sender<Option<Ending>>,
-) -> ToolHandler {
+/// Serve the role's tools, print their use and count it as an answer.
+fn followed_handler(handler: ToolHandler, activity: watch::Sender<Activity>) -> ToolHandler {
     ToolHandler::new(move |name: String, arguments: Metadata| {
         println!("({name} {})", json!(arguments));
-        let over = over.clone();
-        // Still working: whoever waits to end the call waits again.
-        over.send_if_modified(|ending| ending.is_some());
+        let activity = activity.clone();
         let call = handler.call(name.clone(), arguments);
         async move {
             let result = call.await;
-            match &result {
-                Ok(_) if completing.contains(&name.as_str()) => {
-                    over.send_replace(Some(Ending::Done));
-                }
-                Ok(_) => {}
-                Err(error) => {
-                    println!("({name} failed: {error})");
-                    // The caller must hear what went wrong, and may answer.
-                    over.send_if_modified(|ending| {
-                        ending.take_if(|ending| *ending == Ending::Done).is_some()
-                    });
-                }
+            if let Err(error) = &result {
+                println!("({name} failed: {error})");
             }
+            activity.send_replace(Activity::now());
             result
         }
     })
-}
-
-async fn limit(limit: Option<Duration>) {
-    match limit {
-        Some(limit) => tokio::time::sleep(limit).await,
-        None => std::future::pending().await,
-    }
 }

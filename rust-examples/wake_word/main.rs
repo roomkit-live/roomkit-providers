@@ -5,8 +5,9 @@
 //! `WakeWordListener` runs the local Kroko recognizer on it and nothing leaves
 //! the machine. Once the phrase is heard, the recognizer is detached and the
 //! session replays the microphone from just before the phrase: a request said
-//! in the same breath reaches GPT-Live whole. The call ends when the caller is
-//! done, and the recognizer listens again.
+//! in the same breath reaches GPT-Live whole. The call stays open for what follows.
+//! It ends when the caller says goodbye or has not spoken for `QUIET_SECONDS` (30 by
+//! default), and the recognizer listens again.
 //!
 //! ```sh
 //! python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06
@@ -16,18 +17,21 @@
 //!
 //! Add `--mock` to hear the replayed audio from a local echo, without a key.
 //!
+//! `OPENAI_LIVE_VOICE` selects the voice: `sillage` and `brise` are French.
+//! `VOICE_STYLE` describes how it should sound, in your own words.
+//!
 //! # Music
 //!
 //! Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as well and say "salut marcel,
 //! je veux écouter Nirvana". The assistant then has tools of a Spotify MCP server
-//! (RFC §21.2), and the call ends as soon as the music obeys, so GPT-Live does not
-//! stay to listen to it.
+//! (RFC §21.2).
 //!
 //! Create the application at <https://developer.spotify.com/dashboard> with the Web
 //! API and the redirect URI `http://127.0.0.1:8888/callback`, or set
-//! `SPOTIFY_REDIRECT_URI` to the one you registered. Its owner needs Spotify Premium. The server runs with `uvx` (<https://docs.astral.sh/uv>), opens a
-//! browser to sign in the first time, and keeps its tokens in `~/.spotify-mcp`.
-//! Open Spotify on the device that should play.
+//! `SPOTIFY_REDIRECT_URI` to the one you registered. Its owner needs Spotify Premium.
+//! The server runs with `uvx` (<https://docs.astral.sh/uv>), opens a browser to sign in
+//! the first time, and keeps its tokens in `~/.spotify-mcp`. Open Spotify on the device
+//! that should play.
 #![expect(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -64,6 +68,16 @@ const PROMPT: &str = "You are a voice assistant, woken by a phrase. \
     As soon as the user says they are done, says goodbye or tells you to hang up, \
     delegate hanging up the call, every time, and say one very short goodbye, only once. \
     Never say the call is ending without delegating it.";
+/// How it sounds, unless `VOICE_STYLE` says otherwise.
+const STYLE: &str = "You are an expressive friend with the energy of a live radio host. \
+    Sound confident, bright and powerful, with strong projection, a brisk rhythm and lively, \
+    varied intonation. React with real emotion: laugh out loud when something is funny, gasp \
+    when you are surprised, drop to a close, breathy whisper for a secret or when the user \
+    whispers or asks for it, then come back up with punch. \
+    Perform these sounds. Never name them or read stage directions. \
+    Backchannel policy: while the user speaks, react with brief, varied sounds, sometimes a \
+    small laugh. Never react to music or lyrics. \
+    Keep every word clear. The energy is in the delivery, not in extra words: stay brief.";
 /// For the model that works behind it.
 const BACKEND_PROMPT: &str = "You act for a voice assistant during a live call. \
     When the user is done, says goodbye or asks to hang up, call hang_up at once, \
@@ -102,8 +116,9 @@ async fn run(
     phrases: &[String],
     spotify: Option<&McpToolProvider>,
 ) -> Result<(), ChannelError> {
+    let style = env::var("VOICE_STYLE").unwrap_or_else(|_| STYLE.into());
     let mut role = Role {
-        prompt: PROMPT.into(),
+        prompt: format!("{PROMPT} Personality: {style}"),
         ..Role::default()
     };
     let mut backend_prompt = BACKEND_PROMPT.to_owned();

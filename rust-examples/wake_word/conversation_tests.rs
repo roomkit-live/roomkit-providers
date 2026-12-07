@@ -152,8 +152,6 @@ fn player() -> Role {
             }
             Ok(ToolResult::Text("ok".into()))
         })),
-        completing: &["play", "set_volume"],
-        limit: Some(Duration::from_secs(60)),
         ..Role::default()
     }
 }
@@ -169,43 +167,43 @@ async fn tool(call: &Call, id: &str, name: &str, device: Option<&str>) {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_completed_request_ends_the_call_without_the_model_hanging_up() {
+async fn a_call_stays_open_after_a_request_until_nobody_has_spoken() {
     let call = call(player()).await;
-    tool(&call, "1", "search", None).await;
-    tokio::time::sleep(Duration::from_secs(7)).await;
-    assert!(!call.ending.is_finished(), "a search completes nothing");
-    tool(&call, "2", "play", Some("phone")).await;
-    let (ending, lasted) = call.ending.await.unwrap();
-    assert_eq!(ending, Ending::Done);
-    assert!(lasted < Duration::from_secs(16), "{lasted:?}");
-}
-
-#[tokio::test(start_paused = true)]
-async fn work_that_continues_postpones_the_end_and_a_failure_cancels_it() {
-    let call = call(player()).await;
-    tool(&call, "1", "set_volume", None).await;
-    tool(&call, "2", "play", None).await;
-    tokio::time::sleep(Duration::from_secs(7)).await;
-    assert!(!call.ending.is_finished(), "the caller was not told");
-    tool(&call, "3", "play", Some("phone")).await;
-    assert_eq!(call.ending.await.unwrap().0, Ending::Done);
-}
-
-#[tokio::test(start_paused = true)]
-async fn lyrics_heard_as_speech_cannot_keep_a_call_open() {
-    let call = call(player()).await;
-    while !call.ending.is_finished() {
-        let words = SimulateTranscriptionOptions {
-            role: TranscriptionRole::User,
-            is_final: false,
-        };
-        let _ended = call
-            .provider
-            .simulate_transcription(&call.session, "la la la", words)
-            .await;
-        tokio::time::sleep(Duration::from_secs(2)).await;
+    for (id, device) in [("1", None), ("2", Some("phone"))] {
+        tokio::time::sleep(Duration::from_secs(9)).await;
+        tool(&call, id, "play", device).await;
     }
     let (ending, lasted) = call.ending.await.unwrap();
-    assert_eq!(ending, Ending::TooLong);
-    assert!((60..63).contains(&lasted.as_secs()), "{lasted:?}");
+    assert_eq!(ending, Ending::Quiet);
+    assert!((31..33).contains(&lasted.as_secs()), "{lasted:?}");
+}
+
+/// Let the microphone hear words every two seconds, answered or not.
+async fn hear(call: &Call, seconds: u64, answered: bool) {
+    for _ in 0..seconds / 2 {
+        for role in [TranscriptionRole::User, TranscriptionRole::Assistant] {
+            if role == TranscriptionRole::User || answered {
+                let words = SimulateTranscriptionOptions {
+                    role,
+                    is_final: false,
+                };
+                let _ended = call
+                    .provider
+                    .simulate_transcription(&call.session, "la la la", words)
+                    .await;
+            }
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn lyrics_nobody_answers_do_not_keep_a_call_open() {
+    let call = call(player()).await;
+    hear(&call, 60, true).await;
+    assert!(!call.ending.is_finished(), "a conversation was cut");
+    hear(&call, 60, false).await;
+    let (ending, lasted) = call.ending.await.unwrap();
+    assert_eq!(ending, Ending::Quiet);
+    assert!((81..84).contains(&lasted.as_secs()), "{lasted:?}");
 }

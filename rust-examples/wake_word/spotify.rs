@@ -21,17 +21,6 @@ const TOOLS: [&str; 8] = [
     "get_currently_playing",
     "get_devices",
 ];
-/// The tools after which there is nothing left to say.
-const COMPLETING: &[&str] = &[
-    "play",
-    "pause",
-    "next_track",
-    "previous_track",
-    "set_volume",
-];
-/// Lyrics sound like someone speaking: silence alone may never end a call.
-const LONGEST_CALL: Duration = Duration::from_mins(3);
-
 /// Added for the model that speaks.
 const PROMPT: &str = " You also control the user's Spotify, through the same backend: it finds \
     and plays music, pauses, skips, sets the volume and says what is playing. \
@@ -103,14 +92,12 @@ pub(super) async fn sign_in(server: &McpToolProvider) -> Result<String, ChannelE
     Ok(text.to_owned())
 }
 
-/// Give the assistant these tools, and end its calls once the music obeys.
+/// Give the assistant these tools.
 pub(super) fn add_to(role: &mut Role, server: &McpToolProvider) -> Result<(), ChannelError> {
     role.prompt.push_str(PROMPT);
     let tools = server.get_tools_as_dicts()?;
     role.tools
         .extend(tools.into_iter().map(|tool| serde_json::json!(tool)));
     role.tool_handler = Some(server.as_tool_handler(AsToolHandlerOptions::default())?);
-    role.completing = COMPLETING;
-    role.limit = Some(LONGEST_CALL);
     Ok(())
 }
