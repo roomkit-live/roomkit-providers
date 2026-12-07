@@ -245,7 +245,7 @@ Anthropic names no code for it.
 ## Where the provider differs from Python's
 
 The provider does as `AnthropicAIProvider` of RoomKit's Python
-implementation on 309 of the 377 captured cases: 212 of the 248 of a whole
+implementation on 310 of the 378 captured cases: 213 of the 249 of a whole
 answer, 83 of the 105 of a stream of events, 5 of the 6 of a stream of text,
 and 9 of the 18 of a model listing. It differs on the others, each for a
 reason:

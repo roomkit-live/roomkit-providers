@@ -848,6 +848,35 @@ case(
         "tools": [FIND_TOOLS, HELD_LOOKUP],
     },
     stream(message(LOOKED_UP, stop="tool_use")),
+    note="The API refuses the error flag beside a reference: the text that follows says it.",
+)
+case(
+    "result_that_failed_and_holds_an_image",
+    "tool_result tool_result_error tool_result_image",
+    GENERATE,
+    CLAUDE,
+    {
+        "messages": [
+            *SEARCHED,
+            {
+                "role": "tool",
+                "content": [
+                    result_part(
+                        "toolu_1",
+                        "find_tools",
+                        [
+                            {"type": "text", "text": "The index is down."},
+                            {"type": "image", "url": PNG},
+                        ],
+                        is_error=True,
+                    )
+                ],
+            },
+        ],
+        "tools": [FIND_TOOLS],
+    },
+    stream(said("The search is down.")),
+    note="The API refuses the error flag on an image: it follows the message's results.",
 )
 case(
     "result_that_shows_tools_and_closes_its_fence",

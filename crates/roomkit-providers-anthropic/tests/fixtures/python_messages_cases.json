@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_anthropic_messages_cases.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "3b1f66b82b27f2d88b26007d3b45c0da0ac77546",
+ "roomkit_commit": "b41134c481ac8980ed0b4d291526a1e73434a2e7",
  "roomkit_dirty": false,
  "anthropic_version": "1.11.0",
  "pydantic_version": "2.13.5",
@@ -6452,6 +6452,7 @@
     "tool_result_error"
    ],
    "call": "generate",
+   "note": "The API refuses the error flag beside a reference: the text that follows says it.",
    "config": {
     "api_key": "placeholder-not-a-key",
     "model": "claude-opus-5-5"
@@ -6606,12 +6607,11 @@
              "type": "tool_reference",
              "tool_name": "lookup_order"
             }
-           ],
-           "is_error": true
+           ]
           },
           {
            "type": "text",
-           "text": "[Result of find_tools]\n<tool_result>\nFound 1 tool: lookup_order.\n</tool_result>",
+           "text": "[Error of find_tools]\n<tool_result>\nFound 1 tool: lookup_order.\n</tool_result>",
            "cache_control": {
             "type": "ephemeral"
            }
@@ -6704,6 +6704,239 @@
        "intent": null
       }
      ]
+    }
+   }
+  },
+  {
+   "name": "result_that_failed_and_holds_an_image",
+   "kinds": [
+    "tool_result",
+    "tool_result_error",
+    "tool_result_image"
+   ],
+   "call": "generate",
+   "note": "The API refuses the error flag on an image: it follows the message's results.",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "claude-opus-5-5"
+   },
+   "catalogue": {
+    "model": "claude-opus-5-5",
+    "known": true,
+    "tags": [
+     "deferred_tools"
+    ],
+    "reasoning_floor": "low"
+   },
+   "supports_vision": true,
+   "supports_deferred_tools": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Where is order A-1?",
+      "metadata": {}
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "tool_call",
+        "id": "toolu_1",
+        "name": "find_tools",
+        "arguments": {
+         "query": "orders"
+        },
+        "metadata": {}
+       }
+      ],
+      "metadata": {}
+     },
+     {
+      "role": "tool",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_call_id": "toolu_1",
+        "name": "find_tools",
+        "result": [
+         {
+          "type": "text",
+          "text": "The index is down."
+         },
+         {
+          "type": "image",
+          "url": "data:image/png;base64,iVBORw0KGgo=",
+          "mime_type": null
+         }
+        ],
+        "is_error": true,
+        "structured_content": null,
+        "outcome": null,
+        "references": []
+       }
+      ],
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": null,
+    "tools": [
+     {
+      "name": "find_tools",
+      "description": "Find the tools that fit a task",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "query": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "query"
+       ]
+      },
+      "tags": [],
+      "defer_loading": false,
+      "changes_state": false
+     }
+    ],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://api.anthropic.com/v1/messages",
+      "headers": {
+       "x-api-key": "<config key>",
+       "authorization": null,
+       "anthropic-version": "2023-06-01",
+       "content-type": "application/json",
+       "accept": "application/json"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "max_tokens": 1024,
+       "messages": [
+        {
+         "role": "user",
+         "content": "Where is order A-1?"
+        },
+        {
+         "role": "assistant",
+         "content": [
+          {
+           "type": "tool_use",
+           "id": "toolu_1",
+           "name": "find_tools",
+           "input": {
+            "query": "orders"
+           },
+           "cache_control": {
+            "type": "ephemeral"
+           }
+          }
+         ]
+        },
+        {
+         "role": "user",
+         "content": [
+          {
+           "type": "tool_result",
+           "tool_use_id": "toolu_1",
+           "content": [
+            {
+             "type": "text",
+             "text": "The index is down."
+            }
+           ],
+           "is_error": true
+          },
+          {
+           "type": "text",
+           "text": "[Error of find_tools]"
+          },
+          {
+           "type": "image",
+           "source": {
+            "type": "base64",
+            "media_type": "image/png",
+            "data": "iVBORw0KGgo="
+           },
+           "cache_control": {
+            "type": "ephemeral"
+           }
+          }
+         ]
+        }
+       ],
+       "model": "claude-opus-5-5",
+       "tools": [
+        {
+         "name": "find_tools",
+         "description": "Find the tools that fit a task",
+         "input_schema": {
+          "type": "object",
+          "properties": {
+           "query": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "query"
+          ]
+         },
+         "cache_control": {
+          "type": "ephemeral"
+         }
+        }
+       ],
+       "stream": true
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-opus-5-5\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":12,\"cache_creation_input_tokens\":0,\"cache_read_input_tokens\":0,\"output_tokens\":1}}}\n\n",
+       "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
+       "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"The search is down.\"}}\n\n",
+       "event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n",
+       "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":5}}\n\n",
+       "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "The search is down.",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "claude-opus-5-5"
+     },
+     "tool_calls": []
     }
    }
   },

@@ -38,8 +38,8 @@ pub(super) fn messages(
 }
 
 /// A message's content: a text as it is, parts as their blocks. What must
-/// follow every result of the message comes last: the result of a call
-/// that makes tools callable.
+/// follow every result of the message comes last: what one of them could
+/// not carry ([`beside_result`]).
 fn content(content: &AiMessageContent, provider: &str) -> Result<Value, ProviderError> {
     let parts = match content {
         AiMessageContent::Text(text) => return Ok(text.as_str().into()),
@@ -58,7 +58,7 @@ fn content(content: &AiMessageContent, provider: &str) -> Result<Value, Provider
             })),
             AiContentPart::ToolResult(part) => {
                 blocks.push(tool_result(part, provider)?);
-                trailing.extend(beside_references(part, provider)?);
+                trailing.extend(beside_result(part, provider)?);
             }
             AiContentPart::Thinking(part) => blocks.extend(thinking(part)),
         }
@@ -89,26 +89,48 @@ fn image(part: &AiImagePart, provider: &str) -> Result<Value, ProviderError> {
     Ok(json!({"type": "image", "source": source}))
 }
 
-/// The `tool_result` block of a call, flagged when the call failed. One
-/// that makes tools callable carries their references alone: the API
-/// refuses a reference beside any other content, so what the tool returned
-/// follows the message's results ([`beside_references`]).
+/// The `tool_result` block of a call, flagged when the call failed. The API
+/// refuses two mixes there: a reference beside any other content, and the
+/// error flag on anything but text. A result that makes tools callable so
+/// carries their references alone, unflagged, and a failed one its text
+/// alone; what each leaves out follows the message's results
+/// ([`beside_result`]).
 fn tool_result(part: &AiToolResultPart, provider: &str) -> Result<Value, ProviderError> {
-    let content = if part.references.is_empty() {
-        result_content(part, provider)?
-    } else {
+    let flagged = part.is_error && part.references.is_empty();
+    let content = if !part.references.is_empty() {
         let reference = |name: &String| json!({"type": "tool_reference", "tool_name": name});
         part.references.iter().map(reference).collect()
+    } else if flagged {
+        kept(result_content(part, provider)?, is_text)
+    } else {
+        result_content(part, provider)?
     };
     let mut block = json!({
         "type": "tool_result",
         "tool_use_id": part.tool_call_id,
         "content": content,
     });
-    if part.is_error {
+    if flagged {
         put(&mut block, "is_error", true.into());
     }
     Ok(block)
+}
+
+/// Whether `block` is a text.
+fn is_text(block: &Value) -> bool {
+    block["type"] == "text"
+}
+
+/// The blocks of `content` that `keep` holds for; a plain text as it is.
+fn kept(content: Value, keep: impl Fn(&Value) -> bool) -> Value {
+    match content {
+        Value::Array(blocks) => blocks.into_iter().filter(keep).collect(),
+        text @ (Value::Null
+        | Value::Bool(_)
+        | Value::Number(_)
+        | Value::String(_)
+        | Value::Object(_)) => text,
+    }
 }
 
 /// What a tool returned, as the content of a `tool_result`: a text as it
@@ -129,17 +151,23 @@ fn result_content(part: &AiToolResultPart, provider: &str) -> Result<Value, Prov
         .map(Value::from)
 }
 
-/// The result of a call whose `tool_result` carries references, as the
-/// blocks that follow the message's results: named after the call, and
-/// each of its texts fenced, for what a tool returned is data, set apart in
-/// a block it cannot close. Nothing for a result that is empty.
-fn beside_references(part: &AiToolResultPart, provider: &str) -> Result<Vec<Value>, ProviderError> {
-    if part.references.is_empty() {
-        return Ok(Vec::new());
-    }
-    let label = format!("[Result of {}]", identifier(&part.name, "tool"));
+/// What a call's `tool_result` could not carry, as the blocks that follow
+/// the message's results: the result of one that makes tools callable, the
+/// images of one that failed. Named after the call and its outcome, and each
+/// of its texts fenced, for what a tool returned is data, set apart in a
+/// block it cannot close. Nothing where nothing was left out.
+fn beside_result(part: &AiToolResultPart, provider: &str) -> Result<Vec<Value>, ProviderError> {
+    let body = match (part.references.is_empty(), part.is_error, &part.result) {
+        (false, _, _) => result_content(part, provider)?,
+        (true, true, ToolResult::Parts(_)) => {
+            kept(result_content(part, provider)?, |block| !is_text(block))
+        }
+        (true, _, _) => return Ok(Vec::new()),
+    };
+    let outcome = if part.is_error { "Error" } else { "Result" };
+    let label = format!("[{outcome} of {}]", identifier(&part.name, "tool"));
     let text = |text: String| json!({"type": "text", "text": text});
-    Ok(match result_content(part, provider)? {
+    Ok(match body {
         Value::String(body) if !body.is_empty() => {
             vec![text(format!("{label}\n{}", fence(RESULT_TAG, &body)))]
         }
