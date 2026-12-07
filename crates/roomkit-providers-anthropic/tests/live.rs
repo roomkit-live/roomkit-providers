@@ -2,12 +2,16 @@
 //! Run with `ANTHROPIC_API_KEY` and `cargo test -p roomkit-providers-anthropic --test live
 //! -- --ignored --test-threads=1`. `ANTHROPIC_MODEL` can select another model.
 use roomkit_ai::{
-    AiContentPart, AiContext, AiMessage, AiMessageContent, AiProvider, AiRole, AiTextPart, AiTool,
-    AiToolCallPart, AiToolResultPart, FinishReason, StreamEvent,
+    AiContentPart, AiContext, AiImagePart, AiMessage, AiMessageContent, AiProvider, AiRole,
+    AiTextPart, AiTool, AiToolCallPart, AiToolResultPart, FinishReason, StreamEvent, ToolResult,
+    ToolResultPart,
 };
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use serde_json::json;
 use std::future::poll_fn;
+
+/// A red square.
+const RED: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAb0lEQVR4nO3PAQkAAAyEwO9feoshgnABdLep8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3IPanc8OLDQitxAAAAAElFTkSuQmCC";
 
 #[expect(
     clippy::expect_used,
@@ -172,10 +176,13 @@ async fn live_image_input_and_prompt_cache_usage() {
         "Reference record: the parcel warehouse opens each morning and closes each evening. "
             .repeat(900)
     ));
-    context.messages.push(AiMessage::new(AiRole::User, vec![AiContentPart::Image(roomkit_ai::AiImagePart {
-        url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAb0lEQVR4nO3PAQkAAAyEwO9feoshgnABdLep8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3I8QUNyPEFDcjxBQ3IPanc8OLDQitxAAAAAElFTkSuQmCC".into(),
-        mime_type: Some("image/png".into()),
-    })]));
+    context.messages.push(AiMessage::new(
+        AiRole::User,
+        vec![AiContentPart::Image(AiImagePart {
+            url: RED.into(),
+            mime_type: Some("image/png".into()),
+        })],
+    ));
     let first = provider.generate(&context).await.unwrap();
     assert!(first.content.to_lowercase().contains("red"));
     let second = provider.generate(&context).await.unwrap();
@@ -188,4 +195,56 @@ async fn live_image_input_and_prompt_cache_usage() {
             .is_some_and(|tokens| tokens > 0),
         "the repeated prefix was not read from the prompt cache"
     );
+}
+
+/// The round of one call of `tool`, made without arguments, and its `result`.
+fn round(tool: &str, result: AiToolResultPart) -> [AiMessage; 2] {
+    let call = AiToolCallPart::new(&result.tool_call_id, tool);
+    [
+        AiMessage::new(AiRole::Assistant, vec![AiContentPart::ToolCall(call)]),
+        AiMessage::new(AiRole::Tool, vec![AiContentPart::ToolResult(result)]),
+    ]
+}
+
+#[tokio::test]
+#[ignore = "calls the paid Anthropic API with an explicitly supplied key"]
+async fn live_refusal_that_references_its_held_tool_is_corrected() {
+    let mut context = context("Show the runs of my scheduled task T-4711.");
+    let mut runs = AiTool::new("get_runs", "List a scheduled task's past runs.").unwrap();
+    runs.parameters = json!({"type":"object", "properties":{"task_id":{"type":"string"}}, "required":["task_id"]});
+    runs.defer_loading = true;
+    let find = AiTool::new("find_tools", "Search the hidden tools.").unwrap();
+    context.tools = vec![find, runs];
+    let mut refused = AiToolResultPart::new(
+        "toolu_refused",
+        "get_runs",
+        "Invalid arguments for 'get_runs': missing required argument 'task_id'",
+    );
+    refused.is_error = true;
+    refused.references = vec!["get_runs".into()];
+    context.messages.extend(round("get_runs", refused));
+    let answer = provider().generate(&context).await.unwrap();
+    let call = answer.tool_calls.first().unwrap();
+    assert_eq!(call.name, "get_runs");
+    assert_eq!(call.arguments["task_id"], "T-4711");
+}
+
+#[tokio::test]
+#[ignore = "calls the paid Anthropic API with an explicitly supplied key"]
+async fn live_failed_result_that_holds_an_image_is_read_whole() {
+    let mut context = context(
+        "Click the button. Then reply with two words: the screenshot's color, and worked or failed.",
+    );
+    let click = AiTool::new("click", "Click the button; returns a screenshot.").unwrap();
+    context.tools.push(click);
+    let shown = ToolResult::Parts(vec![
+        ToolResultPart::Text(AiTextPart::new("Button not found.")),
+        ToolResultPart::Image(AiImagePart::new(RED)),
+    ]);
+    let mut failed = AiToolResultPart::new("toolu_failed", "click", shown);
+    failed.is_error = true;
+    context.messages.extend(round("click", failed));
+    let said = provider().generate(&context).await.unwrap().content;
+    let said = said.to_lowercase();
+    assert!(said.contains("red") && said.contains("failed"), "{said}");
 }
