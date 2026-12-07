@@ -37,7 +37,7 @@ async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError
     let kit = RoomKit::new(roomkit::RoomKitOptions::default());
     let mic = ChannelId::new("voice")?;
     let mut options = match env::var("VOICE_DIARIZATION").as_deref() {
-        Ok("nemotron") => local::options()?,
+        Ok("nemotron") => local::options(profile)?,
         Err(env::VarError::NotPresent) | Ok("meta") => VoiceChannelOptions {
             stt: Some(Arc::new(recognizer()?)),
             ..Default::default()

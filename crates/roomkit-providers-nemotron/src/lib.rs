@@ -1,4 +1,5 @@
 //! In-process CPU speaker diarization with NVIDIA's Nemotron 3 Sortformer.
+mod profile;
 use parakeet_rs::{
     ExecutionConfig,
     sortformer::{DiarizationConfig, Sortformer, StreamingProfile},
@@ -34,6 +35,7 @@ struct VoiceStream {
     model: Sortformer,
     seen: [bool; 8],
     samples: Vec<f32>,
+    processed_samples: u64,
 }
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
@@ -87,6 +89,7 @@ impl VoiceStream {
             model,
             seen: [false; 8],
             samples: Vec::with_capacity(WINDOW),
+            processed_samples: 0,
         })
     }
 
@@ -112,10 +115,14 @@ impl VoiceStream {
     fn infer(&mut self, activity: &mut Activity) -> Result<(), ChannelError> {
         // The raw API evaluates every stride, including the last partial stride, and
         // preserves the model's speaker cache. Ignore centered-STFT padding at EOF.
-        let real_frames = self.samples.len().div_ceil(160);
+        let sample_count = self.samples.len();
+        let start = self.processed_samples;
+        self.processed_samples += sample_count as u64;
         let output = self.model.diarize_chunk_raw(&self.samples);
         self.samples.clear();
         let output = output?;
+        profile::report(&output, start, sample_count);
+        let real_frames = sample_count.div_ceil(FRAME_SAMPLES);
         for row in output
             .predictions
             .outer_iter()
@@ -127,7 +134,7 @@ impl VoiceStream {
                 .zip(&mut activity.probability)
                 .zip(row.iter())
             {
-                if probability >= 0.5 {
+                if probability >= ACTIVE_THRESHOLD {
                     *frames += 1;
                     *sum += f64::from(probability);
                 }
@@ -139,6 +146,8 @@ impl VoiceStream {
 
 // Eight 80 ms model frames at 16 kHz.
 const WINDOW: usize = 8 * 1280;
+const FRAME_SAMPLES: usize = 160;
+const ACTIVE_THRESHOLD: f32 = 0.5;
 
 #[derive(Default)]
 struct Activity {

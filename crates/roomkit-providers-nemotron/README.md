@@ -33,3 +33,5 @@ VOICE_DIARIZATION=nemotron STT_LANGUAGE=fr NEMOTRON_DIAR_MODEL=/path/to/nemotron
 ```
 
 The example also accepts a mono PCM16 WAV at 16 kHz. Without a model override it looks for `nemotron-3-diarization/nemotron3_diar_v3.onnx` in the RoomKit model cache. The example's default diarization mode uses Meta.
+
+Use `--diarization --profile` on the microphone or append a WAV path to replay the same audio. In each window, the profiler considers 10 ms frames where at least one speaker scores 0.5 or higher. The `Nemotron activity` line shows the two highest probabilities from the frame where the second speaker scored highest. Timestamps use the provider's input audio clock. `overlap_ms` counts the time within that window with at least two simultaneous scores at or above 0.5. The final Kroko transcript still carries a single speaker label.
