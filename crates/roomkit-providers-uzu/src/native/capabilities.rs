@@ -1,7 +1,9 @@
 //! Qwen4 can read an additional system message at a continuation boundary. Only
 //! the capability span certified by the channel moves there. The rest of the
 //! system message and every real transcript message still match exactly.
-use roomkit_ai::AiContext;
+use std::fmt::Write;
+
+use roomkit_ai::{AiContext, AiRole};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -14,21 +16,33 @@ const RULES: &str = "Current capability instructions (replace previous capabilit
 const FUNCTIONS: &str = "Current callable functions (this complete list replaces all earlier declarations). Use their exact names and parameters with the native tool-call syntax:";
 
 pub(super) struct Capabilities {
+    channel: String,
     rules: String,
     functions: ToolNamespace,
     hashes: [String; 2],
 }
 
 fn hash(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    let mut digest = String::with_capacity(64);
+    for byte in Sha256::digest(bytes) {
+        let _ = write!(&mut digest, "{byte:02x}");
+    }
+    digest
 }
 
 impl Capabilities {
     pub(super) fn prepare(ctx: &AiContext, messages: &mut Vec<ChatMessage>) -> Option<Self> {
         let layout = ctx.metadata.get("capability_prompt")?;
+        let channel = layout.get("channel")?.as_str()?.to_owned();
+        if channel.is_empty()
+            || (ctx.system_prompt.is_none()
+                && ctx
+                    .messages
+                    .first()
+                    .is_some_and(|m| m.role == AiRole::System))
+        {
+            return None;
+        }
         let prompt = ctx.system_prompt.as_deref().unwrap_or_default();
         let start = usize::try_from(layout.get("start")?.as_u64()?).ok()?;
         let end = usize::try_from(layout.get("end")?.as_u64()?).ok()?;
@@ -47,8 +61,8 @@ impl Capabilities {
         // boundary explicit, even when one side is empty.
         let fixed = format!(
             "{}\n\nFollow the current capability instructions and callable function catalogue supplied in system messages.{}",
-            &prompt[..start],
-            &prompt[end..]
+            prompt.get(..start)?,
+            prompt.get(end..)?
         );
         if ctx.system_prompt.is_some() {
             let first = messages.first_mut()?;
@@ -68,6 +82,7 @@ impl Capabilities {
             messages.insert(0, ChatMessage::system().with_text(fixed));
         }
         Some(Self {
+            channel,
             rules,
             functions,
             hashes,
@@ -101,6 +116,7 @@ pub(super) struct Replay {
     // from an author, tool or checkpoint transcript confers that provenance.
     updates: Vec<usize>,
     current: Option<[String; 2]>,
+    channel: Option<String>,
     pub(super) tool_replies: Vec<usize>, // logical positions, excluding updates
 }
 
@@ -109,6 +125,7 @@ impl Replay {
         let mut replay = Self::default();
         if let Some(current) = current {
             // The static system message precedes the initial declaration.
+            replay.channel = Some(current.channel.clone());
             replay.append(input, 1, 0, current);
         }
         replay
@@ -136,8 +153,10 @@ impl Replay {
         current: Option<&Capabilities>,
     ) -> Result<(), Value> {
         let physical = stored.len();
-        if self.current.is_some() != current.is_some()
-            || self.updates.windows(2).any(|w| w[0] >= w[1])
+        if self.channel.as_deref() != current.map(|c| c.channel.as_str())
+            || self.current.is_some() != current.is_some()
+            || self.updates.is_empty() != self.current.is_none()
+            || !self.updates.is_sorted_by(|a, b| a < b)
             || self
                 .updates
                 .iter()

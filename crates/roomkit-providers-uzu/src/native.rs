@@ -109,7 +109,10 @@ impl Resources {
                 .encoding
                 .as_ref()
                 .and_then(|v| serde_json::from_str::<serde_json::Value>(&v.json).ok())
-                .is_some_and(|v| v["type"] == "hanashi" && v["name"] == "qwen4"),
+                .is_some_and(|v| {
+                    v.get("type").and_then(|x| x.as_str()) == Some("hanashi")
+                        && v.get("name").and_then(|x| x.as_str()) == Some("qwen4")
+                }),
         ))
     }
 

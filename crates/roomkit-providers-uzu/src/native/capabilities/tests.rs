@@ -15,7 +15,7 @@ fn request(base: &str, rules: &str) -> AiContext {
     };
     ctx.metadata.insert(
         "capability_prompt".into(),
-        json!({"start":base.len(),"end":prompt.len(),"sha256":hash(prompt.as_bytes())}),
+        json!({"channel":"test-agent","start":base.len(),"end":prompt.len(),"sha256":hash(prompt.as_bytes())}),
     );
     ctx.metadata
         .insert("uzu_session_id".into(), "synthetic-capability-test".into());
@@ -23,7 +23,7 @@ fn request(base: &str, rules: &str) -> AiContext {
 }
 
 fn native(ctx: &AiContext) -> (Vec<ChatMessage>, Capabilities, Tools) {
-    let (mut messages, _) = crate::native::turn::request(ctx, &Default::default()).unwrap();
+    let (mut messages, _) = crate::native::turn::request(ctx, &UzuConfig::default()).unwrap();
     let current = Capabilities::prepare(ctx, &mut messages).unwrap();
     let tools = Tools::for_request(&ctx.tools, &mut messages, true);
     (messages, current, tools)
@@ -70,6 +70,32 @@ fn changes_extend_only_the_matching_authoritative_conversation() {
         .extend(&mut sent, old.clone(), &tools, Some(&cap))
         .unwrap();
     assert_eq!(sent, [ChatMessage::user().with_text("thanks".into())]);
+    // Revocations replace the entire native catalogue. A different reader or
+    // different immutable instructions must never inherit this conversation.
+    next.tools.pop();
+    let (mut revoked, cap, tools) = native(&next);
+    replay
+        .extend(&mut revoked, old.clone(), &tools, Some(&cap))
+        .unwrap();
+    let definitions = serde_json::to_string(&revoked[0].tool_namespaces()).unwrap();
+    assert!(definitions.contains("read_stored_result"));
+    assert!(!definitions.contains("mcp__demo__weather"));
+    let mut other = request("Different operator instructions.", "Skill rules.");
+    other.messages = next.messages.clone();
+    let (mut sent, cap, tools) = native(&other);
+    assert!(
+        replay
+            .extend(&mut sent, old.clone(), &tools, Some(&cap))
+            .is_err()
+    );
+    next.metadata.get_mut("capability_prompt").unwrap()["channel"] = "other-agent".into();
+    let (mut sent, cap, tools) = native(&next);
+    assert!(
+        replay
+            .extend(&mut sent, old.clone(), &tools, Some(&cap))
+            .is_err()
+    );
+    next.metadata.get_mut("capability_prompt").unwrap()["channel"] = "test-agent".into();
     next.messages[0] = AiMessage::new(AiRole::User, "edited");
     let (mut sent, cap, tools) = native(&next);
     assert!(replay.extend(&mut sent, old, &tools, Some(&cap)).is_err());
@@ -96,7 +122,7 @@ async fn local_qwen4_reuses_a_checkpoint_and_calls_a_new_function() {
         "Reply with the single word READY.",
     ));
     let response = first.generate(&ctx).await.unwrap();
-    assert!(!response.content.trim().is_empty());
+    assert_ne!(response.content.trim(), "");
     ctx.messages
         .push(AiMessage::new(AiRole::Assistant, response.content));
     first.close().await;
@@ -145,5 +171,5 @@ async fn local_qwen4_reuses_a_checkpoint_and_calls_a_new_function() {
         response.metadata.get("uzu_cache_miss")
     );
     assert!(response.usage["cache_read_input_tokens"].as_u64().unwrap() > 0);
-    assert!(!response.content.trim().is_empty());
+    assert_ne!(response.content.trim(), "");
 }

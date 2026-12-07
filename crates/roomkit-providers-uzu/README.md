@@ -97,6 +97,8 @@ answer = await provider.generate(context)
 
 `uzu_sampling` also accepts `min_p` and `repetition_penalty`. The repetition penalty uses the last 64 tokens by default, configurable with `suffix_repetition_length`. A temperature of zero selects greedy decoding. For streaming, `generate_structured_stream` exposes reasoning fragments, visible text, complete tool calls and final usage counters.
 
+On Qwen4, a RoomKit channel can opt in with `capability_prompt` to keep a conversation warm when its skill instructions or available functions change. The provider appends the new instructions or native tool declarations at the next matching turn, including after restoring a disk checkpoint. Changes to the immutable instructions, reading channel or already-recorded conversation require a fresh prefill. Other model templates receive the complete canonical prompt.
+
 ## Rust
 
 Use the `roomkit-providers-uzu` crate with RoomKit's `AiProvider` trait.
