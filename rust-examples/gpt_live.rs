@@ -30,6 +30,8 @@ mod orders;
 mod orders_tests;
 #[path = "gpt_live/server.rs"]
 mod server;
+#[path = "gpt_live/signaling.rs"]
+mod signaling;
 
 use roomkit::ChannelError;
 use std::{env, time::Duration};

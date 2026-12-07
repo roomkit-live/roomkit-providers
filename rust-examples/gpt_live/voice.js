@@ -6,6 +6,8 @@ let current;
 function hangUp(call, message) {
   if (call !== current) return;
   current = undefined;
+  document.getElementById("transport").disabled = false;
+  call.closePeer?.();
   if (call.socket) call.socket.close();
   call.stream?.getTracks().forEach(track => track.stop());
   call.capture?.disconnect();
@@ -57,6 +59,11 @@ const notices = new Map([
 
 async function start(call) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access requires localhost or HTTPS.");
+  if (document.getElementById("transport").value === "WebRTC") {
+    return startWebRtc(call, event => {
+      if (call === current) notices.get(event.type)?.(call, event);
+    }, message => hangUp(call, message), () => call === current);
+  }
   call.context = new AudioContext();
   await call.context.resume();
   if (call !== current) return;
@@ -91,6 +98,7 @@ button.onclick = () => {
   if (current) { hangUp(current, "Call ended"); return; }
   const call = {ready: false, playAt: 0, playing: new Set()};
   current = call;
+  document.getElementById("transport").disabled = true;
   transcript.replaceChildren();
   button.textContent = "Hang up";
   status.textContent = "Waiting for microphone…";

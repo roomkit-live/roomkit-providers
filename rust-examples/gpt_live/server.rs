@@ -6,7 +6,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use roomkit::{ChannelError, model::ParticipantId};
 use roomkit_providers_websocket::{
@@ -17,9 +17,10 @@ use std::{net::SocketAddr, sync::Arc};
 use tokio::net::TcpListener;
 
 #[derive(Clone)]
-struct Site {
-    authority: String,
-    config: ProviderConfig,
+pub(super) struct Site {
+    pub(super) authority: String,
+    pub(super) config: ProviderConfig,
+    pub(super) signals: super::signaling::Signaling,
     offline: bool,
 }
 
@@ -46,10 +47,19 @@ pub(super) async fn serve(
             "/voice.css",
             get(async || asset("text/css", include_str!("voice.css"))),
         )
+        .route(
+            "/webrtc.js",
+            get(async || asset("text/javascript", include_str!("webrtc.js"))),
+        )
+        .route(
+            "/webrtc/offer",
+            post(super::signaling::handle).layer(axum::extract::DefaultBodyLimit::max(160 * 1024)),
+        )
         .route("/ws", get(upgrade))
         .layer(middleware::from_fn_with_state(address, local_page))
         .with_state(Site {
             authority: address.to_string(),
+            signals: super::signaling::Signaling::default(),
             config,
             offline,
         });
@@ -68,7 +78,7 @@ async fn local_page(State(address): State<SocketAddr>, request: Request, next: N
     }
     let mut response = next.run(request).await;
     response.headers_mut().insert(header::CONTENT_SECURITY_POLICY,
-        axum::http::HeaderValue::from_static("default-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"));
+        axum::http::HeaderValue::from_static("default-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"));
     response.headers_mut().insert(
         header::X_CONTENT_TYPE_OPTIONS,
         axum::http::HeaderValue::from_static("nosniff"),

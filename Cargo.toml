@@ -12,6 +12,11 @@ repository = "https://github.com/roomkit-live/roomkit-providers"
 publish = false
 
 [workspace.dependencies]
+# The participant-side WebRTC peer, its media types and the Opus PCM codec.
+webrtc = { version = "~0.21.2", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
+rtc = { version = "~0.21.2", default-features = false, features = ["crypto-ring"] }
+opus = "0.4"
+async-trait = "0.1"
 # Native device I/O for the local microphone and speaker.
 cpal = { version = "0.17.3", default-features = false }
 tiktoken-rs = "0.12.1"

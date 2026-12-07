@@ -322,6 +322,8 @@ cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve
 
 Open <http://127.0.0.1:8787/> with a headset, click **Start conversation** and allow microphone access. Ask a question, listen to the response, then ask a follow-up in the same call. **Hang up** releases the microphone and ends the session. The Rust server uses `gpt-live-1.1` with hosted reasoning on `gpt-5.6-terra`. Set `OPENAI_LIVE_MODEL` or `OPENAI_REASONING_MODEL` to select models available to your account. The API key stays on the server.
 
+Select **WebRTC** to send microphone audio and hear replies on a native browser audio track. The [WebRTC provider guide](crates/roomkit-providers-webrtc/README.md) covers room binding, signaling and TURN. **WebSocket** remains the default.
+
 Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
 
 ### Local microphone and speaker
