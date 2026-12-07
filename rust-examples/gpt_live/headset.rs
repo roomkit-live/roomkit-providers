@@ -69,7 +69,7 @@ pub(super) async fn wait_for_hangup(session: &VoiceSession) -> Result<(), Channe
     }
 }
 
-async fn disconnected(session: &VoiceSession) {
+pub(super) async fn disconnected(session: &VoiceSession) {
     while session.state() != VoiceSessionState::Ended {
         tokio::time::sleep(Duration::from_millis(200)).await;
     }

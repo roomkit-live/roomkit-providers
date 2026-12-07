@@ -25,13 +25,13 @@ tiktoken-rs = "0.12.1"
 # its host's: the revision is the one a host pins. It is past the 0.3.0
 # release, whose contract ends a generation in a free word: this one ends
 # it in `FinishReason`, which no release holds yet.
-roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "95249d19ea07457339084aee92dbdd02121ac069" }
-roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "95249d19ea07457339084aee92dbdd02121ac069" }
-roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "95249d19ea07457339084aee92dbdd02121ac069" }
-roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "95249d19ea07457339084aee92dbdd02121ac069" }
+roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "86efa1a6aca9b568cf61b0996f240d4bca5b44c1" }
+roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "86efa1a6aca9b568cf61b0996f240d4bca5b44c1" }
+roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "86efa1a6aca9b568cf61b0996f240d4bca5b44c1" }
+roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "86efa1a6aca9b568cf61b0996f240d4bca5b44c1" }
 # What the examples' agents run on beside a provider (rust-examples): the
 # MCP tools of one of them.
-roomkit-mcp = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "95249d19ea07457339084aee92dbdd02121ac069" }
+roomkit-mcp = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "86efa1a6aca9b568cf61b0996f240d4bca5b44c1" }
 roomkit-providers-http = { version = "0.1.0-alpha.1", path = "crates/roomkit-providers-http" }
 # The identities a server process calls Google Cloud as (Gemini on Vertex
 # AI): its `google-cloud` feature alone, which signs with ring, as rustls

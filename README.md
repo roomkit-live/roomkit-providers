@@ -367,6 +367,19 @@ Ask about 1042, then interrupt the answer to ask about 0073. Set `AEC=0`
 to compare on the same device. Device timestamps supply the delay unless
 `AEC_DELAY_MS` sets a fixed delay of 1–500 milliseconds.
 
+To open a call with a spoken phrase, try the [wake word example](rust-examples/wake_word/main.rs).
+A local French recognizer waits for the phrase, and GPT-Live hears nothing before it:
+
+```sh
+python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06
+cargo run --release --locked -p roomkit-providers-examples --features webrtc-aec,sherpa-onnx --example wake_word -- "salut marcel"
+```
+
+Say “Salut Marcel, quelle est la capitale du Canada ?” in one breath. Say goodbye to hang up.
+The recognizer then listens again. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` to ask
+for music too. The example's header explains how to create them. The weights of the recognizer
+are for [noncommercial use](crates/roomkit-providers-sherpa-onnx/README.md#wake-phrases).
+
 For a photo conversation on OpenAI Realtime, use a headset and a local PNG or JPEG:
 
 ```sh

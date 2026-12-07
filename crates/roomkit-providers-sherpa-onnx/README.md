@@ -104,6 +104,27 @@ let options = VoiceChannelOptions {
 
 The provider loads the weights once. Each input stream has its own decoder for mono 16 kHz PCM16 on CPU. Partials support interruption during playback. Sherpa detects utterance boundaries in continuous mode. With `VOICE_VAD=energy` or `VOICE_VAD=ten`, RoomKit closes the utterances locally. Choose the synthesizer independently with `TTS_PROVIDER`.
 
+## Wake phrases
+
+`SherpaOnnxWakeWordDetector` waits for French phrases you choose at run time, without training a model for each one. It transcribes with the Kroko French export on CPU and compares the sound of the words with each phrase. Install the weights with `python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06`. [Their terms](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use.
+
+```rust
+use roomkit::voice::{WakeWordListener, WakeWordListenerOptions};
+use roomkit_providers_sherpa_onnx::{SherpaOnnxWakeWordConfig, SherpaOnnxWakeWordDetector};
+use std::sync::Arc;
+
+let detector = SherpaOnnxWakeWordDetector::kroko_fr(
+    model_dir,
+    &["salut marcel"],
+    &SherpaOnnxWakeWordConfig::default(),
+)?;
+let listener = WakeWordListener::new(microphone, Arc::new(detector), WakeWordListenerOptions::default());
+let wake = listener.listen().await?;
+// Pass wake.session_metadata() to the session: it replays the phrase and the request.
+```
+
+Prefer a phrase of two words or more. One with fewer than five sounds is refused, because it occurs by chance in ordinary speech. Raise `max_distance` to accept looser pronunciations, at the cost of more false wakes. The [wake word example](../../rust-examples/wake_word/main.rs) opens a GPT-Live call this way, and can play music on Spotify through an MCP server.
+
 ## Voice activity detection
 
 Install the `ten-vad` export with `python -m roomkit.local_models download ten-vad`. Set `VOICE_VAD=ten` in the voice channel example to detect speech locally with any recognizer. TEN-VAD processes mono 16 kHz PCM16 on CPU. To load another trusted export of the same TEN-VAD architecture, use `SherpaOnnxVadProvider::from_export` with its path and SHA-256. Set `TEN_VAD_THRESHOLD` in the example to tune the speech probability (default 0.35). Each stream has its own detector. RoomKit keeps up to one second of pre-roll for the first word and closes the turn after 500 ms of silence by default.

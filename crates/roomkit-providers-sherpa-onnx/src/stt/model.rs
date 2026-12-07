@@ -20,11 +20,12 @@ impl ModelFile {
     }
 }
 
-pub(super) fn load(
+/// Verify the four files of an export and describe them to the native library.
+pub(crate) fn transducer(
     dir: &Path,
     config: &SherpaOnnxSttConfig,
-) -> Result<OnlineRecognizer, ChannelError> {
-    let model_config = OnlineModelConfig {
+) -> Result<OnlineModelConfig, ChannelError> {
+    Ok(OnlineModelConfig {
         transducer: OnlineTransducerModelConfig {
             encoder: Some(config.encoder.verified(dir)?),
             decoder: Some(config.decoder.verified(dir)?),
@@ -33,9 +34,15 @@ pub(super) fn load(
         tokens: Some(config.tokens.verified(dir)?),
         num_threads: 2,
         ..Default::default()
-    };
+    })
+}
+
+pub(super) fn load(
+    dir: &Path,
+    config: &SherpaOnnxSttConfig,
+) -> Result<OnlineRecognizer, ChannelError> {
     let recognizer = OnlineRecognizerConfig {
-        model_config,
+        model_config: transducer(dir, config)?,
         decoding_method: Some("greedy_search".into()),
         enable_endpoint: true,
         rule1_min_trailing_silence: 2.4,

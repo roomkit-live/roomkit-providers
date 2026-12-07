@@ -3,6 +3,7 @@ mod config;
 pub use config::SherpaOnnxSttConfig;
 mod decoder;
 mod model;
+pub(crate) use model::transducer;
 
 use decoder::Decoder;
 use futures_util::{

@@ -5,6 +5,8 @@ mod stream;
 mod vad;
 pub use vad::{SherpaOnnxVadConfig, SherpaOnnxVadProvider};
 mod stt;
+mod wake;
+pub use wake::{SherpaOnnxWakeWordConfig, SherpaOnnxWakeWordDetector};
 
 pub use denoiser::SherpaOnnxDenoiserProvider;
 
