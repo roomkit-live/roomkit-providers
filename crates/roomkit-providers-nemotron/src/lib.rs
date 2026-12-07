@@ -1,4 +1,5 @@
 //! In-process CPU speaker diarization with NVIDIA's Nemotron 3 Sortformer.
+mod overlap;
 mod profile;
 use parakeet_rs::{
     ExecutionConfig,
@@ -36,6 +37,7 @@ struct VoiceStream {
     seen: [bool; 8],
     samples: Vec<f32>,
     processed_samples: u64,
+    overlap: overlap::Overlap,
 }
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
@@ -90,6 +92,7 @@ impl VoiceStream {
             seen: [false; 8],
             samples: Vec::with_capacity(WINDOW),
             processed_samples: 0,
+            overlap: overlap::Overlap::default(),
         })
     }
 
@@ -107,8 +110,11 @@ impl VoiceStream {
                 self.infer(&mut activity)?;
             }
         }
-        if ending && !self.samples.is_empty() {
-            self.infer(&mut activity)?;
+        if ending {
+            if !self.samples.is_empty() {
+                self.infer(&mut activity)?;
+            }
+            self.overlap.finish();
         }
         Ok(activity.verdict(&mut self.seen))
     }
@@ -123,11 +129,21 @@ impl VoiceStream {
         let output = output?;
         profile::report(&output, start, sample_count);
         let real_frames = sample_count.div_ceil(FRAME_SAMPLES);
-        for row in output
+        let report_overlap = overlap::enabled();
+        for (index, row) in output
             .predictions
             .outer_iter()
             .take(real_frames.min(output.num_valid_frames))
+            .enumerate()
         {
+            if report_overlap {
+                let offset = index * FRAME_SAMPLES;
+                self.overlap.observe(
+                    row.iter().copied(),
+                    start + offset as u64,
+                    start + (offset + FRAME_SAMPLES).min(sample_count) as u64,
+                );
+            }
             for ((frames, sum), &probability) in activity
                 .frames
                 .iter_mut()
@@ -141,6 +157,19 @@ impl VoiceStream {
             }
         }
         Ok(())
+    }
+}
+
+impl Drop for VoiceStream {
+    fn drop(&mut self) {
+        // A microphone can close mid-word, without a final VAD boundary.
+        if overlap::enabled()
+            && !self.samples.is_empty()
+            && let Err(error) = self.infer(&mut Activity::default())
+        {
+            tracing::warn!(target: "roomkit_providers_nemotron::overlap", %error,
+                "Could not analyze the final overlap window");
+        }
     }
 }
 
@@ -200,13 +229,20 @@ impl DiarizationProvider for NemotronDiarizationProvider {
             .analyze(frame)
     }
     fn reset(&self, stream: &str) {
-        lock(&self.streams).active.remove(stream);
+        // An unfinished overlap window may run inference when its stream drops.
+        // Release the registry lock first so other microphones can continue.
+        let retired = lock(&self.streams).active.remove(stream);
+        drop(retired);
     }
     fn close(&self) {
-        let mut streams = lock(&self.streams);
-        streams.closed = true;
-        streams.active.clear();
-        streams.warm = None;
+        let retired = std::mem::replace(
+            &mut *lock(&self.streams),
+            Streams {
+                closed: true,
+                ..Default::default()
+            },
+        );
+        drop(retired);
     }
 }
 

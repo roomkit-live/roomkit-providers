@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The local diarization example marks overlapping voices on the microphone timeline and can transcribe a mixed WAV per speaker with Parakeet Multitalker TDT.
+
 - The Meta crate exports the Muse chat, vision and image providers alongside its STT provider. The headset can use Muse for conversation and background reasoning independently.
 
 - The diarization example shows live provisional captions and can time partial and final transcripts with `--diarization --profile`.

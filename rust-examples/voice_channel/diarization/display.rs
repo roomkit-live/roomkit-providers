@@ -19,6 +19,15 @@ enum Output {
 
 pub(super) struct Display(Output);
 
+// Move a persistent overlap marker onto the current live-caption line.
+#[cfg(all(feature = "nemotron", feature = "sherpa-onnx"))]
+pub(super) fn transcript_writer() -> io::Stdout {
+    if io::stderr().is_terminal() {
+        Output::Terminal.clear();
+    }
+    io::stdout()
+}
+
 impl Drop for Display {
     fn drop(&mut self) {
         self.0.clear();

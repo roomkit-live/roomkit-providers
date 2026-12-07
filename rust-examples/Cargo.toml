@@ -15,13 +15,14 @@ name = "shared"
 path = "shared/lib.rs"
 
 [features]
-nemotron = ["dep:roomkit-providers-nemotron"]
+nemotron = ["dep:roomkit-providers-nemotron", "dep:parakeet-rs"]
 smart-turn = ["dep:roomkit-providers-smart-turn"]
 sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts"]
 local-audio = ["dep:roomkit-providers-local-audio", "dep:terminal_size", "dep:unicode-width"]
 webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
 
 [dependencies]
+parakeet-rs = { workspace = true, optional = true }
 terminal_size = { version = "0.4", optional = true }
 unicode-width = { version = "0.2", optional = true }
 roomkit-providers-nemotron = { path = "../crates/roomkit-providers-nemotron", optional = true }

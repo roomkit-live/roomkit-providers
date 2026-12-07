@@ -9,7 +9,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-parakeet-rs = { version = "=0.4.4", default-features = false, features = ["cpu", "sortformer"] }
+parakeet-rs.workspace = true
 # Share the CPU runtime used by the other local voice stages.
 ort-sys = { version = "=2.0.0-rc.15", default-features = false, features = ["disable-linking"] }
 sherpa-onnx-sys = "=2.0.3"

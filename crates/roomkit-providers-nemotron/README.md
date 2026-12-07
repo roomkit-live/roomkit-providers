@@ -34,4 +34,22 @@ VOICE_DIARIZATION=nemotron STT_LANGUAGE=fr NEMOTRON_DIAR_MODEL=/path/to/nemotron
 
 The example also accepts a mono PCM16 WAV at 16 kHz. Without a model override it looks for `nemotron-3-diarization/nemotron3_diar_v3.onnx` in the RoomKit model cache. The example's default diarization mode uses Meta.
 
+The local transcript displays a `Mixed voices A + B` marker when both voices reach 0.5 on the same 10 ms frame. It reports the start, end and duration on the input audio clock, including when speech continues across analysis windows. A change in the group of active voices starts a new interval. The markers identify when voices overlap. They do not assign the words in a mixed Kroko transcript to individual speakers.
+
 Use `--diarization --profile` on the microphone or append a WAV path to replay the same audio. In each window, the profiler considers 10 ms frames where at least one speaker scores 0.5 or higher. The `Nemotron activity` line shows the two highest probabilities from the frame where the second speaker scored highest. Timestamps use the provider's input audio clock. `overlap_ms` counts the time within that window with at least two simultaneous scores at or above 0.5. The final Kroko transcript still carries a single speaker label.
+
+## Offline per-speaker transcription
+
+For a mixed French recording, the example can also decode one transcript per speaker with the community Multitalker TDT model and Nemotron. This processes a complete 16 kHz mono PCM16 WAV locally. Install the export compatible with `parakeet-rs` 0.4.4 in the same model cache (the subsequent export adds a required encoder input):
+
+```sh
+hf download altunenes/parakeet-rs --revision 7f997807e4dcfae115c260a4a537a1d3bfb2e738 \
+  --include 'multitalker-tdt-0.6b-v3/*' 'nemotron-3-diarization/nemotron3_diar_v3.onnx' \
+  --local-dir "${ROOMKIT_MODELS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/roomkit/models}"
+cargo run -p roomkit-providers-examples --features local-audio,nemotron \
+  --example voice_channel -- --diarization --multitalker INPUT.wav
+```
+
+Each line gives the speaker, the time range in seconds and the decoded words. Speaker labels are local to that run.
+
+To compare both modes on your own microphone, set `DEBUG_TAPS_DIR` to a recording directory when running local live diarization. After Ctrl+C, pass the take's `headset_01_raw.wav` to `--diarization --multitalker`.

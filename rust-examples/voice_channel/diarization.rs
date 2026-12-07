@@ -1,6 +1,8 @@
 //! Two people speaking into one microphone, attributed in the room timeline.
 mod display;
 mod local;
+#[cfg(feature = "nemotron")]
+mod multitalker;
 use super::{device, headset_session};
 use roomkit::{
     ChannelError, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware,
@@ -22,6 +24,19 @@ pub(super) fn recognizer() -> Result<MetaSttProvider, ChannelError> {
     MetaSttProvider::new(config)
 }
 pub(super) async fn command(args: &[std::ffi::OsString]) -> Result<(), ChannelError> {
+    if args.first().is_some_and(|flag| flag == "--multitalker") {
+        let [_, wav] = args else {
+            return Err("usage: voice_channel --diarization --multitalker INPUT.wav".into());
+        };
+        #[cfg(feature = "nemotron")]
+        return multitalker::transcribe(Path::new(wav));
+        #[cfg(not(feature = "nemotron"))]
+        return Err(format!(
+            "build voice_channel with the nemotron feature to transcribe {}",
+            Path::new(wav).display()
+        )
+        .into());
+    }
     let (profile, args) = match args {
         [flag, rest @ ..] if flag == "--profile" => (true, rest),
         _ => (false, args),

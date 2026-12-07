@@ -7,9 +7,7 @@ pub(super) fn options(profile: bool) -> Result<VoiceChannelOptions, ChannelError
     use roomkit::voice::pipeline::AudioPipelineConfig;
     use roomkit_providers_nemotron::NemotronDiarizationProvider;
     use std::{env, path::PathBuf, sync::Arc};
-    if profile {
-        trace_activity()?;
-    }
+    trace_activity(profile)?;
     let path = match env::var_os("NEMOTRON_DIAR_MODEL") {
         Some(path) => PathBuf::from(path),
         None => model_cache()?.join("nemotron-3-diarization/nemotron3_diar_v3.onnx"),
@@ -28,6 +26,7 @@ pub(super) fn options(profile: bool) -> Result<VoiceChannelOptions, ChannelError
         pipeline: Some(AudioPipelineConfig {
             vad: Some(vad),
             diarization: Some(Arc::new(stage)),
+            debug_taps: crate::capture::selected()?,
             ..Default::default()
         }),
         pipeline_speakers: true,
@@ -44,20 +43,33 @@ pub(super) fn options(_: bool) -> Result<VoiceChannelOptions, ChannelError> {
 }
 
 #[cfg(all(feature = "nemotron", feature = "sherpa-onnx"))]
-fn trace_activity() -> Result<(), ChannelError> {
-    use tracing_subscriber::{filter::Targets, prelude::*};
-    tracing_subscriber::registry()
-        .with(Targets::new().with_target(
+fn trace_activity(profile: bool) -> Result<(), ChannelError> {
+    use tracing_subscriber::{filter::Targets, fmt::writer::MakeWriterExt, prelude::*};
+    const OVERLAP: &str = "roomkit_providers_nemotron::overlap";
+    let mut targets = Targets::new()
+        .with_target(OVERLAP, tracing::Level::DEBUG)
+        .with_target("roomkit::voice::pipeline::debug_taps", tracing::Level::WARN);
+    if profile {
+        targets = targets.with_target(
             "roomkit_providers_nemotron::activity",
             tracing::Level::DEBUG,
-        ))
+        );
+    }
+    tracing_subscriber::registry()
+        .with(targets)
         .with(
             tracing_subscriber::fmt::layer()
                 .without_time()
                 .with_level(false)
                 .with_target(false)
                 .with_ansi(false)
-                .with_writer(std::io::stderr),
+                .with_writer(
+                    super::display::transcript_writer
+                        .with_filter(|event| {
+                            event.target() == OVERLAP && *event.level() == tracing::Level::DEBUG
+                        })
+                        .or_else(std::io::stderr),
+                ),
         )
         .try_init()?;
     Ok(())
