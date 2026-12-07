@@ -28,8 +28,8 @@ pub use options::{AudioDevice, LocalAudioOptions};
 use roomkit::{
     ChannelError,
     voice::{
-        AudioCaptureSource, AudioFrame, AudioReceivedCallback, TransportDisconnectCallback,
-        VoiceAudio, VoiceBackend, VoiceCapability, VoiceConnection, VoiceFuture, VoiceSession,
+        AudioCaptureSource, AudioReceivedCallback, TransportDisconnectCallback, VoiceAudio,
+        VoiceBackend, VoiceCapability, VoiceConnection, VoiceFuture, VoiceSession,
     },
 };
 use std::{
@@ -42,7 +42,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 /// Observes physical speaker blocks, including silence, on the runtime thread.
 /// If observers fall behind, playback continues and notifications can be dropped.
-pub type AudioPlayedCallback = Arc<dyn Fn(Arc<VoiceSession>, &AudioFrame) + Send + Sync>;
+pub use roomkit::voice::AudioPlayedCallback;
 type OpenDevices = fn(&LocalAudioOptions, Arc<Observers>) -> Result<Running, ChannelError>;
 
 /// Local system audio shared by the sessions attached to this transport.
@@ -169,6 +169,12 @@ impl VoiceBackend for LocalAudioBackend {
     fn name(&self) -> &'static str {
         "LocalAudio"
     }
+    fn supports_playback_callback(&self) -> bool {
+        true
+    }
+    fn on_audio_played(&self, callback: AudioPlayedCallback) -> Option<Box<dyn FnOnce() + Send>> {
+        Some(self.observers.physical.add(callback))
+    }
     fn feeds_aec_reference(&self) -> bool {
         self.options.aec.is_some()
     }
@@ -182,7 +188,11 @@ impl VoiceBackend for LocalAudioBackend {
         ))
     }
     fn capabilities(&self) -> VoiceCapability {
-        VoiceCapability::INTERRUPTION
+        if self.options.aec.is_some() {
+            VoiceCapability::INTERRUPTION | VoiceCapability::NATIVE_AEC
+        } else {
+            VoiceCapability::INTERRUPTION
+        }
     }
     fn accept<'a>(&'a self, _: &'a VoiceSession, _: VoiceConnection) -> VoiceFuture<'a> {
         Box::pin(async {

@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The local audio backend reports native echo cancellation when a capture canceller is configured.
+
 - `SherpaOnnxWakeWordDetector` waits for French phrases chosen at run time, without training. The new `wake_word` example listens locally, opens a GPT-Live call when it hears the phrase, and can play music on Spotify through an MCP server.
 
 - On macOS, opening a local microphone no longer changes its sample rate for the whole system, which silenced the microphone of other applications. A shared microphone that stops delivering audio is reopened by the next call to `start`.

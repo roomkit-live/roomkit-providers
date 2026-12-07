@@ -299,8 +299,10 @@ impl Media {
         let rendered_samples = owner.speaker.rendered_samples;
         let recipient = owner.recipient();
         let quiet = owner.muted || owner.gated;
-        let paused = quiet || (self.half_duplex && state.playing());
-        if self.aec.is_none() && self.observers.played.is_empty() {
+        let half_duplex_pause = self.half_duplex && state.playing();
+        let paused = quiet || half_duplex_pause;
+        let report_physical = !self.observers.physical.is_empty();
+        if self.aec.is_none() && self.observers.played.is_empty() && !report_physical {
             return;
         }
         let data = pcm_bytes(output);
@@ -318,10 +320,27 @@ impl Media {
                 self.note_dropped_input();
             }
         }
+        let listeners = if report_physical {
+            state
+                .peers
+                .iter()
+                .filter(|peer| !Arc::ptr_eq(&peer.session, &recipient.0))
+                .map(|peer| {
+                    (
+                        peer.recipient(),
+                        peer.muted || peer.gated || half_duplex_pause,
+                        peer.speaker.rendered_samples,
+                    )
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         drop(state);
-        if !self.observers.played.is_empty() {
+        if report_physical || !self.observers.played.is_empty() {
             let event = Playback {
                 owner: recipient,
+                listeners,
                 data,
                 played,
                 rendered_samples,

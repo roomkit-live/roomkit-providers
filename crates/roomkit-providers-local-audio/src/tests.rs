@@ -113,8 +113,11 @@ async fn played_callbacks_follow_silence_priming_interrupt_and_response_end() {
     let session = session();
     let media = attach(&backend, &session).await;
     let (tx, mut played) = mpsc::unbounded_channel();
-    let unsubscribe =
-        backend.on_audio_played(Arc::new(move |_, frame| tx.send(frame.clone()).unwrap()));
+    let transport: &dyn VoiceBackend = &backend;
+    assert!(transport.supports_playback_callback());
+    let unsubscribe = transport
+        .on_audio_played(Arc::new(move |_, frame| tx.send(frame.clone()).unwrap()))
+        .expect("local audio registers playback observers");
     let mut block = [-1; 480];
     media.render(&mut block, None);
     backend

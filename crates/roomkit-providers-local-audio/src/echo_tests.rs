@@ -39,6 +39,25 @@ impl AecProvider for Observed {
     }
 }
 
+#[test]
+fn only_a_backend_with_capture_cancellation_advertises_native_aec() {
+    let provider: Arc<dyn AecProvider> = Arc::new(Observed::default());
+    for (aec, expected) in [
+        (None, VoiceCapability::INTERRUPTION),
+        (
+            Some(provider),
+            VoiceCapability::INTERRUPTION | VoiceCapability::NATIVE_AEC,
+        ),
+    ] {
+        let backend = LocalAudioBackend::new(LocalAudioOptions {
+            aec,
+            ..LocalAudioOptions::default()
+        })
+        .unwrap();
+        assert_eq!(backend.capabilities(), expected);
+    }
+}
+
 #[tokio::test]
 async fn device_reference_and_processed_capture_follow_each_attached_session() {
     let engine = Arc::new(Observed::default());
@@ -222,4 +241,42 @@ async fn the_echo_reference_contains_the_postprocessed_speaker_samples() {
     .await
     .unwrap();
     voice.close().await;
+}
+
+#[tokio::test]
+async fn the_shared_speaker_supplies_the_same_reference_to_both_capture_sessions() {
+    let mut backend = LocalAudioBackend::new(LocalAudioOptions {
+        mute_mic_during_playback: false,
+        ..Default::default()
+    })
+    .unwrap();
+    backend.open = mock_devices;
+    let a = named_session("A");
+    let b = named_session("B");
+    let media = attach(&backend, &a).await;
+    attach(&backend, &b).await;
+    let (tx, mut heard) = mpsc::unbounded_channel();
+    let _remove = VoiceBackend::on_audio_played(
+        &backend,
+        Arc::new(move |session, frame| {
+            tx.send((session.id.clone(), frame.clone())).unwrap();
+        }),
+    );
+    backend
+        .send_audio(&a, VoiceAudio::Bytes(Bytes::from_static(&[42, 0])))
+        .await
+        .unwrap();
+    backend.end_of_response(&a);
+    let mut block = [0; 8];
+    media.render(&mut block, None);
+    let (owner, a_frame) = received(&mut heard).await;
+    let (listener, b_frame) = received(&mut heard).await;
+    assert_eq!((owner.as_str(), listener.as_str()), ("A", "B"));
+    assert_eq!(&a_frame.data[..2], &[42, 0]);
+    assert_eq!(a_frame.data, b_frame.data);
+    assert_eq!(a_frame.metadata["played_bytes"], 2);
+    assert_eq!(b_frame.metadata["played_bytes"], 0);
+    assert_eq!(b_frame.metadata["playback_ended"], false);
+    assert_eq!(b_frame.metadata["capture_paused"], false);
+    backend.close().await.unwrap();
 }

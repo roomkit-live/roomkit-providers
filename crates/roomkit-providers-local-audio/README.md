@@ -6,6 +6,11 @@
 
 The microphone is muted during playback by default. With a headset, set `mute_mic_during_playback` to `false` for full duplex. Played-frame observers receive the actual speaker block, including silence, and the number of provider bytes it contains. If observers fall behind, the device continues playing and skips notifications. Each delivered frame reports the cumulative `rendered_samples` count for its session.
 
+A channel using a pipeline echo canceller receives the physical speaker block for each
+attached microphone session. Playback progress and the end of a reply belong to the
+session playing that reply. With a transport-level canceller configured, the backend
+advertises native AEC and handles capture and reference itself.
+
 From the repository root, run the offline echo with a headset:
 
 ```sh

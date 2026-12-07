@@ -14,6 +14,7 @@ use tokio::sync::mpsc;
 pub(super) struct Observers {
     pub(super) audio: Arc<Subscribers<AudioReceivedCallback>>,
     pub(super) played: Arc<Subscribers<AudioPlayedCallback>>,
+    pub(super) physical: Arc<Subscribers<AudioPlayedCallback>>,
     pub(super) disconnect: Arc<Subscribers<TransportDisconnectCallback>>,
 }
 // Audio buffered before disconnect belongs to this attachment, even if the ID is reused.
@@ -33,6 +34,7 @@ pub(super) enum Capture {
 }
 pub(super) struct Playback {
     pub(super) owner: Recipient,
+    pub(super) listeners: Vec<(Recipient, bool, u64)>,
     pub(super) data: Bytes,
     pub(super) played: Played,
     pub(super) rendered_samples: u64,
@@ -103,16 +105,14 @@ impl Recipient {
 pub(super) async fn playback(mut rx: mpsc::Receiver<Playback>, observers: &Observers, rate: u32) {
     while let Some(Playback {
         owner: Recipient(session, active, _),
+        listeners,
         data,
         played,
         rendered_samples,
         paused,
     }) = rx.recv().await
     {
-        if !active.load(Ordering::Acquire) {
-            continue;
-        }
-        let frame = AudioFrame {
+        let mut frame = AudioFrame {
             data,
             sample_rate: rate,
             channels: 1,
@@ -128,8 +128,43 @@ pub(super) async fn playback(mut rx: mpsc::Receiver<Playback>, observers: &Obser
             .into_iter()
             .collect(),
         };
-        for callback in observers.played.snapshot() {
-            callback(Arc::clone(&session), &frame);
+        if active.load(Ordering::Acquire) {
+            for callback in observers.played.snapshot() {
+                callback(Arc::clone(&session), &frame);
+            }
+        }
+        let physical = observers.physical.snapshot();
+        if physical.is_empty() {
+            continue;
+        }
+        // A channel may run its echo filter from this callback. Preserve block
+        // order without blocking the async executor or the device thread.
+        let worker = tokio::task::spawn_blocking(move || {
+            if active.load(Ordering::Acquire) {
+                for callback in &physical {
+                    callback(Arc::clone(&session), &frame);
+                }
+            }
+            // Each open microphone hears the shared speaker. Only the owner
+            // advances its playback position or finishes a response.
+            frame.metadata.insert("played_bytes".into(), 0.into());
+            frame.metadata.insert("playback_ended".into(), false.into());
+            for (Recipient(listener, attached, _), paused, position) in listeners {
+                if attached.load(Ordering::Acquire) {
+                    frame
+                        .metadata
+                        .insert("capture_paused".into(), paused.into());
+                    frame
+                        .metadata
+                        .insert("rendered_samples".into(), position.into());
+                    for callback in &physical {
+                        callback(Arc::clone(&listener), &frame);
+                    }
+                }
+            }
+        });
+        if let Err(error) = worker.await {
+            tracing::warn!(%error, "physical playback observer failed");
         }
     }
 }
