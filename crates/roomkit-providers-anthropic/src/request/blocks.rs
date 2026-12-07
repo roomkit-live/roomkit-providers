@@ -155,7 +155,8 @@ fn result_content(part: &AiToolResultPart, provider: &str) -> Result<Value, Prov
 /// the message's results: the result of one that makes tools callable, the
 /// images of one that failed. Named after the call and its outcome, and each
 /// of its texts fenced, for what a tool returned is data, set apart in a
-/// block it cannot close. Nothing where nothing was left out.
+/// block it cannot close. Nothing where nothing was left out, but the name
+/// of a failed one that makes tools callable: its block has no flag to say it.
 fn beside_result(part: &AiToolResultPart, provider: &str) -> Result<Vec<Value>, ProviderError> {
     let body = match (part.references.is_empty(), part.is_error, &part.result) {
         (false, _, _) => result_content(part, provider)?,
@@ -181,6 +182,7 @@ fn beside_result(part: &AiToolResultPart, provider: &str) -> Result<Vec<Value>, 
             });
             std::iter::once(text(label)).chain(fenced).collect()
         }
+        _ if part.is_error && !part.references.is_empty() => vec![text(label)],
         Value::Null
         | Value::Bool(_)
         | Value::Number(_)
