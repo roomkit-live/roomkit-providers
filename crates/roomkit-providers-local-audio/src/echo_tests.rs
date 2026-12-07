@@ -126,3 +126,100 @@ async fn a_slow_capture_observer_cannot_disconnect_the_speaker() {
     }
     backend.close().await.unwrap();
 }
+
+#[tokio::test]
+async fn the_echo_reference_contains_the_postprocessed_speaker_samples() {
+    use roomkit::{
+        Channel, VoiceChannel, VoiceChannelOptions,
+        model::AudioContent,
+        voice::{
+            AudioChunk, AudioPostProcessor, TtsContext, TtsProvider, pipeline::AudioPipelineConfig,
+        },
+    };
+    struct Tone;
+    impl TtsProvider for Tone {
+        fn synthesize<'a>(
+            &'a self,
+            _: &'a str,
+            _: Option<&'a str>,
+        ) -> VoiceFuture<'a, AudioContent> {
+            unreachable!()
+        }
+        fn synthesize_stream<'a>(
+            &'a self,
+            _: &'a str,
+            _: Option<&'a str>,
+            _: Option<&'a TtsContext>,
+        ) -> futures_util::stream::BoxStream<'a, Result<AudioChunk, ChannelError>> {
+            Box::pin(futures_util::stream::once(async {
+                Ok(AudioChunk::new(2000_i16.to_le_bytes().repeat(160).into()))
+            }))
+        }
+    }
+
+    #[derive(Debug)]
+    struct Attenuate;
+    impl AudioPostProcessor for Attenuate {
+        fn name(&self) -> &'static str {
+            "attenuate"
+        }
+        fn process(&self, frame: &AudioFrame, _: &str) -> Result<AudioFrame, ChannelError> {
+            assert_eq!(frame.data.as_ref(), 2000_i16.to_le_bytes().repeat(160));
+            Ok(AudioFrame {
+                data: 1002_i16.to_le_bytes().repeat(160).into(),
+                ..frame.clone()
+            })
+        }
+    }
+
+    let engine = Arc::new(Observed::default());
+    let mut backend = LocalAudioBackend::new(LocalAudioOptions {
+        aec: Some(Arc::<Observed>::clone(&engine)),
+        rt_prebuffer_ms: 0,
+        input_sample_rate: 16000,
+        output_sample_rate: 16000,
+        ..Default::default()
+    })
+    .unwrap();
+    backend.open = mock_devices;
+    let backend = Arc::new(backend);
+    let session = named_session("listener");
+    let media = attach(&backend, &session).await;
+    let voice: VoiceChannel = VoiceChannel::new(
+        session.channel_id.clone(),
+        VoiceChannelOptions {
+            backend: Some(Arc::<LocalAudioBackend>::clone(&backend)),
+            tts: Some(Arc::new(Tone)),
+            pipeline: Some(AudioPipelineConfig {
+                postprocessors: vec![Arc::new(Attenuate)],
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let verify = async {
+        while media.with_speaker(&session, |s| s.buffered()) < 160 {
+            tokio::task::yield_now().await;
+        }
+        let mut samples = [0; 160];
+        media.render(&mut samples, None);
+        assert_eq!(samples, [1002; 160]);
+        let pcm: Vec<_> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+        loop {
+            if lock(&engine.reference).iter().any(|(key, rate, data)| {
+                key == "listener" && *rate == 16000 && data.as_ref() == pcm
+            }) {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(3), async {
+        let (spoken, ()) = tokio::join!(voice.say(&session, "tone", None), verify);
+        spoken.unwrap();
+    })
+    .await
+    .unwrap();
+    voice.close().await;
+}

@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The headset example can attenuate synthesized speech and save a before-and-after Pocket TTS sample.
+
 - The Anthropic provider no longer gets a 400 after a held tool is called with invalid arguments, or after a failed tool result that holds an image: the error flag is sent on a result's text alone, and what the result could not carry follows it, named `[Error of <tool>]`.
 
 - Gemini Live exposes replaceable microphone captions in Rust. Applications can enable a separately billed Gemini Transcribe stream to preview words while the user is speaking.

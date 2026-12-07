@@ -414,6 +414,9 @@ STT_PROVIDER=sherpa-onnx STT_LANGUAGE=fr TTS_PROVIDER=pocket VOICE_VAD=energy \
 ```
 
 Replace `TTS_PROVIDER=pocket` with `TTS_PROVIDER=sherpa-onnx` to use Kokoro.
+Set `VOICE_OUTPUT_GAIN_DB=-6` to attenuate synthesized speech before it reaches the speaker.
+To hear the difference, run `--compare-output-gain new-file.wav` with the local Pocket model installed. The WAV plays one synthesis at its original level and again at −6 dB after a one-second pause.
+
 Run `--sample-local-tts output.wav` to hear the chosen voice say the same French sentence without opening the microphone.
 
 For local French recognition, use `STT_PROVIDER=sherpa-onnx` with the

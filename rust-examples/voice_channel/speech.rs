@@ -47,6 +47,7 @@ pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
         ..Default::default()
     };
     super::capture::configure(&mut pipeline)?;
+    super::output_gain::configure(&mut pipeline)?;
     match env::var("VOICE_BACKCHANNEL").as_deref() {
         Ok("phrases") => {
             use roomkit::voice::{
@@ -67,7 +68,8 @@ pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
         Ok("off") | Err(env::VarError::NotPresent) => {}
         _ => return Err("VOICE_BACKCHANNEL must be off or phrases".into()),
     }
-    let active = pipeline.agc.is_some()
+    let active = !pipeline.postprocessors.is_empty()
+        || pipeline.agc.is_some()
         || pipeline.agc_config.is_some()
         || pipeline.vad.is_some()
         || pipeline.denoiser.is_some()

@@ -47,6 +47,9 @@ pub(super) fn open(_: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
     Err("build voice_channel with --features sherpa-onnx to use a local voice".into())
 }
 
+pub(super) const SAMPLE_TEXT: &str =
+    "Bonjour ! La réunion à Québec commence à quatorze heures. Est-ce que tu viens avec nous ?";
+
 pub(super) async fn sample(path: &std::path::Path) -> Result<(), ChannelError> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     use std::{env, io::Write, time::Instant};
@@ -60,10 +63,9 @@ pub(super) async fn sample(path: &std::path::Path) -> Result<(), ChannelError> {
     let start = Instant::now();
     tts.warmup().await?;
     let loaded = start.elapsed();
-    let text =
-        "Bonjour ! La réunion à Québec commence à quatorze heures. Est-ce que tu viens avec nous ?";
+
     let synthesizing = Instant::now();
-    let audio = tts.synthesize(text, None).await?;
+    let audio = tts.synthesize(SAMPLE_TEXT, None).await?;
     let generated = synthesizing.elapsed();
     let wav = STANDARD.decode(
         audio
