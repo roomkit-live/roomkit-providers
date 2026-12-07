@@ -5523,6 +5523,7 @@ dependencies = [
  "roomkit-ai",
  "roomkit-providers-client",
  "roomkit-providers-http",
+ "roomkit-providers-openai",
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.30.0",

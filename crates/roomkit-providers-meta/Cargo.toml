@@ -1,6 +1,6 @@
 [package]
 name = "roomkit-providers-meta"
-description = "Meta Muse speech recognition for RoomKit"
+description = "Meta Muse conversation, image generation and speech recognition for RoomKit"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 roomkit.workspace = true
 roomkit-ai.workspace = true
+roomkit-providers-openai = { version = "0.1.0-alpha.1", path = "../roomkit-providers-openai" }
 roomkit-providers-client = { workspace = true, features = ["realtime"] }
 roomkit-providers-http.workspace = true
 bytes.workspace = true

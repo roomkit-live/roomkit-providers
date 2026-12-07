@@ -83,15 +83,36 @@ pub(super) async fn register(kit: &RoomKit, id: ChannelId) -> Result<(), Channel
             }
             kit.register_channel(AiChannel::new(id.clone(), llm, options)?)?;
         }
+        "meta" => register_muse(kit, id.clone(), options)?,
         _ => {
-            return Err(
-                format!("unknown LLM_PROVIDER '{provider}'; use llamacpp or anthropic").into(),
-            );
+            return Err(format!(
+                "unknown LLM_PROVIDER '{provider}'; use llamacpp, anthropic or meta"
+            )
+            .into());
         }
     }
     if let Some(model) = specialist {
         reasoner::register(kit, id, &model, provider == "llamacpp")?;
     }
+    Ok(())
+}
+
+fn muse(model: &str) -> Result<roomkit_providers_meta::Meta, ChannelError> {
+    use roomkit_providers_meta::{Meta, MetaConfig};
+    let key = env::var("META_API_KEY")
+        .map_err(|_| "set META_API_KEY for the Meta voice or reasoning model")?;
+    Ok(Meta::new(MetaConfig::new(key, model))?)
+}
+
+fn register_muse(
+    kit: &RoomKit,
+    id: ChannelId,
+    mut options: AiChannelOptions,
+) -> Result<(), ChannelError> {
+    let model = env::var("LLM_MODEL").unwrap_or_else(|_| "muse-ember-1.0".into());
+    options.reasoning_effort = Some("minimal".into());
+    kit.register_channel(AiChannel::new(id, muse(&model)?, options)?)?;
+    println!("LLM | Meta | {model} | effort minimal");
     Ok(())
 }
 

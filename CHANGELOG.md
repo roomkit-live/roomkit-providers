@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The Meta crate exports the Muse chat, vision and image providers alongside its STT provider. The headset can use Muse for conversation and background reasoning independently.
+
 - The diarization example shows live provisional captions and can time partial and final transcripts with `--diarization --profile`.
 
 - The Rust Meta Muse STT provider transcribes live and recorded audio. The headset example can show which speaker said each phrase on a shared microphone.

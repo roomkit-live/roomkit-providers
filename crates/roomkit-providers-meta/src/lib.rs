@@ -1,4 +1,7 @@
-//! Meta Muse Voice Transcribe for RoomKit, including stream-local speaker attribution.
+//! Meta Muse providers for conversation, images and speech recognition.
+//! Chat and images share the OpenAI-compatible transport. Speech uses Meta's ASR API.
+pub use roomkit_providers_openai::{Meta, MetaConfig, MetaImage, MetaImageConfig};
+
 mod audio;
 mod batch;
 mod error;

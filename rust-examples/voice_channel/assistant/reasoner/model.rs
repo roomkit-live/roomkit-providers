@@ -7,6 +7,7 @@ use std::env;
 pub(in crate::assistant) enum Specialist {
     Local(String),
     Anthropic(String),
+    Meta(String),
 }
 
 impl Specialist {
@@ -24,7 +25,8 @@ impl Specialist {
         let selected = match provider.unwrap_or("llamacpp") {
             "llamacpp" => Self::Local(model.unwrap_or_else(|| "Qwen/Qwen3-4B-GGUF:Q4_K_M".into())),
             "anthropic" => Self::Anthropic(model.unwrap_or_else(|| "claude-sonnet-5-5".into())),
-            _ => return Err("VOICE_REASONING_PROVIDER must be llamacpp or anthropic".into()),
+            "meta" => Self::Meta(model.unwrap_or_else(|| "muse-spark-1.3".into())),
+            _ => return Err("VOICE_REASONING_PROVIDER must be llamacpp, anthropic or meta".into()),
         };
         Ok(Some(selected))
     }
@@ -47,6 +49,19 @@ impl Specialist {
                 options.max_tokens = Some(1536);
                 kit.register_channel(AiChannel::new(worker, LlamaCpp::new(config)?, options)?)?;
                 println!("Background reasoner | llama.cpp | {model} | weather via Open-Meteo");
+            }
+            Self::Meta(model) => {
+                // Muse counts reasoning and the spoken answer against the same output limit.
+                options.max_tokens = Some(8192);
+                options.reasoning_effort = Some("medium".into());
+                kit.register_channel(AiChannel::new(
+                    worker,
+                    crate::assistant::muse(model)?,
+                    options,
+                )?)?;
+                println!(
+                    "Background reasoner | Meta | {model} | effort medium | weather via Open-Meteo"
+                );
             }
             Self::Anthropic(model) => {
                 options.reasoning_effort = Some("medium".into());
@@ -79,6 +94,9 @@ mod tests {
         );
         assert!(
             matches!(Specialist::select(Some("anthropic"), Some("custom".into()))?, Some(Specialist::Anthropic(model)) if model == "custom")
+        );
+        assert!(
+            matches!(Specialist::select(Some("meta"), None)?, Some(Specialist::Meta(model)) if model == "muse-spark-1.3")
         );
         assert!(Specialist::select(Some("unknown"), None).is_err());
         Ok(())

@@ -250,7 +250,7 @@ provider.
 | `crates/roomkit-providers-ollama` | The Ollama provider (`Ollama`): whole answers, streams of JSON lines and the listing of the models a server holds, on Ollama's native API, its configuration (`OllamaConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
-| [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse speech recognition with streaming speaker diarization and WAV transcription |
+| [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization and WAV transcription |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
@@ -386,7 +386,7 @@ The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a 
 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel
 ```
 
-The example loads [LiquidAI LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) locally through llama.cpp before it opens the microphone. The first run downloads the server and Q4_K_M weights if needed. Set `LLM_MODEL` to a local GGUF path or a Hugging Face reference to use another model. Set `LLM_SERVER_BINARY` to a compatible llama-server executable when the local conversation model needs a newer build. For an existing llama.cpp chat server, set `LLM_BASE_URL` to its API base including `/v1` and `LLM_MODEL` to its served alias. The background model keeps its own runtime configuration. Set `LLM_PROVIDER=anthropic` and export `ANTHROPIC_API_KEY` to use Claude Haiku instead.
+The example loads [LiquidAI LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) locally through llama.cpp before it opens the microphone. The first run downloads the server and Q4_K_M weights if needed. Set `LLM_MODEL` to a local GGUF path or a Hugging Face reference to use another model. Set `LLM_SERVER_BINARY` to a compatible llama-server executable when the local conversation model needs a newer build. For an existing llama.cpp chat server, set `LLM_BASE_URL` to its API base including `/v1` and `LLM_MODEL` to its served alias. The background model keeps its own runtime configuration. Set `LLM_PROVIDER=anthropic` and export `ANTHROPIC_API_KEY` to use Claude Haiku instead. Set `LLM_PROVIDER=meta` with `META_API_KEY` for Muse Ember. Recognition and synthesis remain independently selectable.
 
 The example calls `voice.say()` to speak a greeting through ElevenLabs. Set `VOICE_GREETING` to choose the words. Then speak normally. The AI channel streams its reply into synthesis.
 
@@ -433,7 +433,7 @@ the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C
 and open either WAV in an audio player.
 
-The voice example can tell the model where the caller interrupted its previous replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the Anthropic default). `off` omits the explanation and the playback markers from the model’s input. Interruption and playback records still work in every mode. Local voice generation requests thinking off with a zero-token reasoning budget.
+The voice example can tell the model where the caller interrupted its previous replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the hosted model default). `off` omits the explanation and the playback markers from the model’s input. Interruption and playback records still work in every mode. Local voice generation requests thinking off with a zero-token reasoning budget.
 
 To add a local background reasoning model, set `VOICE_REASONING_MODEL=Qwen/Qwen3-4B-GGUF:Q4_K_M`
 or pass the path to a tool-capable GGUF. The example starts a second llama.cpp server on the
@@ -445,7 +445,7 @@ When this specialist is hosted, those messages and the delegated transcript reac
 `--profile`, the example logs delegation, the weather lookup and task completion.
 
 Try “What is the weather in Quebec City, Canada?” followed by “While you check, what is two plus
-two?” The specialist can fetch current conditions and a two-day forecast. With `VOICE_REASONING_PROVIDER=anthropic`, the specialist instead uses Claude Sonnet with adaptive thinking and medium effort. Set `LLM_PROVIDER=anthropic` as well to put Claude Haiku on the headset with thinking disabled. Export `ANTHROPIC_API_KEY` for either Anthropic role. `LLM_MODEL` and `VOICE_REASONING_MODEL` override their respective models. With this pairing, Anthropic receives conversation text and the specialist’s tool results. Recognition and synthesis can both run locally.
+two?” The specialist can fetch current conditions and a two-day forecast. With `VOICE_REASONING_PROVIDER=anthropic`, the specialist instead uses Claude Sonnet with adaptive thinking and medium effort. Set `LLM_PROVIDER=anthropic` as well to put Claude Haiku on the headset with thinking disabled. Export `ANTHROPIC_API_KEY` for either Anthropic role. Set `VOICE_REASONING_PROVIDER=meta` with `META_API_KEY` for a Muse Spark specialist at medium effort. `LLM_MODEL` and `VOICE_REASONING_MODEL` override their respective models. A hosted conversation model receives the transcript and the returned answer. A hosted specialist receives the delegated request and its tool results. Recognition and synthesis can both run locally.
 
 The headset uses the provider selected by
 `LLM_PROVIDER` (llama.cpp by default). The weather tool sends the place name and optional country to [Open-Meteo geocoding](https://open-meteo.com/en/docs/geocoding-api)
