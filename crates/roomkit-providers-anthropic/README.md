@@ -73,7 +73,12 @@ SDK writes them: `max_tokens`, `messages`, `model`, `output_config`,
 - **Reasoning.** A turn that thinks asks for adaptive thinking or for its
   budget, as the configuration says, and sends no temperature. A turn that
   states thinking off is sent the block the catalogue declares for its
-  model, and its effort goes as the nearest level the model takes.
+  model, and its effort goes as the nearest level the model takes. A recent
+  model binds a block of reasoning to the system prompt, the tools and the
+  messages before it, and may refuse a request that replays it after one of
+  them changed: on Anthropic's own endpoint, a request that replays a block
+  asks such a model to drop it instead (`thinking.block_binding`), unless
+  the request turns thinking off, which takes no such option.
 - **Prompt caching.** Unless the configuration turns it off, four marks at
   most: the last tool shown, the system prompt, and the last two messages
   that hold a block to mark.
@@ -91,7 +96,8 @@ SDK writes them: `max_tokens`, `messages`, `model`, `output_config`,
   client, `roomkit-providers/` and the version of the crate; then the
   configuration's `extra_headers`, one of which replaces the provider's of
   the same name, the key and the `User-Agent` included, as Python's SDK lets
-  a default header do.
+  a default header do. `block_binding` needs a beta, which goes in
+  `anthropic-beta` after those the configuration asks for there.
 
 ## Streams
 
@@ -245,7 +251,7 @@ Anthropic names no code for it.
 ## Where the provider differs from Python's
 
 The provider does as `AnthropicAIProvider` of RoomKit's Python
-implementation on 310 of the 378 captured cases: 213 of the 249 of a whole
+implementation on 315 of the 383 captured cases: 218 of the 254 of a whole
 answer, 83 of the 105 of a stream of events, 5 of the 6 of a stream of text,
 and 9 of the 18 of a model listing. It differs on the others, each for a
 reason:

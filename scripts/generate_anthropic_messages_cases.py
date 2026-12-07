@@ -85,10 +85,13 @@ READ_TAGS = (
     "thinking_off_disabled",
     "thinking_off_between_tools",
     "thinking_off_effort_high",
+    "thinking_bound",
 )
 
 # The headers of a request the fixture keeps beside the configured ones.
 KEPT_HEADERS = ("x-api-key", "authorization", "anthropic-version", "content-type", "accept")
+# The header the provider sends only of a request that needs a beta.
+BETA_HEADER = "anthropic-beta"
 
 # The classes the anthropic SDK raises for an answer whose status is an error.
 STATUS_ERRORS = {
@@ -172,8 +175,9 @@ NOTES = {
         "headers with each configured extra header: x-api-key and authorization, with a "
         "key replaced by which key it was (<config key> or <request key>), "
         "anthropic-version, content-type and accept. A header that was not sent is null. "
-        "RoomKit decides the key and the extra headers; the anthropic SDK decides the "
-        "three others, which the endpoint reads. The other headers of the SDK and of the "
+        "anthropic-beta is there too when it was sent. "
+        "RoomKit decides the key, the beta and the extra headers; the anthropic SDK decides "
+        "the three others, which the endpoint reads. The other headers of the SDK and of the "
         "platform are left out. timeouts holds, in seconds, how long the request may wait "
         "to connect, for a read, for a write and for a connection of the pool. Every "
         "generation is asked as a stream: generate and generate_stream read the same "
@@ -280,6 +284,8 @@ def sent(request: httpx2.Request, case: Case, request_key: Any) -> dict[str, Any
     for name in case.config.get("extra_headers") or {}:
         if name.lower() not in headers:
             headers[name.lower()] = request.headers.get(name)
+    if BETA_HEADER in request.headers:
+        headers[BETA_HEADER] = request.headers[BETA_HEADER]
     return request_form(request, headers)
 
 

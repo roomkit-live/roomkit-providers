@@ -25,6 +25,9 @@ pub(crate) const THINKING_OFF_DISABLED: &str = "thinking_off_disabled";
 pub(crate) const THINKING_OFF_BETWEEN_TOOLS: &str = "thinking_off_between_tools";
 /// The tag of a model that takes no effort above `high` with reasoning off.
 pub(crate) const THINKING_OFF_EFFORT_HIGH: &str = "thinking_off_effort_high";
+/// The tag of a model that binds a reasoning block to what comes before it,
+/// and may refuse a request that replays the block after that changed.
+pub(crate) const THINKING_BOUND: &str = "thinking_bound";
 /// How the name of a model that takes images starts, for a model the
 /// catalogue does not carry (Python's `_VISION_PREFIXES`): every Claude
 /// model since Claude 3 takes them.
@@ -89,6 +92,7 @@ mod tests {
             THINKING_OFF_BETWEEN_TOOLS
         ));
         assert!(tagged(entry("claude-opus-5"), THINKING_OFF_EFFORT_HIGH));
+        assert!(tagged(entry("claude-fable-5-2"), THINKING_BOUND));
         assert!(!tagged(entry("claude-opus-4-1"), DEFERRED_TOOLS));
         assert!(!tagged(None, DEFERRED_TOOLS));
         assert_eq!(reasoning_floor(entry("claude-opus-5-5")), Some("low"));

@@ -1471,6 +1471,50 @@ case(
         "back as its data alone, whatever text or signature it holds beside it."
     ),
 )
+THINKING_AGAIN = {"messages": THOUGHT_ROUND, "tools": [LOOKUP, CLOCK]}
+ASKED_A_BETA = {"Anthropic-Beta": "context-1m-2025-08-07"}
+for name, config, switch, tells in (
+    (
+        "with_thinking_left_out",
+        model("claude-fable-5-2"),
+        None,
+        "The model thinks adaptively when thinking is left out: the request says so, to say "
+        "that a block it no longer fits is dropped.",
+    ),
+    (
+        "beside_a_beta_of_the_configuration",
+        {**CLAUDE, "extra_headers": ASKED_A_BETA},
+        True,
+        "The beta the request needs follows those the configuration asks for.",
+    ),
+    (
+        "with_thinking_off",
+        BETWEEN_TOOLS,
+        False,
+        "The block that turns thinking off takes no other member.",
+    ),
+    (
+        "to_a_model_that_does_not_bind_it",
+        DISABLES,
+        True,
+        "The model takes a block back whatever changed before it: nothing is asked.",
+    ),
+    (
+        "behind_a_base_url",
+        {**GATEWAY, "use_adaptive_thinking": True},
+        True,
+        "Another server may refuse the beta: nothing is asked of it.",
+    ),
+):
+    case(
+        f"thinking_sent_back_{name}",
+        f"{REPLAYED} thinking_bound",
+        GENERATE,
+        config,
+        THINKING_AGAIN if switch is None else {**THINKING_AGAIN, "enable_thinking": switch},
+        stream(said("It shipped at noon.")),
+        note=tells,
+    )
 
 # -- A response schema ----------------------------------------------------------------
 

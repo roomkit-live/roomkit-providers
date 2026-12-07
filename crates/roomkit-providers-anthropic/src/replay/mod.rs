@@ -79,7 +79,7 @@ async fn replayed_or_named_for(call: &str) -> (usize, usize) {
 /// what the provider does instead.
 #[tokio::test]
 async fn every_generate_case_replays_as_python_or_is_named() {
-    assert_eq!(replayed_or_named_for("generate").await, (213, 36));
+    assert_eq!(replayed_or_named_for("generate").await, (218, 36));
 }
 
 /// Every `generate_structured_stream` case, the same way: the events in
@@ -167,6 +167,7 @@ fn the_catalogue_says_what_the_cases_rest_on() {
         crate::models::THINKING_OFF_DISABLED,
         crate::models::THINKING_OFF_BETWEEN_TOOLS,
         crate::models::THINKING_OFF_EFFORT_HIGH,
+        crate::models::THINKING_BOUND,
     ];
     let mut models = 0;
     for case in fixture().cases {
@@ -183,7 +184,7 @@ fn the_catalogue_says_what_the_cases_rest_on() {
         assert_eq!(floor, facts.reasoning_floor.as_deref(), "{}", case.name);
         models += 1;
     }
-    assert!(models >= 378, "{models} cases");
+    assert!(models >= 383, "{models} cases");
 }
 
 /// What the provider of each case answers of itself is what Python's
@@ -215,6 +216,6 @@ fn a_provider_answers_of_itself_what_python_s_answers() {
     }
     // The two the provider does not build: a base URL Python's client and
     // this one read otherwise.
-    assert_eq!(built, 376);
+    assert_eq!(built, 381);
     assert!((270..built).contains(&holds), "{holds} hold a tool unseen");
 }

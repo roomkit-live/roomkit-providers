@@ -6,11 +6,11 @@
 //! nothing where the turn states off.
 
 use roomkit_ai::{AiContext, ModelInfo};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::config::AnthropicConfig;
 use crate::models::{
-    EFFORT_NO_XHIGH, EFFORT_REFUSED, EFFORT_UP_TO_HIGH, THINKING_OFF_BETWEEN_TOOLS,
+    EFFORT_NO_XHIGH, EFFORT_REFUSED, EFFORT_UP_TO_HIGH, THINKING_BOUND, THINKING_OFF_BETWEEN_TOOLS,
     THINKING_OFF_DISABLED, THINKING_OFF_EFFORT_HIGH, reasoning_floor, tagged,
 };
 
@@ -24,6 +24,11 @@ const OFF_BLOCKS: [(&str, &str); 2] = [
     (THINKING_OFF_DISABLED, "disabled"),
     (THINKING_OFF_BETWEEN_TOOLS, "between_tools"),
 ];
+
+/// The member of `thinking` that says what is done of a block its request no
+/// longer fits, and the beta a request that holds it asks for.
+const BLOCK_BINDING: &str = "block_binding";
+const BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
 
 /// Whether the model reasons on this turn, as the turn states it (Python's
 /// `thinking_switch`): its budget first, 0 or below off and above 0 on,
@@ -78,6 +83,45 @@ pub(crate) fn sampling(
         thinking: off.map(|(_, kind)| json!({"type": kind})),
         temperature: config.takes_temperature(),
     }
+}
+
+/// The `thinking` of a request to Anthropic's own endpoint, which has the API
+/// drop a replayed reasoning block that its request no longer fits rather
+/// than refuse the request (Python's `drop_unbound_thinking`). A model that
+/// binds its blocks may refuse it once something before one changed: a tool
+/// withdrawn between two rounds, a history compacted during the turn. Asked
+/// only where `messages` replay a block, and not of a turn that states off,
+/// whose block takes no other member.
+pub(crate) fn dropping_unbound(
+    thinking: Option<Value>,
+    entry: Option<&ModelInfo>,
+    messages: &[Value],
+) -> Option<Value> {
+    if !tagged(entry, THINKING_BOUND) || !messages.iter().any(replays_thinking) {
+        return thinking;
+    }
+    // Left out, such a model reasons as `adaptive`.
+    let mut thinking = thinking.unwrap_or_else(|| json!({"type": "adaptive"}));
+    let adaptive = thinking.get("type").and_then(Value::as_str) == Some("adaptive");
+    if let Some(members) = thinking.as_object_mut().filter(|_| adaptive) {
+        let dropped = json!({"prefix_mismatch_behavior": "drop_block"});
+        members.insert(BLOCK_BINDING.to_owned(), dropped);
+    }
+    Some(thinking)
+}
+
+/// Whether `message` carries a reasoning block, signed or redacted.
+fn replays_thinking(message: &Value) -> bool {
+    let blocks = message.get("content").and_then(Value::as_array);
+    let mut kinds = blocks.into_iter().flatten().filter_map(|b| b.get("type"));
+    kinds.any(|kind| kind == "thinking" || kind == "redacted_thinking")
+}
+
+/// The beta the request of `body` asks for, when it holds a member that
+/// needs one.
+pub(crate) fn beta_of(body: &Map<String, Value>) -> Option<&'static str> {
+    let thinking = body.get("thinking")?;
+    thinking.get(BLOCK_BINDING).map(|_| BINDING_BETA)
 }
 
 /// The `output_config.effort` the turn sends, `None` for none (Python's

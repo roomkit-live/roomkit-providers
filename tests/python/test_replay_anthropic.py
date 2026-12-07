@@ -47,7 +47,7 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             counts,
             {
-                ("generate", "as Python"): 212,
+                ("generate", "as Python"): 218,
                 ("generate", "named"): 36,
                 ("generate_structured_stream", "as Python"): 83,
                 ("generate_structured_stream", "named"): 22,

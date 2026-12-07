@@ -23,7 +23,7 @@ pub(crate) struct Asked<'p> {
     /// how the model's reasoning settings are spelled.
     pub(crate) entry: Option<&'static ModelInfo>,
     /// Whether the endpoint is Anthropic's own, whose rule of tool names
-    /// applies.
+    /// and whose betas apply.
     pub(crate) own_endpoint: bool,
 }
 
@@ -39,7 +39,12 @@ impl Asked<'_> {
     pub(crate) fn body(&self, request: &AiContext) -> Result<Map<String, Value>, ProviderError> {
         let schema = schema_for_generate(request, true, true, self.provider)?;
         let mut messages = blocks::messages(&request.messages, self.provider)?;
-        let sampling = reasoning::sampling(self.config, request, self.entry);
+        let mut sampling = reasoning::sampling(self.config, request, self.entry);
+        // Another server may refuse the beta it takes.
+        if self.own_endpoint {
+            let thinking = sampling.thinking.take();
+            sampling.thinking = reasoning::dropping_unbound(thinking, self.entry, &messages);
+        }
         let mut tools = self.declared(&request.tools)?;
         let prompt = request.system_prompt.as_deref();
         let mut system = prompt.filter(|prompt| !prompt.is_empty()).map(Value::from);

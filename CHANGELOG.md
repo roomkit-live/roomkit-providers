@@ -9,6 +9,8 @@ nothing has been released yet.
 
 - The headset example can attenuate synthesized speech and save a before-and-after Pocket TTS sample.
 
+- On Anthropic's own endpoint, a turn whose tools or history change between two rounds no longer ends in a 400 on a recent Claude model, which binds a block of reasoning to what comes before it: the Anthropic provider asks the API to drop such a block (`thinking.block_binding`), and the turn goes on without that reasoning. Claude Sonnet 5.5 and Haiku 5.5 take no such option with reasoning off. An `anthropic-beta` of the configuration is kept beside the one this needs.
+
 - The Anthropic provider no longer gets a 400 after a held tool is called with invalid arguments, or after a failed tool result that holds an image: the error flag is sent on a result's text alone, and what the result could not carry follows it, named `[Error of <tool>]`, a failure with no message included.
 
 - Gemini Live exposes replaceable microphone captions in Rust. Applications can enable a separately billed Gemini Transcribe stream to preview words while the user is speaking.
@@ -1075,7 +1077,7 @@ nothing has been released yet.
   Messages API and the servers that speak it behind a base URL: whole
   answers (`generate`), streams (`generate_structured_stream`,
   `generate_stream`) and the model listing (`list_models`). It does as
-  `AnthropicAIProvider` of RoomKit's Python implementation on 309 of the 377
+  `AnthropicAIProvider` of RoomKit's Python implementation on 315 of the 383
   cases captured from it; its README says why it differs on the 68 others,
   reason by reason. It is written on `roomkit-providers-client`, as the OpenAI
   provider is, with the same guarantees: a redirect is refused, no secret

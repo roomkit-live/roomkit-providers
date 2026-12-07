@@ -16,6 +16,9 @@ pub(super) const KEY_HEADER: HeaderName = HeaderName::from_static("x-api-key");
 /// The header that names the version of the API a request speaks.
 const VERSION_HEADER: HeaderName = HeaderName::from_static("anthropic-version");
 
+/// The header that names the betas a request asks for.
+const BETA_HEADER: HeaderName = HeaderName::from_static("anthropic-beta");
+
 /// The version of the Messages API the provider speaks.
 const VERSION: &str = "2023-06-01";
 
@@ -93,4 +96,19 @@ pub(super) fn headers_of(config: &AnthropicConfig) -> Result<Carried, Failure> {
         key_replaced,
         credential: keyed || authorized,
     })
+}
+
+/// Has `headers` ask for `beta` too, after the betas an extra header of the
+/// configuration asks for: a request carries them in one header.
+pub(super) fn ask_for_beta(headers: &mut HeaderMap, beta: &'static str) -> Result<(), Failure> {
+    let asked = headers.get(BETA_HEADER).map(HeaderValue::as_bytes);
+    let betas = match asked {
+        Some(asked) => [asked, b",", beta.as_bytes()].concat(),
+        None => beta.as_bytes().to_vec(),
+    };
+    let no_header = |_| Failure::unbuilt("its betas cannot go in a header");
+    let mut betas = HeaderValue::from_bytes(&betas).map_err(no_header)?;
+    betas.set_sensitive(true);
+    headers.insert(BETA_HEADER, betas);
+    Ok(())
 }

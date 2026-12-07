@@ -15,13 +15,16 @@ use roomkit_providers_client::request_api_key;
 use roomkit_providers_client::retry::{Past, Rule};
 use roomkit_providers_client::stream::{leaving, text, timed, whole};
 use roomkit_providers_client::{Call, Client, Exit, Settings, Timeouts, tried_again};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use self::build::{Carried, KEY_HEADER, exit_of, headers_of, key_value, own_endpoint};
+use self::build::{
+    Carried, KEY_HEADER, ask_for_beta, exit_of, headers_of, key_value, own_endpoint,
+};
 use crate::config::AnthropicConfig;
 use crate::endpoint::ANTHROPIC_BASE_URL;
 use crate::failure::{self, Failure, past_mark};
 use crate::models;
+use crate::reasoning;
 use crate::request::Asked;
 use crate::stream;
 
@@ -177,6 +180,24 @@ impl Anthropic {
             client,
             exit: Arc::new(exit),
         })
+    }
+
+    /// The headers of the request that answers `request` with `body`: those
+    /// of [`headers_of`](Self::headers_of), and the beta `body` needs.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`headers_of`](Self::headers_of).
+    pub(crate) fn headers_for(
+        &self,
+        request: &AiContext,
+        body: &Map<String, Value>,
+    ) -> Result<Cow<'_, HeaderMap>, Failure> {
+        let mut headers = self.headers_of(request)?;
+        if let Some(beta) = reasoning::beta_of(body) {
+            ask_for_beta(headers.to_mut(), beta)?;
+        }
+        Ok(headers)
     }
 
     /// The headers of the request that answers `request`: every request's,

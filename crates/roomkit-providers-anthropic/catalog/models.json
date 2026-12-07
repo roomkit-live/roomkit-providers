@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_anthropic_catalogue.py",
  "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_commit": "db5b60849a974fc56010cb5784b40b414d9bbef2",
  "roomkit_dirty": false,
  "pins_file": "scripts/anthropic_capture_requirements.txt",
  "pins": {
@@ -36,7 +36,8 @@
    "capabilities": [
     "thinking",
     "deferred_tools",
-    "reasoning_floor_low"
+    "reasoning_floor_low",
+    "thinking_bound"
    ],
    "pricing": {
     "input_per_million": 4.0,
@@ -87,7 +88,8 @@
    "capabilities": [
     "thinking",
     "deferred_tools",
-    "reasoning_floor_low"
+    "reasoning_floor_low",
+    "thinking_bound"
    ],
    "pricing": {
     "input_per_million": 8.0,
@@ -112,7 +114,8 @@
    "capabilities": [
     "thinking",
     "deferred_tools",
-    "reasoning_floor_low"
+    "reasoning_floor_low",
+    "thinking_bound"
    ],
    "pricing": {
     "input_per_million": 10.0,
@@ -162,7 +165,8 @@
    "capabilities": [
     "thinking",
     "deferred_tools",
-    "reasoning_floor_low"
+    "reasoning_floor_low",
+    "thinking_bound"
    ],
    "pricing": {
     "input_per_million": 10.0,
@@ -237,7 +241,8 @@
     "thinking",
     "deferred_tools",
     "thinking_off_between_tools",
-    "thinking_off_effort_high"
+    "thinking_off_effort_high",
+    "thinking_bound"
    ],
    "pricing": {
     "input_per_million": 2.0,
@@ -313,7 +318,8 @@
     "thinking",
     "deferred_tools",
     "thinking_off_disabled",
-    "thinking_off_effort_high"
+    "thinking_off_effort_high",
+    "thinking_bound"
    ],
    "pricing": {
     "input_per_million": 0.1,

@@ -70,7 +70,7 @@ const SDK_SENTENCES: [&str; 4] = [
 ];
 
 /// The tags of a model's catalogue entry the provider reads.
-const READ_TAGS: [&str; 7] = [
+const READ_TAGS: [&str; 8] = [
     "deferred_tools",
     "effort_refused",
     "effort_no_xhigh",
@@ -78,7 +78,11 @@ const READ_TAGS: [&str; 7] = [
     "thinking_off_disabled",
     "thinking_off_between_tools",
     "thinking_off_effort_high",
+    "thinking_bound",
 ];
+
+/// The beta of a request that has the API drop a reasoning block.
+const BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
 
 /// The cases that pin a behaviour of Python that is not settled: a possible
 /// defect, or a point where the Rust provider is planned otherwise and the
@@ -151,7 +155,7 @@ const UNREAD: [&str; 1] = ["turn_whose_role_the_provider_does_not_know"];
 
 /// What a fixture must show of the provider: each kind, in at least one
 /// case. A regenerated fixture that loses one fails here.
-const KINDS: [&str; 106] = [
+const KINDS: [&str; 107] = [
     "base_url",
     "before_request",
     "body_lost",
@@ -231,6 +235,7 @@ const KINDS: [&str; 106] = [
     "system_prompt",
     "temperature",
     "thinking_adaptive",
+    "thinking_bound",
     "thinking_budget",
     "thinking_cut",
     "thinking_off",
@@ -541,7 +546,14 @@ fn each_request_carries_the_headers_python_sent() {
             ] {
                 assert!(sent.contains_key(kept), "{name}: no {kept}");
             }
-            assert!(sent.len() <= 5 + configured, "{name}: {sent:?}");
+            // The beta the provider asks for with a block it has dropped.
+            let body = exchange.request.body.as_ref();
+            let asks = body.is_some_and(|body| body.pointer("/thinking/block_binding").is_some());
+            let betas = sent.get("anthropic-beta").cloned().flatten();
+            let asked = betas.is_some_and(|betas| betas.ends_with(BINDING_BETA));
+            assert_eq!(asked, asks, "{name}");
+            let more = configured + usize::from(asks);
+            assert!(sent.len() <= 5 + more, "{name}: {sent:?}");
             // A redirect the SDK follows as a GET keeps what the request it
             // stands for said of its body.
             if exchange.request.method == "POST" {
@@ -630,5 +642,5 @@ fn the_fixture_covers_every_kind_of_case() {
         calls("generate_structured_stream")
     );
     assert!(calls("list_models") >= 18, "{}", calls("list_models"));
-    assert!(fixture.cases.len() >= 378, "the fixture lost cases");
+    assert!(fixture.cases.len() >= 383, "the fixture lost cases");
 }

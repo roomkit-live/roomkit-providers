@@ -2,9 +2,9 @@
 //! Run with `ANTHROPIC_API_KEY` and `cargo test -p roomkit-providers-anthropic --test live
 //! -- --ignored --test-threads=1`. `ANTHROPIC_MODEL` can select another model.
 use roomkit_ai::{
-    AiContentPart, AiContext, AiImagePart, AiMessage, AiMessageContent, AiProvider, AiRole,
-    AiTextPart, AiTool, AiToolCallPart, AiToolResultPart, FinishReason, StreamEvent, ToolResult,
-    ToolResultPart,
+    AiContentPart, AiContext, AiImagePart, AiMessage, AiMessageContent, AiProvider, AiResponse,
+    AiRole, AiTextPart, AiTool, AiToolCallPart, AiToolResultPart, FinishReason, StreamEvent,
+    ToolResult, ToolResultPart,
 };
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
 use serde_json::json;
@@ -34,6 +34,42 @@ fn context(text: &str) -> AiContext {
         messages: vec![AiMessage::new(AiRole::User, text)],
         enable_thinking: Some(false),
         ..AiContext::default()
+    }
+}
+
+/// Whether `response` holds a block of reasoning that goes back.
+fn reasoned(response: &AiResponse) -> bool {
+    let parts = response.thinking_parts.iter().flatten();
+    parts
+        .into_iter()
+        .any(|part| part.signature.is_some() || part.redacted.is_some())
+}
+
+/// Adds to `context` the round `response` opened, its reasoning first, each
+/// of its calls answered `result`.
+fn replay_round(context: &mut AiContext, response: AiResponse, result: &str) {
+    assert!(reasoned(&response), "the model did not reason");
+    assert!(
+        !response.tool_calls.is_empty(),
+        "the model did not call its tool"
+    );
+    let thinking = response.thinking_parts.unwrap_or_default();
+    let mut parts: Vec<_> = thinking.into_iter().map(AiContentPart::Thinking).collect();
+    if !response.content.is_empty() {
+        parts.push(AiContentPart::Text(AiTextPart::new(response.content)));
+    }
+    let mut results = Vec::new();
+    for call in response.tool_calls {
+        assert!(!call.partial);
+        let mut part = AiToolCallPart::new(&call.id, &call.name);
+        part.arguments = call.arguments;
+        parts.push(AiContentPart::ToolCall(part));
+        let result = AiToolResultPart::new(call.id, call.name, result);
+        results.push(AiContentPart::ToolResult(result));
+    }
+    for (role, parts) in [(AiRole::Assistant, parts), (AiRole::Tool, results)] {
+        let message = AiMessage::new(role, AiMessageContent::Parts(parts));
+        context.messages.push(message);
     }
 }
 
@@ -120,50 +156,46 @@ async fn live_signed_reasoning_survives_a_tool_round() {
         json!({"type":"object", "properties":{"parcel":{"type":"string"}}, "required":["parcel"]});
     context.tools.push(tool);
     let first = provider.generate(&context).await.unwrap();
-    assert!(
-        !first.tool_calls.is_empty(),
-        "the model did not call its tool"
-    );
-    assert!(first.thinking_parts.as_ref().is_some_and(|parts| {
-        parts
-            .iter()
-            .any(|part| part.signature.is_some() || part.redacted.is_some())
-    }));
-    let mut parts: Vec<_> = first
-        .thinking_parts
-        .unwrap_or_default()
-        .into_iter()
-        .map(AiContentPart::Thinking)
-        .collect();
-    if !first.content.is_empty() {
-        parts.push(AiContentPart::Text(AiTextPart::new(first.content)));
-    }
-    let mut results = Vec::new();
-    for call in first.tool_calls {
-        assert_eq!(call.name, "lookup_code");
-        assert!(!call.partial);
-        let mut part = AiToolCallPart::new(&call.id, &call.name);
-        part.arguments = call.arguments;
-        parts.push(AiContentPart::ToolCall(part));
-        results.push(AiContentPart::ToolResult(AiToolResultPart::new(
-            call.id,
-            call.name,
-            "CODE-7319",
-        )));
-    }
-    context.messages.push(AiMessage::new(
-        AiRole::Assistant,
-        AiMessageContent::Parts(parts),
-    ));
-    context.messages.push(AiMessage::new(
-        AiRole::Tool,
-        AiMessageContent::Parts(results),
-    ));
+    replay_round(&mut context, first, "CODE-7319");
     let final_answer = provider.generate(&context).await.unwrap();
     assert!(
         final_answer.content.contains("CODE-7319"),
         "the tool's result did not reach the answer"
     );
+}
+
+// Claude Fable 5.2 answers 400 to a block replayed after a tool was withdrawn,
+// unless the request asks for the block to be dropped.
+#[tokio::test]
+#[ignore = "calls the paid Anthropic API with an explicitly supplied key"]
+async fn live_turn_goes_on_after_a_tool_is_withdrawn() {
+    let key = std::env::var("ANTHROPIC_API_KEY").unwrap();
+    let provider = Anthropic::new(AnthropicConfig {
+        max_tokens: 6000,
+        ..AnthropicConfig::new(key, "claude-fable-5-2")
+    })
+    .unwrap();
+    let mut context = context(
+        "Work out, carefully and without writing it, the smallest integer above 1000 divisible by 7 that is a sum of two positive cubes. Then call `stock` with it as its order, and reply with the stock.",
+    );
+    context.enable_thinking = Some(true);
+    for name in ["stock", "refund"] {
+        let mut tool = AiTool::new(name, format!("The {name} of an order.")).unwrap();
+        tool.parameters = json!({"type":"object", "properties":{"order":{"type":"string"}}});
+        context.tools.push(tool);
+    }
+    // Thinking is adaptive: the model may call its tool without any.
+    let mut first = provider.generate(&context).await.unwrap();
+    for _ in 0..2 {
+        if reasoned(&first) {
+            break;
+        }
+        first = provider.generate(&context).await.unwrap();
+    }
+    replay_round(&mut context, first, "4182");
+    context.tools.pop();
+    let answer = provider.generate(&context).await.unwrap();
+    assert!(answer.content.contains("4182"), "{}", answer.content);
 }
 
 #[tokio::test]

@@ -50,8 +50,8 @@ async fn read(
     out: &Yielder<Item>,
 ) -> Result<(), Failure> {
     let body = provider.asked().body(request)?;
+    let headers = provider.headers_for(request, &body)?;
     let body = serde_json::to_vec(&body).map_err(|_| Failure::unwritten())?;
-    let headers = provider.headers_of(request)?;
     let call = Call {
         url: &provider.messages,
         headers: &headers,
