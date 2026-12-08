@@ -66,31 +66,10 @@ impl Ear {
         self.microphone.start()?;
         let result = tokio::select! {
             result = self.answer(assistant, quiet) => result,
-            () = self.keep_open() => Ok(()),
             stopped = stop => Ok(stopped??),
         };
         self.microphone.close();
         result
-    }
-
-    /// Reopen the microphone when it stops, as it may when another application
-    /// changes its rate: a listener that runs all day would stay deaf.
-    async fn keep_open(&self) {
-        let mut available = true;
-        loop {
-            tokio::time::sleep(Duration::from_secs(2)).await;
-            let microphone = Arc::clone(&self.microphone);
-            let started = tokio::task::spawn_blocking(move || microphone.start()).await;
-            let error = match started {
-                Ok(Ok(())) => None,
-                Ok(Err(error)) => Some(error.to_string()),
-                Err(error) => Some(error.to_string()),
-            };
-            if let Some(error) = error.as_ref().filter(|_| available) {
-                eprintln!("The microphone stopped, trying again: {error}");
-            }
-            available = error.is_none();
-        }
     }
 
     async fn answer(&self, assistant: &Assistant, quiet: Duration) -> Result<(), ChannelError> {

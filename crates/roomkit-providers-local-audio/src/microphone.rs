@@ -18,33 +18,41 @@ use roomkit::{
 use std::{
     fmt,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, Weak,
         atomic::{AtomicBool, AtomicU32, Ordering},
+        mpsc,
     },
+    thread,
     time::{Duration, Instant},
 };
 
 /// An open microphone delivers audio all the time, silence included. One that has
 /// delivered nothing for this long is dead, even if the host reported no error.
 const STALLED: Duration = Duration::from_secs(3);
+/// How often a started microphone is checked.
+const CHECK: Duration = Duration::from_secs(1);
 
 /// A local microphone whose device lifetime is independent of its subscribers.
 ///
-/// A device can stop without an error, for instance when another application
-/// changes its rate on macOS. Calling `start` again reopens a microphone that
-/// failed or went silent, and does nothing to one that works: an application that
-/// listens for a long time calls it regularly.
+/// It stays open from `start` to `stop`. A device that fails, is unplugged or goes
+/// silent without an error, for instance when another application changes its rate
+/// on macOS, is reopened as soon as it can be.
 pub struct LocalMicSource {
+    device: Arc<Microphone>,
+    open: KeptOpen<Stream>,
+}
+
+/// How to open the device, and where its audio goes.
+struct Microphone {
     buffer: CaptureBuffer,
     input_device: Option<AudioDevice>,
-    stream: Mutex<Option<ActiveStream<Stream>>>,
     latency_us: Arc<AtomicU32>,
 }
 impl fmt::Debug for LocalMicSource {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LocalMicSource")
-            .field("input_device", &self.input_device)
-            .field("buffer", &self.buffer)
+            .field("input_device", &self.device.input_device)
+            .field("buffer", &self.device.buffer)
             .finish_non_exhaustive()
     }
 }
@@ -63,18 +71,23 @@ impl LocalMicSource {
         if options.sample_width != 2 {
             return Err("the local microphone emits PCM16".into());
         }
-        Ok(Self {
+        let device = Arc::new(Microphone {
             buffer: CaptureBuffer::new(options)?,
             input_device,
-            stream: Mutex::default(),
             latency_us: Arc::default(),
+        });
+        let opened = Arc::clone(&device);
+        Ok(Self {
+            device,
+            open: KeptOpen::new(CHECK, move |health| opened.open_device(health)),
         })
     }
 }
-impl LocalMicSource {
+impl Microphone {
     fn open_device(&self, health: &Arc<Health>) -> Result<Stream, ChannelError> {
-        let (device, rate) = (self.input_device.as_ref(), self.sample_rate());
-        let (block, channels) = (self.block_duration_ms(), self.channels());
+        let options = self.buffer.options();
+        let (device, rate) = (self.input_device.as_ref(), options.sample_rate);
+        let (block, channels) = (options.block_duration_ms, options.channels);
         // The converter reads one channel. A stereo source opens at its own rate.
         let mut input = if channels == 1 {
             Direction::Input.configure_shared(device, rate, block, channels)?
@@ -95,18 +108,21 @@ impl LocalMicSource {
         input: &DeviceConfig,
         health: &Arc<Health>,
     ) -> Result<Stream, ChannelError> {
-        if input.config.channels < self.channels() {
+        let (rate, channels) = {
+            let options = self.buffer.options();
+            (options.sample_rate, options.channels)
+        };
+        if input.config.channels < channels {
             return Err("the input device has too few channels".into());
         }
-        if input.config.sample_rate != self.sample_rate() && self.channels() != 1 {
+        if input.config.sample_rate != rate && channels != 1 {
             return Err(format!(
-                "microphone does not support {} Hz; select {} Hz for this source",
-                self.sample_rate(),
+                "microphone does not support {rate} Hz; select {} Hz for this source",
                 input.config.sample_rate
             )
             .into());
         }
-        let mut converter = PcmRateConverter::new(input.config.sample_rate, self.sample_rate())?;
+        let mut converter = PcmRateConverter::new(input.config.sample_rate, rate)?;
         let buffer = self.buffer.clone();
         let latency = Arc::clone(&self.latency_us);
         let alive = Arc::clone(health);
@@ -141,7 +157,7 @@ impl LocalMicSource {
         };
         let health = Arc::clone(health);
         let latency = Arc::clone(&self.latency_us);
-        let input = open(input, self.channels(), capture, move |error| {
+        let input = open(input, channels, capture, move |error| {
             stream_error(&error, &health.failed, &latency);
         })?;
         input.play()?;
@@ -155,7 +171,7 @@ fn stream_error(error: &StreamError, failed: &AtomicBool, latency: &AtomicU32) {
     } else {
         latency.store(0, Ordering::Relaxed);
         failed.store(true, Ordering::Release);
-        tracing::warn!(%error,"shared microphone stopped; call start to reopen the device");
+        tracing::warn!(%error, "shared microphone stopped; reopening the device");
     }
 }
 
@@ -221,21 +237,113 @@ fn start_stream<T>(
     });
     Ok(())
 }
+
+type Open<T> = dyn Fn(&Arc<Health>) -> Result<T, ChannelError> + Send + Sync;
+
+/// A stream kept open from `start` to `stop` by a thread that checks it.
+struct KeptOpen<T> {
+    slot: Arc<Mutex<Slot<T>>>,
+    open: Arc<Open<T>>,
+    check: Duration,
+}
+struct Slot<T> {
+    stream: Option<ActiveStream<T>>,
+    /// Present between `start` and `stop`. Dropping it ends the thread.
+    watch: Option<mpsc::Sender<()>>,
+}
+impl<T: Send + 'static> KeptOpen<T> {
+    fn new(
+        check: Duration,
+        open: impl Fn(&Arc<Health>) -> Result<T, ChannelError> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            slot: Arc::new(Mutex::new(Slot {
+                stream: None,
+                watch: None,
+            })),
+            open: Arc::new(open),
+            check,
+        }
+    }
+
+    /// Open the stream, unless it is open and works. A first failure leaves it stopped.
+    fn start(&self) -> Result<(), ChannelError> {
+        let mut slot = lock(&self.slot);
+        start_stream(&mut slot.stream, |health| (self.open)(health))?;
+        if slot.watch.is_none() {
+            let (watch, stopped) = mpsc::channel();
+            let (weak, open, check) = (
+                Arc::downgrade(&self.slot),
+                Arc::clone(&self.open),
+                self.check,
+            );
+            let spawned = thread::Builder::new()
+                .name("roomkit-microphone".into())
+                .spawn(move || keep_open(&weak, &open, &stopped, check));
+            if let Err(error) = spawned {
+                slot.stream = None;
+                return Err(error.into());
+            }
+            slot.watch = Some(watch);
+        }
+        Ok(())
+    }
+
+    fn stop(&self) {
+        let mut slot = lock(&self.slot);
+        slot.watch = None;
+        slot.stream = None;
+    }
+}
+impl<T> Drop for KeptOpen<T> {
+    fn drop(&mut self) {
+        // The thread may hold the slot: the device is released here all the same.
+        let mut slot = lock(&self.slot);
+        slot.watch = None;
+        slot.stream = None;
+    }
+}
+
+fn keep_open<T>(
+    slot: &Weak<Mutex<Slot<T>>>,
+    open: &Arc<Open<T>>,
+    stopped: &mpsc::Receiver<()>,
+    check: Duration,
+) {
+    let mut available = true;
+    while stopped.recv_timeout(check) == Err(mpsc::RecvTimeoutError::Timeout) {
+        let Some(slot) = slot.upgrade() else { return };
+        let mut slot = lock(&slot);
+        // Stopped since the wait ended: the device is no longer ours to open.
+        if stopped.try_recv() == Err(mpsc::TryRecvError::Disconnected) {
+            return;
+        }
+        let reopened = start_stream(&mut slot.stream, |health| open(health));
+        match &reopened {
+            Err(error) if available => {
+                tracing::warn!(%error, "the shared microphone is unavailable; trying again");
+            }
+            Ok(()) if !available => tracing::info!("the shared microphone is back"),
+            _ => {}
+        }
+        available = reopened.is_ok();
+    }
+}
+
 impl AudioCaptureSource for LocalMicSource {
     fn buffer(&self) -> &CaptureBuffer {
-        &self.buffer
+        &self.device.buffer
     }
     fn start(&self) -> Result<(), ChannelError> {
-        start_stream(&mut lock(&self.stream), |health| self.open_device(health))
+        self.open.start()
     }
     fn input_latency_ms(&self) -> Option<f64> {
-        let micros = self.latency_us.load(Ordering::Relaxed);
+        let micros = self.device.latency_us.load(Ordering::Relaxed);
         (micros > 0).then(|| f64::from(micros) / 1000.0)
     }
     fn stop(&self) {
-        let mut stream = lock(&self.stream);
-        drop(stream.take());
-        self.latency_us.store(0, Ordering::Relaxed);
+        self.open.stop();
+        self.device.latency_us.store(0, Ordering::Relaxed);
     }
 }
 pub(super) fn open(
@@ -327,6 +435,87 @@ mod tests {
         })
         .unwrap();
         assert!(reopened);
+    }
+    /// A device the test breaks, that says what is done to it.
+    struct Fake {
+        events: mpsc::Receiver<&'static str>,
+        health: Arc<Mutex<Option<Arc<Health>>>>,
+        present: Arc<AtomicBool>,
+        kept: KeptOpen<Opened>,
+    }
+    struct Opened(mpsc::Sender<&'static str>);
+    impl Drop for Opened {
+        fn drop(&mut self) {
+            let _ = self.0.send("released");
+        }
+    }
+    fn fake() -> Fake {
+        let (tx, events) = mpsc::channel();
+        let health = Arc::new(Mutex::new(None));
+        let present = Arc::new(AtomicBool::new(true));
+        let (seen, there) = (Arc::clone(&health), Arc::clone(&present));
+        let kept = KeptOpen::new(Duration::from_millis(1), move |health: &Arc<Health>| {
+            if !there.load(Ordering::Acquire) {
+                let _ = tx.send("absent");
+                return Err("no such device".into());
+            }
+            *lock(&seen) = Some(Arc::clone(health));
+            let _ = tx.send("opened");
+            Ok(Opened(tx.clone()))
+        });
+        Fake {
+            events,
+            health,
+            present,
+            kept,
+        }
+    }
+    impl Fake {
+        fn next(&self) -> &'static str {
+            self.events.recv_timeout(Duration::from_secs(5)).unwrap()
+        }
+        fn fail(&self) {
+            let health = lock(&self.health);
+            health
+                .as_ref()
+                .unwrap()
+                .failed
+                .store(true, Ordering::Release);
+        }
+    }
+
+    #[test]
+    fn a_started_microphone_comes_back_by_itself_until_it_is_stopped() {
+        let fake = fake();
+        fake.kept.start().unwrap();
+        assert_eq!(fake.next(), "opened");
+        fake.present.store(false, Ordering::Release);
+        fake.fail();
+        assert_eq!(
+            [fake.next(), fake.next(), fake.next()],
+            ["released", "absent", "absent"]
+        );
+        fake.present.store(true, Ordering::Release);
+        while fake.next() != "opened" {}
+        fake.kept.stop();
+        assert_eq!(fake.next(), "released");
+        fake.fail();
+        assert!(fake.events.recv_timeout(Duration::from_millis(50)).is_err());
+    }
+    #[test]
+    fn a_microphone_that_never_opened_is_not_retried() {
+        let fake = fake();
+        fake.present.store(false, Ordering::Release);
+        assert!(fake.kept.start().is_err());
+        assert_eq!(fake.next(), "absent");
+        assert!(fake.events.recv_timeout(Duration::from_millis(50)).is_err());
+    }
+    #[test]
+    fn dropping_the_source_releases_the_device() {
+        let Fake { events, kept, .. } = fake();
+        kept.start().unwrap();
+        drop(kept);
+        assert_eq!(events.iter().collect::<Vec<_>>(), ["opened", "released"]);
     }
     #[test]
     fn source_format_selects_raw_stereo_or_downmixed_mono() {

@@ -11,7 +11,7 @@ nothing has been released yet.
 
 - `SherpaOnnxWakeWordDetector` waits for French phrases chosen at run time, without training. The new `wake_word` example listens locally, opens a GPT-Live call when it hears the phrase, and can play music on Spotify through an MCP server.
 
-- On macOS, opening a local microphone no longer changes its sample rate for the whole system, which silenced the microphone of other applications. A shared microphone that stops delivering audio is reopened by the next call to `start`.
+- On macOS, opening a local microphone no longer changes its sample rate for the whole system, which silenced the microphone of other applications. A shared microphone stays open from `start` to `stop`: one that fails, is unplugged or stops delivering audio is reopened by itself.
 
 - The headset example can attenuate synthesized speech and save a before-and-after Pocket TTS sample.
 
