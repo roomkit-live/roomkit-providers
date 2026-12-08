@@ -10,6 +10,9 @@ use roomkit_providers_local_audio::{LocalAudioBackend, LocalAudioOptions, LocalM
 use roomkit_providers_sherpa_onnx::{SherpaOnnxWakeWordConfig, SherpaOnnxWakeWordDetector};
 use std::{env, path::PathBuf, sync::Arc, time::Duration};
 
+/// Ends when the user presses Ctrl-C.
+pub(super) type CtrlC = tokio::task::JoinHandle<std::io::Result<()>>;
+
 pub(super) struct Ear {
     microphone: Arc<LocalMicSource>,
     listener: WakeWordListener,
@@ -54,13 +57,17 @@ impl Ear {
     }
 
     /// Alternate between the local recognizer and a call, until Ctrl-C.
-    pub(super) async fn serve(&self, assistant: &Assistant) -> Result<(), ChannelError> {
+    pub(super) async fn serve(
+        &self,
+        assistant: &Assistant,
+        stop: &mut CtrlC,
+    ) -> Result<(), ChannelError> {
         let quiet = Duration::from_secs(setting("QUIET_SECONDS", 30)?);
         self.microphone.start()?;
         let result = tokio::select! {
             result = self.answer(assistant, quiet) => result,
             () = self.keep_open() => Ok(()),
-            result = tokio::signal::ctrl_c() => Ok(result?),
+            stopped = stop => Ok(stopped??),
         };
         self.microphone.close();
         result

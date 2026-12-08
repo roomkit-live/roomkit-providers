@@ -1,7 +1,7 @@
 use super::conversation::{Assistant, Ending, HANG_UP, Role};
 use roomkit::voice::{
-    AudioFrame, CaptureOptions, MockCaptureSource, VoiceSession, WakeWord, WakeWordDetection,
-    WakeWordDetector, WakeWordListener, WakeWordListenerOptions,
+    AudioFrame, CaptureOptions, MockCaptureSource, VoiceSession, VoiceSessionState, WakeWord,
+    WakeWordDetection, WakeWordDetector, WakeWordListener, WakeWordListenerOptions,
 };
 use roomkit_ai::{ToolError, ToolHandler, ToolResult};
 use roomkit_realtime::{
@@ -55,20 +55,27 @@ struct Call {
     ending: tokio::task::JoinHandle<(Ending, Duration)>,
 }
 
+async fn assistant(provider: &Arc<MockRealtimeProvider>, role: Role) -> Assistant {
+    Assistant::new(
+        Arc::<MockRealtimeProvider>::clone(provider),
+        Arc::new(MockRealtimeTransport::new()),
+        RealtimeVoiceChannelOptions {
+            tool_timeout_seconds: Some(Duration::from_secs(30)),
+            ..Default::default()
+        },
+        role,
+    )
+    .await
+    .unwrap()
+}
+
 /// Open a call and report how it ended, and after how long.
 async fn call(role: Role) -> Call {
     let provider = Arc::new(MockRealtimeProvider::new(
         MockRealtimeProviderOptions::default(),
     ));
     let wake = wake().await;
-    let assistant = Assistant::new(
-        Arc::<MockRealtimeProvider>::clone(&provider),
-        Arc::new(MockRealtimeTransport::new()),
-        RealtimeVoiceChannelOptions::default(),
-        role,
-    )
-    .await
-    .unwrap();
+    let assistant = assistant(&provider, role).await;
     let sessions = assistant.sessions();
     let ending = tokio::spawn(async move {
         let start = Instant::now();
@@ -96,6 +103,23 @@ async fn the_session_is_given_the_position_of_the_wake_word() {
     let metadata = call.session.metadata.lock().unwrap().clone();
     assert!(metadata.contains_key("capture_since"));
     call.ending.abort();
+}
+
+/// As Ctrl-C does.
+#[tokio::test(start_paused = true)]
+async fn closing_the_assistant_ends_a_call_under_way() {
+    let provider = Arc::new(MockRealtimeProvider::new(
+        MockRealtimeProviderOptions::default(),
+    ));
+    let wake = wake().await;
+    let assistant = assistant(&provider, Role::default()).await;
+    let interrupted =
+        tokio::time::timeout(Duration::from_secs(1), assistant.converse(&wake, QUIET)).await;
+    assert!(interrupted.is_err(), "the call ended by itself");
+    let session = assistant.sessions()().pop().unwrap();
+    assert_eq!(session.state(), VoiceSessionState::Active);
+    assistant.close().await.unwrap();
+    assert_eq!(session.state(), VoiceSessionState::Ended);
 }
 
 #[tokio::test(start_paused = true)]
@@ -140,13 +164,35 @@ async fn the_model_hangs_up_when_its_goodbye_is_over() {
     assert!(lasted < QUIET, "{lasted:?}");
 }
 
-/// A music player whose `play` works only where `device` is given.
+#[tokio::test(start_paused = true)]
+async fn a_caller_who_speaks_again_does_not_delay_the_end() {
+    let call = call(Role::default()).await;
+    call.provider
+        .simulate_tool_call(&call.session, "call-1", HANG_UP, None)
+        .await
+        .unwrap();
+    call.provider
+        .simulate_response_start(&call.session)
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(!call.ending.is_finished(), "the goodbye was cut");
+    hear(&call, 2, false).await;
+    let (ending, lasted) = call.ending.await.unwrap();
+    assert_eq!(ending, Ending::HungUp);
+    assert!(lasted < Duration::from_secs(3), "{lasted:?}");
+}
+
+/// A music player whose `search` is slow, and whose `play` works only where `device` is given.
 fn player() -> Role {
     Role {
         tools: ["search", "play", "set_volume"]
             .map(|name| json!({"name": name, "parameters": {"type": "object"}}))
             .into(),
         tool_handler: Some(ToolHandler::new(|name, arguments| async move {
+            if name == "search" {
+                tokio::time::sleep(QUIET + Duration::from_secs(8)).await;
+            }
             if name == "play" && !arguments.contains_key("device") {
                 return Err(ToolError::failed("no active device"));
             }
@@ -176,6 +222,16 @@ async fn a_call_stays_open_after_a_request_until_nobody_has_spoken() {
     let (ending, lasted) = call.ending.await.unwrap();
     assert_eq!(ending, Ending::Quiet);
     assert!((31..33).contains(&lasted.as_secs()), "{lasted:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_call_does_not_end_while_a_tool_works() {
+    let call = call(player()).await;
+    tool(&call, "1", "search", None).await;
+    let (ending, lasted) = call.ending.await.unwrap();
+    assert_eq!(ending, Ending::Quiet);
+    // The tool took 20 s, and the silence 12 s.
+    assert!((32..34).contains(&lasted.as_secs()), "{lasted:?}");
 }
 
 /// Let the microphone hear words every two seconds, answered or not.

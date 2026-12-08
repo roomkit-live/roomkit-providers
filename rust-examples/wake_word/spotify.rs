@@ -21,12 +21,15 @@ const TOOLS: [&str; 8] = [
     "get_currently_playing",
     "get_devices",
 ];
-/// Added for the model that speaks.
-const PROMPT: &str = " You also control the user's Spotify, through the same backend: it finds \
-    and plays music, pauses, skips, sets the volume and says what is playing. \
-    Delegate any of these at once, without asking for confirmation, \
-    and say only that you are on it. Never say it is done before the backend does. \
-    Once it is done, say nothing more. If it failed, say why in one short sentence. \
+/// For the model that speaks: what the backend can do.
+pub(super) const CAPABILITY: &str = "- Music: find and play anything on the user's Spotify, pause, \
+    skip, change the volume, say what is playing.\n";
+/// When to hand it over.
+pub(super) const REQUESTS: &str = "- The user wants music, even vaguely, or wants it louder, \
+    quieter, changed or stopped. Do not ask what or how much: the backend chooses.\n";
+/// How to behave around it.
+pub(super) const MANNERS: &str = " Once music plays or obeys, say nothing more. \
+    If it failed, say why in one short sentence. \
     You may hear the music itself: never answer lyrics.";
 /// Added for the model that works behind it.
 pub(super) const BACKEND_PROMPT: &str = " You also control the user's Spotify. \
@@ -36,7 +39,8 @@ pub(super) const BACKEND_PROMPT: &str = " You also control the user's Spotify. \
     then call play with uris [\"spotify:track:<ID>\"]. Use only IDs a tool returned. \
     If play fails because no device is active, call get_devices and play again with a device_id. \
     If there is no device, answer that Spotify must first be opened on a phone, a computer or a \
-    speaker. To change the volume by some amount, read it from get_devices first. \
+    speaker. To change the volume, read it from get_devices first. Without a \
+    level, move it by 30 points, or back to 50 after it was set to the maximum. Never ask which. \
     Answer in one short sentence.";
 
 /// The server of the user's Spotify application, when the environment names one.
@@ -72,12 +76,13 @@ pub(super) fn server() -> Result<Option<McpToolProvider>, ChannelError> {
     )?))
 }
 
-/// Where music can play. The first call opens a browser for the user to sign in,
+/// Start the server and say where music can play. The first call opens a browser for the user to sign in,
 /// which must not happen in the middle of a conversation.
 pub(super) async fn sign_in(server: &McpToolProvider) -> Result<String, ChannelError> {
     let options = CallToolResultOptions {
         timeout: Duration::from_secs(150),
     };
+    server.connect().await?;
     let result = server
         .call_tool_result("get_devices", Metadata::new(), options)
         .await?;
@@ -94,7 +99,6 @@ pub(super) async fn sign_in(server: &McpToolProvider) -> Result<String, ChannelE
 
 /// Give the assistant these tools.
 pub(super) fn add_to(role: &mut Role, server: &McpToolProvider) -> Result<(), ChannelError> {
-    role.prompt.push_str(PROMPT);
     let tools = server.get_tools_as_dicts()?;
     role.tools
         .extend(tools.into_iter().map(|tool| serde_json::json!(tool)));
