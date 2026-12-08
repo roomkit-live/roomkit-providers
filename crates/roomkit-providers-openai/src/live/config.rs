@@ -1,4 +1,4 @@
-use super::{Result, audio::Format};
+use super::{LiveDelegationPolicy, Result, audio::Format, policy::joined};
 use roomkit::model::Metadata;
 use roomkit_realtime::ConnectOptions;
 use serde_json::{Value, json};
@@ -113,6 +113,10 @@ pub struct OpenAiLiveConfig<R = HostedReasoning> {
     pub model: String,
     /// Backend handling reasoning and tool calls.
     pub delegation: R,
+    /// What the live model is told of that backend, after the system prompt. The live
+    /// model sees no tool: without this, the system prompt has to say what the backend can
+    /// do and when to delegate.
+    pub delegation_policy: Option<LiveDelegationPolicy>,
     /// Silence following an event before the synthesized turn ends.
     pub turn_gap: Duration,
     /// Time to wait for the service to acknowledge a session close.
@@ -146,6 +150,7 @@ impl<R> OpenAiLiveConfig<R> {
             base_url: URL.into(),
             model: "gpt-live-1.1".into(),
             delegation: backend,
+            delegation_policy: None,
             turn_gap: Duration::from_millis(800),
             close_timeout: Duration::from_secs(5),
         }
@@ -159,6 +164,7 @@ impl<R> OpenAiLiveConfig<R> {
             base_url: self.base_url,
             model: self.model,
             delegation: self.delegation.into(),
+            delegation_policy: self.delegation_policy,
             turn_gap: self.turn_gap,
             close_timeout: self.close_timeout,
         }
@@ -177,8 +183,9 @@ impl OpenAiLiveConfig<LiveReasoning> {
             ("audio".into(), json!(audio)),
             ("delegation".into(), self.delegation.wire(tools)),
         ]);
-        if let Some(prompt) = nonempty(o.system_prompt.as_deref()) {
-            session.insert("instructions".into(), json!(prompt));
+        let instructions = joined(o.system_prompt.as_deref(), self.policy(o));
+        if !instructions.is_empty() {
+            session.insert("instructions".into(), json!(instructions));
         }
         if let Some(items) = o
             .provider_config
@@ -198,6 +205,11 @@ impl OpenAiLiveConfig<LiveReasoning> {
             }
         }
         Ok(json!({"type":"session.start","session":session}))
+    }
+    /// The delegation section of a session opened with these options.
+    pub(super) fn policy(&self, o: &ConnectOptions) -> Option<String> {
+        let tools = o.tools.as_deref().unwrap_or_default();
+        Some(self.delegation_policy.as_ref()?.render(tools))
     }
     pub(super) fn check_tools(&self, tools: &[Value]) -> Result<()> {
         if self.delegation.hosted().is_some()

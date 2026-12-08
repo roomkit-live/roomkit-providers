@@ -8,7 +8,7 @@ use serde_json::json;
 const LIMIT: usize = 450;
 const FRAME_RESERVE: usize = 32;
 
-fn python_space(ch: char) -> bool {
+pub(super) fn python_space(ch: char) -> bool {
     ch.is_whitespace() || matches!(ch, '\u{1c}'..='\u{1f}')
 }
 

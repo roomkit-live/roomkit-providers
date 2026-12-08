@@ -9,6 +9,8 @@ nothing has been released yet.
 
 - `roomkit-providers-local-models` finds and downloads the local models of the speech providers, without Python. The `roomkit-local-models` program does the same from a terminal. Both use RoomKit's model directory, so a model already downloaded with Python is found.
 
+- `LiveDelegationPolicy` tells the GPT-Live model what its backend can do and when to delegate. Without it, the model could announce actions that it never handed over.
+
 - The WebRTC acoustic echo canceller advertises per-stream bypass. A second microphone session can keep its filter active when the first stops playback.
 
 - The local audio backend reports native echo cancellation when a capture canceller is configured.

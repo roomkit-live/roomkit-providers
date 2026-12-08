@@ -23,6 +23,10 @@ The OpenAI model provider of RoomKit Providers.
   The backend receives the transcript and application tools. OpenAI speaks its
   spoken outputs and takes silent outputs as context. Each append carries up to
   450 ordinary `o200k_base` tokens, measured with an embedded vocabulary.
+  In both modes the live model sees no tool: set `delegation_policy` to
+  `Some(LiveDelegationPolicy::default())` to tell it, after the system prompt,
+  what the backend can do and when to delegate. Its fields add the
+  application's own cases;
 - `DeepSeek`, `Kimi`, `MiniMax`, `Xai`, `Cerebras`, `Qwen`, `Meta`,
   `OpenRouter` and `LiteLlm`, the providers of nine vendors that speak Chat
   Completions with rules of their own, each with its configuration (see

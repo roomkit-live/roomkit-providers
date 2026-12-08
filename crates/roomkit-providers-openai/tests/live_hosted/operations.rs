@@ -1,4 +1,5 @@
-use super::{options, server::*, session};
+use super::{OpenAILiveProvider, OpenAiLiveConfig, options, server::*, session};
+use roomkit_providers_openai::live::LiveDelegationPolicy;
 use roomkit_realtime::{
     InjectTextOptions, InjectionStatus, RealtimeVoiceProvider, ReconfigureOptions,
 };
@@ -124,4 +125,68 @@ async fn expect_reconfigure(listener: tokio::net::TcpListener) {
     );
     started(&mut new, "new").await;
     close(&mut new).await;
+}
+
+#[tokio::test]
+async fn the_delegation_policy_follows_the_prompt_and_the_tools() {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let policy = LiveDelegationPolicy {
+        guidance: Some("Be patient.".into()),
+        ..Default::default()
+    };
+    let mut config = OpenAiLiveConfig::integrator("offline");
+    config.base_url = format!("ws://{}", listener.local_addr().unwrap());
+    config.delegation_policy = Some(policy.clone());
+    let provider = OpenAILiveProvider::new(config).unwrap();
+    let first = options().tools.unwrap();
+    let second = vec![json!({"name":"changed","description":"Another tool."})];
+    let expected = [policy.render(&second), {
+        let policy = policy.render(&second);
+        format!("New prompt.\n\n{policy}")
+    }];
+    let prompt = options().system_prompt.unwrap();
+    let start = format!("{prompt}\n\n{}", policy.render(&first));
+    let server = tokio::spawn(async move {
+        let (mut socket, message) = accept(&listener).await;
+        assert_eq!(message["session"]["instructions"], start);
+        started(&mut socket, "id").await;
+        for text in expected {
+            let mut received = String::new();
+            while received.len() < text.len() {
+                let append = read(&mut socket).await;
+                assert_eq!(append["type"], "session.instructions.append");
+                received.push_str(append["content"].as_str().unwrap());
+            }
+            assert_eq!(received, text);
+        }
+        close(&mut socket).await;
+    });
+    let session = session();
+    provider
+        .connect(Arc::clone(&session), &options())
+        .await
+        .unwrap();
+    for update in [
+        ReconfigureOptions {
+            tools: Some(first),
+            ..Default::default()
+        },
+        ReconfigureOptions {
+            tools: Some(second),
+            ..Default::default()
+        },
+        ReconfigureOptions {
+            system_prompt: Some("New prompt.".into()),
+            ..Default::default()
+        },
+    ] {
+        provider
+            .reconfigure(Arc::clone(&session), &update)
+            .await
+            .unwrap();
+    }
+    provider.close().await.unwrap();
+    server.await.unwrap();
 }

@@ -7,6 +7,7 @@ mod catalog;
 mod config;
 mod connection;
 mod events;
+mod policy;
 mod reconfigure;
 mod socket;
 
@@ -14,6 +15,7 @@ use bytes::Bytes;
 use callbacks::Callbacks;
 pub use config::{HostedReasoning, IntegratorReasoning, LiveReasoning, OpenAiLiveConfig};
 use connection::Connection;
+pub use policy::LiveDelegationPolicy;
 use roomkit::{
     ChannelError,
     voice::{VoiceFuture, VoiceSession},

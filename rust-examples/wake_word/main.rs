@@ -56,7 +56,7 @@ use conversation::{Assistant, Role};
 use ear::{CtrlC, Ear};
 use roomkit::ChannelError;
 use roomkit_mcp::McpToolProvider;
-use roomkit_providers_openai::live::{OpenAILiveProvider, OpenAiLiveConfig};
+use roomkit_providers_openai::live::{LiveDelegationPolicy, OpenAILiveProvider, OpenAiLiveConfig};
 use roomkit_realtime::RealtimeVoiceChannelOptions;
 use std::{env, sync::Arc, time::Duration};
 
@@ -83,32 +83,17 @@ const BACKEND_PROMPT: &str = "You act for a voice assistant during a live call. 
     call hang_up at once, without asking for confirmation. \
     Never call it for any other reason.";
 
-/// What the model that speaks is told. It has no tools: it reads here what the backend
-/// can do, under the headings OpenAI gives for `gpt-live-1.1`, and hands the work over.
-fn instructions(style: &str, music: bool) -> String {
-    let (tools, requests, manners) = if music {
-        (spotify::CAPABILITY, spotify::REQUESTS, spotify::MANNERS)
-    } else {
-        ("", "", "")
-    };
-    format!(
-        "{PROMPT}\n\n\
-        Personality, which is only how you sound and never replaces the work below:\n\
-        {style}\nStay brief.\n\n\
-        Delegation policy:\n\
-        Backend tools:\n\
-        - Call: hang up. Nothing else ends the call, not even a goodbye.\n\
-        {tools}\n\
-        Delegate to the backend when:\n\
-        - The user asks to hang up, says goodbye, is done or will call back later.\n\
-        {requests}\
-        - The user says that something has not happened. Delegate it again.\n\n\
-        Do not delegate when:\n\
-        - The user greets you or makes conversation.\n\n\
-        Delegate to the backend before you say anything about the request. \
-        Never say that you are doing something you have not delegated. \
-        Do not guess the result while waiting.{manners}"
-    )
+/// What the model that speaks is told of that one, beside its personality.
+fn policy() -> LiveDelegationPolicy {
+    LiveDelegationPolicy {
+        backend_tools: Some(vec![
+            "Call: hang up. Nothing else ends the call, not even a goodbye.".into(),
+        ]),
+        delegate_when: vec![
+            "The user asks to hang up, says goodbye, is done or will call back later.".into(),
+        ],
+        ..Default::default()
+    }
 }
 
 #[tokio::main]
@@ -156,14 +141,16 @@ async fn run(
 ) -> Result<(), ChannelError> {
     let style = env::var("VOICE_STYLE").unwrap_or_else(|_| STYLE.into());
     let mut role = Role {
-        prompt: instructions(&style, spotify.is_some()),
+        prompt: format!("{PROMPT}\n\n{style}\nStay brief."),
         ..Role::default()
     };
+    let mut policy = policy();
     let mut backend_prompt = BACKEND_PROMPT.to_owned();
     if let Some(server) = spotify {
-        spotify::add_to(&mut role, server)?;
+        spotify::add_to(&mut role, &mut policy, server)?;
         backend_prompt.push_str(spotify::BACKEND_PROMPT);
     }
+    config.delegation_policy = Some(policy);
     if env::var_os("OPENAI_REASONING_MODEL").is_none() {
         config.delegation.model = BACKEND.into();
     }

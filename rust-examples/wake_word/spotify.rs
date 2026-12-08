@@ -5,6 +5,7 @@ use roomkit_mcp::{
     AsToolHandlerOptions, CallToolResultOptions, FromCommandOptions, McpEnvironment,
     McpToolProvider,
 };
+use roomkit_providers_openai::live::LiveDelegationPolicy;
 use serde_json::Value;
 use std::{collections::BTreeMap, env, ffi::OsString, sync::Arc, time::Duration};
 
@@ -22,13 +23,13 @@ const TOOLS: [&str; 8] = [
     "get_devices",
 ];
 /// For the model that speaks: what the backend can do.
-pub(super) const CAPABILITY: &str = "- Music: find and play anything on the user's Spotify, pause, \
-    skip, change the volume, say what is playing.\n";
+const CAPABILITY: &str = "Music: find and play anything on the user's Spotify, pause, skip, \
+    change the volume, say what is playing.";
 /// When to hand it over.
-pub(super) const REQUESTS: &str = "- The user wants music, even vaguely, or wants it louder, \
-    quieter, changed or stopped. Do not ask what or how much: the backend chooses.\n";
+const REQUESTS: &str = "The user wants music, even vaguely, or wants it louder, quieter, changed \
+    or stopped. Do not ask what or how much: the backend chooses.";
 /// How to behave around it.
-pub(super) const MANNERS: &str = " Once music plays or obeys, say nothing more. \
+const MANNERS: &str = "Once music plays or obeys, say nothing more. \
     If it failed, say why in one short sentence. \
     You may hear the music itself: never answer lyrics.";
 /// Added for the model that works behind it.
@@ -97,8 +98,18 @@ pub(super) async fn sign_in(server: &McpToolProvider) -> Result<String, ChannelE
     Ok(text.to_owned())
 }
 
-/// Give the assistant these tools.
-pub(super) fn add_to(role: &mut Role, server: &McpToolProvider) -> Result<(), ChannelError> {
+/// Give the assistant these tools, and tell the model that speaks about them.
+pub(super) fn add_to(
+    role: &mut Role,
+    policy: &mut LiveDelegationPolicy,
+    server: &McpToolProvider,
+) -> Result<(), ChannelError> {
+    policy
+        .backend_tools
+        .get_or_insert_default()
+        .push(CAPABILITY.into());
+    policy.delegate_when.push(REQUESTS.into());
+    policy.guidance = Some(MANNERS.into());
     let tools = server.get_tools_as_dicts()?;
     role.tools
         .extend(tools.into_iter().map(|tool| serde_json::json!(tool)));

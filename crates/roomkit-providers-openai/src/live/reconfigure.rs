@@ -1,4 +1,4 @@
-use super::{OpenAILiveProvider, Result, append, config::format_tools};
+use super::{OpenAILiveProvider, Result, append, config::format_tools, policy::joined};
 use roomkit::voice::VoiceSession;
 use roomkit_realtime::{ConnectOptions, ReconfigureOptions};
 use serde_json::json;
@@ -47,12 +47,17 @@ impl OpenAILiveProvider {
             s.renegotiate();
             return self.open(s, &next).await;
         }
-        if next.system_prompt != saved.system_prompt {
+        let policy = self.config.policy(&next);
+        let prompt = next
+            .system_prompt
+            .as_deref()
+            .filter(|_| next.system_prompt != saved.system_prompt);
+        if prompt.is_some() || policy != self.config.policy(&saved) {
             append::send(
                 &c,
                 "session.instructions.append",
                 append::Context::Instructions,
-                next.system_prompt.as_deref().unwrap_or_default(),
+                &joined(prompt, policy),
             )
             .await?;
             saved.system_prompt.clone_from(&next.system_prompt);
