@@ -146,6 +146,9 @@ impl AecProvider for WebRtcAecProvider {
             lock(stream).set_active(active);
         }
     }
+    fn supports_stream_activity(&self) -> bool {
+        true
+    }
     fn set_stream_active(&self, key: &str, active: bool) {
         let mut streams = lock(&self.streams);
         if !streams.closed {

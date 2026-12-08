@@ -115,6 +115,7 @@ fn irregular_blocks_bypass_and_reopening_keep_the_capture_format() {
 #[test]
 fn stream_activation_overrides_the_default_until_the_next_global_change() {
     let engine = WebRtcAecProvider::default();
+    assert!(engine.supports_stream_activity());
     let raw = frame(vec![800; 17], 24_000);
     engine.set_active(false);
     engine.set_stream_active("A", true);

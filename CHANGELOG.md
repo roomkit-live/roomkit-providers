@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The WebRTC acoustic echo canceller advertises per-stream bypass. A second microphone session can keep its filter active when the first stops playback.
+
 - The local audio backend reports native echo cancellation when a capture canceller is configured.
 
 - `SherpaOnnxWakeWordDetector` waits for French phrases chosen at run time, without training. The new `wake_word` example listens locally, opens a GPT-Live call when it hears the phrase, and can play music on Spotify through an MCP server.
