@@ -54,6 +54,11 @@ each session the PCM actually rendered by the device, including priming and
 silence, converted to the microphone rate. Captured audio reaches that
 session after processing. A shared microphone's replay buffer retains raw PCM.
 
+The canceller runs for the whole session, also while the microphone is muted,
+gated or half-duplex. If the application falls behind the devices and audio is
+dropped, silence replaces what only one side lost. The echo of the next reply
+is then cancelled as before.
+
 Enable `webrtc-agc` for standalone WebRTC AGC2 through the RoomKit pipeline.
 Pass `Arc::new(WebRtcAgcProvider::default())` as `AudioPipelineConfig.agc`.
 The adaptive digital controller uses Sonora's default speech and noise settings and its limiter.

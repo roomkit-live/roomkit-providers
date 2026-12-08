@@ -6,7 +6,10 @@ use roomkit::{
     voice::{AecProvider, AudioFrame, pipeline::PcmRateConverter},
 };
 use std::{
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
@@ -14,10 +17,15 @@ pub(super) struct EchoStream {
     engine: Arc<dyn AecProvider>,
     stream: String,
     rate: u32,
+    output_rate: u32,
     state: Mutex<Option<State>>,
+    // Device samples that never reached the canceller, each at its own rate.
+    lost_reference: AtomicU64,
+    lost_capture: AtomicU64,
 }
 struct State {
     started: bool,
+    missing: i64,
     resampler: Option<PcmRateConverter>,
     playout_delay: Option<Duration>,
 }
@@ -35,17 +43,54 @@ impl EchoStream {
             engine,
             stream,
             rate,
+            output_rate,
+            lost_reference: AtomicU64::new(0),
+            lost_capture: AtomicU64::new(0),
             state: Mutex::new(Some(State {
                 resampler,
                 started: false,
+                missing: 0,
                 playout_delay: None,
             })),
         })
     }
-    pub(super) fn reference(&self, bytes: Bytes, delay: Option<Duration>) {
+    pub(super) fn lose_reference(&self, pcm: &[u8]) {
+        self.lost_reference
+            .fetch_add(pcm.len() as u64 / 2, Ordering::Relaxed);
+    }
+    pub(super) fn lose_capture(&self, pcm: &[u8]) {
+        self.lost_capture
+            .fetch_add(pcm.len() as u64 / 2, Ordering::Relaxed);
+    }
+    /// How many more samples the reference has lost than the capture, at the capture
+    /// rate. Read when a block is queued, it counts the losses that came before it.
+    pub(super) fn missing(&self) -> i64 {
+        let reference = self.lost_reference.load(Ordering::Relaxed);
+        let reference = reference * u64::from(self.rate) / u64::from(self.output_rate);
+        reference.cast_signed() - self.lost_capture.load(Ordering::Relaxed).cast_signed()
+    }
+    /// Silence stands in for what one side lost and the other did not: the canceller
+    /// cannot follow a delay that moves.
+    fn keep_in_step(&self, state: &mut State, missing: i64) {
+        let owed = missing - std::mem::replace(&mut state.missing, missing);
+        if owed != 0 {
+            let silence = self.silence(owed.unsigned_abs());
+            if owed > 0 {
+                self.engine.feed_reference(&silence, &self.stream);
+            } else {
+                self.engine.process(silence, &self.stream);
+            }
+        }
+    }
+    fn silence(&self, samples: u64) -> AudioFrame {
+        let bytes = usize::try_from(samples * 2).unwrap_or_default();
+        self.frame(vec![0; bytes].into())
+    }
+    pub(super) fn reference(&self, bytes: Bytes, delay: Option<Duration>, missing: i64) {
         let mut state = lock(&self.state);
         let Some(state) = state.as_mut() else { return };
         self.start(state);
+        self.keep_in_step(state, missing);
         state.playout_delay = delay;
         let data = match &mut state.resampler {
             Some(r) => match r.push(bytes) {
@@ -61,12 +106,13 @@ impl EchoStream {
             self.engine.feed_reference(&self.frame(data), &self.stream);
         }
     }
-    pub(super) fn process(&self, data: Bytes, age: Option<Duration>) -> Bytes {
+    pub(super) fn process(&self, data: Bytes, age: Option<Duration>, missing: i64) -> Bytes {
         let mut state = lock(&self.state);
         let Some(state) = state.as_mut() else {
             return data;
         };
         self.start(state);
+        self.keep_in_step(state, missing);
         let mut frame = self.frame(data);
         if let (Some(output), Some(input)) = (state.playout_delay, age) {
             let delay = u64::try_from((output + input).as_millis()).unwrap_or(u64::MAX);

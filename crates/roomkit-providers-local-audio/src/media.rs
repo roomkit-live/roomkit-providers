@@ -1,6 +1,6 @@
 //! Bridge device callbacks to RoomKit without running application code on a device thread.
 use super::{
-    delivery::{self, Capture, Observers, Playback, Recipient},
+    delivery::{self, Capture, Listener, Observers, Playback, Recipient},
     lock,
     options::LocalAudioOptions,
     speaker::Speaker,
@@ -35,6 +35,11 @@ impl Peer {
             Arc::clone(&self.active),
             self.echo.clone(),
         )
+    }
+    /// Muted, gated or half-duplex, the session hears nothing and its canceller goes on:
+    /// paused, it would let the next response through (RFC §12.3.4).
+    fn listener(&self, open: bool) -> Option<Listener> {
+        Listener::new(self.recipient(), open && !self.muted && !self.gated)
     }
 }
 
@@ -229,28 +234,56 @@ impl Media {
     }
     pub(super) fn capture(&self, data: Bytes, age: Option<Duration>) {
         let state = lock(&self.state);
-        if state.failed || (self.half_duplex && state.playing()) {
+        if state.failed {
             return;
         }
-        let peers: Vec<_> = state
+        let open = !(self.half_duplex && state.playing());
+        let listeners: Vec<_> = state
             .peers
             .iter()
-            .filter(|p| !p.muted && !p.gated)
-            .map(Peer::recipient)
+            .filter_map(|peer| peer.listener(open))
             .collect();
         drop(state);
-        self.enqueue(peers, data, age);
+        self.enqueue(listeners, data, age);
     }
-    pub(super) fn subscribed_recipient(&self, recipient: &Recipient) -> Option<Recipient> {
+    pub(super) fn enqueue(&self, listeners: Vec<Listener>, data: Bytes, age: Option<Duration>) {
+        if !listeners.is_empty() {
+            self.hand_over(Capture::Microphone(listeners, data, age));
+        }
+    }
+    fn hand_over(&self, event: Capture) {
+        use mpsc::error::TrySendError::{Closed, Full};
+        if let Err(Full(lost) | Closed(lost)) = self.capture.try_send(event) {
+            self.lose(&lost);
+        }
+    }
+    /// What a device played or captured and the canceller will not see.
+    pub(super) fn lose(&self, event: &Capture) {
+        match event {
+            Capture::Microphone(listeners, pcm, _) => {
+                for listener in listeners {
+                    listener.lose(pcm);
+                }
+            }
+            Capture::Reference(streams, pcm, _) => {
+                for (echo, _) in streams {
+                    echo.lose_reference(pcm);
+                }
+            }
+        }
+        self.note_dropped_input();
+    }
+    pub(super) fn subscribed_listener(&self, recipient: &Recipient) -> Option<Listener> {
         let state = lock(&self.state);
-        if state.failed || (self.half_duplex && state.playing()) {
+        if state.failed {
             return None;
         }
+        let open = !(self.half_duplex && state.playing());
         state
             .peers
             .iter()
-            .find(|p| Arc::ptr_eq(&p.active, &recipient.1) && !p.muted && !p.gated)
-            .map(Peer::recipient)
+            .find(|p| Arc::ptr_eq(&p.active, &recipient.1))
+            .and_then(|peer| peer.listener(open))
     }
     pub(super) fn retain_source(
         &self,
@@ -269,21 +302,15 @@ impl Media {
     pub(super) async fn replay(&self, peer: &Recipient, bytes: Bytes) {
         peer.replay(bytes, &self.observers).await;
     }
-    pub(super) fn enqueue(&self, peers: Vec<Recipient>, data: Bytes, age: Option<Duration>) {
-        if !peers.is_empty()
-            && self
-                .capture
-                .try_send(Capture::Microphone(peers, data, age))
-                .is_err()
-        {
-            self.note_dropped_input();
-        }
-    }
     pub(super) fn note_dropped_input(&self) {
         warn_on_drop(
             &self.dropped_input,
             "microphone receiver is behind the device",
         );
+    }
+    #[cfg(test)]
+    pub(super) fn lost_input(&self) -> u64 {
+        self.dropped_input.load(Ordering::Relaxed)
     }
     pub(super) fn render(&self, output: &mut [i16], delay: Option<Duration>) {
         let mut state = lock(&self.state);
@@ -311,14 +338,12 @@ impl Media {
                 .peers
                 .iter()
                 .filter_map(|peer| peer.echo.clone())
+                .map(|echo| {
+                    let missing = echo.missing();
+                    (echo, missing)
+                })
                 .collect();
-            if self
-                .capture
-                .try_send(Capture::Reference(streams, data.clone(), delay))
-                .is_err()
-            {
-                self.note_dropped_input();
-            }
+            self.hand_over(Capture::Reference(streams, data.clone(), delay));
         }
         let listeners = if report_physical {
             state

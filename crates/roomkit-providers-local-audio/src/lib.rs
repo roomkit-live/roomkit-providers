@@ -12,6 +12,8 @@ mod webrtc;
 #[cfg(feature = "webrtc-aec")]
 pub use webrtc::WebRtcAecProvider;
 #[cfg(test)]
+mod echo_step_tests;
+#[cfg(test)]
 mod echo_tests;
 mod hardware;
 mod media;

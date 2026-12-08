@@ -1,5 +1,9 @@
 //! Attach a session to an external microphone and replay before provider connect.
-use super::{delivery::Recipient, lock, media::Media};
+use super::{
+    delivery::{Capture, Listener, Recipient},
+    lock,
+    media::Media,
+};
 use bytes::Bytes;
 use roomkit::{
     ChannelError,
@@ -10,21 +14,18 @@ use roomkit::{
 };
 use std::sync::{Arc, Mutex, Weak};
 
-pub(super) struct Subscription {
-    handle: CaptureSubscription,
-    worker: Option<tokio::task::JoinHandle<()>>,
-}
+/// Blocks captured during a replay that wait for its end.
+const WAITING: usize = 64;
+
+pub(super) struct Subscription(CaptureSubscription);
 impl Drop for Subscription {
     fn drop(&mut self) {
-        self.handle.unsubscribe();
-        if let Some(worker) = self.worker.take() {
-            worker.abort();
-        }
+        self.0.unsubscribe();
     }
 }
 pub(super) struct Replay {
     backlog: Vec<(Recipient, Bytes)>,
-    ready: tokio::sync::oneshot::Sender<()>,
+    input: Arc<Input>,
     recipient: Recipient,
     media: Arc<Media>,
 }
@@ -57,41 +58,53 @@ impl Replay {
         if !self.recipient.1.load(std::sync::atomic::Ordering::Acquire) {
             return Err("capture session detached during replay".into());
         }
-        self.ready
-            .send(())
-            .map_err(|()| "capture session detached during replay")?;
+        self.input.go_live(&self.media);
         pending.committed = true;
         Ok(())
     }
 }
+type Block = (Listener, Bytes, Option<std::time::Duration>);
+/// Where captured audio goes: the source's backlog first, then what is said while it is
+/// replayed, then the queue the speaker's reference takes, in the order of the devices.
+enum Handoff {
+    Backlog(Vec<(Recipient, Bytes)>),
+    Waiting(Vec<Block>),
+    Live,
+}
 struct Input {
     media: Weak<Media>,
     recipient: Recipient,
-    // Only accept's replay uses this queue. After that, capture uses the device's bounded handoff.
-    pending: Mutex<Option<Vec<(Recipient, Bytes)>>>,
-    live: tokio::sync::mpsc::Sender<(Recipient, Bytes, Option<std::time::Duration>)>,
+    handoff: Mutex<Handoff>,
 }
 impl Input {
     fn capture(&self, frame: &AudioFrame) {
         let Some(media) = self.media.upgrade() else {
             return;
         };
-        let Some(peer) = media.subscribed_recipient(&self.recipient) else {
+        let Some(listener) = media.subscribed_listener(&self.recipient) else {
             return;
         };
         let data = mono(frame);
-        let mut pending = lock(&self.pending);
-        if let Some(batch) = pending.as_mut() {
-            batch.push((peer, data));
-        } else {
-            drop(pending);
-            let age = frame
-                .metadata
-                .get("capture_latency_us")
-                .and_then(serde_json::Value::as_u64)
-                .map(std::time::Duration::from_micros);
-            if self.live.try_send((peer, data, age)).is_err() {
-                media.note_dropped_input();
+        let age = frame
+            .metadata
+            .get("capture_latency_us")
+            .and_then(serde_json::Value::as_u64)
+            .map(std::time::Duration::from_micros);
+        match &mut *lock(&self.handoff) {
+            Handoff::Backlog(batch) if listener.heard => batch.push((listener.peer, data)),
+            Handoff::Backlog(_) => {}
+            Handoff::Waiting(blocks) if blocks.len() < WAITING => {
+                blocks.push((listener, data, age));
+            }
+            Handoff::Waiting(_) => media.lose(&Capture::Microphone(vec![listener], data, age)),
+            Handoff::Live => media.enqueue(vec![listener], data, age),
+        }
+    }
+    fn go_live(&self, media: &Media) {
+        let mut handoff = lock(&self.handoff);
+        if let Handoff::Waiting(blocks) = std::mem::replace(&mut *handoff, Handoff::Live) {
+            for (listener, data, age) in blocks {
+                media.enqueue(vec![listener], data, age);
             }
         }
     }
@@ -123,12 +136,10 @@ pub(super) fn attach(
     source: &dyn AudioCaptureSource,
 ) -> Result<Replay, ChannelError> {
     let session = &recipient.0;
-    let (live, mut receiver) = tokio::sync::mpsc::channel(64);
     let input = Arc::new(Input {
-        live,
         media: Arc::downgrade(media),
         recipient: recipient.clone(),
-        pending: Mutex::new(Some(Vec::new())),
+        handoff: Mutex::new(Handoff::Backlog(Vec::new())),
     });
     let callback = Arc::clone(&input);
     let sub = source.subscribe(
@@ -138,28 +149,15 @@ pub(super) fn attach(
             name: Some(format!("session:{}", session.id)),
         },
     )?;
-    let mut subscription = Subscription {
-        handle: sub,
-        worker: None,
+    let backlog = match std::mem::replace(&mut *lock(&input.handoff), Handoff::Waiting(Vec::new()))
+    {
+        Handoff::Backlog(batch) => batch,
+        Handoff::Waiting(_) | Handoff::Live => Vec::new(),
     };
-    let backlog = lock(&input.pending).take().unwrap_or_default();
-    let (ready, gate) = tokio::sync::oneshot::channel();
-    let output = Arc::downgrade(media);
-    subscription.worker = Some(tokio::spawn(async move {
-        if gate.await.is_err() {
-            return;
-        }
-        while let Some((peer, bytes, age)) = receiver.recv().await {
-            let Some(media) = output.upgrade() else {
-                break;
-            };
-            media.enqueue(vec![peer], bytes, age);
-        }
-    }));
-    media.retain_source(session, subscription)?;
+    media.retain_source(session, Subscription(sub))?;
     Ok(Replay {
         backlog,
-        ready,
+        input,
         recipient,
         media: Arc::clone(media),
     })

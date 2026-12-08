@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- With a canceller on the local audio backend, the assistant no longer hears itself for two to three seconds after the microphone is unmuted, or after the application falls behind the devices. The canceller now runs while the microphone is muted, gated or half-duplex, and a dropped block no longer shifts the echo from its reference.
+
 - `roomkit-providers-local-models` finds and downloads the local models of the speech providers, without Python. The `roomkit-local-models` program does the same from a terminal. Both use RoomKit's model directory, so a model already downloaded with Python is found.
 
 - The WebRTC acoustic echo canceller advertises per-stream bypass. A second microphone session can keep its filter active when the first stops playback.

@@ -24,10 +24,32 @@ pub(super) struct Recipient(
     pub(super) Arc<AtomicBool>,
     pub(super) Option<Arc<super::echo::EchoStream>>,
 );
+/// Who a captured block is for. A canceller hears the blocks its session does not.
+pub(super) struct Listener {
+    pub(super) peer: Recipient,
+    pub(super) heard: bool,
+    missing: i64,
+}
+impl Listener {
+    /// `None` when nothing reads this block.
+    pub(super) fn new(peer: Recipient, heard: bool) -> Option<Self> {
+        let missing = peer.2.as_ref().map(|echo| echo.missing());
+        (heard || missing.is_some()).then(|| Self {
+            peer,
+            heard,
+            missing: missing.unwrap_or_default(),
+        })
+    }
+    pub(super) fn lose(&self, pcm: &[u8]) {
+        if let Some(echo) = &self.peer.2 {
+            echo.lose_capture(pcm);
+        }
+    }
+}
 pub(super) enum Capture {
-    Microphone(Vec<Recipient>, Bytes, Option<std::time::Duration>),
+    Microphone(Vec<Listener>, Bytes, Option<std::time::Duration>),
     Reference(
-        Vec<Arc<super::echo::EchoStream>>,
+        Vec<(Arc<super::echo::EchoStream>, i64)>,
         Bytes,
         Option<std::time::Duration>,
     ),
@@ -52,9 +74,15 @@ pub(super) async fn capture(
     let process = async move {
         while let Some(event) = rx.recv().await {
             match event {
-                Capture::Microphone(peers, bytes, age) => {
-                    for peer in peers {
-                        if let Some(pcm) = peer.process(bytes.clone(), age)
+                Capture::Microphone(listeners, bytes, age) => {
+                    for Listener {
+                        peer,
+                        heard,
+                        missing,
+                    } in listeners
+                    {
+                        if let Some(pcm) = peer.process(bytes.clone(), age, missing)
+                            && heard
                             && tx.try_send((peer, pcm)).is_err()
                             && let Some(media) = media.upgrade()
                         {
@@ -63,8 +91,8 @@ pub(super) async fn capture(
                     }
                 }
                 Capture::Reference(streams, bytes, delay) => {
-                    for stream in streams {
-                        stream.reference(bytes.clone(), delay);
+                    for (stream, missing) in streams {
+                        stream.reference(bytes.clone(), delay, missing);
                     }
                 }
             }
@@ -78,12 +106,17 @@ pub(super) async fn capture(
     tokio::join!(process, notify);
 }
 impl Recipient {
-    fn process(&self, bytes: Bytes, age: Option<std::time::Duration>) -> Option<Bytes> {
+    fn process(
+        &self,
+        bytes: Bytes,
+        age: Option<std::time::Duration>,
+        missing: i64,
+    ) -> Option<Bytes> {
         if !self.1.load(Ordering::Acquire) {
             return None;
         }
         Some(match &self.2 {
-            Some(echo) => echo.process(bytes, age),
+            Some(echo) => echo.process(bytes, age, missing),
             None => bytes,
         })
     }
@@ -97,7 +130,8 @@ impl Recipient {
         }
     }
     pub(super) async fn replay(&self, bytes: Bytes, observers: &Observers) {
-        if let Some(bytes) = self.process(bytes, None) {
+        let missing = self.2.as_ref().map_or(0, |echo| echo.missing());
+        if let Some(bytes) = self.process(bytes, None, missing) {
             self.notify(bytes, observers).await;
         }
     }
