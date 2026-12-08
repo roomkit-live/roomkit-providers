@@ -14,15 +14,10 @@ pub(super) fn selected(local_vad: bool) -> Result<Option<Arc<dyn TurnDetector>>,
 }
 #[cfg(feature = "smart-turn")]
 fn open() -> Result<Arc<dyn TurnDetector>, ChannelError> {
+    use roomkit_providers_local_models::local_model_config;
     use roomkit_providers_smart_turn::{SmartTurnConfig, SmartTurnDetector};
-    let model = super::model_cache()?.join("smart-turn-v3.2-cpu/smart-turn-v3.2-cpu.onnx");
-    if !model.is_file() {
-        return Err(
-            "install the model with python -m roomkit.local_models download smart-turn-v3.2-cpu"
-                .into(),
-        );
-    }
-    let mut config = SmartTurnConfig::new(model);
+    let model = local_model_config("smart-turn-v3.2-cpu", "smart-turn", None)?;
+    let mut config = SmartTurnConfig::new(model.path("model_path")?);
     if let Ok(threshold) = env::var("SMART_TURN_THRESHOLD") {
         config.threshold = threshold.parse()?;
     }

@@ -15,9 +15,9 @@ name = "shared"
 path = "shared/lib.rs"
 
 [features]
-nemotron = ["dep:roomkit-providers-nemotron"]
-smart-turn = ["dep:roomkit-providers-smart-turn"]
-sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts"]
+nemotron = ["dep:roomkit-providers-nemotron", "dep:roomkit-providers-local-models"]
+smart-turn = ["dep:roomkit-providers-smart-turn", "dep:roomkit-providers-local-models"]
+sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts", "dep:roomkit-providers-local-models"]
 local-audio = ["dep:roomkit-providers-local-audio", "dep:terminal_size", "dep:unicode-width"]
 webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
 webrtc-agc = ["local-audio", "roomkit-providers-local-audio/webrtc-agc"]
@@ -25,6 +25,7 @@ webrtc-agc = ["local-audio", "roomkit-providers-local-audio/webrtc-agc"]
 [dependencies]
 terminal_size = { version = "0.4", optional = true }
 unicode-width = { version = "0.2", optional = true }
+roomkit-providers-local-models = { path = "../crates/roomkit-providers-local-models", optional = true }
 roomkit-providers-nemotron = { path = "../crates/roomkit-providers-nemotron", optional = true }
 roomkit-providers-smart-turn = { path = "../crates/roomkit-providers-smart-turn", optional = true }
 base64.workspace = true

@@ -2,7 +2,7 @@
 
 Run Pipecat's Smart Turn v3.2 CPU model in-process after local speech recognition. A short pause can keep the caller's turn open until the next utterance. RoomKit handles the silence wait and interruptions.
 
-Install the CPU export with `python -m roomkit.local_models download smart-turn-v3.2-cpu`, or supply the path to the [model](https://huggingface.co/pipecat-ai/smart-turn-v3). The crate links the same CPU ONNX Runtime as the RoomKit Sherpa providers.
+Install the CPU export with `cargo run --release --locked -p roomkit-providers-local-models -- download smart-turn-v3.2-cpu`, or supply the path to the [model](https://huggingface.co/pipecat-ai/smart-turn-v3). The crate links the same CPU ONNX Runtime as the RoomKit Sherpa providers.
 
 ```rust
 use std::sync::Arc;

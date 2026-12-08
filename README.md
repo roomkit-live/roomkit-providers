@@ -257,6 +257,7 @@ provider.
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
+| [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |
 | [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-elasticemail` | The Elastic Email provider (`ElasticEmail`): a room's message sent as the form of the v2 API, its configuration (`ElasticEmailConfig`), and the wire cases it replays |
@@ -371,7 +372,6 @@ To open a call with a spoken phrase, try the [wake word example](rust-examples/w
 A local French recognizer waits for the phrase, and GPT-Live hears nothing before it:
 
 ```sh
-python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06
 cargo run --release --locked -p roomkit-providers-examples --features webrtc-aec,sherpa-onnx --example wake_word -- "salut marcel"
 ```
 
@@ -379,8 +379,8 @@ Say “Salut Marcel, quelle est la capitale du Canada ?” in one breath. The ca
 what follows. It ends when you say goodbye or have not spoken for 30 seconds (`QUIET_SECONDS`), and
 the recognizer listens again. `OPENAI_LIVE_VOICE` selects the voice and `VOICE_STYLE` describes how
 it should sound. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` to ask
-for music too. The example's header explains how to create them. The weights of the recognizer
-are for [noncommercial use](crates/roomkit-providers-sherpa-onnx/README.md#wake-phrases).
+for music too. The example's header explains how to create them. The first run downloads the
+recognizer (57 MB), whose weights are for [noncommercial use](crates/roomkit-providers-sherpa-onnx/README.md#wake-phrases).
 
 For a photo conversation on OpenAI Realtime, use a headset and a local PNG or JPEG:
 
@@ -492,7 +492,7 @@ list items a spoken pause. For llama.cpp, the example also removes inline `<thin
 
 Set `VOICE_TRACE_TEXT=1` with `--profile` to show the microphone transcript accepted for each turn (`STT`) and the streamed reply text passed to synthesis (`LLM -> TTS`). Each speaker stream has its own ID. Text is printed in short lines as synthesis consumes it, including unfinished text when a reply is interrupted.
 
-Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural speech detection after echo cancellation and optional denoising. TEN-VAD uses the same native Sherpa-ONNX build as Kroko. Install its model with `python -m roomkit.local_models download ten-vad`.
+Set `VOICE_VAD=energy` for energy-based detection or `VOICE_VAD=ten` for neural speech detection after echo cancellation and optional denoising. TEN-VAD uses the same native Sherpa-ONNX build as Kroko. Install its model with `cargo run --release --locked -p roomkit-providers-local-models -- download ten-vad`.
 For TEN-VAD, `TEN_VAD_THRESHOLD=0.5` raises the speech probability required for onset from its default of 0.35.
 The local detector ends a turn after 500 ms of silence. Each utterance opens its own recognition stream.
 In `--profile`, “Local speech start” and “Local speech end” mark the boundaries used by the channel.

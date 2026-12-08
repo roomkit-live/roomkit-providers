@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 #[cfg(feature = "sherpa-onnx")]
 use {
+    roomkit_providers_local_models::local_model_config,
     roomkit_providers_sherpa_onnx::{SherpaOnnxSttConfig, SherpaOnnxSttProvider},
     std::{
         env,
@@ -18,19 +19,11 @@ pub(super) fn open() -> Result<Arc<dyn SttProvider>, ChannelError> {
     let (mut config, directory) = match selected.as_str() {
         "kroko-fr" => (
             SherpaOnnxSttConfig::kroko_fr()?,
-            catalog_dir(
-                dir,
-                "zipformer-fr-kroko-2025-08-06",
-                "sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06",
-            )?,
+            catalog_dir(dir, "zipformer-fr-kroko-2025-08-06")?,
         ),
         "nemotron" => (
             SherpaOnnxSttConfig::from_json(include_str!("models/nemotron.json"))?,
-            catalog_dir(
-                dir,
-                "nemotron-3.5-asr-streaming-0.6b-560ms-int8",
-                "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11",
-            )?,
+            catalog_dir(dir, "nemotron-3.5-asr-streaming-0.6b-560ms-int8")?,
         ),
         file => {
             let path = Path::new(file);
@@ -55,23 +48,11 @@ pub(super) fn open() -> Result<Arc<dyn SttProvider>, ChannelError> {
 }
 
 #[cfg(feature = "sherpa-onnx")]
-fn catalog_dir(
-    directory: Option<PathBuf>,
-    id: &str,
-    export: &str,
-) -> Result<PathBuf, ChannelError> {
-    if let Some(path) = directory {
-        return Ok(path);
+fn catalog_dir(directory: Option<PathBuf>, name: &str) -> Result<PathBuf, ChannelError> {
+    match directory {
+        Some(path) => Ok(path),
+        None => Ok(local_model_config(name, "sherpa-onnx-stt", None)?.directory),
     }
-    let path = super::model_cache()?.join(id).join(export);
-    if !path.is_dir() {
-        return Err(format!(
-            "missing model at {}: install with python -m roomkit.local_models download {id}",
-            path.display()
-        )
-        .into());
-    }
-    Ok(path)
 }
 
 #[cfg(not(feature = "sherpa-onnx"))]

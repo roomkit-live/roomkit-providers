@@ -36,20 +36,6 @@ use roomkit::{
 use roomkit_providers_local_audio::LocalAudioBackend;
 use std::{env, sync::Arc};
 
-#[cfg(any(feature = "sherpa-onnx", feature = "smart-turn", feature = "nemotron"))]
-fn model_cache() -> Result<std::path::PathBuf, ChannelError> {
-    use std::path::PathBuf;
-    env::var_os("ROOMKIT_MODELS_DIR")
-        .map(PathBuf::from)
-        .or_else(|| {
-            env::var_os("XDG_CACHE_HOME")
-                .map(PathBuf::from)
-                .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".cache")))
-                .map(|p| p.join("roomkit/models"))
-        })
-        .ok_or_else(|| "set ROOMKIT_MODELS_DIR to the RoomKit model cache".into())
-}
-
 #[tokio::main]
 async fn main() -> Result<(), ChannelError> {
     let args: Vec<_> = env::args_os().skip(1).collect();

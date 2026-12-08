@@ -1,0 +1,35 @@
+[package]
+name = "roomkit-providers-local-models"
+description = "Find and download the local models RoomKit's providers run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[[bin]]
+name = "roomkit-local-models"
+path = "src/main.rs"
+
+[dependencies]
+# The archives sherpa-onnx publishes its models in.
+bzip2 = "0.6"
+tar = { version = "0.4", default-features = false }
+roomkit-providers-http = { workspace = true }
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+# Where a model is built before it takes its place.
+tempfile = "3"
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["fs", "io-util", "macros", "rt"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net"] }
+
+[lints]
+workspace = true

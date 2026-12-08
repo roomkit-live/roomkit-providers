@@ -3,14 +3,15 @@ use roomkit::{ChannelError, VoiceChannelOptions};
 
 #[cfg(all(feature = "nemotron", feature = "sherpa-onnx"))]
 pub(super) fn options(profile: bool) -> Result<VoiceChannelOptions, ChannelError> {
-    use crate::{model_cache, sherpa};
+    use crate::sherpa;
     use roomkit::voice::pipeline::AudioPipelineConfig;
+    use roomkit_providers_local_models::default_models_dir;
     use roomkit_providers_nemotron::NemotronDiarizationProvider;
     use std::{env, path::PathBuf, sync::Arc};
     trace_activity(profile)?;
     let path = match env::var_os("NEMOTRON_DIAR_MODEL") {
         Some(path) => PathBuf::from(path),
-        None => model_cache()?.join("nemotron-3-diarization/nemotron3_diar_v3.onnx"),
+        None => default_models_dir()?.join("nemotron-3-diarization/nemotron3_diar_v3.onnx"),
     };
     let stage = NemotronDiarizationProvider::new(&path)
         .map_err(|e| format!("load Nemotron diarization from {}: {e}", path.display()))?;

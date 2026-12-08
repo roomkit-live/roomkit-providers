@@ -31,7 +31,7 @@ PYTHON_SOURCES := python tests/python examples benchmarks scripts/check-python.p
 	python-sendgrid-email-cases python-elasticemail-email-cases \
 	python-twilio-sms-cases python-sinch-sms-cases python-telnyx-sms-cases \
 	python-voicemeup-sms-cases \
-	python-openai-catalogue \
+	python-openai-catalogue python-local-models-catalogue \
 	python-anthropic-config python-anthropic-messages-cases python-anthropic-catalogue \
 	python-gemini-config python-gemini-cases python-gemini-catalogue \
 	python-gemini-image-cases python-gemini-interaction-fields \
@@ -406,6 +406,10 @@ python-gemini-image-cases:
 # scripts/gemini_capture_requirements.txt pins.
 python-gemini-interaction-fields:
 	$(PYTHON) scripts/generate_gemini_interaction_fields.py
+
+# Rewrites the catalogue of the local models, from RoomKit's Python.
+python-local-models-catalogue:
+	$(PYTHON) scripts/generate_local_models_catalogue.py
 
 # Rewrites the fixture of the JSON forms of RoomKit's Python `MistralConfig`.
 python-mistral-config:

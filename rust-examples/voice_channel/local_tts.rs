@@ -15,7 +15,9 @@ pub(super) fn open(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
     };
     let dir = match env::var_os("TTS_MODEL_DIR") {
         Some(dir) => PathBuf::from(dir),
-        None => super::model_cache()?.join(id).join(id),
+        None => roomkit_providers_local_models::default_models_dir()?
+            .join(id)
+            .join(id),
     };
     if !dir.is_dir() {
         return Err(format!(

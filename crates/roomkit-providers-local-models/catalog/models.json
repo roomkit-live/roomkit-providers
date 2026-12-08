@@ -1,0 +1,615 @@
+{
+ "generator": "scripts/generate_local_models_catalogue.py",
+ "roomkit_version": "0.120.0.dev0",
+ "roomkit_commit": "7cd33e607e72945876fa448bd6a3d26ed822adf9",
+ "roomkit_dirty": false,
+ "pins_file": "scripts/http_capture_requirements.txt",
+ "pins": {
+  "annotated-types": "0.8.0",
+  "anyio": "4.15.1",
+  "certifi": "2026.10.23",
+  "h11": "0.16.0",
+  "httpcore": "1.0.9",
+  "httpcore2": "2.17.1",
+  "httpx": "0.28.1",
+  "httpx2": "2.17.1",
+  "idna": "3.18",
+  "pydantic": "2.13.5",
+  "pydantic-core": "2.46.5",
+  "python": "3.13.3",
+  "pyyaml": "6.0.3",
+  "truststore": "0.10.4",
+  "typing-extensions": "4.16.0",
+  "typing-inspection": "0.4.4"
+ },
+ "models": [
+  {
+   "name": "zipformer-en-2023-06-26",
+   "kind": "sherpa-onnx-stt",
+   "description": "Streaming STT, EN, zipformer transducer (int8)",
+   "size_mb": 73,
+   "files": [
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+     "sha256": "563fde436d16cf7607cf408cd6b30909819d03162652ef389c2450ced3f45ac1"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/decoder-epoch-99-avg-1-chunk-16-left-128.onnx",
+     "sha256": "7bf787f90b194b307e5a4ad6a34fadb4e748304c35f78a8d66358a05b13ee6ef"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+     "sha256": "d944208d660d67c8d72cd2acaeac971fa5ceb8c80e76c1968148846fedd6e297"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-2023-06-26/resolve/672fbf1b30579d6585301139bb363f42a0ad4a24/tokens.txt",
+     "sha256": "49e3c2646595fd907228b3c6787069658f67b17377c60aeb8619c4551b2316fb"
+    }
+   ],
+   "paths": {
+    "encoder": "encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+    "decoder": "decoder-epoch-99-avg-1-chunk-16-left-128.onnx",
+    "joiner": "joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "settings": {
+    "mode": "transducer",
+    "language": "en"
+   },
+   "voices": []
+  },
+  {
+   "name": "zipformer-en-20M-2023-02-17",
+   "kind": "sherpa-onnx-stt",
+   "description": "Streaming STT, EN, small zipformer transducer (int8, 20M params)",
+   "size_mb": 44,
+   "files": [
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/resolve/d42f2d9f7ca24806fb667456a18a9f1b60f70d16/encoder-epoch-99-avg-1.int8.onnx",
+     "sha256": "3810755ce7c3ab26b42a8bcf39d191308fa27fb0f53358823ba46141d03b7eb3"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/resolve/d42f2d9f7ca24806fb667456a18a9f1b60f70d16/decoder-epoch-99-avg-1.int8.onnx",
+     "sha256": "21e2a2acd961b3ac72f55be2f10f1a285e1b0b0ba010d7c0b6eab141411b163c"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/resolve/d42f2d9f7ca24806fb667456a18a9f1b60f70d16/joiner-epoch-99-avg-1.int8.onnx",
+     "sha256": "e085d73b593cf9b0707f370dbd656d58327d3fe36d80d849202ef81df02cb01e"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-streaming-zipformer-en-20M-2023-02-17/resolve/d42f2d9f7ca24806fb667456a18a9f1b60f70d16/tokens.txt",
+     "sha256": "49e3c2646595fd907228b3c6787069658f67b17377c60aeb8619c4551b2316fb"
+    }
+   ],
+   "paths": {
+    "encoder": "encoder-epoch-99-avg-1.int8.onnx",
+    "decoder": "decoder-epoch-99-avg-1.int8.onnx",
+    "joiner": "joiner-epoch-99-avg-1.int8.onnx",
+    "tokens": "tokens.txt"
+   },
+   "settings": {
+    "mode": "transducer",
+    "language": "en"
+   },
+   "voices": []
+  },
+  {
+   "name": "zipformer-en-kroko-2025-08-06",
+   "kind": "sherpa-onnx-stt",
+   "description": "Streaming STT, EN, Kroko zipformer transducer",
+   "size_mb": 57,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2",
+     "sha256": "c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834"
+    }
+   ],
+   "paths": {
+    "encoder": "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/encoder.onnx",
+    "decoder": "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/decoder.onnx",
+    "joiner": "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/joiner.onnx",
+    "tokens": "sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06/tokens.txt"
+   },
+   "settings": {
+    "mode": "transducer",
+    "language": "en"
+   },
+   "voices": []
+  },
+  {
+   "name": "zipformer-fr-kroko-2025-08-06",
+   "kind": "sherpa-onnx-stt",
+   "description": "Streaming STT, FR, Kroko zipformer transducer",
+   "size_mb": 57,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06.tar.bz2",
+     "sha256": "e6ffd3dc43725cd6c8137b05c739f15607d0df946b9b90eb141e10059efca024"
+    }
+   ],
+   "paths": {
+    "encoder": "sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/encoder.onnx",
+    "decoder": "sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/decoder.onnx",
+    "joiner": "sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/joiner.onnx",
+    "tokens": "sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06/tokens.txt"
+   },
+   "settings": {
+    "mode": "transducer",
+    "language": "fr",
+    "tail_padding_s": 1.5
+   },
+   "voices": []
+  },
+  {
+   "name": "nemotron-3.5-asr-streaming-0.6b-560ms-int8",
+   "kind": "sherpa-onnx-stt",
+   "description": "Streaming STT, multilingual (EN, FR, DE, ES...), Nemotron 3.5, 560 ms",
+   "size_mb": 475,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11.tar.bz2",
+     "sha256": "c6bf5e0df765f9d5b43bc9e0536d4b4b3e7d40bdf5ecf13e45f134c51c05ae3a"
+    }
+   ],
+   "paths": {
+    "encoder": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/encoder.int8.onnx",
+    "decoder": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/decoder.int8.onnx",
+    "joiner": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/joiner.int8.onnx",
+    "tokens": "sherpa-onnx-nemotron-3.5-asr-streaming-0.6b-560ms-int8-2026-06-11/tokens.txt"
+   },
+   "settings": {
+    "mode": "transducer",
+    "stream_language": "auto"
+   },
+   "voices": []
+  },
+  {
+   "name": "parakeet-tdt-0.6b-v3-int8",
+   "kind": "sherpa-onnx-stt",
+   "description": "Offline STT, 25 European languages (EN, FR, DE, ES, IT...), Parakeet TDT v3",
+   "size_mb": 487,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2",
+     "sha256": "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf"
+    }
+   ],
+   "paths": {
+    "encoder": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/encoder.int8.onnx",
+    "decoder": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/decoder.int8.onnx",
+    "joiner": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/joiner.int8.onnx",
+    "tokens": "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/tokens.txt"
+   },
+   "settings": {
+    "mode": "transducer",
+    "model_type": "nemo_transducer"
+   },
+   "voices": []
+  },
+  {
+   "name": "whisper-tiny.en-int8",
+   "kind": "sherpa-onnx-stt",
+   "description": "Offline STT, EN, Whisper tiny.en (int8)",
+   "size_mb": 104,
+   "files": [
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny.en/resolve/d026532c022fa99fd789d6b32446a1df7b6bfc43/tiny.en-encoder.int8.onnx",
+     "sha256": "0ce578b827c94a961aacb8fa14b02f096504b337e5c94be37c36238cbe3e8bc6"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny.en/resolve/d026532c022fa99fd789d6b32446a1df7b6bfc43/tiny.en-decoder.int8.onnx",
+     "sha256": "06c0e6ff6348d427e51839219d1c886c18cfdf411e629e33f5e1679bff9c1527"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny.en/resolve/d026532c022fa99fd789d6b32446a1df7b6bfc43/tiny.en-tokens.txt",
+     "sha256": "306cd27f03c1a714eca7108e03d66b7dc042abe8c258b44c199a7ed9838dd930"
+    }
+   ],
+   "paths": {
+    "encoder": "tiny.en-encoder.int8.onnx",
+    "decoder": "tiny.en-decoder.int8.onnx",
+    "tokens": "tiny.en-tokens.txt"
+   },
+   "settings": {
+    "mode": "whisper",
+    "language": "en"
+   },
+   "voices": []
+  },
+  {
+   "name": "whisper-base-int8",
+   "kind": "sherpa-onnx-stt",
+   "description": "Offline STT, multilingual, Whisper base (int8), language detected",
+   "size_mb": 161,
+   "files": [
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-encoder.int8.onnx",
+     "sha256": "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-decoder.int8.onnx",
+     "sha256": "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d"
+    },
+    {
+     "url": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/base-tokens.txt",
+     "sha256": "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"
+    }
+   ],
+   "paths": {
+    "encoder": "base-encoder.int8.onnx",
+    "decoder": "base-decoder.int8.onnx",
+    "tokens": "base-tokens.txt"
+   },
+   "settings": {
+    "mode": "whisper",
+    "language": ""
+   },
+   "voices": []
+  },
+  {
+   "name": "moonshine-tiny-en-2026-02-27",
+   "kind": "sherpa-onnx-stt",
+   "description": "Offline STT, EN, Moonshine v2 tiny (quantized)",
+   "size_mb": 30,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27.tar.bz2",
+     "sha256": "9ec31b342d8fa3240c3b81b8f82e1cf7e3ac467c93ca5a999b741d5887164f8d"
+    }
+   ],
+   "paths": {
+    "encoder": "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27/encoder_model.ort",
+    "decoder": "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27/decoder_model_merged.ort",
+    "tokens": "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27/tokens.txt"
+   },
+   "settings": {
+    "mode": "moonshine",
+    "language": "en"
+   },
+   "voices": []
+  },
+  {
+   "name": "moonshine-base-en-2026-02-27",
+   "kind": "sherpa-onnx-stt",
+   "description": "Offline STT, EN, Moonshine v2 base (quantized)",
+   "size_mb": 111,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-moonshine-base-en-quantized-2026-02-27.tar.bz2",
+     "sha256": "43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891"
+    }
+   ],
+   "paths": {
+    "encoder": "sherpa-onnx-moonshine-base-en-quantized-2026-02-27/encoder_model.ort",
+    "decoder": "sherpa-onnx-moonshine-base-en-quantized-2026-02-27/decoder_model_merged.ort",
+    "tokens": "sherpa-onnx-moonshine-base-en-quantized-2026-02-27/tokens.txt"
+   },
+   "settings": {
+    "mode": "moonshine",
+    "language": "en"
+   },
+   "voices": []
+  },
+  {
+   "name": "kokoro-int8-multi-lang-v1_0",
+   "kind": "sherpa-onnx-tts",
+   "description": "TTS, Kokoro v1.0 (int8), 54 voices: EN, ES, FR, HI, IT, JA, PT, ZH",
+   "size_mb": 132,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2",
+     "sha256": "4c3052abaa60943a341f193888cf6abd68787dae6ab8ae5c925a706caa247e4e"
+    }
+   ],
+   "paths": {
+    "model": "kokoro-int8-multi-lang-v1_0/model.int8.onnx",
+    "voices": "kokoro-int8-multi-lang-v1_0/voices.bin",
+    "tokens": "kokoro-int8-multi-lang-v1_0/tokens.txt",
+    "data_dir": "kokoro-int8-multi-lang-v1_0/espeak-ng-data",
+    "lexicon": "kokoro-int8-multi-lang-v1_0/lexicon-us-en.txt,kokoro-int8-multi-lang-v1_0/lexicon-zh.txt"
+   },
+   "settings": {
+    "model_type": "kokoro",
+    "sample_rate": 24000,
+    "speaker_id": 3
+   },
+   "voices": [
+    "af_alloy",
+    "af_aoede",
+    "af_bella",
+    "af_heart",
+    "af_jessica",
+    "af_kore",
+    "af_nicole",
+    "af_nova",
+    "af_river",
+    "af_sarah",
+    "af_sky",
+    "am_adam",
+    "am_echo",
+    "am_eric",
+    "am_fenrir",
+    "am_liam",
+    "am_michael",
+    "am_onyx",
+    "am_puck",
+    "am_santa",
+    "bf_alice",
+    "bf_emma",
+    "bf_isabella",
+    "bf_lily",
+    "bm_daniel",
+    "bm_fable",
+    "bm_george",
+    "bm_lewis",
+    "ef_dora",
+    "em_alex",
+    "ff_siwis",
+    "hf_alpha",
+    "hf_beta",
+    "hm_omega",
+    "hm_psi",
+    "if_sara",
+    "im_nicola",
+    "jf_alpha",
+    "jf_gongitsune",
+    "jf_nezumi",
+    "jf_tebukuro",
+    "jm_kumo",
+    "pf_dora",
+    "pm_alex",
+    "pm_santa",
+    "zf_xiaobei",
+    "zf_xiaoni",
+    "zf_xiaoxiao",
+    "zf_xiaoyi",
+    "zm_yunjian",
+    "zm_yunxi",
+    "zm_yunxia",
+    "zm_yunyang",
+    "em_santa"
+   ]
+  },
+  {
+   "name": "vits-piper-en_US-amy-low",
+   "kind": "sherpa-onnx-tts",
+   "description": "TTS, EN (US), Piper 'amy' voice, 16 kHz",
+   "size_mb": 67,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-amy-low.tar.bz2",
+     "sha256": "c70f5284a09a7fd4ed203b39b2ff51cac1432b422b852eb647b481dade3cf639"
+    }
+   ],
+   "paths": {
+    "model": "vits-piper-en_US-amy-low/en_US-amy-low.onnx",
+    "tokens": "vits-piper-en_US-amy-low/tokens.txt",
+    "data_dir": "vits-piper-en_US-amy-low/espeak-ng-data"
+   },
+   "settings": {
+    "model_type": "vits",
+    "sample_rate": 16000
+   },
+   "voices": [
+    "amy"
+   ]
+  },
+  {
+   "name": "vits-piper-fr_FR-siwis-medium",
+   "kind": "sherpa-onnx-tts",
+   "description": "TTS, FR, Piper 'siwis' voice, 22 kHz",
+   "size_mb": 67,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-siwis-medium.tar.bz2",
+     "sha256": "375909aa30842b3a4efa10b1beb1d761af792960ae6873b4d53889f96c66195b"
+    }
+   ],
+   "paths": {
+    "model": "vits-piper-fr_FR-siwis-medium/fr_FR-siwis-medium.onnx",
+    "tokens": "vits-piper-fr_FR-siwis-medium/tokens.txt",
+    "data_dir": "vits-piper-fr_FR-siwis-medium/espeak-ng-data"
+   },
+   "settings": {
+    "model_type": "vits",
+    "sample_rate": 22050
+   },
+   "voices": [
+    "siwis"
+   ]
+  },
+  {
+   "name": "kitten-nano-en-v0_8-int8",
+   "kind": "sherpa-onnx-tts",
+   "description": "TTS, EN, Kitten nano v0.8 (int8, 15M params), 8 voices, 24 kHz",
+   "size_mb": 31,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-nano-en-v0_8-int8.tar.bz2",
+     "sha256": "6fa5be852612ce761094ba74ee6123b4fc4acfefa79bf64dc63acae4a83af2fd"
+    }
+   ],
+   "paths": {
+    "model": "kitten-nano-en-v0_8-int8/model.int8.onnx",
+    "voices": "kitten-nano-en-v0_8-int8/voices.bin",
+    "tokens": "kitten-nano-en-v0_8-int8/tokens.txt",
+    "data_dir": "kitten-nano-en-v0_8-int8/espeak-ng-data"
+   },
+   "settings": {
+    "model_type": "kitten",
+    "sample_rate": 24000
+   },
+   "voices": [
+    "expr-voice-2-m",
+    "expr-voice-2-f",
+    "expr-voice-3-m",
+    "expr-voice-3-f",
+    "expr-voice-4-m",
+    "expr-voice-4-f",
+    "expr-voice-5-m",
+    "expr-voice-5-f"
+   ]
+  },
+  {
+   "name": "kitten-mini-en-v0_8",
+   "kind": "sherpa-onnx-tts",
+   "description": "TTS, EN, Kitten mini v0.8 (80M params), 8 voices, 24 kHz",
+   "size_mb": 68,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kitten-mini-en-v0_8.tar.bz2",
+     "sha256": "518f9b130320f690d5b5476df77bde4215fca67773cda16710318e5081234b9d"
+    }
+   ],
+   "paths": {
+    "model": "kitten-mini-en-v0_8/model.onnx",
+    "voices": "kitten-mini-en-v0_8/voices.bin",
+    "tokens": "kitten-mini-en-v0_8/tokens.txt",
+    "data_dir": "kitten-mini-en-v0_8/espeak-ng-data"
+   },
+   "settings": {
+    "model_type": "kitten",
+    "sample_rate": 24000
+   },
+   "voices": [
+    "expr-voice-2-m",
+    "expr-voice-2-f",
+    "expr-voice-3-m",
+    "expr-voice-3-f",
+    "expr-voice-4-m",
+    "expr-voice-4-f",
+    "expr-voice-5-m",
+    "expr-voice-5-f"
+   ]
+  },
+  {
+   "name": "ten-vad",
+   "kind": "sherpa-onnx-vad",
+   "description": "Voice activity detection, TEN-VAD",
+   "size_mb": 1,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx",
+     "sha256": "718cb7eef47e3cf5ddbe7e967a7503f46b8b469c0706872f494dfa921b486206"
+    }
+   ],
+   "paths": {
+    "model": "ten-vad.onnx"
+   },
+   "settings": {
+    "model_type": "ten"
+   },
+   "voices": []
+  },
+  {
+   "name": "silero-vad",
+   "kind": "sherpa-onnx-vad",
+   "description": "Voice activity detection, Silero VAD",
+   "size_mb": 1,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+     "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    }
+   ],
+   "paths": {
+    "model": "silero_vad.onnx"
+   },
+   "settings": {
+    "model_type": "silero"
+   },
+   "voices": []
+  },
+  {
+   "name": "gtcrn-simple",
+   "kind": "sherpa-onnx-denoiser",
+   "description": "Speech enhancement (denoiser), GTCRN",
+   "size_mb": 1,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/gtcrn_simple.onnx",
+     "sha256": "e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534"
+    }
+   ],
+   "paths": {
+    "model": "gtcrn_simple.onnx"
+   },
+   "settings": {
+    "model_type": "gtcrn"
+   },
+   "voices": []
+  },
+  {
+   "name": "dpdfnet2",
+   "kind": "sherpa-onnx-denoiser",
+   "description": "Speech enhancement (denoiser), DPDFNet2, 16 kHz, streaming",
+   "size_mb": 11,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/dpdfnet2.onnx",
+     "sha256": "ce35d6025fc71df0ef10d1540e1b7916837bbfe5f6896deb744508d2cad487a9"
+    }
+   ],
+   "paths": {
+    "model": "dpdfnet2.onnx"
+   },
+   "settings": {
+    "model_type": "dpdfnet"
+   },
+   "voices": []
+  },
+  {
+   "name": "dpdfnet2-48khz-hr",
+   "kind": "sherpa-onnx-denoiser",
+   "description": "Speech enhancement (denoiser), DPDFNet2, 48 kHz, streaming",
+   "size_mb": 11,
+   "files": [
+    {
+     "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/dpdfnet2_48khz_hr.onnx",
+     "sha256": "0b399f8a58dc4d70d8cd97541f5c39869406145193b957d00a03b66070944928"
+    }
+   ],
+   "paths": {
+    "model": "dpdfnet2_48khz_hr.onnx"
+   },
+   "settings": {
+    "model_type": "dpdfnet"
+   },
+   "voices": []
+  },
+  {
+   "name": "smart-turn-v3.2-cpu",
+   "kind": "smart-turn",
+   "description": "End-of-turn detection, Smart Turn v3.2 (CPU build), multilingual",
+   "size_mb": 9,
+   "files": [
+    {
+     "url": "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx",
+     "sha256": "2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f"
+    }
+   ],
+   "paths": {
+    "model_path": "smart-turn-v3.2-cpu.onnx"
+   },
+   "settings": {},
+   "voices": []
+  },
+  {
+   "name": "smart-turn-v3.2-gpu",
+   "kind": "smart-turn",
+   "description": "End-of-turn detection, Smart Turn v3.2 (fp32, for provider=\"cuda\")",
+   "size_mb": 32,
+   "files": [
+    {
+     "url": "https://huggingface.co/pipecat-ai/smart-turn-v3/resolve/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-gpu.onnx",
+     "sha256": "ab8dc64b88713f90b571c15b714bd1330e6c883cad8763dacf65c9376dc539be"
+    }
+   ],
+   "paths": {
+    "model_path": "smart-turn-v3.2-gpu.onnx"
+   },
+   "settings": {},
+   "voices": []
+  }
+ ]
+}

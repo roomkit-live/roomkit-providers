@@ -10,12 +10,12 @@
 //! default), and the recognizer listens again.
 //!
 //! ```sh
-//! python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06
 //! OPENAI_API_KEY=... cargo run --release -p roomkit-providers-examples \
 //!     --features webrtc-aec,sherpa-onnx --example wake_word -- "salut marcel"
 //! ```
 //!
-//! Add `--mock` to hear the replayed audio from a local echo, without a key.
+//! The first run downloads the recognizer (57 MB, for noncommercial use). Add `--mock`
+//! to hear the replayed audio from a local echo, without a key.
 //!
 //! `OPENAI_LIVE_VOICE` selects the voice: `sillage` and `brise` are French.
 //! `VOICE_STYLE` describes how it should sound, in your own words.
@@ -172,7 +172,7 @@ async fn run(
     config.delegation.reasoning_effort = Some("low".into());
 
     let audio = headset::audio_options()?;
-    let ear = Ear::new(&audio, phrases)?;
+    let ear = Ear::new(&audio, phrases).await?;
     let assistant = Assistant::new(
         Arc::new(OpenAILiveProvider::new(config)?),
         ear.transport(audio)?,

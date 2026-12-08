@@ -39,7 +39,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl SherpaOnnxDenoiserProvider {
     /// Open RoomKit's local `dpdfnet2.onnx` preset (16 kHz, CPU).
-    /// Download it once with `python -m roomkit.local_models download dpdfnet2`.
+    /// Download it once with `roomkit-local-models download dpdfnet2`.
     ///
     /// # Errors
     /// The model is missing, is a different export, or cannot be opened.

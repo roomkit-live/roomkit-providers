@@ -7,7 +7,7 @@ use roomkit_providers_nemotron::ParakeetMultitalkerStt;
 use std::{env, path::Path, time::Duration};
 
 pub(super) fn provider() -> Result<ParakeetMultitalkerStt, ChannelError> {
-    let root = crate::model_cache()?;
+    let root = roomkit_providers_local_models::default_models_dir()?;
     let diar = env::var_os("NEMOTRON_DIAR_MODEL").map_or_else(
         || root.join("nemotron-3-diarization/nemotron3_diar_v3.onnx"),
         Into::into,

@@ -55,7 +55,7 @@ fn open_voxlock(
     use std::path::PathBuf;
     let dir = match env::var_os("VOXLOCK_MODEL_DIR") {
         Some(path) => PathBuf::from(path),
-        None => super::model_cache()?.join("voxlock-1.2.0-int8"),
+        None => roomkit_providers_local_models::default_models_dir()?.join("voxlock-1.2.0-int8"),
     };
     let provider = SherpaOnnxDenoiserProvider::voxlock(&dir, reference)?;
     let mode = reference.map_or_else(
@@ -68,15 +68,18 @@ fn open_voxlock(
 
 #[cfg(feature = "sherpa-onnx")]
 fn dpdfnet() -> Result<Arc<dyn DenoiserProvider>, ChannelError> {
+    use roomkit_providers_local_models::local_model_config;
     use roomkit_providers_sherpa_onnx::SherpaOnnxDenoiserProvider;
     use std::path::PathBuf;
     let model = if let Some(path) = env::var_os("DENOISE_MODEL") {
         PathBuf::from(path)
     } else {
-        super::model_cache()?.join("dpdfnet2/dpdfnet2.onnx")
+        local_model_config("dpdfnet2", "sherpa-onnx-denoiser", None)?
+            .path("model")?
+            .to_owned()
     };
-    let provider = SherpaOnnxDenoiserProvider::dpdfnet2(&model).map_err(|error|
-        format!("DPDFNet2 at {}: {error}. Install with python -m roomkit.local_models download dpdfnet2", model.display()))?;
+    let provider = SherpaOnnxDenoiserProvider::dpdfnet2(&model)
+        .map_err(|error| format!("DPDFNet2 at {}: {error}", model.display()))?;
     println!("RoomKit denoiser | sherpa-onnx DPDFNet2 | 16 kHz | 50 ms algorithmic delay");
     Ok(Arc::new(provider))
 }

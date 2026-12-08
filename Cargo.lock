@@ -5721,6 +5721,7 @@ dependencies = [
  "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
  "roomkit-providers-local-audio",
+ "roomkit-providers-local-models",
  "roomkit-providers-meta",
  "roomkit-providers-nemotron",
  "roomkit-providers-openai",
@@ -5846,6 +5847,23 @@ dependencies = [
  "roomkit-realtime",
  "serde_json",
  "sonora",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "roomkit-providers-local-models"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bzip2 0.6.1",
+ "reqwest 0.13.5",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
 ]

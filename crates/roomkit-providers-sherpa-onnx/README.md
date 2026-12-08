@@ -9,7 +9,7 @@ The first build obtains the native library for the target. For an offline build,
 Install the 16 kHz `dpdfnet2` export using RoomKit's model catalog:
 
 ```sh
-python -m roomkit.local_models download dpdfnet2
+cargo run --release --locked -p roomkit-providers-local-models -- download dpdfnet2
 ```
 
 The provider accepts the catalog's `dpdfnet2.onnx` and verifies its SHA-256 when opening it. The [upstream release](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speech-enhancement-models) also distributes the file. Model loading and inference run locally.
@@ -69,13 +69,13 @@ same take. [Upstream model and enrollment behavior](https://k2-fsa.github.io/she
 The microphone example accepts a built-in preset or a trusted model definition on disk. For French with multilingual Nemotron, install the 560 ms INT8 catalog export and select it at startup:
 
 ```sh
-python -m roomkit.local_models download nemotron-3.5-asr-streaming-0.6b-560ms-int8
+cargo run --release --locked -p roomkit-providers-local-models -- download nemotron-3.5-asr-streaming-0.6b-560ms-int8
 STT_PROVIDER=sherpa-onnx SHERPA_STT_MODEL=nemotron STT_LANGUAGE=fr \
   cargo run --locked -p roomkit-providers-examples --example voice_channel \
   --features webrtc-aec,sherpa-onnx -- --profile
 ```
 
-The example defaults to the Kroko French preset when `STT_PROVIDER=sherpa-onnx` is selected. Install it with `python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06`. [Banafo's terms for the legacy ONNX weights](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use. [Nemotron's model card](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) lists its supported languages and license.
+The example defaults to the Kroko French preset when `STT_PROVIDER=sherpa-onnx` is selected. Install it with `cargo run --release --locked -p roomkit-providers-local-models -- download zipformer-fr-kroko-2025-08-06`. [Banafo's terms for the legacy ONNX weights](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use. [Nemotron's model card](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) lists its supported languages and license.
 
 ## Use another streaming transducer
 
@@ -106,7 +106,7 @@ The provider loads the weights once. Each input stream has its own decoder for m
 
 ## Wake phrases
 
-`SherpaOnnxWakeWordDetector` waits for French phrases you choose at run time, without training a model for each one. It transcribes with the Kroko French export on CPU and compares the sound of the words with each phrase. Install the weights with `python -m roomkit.local_models download zipformer-fr-kroko-2025-08-06`. [Their terms](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use.
+`SherpaOnnxWakeWordDetector` waits for French phrases you choose at run time, without training a model for each one. It transcribes with the Kroko French export on CPU and compares the sound of the words with each phrase. Install the weights with `cargo run --release --locked -p roomkit-providers-local-models -- download zipformer-fr-kroko-2025-08-06`. [Their terms](https://huggingface.co/Banafo/Kroko-ASR/blob/de5691bd6bc42533dd620fca38ee09edb96b8e29/README.md) restrict that export to noncommercial use.
 
 ```rust
 use roomkit::voice::{WakeWordListener, WakeWordListenerOptions};
@@ -127,7 +127,7 @@ Prefer a phrase of two words or more. One with fewer than five sounds is refused
 
 ## Voice activity detection
 
-Install the `ten-vad` export with `python -m roomkit.local_models download ten-vad`. Set `VOICE_VAD=ten` in the voice channel example to detect speech locally with any recognizer. TEN-VAD processes mono 16 kHz PCM16 on CPU. To load another trusted export of the same TEN-VAD architecture, use `SherpaOnnxVadProvider::from_export` with its path and SHA-256. Set `TEN_VAD_THRESHOLD` in the example to tune the speech probability (default 0.35). Each stream has its own detector. RoomKit keeps up to one second of pre-roll for the first word and closes the turn after 500 ms of silence by default.
+Install the `ten-vad` export with `cargo run --release --locked -p roomkit-providers-local-models -- download ten-vad`. Set `VOICE_VAD=ten` in the voice channel example to detect speech locally with any recognizer. TEN-VAD processes mono 16 kHz PCM16 on CPU. To load another trusted export of the same TEN-VAD architecture, use `SherpaOnnxVadProvider::from_export` with its path and SHA-256. Set `TEN_VAD_THRESHOLD` in the example to tune the speech probability (default 0.35). Each stream has its own detector. RoomKit keeps up to one second of pre-roll for the first word and closes the turn after 500 ms of silence by default.
 
 ```rust
 use roomkit::voice::pipeline::AudioPipelineConfig;
