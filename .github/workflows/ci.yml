@@ -36,6 +36,10 @@ jobs:
           fi
           make no-network-test
       - uses: ./.github/actions/setup-slang
+      # sherpa-onnx-sys downloads its libraries beside its build, where the
+      # cache does not keep them: a restored build looks fresh and links
+      # nothing. Building it again downloads them.
+      - run: cargo clean --locked -p sherpa-onnx-sys
       - run: make fmt-check clippy test doc
 
   python:
