@@ -194,12 +194,12 @@ OF_A_PROVIDER = {"config"}
 # What a provider's class statement states beside, by its kind: the
 # arguments an SMS or an RCS provider's constructor and signature check
 # take of their own, whether an SMS provider joins a split MMS, and the
-# members of a request's metadata a language model's provider reads. A kind
-# not listed states nothing beside.
+# members of a request's metadata a language model's provider reads, with the
+# one that carries the room's id. A kind not listed states nothing beside.
 OWN_OF_A_KIND = {
     "sms": {"keys", "verify", "mms"},
     "rcs": {"keys", "verify"},
-    "llm": {"metadata"},
+    "llm": {"metadata", "room_as"},
 }
 OF_A_KIND_S_PROVIDER = set().union(*OWN_OF_A_KIND.values())
 # The shared makers of a vendor's webhook readers, each by the shared

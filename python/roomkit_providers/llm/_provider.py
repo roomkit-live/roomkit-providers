@@ -127,7 +127,9 @@ class Provider[C: BaseModel](AIProvider):
 
     A provider that reads members of a request's metadata names them there
     (``metadata=("vendor_options",)``): they cross with the request, and no
-    other member of the metadata does.
+    other member of the metadata does. One that keeps a state for each room
+    names the member that carries the room's id (``room_as="vendor_session"``):
+    of the room, nothing else crosses.
 
     It writes no ``__init__``: the provider is built here, from its
     configuration alone, and every entry into the native module goes through
@@ -145,11 +147,15 @@ class Provider[C: BaseModel](AIProvider):
     """What crosses of a context, as pydantic's ``include`` reads it: the
     request's members, with the metadata's the class statement names."""
 
+    _room_as: ClassVar[str | None] = None
+    """The member of the metadata the id of the context's room crosses as."""
+
     def __init_subclass__(
         cls,
         *,
         config: type[Config] | None = None,
         metadata: tuple[str, ...] = (),
+        room_as: str | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init_subclass__(**kwargs)
@@ -159,8 +165,10 @@ class Provider[C: BaseModel](AIProvider):
                 raise TypeError("a provider's class names its configuration (config=...)")
             return
         cls._configured_by = config
-        if metadata:
-            cls._crossing = {**dict.fromkeys(_REQUEST, True), "metadata": set(metadata)}
+        crossing = {*metadata, room_as} - {None}
+        if crossing:
+            cls._crossing = {**dict.fromkeys(_REQUEST, True), "metadata": crossing}
+        cls._room_as = room_as
         _process.enter()
         with failing_as_roomkit():
             cls._catalogue = _native.catalogue(config._vendor)
@@ -260,6 +268,9 @@ class Provider[C: BaseModel](AIProvider):
         """`context` as the contract's request, in JSON. One that has no
         JSON form is refused as a provider refuses a request before it
         sends it, in words that hold no key the context lends."""
+        if self._room_as is not None and context.room is not None:
+            metadata = {**context.metadata, self._room_as: context.room.room.id}
+            context = context.model_copy(update={"metadata": metadata})
         try:
             return context.model_dump_json(include=self._crossing)
         except PydanticSerializationError as refused:

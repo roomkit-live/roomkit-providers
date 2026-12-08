@@ -67,6 +67,12 @@ mod webhook_http;
 mod xai;
 mod xai_image;
 
+/// The engines this build embeds on demand, by the feature that adds each.
+pub(crate) static ENGINES: &[&str] = &[
+    #[cfg(all(target_os = "linux", feature = "uzu-vulkan"))]
+    "uzu-vulkan",
+];
+
 /// The entries of every vendor.
 pub(crate) static VENDORS: &[Entries] = &[
     Entries::of::<anthropic::Anthropic>(),

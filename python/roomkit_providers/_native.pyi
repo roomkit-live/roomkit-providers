@@ -7,7 +7,7 @@ from pydantic import SecretStr
 # A module built for the tests holds more, declared nowhere: a scripted
 # provider of no vendor, and what makes the bridge fail on purpose.
 
-_uzu_vulkan: bool
+_engines: list[str]
 
 def _activity() -> int: ...
 def _threads() -> tuple[int, int]: ...

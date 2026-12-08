@@ -30,7 +30,7 @@ from roomkit.providers.ai import (
 from roomkit_providers import _native
 from roomkit_providers.llm.uzu import Uzu, UzuConfig
 
-SUPPORTED_HOST = _native._uzu_vulkan or (
+SUPPORTED_HOST = "uzu-vulkan" in _native._engines or (
     sys.platform == "darwin"
     and platform.machine() == "arm64"
     and int(platform.mac_ver()[0].split(".")[0]) >= 27
@@ -55,21 +55,6 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaises(ValueError):
                 UzuConfig(**values)
-
-    @unittest.skipUnless(SUPPORTED_HOST, "requires a native Uzu build")
-    async def test_session_identity_crosses_without_room_data(self) -> None:
-        provider = Uzu(UzuConfig())
-        self.addAsyncCleanup(provider.close)
-        layout = {"channel": "reader", "start": 3, "end": 12, "sha256": "a" * 64}
-        metadata = {"uzu_session_id": "explicit", "capability_prompt": layout}
-        context = AIContext(metadata={**metadata, "private": "secret"})
-        self.assertEqual(json.loads(provider._request(context))["metadata"], metadata)
-        for room_id in ("first-room", "second-room"):
-            room = RoomContext(room=Room(id=room_id, metadata={"private": "secret"}))
-            asked = json.loads(provider._request(context.model_copy(update={"room": room})))
-            self.assertEqual(asked["metadata"], {**metadata, "uzu_session_id": room_id})
-            self.assertNotIn("room", asked)
-        self.assertEqual(context.metadata["uzu_session_id"], "explicit")
 
     async def test_startup_is_lazy_and_unsupported_hosts_fail_at_construction(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -117,6 +102,23 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaisesRegex(ProviderError, "Apple Silicon Mac running macOS 27"):
                     Uzu(config)
             self.assertFalse(await asyncio.to_thread(cache.exists))
+
+
+@unittest.skipUnless(hasattr(_native, "_scripted"), "needs the binding's `testing` feature")
+class SessionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_session_identity_crosses_without_room_data(self) -> None:
+        """The room's id crosses, on any host, and nothing else of the room."""
+        provider = Uzu._over(_native._scripted(json.dumps({"responses": []})).provider())
+        layout = {"channel": "reader", "start": 3, "end": 12, "sha256": "a" * 64}
+        metadata = {"uzu_session_id": "explicit", "capability_prompt": layout}
+        context = AIContext(metadata={**metadata, "private": "secret"})
+        self.assertEqual(json.loads(provider._request(context))["metadata"], metadata)
+        for room_id in ("first-room", "second-room"):
+            room = RoomContext(room=Room(id=room_id, metadata={"private": "secret"}))
+            asked = json.loads(provider._request(context.model_copy(update={"room": room})))
+            self.assertEqual(asked["metadata"], {**metadata, "uzu_session_id": room_id})
+            self.assertNotIn("room", asked)
+        self.assertEqual(context.metadata["uzu_session_id"], "explicit")
 
 
 @unittest.skipUnless(hasattr(_native, "_scripted"), "needs the binding's `testing` feature")
