@@ -528,6 +528,11 @@ class LoopTests(unittest.TestCase):
             await asyncio.wait_for(gateway._native.connected(), DEADLINE)
         else:
             await served.awaited(served.fake.connected())
+            # The native start may return after the connection was upgraded,
+            # and holds the gateway until then: the start keeps its turn as
+            # long.
+            async with gateway._turn():
+                pass
         return running
 
     # A start abandoned with its event loop, the loop closed or no longer
