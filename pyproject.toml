@@ -47,6 +47,12 @@ manifest-path = "bindings/python/Cargo.toml"
 python-source = "python"
 module-name = "roomkit_providers._native"
 features = ["pyo3/extension-module"]
+# The crates behind the binding's optional features: maturin packs those of the
+# default build alone, and cargo reads the manifest of every one.
+include = [
+    { path = "crates/roomkit-providers-nemotron/**/*", format = "sdist" },
+    { path = "crates/roomkit-providers-ort/**/*", format = "sdist" },
+]
 exclude = ["docs/**", "AGENTS.md"]
 
 [tool.maturin.target.aarch64-apple-darwin]
