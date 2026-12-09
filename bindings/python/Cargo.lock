@@ -376,8 +376,8 @@ dependencies = [
 
 [[package]]
 name = "backend-remote"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "async-openai",
  "futures",
@@ -448,8 +448,8 @@ dependencies = [
 
 [[package]]
 name = "bindings"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "convert_case 0.12.0",
  "heck",
@@ -1508,8 +1508,8 @@ dependencies = [
 
 [[package]]
 name = "download-manager"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "async-trait",
  "bindings",
@@ -1517,6 +1517,7 @@ dependencies = [
  "bon",
  "futures-util",
  "kiban",
+ "libc",
  "objc2",
  "objc2-foundation",
  "reqwest 0.13.5",
@@ -1988,8 +1989,8 @@ dependencies = [
 
 [[package]]
 name = "hanashi"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "indexmap 2.14.2",
  "jiff 0.2.46",
@@ -2660,8 +2661,8 @@ dependencies = [
 
 [[package]]
 name = "json-transform"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "fancy-regex 0.19.2",
  "indexmap 2.14.2",
@@ -2675,8 +2676,8 @@ dependencies = [
 
 [[package]]
 name = "kanka"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "libc",
  "obfstr",
@@ -2685,8 +2686,8 @@ dependencies = [
 
 [[package]]
 name = "keisoku"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "bitflags 2.13.2",
  "kanka",
@@ -2702,8 +2703,8 @@ dependencies = [
 
 [[package]]
 name = "kiban"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -3098,8 +3099,8 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "nagare"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "bindings",
  "blake3",
@@ -3126,8 +3127,8 @@ dependencies = [
 
 [[package]]
 name = "nagare-macros"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -5494,8 +5495,8 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shoji"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "bindings",
  "futures",
@@ -5939,8 +5940,8 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "token-stream-parser"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "indexmap 2.14.2",
  "json-transform",
@@ -6498,8 +6499,8 @@ dependencies = [
 
 [[package]]
 name = "uzu"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "async-openai",
  "backend-remote",
@@ -6550,8 +6551,8 @@ dependencies = [
 
 [[package]]
 name = "uzu-engine"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "anyhow",
  "ash",
@@ -6603,8 +6604,8 @@ dependencies = [
 
 [[package]]
 name = "uzu-engine-macros"
-version = "0.7.10"
-source = "git+https://github.com/sboily/uzu?rev=1114a94387aefd9d2d6e6a6d26b59da698d9cae0#1114a94387aefd9d2d6e6a6d26b59da698d9cae0"
+version = "0.7.12"
+source = "git+https://github.com/sboily/uzu?rev=9d799be98a0c778fa9d01c9b64f9e2a7308fa96e#9d799be98a0c778fa9d01c9b64f9e2a7308fa96e"
 dependencies = [
  "quote",
  "syn 3.0.10",

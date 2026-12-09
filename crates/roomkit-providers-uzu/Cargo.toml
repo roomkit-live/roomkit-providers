@@ -23,15 +23,15 @@ base64.workspace = true
 tempfile = "3"
 serde_json.workspace = true
 tracing.workspace = true
-tokio = { workspace = true, features = ["sync", "macros"] }
+tokio = { workspace = true, features = ["sync", "macros", "time"] }
 tokio-util = { version = "0.7", default-features = false }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 objc2 = "0.6"
-uzu = { git = "https://github.com/sboily/uzu", rev = "1114a94387aefd9d2d6e6a6d26b59da698d9cae0" }
+uzu = { git = "https://github.com/sboily/uzu", rev = "9d799be98a0c778fa9d01c9b64f9e2a7308fa96e" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-uzu = { git = "https://github.com/sboily/uzu", rev = "1114a94387aefd9d2d6e6a6d26b59da698d9cae0", default-features = false, optional = true }
+uzu = { git = "https://github.com/sboily/uzu", rev = "9d799be98a0c778fa9d01c9b64f9e2a7308fa96e", default-features = false, optional = true }
 
 [lints]
 workspace = true

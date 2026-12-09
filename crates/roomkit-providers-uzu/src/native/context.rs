@@ -8,7 +8,7 @@ use uzu::{
     session::chat::ChatInstance,
     types::{
         basic::ContextLength,
-        model::{Model, ModelAccessibility, ModelSource},
+        model::{Checkpoint, Model, ModelAccessibility, ModelSource},
         session::chat::ChatConfig,
     },
 };
@@ -18,7 +18,8 @@ use crate::error;
 pub(super) struct Loaded {
     pub(super) instance: ChatInstance,
     // Uzu can read the tokenizer and vision assets when creating later sessions.
-    _target_directory: Option<TempDir>,
+    // The links in this directory need the managed checkpoint to stay in place.
+    _target_directory: Option<(TempDir, Checkpoint)>,
 }
 
 pub(super) async fn load(
@@ -38,20 +39,18 @@ pub(super) async fn load(
                 "Requested context window {window} exceeds the model maximum of {max} tokens"
             )));
         }
-        let path = engine
-            .model_path(&model)
+        let checkpoint = engine.checkpoint(&model).await.map_err(error)?;
+        let path = checkpoint.path().to_owned();
+        let directory = tokio::task::spawn_blocking(move || target_directory_for(&path, window))
             .await
-            .ok_or_else(|| error("Missing Uzu model directory"))?;
-        target_directory =
-            tokio::task::spawn_blocking(move || target_directory_for(Path::new(&path), window))
-                .await
-                .map_err(error)??;
-        if let Some(dir) = &target_directory {
+            .map_err(error)??;
+        if let Some(dir) = directory {
             model.accessibility = ModelAccessibility::OnDevice {
                 source: ModelSource::Filesystem {
                     path: dir.path().to_string_lossy().into_owned(),
                 },
             };
+            target_directory = Some((dir, checkpoint));
         }
         config = config.with_context_length(ContextLength::Custom {
             length: i64::from(window),

@@ -1,6 +1,8 @@
 # Local chat with Uzu
 
-On an Apple Silicon Mac running macOS 27 or later, the RoomKit provider embeds Uzu and runs chat models on Metal. The macOS arm64 wheel includes the engine and compiled shaders. The first generation downloads the selected model. Later runs reuse its weights and the catalogue in `~/.cache/mirai`, including compatible models previously downloaded by Uzu.
+On an Apple Silicon Mac running macOS 27 or later, the RoomKit provider embeds Uzu and runs chat models on Metal. The macOS arm64 wheel includes the engine and compiled shaders. The first generation downloads the selected model. Later runs reuse its weights and the catalogue in `~/.cache/mirai`, including models downloaded there by other applications on Uzu 0.7.12.
+
+Uzu 0.7.12 stores weights in `models/<owner>--<name>`. When it first opens a cache, it deletes `models/mirai`, where Uzu 0.7.10 and earlier kept theirs, and downloads the selected model again. Applications still on an earlier Uzu lose their weights if they share the cache. Set `cache_dir` to keep the two apart.
 
 ## Python
 
@@ -21,7 +23,7 @@ provider = Uzu(UzuConfig(model="trymirai/Qwen4-35B-A3B-M"))
 channel = AIChannel("assistant", provider=provider)
 ```
 
-`Uzu.available_models()` offers a short Qwen selection offline. `await provider.list_models()` queries Uzu's catalogue for compatible local chat models without downloading weights. Set `cache_dir` to choose another storage directory. The first download requires internet access. Cached models can answer offline. On models with switchable reasoning, the default reserves the output budget for the visible answer. Set `enable_thinking=True` on a request to enable reasoning.
+`Uzu.available_models()` offers a short Qwen selection offline. `await provider.list_models()` queries Uzu's catalogue for compatible local chat models without downloading weights. A provider keeps the catalogue it loaded; create another to read a newer one. Set `cache_dir` to choose another storage directory. The first download requires internet access. Cached models can answer offline. On models with switchable reasoning, the default reserves the output budget for the visible answer. Set `enable_thinking=True` on a request to enable reasoning.
 
 A loaded provider keeps one idle native chat session. A request in the same room
 can reuse its processed tokens when the new transcript extends that session's
@@ -123,10 +125,10 @@ Use a Tokio runtime. Building Uzu from source on the Mac requires Rust 1.98 or l
 
 ### Linux with Vulkan
 
-Uzu 0.7.10 offers an experimental Vulkan backend. Install a Vulkan 1.3 driver. Building the engine requires ALSA development headers (`libasound2-dev` on Ubuntu). Building its shaders requires libclang and either the Vulkan SDK (`VULKAN_SDK`) or Slang 2026.17 or later (`SLANG_DIR`). Add the `vulkan` feature to your Rust dependency, or build from this workspace:
+Uzu 0.7.12 offers an experimental Vulkan backend. Install a Vulkan 1.3 driver. Building the engine requires ALSA development headers (`libasound2-dev` on Ubuntu). Building its shaders requires libclang and either the Vulkan SDK (`VULKAN_SDK`) or Slang 2026.17 or later (`SLANG_DIR`). Add the `vulkan` feature to your Rust dependency, or build from this workspace:
 
 ```sh
 cargo build --locked --release -p roomkit-providers-uzu --features vulkan
 ```
 
-For Python, build the wheel from the repository root with `maturin build --locked --release --features uzu-vulkan`. Standard Linux builds omit the embedded engine. Use a dense checkpoint on Vulkan. Uzu 0.7.10 has no Vulkan kernel for mixture-of-experts models such as Qwen4-35B-A3B-M. See the [upstream Vulkan prerequisites](https://github.com/trymirai/uzu/blob/0.7.10/README.md#development).
+For Python, build the wheel from the repository root with `maturin build --locked --release --features uzu-vulkan`. Standard Linux builds omit the embedded engine. Uzu 0.7.12 adds the Vulkan kernels for mixture-of-experts models and sparse attention. This provider has not been tested with Qwen4-35B-A3B-M on Vulkan; dense checkpoints are the safer choice there. See the [upstream Vulkan prerequisites](https://github.com/trymirai/uzu/blob/0.7.12/README.md#development).

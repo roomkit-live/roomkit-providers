@@ -1,7 +1,14 @@
 //! Explicit checkpoint acquisition, independent of chat sessions.
 use super::{DownloadPhase, Engine, Model, ProviderError, error, local_chat};
 use crate::{ManagedModel, Uzu};
+use std::{pin::pin, time::Duration};
 use tokio_util::sync::CancellationToken;
+use uzu::{
+    storage::DownloadState,
+    types::model::{ModelAccessibility, ModelSource},
+};
+
+const IN_USE: &str = "This Mirai model is in use. Close its sessions and downloads, then try again";
 
 impl Uzu {
     /// Read the configured model's capabilities from the local catalogue without fetching weights.
@@ -27,36 +34,22 @@ impl Uzu {
     pub async fn managed_models(&self) -> Result<Vec<ManagedModel>, ProviderError> {
         let resources = self.runtime.resources.read().await;
         let engine = resources.engine(&self.config).await?;
+        let models = engine.models().await.map_err(error)?;
+        let states = engine.download_states().await.map_err(error)?;
         let mut entries = Vec::new();
-        for model in engine
-            .refresh_models()
-            .await
-            .map_err(error)?
-            .into_iter()
-            .filter(local_chat)
-        {
-            let (Some(id), Some(revision)) = (
-                model.repo_ids().into_iter().next(),
-                model.checkpoint_version(),
-            ) else {
+        for model in models.into_iter().filter(local_chat) {
+            let (Some(revision), Some(state)) = (revision(&model), states.get(&model.identifier))
+            else {
                 continue;
             };
-            let Some(state) = engine.download_state(&model).await else {
-                continue;
-            };
-            let installed = engine.model_path(&model).await.is_some();
             let info = super::model_entry(engine, &model).await;
             entries.push(ManagedModel {
-                id,
-                aliases: model
-                    .repo_ids()
-                    .into_iter()
-                    .chain([model.identifier.clone()])
-                    .collect(),
-                revision,
-                bytes: state.total_bytes.max(0).cast_unsigned(),
+                id: model.identifier.clone(),
+                aliases: vec![model.identifier.clone()],
+                revision: revision.to_owned(),
+                bytes: bytes(state).1,
                 quantization: model.quantization.as_ref().map(|q| q.method.clone()),
-                installed,
+                installed: state.is_downloaded(),
                 context_window: info.context_window,
                 capabilities: info.capabilities,
             });
@@ -93,16 +86,50 @@ impl Uzu {
     /// Remove a complete, named checkpoint using the registry's storage locks.
     ///
     /// # Errors
-    /// The revision changed, is in use by a download, or is no longer installed.
+    /// The revision changed, is in use by a session or a download, or is no longer installed.
     pub async fn remove_model(&self, id: &str, revision: &str) -> Result<(), ProviderError> {
         let resources = self.runtime.resources.read().await;
         let engine = resources.engine(&self.config).await?;
         let model = checkpoint(engine, id, revision).await?;
-        if engine.model_path(&model).await.is_none() {
+        let downloader = engine.downloader(&model).map_err(error)?;
+        if !downloader.state().await.map_err(error)?.is_downloaded() {
             return Err(error("This Mirai revision is no longer installed"));
         }
-        engine.downloader(&model).delete().await.map_err(error)
+        // Uzu waits without limit for every session on the checkpoint, including this
+        // provider's own. Report the conflict so the caller can close them.
+        let mut delete = pin!(downloader.delete());
+        loop {
+            tokio::select! {
+                biased;
+                result = &mut delete => return result.map_err(error),
+                () = tokio::time::sleep(Duration::from_millis(200)) => {}
+            }
+            let state = downloader.state().await.map_err(error)?;
+            if matches!(state.phase, DownloadPhase::Waiting {}) {
+                downloader.stop().await.map_err(error)?;
+                // The lock may have been released just before the stop.
+                return delete.await.map_err(|_| error(IN_USE));
+            }
+        }
     }
+}
+
+/// The commit the registry pins this checkpoint to.
+fn revision(model: &Model) -> Option<&str> {
+    match &model.accessibility {
+        ModelAccessibility::OnDevice {
+            source: ModelSource::Registry { commit_hash },
+        } => Some(commit_hash),
+        ModelAccessibility::OnDevice { .. } | ModelAccessibility::Remote {} => None,
+    }
+}
+
+/// Received and total bytes. The total is zero until the repository's files are listed.
+fn bytes(state: &DownloadState) -> (u64, u64) {
+    (
+        state.downloaded_bytes.max(0).cast_unsigned(),
+        state.total_bytes.unwrap_or(0).max(0).cast_unsigned(),
+    )
 }
 
 async fn checkpoint(engine: &Engine, id: &str, revision: &str) -> Result<Model, ProviderError> {
@@ -111,7 +138,7 @@ async fn checkpoint(engine: &Engine, id: &str, revision: &str) -> Result<Model, 
         .await
         .map_err(error)?
         .filter(local_chat)
-        .filter(|m| m.checkpoint_version().as_deref() == Some(revision))
+        .filter(|m| self::revision(m) == Some(revision))
         .ok_or_else(|| error("This Mirai checkpoint changed. Refresh the model library."))
 }
 
@@ -124,47 +151,42 @@ pub(super) async fn download(
     if cancel.is_cancelled() {
         return Err(error("Download cancelled"));
     }
-    let initial = engine.ready_download_state(model).await.map_err(error)?;
-    progress(
-        initial.downloaded_bytes.max(0).cast_unsigned(),
-        initial.total_bytes.max(0).cast_unsigned(),
-    );
-    if matches!(initial.phase, DownloadPhase::Downloaded {}) {
+    let downloader = engine.downloader(model).map_err(error)?;
+    let mut report = |state: &DownloadState| {
+        let (received, total) = bytes(state);
+        progress(received, total);
+    };
+    let initial = downloader.state().await.map_err(error)?;
+    report(&initial);
+    if initial.is_downloaded() {
         return Ok(());
-    }
-    if matches!(initial.phase, DownloadPhase::Locked { .. }) {
-        return Err(error("Another process is downloading this model"));
     }
     let stream = engine.download(model).await.map_err(error)?;
     loop {
         let state = tokio::select! {
             biased;
             () = cancel.cancelled() => {
-                engine.downloader(model).pause().await.map_err(error)?;
+                downloader.stop().await.map_err(error)?;
                 return Err(error("Download cancelled"));
             }
             state = stream.next() => state,
         };
         let Some(state) = state else { break };
-        progress(
-            state.downloaded_bytes.max(0).cast_unsigned(),
-            state.total_bytes.max(0).cast_unsigned(),
-        );
-        if matches!(state.phase, DownloadPhase::Locked { .. }) {
-            return Err(error("Another process is downloading this model"));
+        report(&state);
+        if matches!(state.phase, DownloadPhase::Waiting {}) {
+            downloader.stop().await.map_err(error)?;
+            return Err(error(IN_USE));
         }
     }
-    let state = engine.ready_download_state(model).await.map_err(error)?;
+    let state = downloader.state().await.map_err(error)?;
     match state.phase {
         DownloadPhase::Downloaded {} => Ok(()),
         DownloadPhase::Error { message } => {
             Err(error(format!("Uzu model download failed: {message}")))
         }
-        DownloadPhase::NotDownloaded { .. }
-        | DownloadPhase::Downloading { .. }
-        | DownloadPhase::Paused { .. }
-        | DownloadPhase::Locked { .. }
-        | DownloadPhase::Initializing { .. } => Err(error(format!(
+        DownloadPhase::NotDownloaded {}
+        | DownloadPhase::Waiting {}
+        | DownloadPhase::Downloading {} => Err(error(format!(
             "Uzu model download stopped: {}",
             state.name()
         ))),

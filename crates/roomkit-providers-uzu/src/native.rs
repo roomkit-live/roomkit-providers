@@ -11,6 +11,7 @@ mod turn;
 
 use roomkit_ai::{AiContext, FinishReason, ModelInfo, ProviderError, ProviderStream, StreamEvent};
 use roomkit_providers_client::items::items;
+use serde::Deserialize;
 use tokio::sync::{Mutex, OnceCell, RwLock};
 use tokio_util::sync::CancellationToken;
 use uzu::{
@@ -19,7 +20,7 @@ use uzu::{
     storage::{DownloadManagerType, DownloadPhase},
     types::{
         basic::ReasoningEffort,
-        model::Model,
+        model::{Model, ModelSpecialization},
         session::chat::{ChatContentBlock, ChatMessage, ChatModelCapabilities},
     },
 };
@@ -166,28 +167,25 @@ async fn load(
     model: &Model,
     config: &UzuConfig,
 ) -> Result<context::Loaded, ProviderError> {
-    if engine.model_path(model).await.is_none() {
-        if config.download_missing {
-            tracing::info!(model = %model.identifier, "Downloading Uzu model");
-            let mut next = 10;
-            library::download(engine, model, &CancellationToken::new(), |done, total| {
-                let percent = done.saturating_mul(100).checked_div(total).unwrap_or(0);
-                if percent >= next {
-                    tracing::info!(model = %model.identifier, percent, "Downloading Uzu model");
-                    next = percent + 10;
-                }
-            })
-            .await?;
-        } else {
-            // A separate library engine may have installed the model since the previous turn.
-            let state = engine.refresh_download_state(model).await.map_err(error)?;
-            if !matches!(state.phase, DownloadPhase::Downloaded {}) {
-                return Err(error(format!(
-                    "Mirai model {} is not installed. Install it in the model library before sending a message.",
-                    model.name()
-                )));
-            }
+    // Read from disk: a separate library engine may have installed the model since the previous turn.
+    let state = engine.download_state(model).await.map_err(error)?;
+    if !state.is_downloaded() {
+        if !config.download_missing {
+            return Err(error(format!(
+                "Mirai model {} is not installed. Install it in the model library before sending a message.",
+                model.name()
+            )));
         }
+        tracing::info!(model = %model.identifier, "Downloading Uzu model");
+        let mut next = 10;
+        library::download(engine, model, &CancellationToken::new(), |done, total| {
+            let percent = done.saturating_mul(100).checked_div(total).unwrap_or(0);
+            if percent >= next {
+                tracing::info!(model = %model.identifier, percent, "Downloading Uzu model");
+                next = percent + 10;
+            }
+        })
+        .await?;
     }
     context::load(engine, model, config.context_window).await
 }
@@ -202,7 +200,7 @@ fn local_chat(model: &Model) -> bool {
 }
 
 // The RoomKit channel asks synchronously, before the engine is started.
-// Read the SDK's cached model descriptors without starting Metal or a download.
+// Read the registry answer the SDK saved, without starting Metal or a download.
 pub(super) fn cached_vision(config: &UzuConfig) -> Option<bool> {
     let base = config
         .cache_dir
@@ -210,16 +208,28 @@ pub(super) fn cached_vision(config: &UzuConfig) -> Option<bool> {
         .map(std::path::PathBuf::from)
         .or_else(uzu::storage::default_base_path)?;
     let bytes = std::fs::read(base.join("registry.json")).ok()?;
-    let models: Vec<Model> = serde_json::from_slice(&bytes).ok()?;
-    models
-        .into_iter()
-        .filter(local_chat)
-        .find(|m| m.identifier == config.model || m.repo_ids().contains(&config.model))
-        .map(|m| m.is_vision_capable())
+    saved_vision(&serde_json::from_slice(&bytes).ok()?, &config.model)
+}
+
+fn saved_vision(catalogue: &serde_json::Value, id: &str) -> Option<bool> {
+    catalogue
+        .pointer("/response/models")?
+        .as_array()?
+        .iter()
+        .filter(|m| {
+            m.pointer("/accessibility/reference/repository/identifier")
+                .and_then(serde_json::Value::as_str)
+                == Some(id)
+        })
+        .flat_map(|m| m["specializations"].as_array().into_iter().flatten())
+        .find_map(|s| match ModelSpecialization::deserialize(s) {
+            Ok(ModelSpecialization::Chat { supports_vision }) => Some(supports_vision),
+            _ => None,
+        })
 }
 
 async fn catalogue(engine: &Engine) -> Result<Vec<ModelInfo>, ProviderError> {
-    let models = engine.refresh_models().await.map_err(error)?;
+    let models = engine.models().await.map_err(error)?;
     let mut catalogue = Vec::new();
     for model in models.into_iter().filter(local_chat) {
         catalogue.push(model_entry(engine, &model).await);
@@ -228,12 +238,7 @@ async fn catalogue(engine: &Engine) -> Result<Vec<ModelInfo>, ProviderError> {
 }
 
 async fn model_entry(engine: &Engine, model: &Model) -> ModelInfo {
-    let id = model
-        .repo_ids()
-        .into_iter()
-        .next()
-        .unwrap_or_else(|| model.identifier.clone());
-    let mut entry = ModelInfo::new(id);
+    let mut entry = ModelInfo::new(model.identifier.clone());
     entry.display_name = Some(model.name());
     entry.supports_vision = Some(model.is_vision_capable());
     if model.is_vision_capable() {
@@ -394,5 +399,42 @@ impl Runtime {
     pub(super) async fn close(&self) {
         self.closed.cancel();
         *self.resources.write().await = Resources::default();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn vision_is_read_from_the_saved_registry_answer_by_repository() {
+        let model = |repository: &str, specializations: serde_json::Value| {
+            json!({
+                "id": "catalogue:internal:name",
+                "specializations": specializations,
+                "accessibility": {"type": "local", "reference": {
+                    "type": "mirai", "toolchain_version": "0.21.0",
+                    "repository": {"identifier": repository, "commit_hash": "0"},
+                }},
+            })
+        };
+        let saved = json!({
+            "backend": {"identifier": "uzu", "version": "0.21.0"},
+            "response": {"metadatas": [], "models": [
+                model("org/text", json!([{"type": "chat"}])),
+                model("org/vision", json!([{"type": "future"}, {"type": "chat", "supports_vision": true}])),
+                model("org/speech", json!([{"type": "text_to_speech"}])),
+            ]},
+        });
+        assert_eq!(saved_vision(&saved, "org/text"), Some(false));
+        assert_eq!(saved_vision(&saved, "org/vision"), Some(true));
+        assert_eq!(saved_vision(&saved, "org/speech"), None);
+        assert_eq!(saved_vision(&saved, "catalogue:internal:name"), None);
+        // Uzu 0.7.10 and earlier saved a bare list of models.
+        assert_eq!(
+            saved_vision(&saved["response"]["models"], "org/vision"),
+            None
+        );
     }
 }
