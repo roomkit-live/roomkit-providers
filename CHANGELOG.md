@@ -7,6 +7,8 @@ nothing has been released yet.
 
 - Update Uzu to 0.7.12. It keeps weights in a new layout: on first use it deletes the models that Uzu 0.7.10 and earlier stored under `models/mirai` in the cache, and downloads the selected one again. Room checkpoints saved by the earlier engine are ignored and the conversation is processed again. Models are selected by repository ID alone, such as `trymirai/Qwen4-35B-A3B-M`. In Rust, `remove_model` now fails while a session has the model loaded.
 
+- A Gemini Live call no longer ends after ten to fifteen minutes. The provider resumes the session over a new connection when Google ends one, and Google compresses the context of a long call. Microphone audio captured in between is kept. When a call does end on a failure, the words already transcribed are finalized first.
+
 - `SqliteStore::with_secure_delete` erases the text of deleted rooms and messages from the file and its write-ahead log. SQLite otherwise leaves it readable there.
 
 - Closing a `SqliteStore` that was read from no longer leaves its write-ahead log beside the file.

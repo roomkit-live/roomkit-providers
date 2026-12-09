@@ -1,4 +1,5 @@
 //! Session ownership, ordered writes and callback dispatch for realtime sockets.
+use super::recovery::{Deferred, Recovery, Reopening};
 use super::{Callbacks, Event, IN_CALLBACK, Result, Socket, lock};
 use futures_util::{FutureExt, SinkExt, StreamExt};
 use roomkit::voice::{VoiceSession, VoiceSessionState};
@@ -13,6 +14,26 @@ use tokio_tungstenite::tungstenite::Message;
 
 pub trait Protocol: Send + 'static {
     type Action: Send;
+    /// How to go on with the session over another socket, the vendor having
+    /// closed this one with `code` or about to. `None` ends the session.
+    fn reopen(&mut self, _code: Option<u16>) -> Option<Reopening> {
+        None
+    }
+    /// Whether the vendor announced the end of this socket and nothing would be
+    /// cut by leaving it now.
+    fn leaving(&self) -> bool {
+        false
+    }
+    /// What the lost socket will never finish: told before the session goes on
+    /// over another one, or ends.
+    fn cut(&mut self) -> Vec<Event> {
+        Vec::new()
+    }
+    /// Whether an action sent between two sockets is microphone audio, which
+    /// waits for the next one without holding its caller.
+    fn is_audio(_action: &Self::Action) -> bool {
+        false
+    }
     /// Optional events from an auxiliary stream. Polled alongside the main socket.
     fn background(&mut self) -> impl Future<Output = Vec<Event>> + Send {
         std::future::pending()
@@ -327,31 +348,114 @@ async fn drive<P: Protocol>(
     // Apply backpressure before reading another frame. A callback can still
     // write a tool result or stop the session while its event queue is full.
     let mut pending = VecDeque::new();
+    let result = converse(socket, session, commands, callbacks, protocol, &mut pending).await;
+    if result.is_err() {
+        // The words already heard reach the application before the failure.
+        pending.extend(protocol.cut());
+        for event in pending {
+            if callbacks.send(event).await.is_err() {
+                break;
+            }
+        }
+    }
+    result
+}
+
+async fn converse<P: Protocol>(
+    socket: &mut Socket,
+    session: &VoiceSession,
+    commands: &mut mpsc::Receiver<Command<P::Action>>,
+    callbacks: &mpsc::Sender<Event>,
+    protocol: &mut P,
+    pending: &mut VecDeque<Event>,
+) -> Result<()> {
+    let mut recovery = Recovery::default();
     loop {
-        tokio::select! {
+        let connected = !recovery.under_way();
+        // Why the socket is lost, with the vendor's close code.
+        let lost: Option<(Option<u16>, roomkit::ChannelError)> = tokio::select! {
             command = commands.recv() => {
                 let Some(command) = command else { return Ok(()); };
-                let result = protocol.write(socket, command.action).await;
-                let failed = result.is_err();
-                let _sent = command.result.send(result);
-                if failed { return Err("realtime WebSocket write failed".into()); }
+                if connected {
+                    let result = protocol.write(socket, command.action).await;
+                    let failed = result.is_err();
+                    let _sent = command.result.send(result);
+                    failed.then(|| (None, "realtime WebSocket write failed".into()))
+                } else {
+                    let audio = P::is_audio(&command.action);
+                    recovery.defer(command.action, command.result, audio);
+                    None
+                }
             }
             slot = callbacks.reserve(), if !pending.is_empty() => {
                 if let Some(event) = pending.pop_front() {
                     slot?.send(event);
                 }
+                None
             }
-            events = protocol.background(), if pending.is_empty() => pending.extend(events),
-            message = socket.next(), if pending.is_empty() => {
-                match message.transpose()? {
-                    Some(Message::Close(_)) => {
-                        let _flushed = socket.flush().await;
-                        return Err("upstream closed the realtime session".into());
+            opened = recovery.opened(), if !connected => {
+                match opened {
+                    Ok(next) => {
+                        *socket = next;
+                        session.set_state(VoiceSessionState::Active)?;
+                        resend(socket, protocol, &mut recovery.deferred)
+                            .await
+                            .err()
+                            .map(|error| (None, error))
                     }
-                    None => return Err("upstream closed the realtime session".into()),
-                    Some(message) => pending.extend(protocol.receive(session, message)?),
+                    Err(error) => Some((None, error)),
                 }
+            }
+            events = protocol.background(), if connected && pending.is_empty() => {
+                pending.extend(events);
+                None
+            }
+            message = socket.next(), if connected && pending.is_empty() => {
+                let closed = || "upstream closed the realtime session".into();
+                match message {
+                    Some(Ok(Message::Close(frame))) => {
+                        let _flushed = socket.flush().await;
+                        Some((frame.map(|frame| frame.code.into()), closed()))
+                    }
+                    None => Some((None, closed())),
+                    Some(Err(error)) => Some((None, error.into())),
+                    Some(Ok(message)) => {
+                        pending.extend(protocol.receive(session, message)?);
+                        if !pending.is_empty() {
+                            recovery.succeeded();
+                        }
+                        protocol.leaving().then(|| (None, closed()))
+                    }
+                }
+            }
+        };
+        if let Some((code, cause)) = lost {
+            pending.extend(protocol.cut());
+            recovery.begin(protocol, code, cause)?;
+            session.set_state(VoiceSessionState::Connecting)?;
+            if connected {
+                let _closed =
+                    tokio::time::timeout(Duration::from_secs(1), socket.close(None)).await;
             }
         }
     }
+}
+
+/// Writes what waited for the socket, in the order it came.
+async fn resend<P: Protocol>(
+    socket: &mut Socket,
+    protocol: &mut P,
+    deferred: &mut VecDeque<Deferred<P::Action>>,
+) -> Result<()> {
+    while let Some(Deferred(action, caller)) = deferred.pop_front() {
+        let result = protocol.write(socket, action).await;
+        let failed = result.is_err();
+        if let Some(caller) = caller {
+            let _sent = caller.send(result);
+        }
+        if failed {
+            return Err("realtime WebSocket write failed".into());
+        }
+    }
+    Ok(())
 }

@@ -44,7 +44,7 @@ impl From<&Close> for CloseFrame {
     }
 }
 
-/// A peer serving one scripted session. Dropping it cancels its listener.
+/// A peer serving scripted sockets. Dropping it cancels its listener.
 #[derive(Debug)]
 pub struct WebSocketPeer {
     address: SocketAddr,
@@ -54,13 +54,21 @@ pub struct WebSocketPeer {
 impl WebSocketPeer {
     /// Bind a fresh loopback port and serve the frames in their recorded order.
     pub async fn serving(frames: Vec<Frame>) -> Self {
+        Self::serving_sockets(vec![frames]).await
+    }
+
+    /// As [`Self::serving`], one script for each socket the client opens in turn.
+    pub async fn serving_sockets(scripts: Vec<Vec<Frame>>) -> Self {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
         let address = listener.local_addr().unwrap();
         let task = tokio::spawn(async move {
             tokio::time::timeout(Duration::from_secs(30), async {
-                let (stream, _) = listener.accept().await.map_err(|e| e.to_string())?;
-                let mut socket = accept_async(stream).await.map_err(|e| e.to_string())?;
-                replay(&mut socket, &frames).await
+                for frames in scripts {
+                    let (stream, _) = listener.accept().await.map_err(|e| e.to_string())?;
+                    let mut socket = accept_async(stream).await.map_err(|e| e.to_string())?;
+                    replay(&mut socket, &frames).await?;
+                }
+                Ok(())
             })
             .await
             .map_err(|_| "WebSocket script timed out".to_owned())?

@@ -3,13 +3,13 @@ use super::{GeminiLiveConfig, Result};
 use crate::request::contents::function_response_body;
 use futures_util::{SinkExt, StreamExt};
 use roomkit::voice::VoiceSession;
-use roomkit_providers_client::realtime::{Event, Protocol, Socket, dial, send};
-use roomkit_realtime::RealtimeToolArguments;
+use roomkit_providers_client::realtime::{Event, Protocol, Reopening, Socket, dial, send};
+use roomkit_realtime::{RealtimeToolArguments, TranscriptionRole};
 use serde_json::{Value, json};
 use std::{collections::HashMap, sync::Arc};
 use tokio_tungstenite::tungstenite::Message;
 
-use super::turn::Turn;
+use super::{resumption::Resumption, turn::Turn};
 
 pub(super) enum Action {
     Send(Value),
@@ -87,6 +87,7 @@ pub(super) fn payload(message: &Message, config: &GeminiLiveConfig) -> Result<Op
 pub(super) struct Wire {
     config: Arc<GeminiLiveConfig>,
     turn: Turn,
+    resumption: Resumption,
     captions: Option<super::captions::Captions>,
     start_captions: bool,
     audio_started: bool,
@@ -95,8 +96,9 @@ pub(super) struct Wire {
 }
 
 impl Wire {
-    pub(super) fn new(config: Arc<GeminiLiveConfig>) -> Self {
+    pub(super) fn new(config: Arc<GeminiLiveConfig>, setup: Value, history: Vec<Value>) -> Self {
         Self {
+            resumption: Resumption::new(Arc::clone(&config), setup, history),
             start_captions: config.live_captions,
             audio_started: false,
             config,
@@ -105,9 +107,46 @@ impl Wire {
             pending: HashMap::new(),
         }
     }
+
+    /// Keeps the finished transcripts among `events`.
+    fn remember(&mut self, events: &[Event]) {
+        for event in events {
+            if let Event::Transcript(role, text, true) = event {
+                let role = match role {
+                    TranscriptionRole::Assistant => "model",
+                    TranscriptionRole::User => "user",
+                };
+                self.resumption.said(role, text);
+            }
+        }
+    }
 }
 impl Protocol for Wire {
     type Action = Action;
+
+    fn reopen(&mut self, code: Option<u16>) -> Option<Reopening> {
+        self.resumption.open(code)
+    }
+
+    fn leaving(&self) -> bool {
+        self.resumption.leaving() && self.pending.is_empty() && !self.turn.in_progress()
+    }
+
+    fn cut(&mut self) -> Vec<Event> {
+        let mut events = Vec::new();
+        self.turn.cut(&mut events);
+        self.remember(&events);
+        // Google no longer waits for the results of the calls it made there.
+        let calls: Vec<_> = self.pending.drain().map(|(id, _name)| id).collect();
+        if !calls.is_empty() {
+            events.push(Event::Cancelled(calls));
+        }
+        events
+    }
+
+    fn is_audio(action: &Action) -> bool {
+        matches!(action, Action::Audio(_))
+    }
 
     async fn background(&mut self) -> Vec<Event> {
         let Some(captions) = &mut self.captions else {
@@ -127,8 +166,14 @@ impl Protocol for Wire {
 
     async fn write(&mut self, socket: &mut Socket, action: Action) -> Result<()> {
         let message = match action {
-            Action::Send(value) => value,
+            Action::Send(value) => {
+                self.resumption.update(&value);
+                value
+            }
             Action::Input(input) => {
+                if let super::input::Input::Text { role, text, .. } = &input {
+                    self.resumption.said(role, text);
+                }
                 return input
                     .write(socket, self.audio_started, &self.config.model)
                     .await;
@@ -160,6 +205,7 @@ impl Protocol for Wire {
         let Some(value) = payload(&message, &self.config)? else {
             return Ok(events);
         };
+        self.resumption.receive(&value);
         self.turn.receive(&value, &mut events)?;
         if let Some(calls) = value
             .pointer("/toolCall/functionCalls")
@@ -217,6 +263,7 @@ impl Protocol for Wire {
             session.set_last_usage(usage.clone());
             events.push(Event::Usage(usage));
         }
+        self.remember(&events);
         Ok(events)
     }
 }

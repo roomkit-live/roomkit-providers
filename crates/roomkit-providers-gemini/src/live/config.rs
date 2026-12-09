@@ -82,6 +82,12 @@ impl GeminiLiveConfig {
         setup.insert("generationConfig".into(), generation.into());
         setup.insert("inputAudioTranscription".into(), json!({}));
         setup.insert("outputAudioTranscription".into(), json!({}));
+        // Without them Google ends a call after ten to fifteen minutes.
+        setup.insert("sessionResumption".into(), json!({}));
+        setup.insert(
+            "contextWindowCompression".into(),
+            json!({"slidingWindow":{}}),
+        );
         Ok(json!({"setup":setup}))
     }
 }

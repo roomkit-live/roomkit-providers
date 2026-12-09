@@ -55,7 +55,18 @@ It receives only microphone audio. The conversational session supplies the final
 transcript and handles tool calls. If transcription becomes unavailable,
 `on_error` reports `input_captions_unavailable` and the conversation continues.
 
-To resume a conversation, pass recent messages in `provider_config.history`
+Google ends each connection after about ten minutes. The provider resumes the
+session over a new one, between two turns when Google announces the end. The
+session is `Connecting` meanwhile: microphone audio is kept for the new
+connection, up to 500 blocks, and other input waits for it. A reply or function
+call that a lost connection interrupts is ended or cancelled, and its transcripts
+are finalized. If Google refuses to resume, a new session receives the history
+and the transcripts of the call. After five attempts without progress, or a close
+code that reports a refusal (1007, 1008 or 1011), `on_error` reports
+`connection_closed`. Sliding-window compression is on, so the model gradually
+forgets the beginning of a very long call.
+
+To continue an earlier conversation, pass recent messages in `provider_config.history`
 as an array of objects with a `role` (`user` or `assistant`) and a `text` field.
 After setup, these turns seed the session without starting a spoken response.
 A function call finalizes the available input transcript before tool observers run.

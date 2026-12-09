@@ -102,6 +102,23 @@ impl Turn {
         self.user.boundary(User, false, events);
     }
 
+    /// Whether someone is speaking, or the model still working on its answer.
+    pub(super) fn in_progress(&self) -> bool {
+        self.user.active
+            || !self.user.words.is_empty()
+            || self.assistant.active
+            || self.reasoning_in_progress
+    }
+
+    /// Ends what the lost socket left open, keeping the words it brought.
+    pub(super) fn cut(&mut self, events: &mut Vec<Event>) {
+        self.finish_input(events);
+        self.assistant.finish(Assistant, events);
+        self.assistant.boundary(Assistant, false, events);
+        self.reasoning_in_progress = false;
+        self.segment = Segment::default();
+    }
+
     pub(super) fn receive(&mut self, value: &Value, events: &mut Vec<Event>) -> Result<()> {
         let activity = value.get("voiceActivity");
         let kind = activity.and_then(|v| v.get("type").or_else(|| v.get("voiceActivityType")));

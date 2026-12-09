@@ -2,6 +2,7 @@
 mod captions;
 mod config;
 mod input;
+mod resumption;
 mod turn;
 mod wire;
 
@@ -113,13 +114,14 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 })
                 .collect::<Vec<_>>();
             let config = Arc::clone(&self.config);
+            let wire = Wire::new(Arc::clone(&config), setup.clone(), history.clone());
             self.sessions
                 .start(
                     session,
                     options.input_sample_rate,
                     Arc::clone(&self.callbacks),
                     async move { wire::open(&config, &setup, &history).await },
-                    Wire::new(Arc::clone(&self.config)),
+                    wire,
                 )
                 .await
         })

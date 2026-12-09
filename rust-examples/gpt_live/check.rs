@@ -131,6 +131,8 @@ async fn gemini_browser_audio_and_upstream_hangup() -> Result<(), ChannelError> 
         )
         .await?;
         playback.await?;
+        // A close without a GoAway is a lost connection: the call tries to
+        // resume, finds no server, then ends.
         socket.close(None).await?;
         Ok::<_, ChannelError>(())
     });
@@ -142,7 +144,8 @@ async fn gemini_browser_audio_and_upstream_hangup() -> Result<(), ChannelError> 
         super::call::ProviderConfig::Gemini(config),
         false,
     ));
-    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+    // Five refused attempts to resume wait 7.5 s between them.
+    tokio::time::timeout(std::time::Duration::from_secs(20), async {
         let (mut browser, _) =
             connect_async(request(address, &format!("http://{address}"))?).await?;
         started(&mut browser).await?;

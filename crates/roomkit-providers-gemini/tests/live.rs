@@ -44,7 +44,8 @@ fn provider(url: String) -> GeminiLiveProvider {
 
 fn setup() -> Value {
     json!({"setup":{"model":"models/gemini-4-live","generationConfig":{"responseModalities":["AUDIO"]},
-        "inputAudioTranscription":{}, "outputAudioTranscription":{}}})
+        "inputAudioTranscription":{}, "outputAudioTranscription":{},
+        "sessionResumption":{}, "contextWindowCompression":{"slidingWindow":{}}}})
 }
 async fn recv<T>(rx: &mut mpsc::UnboundedReceiver<T>) -> T {
     timeout(Duration::from_secs(3), rx.recv())
@@ -199,6 +200,7 @@ async fn function_results_cancellation_and_context_updates() {
             "generationConfig":{"responseModalities":["AUDIO"],"thinkingConfig":{"thinkingLevel":"LOW"},
                 "speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}},
             "inputAudioTranscription":{},"outputAudioTranscription":{},
+            "sessionResumption":{},"contextWindowCompression":{"slidingWindow":{}},
             "tools":[{"functionDeclarations":[{"name":"lookup","description":"Look up an order",
                 "parameters":{"type":"OBJECT","properties":{"id":{"type":"STRING"}}}}]}]
         }})),
@@ -418,6 +420,8 @@ async fn silent_image_context_and_usage_reach_the_same_session() {
 
 #[path = "live/captions.rs"]
 mod captions;
+#[path = "live/resumption.rs"]
+mod resumption;
 
 #[tokio::test]
 async fn shares_image_bytes_and_a_question_between_microphone_frames() {
