@@ -468,6 +468,12 @@ and so on, one per completed
 speech segment. Each contains the accumulated audio from the detector, including
 any padding it kept. A pause can end a segment before the conversational turn ends.
 
+With voice playback enabled, the same take includes `headset_06_outbound_raw.wav`
+before postprocessing and `headset_07_outbound_final.wav` after it, both before
+transport resampling. To listen without a microphone, set `DEBUG_TAPS_DIR` and run
+`voice_channel --compare-output-gain NEW.wav` with the French Pocket TTS model installed.
+The comparison plays one synthesis twice with a one-second pause and a 6 dB attenuation.
+
 The voice example can tell the model where the caller interrupted its previous replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the hosted model default). `off` omits the explanation and the playback markers from the model’s input. Interruption and playback records still work in every mode. Local voice generation requests thinking off with a zero-token reasoning budget.
 
 To add a local background reasoning model, set `VOICE_REASONING_MODEL=Qwen/Qwen3-4B-GGUF:Q4_K_M`

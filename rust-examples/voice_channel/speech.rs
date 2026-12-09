@@ -46,7 +46,7 @@ pub(super) fn pipeline(native_aec: bool) -> Result<Option<AudioPipelineConfig>, 
         turn_detector,
         ..Default::default()
     };
-    super::capture::configure(&mut pipeline, native_aec)?;
+    super::capture::configure(&mut pipeline, native_aec, true)?;
     super::output_gain::configure(&mut pipeline)?;
     match env::var("VOICE_BACKCHANNEL").as_deref() {
         Ok("phrases") => {

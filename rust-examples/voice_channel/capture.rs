@@ -12,6 +12,7 @@ use std::{
 pub(super) fn configure(
     pipeline: &mut AudioPipelineConfig,
     native_aec: bool,
+    playback: bool,
 ) -> Result<(), ChannelError> {
     match env::var("VOICE_AGC").as_deref() {
         Ok("simple") => {
@@ -35,11 +36,7 @@ pub(super) fn configure(
         _ => return Err("VOICE_AGC must be off, simple or webrtc".into()),
     }
     pipeline.denoiser = super::denoise::selected()?;
-    pipeline.debug_taps = selected(
-        pipeline.agc.is_some() || pipeline.agc_config.is_some(),
-        native_aec,
-        pipeline.vad.is_some(),
-    )?;
+    pipeline.debug_taps = selected(pipeline, native_aec, playback)?;
     if pipeline.debug_taps.is_some() && pipeline.denoiser.is_none() {
         println!("RoomKit denoiser | off | 04_post_denoiser contains the input to this stage");
     }
@@ -47,10 +44,52 @@ pub(super) fn configure(
 }
 
 fn selected(
-    with_gain: bool,
+    pipeline: &AudioPipelineConfig,
     native_aec: bool,
-    local_vad: bool,
+    playback: bool,
 ) -> Result<Option<PipelineDebugTaps>, ChannelError> {
+    let Some(dir) = take_directory()? else {
+        return Ok(None);
+    };
+    let with_gain = pipeline.agc.is_some() || pipeline.agc_config.is_some();
+    let mut stages = vec!["raw".into()];
+    if native_aec {
+        stages.extend(["transport_raw".into(), "aec_reference".into()]);
+    }
+    if with_gain {
+        stages.push("post_agc".into());
+    }
+    stages.push("post_denoiser".into());
+    let segments = if pipeline.vad.is_some() {
+        stages.push("post_vad_speech".into());
+        ", 05_post_vad_speech_NNN"
+    } else {
+        ""
+    };
+    let outbound = if playback {
+        stages.extend(["outbound_raw".into(), "outbound_final".into()]);
+        ", 06_outbound_raw, 07_outbound_final"
+    } else {
+        ""
+    };
+    let transport = if native_aec { "00_transport_raw, " } else { "" };
+    let reference = if native_aec { ", 08_aec_reference" } else { "" };
+    let gain = if with_gain { ", 03_post_agc" } else { "" };
+    println!(
+        "Audio WAVs | {} | {transport}01_raw{gain}, 04_post_denoiser{segments}{outbound}{reference}",
+        dir.display()
+    );
+    Ok(Some(PipelineDebugTaps {
+        output_dir: dir
+            .into_os_string()
+            .into_string()
+            .map_err(|_| "DEBUG_TAPS_DIR must be UTF-8")?,
+        stages,
+        ..Default::default()
+    }))
+}
+
+pub(super) fn take_directory() -> Result<Option<PathBuf>, ChannelError> {
     let Some(base) = env::var_os("DEBUG_TAPS_DIR").filter(|dir| !dir.is_empty()) else {
         return Ok(None);
     };
@@ -75,35 +114,7 @@ fn selected(
     let _subscriber = tracing_subscriber::fmt()
         .with_max_level(tracing::Level::WARN)
         .try_init();
-    let mut stages = vec!["raw".into()];
-    if native_aec {
-        stages.extend(["transport_raw".into(), "aec_reference".into()]);
-    }
-    if with_gain {
-        stages.push("post_agc".into());
-    }
-    stages.push("post_denoiser".into());
-    let segments = if local_vad {
-        stages.push("post_vad_speech".into());
-        ", 05_post_vad_speech_NNN"
-    } else {
-        ""
-    };
-    let transport = if native_aec { "00_transport_raw, " } else { "" };
-    let reference = if native_aec { ", 08_aec_reference" } else { "" };
-    let gain = if with_gain { ", 03_post_agc" } else { "" };
-    println!(
-        "Microphone WAVs | {} | {transport}01_raw{gain}, 04_post_denoiser{segments}{reference}",
-        dir.display()
-    );
-    Ok(Some(PipelineDebugTaps {
-        output_dir: dir
-            .into_os_string()
-            .into_string()
-            .map_err(|_| "DEBUG_TAPS_DIR must be UTF-8")?,
-        stages,
-        ..Default::default()
-    }))
+    Ok(Some(dir))
 }
 
 #[cfg(all(test, feature = "sherpa-onnx"))]

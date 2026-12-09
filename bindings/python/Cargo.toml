@@ -29,11 +29,11 @@ testing = []
 roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron", optional = true }
 # RoomKit's core: the request a provider is given, the answer and the events
 # it gives, the failure a call raises. The revision is the providers'.
-roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "76bd45713d42e1d8f31758bac562fecbc4995090" }
-roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "76bd45713d42e1d8f31758bac562fecbc4995090" }
+roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "e750dd34f6caed0c083a2e41067ce3818b5af702" }
+roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "e750dd34f6caed0c083a2e41067ce3818b5af702" }
 # The event an email or an SMS provider sends and the result it answers,
 # and the message a webhook brings.
-roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "76bd45713d42e1d8f31758bac562fecbc4995090" }
+roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "e750dd34f6caed0c083a2e41067ce3818b5af702" }
 # The JSON form those values cross to Python in: the request read, the
 # answer and the events written.
 roomkit-providers-python-forms = { version = "0.1.0-alpha.1", path = "../python-forms" }

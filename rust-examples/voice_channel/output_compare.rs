@@ -1,89 +1,93 @@
-//! Play the same synthesis twice in a WAV, with a pause before the attenuated copy.
+//! Compare the outbound pipeline taps on the same local synthesis.
 use super::output_gain::Gain;
 use roomkit::{
-    ChannelError, VoiceChannel, VoiceChannelOptions,
-    model::{ChannelId, ParticipantId, RoomId},
+    Channel, ChannelError, VoiceChannel, VoiceChannelOptions,
+    model::{ChannelBinding, ChannelId, ChannelType, ParticipantId, RoomId},
     voice::{
-        AudioFrame, AudioPostProcessor, VoiceSession, VoiceSessionOptions,
-        pipeline::AudioPipelineConfig,
+        VoiceSession, VoiceSessionOptions,
+        pipeline::{AudioPipelineConfig, PipelineDebugTaps},
     },
 };
 use roomkit_realtime::MockRealtimeTransport;
-use std::{
-    fs::File,
-    io::BufWriter,
-    path::Path,
-    sync::{Arc, Mutex},
-};
+use std::{fs::File, io::BufWriter, path::Path, sync::Arc};
 
-#[derive(Debug, Default)]
-struct Original(Mutex<Option<(u32, Vec<u8>)>>);
-impl AudioPostProcessor for Original {
-    fn name(&self) -> &'static str {
-        "Original"
-    }
-    fn process(&self, frame: &AudioFrame, _: &str) -> Result<AudioFrame, ChannelError> {
-        if frame.channels != 1 || frame.sample_width != 2 {
-            return Err("expected mono PCM16".into());
-        }
-        let mut source = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let (rate, bytes) = source.get_or_insert_with(|| (frame.sample_rate, Vec::new()));
-        if *rate != frame.sample_rate {
-            return Err("sample rate changed".into());
-        }
-        bytes.extend_from_slice(&frame.data);
-        Ok(frame.clone())
+pub(super) async fn run(path: &Path) -> Result<(), ChannelError> {
+    if let Some(dir) = super::capture::take_directory()? {
+        compare(&dir, path).await?;
+        println!("Playback WAVs | {}", dir.display());
+        Ok(())
+    } else {
+        let temporary = tempfile::tempdir()?;
+        compare(temporary.path(), path).await
     }
 }
 
-pub(super) async fn run(path: &Path) -> Result<(), ChannelError> {
-    use roomkit::Channel;
-    let tts = super::local_tts::open("pocket")?;
-    let original = Arc::new(Original::default());
+async fn compare(dir: &Path, path: &Path) -> Result<(), ChannelError> {
+    let taps = PipelineDebugTaps {
+        output_dir: dir
+            .to_str()
+            .ok_or("capture directory must be UTF-8")?
+            .to_owned(),
+        stages: vec!["outbound_raw".into(), "outbound_final".into()],
+        ..Default::default()
+    };
     let output = Arc::new(MockRealtimeTransport::new());
     let id = ChannelId::new("voice")?;
+    let room = RoomId::new("comparison")?;
     let voice: VoiceChannel = VoiceChannel::new(
         id.clone(),
         VoiceChannelOptions {
             backend: Some(Arc::<MockRealtimeTransport>::clone(&output)),
-            tts: Some(tts),
+            tts: Some(super::local_tts::open("pocket")?),
             pipeline: Some(AudioPipelineConfig {
-                postprocessors: vec![
-                    Arc::<Original>::clone(&original),
-                    Arc::new(Gain::from_db(-6.)?),
-                ],
+                postprocessors: vec![Arc::new(Gain::from_db(-6.)?)],
+                debug_taps: Some(taps),
                 ..Default::default()
             }),
             ..Default::default()
         },
     )?;
-    let session = VoiceSession::new(
+    let session = Arc::new(VoiceSession::new(
         "headset".into(),
-        RoomId::new("comparison")?,
+        room.clone(),
         ParticipantId::new("listener")?,
-        id,
+        id.clone(),
         VoiceSessionOptions::default(),
-    );
+    ));
+    let binding = ChannelBinding::new(id, room.clone(), ChannelType::VOICE);
+    voice.bind_session(Arc::clone(&session), &room, binding)?;
     let sentence =
         std::env::var("VOICE_GREETING").unwrap_or_else(|_| super::local_tts::SAMPLE_TEXT.into());
     let result = voice.say(&session, &sentence, None).await;
     voice.close().await;
     result?;
-    let (rate, before) = original
-        .0
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .take()
-        .ok_or("no synthesized audio")?;
-    let after: Vec<_> = output
+    let (rate, before) = read_track(&dir.join("headset_06_outbound_raw.wav"))?;
+    let (final_rate, after) = read_track(&dir.join("headset_07_outbound_final.wav"))?;
+    let sent: Vec<_> = output
         .sent_audio()
         .into_iter()
         .flat_map(|(_, bytes)| bytes)
         .collect();
+    if final_rate != rate || sent != after {
+        return Err("playback differs from the recorded output".into());
+    }
     write_comparison(path, rate, &before, &after)
+}
+
+fn read_track(path: &Path) -> Result<(u32, Vec<u8>), ChannelError> {
+    let mut reader = hound::WavReader::open(path)?;
+    let spec = reader.spec();
+    if spec.channels != 1
+        || spec.bits_per_sample != 16
+        || spec.sample_format != hound::SampleFormat::Int
+    {
+        return Err("expected mono PCM16".into());
+    }
+    let samples = reader.samples::<i16>().collect::<Result<Vec<_>, _>>()?;
+    Ok((
+        spec.sample_rate,
+        samples.into_iter().flat_map(i16::to_le_bytes).collect(),
+    ))
 }
 
 fn write_comparison(

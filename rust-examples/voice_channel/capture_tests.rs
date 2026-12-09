@@ -11,7 +11,7 @@ use std::{env, fs, path::PathBuf, sync::Arc};
 #[ignore = "requires DEBUG_TAPS_DIR, a local DENOISE model, and DENOISE_TEST_PCM (16 kHz mono speech)"]
 async fn compare_a_recorded_take_through_the_real_pipeline() -> Result<(), ChannelError> {
     let mut pipeline = AudioPipelineConfig::default();
-    super::configure(&mut pipeline, false)?;
+    super::configure(&mut pipeline, false, false)?;
     let with_gain = pipeline.agc.is_some() || pipeline.agc_config.is_some();
     let taps = pipeline.debug_taps.as_ref().ok_or("set DEBUG_TAPS_DIR")?;
     let dir = PathBuf::from(&taps.output_dir);
