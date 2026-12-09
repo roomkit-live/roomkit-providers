@@ -17,8 +17,21 @@ pub(super) enum Input {
 }
 
 impl Input {
-    pub(super) async fn write(self, socket: &mut Socket, audio_started: bool) -> Result<()> {
-        if !audio_started {
+    pub(super) async fn write(
+        self,
+        socket: &mut Socket,
+        audio_started: bool,
+        model: &str,
+    ) -> Result<()> {
+        // These models accept discrete context turns throughout a call. Keep a still
+        // and its caption together: Gemini does not order realtime video against text.
+        let model = model.strip_prefix("models/").unwrap_or(model);
+        let image_turn = matches!(self, Self::Image { .. })
+            && matches!(
+                model,
+                "gemini-4-live" | "gemini-3.8-live" | "gemini-3.8-live-extended-thinking"
+            );
+        if !audio_started || image_turn {
             let (role, parts, silent) = match self {
                 Self::Text { role, text, silent } => (role, vec![json!({"text":text})], silent),
                 Self::Image {
@@ -37,8 +50,7 @@ impl Input {
             return send(socket, &json!({"clientContent":{"turns":[{"role":role,"parts":parts}],"turnComplete":!silent}})).await;
         }
 
-        // Realtime input has no role or turnComplete field. A video frame adds visual
-        // context. Put the question after the frame so it refers to the new pixels.
+        // Older models only accept realtime inputs once microphone streaming begins.
         let (text, silent) = match self {
             Self::Text {
                 role: "model",

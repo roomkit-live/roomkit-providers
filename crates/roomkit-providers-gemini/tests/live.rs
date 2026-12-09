@@ -428,9 +428,12 @@ async fn shares_image_bytes_and_a_question_between_microphone_frames() {
         Frame::Client(setup()),
         Frame::Server(json!({"setupComplete":{}})),
         Frame::Client(audio.clone()),
-        Frame::Client(json!({"realtimeInput":{"video":{"mimeType":"image/jpeg","data":"AQI="}}})),
-        Frame::Client(json!({"realtimeInput":{"video":{"mimeType":"image/png","data":"AwQ="}}})),
-        Frame::Client(json!({"realtimeInput":{"text":"What changed?"}})),
+        Frame::Client(json!({"clientContent":{"turns":[{"role":"user","parts":[
+            {"inlineData":{"mimeType":"image/jpeg","data":"AQI="}}
+        ]}],"turnComplete":false}})),
+        Frame::Client(json!({"clientContent":{"turns":[{"role":"user","parts":[
+            {"text":"What changed?"},{"inlineData":{"mimeType":"image/png","data":"AwQ="}}
+        ]}],"turnComplete":true}})),
         Frame::Client(audio),
         Frame::ClientClose(None),
     ])

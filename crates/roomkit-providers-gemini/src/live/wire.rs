@@ -128,7 +128,11 @@ impl Protocol for Wire {
     async fn write(&mut self, socket: &mut Socket, action: Action) -> Result<()> {
         let message = match action {
             Action::Send(value) => value,
-            Action::Input(input) => return input.write(socket, self.audio_started).await,
+            Action::Input(input) => {
+                return input
+                    .write(socket, self.audio_started, &self.config.model)
+                    .await;
+            }
             Action::Audio(value) => {
                 self.audio_started = true;
                 if std::mem::take(&mut self.start_captions) {
