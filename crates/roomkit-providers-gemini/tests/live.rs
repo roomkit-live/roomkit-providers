@@ -107,9 +107,7 @@ async fn audio_peer(listener: TcpListener) {
     let followup = ws.next().await.unwrap().unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(followup.to_text().unwrap()).unwrap(),
-        json!({
-            "clientContent":{"turns":[{"role":"user","parts":[{"text":"Encore"}]}],"turnComplete":true}
-        })
+        json!({"realtimeInput":{"text":"Encore"}})
     );
     assert!(ws.next().await.unwrap().unwrap().is_close());
 }
@@ -420,3 +418,49 @@ async fn silent_image_context_and_usage_reach_the_same_session() {
 
 #[path = "live/captions.rs"]
 mod captions;
+
+#[tokio::test]
+async fn shares_image_bytes_and_a_question_between_microphone_frames() {
+    use roomkit_realtime::InjectImageOptions;
+    let audio =
+        json!({"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AQA="}}});
+    let peer = WebSocketPeer::serving(vec![
+        Frame::Client(setup()),
+        Frame::Server(json!({"setupComplete":{}})),
+        Frame::Client(audio.clone()),
+        Frame::Client(json!({"realtimeInput":{"video":{"mimeType":"image/jpeg","data":"AQI="}}})),
+        Frame::Client(json!({"realtimeInput":{"video":{"mimeType":"image/png","data":"AwQ="}}})),
+        Frame::Client(json!({"realtimeInput":{"text":"What changed?"}})),
+        Frame::Client(audio),
+        Frame::ClientClose(None),
+    ])
+    .await;
+    let p = provider(peer.url());
+    let s = session();
+    let pcm = Bytes::from_static(&[1, 0]);
+    p.connect(Arc::clone(&s), &ConnectOptions::default())
+        .await
+        .unwrap();
+    p.send_audio(&s, pcm.clone()).await.unwrap();
+    p.inject_image(
+        &s,
+        Bytes::from_static(&[1, 2]),
+        &InjectImageOptions {
+            mime_type: "image/jpeg".into(),
+            silent: true,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let photo = Bytes::from_static(&[3, 4]);
+    let options = InjectImageOptions {
+        prompt: "What changed?".into(),
+        ..Default::default()
+    };
+    p.inject_image(&s, photo.clone(), &options).await.unwrap();
+    p.send_audio(&s, pcm).await.unwrap();
+    p.disconnect(&s).await.unwrap();
+    peer.finish().await.unwrap();
+    assert!(p.inject_image(&s, photo, &options).await.is_err());
+}

@@ -1,12 +1,14 @@
 //! Gemini 4 Live speech-to-speech sessions on the Gemini Developer API.
 mod captions;
 mod config;
+mod input;
 mod turn;
 mod wire;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use bytes::Bytes;
 pub use config::GeminiLiveConfig;
+use input::Input;
 use roomkit::{
     ChannelError,
     voice::{VoiceFuture, VoiceSession},
@@ -76,12 +78,6 @@ impl std::fmt::Debug for GeminiLiveProvider {
             .field("config", &self.config)
             .finish_non_exhaustive()
     }
-}
-
-fn client_turn(role: &str, parts: &[Value], silent: bool) -> Action {
-    Action::Send(
-        json!({"clientContent":{"turns":[{"role":role,"parts":parts}], "turnComplete":!silent}}),
-    )
 }
 
 impl RealtimeVoiceProvider for GeminiLiveProvider {
@@ -177,8 +173,12 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 ),
                 _ => ("user", text.to_owned()),
             };
-            c.command(client_turn(role, &[json!({"text":text})], options.silent))
-                .await?;
+            c.command(Action::Input(Input::Text {
+                role,
+                text,
+                silent: options.silent,
+            }))
+            .await?;
             Ok(Some(VoiceInjectionResult::new(InjectionStatus::Sent)))
         })
     }
@@ -194,16 +194,16 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
             {
                 return Err("Gemini Live image input requires JPEG or PNG data".into());
             }
-            if let Some(c) = self.sessions.get(session) {
-                let mut parts = Vec::new();
-                if !options.prompt.is_empty() {
-                    parts.push(json!({"text":options.prompt}));
-                }
-                parts.push(json!({"inlineData":{"mimeType":options.mime_type, "data":STANDARD.encode(image)}}));
-                c.command(client_turn("user", &parts, options.silent))
-                    .await?;
-            }
-            Ok(())
+            let c = self
+                .sessions
+                .get(session)
+                .ok_or("Gemini Live session is not connected")?;
+            c.command(Action::Input(Input::Image {
+                blob: json!({"mimeType":options.mime_type, "data":STANDARD.encode(image)}),
+                prompt: options.prompt.clone(),
+                silent: options.silent,
+            }))
+            .await
         })
     }
 
