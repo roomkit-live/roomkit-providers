@@ -66,7 +66,7 @@ mod tests {
             channels: 1,
             sample_width: 2,
             timestamp_ms: None,
-            metadata: Default::default(),
+            metadata: roomkit::model::Metadata::new(),
         };
         let mut tap = Reference::default();
         let long = frame(&[1, 0, 2, 0, 3, 0, 4, 0]);

@@ -3,7 +3,8 @@ use super::tests::{attach, mock_devices, named_session, received};
 use super::*;
 use bytes::Bytes;
 use roomkit::{
-    Channel, RoomKit, VoiceChannel, VoiceChannelOptions, framework_aware,
+    AttachChannelOptions, Channel, RoomKit, RoomKitOptions, VoiceChannel, VoiceChannelOptions,
+    framework_aware,
     voice::{
         AecProvider, AudioFrame,
         pipeline::{AudioPipelineConfig, PipelineDebugTaps},
@@ -50,7 +51,7 @@ async fn record_native_inputs(dir: &Path) -> Result<(), ChannelError> {
     backend.open = mock_devices;
     let backend = Arc::new(backend);
     let session = named_session("listener");
-    let kit = RoomKit::new(Default::default());
+    let kit = RoomKit::new(RoomKitOptions::default());
     let voice = VoiceChannel::new(
         session.channel_id.clone(),
         VoiceChannelOptions {
@@ -74,7 +75,7 @@ async fn record_native_inputs(dir: &Path) -> Result<(), ChannelError> {
         .await?
         .id;
     let binding = kit
-        .attach_channel(&room, &session.channel_id, Default::default())
+        .attach_channel(&room, &session.channel_id, AttachChannelOptions::default())
         .await?;
     let input = voice.bind_session(Arc::clone(&session), &room, binding.clone())?;
     let media = attach(&backend, &session).await;
