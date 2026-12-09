@@ -1,4 +1,5 @@
 //! Bounded handoff from device threads to application callbacks.
+use super::echo_taps::{Callback, Captured};
 use super::{AudioPlayedCallback, callbacks::Subscribers, speaker::Played};
 use bytes::Bytes;
 use roomkit::voice::{
@@ -12,6 +13,7 @@ use tokio::sync::mpsc;
 
 #[derive(Default)]
 pub(super) struct Observers {
+    pub(super) aec_taps: Arc<Subscribers<Callback>>,
     pub(super) audio: Arc<Subscribers<AudioReceivedCallback>>,
     pub(super) played: Arc<Subscribers<AudioPlayedCallback>>,
     pub(super) physical: Arc<Subscribers<AudioPlayedCallback>>,
@@ -70,7 +72,7 @@ pub(super) async fn capture(
 ) {
     // A slow upstream audio observer can drop microphone packets without ever
     // stalling reference processing or reporting a physical device failure.
-    let (tx, mut processed) = mpsc::channel::<(Recipient, Bytes)>(64);
+    let (tx, mut processed) = mpsc::channel::<(Recipient, Captured)>(64);
     let process = async move {
         while let Some(event) = rx.recv().await {
             match event {
@@ -81,8 +83,13 @@ pub(super) async fn capture(
                         missing,
                     } in listeners
                     {
-                        if let Some(pcm) = peer.process(bytes.clone(), age, missing)
-                            && heard
+                        if let Some(pcm) = peer.process(
+                            bytes.clone(),
+                            age,
+                            missing,
+                            !observers.aec_taps.is_empty(),
+                            heard,
+                        ) && heard
                             && tx.try_send((peer, pcm)).is_err()
                             && let Some(media) = media.upgrade()
                         {
@@ -92,7 +99,12 @@ pub(super) async fn capture(
                 }
                 Capture::Reference(streams, bytes, delay) => {
                     for (stream, missing) in streams {
-                        stream.reference(bytes.clone(), delay, missing);
+                        stream.reference(
+                            bytes.clone(),
+                            delay,
+                            missing,
+                            !observers.aec_taps.is_empty(),
+                        );
                     }
                 }
             }
@@ -111,16 +123,34 @@ impl Recipient {
         bytes: Bytes,
         age: Option<std::time::Duration>,
         missing: i64,
-    ) -> Option<Bytes> {
+        tapping: bool,
+        heard: bool,
+    ) -> Option<Captured> {
         if !self.1.load(Ordering::Acquire) {
             return None;
         }
         Some(match &self.2 {
-            Some(echo) => echo.process(bytes, age, missing),
-            None => bytes,
+            Some(echo) => echo.process(bytes, age, missing, tapping, heard),
+            None => bytes.into(),
         })
     }
-    async fn notify(&self, bytes: Bytes, observers: &Observers) {
+    async fn notify(&self, capture: Captured, observers: &Observers) {
+        if let Some((raw, reference)) = capture.taps {
+            let callbacks = observers.aec_taps.snapshot();
+            let peer = self.clone();
+            let notify = tokio::task::spawn_blocking(move || {
+                for callback in callbacks {
+                    if peer.1.load(Ordering::Acquire) {
+                        callback(Arc::clone(&peer.0), "transport_raw", &raw);
+                        callback(Arc::clone(&peer.0), "aec_reference", &reference);
+                    }
+                }
+            });
+            if let Err(error) = notify.await {
+                tracing::warn!(%error, "native AEC observer failed");
+            }
+        }
+        let bytes = capture.pcm;
         for callback in observers.audio.snapshot() {
             if self.1.load(Ordering::Acquire)
                 && let Err(error) = callback(Arc::clone(&self.0), bytes.clone()).await
@@ -131,7 +161,9 @@ impl Recipient {
     }
     pub(super) async fn replay(&self, bytes: Bytes, observers: &Observers) {
         let missing = self.2.as_ref().map_or(0, |echo| echo.missing());
-        if let Some(bytes) = self.process(bytes, None, missing) {
+        if let Some(bytes) =
+            self.process(bytes, None, missing, !observers.aec_taps.is_empty(), true)
+        {
             self.notify(bytes, observers).await;
         }
     }

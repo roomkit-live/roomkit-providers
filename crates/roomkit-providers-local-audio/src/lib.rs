@@ -7,12 +7,15 @@ mod callbacks;
 mod delivery;
 mod device;
 mod echo;
+mod echo_taps;
 #[cfg(feature = "webrtc-aec")]
 mod webrtc;
 #[cfg(feature = "webrtc-aec")]
 pub use webrtc::WebRtcAecProvider;
 #[cfg(test)]
 mod echo_step_tests;
+#[cfg(test)]
+mod echo_tap_tests;
 #[cfg(test)]
 mod echo_tests;
 mod hardware;
@@ -176,6 +179,10 @@ impl VoiceBackend for LocalAudioBackend {
     }
     fn on_audio_played(&self, callback: AudioPlayedCallback) -> Option<Box<dyn FnOnce() + Send>> {
         Some(self.observers.physical.add(callback))
+    }
+    fn on_aec_tap(&self, callback: echo_taps::Callback) -> Option<Box<dyn FnOnce() + Send>> {
+        self.options.aec.as_ref()?;
+        Some(self.observers.aec_taps.add(callback))
     }
     fn feeds_aec_reference(&self) -> bool {
         self.options.aec.is_some()

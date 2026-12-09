@@ -48,6 +48,22 @@ owns the source and calls `mic.stop()` when it has finished listening.
 
 ## Acoustic echo reference
 
+To record the native canceller in the `voice_channel` example, add
+`AEC=webrtc DEBUG_TAPS_DIR="$HOME/roomkit-audio"` to its environment.
+Each run prints its take directory. Compare the original microphone in
+`00_transport_raw` with the echo-cancelled microphone in `01_raw`. The
+`08_aec_reference` WAV contains the rendered speaker samples supplied to the
+canceller at the microphone rate, padded with silence when no samples were
+available. These taps share the microphone block boundaries. The reference
+represents digital playback at the canceller input, before acoustic travel time.
+If the microphone stalls while playback continues beyond the diagnostic buffer,
+the backend reports the discontinuity and resumes from the current playback block.
+
+Applications subscribing directly with `on_aec_tap` should return promptly.
+The backend delivers each pair before the corresponding processed microphone
+block. The channel sends diagnostic file writes to a bounded background writer.
+If the disk falls behind, the writer logs the end of the capture and voice continues.
+
 Set `LocalAudioOptions::aec` to a shared `AecProvider` and disable
 `mute_mic_during_playback` for a duplex speakerphone. The transport feeds
 each session the PCM actually rendered by the device, including priming and

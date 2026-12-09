@@ -24,8 +24,8 @@ pub(super) fn options(
         stt: Some(stt),
         tts: Some(Profile::speech(profile, tts)),
         tts_filter: Some(text_filter()),
+        pipeline: pipeline(backend.feeds_aec_reference())?,
         backend: Some(backend),
-        pipeline: pipeline()?,
         ..Default::default()
     })
 }
@@ -38,7 +38,7 @@ pub(super) fn text_filter() -> Arc<dyn TtsStreamFilter> {
     }
 }
 
-pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
+pub(super) fn pipeline(native_aec: bool) -> Result<Option<AudioPipelineConfig>, ChannelError> {
     let vad = super::vad::selected()?;
     let turn_detector = super::turn::selected(vad.is_some())?;
     let mut pipeline = AudioPipelineConfig {
@@ -46,7 +46,7 @@ pub(super) fn pipeline() -> Result<Option<AudioPipelineConfig>, ChannelError> {
         turn_detector,
         ..Default::default()
     };
-    super::capture::configure(&mut pipeline)?;
+    super::capture::configure(&mut pipeline, native_aec)?;
     super::output_gain::configure(&mut pipeline)?;
     match env::var("VOICE_BACKCHANNEL").as_deref() {
         Ok("phrases") => {

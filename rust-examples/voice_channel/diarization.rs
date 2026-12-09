@@ -61,11 +61,14 @@ async fn run(recording: Option<&Path>, profile: bool) -> Result<(), ChannelError
         },
         _ => return Err("VOICE_DIARIZATION must be meta, nemotron or parakeet (local modes require nemotron and sherpa-onnx features)".into()),
     };
-    crate::capture::configure(options.pipeline.get_or_insert_with(Default::default))?;
     let backend = recording
         .is_none()
         .then(|| device::open(false).map(Arc::new))
         .transpose()?;
+    crate::capture::configure(
+        options.pipeline.get_or_insert_with(Default::default),
+        backend.as_ref().is_some_and(|b| b.feeds_aec_reference()),
+    )?;
     let local_vad = options.pipeline.as_ref().is_some_and(|p| p.vad.is_some());
     options.backend = backend.clone().map(|b| -> Arc<dyn VoiceBackend> { b });
     options.enable_barge_in = false;

@@ -59,7 +59,7 @@ async fn recorded_backchannel_preserves_the_reply_until_the_caller_interrupts()
         backend: Some(Arc::<MockRealtimeTransport>::clone(&speaker)),
         stt: Some(speech::recognizer()?),
         tts: Some(Arc::new(HeldReply)),
-        pipeline: speech::pipeline()?,
+        pipeline: speech::pipeline(false)?,
         ..Default::default()
     };
     let voice_id = ChannelId::new("voice")?;

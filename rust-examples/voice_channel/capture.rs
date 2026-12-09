@@ -9,7 +9,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-pub(super) fn configure(pipeline: &mut AudioPipelineConfig) -> Result<(), ChannelError> {
+pub(super) fn configure(
+    pipeline: &mut AudioPipelineConfig,
+    native_aec: bool,
+) -> Result<(), ChannelError> {
     match env::var("VOICE_AGC").as_deref() {
         Ok("simple") => {
             let config = AgcConfig::default();
@@ -32,14 +35,17 @@ pub(super) fn configure(pipeline: &mut AudioPipelineConfig) -> Result<(), Channe
         _ => return Err("VOICE_AGC must be off, simple or webrtc".into()),
     }
     pipeline.denoiser = super::denoise::selected()?;
-    pipeline.debug_taps = selected(pipeline.agc.is_some() || pipeline.agc_config.is_some())?;
+    pipeline.debug_taps = selected(
+        pipeline.agc.is_some() || pipeline.agc_config.is_some(),
+        native_aec,
+    )?;
     if pipeline.debug_taps.is_some() && pipeline.denoiser.is_none() {
         println!("RoomKit denoiser | off | 04_post_denoiser contains the input to this stage");
     }
     Ok(())
 }
 
-fn selected(with_gain: bool) -> Result<Option<PipelineDebugTaps>, ChannelError> {
+fn selected(with_gain: bool, native_aec: bool) -> Result<Option<PipelineDebugTaps>, ChannelError> {
     let Some(base) = env::var_os("DEBUG_TAPS_DIR").filter(|dir| !dir.is_empty()) else {
         return Ok(None);
     };
@@ -65,13 +71,18 @@ fn selected(with_gain: bool) -> Result<Option<PipelineDebugTaps>, ChannelError> 
         .with_max_level(tracing::Level::WARN)
         .try_init();
     let mut stages = vec!["raw".into()];
+    if native_aec {
+        stages.extend(["transport_raw".into(), "aec_reference".into()]);
+    }
     if with_gain {
         stages.push("post_agc".into());
     }
     stages.push("post_denoiser".into());
+    let transport = if native_aec { "00_transport_raw, " } else { "" };
+    let reference = if native_aec { ", 08_aec_reference" } else { "" };
     let gain = if with_gain { ", 03_post_agc" } else { "" };
     println!(
-        "Microphone WAVs | {} | 01_raw{gain}, 04_post_denoiser",
+        "Microphone WAVs | {} | {transport}01_raw{gain}, 04_post_denoiser{reference}",
         dir.display()
     );
     Ok(Some(PipelineDebugTaps {

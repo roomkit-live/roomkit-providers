@@ -1,5 +1,8 @@
 //! Per-attachment reference conversion and capture alignment, off the device callbacks.
-use super::lock;
+use super::{
+    echo_taps::{Captured, Reference},
+    lock,
+};
 use bytes::Bytes;
 use roomkit::{
     ChannelError,
@@ -28,6 +31,7 @@ struct State {
     missing: i64,
     resampler: Option<PcmRateConverter>,
     playout_delay: Option<Duration>,
+    diagnostic: Option<Reference>,
 }
 impl EchoStream {
     pub(super) fn new(
@@ -51,6 +55,7 @@ impl EchoStream {
                 started: false,
                 missing: 0,
                 playout_delay: None,
+                diagnostic: None,
             })),
         })
     }
@@ -76,8 +81,11 @@ impl EchoStream {
         if owed != 0 {
             let silence = self.silence(owed.unsigned_abs());
             if owed > 0 {
-                self.engine.feed_reference(&silence, &self.stream);
+                self.feed(state, &silence);
             } else {
+                if let Some(tap) = &mut state.diagnostic {
+                    tap.discard(silence.data.len());
+                }
                 self.engine.process(silence, &self.stream);
             }
         }
@@ -86,9 +94,23 @@ impl EchoStream {
         let bytes = usize::try_from(samples * 2).unwrap_or_default();
         self.frame(vec![0; bytes].into())
     }
-    pub(super) fn reference(&self, bytes: Bytes, delay: Option<Duration>, missing: i64) {
+    fn feed(&self, state: &mut State, frame: &AudioFrame) {
+        self.engine.feed_reference(frame, &self.stream);
+        if let Some(tap) = &mut state.diagnostic {
+            tap.feed(frame);
+        }
+    }
+
+    pub(super) fn reference(
+        &self,
+        bytes: Bytes,
+        delay: Option<Duration>,
+        missing: i64,
+        tapping: bool,
+    ) {
         let mut state = lock(&self.state);
         let Some(state) = state.as_mut() else { return };
+        state.enable_taps(tapping);
         self.start(state);
         self.keep_in_step(state, missing);
         state.playout_delay = delay;
@@ -103,14 +125,22 @@ impl EchoStream {
             None => bytes,
         };
         if !data.is_empty() {
-            self.engine.feed_reference(&self.frame(data), &self.stream);
+            self.feed(state, &self.frame(data));
         }
     }
-    pub(super) fn process(&self, data: Bytes, age: Option<Duration>, missing: i64) -> Bytes {
+    pub(super) fn process(
+        &self,
+        data: Bytes,
+        age: Option<Duration>,
+        missing: i64,
+        tapping: bool,
+        heard: bool,
+    ) -> Captured {
         let mut state = lock(&self.state);
         let Some(state) = state.as_mut() else {
-            return data;
+            return data.into();
         };
+        state.enable_taps(tapping);
         self.start(state);
         self.keep_in_step(state, missing);
         let mut frame = self.frame(data);
@@ -120,7 +150,18 @@ impl EchoStream {
                 .metadata
                 .insert("stream_delay_ms".into(), delay.into());
         }
-        self.engine.process(frame, &self.stream).data
+        let taps = state.diagnostic.as_mut().and_then(|tap| {
+            if heard {
+                Some((frame.clone(), self.frame(tap.take(frame.data.len()))))
+            } else {
+                tap.discard(frame.data.len());
+                None
+            }
+        });
+        Captured {
+            pcm: self.engine.process(frame, &self.stream).data,
+            taps,
+        }
     }
     fn start(&self, state: &mut State) {
         if !state.started {
@@ -144,6 +185,16 @@ impl EchoStream {
             // The default per-stream activation delegates to global activation.
             // Reset only this key while other sessions still use the engine.
             self.engine.reset(&self.stream);
+        }
+    }
+}
+
+impl State {
+    fn enable_taps(&mut self, enabled: bool) {
+        if enabled {
+            self.diagnostic.get_or_insert_with(Reference::default);
+        } else {
+            self.diagnostic = None;
         }
     }
 }
