@@ -14,6 +14,7 @@ use super::turn::Turn;
 pub(super) enum Action {
     Send(Value),
     Audio(Value),
+    Input(super::input::Input),
     ToolResult {
         id: String,
         text: String,
@@ -88,6 +89,7 @@ pub(super) struct Wire {
     turn: Turn,
     captions: Option<super::captions::Captions>,
     start_captions: bool,
+    audio_started: bool,
     // The function response must carry both the id and the original function name.
     pending: HashMap<String, String>,
 }
@@ -96,6 +98,7 @@ impl Wire {
     pub(super) fn new(config: Arc<GeminiLiveConfig>) -> Self {
         Self {
             start_captions: config.live_captions,
+            audio_started: false,
             config,
             turn: Turn::default(),
             captions: None,
@@ -125,7 +128,13 @@ impl Protocol for Wire {
     async fn write(&mut self, socket: &mut Socket, action: Action) -> Result<()> {
         let message = match action {
             Action::Send(value) => value,
+            Action::Input(input) => {
+                return input
+                    .write(socket, self.audio_started, &self.config.model)
+                    .await;
+            }
             Action::Audio(value) => {
+                self.audio_started = true;
                 if std::mem::take(&mut self.start_captions) {
                     self.captions =
                         Some(super::captions::Captions::start(Arc::clone(&self.config)));

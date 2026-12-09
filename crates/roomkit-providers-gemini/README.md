@@ -39,7 +39,10 @@ Audio is mono PCM16 little-endian. RoomKit defaults to 16 kHz input and
 24 kHz output. The provider labels each input block with its configured rate.
 Server voice activity detection handles turn boundaries and spoken
 interruptions. The channel receives audio, transcripts, function calls and
-usage. Text and image injections support silent context updates.
+usage. After microphone audio starts, the same realtime stream carries shared
+photos as video frames followed by the user's question. A silent photo adds
+visual context without requesting a reply. Silent text is a best-effort
+instruction while audio is streaming.
 
 Register `on_input_preview` to display replaceable microphone captions. An empty
 snapshot clears the preview. Gemini 4 Live can send the first input transcript
