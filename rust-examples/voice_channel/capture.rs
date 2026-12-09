@@ -38,6 +38,7 @@ pub(super) fn configure(
     pipeline.debug_taps = selected(
         pipeline.agc.is_some() || pipeline.agc_config.is_some(),
         native_aec,
+        pipeline.vad.is_some(),
     )?;
     if pipeline.debug_taps.is_some() && pipeline.denoiser.is_none() {
         println!("RoomKit denoiser | off | 04_post_denoiser contains the input to this stage");
@@ -45,7 +46,11 @@ pub(super) fn configure(
     Ok(())
 }
 
-fn selected(with_gain: bool, native_aec: bool) -> Result<Option<PipelineDebugTaps>, ChannelError> {
+fn selected(
+    with_gain: bool,
+    native_aec: bool,
+    local_vad: bool,
+) -> Result<Option<PipelineDebugTaps>, ChannelError> {
     let Some(base) = env::var_os("DEBUG_TAPS_DIR").filter(|dir| !dir.is_empty()) else {
         return Ok(None);
     };
@@ -78,11 +83,17 @@ fn selected(with_gain: bool, native_aec: bool) -> Result<Option<PipelineDebugTap
         stages.push("post_agc".into());
     }
     stages.push("post_denoiser".into());
+    let segments = if local_vad {
+        stages.push("post_vad_speech".into());
+        ", 05_post_vad_speech_NNN"
+    } else {
+        ""
+    };
     let transport = if native_aec { "00_transport_raw, " } else { "" };
     let reference = if native_aec { ", 08_aec_reference" } else { "" };
     let gain = if with_gain { ", 03_post_agc" } else { "" };
     println!(
-        "Microphone WAVs | {} | {transport}01_raw{gain}, 04_post_denoiser{reference}",
+        "Microphone WAVs | {} | {transport}01_raw{gain}, 04_post_denoiser{segments}{reference}",
         dir.display()
     );
     Ok(Some(PipelineDebugTaps {

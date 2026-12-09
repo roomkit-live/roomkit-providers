@@ -462,7 +462,11 @@ To listen to the same microphone take on both sides of the denoiser, set
 a fresh take directory. `headset_01_raw.wav` contains microphone audio after
 the transport AEC. `headset_04_post_denoiser.wav` contains the matching audio
 sent to VAD or STT, including the model's processing delay. Stop with Ctrl+C
-and open either WAV in an audio player.
+and open either WAV in an audio player. With a local VAD, the same directory contains
+files named `headset_05_post_vad_speech_001.wav`, `headset_05_post_vad_speech_002.wav`
+and so on, one per completed
+speech segment. Each contains the accumulated audio from the detector, including
+any padding it kept. A pause can end a segment before the conversational turn ends.
 
 The voice example can tell the model where the caller interrupted its previous replies. `VOICE_CUT_NOTE=brief` explains it in the system prompt (the llama.cpp default). `full` uses the standard RoomKit turn note (the hosted model default). `off` omits the explanation and the playback markers from the model’s input. Interruption and playback records still work in every mode. Local voice generation requests thinking off with a zero-token reasoning budget.
 

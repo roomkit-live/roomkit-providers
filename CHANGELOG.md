@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- In `voice_channel`, `DEBUG_TAPS_DIR` also saves a separate WAV for each completed segment when using a local VAD.
+
 - The local audio backend can record the original microphone and its aligned speaker reference alongside the echo-cancelled microphone. Enable WAV capture in `voice_channel` with `DEBUG_TAPS_DIR` while using WebRTC AEC.
 
 - Update Uzu to 0.7.12. It keeps weights in a new layout: on first use it deletes the models that Uzu 0.7.10 and earlier stored under `models/mirai` in the cache, and downloads the selected one again. Room checkpoints saved by the earlier engine are ignored and the conversation is processed again. Models are selected by repository ID alone, such as `trymirai/Qwen4-35B-A3B-M`. In Rust, `remove_model` now fails while a session has the model loaded.
