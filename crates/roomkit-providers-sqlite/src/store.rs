@@ -46,6 +46,7 @@ pub struct SqliteStore {
 #[derive(Debug)]
 struct File {
     path: PathBuf,
+    secure_delete: bool,
     database: OnceCell<Database>,
     closed: AtomicBool,
 }
@@ -64,9 +65,33 @@ impl SqliteStore {
     /// failed (SQLite's error, through the source chain). The next
     /// operation tries again.
     pub fn new(options: SqliteStoreOptions) -> Self {
+        Self::on(options, false)
+    }
+
+    /// The store [`Self::new`] gives, which also erases what it deletes: once
+    /// [`delete_room`](ConversationStore::delete_room) or
+    /// [`delete_event`](ConversationStore::delete_event) returns, neither the
+    /// file nor its write-ahead log holds the text. Without it SQLite only
+    /// marks the space free, and the text stays readable in the file until
+    /// something else is written there.
+    ///
+    /// Each delete then merges the full-text index and empties the log, which
+    /// takes longer the more the file holds. What was deleted before the file
+    /// was opened this way, a message's text before an edit, and the copies a
+    /// disk or a backup keeps are not erased. The file's format is unchanged.
+    ///
+    /// A log that cannot be emptied, another process reading the file, is
+    /// warned of on the `roomkit.store.sqlite` target, and emptied by the next
+    /// delete, the close or the next open.
+    pub fn with_secure_delete(options: SqliteStoreOptions) -> Self {
+        Self::on(options, true)
+    }
+
+    fn on(options: SqliteStoreOptions, secure_delete: bool) -> Self {
         Self {
             file: Arc::new(File {
                 path: home_expanded(options.path),
+                secure_delete,
                 database: OnceCell::new(),
                 closed: AtomicBool::new(false),
             }),
@@ -106,7 +131,7 @@ impl SqliteStore {
         let database = self
             .file
             .database
-            .get_or_try_init(|| Database::open(self.file.path.clone()))
+            .get_or_try_init(|| Database::open(self.file.path.clone(), self.file.secure_delete))
             .await?;
         // A close that came while the file opened did not see it open.
         if self.file.closed.load(Ordering::Acquire) {
@@ -212,7 +237,7 @@ impl ConversationStore for SqliteStore {
         let room_id = room_id.clone();
         self.database()
             .await?
-            .write(move |connection| rooms::delete(connection, &room_id))
+            .delete(move |connection| rooms::delete(connection, &room_id))
             .await
     }
 
@@ -793,7 +818,7 @@ impl ConversationStore for SqliteStore {
         let (room_id, event_id) = (room_id.clone(), event_id.clone());
         self.database()
             .await?
-            .write(move |connection| {
+            .delete(move |connection| {
                 events::delete(connection, &room_id, &event_id, options.cascade_replies)
             })
             .await

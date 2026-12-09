@@ -50,6 +50,8 @@ struct Inner {
     read_turns: Semaphore,
     /// Whether reads go to the writer: an in-memory database.
     reads_on_writer: bool,
+    /// Whether what is deleted is erased from the file: [`Database::delete`].
+    secure_delete: bool,
     closed: AtomicBool,
 }
 
@@ -57,8 +59,10 @@ impl Database {
     /// Opens the file at `path`, creating it, and its directory, at the
     /// schema version this crate knows when it holds none, migrating one of
     /// version 12 or 13, and refusing one of another version. The writer opens it;
-    /// a reader opens it later, at its first read.
-    pub(crate) async fn open(path: PathBuf) -> Result<Self, StoreError> {
+    /// a reader opens it later, at its first read. With `secure_delete`, what
+    /// [`Self::delete`] removes is erased from the file, and from the log an
+    /// earlier process may have left beside it.
+    pub(crate) async fn open(path: PathBuf, secure_delete: bool) -> Result<Self, StoreError> {
         let opened = path.clone();
         let connection = tokio::task::spawn_blocking(move || {
             if let Some(directory) = opened.parent() {
@@ -66,6 +70,12 @@ impl Database {
             }
             let mut connection = Connection::open(&opened).map_err(OpenFailure::Database)?;
             schema::prepare(&mut connection)?;
+            if secure_delete {
+                connection
+                    .pragma_update(None, "secure_delete", true)
+                    .map_err(OpenFailure::Database)?;
+                empty_log(&connection);
+            }
             Ok::<_, StoreError>(connection)
         })
         .await
@@ -73,6 +83,7 @@ impl Database {
         Ok(Self {
             inner: Arc::new(Inner {
                 reads_on_writer: in_memory(&path),
+                secure_delete,
                 path,
                 writer: Mutex::new(Some(connection)),
                 write_turn: Arc::new(Semaphore::new(1)),
@@ -113,7 +124,10 @@ impl Database {
                     .lock()
                     .unwrap_or_else(PoisonError::into_inner),
             );
-            drop((writer, readers));
+            // The writer last: the last connection to close empties the log
+            // into the file and removes it, which a read-only one cannot do.
+            drop(readers);
+            drop(writer);
         });
         if turn.is_ok() {
             // No write holds the writer.
@@ -214,6 +228,31 @@ impl Database {
         .await
     }
 
+    /// Runs `work`, which deletes rows, as [`Self::write`] does. Where the
+    /// store erases what it deletes, SQLite zeroes the rows' space as they go,
+    /// and two copies are left to erase: the words the full-text index keeps
+    /// until it merges its segments, in the same transaction, and the pages
+    /// the write-ahead log holds, once it is committed.
+    pub(crate) async fn delete<T, W>(&self, work: W) -> Result<T, StoreError>
+    where
+        T: Send + 'static,
+        W: FnOnce(&Transaction<'_>) -> Result<T, Failure> + Send + 'static,
+    {
+        if !self.inner.secure_delete {
+            return self.write(work).await;
+        }
+        self.on_writer(move |connection| {
+            let transaction =
+                connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            let deleted = work(&transaction)?;
+            transaction.execute(MERGE_TEXTS, [])?;
+            transaction.commit()?;
+            empty_log(connection);
+            Ok(deleted)
+        })
+        .await
+    }
+
     /// Runs `work` in one read transaction, so what it reads is one state of
     /// the file: every write committed before it began.
     pub(crate) async fn read<T, W>(&self, work: W) -> Result<T, StoreError>
@@ -230,6 +269,28 @@ impl Database {
         })
         .await
     }
+}
+
+/// Merges the full-text index into one segment: the words of deleted rows,
+/// which it only marks deleted until then, are left out of it.
+const MERGE_TEXTS: &str = "INSERT INTO events_fts(events_fts) VALUES('optimize')";
+
+/// Writes the log's pages to the file and truncates the log. What was
+/// deleted is committed by then, so a failure is told, not returned: the
+/// next delete, the close or the next open empties the log again.
+fn empty_log(connection: &Connection) {
+    let busy = connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+        row.get::<_, bool>(0)
+    });
+    let reason = match busy {
+        Ok(false) => return,
+        Ok(true) => "another connection is reading it".to_owned(),
+        Err(error) => error.to_string(),
+    };
+    tracing::warn!(
+        target: "roomkit.store.sqlite",
+        "deleted rows may remain in the write-ahead log, which could not be emptied: {reason}",
+    );
 }
 
 /// A read-only connection to the file the writer opened and readied.
@@ -265,7 +326,9 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_read_does_not_wait_for_a_write_in_progress() {
         let directory = std::env::temp_dir().join(format!("rmk1033-{}", std::process::id()));
-        let database = Database::open(directory.join("readers.db")).await.unwrap();
+        let database = Database::open(directory.join("readers.db"), false)
+            .await
+            .unwrap();
         database
             .write(|transaction| {
                 transaction.execute_batch("CREATE TABLE IF NOT EXISTS probe(x INTEGER)")?;

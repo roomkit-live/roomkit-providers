@@ -7,6 +7,10 @@ nothing has been released yet.
 
 - Update Uzu to 0.7.12. It keeps weights in a new layout: on first use it deletes the models that Uzu 0.7.10 and earlier stored under `models/mirai` in the cache, and downloads the selected one again. Room checkpoints saved by the earlier engine are ignored and the conversation is processed again. Models are selected by repository ID alone, such as `trymirai/Qwen4-35B-A3B-M`. In Rust, `remove_model` now fails while a session has the model loaded.
 
+- `SqliteStore::with_secure_delete` erases the text of deleted rooms and messages from the file and its write-ahead log. SQLite otherwise leaves it readable there.
+
+- Closing a `SqliteStore` that was read from no longer leaves its write-ahead log beside the file.
+
 - Gemini Live now receives a shared photo and its question in the active voice session. Users can ask about the photo before sending it or follow up aloud.
 
 - With a canceller on the local audio backend, the assistant no longer hears itself for two to three seconds after the microphone is unmuted, or after the application falls behind the devices. The canceller now runs while the microphone is muted, gated or half-duplex, and a dropped block no longer shifts the echo from its reference.
