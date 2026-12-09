@@ -6,6 +6,7 @@
 )]
 
 use roomkit::voice::{VoiceSession, VoiceSessionOptions, VoiceSessionState};
+use roomkit_ai::{AiImagePart, AiTextPart, ToolResultPart};
 use roomkit_providers_client::harness::websocket::{Frame, WebSocketPeer};
 use roomkit_providers_openai::live::{HostedReasoning, OpenAILiveProvider, OpenAiLiveConfig};
 use roomkit_realtime::{ConnectOptions, RealtimeVoiceProvider};
@@ -121,6 +122,76 @@ async fn hosted_run_resumes_and_accounts_for_both_models() {
     })
     .await
     .unwrap();
+}
+
+// Python: tests/test_openai_live.py::TestDelegation::test_a_result_s_images_reach_the_backend_in_its_output
+#[tokio::test]
+async fn a_result_s_images_reach_the_backend_in_its_output() {
+    let mut case = case("hosted_tool_result");
+    for frame in &mut case.frames {
+        if let Frame::Client(event) = frame
+            && event["item"]["type"] == "function_call_output"
+        {
+            event["item"]["output"] = json!([
+                {"type":"input_text","text":"the screen"},
+                {"type":"input_image","image_url":"data:image/png;base64,AAAA"},
+            ]);
+        }
+    }
+    let peer = WebSocketPeer::serving(case.frames).await;
+    let provider = provider(&peer.url());
+    assert!(provider.supports_tool_result_images());
+    let session = session();
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let tool = tx.clone();
+    provider.on_tool_call(Arc::new(move |_, id, _, _| {
+        tool.send(json!(["tool", id])).unwrap();
+        Box::pin(async { Ok(()) })
+    }));
+    provider.on_usage(Arc::new(move |_, usage| {
+        tx.send(json!(["usage", usage])).unwrap();
+        Box::pin(async { Ok(()) })
+    }));
+    let parts = [
+        ToolResultPart::Text(AiTextPart::new("the screen")),
+        ToolResultPart::Image(AiImagePart {
+            url: "data:image/png;base64,AAAA".into(),
+            mime_type: Some("image/png".into()),
+        }),
+    ];
+    timeout(Duration::from_secs(5), async {
+        provider
+            .connect(Arc::clone(&session), &options())
+            .await
+            .unwrap();
+        provider
+            .send_audio(&session, vec![0, 0, 16, 0].into())
+            .await
+            .unwrap();
+        while let Some(event) = rx.recv().await {
+            match event[0].as_str() {
+                Some("tool") => provider
+                    .submit_tool_parts(&session, "call-1", &parts)
+                    .await
+                    .unwrap(),
+                Some("usage") if event[1].get("live_seconds").is_none() => {
+                    provider.disconnect(&session).await.unwrap();
+                }
+                Some("usage") => break,
+                _ => {}
+            }
+        }
+        peer.finish().await.unwrap();
+    })
+    .await
+    .unwrap();
+}
+
+#[test]
+fn an_integrator_s_backend_reads_no_image_through_the_provider() {
+    let config = OpenAiLiveConfig::integrator("offline");
+    let provider = OpenAILiveProvider::new(config).unwrap();
+    assert!(!provider.supports_tool_result_images());
 }
 
 // These two lifecycle captures were made in client-delegation mode. Only the

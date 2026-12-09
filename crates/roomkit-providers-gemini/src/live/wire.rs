@@ -19,6 +19,8 @@ pub(super) enum Action {
         id: String,
         text: String,
         is_error: bool,
+        /// The result's images, each a `FunctionResponse` part (RFC §12.4).
+        parts: Vec<Value>,
     },
 }
 
@@ -189,12 +191,27 @@ impl Protocol for Wire {
                 }
                 value
             }
-            Action::ToolResult { id, text, is_error } => {
+            Action::ToolResult {
+                id,
+                text,
+                is_error,
+                parts,
+            } => {
                 let Some(name) = self.pending.remove(&id) else {
                     return Ok(());
                 };
-                json!({"toolResponse":{"functionResponses":[{"id":id,"name":name,
-                    "response":function_response_body(&text,is_error)}]}})
+                let mut response = serde_json::Map::from_iter([
+                    ("id".to_owned(), json!(id)),
+                    ("name".to_owned(), json!(name)),
+                    (
+                        "response".to_owned(),
+                        function_response_body(&text, is_error),
+                    ),
+                ]);
+                if !parts.is_empty() {
+                    response.insert("parts".to_owned(), Value::Array(parts));
+                }
+                json!({"toolResponse":{"functionResponses":[response]}})
             }
         };
         send(socket, &message).await

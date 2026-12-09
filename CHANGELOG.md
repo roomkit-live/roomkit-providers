@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- A tool that returns a screenshot can now be read by the voice model. With hosted reasoning, GPT-Live sends the images to the backend model in the function's output. Gemini Live 3.8 sends each image as part of the function response. Only images given as `data:` URIs reach Gemini; any other image is replaced by an `[image]` mark in the text.
+
 - In `voice_channel`, `DEBUG_TAPS_DIR` also saves a separate WAV for each completed segment when using a local VAD.
 
 - The local audio backend can record the original microphone and its aligned speaker reference alongside the echo-cancelled microphone. Enable WAV capture in `voice_channel` with `DEBUG_TAPS_DIR` while using WebRTC AEC.

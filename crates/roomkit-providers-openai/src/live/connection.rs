@@ -85,7 +85,7 @@ impl Connection {
     pub(super) async fn resume(&self) -> Result<()> {
         self.send(json!({"type":"response.create"})).await
     }
-    pub(super) async fn result(self: &Arc<Self>, id: &str, output: &str) -> Result<()> {
+    pub(super) async fn result(self: &Arc<Self>, id: &str, output: Value) -> Result<()> {
         let Some(key) = lock(&self.calls).begin_output(id) else {
             return Ok(());
         };

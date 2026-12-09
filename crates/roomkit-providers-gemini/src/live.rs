@@ -14,6 +14,7 @@ use roomkit::{
     ChannelError,
     voice::{VoiceFuture, VoiceSession},
 };
+use roomkit_ai::ToolResultPart;
 use roomkit_providers_client::realtime::{Callbacks, Sessions};
 use roomkit_realtime::{
     ConnectOptions, InjectImageOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider,
@@ -60,17 +61,46 @@ impl GeminiLiveProvider {
         id: &str,
         result: &str,
         is_error: bool,
+        parts: Vec<Value>,
     ) -> Result<()> {
         if let Some(c) = self.sessions.get(session) {
             c.command(Action::ToolResult {
                 id: id.into(),
                 text: result.into(),
                 is_error,
+                parts,
             })
             .await?;
         }
         Ok(())
     }
+}
+
+/// A tool's parts as a `FunctionResponse`: its text, an image's `[image]`
+/// mark where it cannot go, and each image that can as an inline part. Only
+/// a data URI's bytes go: a reference the API might refuse would close the
+/// session.
+fn function_response_parts(parts: &[ToolResultPart]) -> (String, Vec<Value>) {
+    let mut texts = Vec::new();
+    let mut images = Vec::new();
+    for part in parts {
+        match part {
+            ToolResultPart::Text(text) => texts.push(text.text.clone()),
+            ToolResultPart::Image(image) => {
+                let inline = image
+                    .url
+                    .starts_with("data:")
+                    .then(|| roomkit_ai::image_part_base64(image, "gemini").ok())
+                    .flatten();
+                if let Some((kind, data)) = inline {
+                    images.push(json!({"inlineData": {"mimeType": kind, "data": data}}));
+                } else {
+                    texts.push("[image]".to_owned());
+                }
+            }
+        }
+    }
+    (texts.join("\n"), images)
 }
 
 impl std::fmt::Debug for GeminiLiveProvider {
@@ -215,7 +245,25 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
         id: &'a str,
         result: &'a str,
     ) -> VoiceFuture<'a> {
-        Box::pin(self.tool_result(s, id, result, false))
+        Box::pin(self.tool_result(s, id, result, false, Vec::new()))
+    }
+    /// The 3.8 models read a `FunctionResponse`'s image parts (RFC §12.4;
+    /// verified against the live API, 2026-12-09).
+    fn supports_tool_result_images(&self) -> bool {
+        let model = self.config.model.as_str();
+        model
+            .strip_prefix("models/")
+            .unwrap_or(model)
+            .starts_with("gemini-3.8-live")
+    }
+    fn submit_tool_parts<'a>(
+        &'a self,
+        s: &'a VoiceSession,
+        id: &'a str,
+        parts: &'a [ToolResultPart],
+    ) -> VoiceFuture<'a> {
+        let (text, images) = function_response_parts(parts);
+        Box::pin(async move { self.tool_result(s, id, &text, false, images).await })
     }
     fn submit_tool_error<'a>(
         &'a self,
@@ -223,7 +271,7 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
         id: &'a str,
         result: &'a str,
     ) -> VoiceFuture<'a> {
-        Box::pin(self.tool_result(s, id, result, true))
+        Box::pin(self.tool_result(s, id, result, true, Vec::new()))
     }
 
     fn reconfigure<'a>(

@@ -10,6 +10,7 @@ use roomkit::{
     model::{ChannelId, ParticipantId, RoomId},
     voice::{VoiceSession, VoiceSessionOptions, VoiceSessionState},
 };
+use roomkit_ai::{AiImagePart, AiTextPart, ToolResultPart};
 use roomkit_providers_client::harness::websocket::{Frame, WebSocketPeer};
 use roomkit_providers_gemini::live::{GeminiLiveConfig, GeminiLiveProvider};
 use roomkit_realtime::{
@@ -279,6 +280,65 @@ async fn function_results_cancellation_and_context_updates() {
     .unwrap();
     p.close().await.unwrap();
     peer.finish().await.unwrap();
+}
+
+// Python: tests/test_providers/test_gemini_realtime.py::TestGeminiLiveProvider::test_a_result_s_images_go_as_parts_of_its_response
+// and ::test_an_image_at_an_address_stays_its_mark.
+#[tokio::test]
+async fn a_result_s_images_go_as_parts_of_its_function_response() {
+    let peer = WebSocketPeer::serving(vec![
+        Frame::Client(setup()),
+        Frame::Server(json!({"setupComplete":{}})),
+        Frame::Server(json!({"toolCall":{"functionCalls":[{"name":"look","id":"c1","args":{}}]}})),
+        Frame::Client(
+            json!({"toolResponse":{"functionResponses":[{"id":"c1","name":"look",
+            "response":{"result":"the screen\n[image]"},
+            "parts":[{"inlineData":{"mimeType":"image/png","data":"iVBORw0K"}}]}]}}),
+        ),
+        Frame::ClientClose(None),
+    ])
+    .await;
+    let p = provider(peer.url());
+    let (call, mut calls) = mpsc::unbounded_channel();
+    p.on_tool_call(Arc::new(move |_, id, _, _| {
+        call.send(id).unwrap();
+        Box::pin(async { Ok(()) })
+    }));
+    let s = session();
+    p.connect(Arc::clone(&s), &ConnectOptions::default())
+        .await
+        .unwrap();
+    let id = recv(&mut calls).await;
+    let parts = [
+        ToolResultPart::Text(AiTextPart::new("the screen")),
+        ToolResultPart::Image(AiImagePart {
+            url: "data:image/png;base64,iVBORw0K".into(),
+            mime_type: Some("image/png".into()),
+        }),
+        // Only a data URI's bytes go: this one stays its mark.
+        ToolResultPart::Image(AiImagePart {
+            url: "https://example.com/a.png".into(),
+            mime_type: Some("image/png".into()),
+        }),
+    ];
+    p.submit_tool_parts(&s, &id, &parts).await.unwrap();
+    p.close().await.unwrap();
+    peer.finish().await.unwrap();
+}
+
+#[test]
+fn only_the_3_8_models_take_a_result_s_images() {
+    for (model, reads) in [
+        ("gemini-3.8-live", true),
+        ("models/gemini-3.8-live-extended-thinking", true),
+        ("gemini-4-live", false),
+        ("gemini-2.5-flash-native-audio-preview-12-2025", false),
+    ] {
+        let mut config = GeminiLiveConfig::new("test-key");
+        config.model = model.into();
+        let provider = GeminiLiveProvider::new(config).unwrap();
+        assert_eq!(provider.supports_tool_result_images(), reads, "{model}");
+    }
 }
 
 #[tokio::test]

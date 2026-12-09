@@ -20,6 +20,7 @@ use roomkit::{
     ChannelError,
     voice::{VoiceFuture, VoiceSession},
 };
+use roomkit_ai::ToolResultPart;
 use roomkit_realtime::{
     ConnectOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider, ReconfigureOptions,
     VoiceInjectionResult,
@@ -179,6 +180,12 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
     fn supports_integrator_delegation(&self) -> bool {
         matches!(self.config.delegation, LiveReasoning::Integrator(_))
     }
+    /// In hosted mode, the backend model reads the images of a tool's result
+    /// in its function output; an integrator's backend reads its results
+    /// through its own channel.
+    fn supports_tool_result_images(&self) -> bool {
+        matches!(self.config.delegation, LiveReasoning::Hosted(_))
+    }
     fn supports_mid_session_reconfigure(&self) -> bool {
         false
     }
@@ -279,7 +286,23 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
     ) -> VoiceFuture<'a> {
         Box::pin(async move {
             if let Some(c) = self.connection(s).filter(|c| c.active()) {
-                c.result(id, result).await?;
+                c.result(id, json!(result)).await?;
+            }
+            Ok(())
+        })
+    }
+    /// A result of text and images as the backend's function output: the
+    /// Responses API takes `input_text` and `input_image` parts there (RFC
+    /// §12.4; verified against the live API, 2026-12-09).
+    fn submit_tool_parts<'a>(
+        &'a self,
+        s: &'a VoiceSession,
+        id: &'a str,
+        parts: &'a [ToolResultPart],
+    ) -> VoiceFuture<'a> {
+        Box::pin(async move {
+            if let Some(c) = self.connection(s).filter(|c| c.active()) {
+                c.result(id, function_output_parts(parts)).await?;
             }
             Ok(())
         })
@@ -331,4 +354,16 @@ fn unsent(reason: &str, retryable: bool) -> VoiceInjectionResult {
         reason: Some(reason.into()),
         retryable,
     }
+}
+
+/// A tool's parts as a Responses API function output: an `input_text` or an
+/// `input_image` each, in order.
+fn function_output_parts(parts: &[ToolResultPart]) -> serde_json::Value {
+    parts
+        .iter()
+        .map(|part| match part {
+            ToolResultPart::Text(text) => json!({"type": "input_text", "text": text.text}),
+            ToolResultPart::Image(image) => json!({"type": "input_image", "image_url": image.url}),
+        })
+        .collect()
 }
