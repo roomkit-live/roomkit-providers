@@ -237,3 +237,61 @@ fn vllm_s_configuration_reads_and_writes_as_python_s() {
         (15, 6),
     );
 }
+
+/// A vendor's provider speaks Chat Completions only: its form reads `api`
+/// as `"chat_completions"` alone and `tool_namespace` as `null` alone, and
+/// refuses a namespace first as Python refuses it.
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test's helper: a form read otherwise than stated fails the test"
+)]
+fn speaks_chat_completions_only<C: DeserializeOwned>(class: &str) {
+    let named = "tool_namespace name must be 1 to 64 letters, digits, '_' or '-'";
+    let chat = r#"tool_namespace is a Responses setting: set api="responses""#;
+    let only = "speaks Chat Completions only";
+    let read = |members: Value| {
+        let mut input = serde_json::json!({"api_key": "", "model": "m"});
+        input
+            .as_object_mut()
+            .unwrap()
+            .extend(members.as_object().unwrap().clone());
+        serde_json::from_value::<C>(input).map(drop)
+    };
+    let stated = serde_json::json!({"api": "chat_completions", "tool_namespace": null});
+    assert!(read(stated).is_ok(), "{class}");
+    for (members, said) in [
+        (serde_json::json!({"api": "responses"}), only),
+        (
+            serde_json::json!({"api": "responses", "tool_namespace": ["room_tools", "d"]}),
+            only,
+        ),
+        (
+            serde_json::json!({"tool_namespace": ["room_tools", "d"]}),
+            chat,
+        ),
+        (
+            serde_json::json!({"api": "responses", "tool_namespace": ["", "d"]}),
+            named,
+        ),
+        (serde_json::json!({"api": "chat"}), "unknown variant"),
+    ] {
+        let refused = read(members.clone()).unwrap_err();
+        assert!(
+            refused.to_string().contains(said),
+            "{class} {members}: {refused}"
+        );
+    }
+}
+
+#[test]
+fn a_vendor_s_form_takes_chat_completions_alone_and_no_tool_namespace() {
+    speaks_chat_completions_only::<DeepSeekConfig>("DeepSeekConfig");
+    speaks_chat_completions_only::<KimiConfig>("KimiConfig");
+    speaks_chat_completions_only::<MiniMaxConfig>("MiniMaxConfig");
+    speaks_chat_completions_only::<XaiConfig>("XAIConfig");
+    speaks_chat_completions_only::<CerebrasConfig>("CerebrasConfig");
+    speaks_chat_completions_only::<QwenConfig>("QwenConfig");
+    speaks_chat_completions_only::<MetaConfig>("MetaConfig");
+    speaks_chat_completions_only::<OpenRouterConfig>("OpenRouterConfig");
+    speaks_chat_completions_only::<LiteLlmConfig>("LiteLLMConfig");
+}

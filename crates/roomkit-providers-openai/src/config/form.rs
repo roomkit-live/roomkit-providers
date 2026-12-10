@@ -1,6 +1,7 @@
 //! How a configuration is read and written: the JSON form of Python's
 //! `OpenAIConfig`, read from an object only, a member left out taking its
-//! default.
+//! default. Its `api` and `tool_namespace` are read, with Python's rules,
+//! and not written (see [`OpenAiConfig`]).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -10,10 +11,45 @@ use roomkit_providers_client::ObjectOnly;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use super::OpenAiConfig;
+use super::{OpenAiApi, OpenAiConfig, is_namespace_name};
 
 /// What Python writes in place of a key (`SecretStr`).
 pub(crate) const MASK: &str = "**********";
+
+/// [`OpenAiApi`] as Python writes it.
+#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ApiForm {
+    /// `"chat_completions"`, the default.
+    #[default]
+    ChatCompletions,
+    /// `"responses"`.
+    Responses,
+}
+
+impl From<ApiForm> for OpenAiApi {
+    fn from(form: ApiForm) -> Self {
+        match form {
+            ApiForm::ChatCompletions => Self::ChatCompletions,
+            ApiForm::Responses => Self::Responses,
+        }
+    }
+}
+
+/// Why Python refuses a tool namespace: a name the Responses API does not
+/// take, or a namespace on Chat Completions, which has none. In Python's
+/// words.
+pub(crate) fn refused_namespace(
+    namespace: Option<&(String, String)>,
+    api: ApiForm,
+) -> Option<&'static str> {
+    let (name, _) = namespace?;
+    if !is_namespace_name(name) {
+        return Some("tool_namespace name must be 1 to 64 letters, digits, '_' or '-'");
+    }
+    (api != ApiForm::Responses)
+        .then_some(r#"tool_namespace is a Responses setting: set api="responses""#)
+}
 
 /// [`OpenAiConfig`] as it is read.
 #[derive(Deserialize)]
@@ -51,6 +87,10 @@ struct ConfigForm {
     supports_reasoning_effort_with_tools: Option<bool>,
     #[serde(default)]
     thinking_field: Option<String>,
+    #[serde(default)]
+    api: ApiForm,
+    #[serde(default)]
+    tool_namespace: Option<(String, String)>,
 }
 
 /// The defaults of the members a form may leave out: those of
@@ -113,17 +153,21 @@ impl From<ConfigForm> for OpenAiConfig {
             thinking_field: form.thinking_field,
             vision: false,
             token_source: None,
-            api: crate::OpenAiApi::default(),
-            tool_namespace: None,
+            api: form.api.into(),
+            tool_namespace: form.tool_namespace,
         }
     }
 }
 
 impl<'de> Deserialize<'de> for OpenAiConfig {
     /// From a JSON object only: a list or a number is refused, as Python
-    /// refuses both.
+    /// refuses both; and a tool namespace as Python refuses one.
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        ConfigForm::deserialize(ObjectOnly(deserializer)).map(Self::from)
+        let form = ConfigForm::deserialize(ObjectOnly(deserializer))?;
+        if let Some(refused) = refused_namespace(form.tool_namespace.as_ref(), form.api) {
+            return Err(D::Error::custom(refused));
+        }
+        Ok(Self::from(form))
     }
 }
 

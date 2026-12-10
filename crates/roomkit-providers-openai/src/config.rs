@@ -20,6 +20,15 @@ const MAX_COMPLETION_TOKEN_MODELS: [&str; 6] = ["gpt-4.1", "gpt-5", "gpt-6", "o1
 /// `_FIXED_TEMPERATURE_MODEL_PREFIXES`).
 const FIXED_TEMPERATURE_MODELS: [&str; 5] = ["gpt-5", "gpt-6", "o1", "o3", "o4"];
 
+/// Whether `name` is a name the Responses API takes for a tool namespace:
+/// 1 to 64 ASCII letters, digits, `_` or `-` (Python's `_NAMESPACE_NAME`).
+pub(crate) fn is_namespace_name(name: &str) -> bool {
+    (1..=64).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+}
+
 /// The HTTP API spoken by the provider. Selection is explicit; no fallback
 /// changes protocols or repeats a failed generation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -75,7 +84,16 @@ impl OpenAiApi {
 /// configuration written then read back holds the mask, not the key.
 /// [`vision`](Self::vision), which Python's configuration does not have, is
 /// no part of the form: it is not written, and a configuration that is read
-/// has it off.
+/// has it off. Nor is [`token_source`](Self::token_source), which Python
+/// leaves out of its form too: a configuration that is read has none.
+///
+/// [`api`](Self::api) and [`tool_namespace`](Self::tool_namespace) are read
+/// as Python writes them (`"chat_completions"` or `"responses"`, and
+/// `[name, description]` or `null`), a member left out taking its default.
+/// A namespace is refused as Python refuses one: a name that is not 1 to 64
+/// ASCII letters, digits, `_` or `-`, or a namespace beside
+/// `"chat_completions"`. Neither is written yet: the form written is the
+/// one of the `RoomKit` the fixtures were captured from, which had neither.
 ///
 /// The two switches Python profiles are written as Python writes them,
 /// decided: `true` or `false`. A member left out of what is read leaves the

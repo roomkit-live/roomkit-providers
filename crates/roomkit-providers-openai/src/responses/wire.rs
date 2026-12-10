@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use super::replay::{OUTPUT, append_message};
 use super::transcript::response_messages;
-use crate::config::OpenAiConfig;
+use crate::config::{OpenAiConfig, is_namespace_name};
 use crate::failure::Failure;
 use roomkit_providers_client::chat::call_slots::RawCall;
 
@@ -68,12 +68,7 @@ pub(crate) fn request(
         })
         .collect();
     let tools = if let Some((namespace, description)) = &config.tool_namespace {
-        if namespace.is_empty()
-            || namespace.len() > 64
-            || !namespace
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-        {
+        if !is_namespace_name(namespace) {
             return Err(unwritable("invalid Responses tool namespace"));
         }
         for item in &mut input {

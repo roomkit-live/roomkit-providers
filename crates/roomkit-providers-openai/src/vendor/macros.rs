@@ -214,7 +214,10 @@ pub(crate) use into_openai;
 /// class, a derivative of `OpenAIConfig`: `OpenAIConfig`'s members in its
 /// order, the vendor's defaults for what a form leaves out, then the
 /// vendor's own members, each typed, its default the configuration's own
-/// when a form leaves it out, `null` read as `None`. The configuration says
+/// when a form leaves it out, `null` read as `None`. The vendor's provider
+/// speaks Chat Completions only: `api` is read as `"chat_completions"`
+/// alone and `tool_namespace` as `null` alone, a namespace refused as Python
+/// refuses it, and neither is written. The configuration says
 /// whether it takes a thinking field (`TAKES_THINKING_FIELD`) and the
 /// setting of a turn with tools (`TAKES_TOOL_TURN_SETTING`), each read only
 /// as `null` where it takes none, as Python refuses any other value; whether
@@ -233,7 +236,7 @@ macro_rules! vendor_config_form {
             use serde::de::Error as _;
             use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-            use $crate::config::form::{MASK, present, seconds};
+            use $crate::config::form::{ApiForm, MASK, present, refused_namespace, seconds};
             use $crate::vendor::NOT_ASCII;
 
             fn defaults() -> $config {
@@ -302,6 +305,10 @@ macro_rules! vendor_config_form {
                 supports_reasoning_effort_with_tools: Option<bool>,
                 #[serde(default)]
                 thinking_field: Option<String>,
+                #[serde(default)]
+                api: ApiForm,
+                #[serde(default)]
+                tool_namespace: Option<(String, String)>,
                 $(
                     // Left out, the configuration's default; `null`, `None`.
                     #[serde(default, deserialize_with = "present")]
@@ -314,6 +321,16 @@ macro_rules! vendor_config_form {
                 /// number.
                 fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
                     let form = Form::deserialize(ObjectOnly(deserializer))?;
+                    let namespace = form.tool_namespace.as_ref();
+                    if let Some(refused) = refused_namespace(namespace, form.api) {
+                        return Err(D::Error::custom(refused));
+                    }
+                    if form.api != ApiForm::ChatCompletions {
+                        return Err(D::Error::custom(
+                            "the vendor's provider speaks Chat Completions only: \
+                             api=\"responses\" is not taken",
+                        ));
+                    }
                     if form.thinking_field.is_some() && !$config::TAKES_THINKING_FIELD {
                         return Err(D::Error::custom(
                             "the vendor's own rule decides thinking_field: it is left unset",

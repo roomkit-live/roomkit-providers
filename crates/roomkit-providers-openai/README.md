@@ -288,6 +288,10 @@ What a vendor's provider does that `OpenAi` does not:
   does not read it.
 - A vendor's provider speaks Chat Completions only, with the
   configuration's key: it has no `api`, no `token_source` and no `vision`.
+  Its JSON form reads `api` as `"chat_completions"` alone and
+  `tool_namespace` as `null` alone, and refuses a namespace as Python
+  refuses one: Python's configuration of the vendor takes the Responses API
+  and a source of tokens, which this provider does not.
 
 Each is held to the cases captured on its Python provider
 (`tests/fixtures/python_<vendor>_cases.json`), every one replayed as
@@ -654,9 +658,14 @@ repository is built on. It needs no Python.
 - `vision` is this crate's: it states that the model takes images where the
   provider, which answers as Python's, would not say so. It is no part of
   the JSON form.
-- `api`, `tool_namespace` and `token_source` are this crate's too, with the
-  Responses API and the source of tokens: the JSON form holds none of them,
-  and a configuration read from it has their defaults.
+- `token_source` is no part of the JSON form, as in Python, where it is
+  left out of it: a configuration read from it has none.
+- `api` and `tool_namespace` are read from the JSON form as Python writes
+  them, a member left out taking its default, and refused as Python
+  refuses them: a namespace whose name is not 1 to 64 ASCII letters,
+  digits, `_` or `-`, or one beside `"chat_completions"`. They are not
+  written: the form written is the one of the RoomKit the fixtures were
+  captured from, which had neither.
 - `default_headers` are written sorted by name.
 - Input is stricter: a value pydantic would convert (`"30"` for a number,
   `1024.0` for an integer, `1` for a boolean) and an integer outside 32 bits

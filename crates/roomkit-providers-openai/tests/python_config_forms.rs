@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use roomkit_providers_openai::OpenAiConfig;
+use roomkit_providers_openai::{OpenAiApi, OpenAiConfig};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -228,4 +228,71 @@ fn a_member_twice_a_large_integer_and_what_the_form_does_not_hide() {
     assert!(!written.contains("placeholder-not-a-key"));
     let shown = format!("{config:?}");
     assert!(!shown.contains("placeholder"), "{shown}");
+}
+
+/// `api` and `tool_namespace` are read as Python writes them, refused as
+/// Python refuses them, in its words, and not written: the form written is
+/// the one the fixtures hold.
+#[test]
+fn the_api_and_the_tool_namespace_are_read_by_python_s_rules_and_not_written() {
+    let namespace = ("room_tools".to_owned(), "The tools of the room.".to_owned());
+    let read: OpenAiConfig = serde_json::from_value(json!({
+        "api_key": "", "model": "m", "api": "responses",
+        "tool_namespace": ["room_tools", "The tools of the room."],
+    }))
+    .unwrap();
+    assert_eq!(read.api, OpenAiApi::Responses);
+    assert_eq!(read.tool_namespace, Some(namespace));
+    let written = serde_json::to_value(&read).unwrap();
+    assert!(written.get("api").is_none() && written.get("tool_namespace").is_none());
+    let stated =
+        json!({"api_key": "", "model": "m", "api": "chat_completions", "tool_namespace": null});
+    let stated: OpenAiConfig = serde_json::from_value(stated).unwrap();
+    assert_eq!(stated, OpenAiConfig::new("", "m"));
+
+    let named = "tool_namespace name must be 1 to 64 letters, digits, '_' or '-'";
+    let chat = r#"tool_namespace is a Responses setting: set api="responses""#;
+    let longest = "n".repeat(64);
+    let taken: OpenAiConfig = serde_json::from_value(json!({
+        "api_key": "", "model": "m", "api": "responses", "tool_namespace": [longest, ""],
+    }))
+    .unwrap();
+    assert_eq!(taken.tool_namespace.map(|(name, _)| name.len()), Some(64));
+    for (members, said) in [
+        (json!({"api": "chat"}), "unknown variant"),
+        (json!({"api": null}), "invalid type"),
+        (json!({"tool_namespace": ["room_tools", "d"]}), chat),
+        (
+            json!({"api": "chat_completions", "tool_namespace": ["room_tools", "d"]}),
+            chat,
+        ),
+        (
+            json!({"api": "responses", "tool_namespace": ["", "d"]}),
+            named,
+        ),
+        (
+            json!({"api": "responses", "tool_namespace": ["n".repeat(65), "d"]}),
+            named,
+        ),
+        (
+            json!({"api": "responses", "tool_namespace": ["room tools", "d"]}),
+            named,
+        ),
+        (
+            json!({"api": "responses", "tool_namespace": ["caf\u{e9}", "d"]}),
+            named,
+        ),
+        (
+            json!({"api": "responses", "tool_namespace": ["room"]}),
+            "invalid length",
+        ),
+    ] {
+        let mut input = json!({"api_key": "", "model": "m"});
+        input
+            .as_object_mut()
+            .unwrap()
+            .extend(members.as_object().unwrap().clone());
+        let refused = serde_json::from_value::<OpenAiConfig>(input.clone()).unwrap_err();
+        assert!(refused.to_string().contains(said), "{input}: {refused}");
+    }
 }
