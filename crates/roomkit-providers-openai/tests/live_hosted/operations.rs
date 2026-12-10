@@ -33,6 +33,10 @@ async fn appends_and_tool_updates_keep_the_connection_and_voice_changes_reseed_i
         ("user", true, "a silent fact"),
         ("user", false, "a spoken fact"),
         ("assistant", false, "Hello"),
+        // A reported event is information (RFC §12.4.1): relayed in the
+        // model's words, or thought over when silent, never an instruction.
+        ("event", false, "a reported event"),
+        ("event", true, "a silent reported event"),
     ] {
         let r = provider
             .inject_text(
@@ -90,6 +94,8 @@ async fn expect_reconfigure(listener: tokio::net::TcpListener) {
             "session.instructions.append",
             "Say this to the user now, as your next words, then listen: “Hello”",
         ),
+        ("session.commentary.append", "a reported event"),
+        ("session.thinking.append", "a silent reported event"),
     ] {
         assert_eq!(
             read(&mut socket).await,

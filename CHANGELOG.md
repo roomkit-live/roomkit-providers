@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- An event the application reports reaches the realtime models with RoomKit's event intent. GPT-Live relays it in its own words as a commentary append, or keeps it as a thinking append when it is silent, never as an instruction that lasts. OpenAI Realtime and Gemini Live take it as a system text, its marking saying what it is.
+
 - A tool that returns a screenshot can now be read by the voice model. With hosted reasoning, GPT-Live sends the images to the backend model in the function's output. Gemini Live 3.8 sends each image as part of the function response. Only images given as `data:` URIs reach Gemini; any other image is replaced by an `[image]` mark in the text.
 
 - In `voice_channel`, `DEBUG_TAPS_DIR` also saves a separate WAV for each completed segment when using a local VAD.

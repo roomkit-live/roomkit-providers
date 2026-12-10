@@ -111,6 +111,13 @@ async fn audio_peer(listener: TcpListener) {
         serde_json::from_str::<Value>(followup.to_text().unwrap()).unwrap(),
         json!({"realtimeInput":{"text":"Encore"}})
     );
+    // A reported event takes the system intent (RFC §12.4), which goes
+    // through `realtimeInput` as any text does.
+    let event = ws.next().await.unwrap().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(event.to_text().unwrap()).unwrap(),
+        json!({"realtimeInput":{"text":"A reported event"}})
+    );
     assert!(ws.next().await.unwrap().unwrap().is_close());
 }
 
@@ -177,6 +184,15 @@ async fn authenticated_binary_audio_and_text_turns_share_one_socket() {
     assert!(boundaries.try_recv().is_err());
     provider
         .inject_text(&s, "Encore", &InjectTextOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(provider.event_role(), "system");
+    let event = InjectTextOptions {
+        role: roomkit_realtime::EVENT_INTENT.into(),
+        silent: false,
+    };
+    provider
+        .inject_text(&s, "A reported event", &event)
         .await
         .unwrap();
     provider.disconnect(&s).await.unwrap();

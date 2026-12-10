@@ -18,7 +18,7 @@ use roomkit_ai::ToolResultPart;
 use roomkit_providers_client::realtime::{Callbacks, Sessions};
 use roomkit_realtime::{
     ConnectOptions, InjectImageOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider,
-    ReconfigureOptions, VoiceInjectionResult,
+    ReconfigureOptions, VoiceInjectionResult, placed_intent,
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -193,7 +193,10 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                     retryable: false,
                 }));
             }
-            let (role, text) = match options.role.as_str() {
+            // An event's place (RFC §12.4): the system intent, which goes
+            // through `realtimeInput` as any text does, its marking saying
+            // what it is.
+            let (role, text) = match placed_intent(self, &options.role) {
                 "model" => ("model", text.to_owned()),
                 "assistant" if options.silent => ("model", text.to_owned()),
                 "assistant" => (

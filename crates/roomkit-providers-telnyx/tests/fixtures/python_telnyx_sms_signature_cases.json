@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_telnyx_sms_cases.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_version": "0.121.0.dev0",
+ "roomkit_commit": "c0c689835a14295cf02240419b56fa077dd8ce0a",
  "roomkit_dirty": false,
  "nacl_version": "1.6.2",
  "pydantic_version": "2.13.5",

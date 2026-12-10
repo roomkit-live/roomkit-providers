@@ -15,7 +15,7 @@ use roomkit::{
 use roomkit_providers_client::realtime::Sessions;
 use roomkit_realtime::{
     ConnectOptions, InjectImageOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider,
-    VoiceInjectionResult,
+    VoiceInjectionResult, placed_intent,
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -116,7 +116,9 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
                     retryable: true,
                 }));
             };
-            let (role, text) = match o.role.as_str() {
+            // An event's place (RFC §12.4): a system message, its marking
+            // saying what it is.
+            let (role, text) = match placed_intent(self, &o.role) {
                 "assistant" => (
                     "system",
                     format!(

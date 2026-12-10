@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_twilio_rcs_cases.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_version": "0.121.0.dev0",
+ "roomkit_commit": "c0c689835a14295cf02240419b56fa077dd8ce0a",
  "roomkit_dirty": false,
  "httpx2_version": "2.17.1",
  "pydantic_version": "2.13.5",
@@ -125,6 +125,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -212,6 +214,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -297,6 +301,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -382,6 +388,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -467,6 +475,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -552,6 +562,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -639,6 +651,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -726,6 +740,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -807,6 +823,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -858,6 +876,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -905,6 +925,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -969,6 +991,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1063,6 +1087,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1157,6 +1183,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1273,6 +1301,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1365,6 +1395,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1459,6 +1491,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1550,6 +1584,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1881,6 +1917,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -1968,6 +2006,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2062,6 +2102,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2156,6 +2198,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2247,6 +2291,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2558,6 +2604,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2647,6 +2695,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2738,6 +2788,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2829,6 +2881,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }
@@ -2918,6 +2972,8 @@
       "response_visibility": null,
       "chain_depth": 0,
       "standalone": false,
+      "report": null,
+      "silent": false,
       "delivery_key": null
      }
     }

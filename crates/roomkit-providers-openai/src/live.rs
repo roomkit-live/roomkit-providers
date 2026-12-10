@@ -23,7 +23,7 @@ use roomkit::{
 use roomkit_ai::ToolResultPart;
 use roomkit_realtime::{
     ConnectOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider, ReconfigureOptions,
-    VoiceInjectionResult,
+    VoiceInjectionResult, placed_intent,
 };
 use serde_json::json;
 use std::{
@@ -177,6 +177,13 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
     fn full_duplex(&self) -> bool {
         true
     }
+    /// An event the application reports is information, which the wire
+    /// takes as a commentary append the model relays in its own words, or a
+    /// thinking append when silent (RFC §12.4.1): never the instructions,
+    /// which last.
+    fn event_role(&self) -> &'static str {
+        "user"
+    }
     fn supports_integrator_delegation(&self) -> bool {
         matches!(self.config.delegation, LiveReasoning::Integrator(_))
     }
@@ -233,7 +240,9 @@ impl RealtimeVoiceProvider for OpenAILiveProvider {
                 return Ok(Some(unsent("voice_empty_input", false)));
             }
             let instruction;
-            let (kind, content) = match (o.role.as_str(), o.silent) {
+            // An event's place (RFC §12.4): a commentary append, a thinking
+            // append when silent, never the instructions.
+            let (kind, content) = match (placed_intent(self, &o.role), o.silent) {
                 ("assistant", false) => {
                     instruction = format!(
                         "Say this to the user now, as your next words, then listen: {}",
