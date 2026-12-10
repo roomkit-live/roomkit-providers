@@ -143,6 +143,10 @@ macro_rules! vendor_provider {
                 self.inner.supports_response_schema_with_tools()
             }
 
+            fn max_tools(&self) -> Option<usize> {
+                self.inner.max_tools()
+            }
+
             async fn generate(
                 &self,
                 context: &roomkit_ai::AiContext,

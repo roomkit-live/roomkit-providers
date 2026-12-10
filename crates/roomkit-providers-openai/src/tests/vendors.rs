@@ -747,3 +747,16 @@ fn a_response_schema_is_taken_where_the_vendor_documents_it() {
     let kimi = Kimi::new(KimiConfig::new(KEY, "kimi-k3")).unwrap();
     assert!(!kimi.supports_response_schema_with_tools());
 }
+
+// Python: tests/test_provider_max_tools.py::test_a_derivative_of_the_openai_provider_does_not_inherit_its_maximum
+#[test]
+fn a_vendor_s_provider_does_not_inherit_openai_s_maximum_of_tools() {
+    let deepseek = DeepSeek::new(DeepSeekConfig::new(KEY, "deepseek-v4-pro")).unwrap();
+    let kimi = Kimi::new(KimiConfig::new(KEY, "kimi-k3")).unwrap();
+    let azure = AzureAiConfig::new(KEY, "https://acme.openai.azure.com", "chat-prod");
+    let azure = AzureAi::new(azure).unwrap();
+    assert_eq!(
+        [deepseek.max_tools(), kimi.max_tools(), azure.max_tools()],
+        [None, None, None]
+    );
+}

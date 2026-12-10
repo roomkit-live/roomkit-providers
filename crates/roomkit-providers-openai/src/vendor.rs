@@ -47,6 +47,9 @@ pub(crate) const LITELLM_BASE_URL: &str = "http://localhost:4000";
 /// The ids of Meta's chat models, among the image, speech and segmentation
 /// models its listing holds too (Python's `_CHAT_PREFIXES`).
 const META_CHAT_PREFIXES: [&str; 3] = ["muse-spark", "muse-wonder", "muse-ember"];
+/// The most tools `OpenAI`'s endpoint accepts in one request, whatever the
+/// API and the model (Python's `OPENAI_MAX_TOOLS`).
+pub(crate) const OPENAI_MAX_TOOLS: usize = 128;
 /// The vendor a provider applies the rules of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Vendor {
@@ -207,6 +210,30 @@ impl Vendor {
             Self::DeepSeek { .. } => Some(&names::DEEPSEEK),
             Self::Kimi => Some(&names::KIMI),
             Self::MiniMax
+            | Self::LlamaCpp { .. }
+            | Self::Xai
+            | Self::Cerebras { .. }
+            | Self::Qwen { .. }
+            | Self::Meta
+            | Self::OpenRouter
+            | Self::LiteLlm
+            | Self::Azure
+            | Self::Vllm => None,
+        }
+    }
+
+    /// The most tools the vendor's own endpoint accepts in one request
+    /// (RFC §6.7); none where the vendor states no maximum. Behind another
+    /// base URL the server decides, which the caller leaves unstated.
+    /// `OpenAI` documents 128 on Chat Completions and Responses alike, and
+    /// answers more with a 400 ("array too long"): Python's
+    /// `OPENAI_MAX_TOOLS`.
+    pub(crate) fn max_tools(self) -> Option<usize> {
+        match self {
+            Self::OpenAi => Some(OPENAI_MAX_TOOLS),
+            Self::DeepSeek { .. }
+            | Self::Kimi
+            | Self::MiniMax
             | Self::LlamaCpp { .. }
             | Self::Xai
             | Self::Cerebras { .. }

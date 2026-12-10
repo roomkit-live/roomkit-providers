@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The OpenAI provider states the most tools OpenAI accepts in one request, 128 on Chat Completions and Responses alike, through RoomKit's `AiProvider::max_tools`. RoomKit then runs a turn with more tools under Tool Search, even with `tool_search` off, rather than send a request OpenAI refuses with "array too long". Behind another base URL, and for the other vendors' providers, no maximum is stated.
+
 - An event the application reports reaches the realtime models with RoomKit's event intent. GPT-Live relays it in its own words as a commentary append, or keeps it as a thinking append when it is silent, never as an instruction that lasts. OpenAI Realtime and Gemini Live take it as a system text, its marking saying what it is.
 
 - A tool that returns a screenshot can now be read by the voice model. With hosted reasoning, GPT-Live sends the images to the backend model in the function's output. Gemini Live 3.8 sends each image as part of the function response. Only images given as `data:` URIs reach Gemini; any other image is replaced by an `[image]` mark in the text.

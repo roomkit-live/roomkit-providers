@@ -454,6 +454,14 @@ impl AiProvider for OpenAi {
         self.asked().supports_response_schema()
     }
 
+    /// The most tools one request may declare (RFC §6.7): `OpenAI`'s 128 on
+    /// its own endpoint, on Chat Completions and Responses alike; none
+    /// behind another base URL nor for a vendor stating none, as Python's
+    /// `max_tools` reads its endpoint.
+    fn max_tools(&self) -> Option<usize> {
+        self.vendor.max_tools().filter(|_| self.own_endpoint)
+    }
+
     fn supports_response_schema_with_tools(&self) -> bool {
         self.asked().supports_response_schema_with_tools()
     }

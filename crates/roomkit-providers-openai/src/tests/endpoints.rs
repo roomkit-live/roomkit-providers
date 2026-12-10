@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::support::{KEY, body_sent, hello, hello_with_a_tool, pointed, saying, tool};
 use crate::replay::fake::Fake;
-use crate::{OpenAi, OpenAiConfig};
+use crate::{OpenAi, OpenAiApi, OpenAiConfig};
 
 /// The configuration calling `base_url` for `model`.
 fn at(base_url: Option<&str>, model: &str) -> OpenAiConfig {
@@ -161,4 +161,31 @@ async fn a_tool_name_openai_refuses_is_refused_on_openai_s_endpoint_alone() {
         ],
         [true, true, true, true, false, false, false, false]
     );
+}
+
+// Python: tests/test_provider_max_tools.py::test_openai_accepts_128_tools_on_both_apis
+// and test_a_server_behind_base_url_states_no_maximum, test_vendor_endpoint.py's
+// openai-max-tools site
+#[test]
+fn openai_s_own_endpoint_accepts_128_tools_on_both_apis_and_another_server_states_none() {
+    let max_tools = |base_url: Option<&str>, api: OpenAiApi| {
+        let config = OpenAiConfig {
+            api,
+            ..at(base_url, "gpt-6-luna")
+        };
+        OpenAi::new(config).unwrap().max_tools()
+    };
+    for api in [OpenAiApi::ChatCompletions, OpenAiApi::Responses] {
+        assert_eq!(
+            [
+                max_tools(None, api),
+                max_tools(Some("https://api.openai.com/v1"), api),
+                max_tools(Some("HTTPS://API.OpenAI.com:443/v1/"), api),
+                max_tools(Some("http://localhost:8000/v1"), api),
+                max_tools(Some("https://gateway.example.test/v1"), api),
+            ],
+            [Some(128), Some(128), Some(128), None, None],
+            "{api:?}"
+        );
+    }
 }
