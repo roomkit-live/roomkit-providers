@@ -55,6 +55,7 @@ mod testing_rcs;
 mod testing_sms;
 #[cfg(feature = "testing")]
 mod testing_telegram;
+mod tokens;
 mod vendor;
 mod vendors;
 
@@ -64,6 +65,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("_engines", vendors::ENGINES.to_vec())?;
     module.add_class::<provider::PythonProvider>()?;
     module.add_class::<stream::PythonStream>()?;
+    tokens::install(module)?;
     module.add_class::<stt::SttRecognizer>()?;
     vendor::register(module)?;
     image_vendor::register(module)?;

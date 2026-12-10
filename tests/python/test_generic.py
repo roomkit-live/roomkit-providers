@@ -16,9 +16,9 @@ members with their rules and a provider with nothing of its own, so that it
 overrides nothing shared and changes nothing shared as it is imported:
 
 - it imports names from a short list, and no module whole: the two shared
-  classes, names of `typing` and of pydantic, RoomKit's configuration of
-  the same provider, and, for an SMS, an RCS or a Messenger vendor, the
-  shared makers of a webhook's readers its kind has;
+  classes, names of `typing`, of `collections.abc` and of pydantic,
+  RoomKit's configuration of the same provider, and, for an SMS, an RCS or
+  a Messenger vendor, the shared makers of a webhook's readers its kind has;
 - its classes derive from the two shared classes alone, with the keywords
   those take: an SMS or an RCS provider's also states what it takes of its
   own (`keys=`, `verify=`, and for SMS `mms=`), and a language model's
@@ -72,6 +72,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/llm/_config.py",
     "python/roomkit_providers/llm/_failure.py",
     "python/roomkit_providers/llm/_provider.py",
+    "python/roomkit_providers/llm/_tokens.py",
     "python/roomkit_providers/image/__init__.py",
     "python/roomkit_providers/image/_config.py",
     "python/roomkit_providers/image/_provider.py",
@@ -138,6 +139,7 @@ SHARED_MODULES = {
     "bindings/python/src/telegram.rs",
     "bindings/python/src/telegram_vendor.rs",
     "bindings/python/src/testing_telegram.rs",
+    "bindings/python/src/tokens.rs",
     "bindings/python/src/teams.rs",
     "bindings/python/src/teams_vendor.rs",
     "bindings/python/src/vendor.rs",
@@ -239,8 +241,10 @@ READERS_OF_A_KIND = {
 }
 # Where else a vendor's module of the package imports names from: for its
 # members' types, and RoomKit's configuration of the same provider, a name
-# that ends as one.
-FOR_THE_MEMBERS = {"__future__", "typing", "pydantic"}
+# that ends as one. A member RoomKit types as a callable is typed with the
+# same names, which `collections.abc` holds, and left out of the JSON
+# schema as RoomKit leaves it out (`pydantic.json_schema`).
+FOR_THE_MEMBERS = {"__future__", "typing", "collections.abc", "pydantic", "pydantic.json_schema"}
 ROOMKIT = "roomkit"
 A_CONFIGURATION = "Config"
 # How Rust reads the environment, at run time or as it compiles.
@@ -359,8 +363,10 @@ def _assigns(node: ast.AST, name: str) -> bool:
 
 
 def _is_a_member_s_rule(node: ast.AST) -> bool:
-    """Whether `node` is the rule of a configuration's member: a function
-    of a private name that pydantic's `field_validator` decorates."""
+    """Whether `node` is the rule of a configuration's member, or of its
+    members together: a function of a private name that pydantic's
+    `field_validator` decorates, or its `model_validator`, as RoomKit's
+    configuration states a rule across members."""
     if not isinstance(node, ast.FunctionDef) or not node.name.startswith("_"):
         return False
     if node.name.startswith("__"):
@@ -369,7 +375,7 @@ def _is_a_member_s_rule(node: ast.AST) -> bool:
         getattr(getattr(decorator, "func", decorator), "id", None)
         for decorator in node.decorator_list
     ]
-    return sorted(decorators) == ["classmethod", "field_validator"]
+    return sorted(decorators) in (["classmethod", "field_validator"], ["model_validator"])
 
 
 def imported_beyond_the_list(tree: ast.AST) -> list[str]:
@@ -714,8 +720,8 @@ class GenericTests(unittest.TestCase):
     def test_a_vendor_s_classes_hold_a_class_statement_s_worth(self) -> None:
         """A vendor's provider is a class statement and a docstring: it
         defines no method, so it overrides none. Its configuration states
-        its members, and the rules of a member that RoomKit's configuration
-        has: nothing else."""
+        its members, and the rules of a member, or of members together,
+        that RoomKit's configuration has: nothing else."""
         for vendor, module in sorted(package_modules().items()):
             tree = ast.parse(module.read_text(encoding="utf-8"))
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]

@@ -2,13 +2,14 @@
 //! names `RoomKit` knows it by.
 
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use roomkit_ai::ProviderError;
-use roomkit_providers_openai::{OpenAiConfig, ReplayWaits};
+use roomkit_providers_openai::{OpenAiConfig, ReplayWaits, TokenSource};
 
 use crate::vendor::Vendor;
 
-/// `OpenAI`'s Chat Completions.
+/// `OpenAI`'s Chat Completions and Responses.
 #[derive(Debug)]
 pub(crate) struct OpenAi;
 
@@ -29,6 +30,15 @@ impl Vendor for OpenAi {
     fn keyed(mut config: OpenAiConfig, key: Option<String>) -> OpenAiConfig {
         config.api_key = key.unwrap_or_default();
         config
+    }
+
+    // The source replaces the key: one that gives no token fails the
+    // request, and the key is never sent in its place.
+    fn token_sourced(config: OpenAiConfig, source: Arc<dyn TokenSource>) -> Option<OpenAiConfig> {
+        Some(OpenAiConfig {
+            token_source: Some(source),
+            ..config
+        })
     }
 
     fn built(config: OpenAiConfig) -> Result<Self::Provider, ProviderError> {

@@ -1,7 +1,9 @@
 """The configurations of the vendors of OpenAI's wire are RoomKit's: the same
 members, the same defaults and the same form, and the same refusal of the
 members each vendor's rule makes moot. A provider takes RoomKit's own
-configuration in place of the package's."""
+configuration in place of the package's. A vendor's provider speaks Chat
+Completions with its key: it refuses the Responses API and a source of
+tokens, which the configuration takes as RoomKit's does."""
 
 from __future__ import annotations
 
@@ -28,6 +30,14 @@ from roomkit_providers.llm.qwen import Qwen, QwenConfig
 from roomkit_providers.llm.xai import XAI, XAIConfig
 
 KEY = "placeholder-not-a-key"
+NAMESPACE = ("room_tools", "The tools of the room.")
+
+
+async def a_token() -> str:
+    """A host's source of bearer tokens, for a configuration that names
+    one."""
+    return "placeholder-token-of-a-source"
+
 
 VENDORS = [
     (DeepSeek, DeepSeekConfig, RoomKitDeepSeekConfig, "deepseek-v4-pro", "DeepSeekAIProvider"),
@@ -55,6 +65,80 @@ SAYING_THE_TOOL_TURN = {LiteLLMConfig}
 
 
 class VendorConfigTests(unittest.TestCase):
+    def test_the_members_and_their_defaults_are_roomkit_s(self) -> None:
+        def fields(config: type) -> dict:
+            return {
+                name: (field.annotation, field.default, field.is_required())
+                for name, field in config.model_fields.items()
+            }
+
+        for _, config, roomkit, _, _ in VENDORS:
+            with self.subTest(config.__name__):
+                self.assertEqual(fields(config), fields(roomkit))
+
+    def test_the_settings_of_responses_and_of_a_source_are_read_as_roomkit_s(self) -> None:
+        for _, config, roomkit, model, _ in VENDORS:
+            taken = [
+                {"api_key": KEY, "model": model, "api": "responses"},
+                {"api_key": KEY, "model": model, "api": "responses", "tool_namespace": NAMESPACE},
+                {"api_key": KEY, "model": model, "token_source": a_token},
+            ]
+            if config is not LiteLLMConfig:
+                taken.append({"model": model, "token_source": a_token})
+            for members in taken:
+                with self.subTest(config.__name__, members=members):
+                    ours, theirs = config(**members), roomkit(**members)
+                    self.assertEqual(ours.model_dump(mode="json"), theirs.model_dump(mode="json"))
+                    self.assertIs(ours.token_source, theirs.token_source)
+
+    def test_the_settings_of_responses_and_of_a_source_are_refused_as_roomkit_s(self) -> None:
+        def refusal(config: type, members: dict) -> list[tuple]:
+            with self.assertRaises(ValidationError) as refused:
+                config(**members)
+            errors = refused.exception.errors()
+            return sorted((error["loc"], error["type"], error["msg"]) for error in errors)
+
+        for _, config, roomkit, model, _ in VENDORS:
+            refused = [
+                {"model": model},
+                {"api_key": None, "model": model},
+                {"api_key": KEY, "model": model, "api": "chat"},
+                {"api_key": KEY, "model": model, "tool_namespace": NAMESPACE},
+                {"api_key": KEY, "model": model, "api": "responses", "tool_namespace": ("", "d")},
+                {"api_key": KEY, "model": model, "api": "responses", "tool_namespace": ("a b", "")},
+                {"api_key": KEY, "model": model, "token_source": "a token"},
+            ]
+            if config is LiteLLMConfig:
+                # Its key is required, a source beside it or not.
+                refused.append({"model": model, "token_source": a_token})
+            for members in refused:
+                with self.subTest(config.__name__, members=members):
+                    self.assertEqual(refusal(config, members), refusal(roomkit, members))
+
+    def test_a_provider_refuses_the_responses_api_and_a_source_of_tokens(self) -> None:
+        for provider, config, roomkit, model, _ in VENDORS:
+            refused = {
+                "api": {"api_key": KEY, "model": model, "api": "responses"},
+                "namespace": {
+                    "api_key": KEY,
+                    "model": model,
+                    "api": "responses",
+                    "tool_namespace": NAMESPACE,
+                },
+                "source": {"api_key": KEY, "model": model, "token_source": a_token},
+            }
+            for case, members in refused.items():
+                for configured in (config, roomkit):
+                    with self.subTest(provider.__name__, case=case, of=configured.__module__):
+                        with self.assertRaises(ValueError) as failed:
+                            provider(configured(**members))
+                        said = str(failed.exception)
+                        self.assertIn(
+                            "speaks Chat Completions only" if case != "source" else "token_source",
+                            said,
+                        )
+                        self.assertNotIn(KEY, said)
+
     def test_the_form_is_roomkit_s(self) -> None:
         for _, config, roomkit, model, _ in VENDORS:
             with self.subTest(config.__name__):

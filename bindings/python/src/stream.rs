@@ -21,6 +21,7 @@ use super::errors::{Failure, guarded};
 use super::fork::{self, Kept};
 use super::provider::{Held, request_of, written};
 use super::runtime;
+use super::tokens::{Asks, asking};
 
 /// The most items one crossing of a stream brings back, and the most that
 /// are read ahead of what Python took. A crossing takes what is there and
@@ -43,11 +44,18 @@ pub(crate) type Feed = Pin<Box<dyn Stream<Item = Result<String, Failure>> + Send
 
 /// The stream of `provider` answering the request `request_json` writes,
 /// owning both: each event as JSON. `api_key` is the credential of this one
-/// request, which no failure of the stream repeats. A request that does not
-/// read is its one failure.
-fn feed(provider: Held, label: String, request_json: String, api_key: Option<String>) -> Feed {
-    Box::pin(items(
-        move |out: Yielder<Result<String, Failure>>| async move {
+/// request, which no failure of the stream repeats; `asks`, those of its
+/// asks for a token, answered by Python. A request that does not read is
+/// its one failure.
+fn feed(
+    provider: Held,
+    label: String,
+    request_json: String,
+    api_key: Option<String>,
+    asks: Option<Arc<Asks>>,
+) -> Feed {
+    Box::pin(items(move |out: Yielder<Result<String, Failure>>| {
+        asking(asks, async move {
             let lent = api_key.clone();
             let request = match request_of(&request_json, api_key, &label) {
                 Ok(request) => request,
@@ -60,8 +68,8 @@ fn feed(provider: Held, label: String, request_json: String, api_key: Option<Str
                 out.give(event.map_err(|failure| failure.without(lent.as_deref())))
                     .await;
             }
-        },
-    ))
+        })
+    }))
 }
 
 /// Reads `feed` to its end, each item sent to the stream's inbox, which
@@ -213,9 +221,10 @@ impl PythonStream {
         label: &str,
         request_json: String,
         api_key: Option<String>,
+        asks: Option<Arc<Asks>>,
     ) -> PyResult<Self> {
         fork::ensure_unforked()?;
-        let feed = feed(provider, label.to_owned(), request_json, api_key);
+        let feed = feed(provider, label.to_owned(), request_json, api_key, asks);
         Ok(Self::fed(feed, label))
     }
 

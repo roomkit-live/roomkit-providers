@@ -64,8 +64,8 @@ provider's class, named for the vendor, and its configuration:
 | `roomkit_providers.llm.openai` | `OpenAI` | `OpenAIConfig` |
 | `roomkit_providers.llm.anthropic` | `Anthropic` | `AnthropicConfig` |
 
-`OpenAI` serves OpenAI's Chat Completions and the servers that speak it
-behind a base URL; `Anthropic`, Anthropic's Messages API and the servers
+`OpenAI` serves OpenAI's Chat Completions and Responses, and the servers
+that speak them behind a base URL; `Anthropic`, Anthropic's Messages API and the servers
 that speak it. What this guide says of `OpenAI` holds for `Anthropic`, with
 its own names; [Anthropic](#anthropic) says what is its own.
 
@@ -184,7 +184,7 @@ validation of RoomKit's `OpenAIConfig`:
 ```python
 OpenAIConfig(
     *,
-    api_key,                                   # required; "" sends no Authorization
+    api_key=None,                              # "" sends no Authorization; None only beside token_source
     base_url=None,                             # None is OpenAI's own endpoint
     model,                                     # required
     max_tokens=1024,
@@ -201,6 +201,9 @@ OpenAIConfig(
     supports_response_schema_with_tools=None,
     supports_reasoning_effort_with_tools=None,
     thinking_field=None,
+    api="chat_completions",                    # or "responses"
+    token_source=None,                         # an async callable that returns a bearer token
+    tool_namespace=None,                       # (name, description), on the Responses API
 )
 ```
 
@@ -221,6 +224,28 @@ A base URL Python's URL reader refuses (a bracket that holds no address, a
 character that reads as a delimiter of a URL) is refused when the
 configuration is built, as RoomKit's refuses it, in words that do not repeat
 the URL.
+
+`api="responses"` has the provider ask `POST <base_url>/responses`, stateless
+and always streamed; `tool_namespace` declares the tools under one namespace
+there, and is refused on Chat Completions, as RoomKit refuses it.
+
+`token_source` is a host's source of renewable bearer tokens: an async
+callable, asked on the loop of the call before each request, the model
+listing's included, and before each retry of one. Its token is sent in place of
+`api_key`, which may then be left out. A source that raises, or returns
+anything but a text that is not empty, fails the request before anything is
+sent, finally (`before_request=True`, `retryable=False`): in the words of a
+`ProviderError` it raised, else as "the token source gave no token", the
+source's exception as the failure's cause. The key is never sent in a
+token's place, and no failure repeats a token. An `Authorization` among
+`default_headers` replaces the token, and the source is then not asked. The
+source is neither serialized nor shown.
+
+The configurations of the other vendors on OpenAI's wire (`XAIConfig`,
+`DeepSeekConfig` and the others) take these members too, as RoomKit's do.
+Their providers speak Chat Completions with their key: `api="responses"` and
+a `token_source` are refused, with a `ValueError`, when the provider is
+built.
 
 What a configuration does not hide:
 

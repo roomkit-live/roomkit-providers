@@ -1,6 +1,6 @@
 """What the fake answers as OpenAI's endpoint: the bodies of Chat
-Completions, whole and streamed, and the configuration of a provider that
-asks the fake (``fake_endpoint``).
+Completions, whole and streamed, the events of a streamed Responses answer,
+and the configuration of a provider that asks the fake (``fake_endpoint``).
 """
 
 from __future__ import annotations
@@ -50,6 +50,25 @@ def call_events(name: str, arguments: str, model: str = "local-model") -> list[b
         for chunk in chunks
     ]
     return [*(read.encode() for read in reads), b"data: [DONE]\n\n"]
+
+
+def response_events(*pieces: str, model: str = "local-model") -> list[bytes]:
+    """The reads of a streamed Responses answer that says `pieces`, one
+    event a read, then the completed response that holds them."""
+    text = "".join(pieces)
+    content = [{"type": "output_text", "text": text, "annotations": []}]
+    message = {"type": "message", "role": "assistant", "status": "completed", "content": content}
+    usage = {"input_tokens": 12, "output_tokens": 5}
+    response = {
+        "id": "resp_1",
+        "status": "completed",
+        "model": model,
+        "output": [message],
+        "usage": usage,
+    }
+    chunks = [{"type": "response.output_text.delta", "delta": piece} for piece in pieces]
+    chunks.append({"type": "response.completed", "response": response})
+    return [f"data: {json.dumps(chunk)}\n\n".encode() for chunk in chunks]
 
 
 def local_config(port: int) -> dict[str, object]:

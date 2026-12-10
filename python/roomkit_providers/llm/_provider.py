@@ -36,6 +36,7 @@ from roomkit.providers.ai import (
 from .. import _native, _process
 from ._config import Config, Veiled
 from ._failure import failing_as_roomkit
+from ._tokens import Source, answered, asked_with
 
 # The most characters of a refusal's words a failure repeats.
 _SAID_LIMIT = 500
@@ -150,6 +151,10 @@ class Provider[C: BaseModel](AIProvider):
     _room_as: ClassVar[str | None] = None
     """The member of the metadata the id of the context's room crosses as."""
 
+    _token_source: Source | None = None
+    """The configuration's source of bearer tokens, asked for each try of
+    each request, or None where it names none (`_tokens`)."""
+
     def __init_subclass__(
         cls,
         *,
@@ -185,6 +190,7 @@ class Provider[C: BaseModel](AIProvider):
         with failing_as_roomkit():
             native = config.native()
         self._config = config.held()
+        self._token_source = config.token_source()
         self._hold(native)
 
     @classmethod
@@ -254,8 +260,8 @@ class Provider[C: BaseModel](AIProvider):
         """Every model the provider lists, filled from its catalogue where
         it knows the model."""
         _process.start()
-        with failing_as_roomkit():
-            return _MODELS.validate_json(await self._native.list_models())
+        with failing_as_roomkit(), answered(self._token_source, self._label) as asks:
+            return _MODELS.validate_json(await self._native.list_models(**asked_with(asks)))
 
     def catalog_entry(self) -> ModelInfo | None:
         return self._catalog_entry
@@ -283,9 +289,9 @@ class Provider[C: BaseModel](AIProvider):
         request = self._request(context)
         _process.start()
         started = time.monotonic()
-        with failing_as_roomkit():
-            answered = await self._native.generate(request, request_key(context))
-        response = AIResponse.model_validate_json(answered)
+        with failing_as_roomkit(), answered(self._token_source, self._label) as asks:
+            given = await self._native.generate(request, request_key(context), **asked_with(asks))
+        response = AIResponse.model_validate_json(given)
         # The time to the whole answer is the time to its first token, for
         # an answer that holds text or reasoning: one of calls alone has
         # none.
@@ -305,13 +311,15 @@ class Provider[C: BaseModel](AIProvider):
         event. A response schema is checked before the done event."""
         request = self._request(context)
         _process.start()
-        stream = self._native.stream(request, request_key(context))
-        # The time to the first token is recorded once, at the first text
-        # or reasoning that is not empty: never at a signature alone, a
-        # redacted block or a call's fragment.
-        started: float | None = time.monotonic()
-        try:
-            with failing_as_roomkit():
+        # The asks for a token of a provider whose configuration names a
+        # source are answered while the stream is read, and no longer.
+        with failing_as_roomkit(), answered(self._token_source, self._label) as asks:
+            stream = self._native.stream(request, request_key(context), **asked_with(asks))
+            # The time to the first token is recorded once, at the first text
+            # or reasoning that is not empty: never at a signature alone, a
+            # redacted block or a call's fragment.
+            started: float | None = time.monotonic()
+            try:
                 while True:
                     _process.enter()
                     crossed = await stream.next()
@@ -322,10 +330,10 @@ class Provider[C: BaseModel](AIProvider):
                             self._record_ttfb(started)
                             started = None
                         yield event
-        finally:
-            # A forked child leaves its parent's stream as it is.
-            if not _process.forked():
-                stream.close()
+            finally:
+                # A forked child leaves its parent's stream as it is.
+                if not _process.forked():
+                    stream.close()
 
     async def close(self) -> None:
         """Release what the provider holds. It never raises: where nothing

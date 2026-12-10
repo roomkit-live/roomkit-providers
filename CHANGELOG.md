@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The Python OpenAI configuration takes RoomKit's new members: `api` (`"chat_completions"` or `"responses"`), `token_source` and `tool_namespace`, with RoomKit's defaults and refusals, and `api_key` may be left out beside a `token_source`. `api="responses"` runs OpenAI's Responses API through the Rust provider, its tools declared under `tool_namespace`. A `token_source`, an async callable, is asked on the loop of the call before each request and each retry; one that raises or returns no token fails the request before anything is sent, as RoomKit's provider does, and the key is never sent in its place. The configurations of the other vendors on OpenAI's wire take the same members, as RoomKit's do, but their providers speak Chat Completions with their key: they refuse `api="responses"` and a `token_source` when built.
+
 - The OpenAI provider states the most tools OpenAI accepts in one request, 128 on Chat Completions and Responses alike, through RoomKit's `AiProvider::max_tools`. RoomKit then runs a turn with more tools under Tool Search, even with `tool_search` off, rather than send a request OpenAI refuses with "array too long". Behind another base URL, and for the other vendors' providers, no maximum is stated.
 
 - An event the application reports reaches the realtime models with RoomKit's event intent. GPT-Live relays it in its own words as a commentary append, or keeps it as a thinking append when it is silent, never as an instruction that lasts. OpenAI Realtime and Gemini Live take it as a system text, its marking saying what it is.

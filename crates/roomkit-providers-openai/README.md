@@ -161,8 +161,10 @@ fn provider() -> Result<OpenAi, roomkit_ai::ProviderError> {
   answer.
 - **The reasoning effort** goes as `reasoning.effort`, as it is stated.
 
-RoomKit's Python implementation has no Responses API: this one is the
-Rust core's, and the wire cases do not cover it.
+RoomKit's Python implementation has its own Responses API
+(`OpenAIConfig.api`); the wire cases do not cover either. The Python package
+of this repository runs this one, `api` and `tool_namespace` read from the
+JSON form of its configuration.
 
 ## Nine vendors on the same wire
 
@@ -306,7 +308,9 @@ source that gives no token fails the request before anything is sent, in
 the words of its `TokenError`; the key is never sent in a token's place.
 The token is removed from what the provider reads of the answer, so that no
 failure repeats it. An `Authorization` among `default_headers` replaces the
-token as it replaces the key, and the source is then not asked.
+token as it replaces the key, and the source is then not asked. A source
+that gives an empty token sends no `Authorization`: the Python package's
+source refuses one itself, as RoomKit's Python provider does.
 
 ## The model listing
 

@@ -1,4 +1,5 @@
-"""OpenAI's Chat Completions, and the servers that speak it behind a base URL.
+"""OpenAI's Chat Completions and Responses, and the servers that speak them
+behind a base URL.
 
     from roomkit_providers.llm.openai import OpenAI, OpenAIConfig
 
@@ -10,9 +11,11 @@ RoomKit's own OpenAI provider.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, Literal, Self
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 from roomkit.providers.openai import OpenAIConfig as RoomKitOpenAIConfig
 
 from ._config import Config
@@ -32,7 +35,8 @@ class OpenAIConfig(
 
     Attributes:
         api_key: The key, sent as a bearer token. An empty key sends no
-            ``Authorization`` header.
+            ``Authorization`` header. ``None`` only beside a
+            ``token_source``: a configuration with neither is refused.
         base_url: The endpoint of an OpenAI-compatible server. ``None`` is
             OpenAI's own.
         model: The model to ask. Required, so that an upgrade never changes
@@ -67,13 +71,31 @@ class OpenAIConfig(
             know.
         thinking_field: The assistant message member this server reads a
             model's earlier reasoning from; ``None`` sends none back.
+        api: The API the provider speaks: ``"chat_completions"`` (``POST
+            <base_url>/chat/completions``) or ``"responses"`` (``POST
+            <base_url>/responses``, stateless and always streamed). The
+            choice is explicit: no failure makes the provider try the other.
+        token_source: A host's source of renewable bearer tokens: an async
+            callable that returns the token a request sends in place of
+            ``api_key``. It is asked on the loop of the call, before each
+            request and before each try of one. A source that raises, or
+            returns no token (an empty text, or anything but a text), fails
+            the request before anything is sent, finally: in the words of a
+            ``ProviderError`` it raised, else as "the token source gave no
+            token"; the key is never sent in its place. An
+            ``Authorization`` among ``default_headers`` replaces the token,
+            and the source is then not asked. It is neither serialized nor
+            shown.
+        tool_namespace: On the Responses API, the namespace the tools are
+            declared under, as ``(name, description)``: the name is 1 to 64
+            letters, digits, ``_`` or ``-``. Refused on Chat Completions.
 
-    ``repr`` never shows the key, the value of a default header or of a
-    member of ``extra_body``, nor more of a base URL than its scheme, its
-    host and its port.
+    ``repr`` never shows the key, the token source, the value of a default
+    header or of a member of ``extra_body``, nor more of a base URL than its
+    scheme, its host and its port.
     """
 
-    api_key: SecretStr
+    api_key: SecretStr | None = None
     base_url: str | None = None
     model: str
     max_tokens: int | None = 1024
@@ -90,11 +112,36 @@ class OpenAIConfig(
     supports_response_schema_with_tools: bool | None = None
     supports_reasoning_effort_with_tools: bool | None = None
     thinking_field: str | None = None
+    api: Literal["chat_completions", "responses"] = "chat_completions"
+    token_source: SkipJsonSchema[Callable[[], Awaitable[str]] | None] = Field(
+        default=None, exclude=True, repr=False
+    )
+    tool_namespace: tuple[str, str] | None = None
+
+    @field_validator("tool_namespace")
+    @classmethod
+    def _a_namespace_name(cls, value: tuple[str, str] | None) -> tuple[str, str] | None:
+        # The words are RoomKit's, and its rule: 1 to 64 of [A-Za-z0-9_-].
+        name = "" if value is None else value[0]
+        if value is not None and not (
+            0 < len(name) <= 64 and all(c.isascii() and (c.isalnum() or c in "_-") for c in name)
+        ):
+            raise ValueError("tool_namespace name must be 1 to 64 letters, digits, '_' or '-'")
+        return value
+
+    @model_validator(mode="after")
+    def _a_credential_and_an_api_for_each_setting(self) -> Self:
+        # The words are RoomKit's.
+        if self.api_key is None and self.token_source is None:
+            raise ValueError(f"{type(self).__name__} needs an api_key or a token_source")
+        if self.tool_namespace is not None and self.api != "responses":
+            raise ValueError('tool_namespace is a Responses setting: set api="responses"')
+        return self
 
 
 class OpenAI(Provider[OpenAIConfig | RoomKitOpenAIConfig], config=OpenAIConfig):
-    """OpenAI's Chat Completions, and the servers that speak it behind a
-    base URL, as a RoomKit provider.
+    """OpenAI's Chat Completions and Responses, and the servers that speak
+    them behind a base URL, as a RoomKit provider.
 
     ``config`` is this module's ``OpenAIConfig``, or RoomKit's own, for a
     host that moves from RoomKit's OpenAI provider. It is read once, when

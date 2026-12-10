@@ -10,9 +10,11 @@ RoomKit's own ``DeepSeekAIProvider``.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Awaitable, Callable
+from typing import Any, Literal, Self
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 from roomkit.providers.deepseek import DeepSeekConfig as RoomKitDeepSeekConfig
 
 from ._config import Config
@@ -27,7 +29,8 @@ class DeepSeekConfig(Config, vendor="deepseek", stands_for=RoomKitDeepSeekConfig
 
     Attributes:
         api_key: The key, sent as a bearer token. An empty key sends no
-            ``Authorization`` header.
+            ``Authorization`` header. ``None`` only beside a
+            ``token_source``, which this provider refuses.
         base_url: DeepSeek's endpoint; another URL points at a server of one's
             own, where the server decides the tool names.
         model: The model to ask. Required, so that an upgrade never changes
@@ -55,6 +58,13 @@ class DeepSeekConfig(Config, vendor="deepseek", stands_for=RoomKitDeepSeekConfig
             applies DeepSeek's own rule on a turn with tools.
         thinking_field: Left unset: the provider sends reasoning where
             DeepSeek reads it.
+        api: ``"chat_completions"``, the one API this provider speaks:
+            ``"responses"`` is refused when the provider is built.
+        token_source: A host's source of bearer tokens, as RoomKit's
+            configuration takes one. This provider speaks with its key: one
+            is refused when the provider is built. It is neither serialized
+            nor shown.
+        tool_namespace: A Responses setting, refused on Chat Completions.
         enable_thinking: DeepSeek's thinking mode forced on or off for
             every turn; ``None`` leaves the model's default, on. The
             turn's switch outranks it.
@@ -64,7 +74,7 @@ class DeepSeekConfig(Config, vendor="deepseek", stands_for=RoomKitDeepSeekConfig
     host and its port.
     """
 
-    api_key: SecretStr
+    api_key: SecretStr | None = None
     base_url: str = "https://api.deepseek.com/v1"
     model: str
     max_tokens: int | None = 1024
@@ -81,6 +91,11 @@ class DeepSeekConfig(Config, vendor="deepseek", stands_for=RoomKitDeepSeekConfig
     supports_response_schema_with_tools: bool | None = None
     supports_reasoning_effort_with_tools: bool | None = None
     thinking_field: str | None = None
+    api: Literal["chat_completions", "responses"] = "chat_completions"
+    token_source: SkipJsonSchema[Callable[[], Awaitable[str]] | None] = Field(
+        default=None, exclude=True, repr=False
+    )
+    tool_namespace: tuple[str, str] | None = None
     enable_thinking: bool | None = None
 
     @field_validator("supports_reasoning_effort_with_tools")
@@ -102,6 +117,26 @@ class DeepSeekConfig(Config, vendor="deepseek", stands_for=RoomKitDeepSeekConfig
                 "where its vendor reads it"
             )
         return value
+
+    @field_validator("tool_namespace")
+    @classmethod
+    def _a_namespace_name(cls, value: tuple[str, str] | None) -> tuple[str, str] | None:
+        # The words are RoomKit's, and its rule: 1 to 64 of [A-Za-z0-9_-].
+        name = "" if value is None else value[0]
+        if value is not None and not (
+            0 < len(name) <= 64 and all(c.isascii() and (c.isalnum() or c in "_-") for c in name)
+        ):
+            raise ValueError("tool_namespace name must be 1 to 64 letters, digits, '_' or '-'")
+        return value
+
+    @model_validator(mode="after")
+    def _a_credential_and_an_api_for_each_setting(self) -> Self:
+        # The words are RoomKit's.
+        if self.api_key is None and self.token_source is None:
+            raise ValueError(f"{type(self).__name__} needs an api_key or a token_source")
+        if self.tool_namespace is not None and self.api != "responses":
+            raise ValueError('tool_namespace is a Responses setting: set api="responses"')
+        return self
 
 
 class DeepSeek(Provider[DeepSeekConfig | RoomKitDeepSeekConfig], config=DeepSeekConfig):

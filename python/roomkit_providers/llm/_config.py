@@ -306,12 +306,24 @@ class Veiled:
             **{name: getattr(self._held, name) for name in members},
         )
 
+    def token_source(self) -> Any:
+        """The configuration's source of bearer tokens, or None where it
+        names none, or has no such member."""
+        return getattr(self._held, "token_source", None)
+
     def native(self) -> _native._Provider:
         """The native provider of the configuration, with the key it states,
-        if it states one."""
+        if it states one. A configuration that names a source of bearer
+        tokens says so (the source itself answers each call), and one that
+        states no key beside it crosses an empty one, which is never sent."""
         own = self.own()
+        if self.token_source() is None:
+            key = getattr(own, type(own)._key, None)
+            return _native.provider(self._own._vendor, own.model_dump_json(), key)
+        if getattr(own, type(own)._key, None) is None:
+            own = own.model_copy(update={type(own)._key: SecretStr("")})
         key = getattr(own, type(own)._key, None)
-        return _native.provider(self._own._vendor, own.model_dump_json(), key)
+        return _native.provider(self._own._vendor, own.model_dump_json(), key, token_source=True)
 
     def native_email(self) -> _native._EmailProvider:
         """The native email provider of the configuration, with the key it

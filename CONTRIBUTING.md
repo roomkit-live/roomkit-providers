@@ -279,11 +279,12 @@ its own: what a provider sends and reads stays in the provider crates.
   (a context to the contract's request, an answer to RoomKit's models, a
   failure to RoomKit's exception, the first-token metric, and how a
   provider is built from its configuration), `llm/_config.py` (what every
-  configuration does) and, in the binding, the one class that holds any
-  provider of the contract as its object-safe form, `DynAiProvider`
-  (`src/provider.rs`, with `src/stream.rs`, `src/runtime.rs`, `src/fork.rs`
-  and `src/errors.rs`), and the entries Python calls for any vendor
-  (`src/vendor.rs`). A provider's own part is the members of its
+  configuration does), `llm/_tokens.py` (a host's source of bearer tokens,
+  answered on the loop of each call) and, in the binding, the one class
+  that holds any provider of the contract as its object-safe form,
+  `DynAiProvider` (`src/provider.rs`, with `src/stream.rs`,
+  `src/runtime.rs`, `src/fork.rs`, `src/errors.rs` and `src/tokens.rs`),
+  and the entries Python calls for any vendor (`src/vendor.rs`). A provider's own part is the members of its
   configuration, one class statement, and one `impl Vendor` in the binding.
   Adding a provider must change none of the shared files:
   `tests/python/test_generic.py` lists them and fails when one of them

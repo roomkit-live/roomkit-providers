@@ -275,7 +275,7 @@
   },
   "roomkit_providers.llm.cerebras.CerebrasConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://api.cerebras.ai/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=False", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "reasoning_format='parsed'", "clear_thinking=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://api.cerebras.ai/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=False", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None", "reasoning_format='parsed'", "clear_thinking=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.deepseek.DeepSeek": {
@@ -300,7 +300,7 @@
   },
   "roomkit_providers.llm.deepseek.DeepSeekConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://api.deepseek.com/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "enable_thinking=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://api.deepseek.com/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None", "enable_thinking=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.gemini.Gemini": {
@@ -350,7 +350,7 @@
   },
   "roomkit_providers.llm.kimi.KimiConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://api.moonshot.ai/v1'", "model", "max_tokens=None", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=False", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://api.moonshot.ai/v1'", "model", "max_tokens=None", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=False", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.litellm.LiteLLM": {
@@ -375,7 +375,7 @@
   },
   "roomkit_providers.llm.litellm.LiteLLMConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='http://localhost:4000'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
+    "__init__": ["def", "*", "api_key", "base_url='http://localhost:4000'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.llamacpp.LlamaCpp": {
@@ -427,7 +427,7 @@
   },
   "roomkit_providers.llm.meta.MetaConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://api.meta.ai/v1'", "model='muse-spark-1.3'", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://api.meta.ai/v1'", "model='muse-spark-1.3'", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.minimax.MiniMax": {
@@ -452,7 +452,7 @@
   },
   "roomkit_providers.llm.minimax.MiniMaxConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://api.minimax.io/v1'", "model", "max_tokens=None", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=False", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://api.minimax.io/v1'", "model", "max_tokens=None", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=False", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.mistral.Mistral": {
@@ -527,7 +527,7 @@
   },
   "roomkit_providers.llm.openai.OpenAIConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url=None", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url=None", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.openrouter.OpenRouter": {
@@ -552,7 +552,7 @@
   },
   "roomkit_providers.llm.openrouter.OpenRouterConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://openrouter.ai/api/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "site_url=None", "app_name=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://openrouter.ai/api/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None", "site_url=None", "app_name=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.polargrid.PolarGrid": {
@@ -602,7 +602,7 @@
   },
   "roomkit_providers.llm.qwen.QwenConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://dashscope-intl.aliyuncs.com/compatible-mode/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "enable_thinking=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://dashscope-intl.aliyuncs.com/compatible-mode/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None", "enable_thinking=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.uzu.Uzu": {
@@ -702,7 +702,7 @@
   },
   "roomkit_providers.llm.xai.XAIConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://api.x.ai/v1'", "model='grok-4.7'", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None"],
+    "__init__": ["def", "*", "api_key=None", "base_url='https://api.x.ai/v1'", "model='grok-4.7'", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.messenger.facebook.FacebookMessenger": {

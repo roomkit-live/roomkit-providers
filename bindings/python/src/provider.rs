@@ -6,6 +6,8 @@
 //! list of every item already received. The credential a host lends one
 //! request never crosses inside the JSON text, where it would be written
 //! masked: it crosses apart, and is put back where a provider reads it.
+//! The asks of a host's source of bearer tokens cross apart too, with each
+//! call that may send a request (`tokens`).
 
 use std::fmt;
 use std::sync::Arc;
@@ -22,6 +24,7 @@ use super::errors::{Failure, guarded};
 use super::fork::Kept;
 use super::runtime;
 use super::stream::PythonStream;
+use super::tokens::{PythonTokenAsks, asking};
 
 /// Optional lifecycle of a service that belongs to the provider.
 pub(crate) trait Managed: Send + Sync {
@@ -219,61 +222,83 @@ impl PythonProvider {
         self.said.catalog_entry.as_deref()
     }
 
-    /// The models the provider lists, as a JSON list.
-    fn list_models<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+    /// The models the provider lists, as a JSON list. `asks` answer the
+    /// listing's asks for a token, for a provider whose configuration names
+    /// a source.
+    #[pyo3(signature = (asks=None))]
+    fn list_models<'py>(
+        &self,
+        py: Python<'py>,
+        asks: Option<Bound<'py, PythonTokenAsks>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
         let label = self.label();
         guarded(py, label, || {
             let provider = Arc::clone(self.held()?);
-            runtime::call(py, label, async move {
-                let listed = provider.dyn_list_models().await?;
-                written(&listed, "the model listing")
-            })
+            let asks = asks.map(|asks| asks.get().held()).transpose()?;
+            runtime::call(
+                py,
+                label,
+                asking(asks, async move {
+                    let listed = provider.dyn_list_models().await?;
+                    written(&listed, "the model listing")
+                }),
+            )
         })
     }
 
     /// One whole answer to the request `request_json` writes, as JSON.
     /// `api_key` is the credential of this one request, when its host lent
-    /// one.
-    #[pyo3(signature = (request_json, api_key))]
+    /// one. `asks` answer the request's asks for a token, for a provider
+    /// whose configuration names a source.
+    #[pyo3(signature = (request_json, api_key, asks=None))]
     fn generate<'py>(
         &self,
         py: Python<'py>,
         request_json: String,
         api_key: Option<String>,
+        asks: Option<Bound<'py, PythonTokenAsks>>,
     ) -> PyResult<Bound<'py, PyAny>> {
         let label = self.label();
         guarded(py, label, || {
             let provider = Arc::clone(self.held()?);
             let labelled = label.to_owned();
-            runtime::call(py, label, async move {
-                let lent = api_key.clone();
-                let answered = async {
-                    let request = request_of(&request_json, api_key, &labelled)?;
-                    let response = provider.dyn_generate(&request).await?;
-                    written(&response.written(), "the response")
-                };
-                let answered: Result<String, Failure> = answered.await;
-                answered.map_err(|failure| failure.without(lent.as_deref()))
-            })
+            let asks = asks.map(|asks| asks.get().held()).transpose()?;
+            runtime::call(
+                py,
+                label,
+                asking(asks, async move {
+                    let lent = api_key.clone();
+                    let answered = async {
+                        let request = request_of(&request_json, api_key, &labelled)?;
+                        let response = provider.dyn_generate(&request).await?;
+                        written(&response.written(), "the response")
+                    };
+                    let answered: Result<String, Failure> = answered.await;
+                    answered.map_err(|failure| failure.without(lent.as_deref()))
+                }),
+            )
         })
     }
 
     /// The stream of the events of one generation answering the request
-    /// `request_json` writes, with `api_key` as `generate` takes it.
-    /// Nothing is read or sent before the stream's first `next()`.
-    #[pyo3(signature = (request_json, api_key))]
+    /// `request_json` writes, with `api_key` and `asks` as `generate` takes
+    /// them. Nothing is read or sent before the stream's first `next()`.
+    #[pyo3(signature = (request_json, api_key, asks=None))]
     fn stream(
         &self,
         py: Python<'_>,
         request_json: String,
         api_key: Option<String>,
+        asks: Option<Bound<'_, PythonTokenAsks>>,
     ) -> PyResult<PythonStream> {
         guarded(py, self.label(), || {
+            let asks = asks.map(|asks| asks.get().held()).transpose()?;
             PythonStream::of(
                 Arc::clone(self.held()?),
                 self.label(),
                 request_json,
                 api_key,
+                asks,
             )
         })
     }

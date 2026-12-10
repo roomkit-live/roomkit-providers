@@ -14,9 +14,13 @@
 //!
 //! The key is optional here: a provider whose configuration states none, or
 //! takes none at all, is built by the same entries, and its vendor says
-//! what no key means to it ([`Vendor::keyed`]).
+//! what no key means to it ([`Vendor::keyed`]). So is a host's source of
+//! bearer tokens, which no JSON form holds: a configuration that names one
+//! crosses as a flag, and its vendor gives its provider the source of the
+//! bridge, or refuses it ([`Vendor::token_sourced`]).
 
 use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
 use std::time::Duration;
 
 use pyo3::exceptions::PyValueError;
@@ -24,12 +28,13 @@ use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::types::PyString;
 use roomkit_ai::{AiProvider, ProviderError};
-use roomkit_providers_client::ReplayWaits;
+use roomkit_providers_client::{ReplayWaits, TokenSource};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::errors::{Failure, guarded};
 use super::provider::{PythonProvider, written};
+use super::tokens::PythonTokens;
 use super::vendors;
 
 /// A vendor's own part: what its module of `vendors` writes.
@@ -56,7 +61,7 @@ pub(crate) trait Vendor: 'static {
     const LABEL: &'static str;
 
     /// Explicit startup for a provider that owns a local service.
-    fn managed(_provider: &Self::Provider) -> Option<std::sync::Arc<dyn super::provider::Managed>> {
+    fn managed(_provider: &Self::Provider) -> Option<Arc<dyn super::provider::Managed>> {
         None
     }
 
@@ -68,6 +73,14 @@ pub(crate) trait Vendor: 'static {
     /// no key, or has none to state: the vendor says what that means to
     /// its provider.
     fn keyed(config: Self::Config, key: Option<String>) -> Self::Config;
+
+    /// `config` with `source` as its source of bearer tokens, asked before
+    /// each try of each request in place of the key; `None` for a vendor
+    /// whose provider takes no source, which refuses a configuration that
+    /// names one.
+    fn token_sourced(_config: Self::Config, _source: Arc<dyn TokenSource>) -> Option<Self::Config> {
+        None
+    }
 
     /// The provider `config` configures.
     fn built(config: Self::Config) -> Result<Self::Provider, ProviderError>;
@@ -111,7 +124,7 @@ pub(crate) trait Vendor: 'static {
 pub(crate) struct Entries {
     name: &'static str,
     label: &'static str,
-    provider: fn(Python<'_>, &str, Option<String>) -> PyResult<PythonProvider>,
+    provider: fn(Python<'_>, &str, Option<String>, bool) -> PyResult<PythonProvider>,
     form: fn(Python<'_>, &str) -> PyResult<String>,
     catalogue: fn(Python<'_>) -> PyResult<String>,
     replaying: Replaying,
@@ -175,12 +188,21 @@ fn frozen_bundle(py: Python<'_>) -> Option<std::path::PathBuf> {
         .map(Into::into)
 }
 
+/// The provider of `V` that `config_json` configures, with `key`, and with
+/// the source of the bridge where its configuration names a source
+/// (`token_sourced`).
 fn provider_of<V: Vendor>(
     py: Python<'_>,
     config_json: &str,
     key: Option<String>,
+    token_sourced: bool,
 ) -> PyResult<PythonProvider> {
-    let config = V::keyed(config_of::<V>(config_json)?, key);
+    let mut config = V::keyed(config_of::<V>(config_json)?, key);
+    if token_sourced {
+        config = V::token_sourced(config, Arc::new(PythonTokens)).ok_or_else(|| {
+            PyValueError::new_err("the provider takes no token_source: it sends its key")
+        })?;
+    }
     let provider = V::in_host(config, || frozen_bundle(py))
         .map_err(|error| Failure::from(error).raised(py))?;
     held::<V>(py, provider)
@@ -242,17 +264,22 @@ pub(crate) fn key_of(secret: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
 
 /// The provider of `vendor` that the configuration `config_json` writes
 /// configures, with the key `api_key` holds as its key, or with none where
-/// it is `None`: the key crosses apart, never inside the JSON text.
+/// it is `None`: the key crosses apart, never inside the JSON text. Where
+/// `token_source`, its configuration names a source of bearer tokens, which
+/// each call answers for its requests (`_TokenAsks`): a vendor whose
+/// provider takes none refuses it, as a `ValueError`.
 #[pyfunction]
+#[pyo3(signature = (vendor, config_json, api_key, token_source=false))]
 fn provider(
     py: Python<'_>,
     vendor: &str,
     config_json: &str,
     api_key: &Bound<'_, PyAny>,
+    token_source: bool,
 ) -> PyResult<PythonProvider> {
     let entries = entries(vendor)?;
     guarded(py, entries.label, || {
-        (entries.provider)(py, config_json, key_of(api_key)?)
+        (entries.provider)(py, config_json, key_of(api_key)?, token_source)
     })
 }
 
