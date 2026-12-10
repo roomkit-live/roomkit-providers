@@ -5461,7 +5461,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=5cb6f8b58c36ae83967c1142f129f6363f99a939#5cb6f8b58c36ae83967c1142f129f6363f99a939"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=d615da15679159d4bc672a875960103001f6a4a9#d615da15679159d4bc672a875960103001f6a4a9"
 dependencies = [
  "bytes",
  "futures-core",
@@ -5484,7 +5484,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=5cb6f8b58c36ae83967c1142f129f6363f99a939#5cb6f8b58c36ae83967c1142f129f6363f99a939"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=d615da15679159d4bc672a875960103001f6a4a9#d615da15679159d4bc672a875960103001f6a4a9"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -5524,7 +5524,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=5cb6f8b58c36ae83967c1142f129f6363f99a939#5cb6f8b58c36ae83967c1142f129f6363f99a939"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=d615da15679159d4bc672a875960103001f6a4a9#d615da15679159d4bc672a875960103001f6a4a9"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -5538,7 +5538,7 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=5cb6f8b58c36ae83967c1142f129f6363f99a939#5cb6f8b58c36ae83967c1142f129f6363f99a939"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=d615da15679159d4bc672a875960103001f6a4a9#d615da15679159d4bc672a875960103001f6a4a9"
 dependencies = [
  "jsonschema",
  "nix 0.31.4",
@@ -6326,7 +6326,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=5cb6f8b58c36ae83967c1142f129f6363f99a939#5cb6f8b58c36ae83967c1142f129f6363f99a939"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=d615da15679159d4bc672a875960103001f6a4a9#d615da15679159d4bc672a875960103001f6a4a9"
 dependencies = [
  "bytes",
  "futures-core",
