@@ -18,7 +18,7 @@ rtc = { version = "~0.21.2", default-features = false, features = ["crypto-ring"
 opus = "0.4"
 async-trait = "0.1"
 # Native device I/O for the local microphone and speaker.
-cpal = { version = "0.17.3", default-features = false }
+cpal = { version = "0.18.2", default-features = false }
 tiktoken-rs = "0.12.1"
 # RoomKit's Rust core: what a provider is, what it is asked and what it
 # answers. A build holds one of each of these crates, the provider's and
