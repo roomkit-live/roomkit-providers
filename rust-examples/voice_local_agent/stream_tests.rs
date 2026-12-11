@@ -242,6 +242,9 @@ async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
                 heard,
                 samples: std::sync::atomic::AtomicU64::new(0),
             })),
+            // These cases cut the answer at 120 ms or before it renders: below
+            // the default 200 ms an immediate interruption lets it play on.
+            barge_in_threshold_ms: 0,
             ..Default::default()
         },
     )?;
