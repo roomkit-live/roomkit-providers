@@ -30,6 +30,10 @@ pub struct LocalAudioOptions {
     pub rt_prebuffer_ms: u32,
     /// Suppress captured frames during playback. Disable when using headphones.
     pub mute_mic_during_playback: bool,
+    /// Lowers the other applications while a session is open (RFC §12.13):
+    /// requested under each session's id before its capture starts, abandoned
+    /// when it ends. `None`, the default, lowers nothing.
+    pub audio_focus: Option<roomkit::voice::AudioFocus>,
 }
 
 impl Default for LocalAudioOptions {
@@ -43,6 +47,7 @@ impl Default for LocalAudioOptions {
             block_duration_ms: 20,
             rt_prebuffer_ms: 120,
             mute_mic_during_playback: true,
+            audio_focus: None,
         }
     }
 }

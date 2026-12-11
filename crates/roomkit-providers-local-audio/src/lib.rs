@@ -58,6 +58,8 @@ pub struct LocalAudioBackend {
     lifecycle: tokio::sync::Mutex<()>,
     open: OpenDevices,
     source: Option<Arc<dyn AudioCaptureSource>>,
+    /// The sessions holding `options.audio_focus`, by id.
+    focused: Mutex<Vec<String>>,
 }
 impl fmt::Debug for LocalAudioBackend {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -80,6 +82,7 @@ impl LocalAudioBackend {
             lifecycle: tokio::sync::Mutex::new(()),
             open: hardware::open,
             source: None,
+            focused: Mutex::default(),
         })
     }
     /// Use an application-owned capture source and open only the speaker for sessions.
@@ -148,6 +151,38 @@ impl LocalAudioBackend {
             drop(detached);
         }
     }
+    /// Hold the focus for `session` before its capture starts (RFC §12.13).
+    /// A lowering that failed fails no session: the focus says why. A request
+    /// dropped before it returned holds nothing (the focus drops it). A session
+    /// already holding it takes nothing more: `None`.
+    async fn hold_focus(&self, session: &VoiceSession) -> Option<FocusHold<'_>> {
+        let focus = self.options.audio_focus.as_ref()?;
+        if lock(&self.focused).contains(&session.id) {
+            return None;
+        }
+        focus.request(&session.id).await;
+        lock(&self.focused).push(session.id.clone());
+        Some(FocusHold {
+            focus: Some(focus.clone()),
+            focused: &self.focused,
+            holder: session.id.clone(),
+        })
+    }
+    /// Stop holding the focus for `session`, if it held it.
+    async fn release_focus(&self, holder: &str) {
+        let Some(focus) = &self.options.audio_focus else {
+            return;
+        };
+        let held = {
+            let mut focused = lock(&self.focused);
+            let before = focused.len();
+            focused.retain(|h| h != holder);
+            focused.len() != before
+        };
+        if held {
+            focus.abandon(holder).await;
+        }
+    }
     fn media(&self) -> Option<Arc<Media>> {
         lock(&self.running).as_ref().map(|r| Arc::clone(&r.media))
     }
@@ -210,10 +245,23 @@ impl VoiceBackend for LocalAudioBackend {
     }
     fn accept_shared(&self, session: Arc<VoiceSession>, _: VoiceConnection) -> VoiceFuture<'_> {
         Box::pin(async move {
-            if let Some(replay) = self.prepare(&session).await? {
-                replay.finish(self).await?;
+            // Dropped or failed before the session opened, it holds nothing.
+            let hold = self.hold_focus(&session).await;
+            let opened = async {
+                if let Some(replay) = self.prepare(&session).await? {
+                    replay.finish(self).await?;
+                }
+                Ok::<_, ChannelError>(())
             }
-            Ok(())
+            .await;
+            // A failed opening releases what it took, never a hold the same
+            // session took when it opened before.
+            match hold {
+                Some(hold) if opened.is_err() => hold.release().await,
+                Some(hold) => hold.keep(),
+                None => {}
+            }
+            opened
         })
     }
     fn on_audio_received(
@@ -273,8 +321,11 @@ impl VoiceBackend for LocalAudioBackend {
     }
     fn disconnect<'a>(&'a self, session: &'a VoiceSession) -> VoiceFuture<'a> {
         Box::pin(async move {
-            let _guard = self.lifecycle.lock().await;
-            self.detach(session, None);
+            {
+                let _guard = self.lifecycle.lock().await;
+                self.detach(session, None);
+            }
+            self.release_focus(&session.id).await;
             Ok(())
         })
     }
@@ -282,11 +333,52 @@ impl VoiceBackend for LocalAudioBackend {
         Box::pin(async move {
             let _guard = self.lifecycle.lock().await;
             drop(lock(&self.running).take());
+            let focused = std::mem::take(&mut *lock(&self.focused));
+            if let Some(focus) = &self.options.audio_focus {
+                for holder in focused {
+                    focus.abandon(&holder).await;
+                }
+            }
             if let Some(aec) = &self.options.aec {
                 aec.close();
             }
             Ok(())
         })
+    }
+}
+
+/// A session's hold on the focus while it opens: dropped with an accept its
+/// caller gave up, it abandons the focus for that session.
+struct FocusHold<'a> {
+    focus: Option<roomkit::voice::AudioFocus>,
+    focused: &'a Mutex<Vec<String>>,
+    holder: String,
+}
+
+impl FocusHold<'_> {
+    /// The session opened: it holds the focus until it ends.
+    fn keep(mut self) {
+        self.focus = None;
+    }
+    /// The session did not open: it holds nothing.
+    async fn release(mut self) {
+        if let Some(focus) = self.focus.take() {
+            lock(self.focused).retain(|h| *h != self.holder);
+            focus.abandon(&self.holder).await;
+        }
+    }
+}
+
+impl Drop for FocusHold<'_> {
+    fn drop(&mut self) {
+        let Some(focus) = self.focus.take() else {
+            return;
+        };
+        let holder = std::mem::take(&mut self.holder);
+        lock(self.focused).retain(|h| *h != holder);
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move { focus.abandon(&holder).await });
+        }
     }
 }
 

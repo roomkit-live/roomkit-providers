@@ -276,3 +276,5 @@ fn prebuffer_must_fit_in_the_speaker_queue() {
 mod shared_capture;
 
 mod streamed_audio;
+
+mod audio_focus;
