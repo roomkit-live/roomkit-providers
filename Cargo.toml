@@ -72,7 +72,7 @@ pretty_assertions = "1"
 # full-text index of the Python implementation's schema.
 rusqlite = { version = "0.43", features = ["bundled"] }
 # The live voice provider encodes audio in JSON frames.
-base64 = "0.22"
+base64 = "0.23"
 # The Postgres store (roomkit-providers-postgres), as RoomKit's Rust core
 # held it: the client, its pool, and TLS on rustls; JSONB through
 # serde_json. The client is the fork the root patch below names.
