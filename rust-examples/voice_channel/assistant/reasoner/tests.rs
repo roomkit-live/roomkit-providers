@@ -45,7 +45,10 @@ impl SttProvider for FrameStt {
         audio: BoxStream<'a, Result<AudioChunk, ChannelError>>,
         _: Option<&'a str>,
     ) -> BoxStream<'a, Result<TranscriptionResult, ChannelError>> {
+        // RoomKit keeps this stream paced with silent PCM between utterances.
+        // Only the caller's synthetic frames carry UTF-8 transcripts.
         audio
+            .try_filter(|frame| futures_util::future::ready(frame.data.iter().any(|&b| b != 0)))
             .map_ok(|frame| TranscriptionResult {
                 is_speech_end: true,
                 ..TranscriptionResult::new(String::from_utf8(frame.data.to_vec()).unwrap())
