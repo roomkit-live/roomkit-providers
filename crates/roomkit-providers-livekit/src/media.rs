@@ -1,0 +1,195 @@
+//! One reader per explicitly requested publication.
+use super::{LiveKitConfig, events::Callbacks};
+use futures_util::StreamExt;
+use livekit::{
+    prelude::{RemoteTrack, RemoteTrackPublication},
+    webrtc::{
+        audio_stream::native::NativeAudioStream,
+        video_frame::{I420Buffer, VideoBuffer},
+        video_stream::native::NativeVideoStream,
+    },
+};
+use roomkit::{
+    ConferenceTrack,
+    model::ParticipantId,
+    video::{VideoFrame, VideoFrameOptions},
+    voice::{AudioFrame, AudioFrameOptions},
+};
+use std::collections::{HashMap, HashSet, hash_map::Entry};
+use tokio::task::JoinHandle;
+
+pub(super) struct Tracks {
+    rate: i32,
+    channels: u16,
+    publications: HashMap<String, (ConferenceTrack, RemoteTrackPublication)>,
+    wanted: HashSet<String>,
+    readers: HashMap<String, JoinHandle<()>>,
+}
+
+impl Tracks {
+    pub(super) fn new(config: &LiveKitConfig) -> Self {
+        Self {
+            rate: config.audio_sample_rate.cast_signed(),
+            channels: config.audio_channels,
+            publications: HashMap::new(),
+            wanted: HashSet::new(),
+            readers: HashMap::new(),
+        }
+    }
+
+    pub(super) fn subscribe(&mut self, id: &str, enable: bool) {
+        let changed = if enable {
+            self.wanted.insert(id.into())
+        } else {
+            self.stop(id);
+            self.wanted.remove(id)
+        };
+        if changed && let Some((_, publication)) = self.publications.get(id) {
+            publication.set_subscribed(enable);
+        }
+    }
+
+    pub(super) fn insert(
+        &mut self,
+        track: ConferenceTrack,
+        publication: RemoteTrackPublication,
+    ) -> bool {
+        let Entry::Vacant(entry) = self.publications.entry(track.id.clone()) else {
+            return false;
+        };
+        if self.wanted.contains(&track.id) {
+            publication.set_subscribed(true);
+        }
+        entry.insert((track, publication));
+        true
+    }
+
+    pub(super) fn set_muted(&mut self, id: &str, muted: bool) -> Option<ConferenceTrack> {
+        let (t, _) = self.publications.get_mut(id)?;
+        t.muted = muted;
+        Some(t.clone())
+    }
+
+    pub(super) fn stop(&mut self, id: &str) {
+        if let Some(reader) = self.readers.remove(id) {
+            reader.abort();
+        }
+    }
+
+    pub(super) fn remove(&mut self, id: &str) -> Option<ConferenceTrack> {
+        self.stop(id);
+        self.wanted.remove(id);
+        self.publications.remove(id).map(|(t, _)| t)
+    }
+
+    pub(super) fn departed(&mut self, id: &ParticipantId) {
+        let gone: Vec<_> = self
+            .publications
+            .values()
+            .filter(|(t, _)| &t.participant_id == id)
+            .map(|(t, _)| t.id.clone())
+            .collect();
+        for sid in gone {
+            self.remove(&sid);
+        }
+    }
+
+    pub(super) fn clear(&mut self) {
+        for (_, handle) in self.readers.drain() {
+            handle.abort();
+        }
+        self.wanted.clear();
+        self.publications.clear();
+    }
+
+    pub(super) fn received(
+        &mut self,
+        publication: &RemoteTrackPublication,
+        track: RemoteTrack,
+        cb: Callbacks,
+    ) {
+        let sid = publication.sid().to_string();
+        self.stop(&sid);
+        let Some((record, _)) = self
+            .publications
+            .get(&sid)
+            .filter(|_| self.wanted.contains(&sid))
+        else {
+            publication.set_subscribed(false);
+            return;
+        };
+        let record = record.clone();
+        let channels = self.channels;
+        let handle = match track {
+            RemoteTrack::Audio(audio) => {
+                let Some(notify) = cb.on_track_audio else {
+                    return;
+                };
+                let mut stream =
+                    NativeAudioStream::new(audio.rtc_track(), self.rate, i32::from(channels));
+                tokio::spawn(async move {
+                    while let Some(frame) = stream.next().await {
+                        let data: Vec<_> =
+                            frame.data.iter().flat_map(|v| v.to_le_bytes()).collect();
+                        let options = AudioFrameOptions {
+                            sample_rate: frame.sample_rate,
+                            channels,
+                            ..Default::default()
+                        };
+                        if let Ok(input) = AudioFrame::new(data.into(), options)
+                            && notify(record.clone(), input).await.is_err()
+                        {
+                            tracing::warn!("LiveKit audio callback failed");
+                        }
+                    }
+                })
+            }
+            RemoteTrack::Video(video) => {
+                let Some(notify) = cb.on_track_video else {
+                    return;
+                };
+                let mut stream = NativeVideoStream::new(video.rtc_track());
+                tokio::spawn(async move {
+                    while let Some(frame) = stream.next().await {
+                        if let Some(input) = video_frame(&frame.buffer.as_ref().to_i420())
+                            && notify(record.clone(), input).await.is_err()
+                        {
+                            tracing::warn!("LiveKit video callback failed");
+                        }
+                    }
+                })
+            }
+        };
+        self.readers.insert(sid, handle);
+    }
+}
+
+impl Drop for Tracks {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
+fn video_frame(buffer: &I420Buffer) -> Option<VideoFrame> {
+    let (y, u, v) = buffer.data();
+    let (sy, su, sv) = buffer.strides();
+    let (width, height) = (buffer.width(), buffer.height());
+    let chroma = width.div_ceil(2);
+    let mut pixels = Vec::new();
+    for (plane, stride, cols) in [(y, sy, width), (u, su, chroma), (v, sv, chroma)] {
+        for row in plane.chunks(stride as usize) {
+            pixels.extend_from_slice(row.get(..cols as usize)?);
+        }
+    }
+    VideoFrame::new(
+        pixels.into(),
+        VideoFrameOptions {
+            width,
+            height,
+            codec: "raw_yuv420p".into(),
+            keyframe: true,
+            ..Default::default()
+        },
+    )
+    .ok()
+}

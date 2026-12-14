@@ -253,6 +253,7 @@ provider.
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
 | [`crates/roomkit-providers-nemotron`](crates/roomkit-providers-nemotron/README.md) | Local Nemotron 3 streaming speaker activity and Parakeet per-speaker STT on CPU |
+| [`crates/roomkit-providers-livekit`](crates/roomkit-providers-livekit/README.md) | LiveKit conference rooms, participant access, moderation, subscriptions and interruptible bot audio. |
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization and WAV transcription |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
