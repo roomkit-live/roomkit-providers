@@ -48,6 +48,7 @@ tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "sync
 # restarts as well. The server examples' checks connect with
 # tokio-tungstenite's client.
 axum = { workspace = true, features = ["json"] }
+tungstenite.workspace = true
 futures-util = { workspace = true }
 roomkit-providers-sqlite = { workspace = true }
 tokio-tungstenite = { workspace = true }

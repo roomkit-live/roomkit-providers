@@ -16,7 +16,6 @@ use roomkit::model::{
 use roomkit::{DeliveryHandle, InboundResult, ProcessInboundOptions, RoomKitError};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
-use tokio_tungstenite::tungstenite;
 
 use super::{App, Counted};
 use crate::Registration;
