@@ -39,6 +39,9 @@ async fn main() -> Result<(), ChannelError> {
         return Err("Unknown option".into());
     }
     let backend = Arc::new(LiveKitConferenceBackend::new(LiveKitConfig {
+        url: Some(env::var("LIVEKIT_URL")?),
+        api_key: Some(env::var("LIVEKIT_API_KEY")?),
+        api_secret: Some(env::var("LIVEKIT_API_SECRET")?),
         audio_sample_rate: 16_000,
         ..LiveKitConfig::default()
     })?);
@@ -88,8 +91,27 @@ async fn reconnect(
     let bot = channel.ensure_bot(room).await?;
     let mut permissions = roomkit::ConferenceGrants::observer();
     permissions.hidden = false;
+    let changed_role = roomkit::ConferenceGrants {
+        moderate: true,
+        ..permissions
+    };
+    if backend.update_bot_grants(&bot, changed_role).await.is_ok() {
+        return Err("A moderator change needs a new admission".into());
+    }
     backend.update_bot_grants(&bot, permissions).await?;
+    let (tx, mut muted) = mpsc::unbounded_channel();
+    backend.on_track_muted(Arc::new(move |_, track| {
+        drop(tx.send(track.id));
+        Box::pin(async { Ok(()) })
+    }));
     backend.mute_track(room, bob.sid.as_str()).await?;
+    if timeout(Duration::from_secs(5), muted.recv())
+        .await?
+        .as_deref()
+        != Some(bob.sid.as_str())
+    {
+        return Err("Bob's mute was not reported".into());
+    }
     println!("Withdrew the bot's publishing grant and muted Bob.");
     backend
         .remove_participant(room, &ParticipantId::new(bot.identity)?)

@@ -12,6 +12,11 @@ repository = "https://github.com/roomkit-live/roomkit-providers"
 publish = false
 
 [workspace.dependencies]
+livekit = "0.13"
+livekit-token = "0.6.1"
+livekit-protocol = "0.11"
+prost = "0.14"
+hound = "3.5"
 # The participant-side WebRTC peer, its media types and the Opus PCM codec.
 webrtc = { version = "~0.21.2", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
 rtc = { version = "~0.21.2", default-features = false, features = ["crypto-ring"] }

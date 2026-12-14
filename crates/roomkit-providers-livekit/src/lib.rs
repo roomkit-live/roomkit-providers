@@ -1,4 +1,5 @@
 //! `LiveKit` transport for `RoomKit` conference channels.
+mod callbacks;
 mod config;
 mod events;
 mod mapping;
@@ -7,9 +8,9 @@ mod service;
 mod session;
 mod voice;
 
+use callbacks::Callbacks;
 pub use config::LiveKitConfig;
 use config::Server;
-use events::Callbacks;
 use futures_util::future::BoxFuture;
 use roomkit::{
     ChannelError,
@@ -38,7 +39,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct LiveKitConferenceBackend {
     server: Arc<Server>,
     sessions: Arc<Sessions>,
-    callbacks: Arc<Mutex<Callbacks>>,
+    callbacks: Arc<Callbacks>,
 }
 
 impl fmt::Debug for LiveKitConferenceBackend {
@@ -50,7 +51,7 @@ impl fmt::Debug for LiveKitConferenceBackend {
 }
 
 impl LiveKitConferenceBackend {
-    /// Read missing connection settings from the `LiveKit` environment variables.
+    /// Build the conference transport with host-supplied credentials.
     ///
     /// # Errors
     /// Credentials are missing, or the signalling URL or media configuration is invalid.
@@ -66,7 +67,7 @@ impl LiveKitConferenceBackend {
 macro_rules! register {
     ($($name:ident: $callback:ty),+ $(,)?) => {$(
         fn $name(&self, callback:$callback){
-            lock(&self.callbacks).$name=Some(callback);
+            self.callbacks.$name.add(callback);
         }
     )+};
 }
@@ -142,6 +143,11 @@ impl ConferenceBackend for LiveKitConferenceBackend {
     fn update_bot_grants<'a>(&'a self, bot: &'a BotSession, grants: ConferenceGrants) -> Reply<'a> {
         Box::pin(async move {
             let live = self.sessions.get(bot)?;
+            // LiveKit's ParticipantPermission cannot change a room_admin claim.
+            // Let the channel rejoin with a new token instead.
+            if live.moderate != grants.moderate {
+                return Err("Changing LiveKit moderator rights requires a fresh bot token".into());
+            }
             self.server
                 .update(&live.bot.room_id, &live.bot.identity, grants)
                 .await

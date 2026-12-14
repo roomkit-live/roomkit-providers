@@ -1,5 +1,5 @@
 //! One reader per explicitly requested publication.
-use super::{LiveKitConfig, events::Callbacks};
+use super::{LiveKitConfig, callbacks::Callbacks};
 use futures_util::StreamExt;
 use livekit::{
     prelude::{RemoteTrack, RemoteTrackPublication},
@@ -106,7 +106,7 @@ impl Tracks {
         &mut self,
         publication: &RemoteTrackPublication,
         track: RemoteTrack,
-        cb: Callbacks,
+        cb: std::sync::Arc<Callbacks>,
     ) {
         let sid = publication.sid().to_string();
         self.stop(&sid);
@@ -118,43 +118,49 @@ impl Tracks {
             publication.set_subscribed(false);
             return;
         };
-        let record = record.clone();
+        let mut record = record.clone();
+        let publication = publication.clone();
         let channels = self.channels;
         let handle = match track {
             RemoteTrack::Audio(audio) => {
-                let Some(notify) = cb.on_track_audio else {
-                    return;
-                };
+                let mut timestamp = 0.0;
                 let mut stream =
                     NativeAudioStream::new(audio.rtc_track(), self.rate, i32::from(channels));
                 tokio::spawn(async move {
                     while let Some(frame) = stream.next().await {
+                        record.muted = publication.is_muted();
                         let data: Vec<_> =
                             frame.data.iter().flat_map(|v| v.to_le_bytes()).collect();
                         let options = AudioFrameOptions {
                             sample_rate: frame.sample_rate,
+                            timestamp_ms: Some(timestamp),
                             channels,
                             ..Default::default()
                         };
-                        if let Ok(input) = AudioFrame::new(data.into(), options)
-                            && notify(record.clone(), input).await.is_err()
-                        {
-                            tracing::warn!("LiveKit audio callback failed");
+                        timestamp += f64::from(frame.samples_per_channel) * 1000.0
+                            / f64::from(frame.sample_rate);
+                        if let Ok(input) = AudioFrame::new(data.into(), options) {
+                            cb.on_track_audio
+                                .notify(|f| f(record.clone(), input.clone()))
+                                .await;
                         }
                     }
                 })
             }
             RemoteTrack::Video(video) => {
-                let Some(notify) = cb.on_track_video else {
-                    return;
-                };
+                let mut sequence = 0;
                 let mut stream = NativeVideoStream::new(video.rtc_track());
                 tokio::spawn(async move {
                     while let Some(frame) = stream.next().await {
-                        if let Some(input) = video_frame(&frame.buffer.as_ref().to_i420())
-                            && notify(record.clone(), input).await.is_err()
+                        record.muted = publication.is_muted();
+                        let time = timestamp_ms(frame.timestamp_us);
+                        if let Some(input) =
+                            video_frame(&frame.buffer.as_ref().to_i420(), time, sequence)
                         {
-                            tracing::warn!("LiveKit video callback failed");
+                            cb.on_track_video
+                                .notify(|f| f(record.clone(), input.clone()))
+                                .await;
+                            sequence += 1;
                         }
                     }
                 })
@@ -170,7 +176,15 @@ impl Drop for Tracks {
     }
 }
 
-fn video_frame(buffer: &I420Buffer) -> Option<VideoFrame> {
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "RTC timestamps retain microsecond precision for over 280 years"
+)]
+fn timestamp_ms(micros: i64) -> f64 {
+    micros as f64 / 1000.0
+}
+
+fn video_frame(buffer: &I420Buffer, time: f64, sequence: u64) -> Option<VideoFrame> {
     let (y, u, v) = buffer.data();
     let (sy, su, sv) = buffer.strides();
     let (width, height) = (buffer.width(), buffer.height());
@@ -188,8 +202,25 @@ fn video_frame(buffer: &I420Buffer) -> Option<VideoFrame> {
             height,
             codec: "raw_yuv420p".into(),
             keyframe: true,
+            timestamp_ms: Some(time),
+            sequence,
             ..Default::default()
         },
     )
     .ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn video_preserves_signed_time_and_sequence() -> Result<(), &'static str> {
+        let buffer = I420Buffer::new_black(4, 4);
+        let frame = video_frame(&buffer, timestamp_ms(-123_450), 7).ok_or("bad frame")?;
+        assert_eq!(frame.sequence, 7);
+        assert_eq!(frame.timestamp_ms, Some(-123.45));
+        assert_eq!(frame.data.len(), 24);
+        Ok(())
+    }
 }

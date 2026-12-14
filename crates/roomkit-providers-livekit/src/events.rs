@@ -1,37 +1,19 @@
 //! Translate the RTC event stream in order, including the initial snapshot.
-use super::{lock, mapping, session::Session};
+use super::{
+    callbacks::{Callbacks, Listeners},
+    lock, mapping,
+    session::Session,
+};
 use livekit::prelude::{
     RemoteParticipant, RemoteTrackPublication, RoomEvent as Event, TrackPublication,
 };
 use roomkit::{
     ChannelError, ConferenceParticipant,
-    conference::{
-        ActiveSpeakerCallback, BotSessionEndedCallback, ConnectionQualityCallback,
-        ParticipantCallback, TrackAudioCallback, TrackCallback, TrackVideoCallback,
-    },
+    conference::TrackCallback,
     model::{ParticipantId, RoomId},
 };
 use std::{collections::HashSet, sync::Arc};
-use tokio::sync::mpsc::UnboundedReceiver;
-
-#[expect(
-    clippy::struct_field_names,
-    reason = "Match the backend registration methods"
-)]
-#[derive(Clone, Default)]
-pub(super) struct Callbacks {
-    pub on_participant_joined: Option<ParticipantCallback>,
-    pub on_participant_left: Option<ParticipantCallback>,
-    pub on_track_published: Option<TrackCallback>,
-    pub on_track_unpublished: Option<TrackCallback>,
-    pub on_track_muted: Option<TrackCallback>,
-    pub on_track_unmuted: Option<TrackCallback>,
-    pub on_track_audio: Option<TrackAudioCallback>,
-    pub on_track_video: Option<TrackVideoCallback>,
-    pub on_active_speaker_changed: Option<ActiveSpeakerCallback>,
-    pub on_connection_quality: Option<ConnectionQualityCallback>,
-    pub on_bot_session_ended: Option<BotSessionEndedCallback>,
-}
+use tokio::sync::mpsc::{self, UnboundedReceiver};
 
 #[derive(Default)]
 struct View {
@@ -39,37 +21,81 @@ struct View {
     dominant: Option<ParticipantId>,
 }
 
+// The SDK's receiver is unbounded. Keep draining it while an application
+// callback waits, so disconnect and room changes can always stop delivery.
+const MAX_EVENTS: usize = 512;
+
 pub(super) fn start(session: &Arc<Session>, mut events: UnboundedReceiver<Event>) {
+    let (send, mut pending) = mpsc::channel(MAX_EVENTS);
+    let mut stop = session.stop.subscribe();
+    let weak = Arc::downgrade(session);
+    tokio::spawn(async move {
+        loop {
+            let next = tokio::select! {biased; _=stop.changed()=>break, next=events.recv()=>next};
+            let Some(session) = weak.upgrade() else { break };
+            if let Err(reason) = forward(&session, next, &send) {
+                drop(session.finish(Some(reason)));
+                break;
+            }
+        }
+    });
     let mut stop = session.stop.subscribe();
     let weak = Arc::downgrade(session);
     tokio::spawn(async move {
         let mut view = View::default();
         loop {
-            let next = tokio::select! {biased; _=stop.changed()=>break, next=events.recv()=>next};
-            let Some(session) = weak.upgrade() else { break };
-            let event = match next {
-                Some(Event::Moved { .. }) => {
-                    drop(session.finish(Some("bot moved to another room".into())));
-                    break;
-                }
-                Some(Event::Disconnected { reason }) => {
-                    drop(session.finish(Some(format!("{reason:?}"))));
-                    break;
-                }
-                None => {
-                    drop(session.finish(Some("LiveKit event stream ended".into())));
-                    break;
-                }
-                Some(event) => event,
+            let event = tokio::select! {biased; _=stop.changed()=>break, next=pending.recv()=>next};
+            let (Some(session), Some(event)) = (weak.upgrade(), event) else {
+                break;
             };
             tokio::select! {biased;
                 _=stop.changed()=>break,
-                result=view.handle(&session,event)=>if result.is_err(){
-                    tracing::warn!("LiveKit conference notification failed");
-                }
+                result=view.handle(&session,event)=>if result.is_err(){tracing::warn!("LiveKit conference notification failed");}
             }
         }
     });
+}
+
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "Only queue conference notifications"
+)]
+fn forward(s: &Session, next: Option<Event>, send: &mpsc::Sender<Event>) -> Result<(), String> {
+    let Some(event) = next else {
+        return Err("LiveKit event stream ended".into());
+    };
+    match event {
+        Event::Disconnected { reason } => Err(format!("{reason:?}")),
+        // LiveKit dispatches the new credential before the destination roster.
+        // Waiting for Moved would report those tracks in the original room.
+        Event::TokenRefreshed { token } if !s.server.matches_room(&s.bot, &token) => {
+            Err("bot credentials changed room or identity".into())
+        }
+        Event::Moved { .. } => Err("bot moved to another room".into()),
+        Event::Connected { .. }
+        | Event::ParticipantConnected(_)
+        | Event::ParticipantDisconnected(_)
+        | Event::TrackPublished { .. }
+        | Event::TrackUnpublished { .. }
+        | Event::TrackMuted { .. }
+        | Event::TrackUnmuted { .. }
+        | Event::TrackSubscribed { .. }
+        | Event::TrackUnsubscribed { .. }
+        | Event::TrackSubscriptionFailed { .. }
+        | Event::ActiveSpeakersChanged { .. }
+        | Event::ConnectionQualityChanged { .. } => queue(send, event),
+        _ => Ok(()),
+    }
+}
+
+fn queue(send: &mpsc::Sender<Event>, event: Event) -> Result<(), String> {
+    match send.try_send(event) {
+        Ok(())
+        | Err(mpsc::error::TrySendError::Full(
+            Event::ActiveSpeakersChanged { .. } | Event::ConnectionQualityChanged { .. },
+        )) => Ok(()),
+        Err(_) => Err("LiveKit conference event queue unavailable".into()),
+    }
 }
 
 impl View {
@@ -107,8 +133,10 @@ impl View {
             }
             (self.present.remove(id), &cb.on_participant_left)
         };
-        if changed && let Some(notify) = notify {
-            notify(room.clone(), participant).await?;
+        if changed {
+            notify
+                .notify(|f| f(room.clone(), participant.clone()))
+                .await;
         }
         Ok(())
     }
@@ -123,8 +151,10 @@ impl View {
         self.arrived(s, p, cb).await?;
         if let Some(track) = mapping::publication(&s.bot.room_id, p, &t) {
             let added = lock(&s.tracks).insert(track.clone(), t);
-            if added && let Some(notify) = &cb.on_track_published {
-                notify(s.bot.room_id.clone(), track).await?;
+            if added {
+                cb.on_track_published
+                    .notify(|f| f(s.bot.room_id.clone(), track.clone()))
+                    .await;
             }
         }
         Ok(())
@@ -135,49 +165,51 @@ impl View {
         reason = "Ignore RTC signals outside ConferenceBackend"
     )]
     async fn handle(&mut self, s: &Session, event: Event) -> Result<(), ChannelError> {
-        let cb = lock(&s.callbacks).clone();
+        let cb = &s.callbacks;
         let room = &s.bot.room_id;
         match event {
             Event::Connected {
                 participants_with_tracks,
             } => {
                 for (p, tracks) in participants_with_tracks {
-                    if self.arrived(s, &p, &cb).await.is_err() {
+                    if self.arrived(s, &p, cb).await.is_err() {
                         tracing::warn!("LiveKit initial arrival failed");
                         continue;
                     }
                     for t in tracks {
-                        if self.published(s, &p, t, &cb).await.is_err() {
+                        if self.published(s, &p, t, cb).await.is_err() {
                             tracing::warn!("LiveKit initial publication failed");
                         }
                     }
                 }
             }
-            Event::ParticipantConnected(p) => self.arrived(s, &p, &cb).await?,
+            Event::ParticipantConnected(p) => self.arrived(s, &p, cb).await?,
             Event::ParticipantDisconnected(p) => {
                 let participant = mapping::remote(room, &p)?;
                 lock(&s.tracks).departed(&participant.participant_id);
-                self.presence(room, participant, false, &cb).await?;
+                self.presence(room, participant, false, cb).await?;
             }
             Event::TrackPublished {
                 publication,
                 participant,
-            } => self.published(s, &participant, publication, &cb).await?,
+            } => self.published(s, &participant, publication, cb).await?,
             Event::TrackUnpublished { publication, .. } => {
                 let removed = lock(&s.tracks).remove(&publication.sid().to_string());
-                if let (Some(track), Some(notify)) = (removed, cb.on_track_unpublished) {
-                    notify(room.clone(), track).await?;
+                if let Some(track) = removed {
+                    cb.on_track_unpublished
+                        .notify(|f| f(room.clone(), track.clone()))
+                        .await;
                 }
             }
             Event::TrackMuted { publication, .. } => {
-                Self::mute(s, &publication, true, cb.on_track_muted).await?;
+                Self::mute(s, &publication, true, &cb.on_track_muted).await;
             }
             Event::TrackUnmuted { publication, .. } => {
-                Self::mute(s, &publication, false, cb.on_track_unmuted).await?;
+                Self::mute(s, &publication, false, &cb.on_track_unmuted).await;
             }
             Event::TrackSubscribed {
                 track, publication, ..
-            } => lock(&s.tracks).received(&publication, track, cb),
+            } => lock(&s.tracks).received(&publication, track, Arc::clone(cb)),
             Event::TrackUnsubscribed { publication, .. } => {
                 lock(&s.tracks).stop(&publication.sid().to_string());
             }
@@ -185,54 +217,53 @@ impl View {
                 tracing::warn!("LiveKit track subscription failed");
             }
             Event::ActiveSpeakersChanged { speakers } => {
-                let first = speakers
-                    .first()
-                    .map(|p| ParticipantId::new(p.identity().to_string()))
+                let loudest = dominant(speakers.iter().map(|p| (p.identity(), p.audio_level())))
+                    .map(|id| ParticipantId::new(id.to_string()))
                     .transpose()?;
-                if let (Some(id), Some(notify)) =
-                    (self.speaker(first), cb.on_active_speaker_changed)
-                {
-                    notify(room.clone(), id).await?;
+                if let Some(id) = self.speaker(loudest) {
+                    cb.on_active_speaker_changed
+                        .notify(|f| f(room.clone(), id.clone()))
+                        .await;
                 }
             }
             Event::ConnectionQualityChanged {
                 quality,
                 participant,
             } => {
-                if let Some(notify) = cb.on_connection_quality {
-                    notify(
-                        room.clone(),
-                        ParticipantId::new(participant.identity().to_string())?,
-                        format!("{quality:?}").to_lowercase(),
-                    )
-                    .await?;
-                }
+                let id = ParticipantId::new(participant.identity().to_string())?;
+                let level = format!("{quality:?}").to_lowercase();
+                cb.on_connection_quality
+                    .notify(|f| f(room.clone(), id.clone(), level.clone()))
+                    .await;
             }
             _ => {}
         }
         Ok(())
     }
 
-    async fn mute(
-        s: &Session,
-        t: &TrackPublication,
-        muted: bool,
-        cb: Option<TrackCallback>,
-    ) -> Result<(), ChannelError> {
+    async fn mute(s: &Session, t: &TrackPublication, muted: bool, cb: &Listeners<TrackCallback>) {
         if let TrackPublication::Remote(publication) = t {
             let changed = lock(&s.tracks).set_muted(&publication.sid().to_string(), muted);
-            if let (Some(record), Some(notify)) = (changed, cb) {
-                notify(s.bot.room_id.clone(), record).await?;
+            if let Some(record) = changed {
+                cb.notify(|f| f(s.bot.room_id.clone(), record.clone()))
+                    .await;
             }
         }
-        Ok(())
     }
+}
+
+fn dominant<T>(speakers: impl IntoIterator<Item = (T, f32)>) -> Option<T> {
+    speakers
+        .into_iter()
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(speaker, _)| speaker)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::lock;
+    use roomkit::conference::ParticipantCallback;
     use std::sync::{Arc, Mutex};
 
     #[tokio::test]
@@ -250,11 +281,9 @@ mod tests {
                 Box::pin(async { Ok(()) })
             })
         };
-        let callbacks = Callbacks {
-            on_participant_joined: Some(record(true)),
-            on_participant_left: Some(record(false)),
-            ..Callbacks::default()
-        };
+        let callbacks = Callbacks::default();
+        callbacks.on_participant_joined.add(record(true));
+        callbacks.on_participant_left.add(record(false));
         for present in [true, true, false, false, true] {
             view.presence(&room, guest.clone(), present, &callbacks)
                 .await?;
@@ -277,5 +306,35 @@ mod tests {
         assert_eq!(view.speaker(None), None);
         assert_eq!(view.speaker(b.clone()), b);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod ordering {
+    use super::*;
+
+    #[test]
+    fn dominant_speaker_does_not_depend_on_sdk_sort_order() {
+        assert_eq!(dominant([("quiet", 0.2), ("loud", 0.9)]), Some("loud"));
+        assert_eq!(dominant([("loud", 0.9), ("quiet", 0.2)]), Some("loud"));
+    }
+
+    #[test]
+    fn full_queue_can_skip_a_level_report_but_must_fail_on_a_lost_arrival() {
+        let (tx, _rx) = mpsc::channel(1);
+        let snapshot = || Event::Connected {
+            participants_with_tracks: Vec::new(),
+        };
+        assert!(queue(&tx, snapshot()).is_ok());
+        assert!(
+            queue(
+                &tx,
+                Event::ActiveSpeakersChanged {
+                    speakers: Vec::new()
+                }
+            )
+            .is_ok()
+        );
+        assert!(queue(&tx, snapshot()).is_err());
     }
 }

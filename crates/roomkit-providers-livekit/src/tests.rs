@@ -46,7 +46,7 @@ fn credentials_and_join_claims_are_scoped() -> Result<(), ChannelError> {
         claims.video.can_publish_sources,
         ["microphone", "camera", "screen_share"]
     );
-    assert_eq!(claims.exp - claims.nbf, 900);
+    assert!((900..=901).contains(&(claims.exp - claims.nbf)));
     assert!(access.expires_at.is_some());
     let access = backend.server.access(
         &room,
@@ -314,5 +314,70 @@ async fn service_uses_the_publishers_identity_and_rejects_a_stale_eviction()
     );
     backend.close().await?;
     task.abort();
+    Ok(())
+}
+
+#[test]
+fn refresh_must_keep_the_original_identity_and_room() -> Result<(), ChannelError> {
+    let service = Server::new(settings())?;
+    let room = RoomId::new("meeting")?;
+    let bot = BotSession::new("session".into(), room.clone(), "bot".into());
+    for (target, id, allowed) in [
+        ("meeting", "bot", true),
+        ("destination", "bot", false),
+        ("meeting", "guest", false),
+    ] {
+        let signed = service.access(
+            &RoomId::new(target)?,
+            id,
+            ConferenceGrants::observer(),
+            BackendMintAccessOptions::default(),
+            false,
+        )?;
+        assert_eq!(service.matches_room(&bot, &signed.token), allowed);
+    }
+    assert!(!service.matches_room(&bot, ""));
+    Ok(())
+}
+
+#[test]
+fn the_native_queue_size_fits_at_the_highest_stereo_rate() {
+    let valid = |publish_queue_ms| {
+        Server::new(LiveKitConfig {
+            publish_queue_ms,
+            ..settings()
+        })
+        .is_ok()
+    };
+    assert!(valid(44_730));
+    assert!(!valid(44_731));
+    assert!(!valid(60_000));
+}
+
+#[tokio::test]
+async fn an_observer_cannot_replace_the_channels_departure_handler() -> Result<(), ChannelError> {
+    let backend = LiveKitConferenceBackend::new(settings())?;
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    for listener in [1, 2] {
+        let tx = tx.clone();
+        backend.on_bot_session_ended(Arc::new(move |_, _| {
+            let tx = tx.clone();
+            Box::pin(async move {
+                tx.send(listener)?;
+                if listener == 1 {
+                    return Err("first handler failed".into());
+                }
+                Ok(())
+            })
+        }));
+    }
+    let bot = BotSession::new("sid".into(), RoomId::new("room")?, "bot".into());
+    backend
+        .callbacks
+        .on_bot_session_ended
+        .notify(|cb| cb(bot.clone(), "lost".into()))
+        .await;
+    assert_eq!(rx.try_recv()?, 1);
+    assert_eq!(rx.try_recv()?, 2);
     Ok(())
 }

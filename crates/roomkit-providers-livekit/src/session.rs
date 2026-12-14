@@ -1,11 +1,5 @@
 //! Own a bot connection until the SDK has finished disconnecting it.
-use super::{
-    Server,
-    events::{self, Callbacks},
-    lock,
-    media::Tracks,
-    voice::Voice,
-};
+use super::{Server, callbacks::Callbacks, events, lock, media::Tracks, voice::Voice};
 use livekit::prelude::{Room, RoomEvent, RoomOptions};
 use roomkit::{
     BotSession, ChannelError, ConferenceGrants,
@@ -90,7 +84,7 @@ impl Sessions {
         room: &RoomId,
         identity: &str,
         grants: ConferenceGrants,
-        callbacks: Arc<Mutex<Callbacks>>,
+        callbacks: Arc<Callbacks>,
     ) -> Result<BotSession, ChannelError> {
         if identity.trim().is_empty() {
             return Err("A LiveKit bot needs an identity".into());
@@ -110,7 +104,7 @@ impl Sessions {
             let (rtc, events) = Room::connect(&access.url, &access.token, options)
                 .await
                 .map_err(|_| "LiveKit bot connection failed")?;
-            let session = reservation.register(service, rtc, callbacks);
+            let session = reservation.register(service, rtc, callbacks, grants.moderate);
             Ok::<_, ChannelError>(Arrival {
                 session: Some(session),
                 events: Some(events),
@@ -177,7 +171,8 @@ impl Reservation {
         &self,
         server: Arc<Server>,
         rtc: Room,
-        callbacks: Arc<Mutex<Callbacks>>,
+        callbacks: Arc<Callbacks>,
+        moderate: bool,
     ) -> Arc<Session> {
         let me = rtc.local_participant();
         let mut bot = BotSession::new(me.sid().to_string(), self.key.0.clone(), self.key.1.clone());
@@ -194,6 +189,7 @@ impl Reservation {
             tracks: Mutex::new(Tracks::new(&server.config)),
             voice: Voice::new(server.config.publish_queue_ms),
             server,
+            moderate,
             finished: Mutex::default(),
             stop: watch::Sender::new(false),
         });
@@ -218,10 +214,11 @@ async fn wait(mut reply: watch::Receiver<Option<bool>>) -> Result<(), ChannelErr
 
 pub(super) struct Session {
     owner: Weak<Sessions>,
-    server: Arc<Server>,
+    pub server: Arc<Server>,
+    pub moderate: bool,
     pub bot: BotSession,
     pub rtc: Room,
-    pub callbacks: Arc<Mutex<Callbacks>>,
+    pub callbacks: Arc<Callbacks>,
     pub tracks: Mutex<Tracks>,
     pub voice: Voice,
     pub stop: watch::Sender<bool>,
@@ -259,12 +256,12 @@ impl Session {
                 lock(&owner.state).live.remove(&session.bot.id);
             }
             tx.send_replace(Some(closed));
-            let notify = lock(&session.callbacks).on_bot_session_ended.clone();
-            if closed
-                && let (Some(reason), Some(cb)) = (reason, notify)
-                && cb(session.bot.clone(), reason).await.is_err()
-            {
-                tracing::warn!("LiveKit bot departure callback failed");
+            if closed && let Some(reason) = reason {
+                session
+                    .callbacks
+                    .on_bot_session_ended
+                    .notify(|f| f(session.bot.clone(), reason.clone()))
+                    .await;
             }
         });
         rx
@@ -279,8 +276,10 @@ impl Session {
         }
         // A timed-out SDK close consumes its handle. Confirm removal through
         // the service before declaring this identity free for another join.
+        let mut current = self.bot.clone();
+        current.id = self.rtc.local_participant().sid().to_string();
         let eviction =
-            tokio::time::timeout(Duration::from_secs(3), self.server.evict(&self.bot)).await;
+            tokio::time::timeout(Duration::from_secs(3), self.server.evict(&current)).await;
         if matches!(eviction, Ok(Ok(()))) {
             return true;
         }

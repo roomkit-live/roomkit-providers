@@ -12,12 +12,12 @@ readme = "README.md"
 [dependencies]
 roomkit.workspace = true
 futures-util.workspace = true
-livekit = { version = "0.13", features = ["rustls-tls-webpki-roots"] }
-livekit-token = "0.6.1"
-prost = "0.14"
+livekit = { workspace = true, features = ["rustls-tls-webpki-roots"] }
+livekit-token.workspace = true
+prost.workspace = true
 reqwest = { workspace = true, features = ["rustls-no-provider"] }
 roomkit-providers-http.workspace = true
-livekit-protocol = "0.11"
+livekit-protocol.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "macros", "time"] }
 tracing.workspace = true
@@ -26,7 +26,7 @@ url.workspace = true
 [dev-dependencies]
 uuid = { workspace = true, features = ["v4"] }
 axum.workspace = true
-hound = "3.5"
+hound.workspace = true
 roomkit-providers-sherpa-onnx = { path = "../roomkit-providers-sherpa-onnx" }
 tokio = { workspace = true, features = ["rt-multi-thread", "net"] }
 

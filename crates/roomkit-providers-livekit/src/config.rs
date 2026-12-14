@@ -7,18 +7,18 @@ use roomkit::{
 };
 use serde_json::json;
 use std::{
-    env, fmt,
+    fmt,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 /// `LiveKit` signalling, access and media settings.
 #[derive(Clone)]
 pub struct LiveKitConfig {
-    /// Signalling URL. Falls back to `LIVEKIT_URL`.
+    /// Signalling URL supplied by the application.
     pub url: Option<String>,
-    /// Server API key. Falls back to `LIVEKIT_API_KEY`.
+    /// Server API key.
     pub api_key: Option<String>,
-    /// Server signing secret. Falls back to `LIVEKIT_API_SECRET`.
+    /// Server signing secret.
     pub api_secret: Option<String>,
     /// Lifetime of each participant and bot token.
     pub access_ttl: Duration,
@@ -26,7 +26,7 @@ pub struct LiveKitConfig {
     pub audio_sample_rate: u32,
     /// Decode incoming tracks to one or two channels.
     pub audio_channels: u16,
-    /// Playout queue in milliseconds, rounded up to an RTC frame (10 ms).
+    /// Playout queue from 1 to 44,730 ms, rounded up to an RTC frame (10 ms).
     pub publish_queue_ms: u32,
     /// The server allows moderators to unmute tracks.
     pub remote_unmute: bool,
@@ -73,10 +73,12 @@ pub(super) struct Server {
 
 fn setting(value: Option<String>, name: &'static str) -> Result<String, ChannelError> {
     value
-        .filter(|v| !v.is_empty())
-        .or_else(|| env::var(name).ok())
         .filter(|v| !v.trim().is_empty())
         .ok_or_else(|| format!("Missing LiveKit setting {name}").into())
+}
+
+pub(super) fn supported_rate(rate: u32) -> bool {
+    matches!(rate, 8000 | 16000 | 24000 | 32000 | 44100 | 48000)
 }
 
 impl Server {
@@ -96,16 +98,13 @@ impl Server {
         }
         let key = setting(config.api_key.take(), "LIVEKIT_API_KEY")?;
         let secret = setting(config.api_secret.take(), "LIVEKIT_API_SECRET")?;
-        if !matches!(config.audio_channels, 1 | 2)
-            || !matches!(
-                config.audio_sample_rate,
-                8000 | 16000 | 24000 | 32000 | 44100 | 48000
-            )
-        {
+        if !matches!(config.audio_channels, 1 | 2) || !supported_rate(config.audio_sample_rate) {
             return Err("Invalid LiveKit audio rate or channel count".into());
         }
-        if config.publish_queue_ms == 0 || config.publish_queue_ms > 60_000 {
-            return Err("LiveKit publish_queue_ms must be between 1 and 60000".into());
+        // libwebrtc multiplies milliseconds, sample rate and channels in u32.
+        // Round down to the last safe 10 ms boundary for 48 kHz stereo.
+        if config.publish_queue_ms == 0 || config.publish_queue_ms > 44_730 {
+            return Err("LiveKit publish_queue_ms must be between 1 and 44730".into());
         }
         if config.access_ttl.as_secs() == 0
             || SystemTime::now().checked_add(config.access_ttl).is_none()
@@ -120,6 +119,14 @@ impl Server {
             client,
             config,
         })
+    }
+
+    pub(super) fn matches_room(&self, bot: &roomkit::BotSession, token: &str) -> bool {
+        livekit_token::TokenVerifier::with_api_key(&self.key, &self.secret)
+            .verify(token)
+            .is_ok_and(|claims| {
+                claims.sub == bot.identity && claims.video.room == bot.room_id.as_str()
+            })
     }
 
     pub(super) fn signer(&self) -> AccessToken {
