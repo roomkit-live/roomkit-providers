@@ -39,7 +39,7 @@ Attach the channel to a room and call `ensure_participant` before `channel.mint_
 
 ## Check admission offline
 
-The native LiveKit SDK needs a C++ toolchain and obtains its WebRTC build on first compilation. This example starts a loopback RoomService, signs tokens with disposable credentials and checks the listener's permissions.
+The native LiveKit SDK needs a C++ toolchain and obtains its WebRTC build on first compilation. Linux builds also need pkg-config and GLib development headers (on Ubuntu, install `pkg-config` and `libglib2.0-dev`). This example starts a loopback RoomService, signs tokens with disposable credentials and checks the listener's permissions.
 
 ```sh
 cargo run --locked -p roomkit-providers-livekit --example livekit_conference
