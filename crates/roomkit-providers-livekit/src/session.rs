@@ -1,5 +1,12 @@
 //! Own a bot connection until the SDK has finished disconnecting it.
-use super::{Server, callbacks::Callbacks, events, lock, media::Tracks, voice::Voice};
+use super::{
+    Server,
+    bridge::{self, Backlog},
+    callbacks::Callbacks,
+    lock,
+    media::Tracks,
+    voice::Voice,
+};
 use livekit::prelude::{Room, RoomEvent, RoomOptions};
 use roomkit::{
     BotSession, ChannelError, ConferenceGrants,
@@ -118,7 +125,7 @@ impl Sessions {
         }
         let events = arrival.events.take().ok_or("Missing LiveKit events")?;
         let session = arrival.session.take().ok_or("Missing LiveKit connection")?;
-        events::start(&session, events);
+        bridge::start(&session, events);
         Ok(session.bot.clone())
     }
 
@@ -187,6 +194,7 @@ impl Reservation {
             rtc,
             callbacks,
             tracks: Mutex::new(Tracks::new(&server.config)),
+            backlog: Backlog::default(),
             voice: Voice::new(server.config.publish_queue_ms),
             server,
             moderate,
@@ -221,6 +229,7 @@ pub(super) struct Session {
     pub callbacks: Arc<Callbacks>,
     pub tracks: Mutex<Tracks>,
     pub voice: Voice,
+    pub backlog: Backlog,
     pub stop: watch::Sender<bool>,
     finished: Completion,
 }
@@ -245,8 +254,9 @@ impl Session {
             return previous.clone();
         }
         self.stop.send_replace(true);
+        let reason = reason.map(|why| self.backlog.report(why));
         lock(&self.tracks).clear();
-        self.voice.stop();
+        self.voice.disconnect();
         let (tx, rx) = watch::channel(None);
         *done = Some(rx.clone());
         let session = Arc::clone(self);
@@ -276,8 +286,20 @@ impl Session {
         }
         // A timed-out SDK close consumes its handle. Confirm removal through
         // the service before declaring this identity free for another join.
-        let mut current = self.bot.clone();
-        current.id = self.rtc.local_participant().sid().to_string();
+        let me = self.rtc.local_participant();
+        let Some(current) = eviction_target(
+            &self.bot,
+            self.rtc.name(),
+            &me.identity().to_string(),
+            me.sid().to_string(),
+        ) else {
+            return false;
+        };
+        // A move first changes the signalling token. While the SDK's room
+        // snapshot is stale, absence from the old roster proves nothing.
+        if !self.server.matches_room(&current, &self.rtc.token()) {
+            return false;
+        }
         let eviction =
             tokio::time::timeout(Duration::from_secs(3), self.server.evict(&current)).await;
         if matches!(eviction, Ok(Ok(()))) {
@@ -288,9 +310,36 @@ impl Session {
     }
 }
 
+fn eviction_target(
+    bot: &BotSession,
+    room: String,
+    identity: &str,
+    sid: String,
+) -> Option<BotSession> {
+    if identity != bot.identity || sid.is_empty() {
+        return None;
+    }
+    Some(BotSession::new(
+        sid,
+        RoomId::new(room).ok()?,
+        bot.identity.clone(),
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timeout_after_a_transfer_checks_the_current_room_and_session() -> Result<(), ChannelError> {
+        let bot = BotSession::new("old".into(), RoomId::new("source")?, "bot".into());
+        let target =
+            eviction_target(&bot, "destination".into(), "bot", "new".into()).ok_or("target")?;
+        assert_eq!(target.id, "new");
+        assert_eq!(target.room_id.as_str(), "destination");
+        assert!(eviction_target(&bot, "destination".into(), "other", "new".into()).is_none());
+        Ok(())
+    }
 
     #[tokio::test]
     async fn shutdown_waits_for_in_flight_joins_and_refuses_duplicates() -> Result<(), ChannelError>

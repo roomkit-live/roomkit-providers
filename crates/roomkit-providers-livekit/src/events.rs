@@ -13,89 +13,11 @@ use roomkit::{
     model::{ParticipantId, RoomId},
 };
 use std::{collections::HashSet, sync::Arc};
-use tokio::sync::mpsc::{self, UnboundedReceiver};
 
 #[derive(Default)]
-struct View {
+pub(super) struct View {
     present: HashSet<ParticipantId>,
     dominant: Option<ParticipantId>,
-}
-
-// The SDK's receiver is unbounded. Keep draining it while an application
-// callback waits, so disconnect and room changes can always stop delivery.
-const MAX_EVENTS: usize = 512;
-
-pub(super) fn start(session: &Arc<Session>, mut events: UnboundedReceiver<Event>) {
-    let (send, mut pending) = mpsc::channel(MAX_EVENTS);
-    let mut stop = session.stop.subscribe();
-    let weak = Arc::downgrade(session);
-    tokio::spawn(async move {
-        loop {
-            let next = tokio::select! {biased; _=stop.changed()=>break, next=events.recv()=>next};
-            let Some(session) = weak.upgrade() else { break };
-            if let Err(reason) = forward(&session, next, &send) {
-                drop(session.finish(Some(reason)));
-                break;
-            }
-        }
-    });
-    let mut stop = session.stop.subscribe();
-    let weak = Arc::downgrade(session);
-    tokio::spawn(async move {
-        let mut view = View::default();
-        loop {
-            let event = tokio::select! {biased; _=stop.changed()=>break, next=pending.recv()=>next};
-            let (Some(session), Some(event)) = (weak.upgrade(), event) else {
-                break;
-            };
-            tokio::select! {biased;
-                _=stop.changed()=>break,
-                result=view.handle(&session,event)=>if result.is_err(){tracing::warn!("LiveKit conference notification failed");}
-            }
-        }
-    });
-}
-
-#[expect(
-    clippy::wildcard_enum_match_arm,
-    reason = "Only queue conference notifications"
-)]
-fn forward(s: &Session, next: Option<Event>, send: &mpsc::Sender<Event>) -> Result<(), String> {
-    let Some(event) = next else {
-        return Err("LiveKit event stream ended".into());
-    };
-    match event {
-        Event::Disconnected { reason } => Err(format!("{reason:?}")),
-        // LiveKit dispatches the new credential before the destination roster.
-        // Waiting for Moved would report those tracks in the original room.
-        Event::TokenRefreshed { token } if !s.server.matches_room(&s.bot, &token) => {
-            Err("bot credentials changed room or identity".into())
-        }
-        Event::Moved { .. } => Err("bot moved to another room".into()),
-        Event::Connected { .. }
-        | Event::ParticipantConnected(_)
-        | Event::ParticipantDisconnected(_)
-        | Event::TrackPublished { .. }
-        | Event::TrackUnpublished { .. }
-        | Event::TrackMuted { .. }
-        | Event::TrackUnmuted { .. }
-        | Event::TrackSubscribed { .. }
-        | Event::TrackUnsubscribed { .. }
-        | Event::TrackSubscriptionFailed { .. }
-        | Event::ActiveSpeakersChanged { .. }
-        | Event::ConnectionQualityChanged { .. } => queue(send, event),
-        _ => Ok(()),
-    }
-}
-
-fn queue(send: &mpsc::Sender<Event>, event: Event) -> Result<(), String> {
-    match send.try_send(event) {
-        Ok(())
-        | Err(mpsc::error::TrySendError::Full(
-            Event::ActiveSpeakersChanged { .. } | Event::ConnectionQualityChanged { .. },
-        )) => Ok(()),
-        Err(_) => Err("LiveKit conference event queue unavailable".into()),
-    }
 }
 
 impl View {
@@ -164,7 +86,7 @@ impl View {
         clippy::wildcard_enum_match_arm,
         reason = "Ignore RTC signals outside ConferenceBackend"
     )]
-    async fn handle(&mut self, s: &Session, event: Event) -> Result<(), ChannelError> {
+    pub(super) async fn handle(&mut self, s: &Session, event: Event) -> Result<(), ChannelError> {
         let cb = &s.callbacks;
         let room = &s.bot.room_id;
         match event {
@@ -317,24 +239,5 @@ mod ordering {
     fn dominant_speaker_does_not_depend_on_sdk_sort_order() {
         assert_eq!(dominant([("quiet", 0.2), ("loud", 0.9)]), Some("loud"));
         assert_eq!(dominant([("loud", 0.9), ("quiet", 0.2)]), Some("loud"));
-    }
-
-    #[test]
-    fn full_queue_can_skip_a_level_report_but_must_fail_on_a_lost_arrival() {
-        let (tx, _rx) = mpsc::channel(1);
-        let snapshot = || Event::Connected {
-            participants_with_tracks: Vec::new(),
-        };
-        assert!(queue(&tx, snapshot()).is_ok());
-        assert!(
-            queue(
-                &tx,
-                Event::ActiveSpeakersChanged {
-                    speakers: Vec::new()
-                }
-            )
-            .is_ok()
-        );
-        assert!(queue(&tx, snapshot()).is_err());
     }
 }

@@ -1,4 +1,5 @@
 //! `LiveKit` transport for `RoomKit` conference channels.
+mod bridge;
 mod callbacks;
 mod config;
 mod events;

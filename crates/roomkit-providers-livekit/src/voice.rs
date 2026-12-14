@@ -17,7 +17,7 @@ pub(super) struct Voice {
     queue_ms: u32,
     source: OnceLock<Publication>,
     write: Arc<Mutex<()>>,
-    cut: watch::Sender<()>,
+    cut: watch::Sender<bool>,
 }
 
 impl Voice {
@@ -26,12 +26,20 @@ impl Voice {
             queue_ms: queue_ms.div_ceil(10) * 10,
             source: OnceLock::new(),
             write: Arc::default(),
-            cut: watch::Sender::new(()),
+            cut: watch::Sender::new(false),
         }
     }
 
     pub(super) fn stop(&self) {
-        self.cut.send_replace(());
+        self.signal(false);
+    }
+
+    pub(super) fn disconnect(&self) {
+        self.signal(true);
+    }
+
+    fn signal(&self, disconnected: bool) {
+        self.cut.send_modify(|ended| *ended |= disconnected);
         if let Some(slot) = self.source.get()
             && let Some(source) = slot.borrow().as_ref()
         {
@@ -123,7 +131,7 @@ async fn capture(
     source: Arc<NativeAudioSource>,
     frame: AudioFrame<'static>,
     queue_ms: u32,
-    cut: watch::Receiver<()>,
+    cut: watch::Receiver<bool>,
 ) -> Result<(), ChannelError> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     tokio::spawn(async move {
@@ -149,11 +157,10 @@ async fn capture(
         if cut.has_changed().unwrap_or(true) {
             source.clear_buffer();
         }
-        let _ = tx.send(Ok(()));
+        let _ = tx.send(Ok(*cut.borrow()));
     });
-    rx.await
-        .map_err(|_| "LiveKit voice task ended")?
-        .map_err(Into::into)
+    let disconnected = rx.await.map_err(|_| "LiveKit voice task ended")??;
+    cancelled(disconnected)
 }
 
 fn frame(chunk: &AudioChunk) -> Result<AudioFrame<'static>, ChannelError> {
@@ -192,6 +199,29 @@ mod tests {
     fn terminal_publication_failure_is_reported_even_when_cut() -> Result<(), ChannelError> {
         assert!(cancelled(true).is_err());
         cancelled(false)
+    }
+
+    #[tokio::test]
+    async fn disconnect_before_the_first_native_write_fails_the_publication()
+    -> Result<(), ChannelError> {
+        let voice = Voice::new(10);
+        let source = Arc::new(NativeAudioSource::new(
+            livekit::webrtc::audio_source::AudioSourceOptions::default(),
+            16_000,
+            1,
+            10,
+        ));
+        let mut chunk = AudioChunk::new(vec![1; 320].into());
+        chunk.sample_rate = 16_000;
+        let write = Arc::clone(&voice.write).lock_owned().await;
+        let pending = capture(write, source, frame(&chunk)?, 10, voice.cut.subscribe());
+        tokio::pin!(pending);
+        assert!(futures_util::poll!(&mut pending).is_pending());
+        voice.disconnect();
+        // A concurrent playback stop cannot turn disconnection into success.
+        voice.stop();
+        assert!(pending.await.is_err());
+        Ok(())
     }
 
     #[tokio::test]
