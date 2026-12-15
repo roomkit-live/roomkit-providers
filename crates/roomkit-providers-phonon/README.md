@@ -67,8 +67,8 @@ accepts Tilly, Reuben, Sterling, Russell, Toby, Harper, Marlowe, Brooklyn and Fr
 
 ## Python
 
-Build this checkout with `make python-wheel PYTHON=python3.12` or install it
-with `uv pip install .` in an environment running CPython 3.12 or later.
+Install `roomkit-providers==0.1.0a2` with pip on CPython 3.12 or later.
+To build from source, use `make python-wheel PYTHON=python3.12`.
 The constructor also accepts RoomKit's own `PhononTTSConfig`.
 
 ```python

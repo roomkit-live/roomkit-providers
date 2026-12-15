@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.1.0a2 — 2026-12-15
+
 - [Phonon](crates/roomkit-providers-phonon/README.md) synthesizes local speech
   in Rust and Python with the same cached models as RoomKit Assistant. The
   voice channel example accepts `TTS_PROVIDER=phonon` and can write a sample

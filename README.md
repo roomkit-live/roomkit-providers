@@ -15,7 +15,7 @@ Install the [Python alpha](https://pypi.org/project/roomkit-providers/) on CPyth
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.1.0a1
+python -m pip install roomkit-providers==0.1.0a2
 ```
 
 See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md)

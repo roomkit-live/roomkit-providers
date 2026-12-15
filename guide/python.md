@@ -11,7 +11,7 @@ The wheels target Linux x86_64 with glibc 2.34 or later and macOS 26 or later
 on Apple Silicon. Installation includes RoomKit and the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.1.0a1
+python -m pip install roomkit-providers==0.1.0a2
 ```
 
 To build from source, run these commands from the repository root.

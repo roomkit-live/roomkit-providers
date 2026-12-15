@@ -107,10 +107,9 @@ forwards no incoming messages to Assistant. Replies stay in WhatsApp.
 
 ## Receive private texts
 
-The published 0.1.0a1 source already receives messages from contacts. The
-`--listen` example and the `live_only` and `self_chat` options below use the
-current checkout. Link a dedicated test device and close any other process using
-its directory. On macOS, run this from the `roomkit-providers` root.
+Version 0.1.0a2 adds `live_only` and `self_chat` to the WhatsApp Personal
+source. Link a dedicated test device and close any other process using its
+directory. On macOS, run the `--listen` example from the `roomkit-providers` root.
 
 ```sh
 uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
