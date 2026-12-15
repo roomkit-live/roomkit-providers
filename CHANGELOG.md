@@ -5,8 +5,9 @@ User-visible changes in the Python package and Rust workspace.
 ## Unreleased
 
 - WhatsApp Personal renders RoomKit `RichContent.buttons` and `quick_replies`
-  as native reply buttons in direct chats. The first matching tap returns
-  the saved label, callback data and original message ID.
+  as native reply and web link buttons in direct chats. The first matching
+  reply returns the saved label, callback data and original message ID.
+  Links open on the recipient's device without triggering a reply.
 
 ## 0.1.0a2 — 2026-12-15
 

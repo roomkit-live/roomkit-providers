@@ -143,10 +143,21 @@ impl Session {
         &self,
         to: &str,
         body: String,
-        buttons: Vec<(String, String)>,
+        buttons: Vec<(String, String, String)>,
     ) -> PyResult<PendingText> {
+        let actions = buttons
+            .into_iter()
+            .map(|(label, kind, value)| {
+                let action = match kind.as_str() {
+                    "reply" => provider::ButtonAction::Reply(value),
+                    "url" => provider::ButtonAction::Url(value),
+                    _ => return Err(PyValueError::new_err("Unsupported WhatsApp button")),
+                };
+                Ok((label, action))
+            })
+            .collect::<PyResult<Vec<_>>>()?;
         self.0
-            .send_buttons(to, body, buttons)
+            .send_card(to, body, actions)
             .map(PendingText)
             .map_err(to_python)
     }

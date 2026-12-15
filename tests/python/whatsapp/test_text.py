@@ -244,7 +244,9 @@ async def test_roomkit_routes_reply_buttons_to_the_whatsapp_binding(linked):
             RichContent(body="Où ?", buttons=[{"text": "Québec", "callback_data": "qc"}]),
         )
         await until(lambda: peer.send_buttons.called)
-        peer.send_buttons.assert_called_once_with(f"+{ACCOUNT}", "Où ?", [("Québec", "qc")])
+        peer.send_buttons.assert_called_once_with(
+            f"+{ACCOUNT}", "Où ?", [("Québec", "reply", "qc")]
+        )
         assert not peer.sent
     finally:
         await kit.close()
@@ -268,7 +270,9 @@ async def test_roomkit_rich_buttons_preserve_callback_data_and_label(running):
     result = await provider.send(event(rich), PHONE)
     assert result.success and result.provider_message_id == "WA-SENT"
     peer.send_buttons.assert_called_once_with(
-        PHONE, "Boisson ?", [("Thé", "tea"), ("Café", "coffee"), ("Eau", "Eau")]
+        PHONE,
+        "Boisson ?",
+        [("Thé", "reply", "tea"), ("Café", "reply", "coffee"), ("Eau", "reply", "Eau")],
     )
     tap = message()
     tap.body = "Thé"
@@ -283,17 +287,54 @@ async def test_roomkit_rich_buttons_preserve_callback_data_and_label(running):
     assert not peer.sent
 
 
+async def test_link_and_reply_buttons_keep_their_action_and_order(running):
+    source, peer, _ = running
+    peer.send_buttons = Mock(return_value=peer.pending)
+    url = "https://example.org/map?lang=fr&city=Qu%C3%A9bec#menu"
+    card = RichContent(
+        body="Restaurant ?",
+        buttons=[
+            {"text": "Menu", "url": url},
+            {"text": "Oui", "callback_data": "yes"},
+            {"type": "url", "label": "Site", "url": "https://example.org"},
+        ],
+    )
+    assert (await WhatsAppPersonalProvider(source).send(event(card), PHONE)).success
+    peer.send_buttons.assert_called_once_with(
+        PHONE,
+        "Restaurant ?",
+        [("Menu", "url", url), ("Oui", "reply", "yes"), ("Site", "url", "https://example.org")],
+    )
+    assert not peer.sent
+
+
+async def test_invalid_native_link_rejected_without_sending_text(running):
+    source, peer, _ = running
+    peer.send_buttons = Mock(side_effect=ValueError("invalid URL"))
+    card = RichContent(body="Q", buttons=[{"text": "Open", "url": "file:///private"}])
+    result = await source.send_rich(PHONE, card)
+    assert not result.success and result.error == "invalid_content"
+    assert not result.metadata["retryable"] and not peer.sent
+
+
 async def test_unsupported_or_unconfirmed_buttons_never_resend_as_text(running):
     source, peer, _ = running
     peer.send_buttons = Mock(return_value=peer.pending)
-    for button in [{"text": "Open", "url": "https://example.org"}, {"text": "No id"}]:
+    for button in [
+        {"text": "Open", "url": "https://example.org", "callback_data": "reply"},
+        {"type": "postback", "label": "Open", "url": "https://example.org"},
+        {"text": "No id"},
+        {"text": "No url", "url": None},
+    ]:
         result = await source.send_rich(PHONE, RichContent(body="Q", buttons=[button]))
         assert not result.success and result.error == "unsupported_button"
     peer.send_buttons.assert_not_called()
     peer.pending.poll.return_value = ("unconfirmed", "WA-SENT")
     result = await source.send_rich(PHONE, RichContent(body="Q", quick_replies=["Yes", "No"]))
     assert not result.success
-    peer.send_buttons.assert_called_once_with(PHONE, "Q", [("Yes", "Yes"), ("No", "No")])
+    peer.send_buttons.assert_called_once_with(
+        PHONE, "Q", [("Yes", "reply", "Yes"), ("No", "reply", "No")]
+    )
     assert not peer.sent
 
 
@@ -555,7 +596,7 @@ async def test_button_example_waits_for_the_exact_card_and_ignores_text(linked, 
     task = asyncio.create_task(example["exchange"](device, own, "Which city?", buttons=True))
     await until(lambda: peer.send_buttons.called)
     peer.send_buttons.assert_called_once_with(
-        own, "Which city?", [(city, city) for city in ("Montréal", "Québec", "Ottawa")]
+        own, "Which city?", [(city, "reply", city) for city in ("Montréal", "Québec", "Ottawa")]
     )
     for mid, button in [("text", None), ("old", "old"), ("tap", "WA-SENT")]:
         item = message(own, own=True, message_id=mid)

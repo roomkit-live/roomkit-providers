@@ -204,7 +204,7 @@ await kit.detach_source("wa")
   there. The participant remains the sender. Group members' private chats
   have separate rooms.
 - `provider.channel()` uses the WhatsApp Personal channel type with text,
-  typing and reply buttons. The standard `WhatsAppPersonalChannel("wa", provider=provider)`
+  typing, reply and web link buttons. The standard `WhatsAppPersonalChannel("wa", provider=provider)`
   also accepts this provider, but advertises additional media types.
   `provider.send(event, to)` accepts `TextContent` and `RichContent`.
   For a direct, host-approved send after the source reaches `CONNECTED`,
@@ -252,10 +252,11 @@ The development version has its own opt-in listener under **Integrations
 → Communications → Messages → Chat with Assistant on WhatsApp**. It uses
 the Text chat model and keeps the conversation separate from desktop tools.
 
-## Reply buttons
+## Reply and link buttons
 
 For a direct chat, pass a RoomKit `RichContent` to the channel or to
-`source.send_rich`. Use Telegram's button fields for an application callback.
+`source.send_rich`. Use the same button fields as Telegram. A button has
+`text` and either `callback_data` for a reply or `url` for a web link.
 
 ```python
 from roomkit.models import RichContent
@@ -265,16 +266,22 @@ card = RichContent(
     buttons=[
         {"text": "Montréal", "callback_data": "mtl"},
         {"text": "Québec", "callback_data": "qc"},
+        {"text": "View map", "url": "https://www.openstreetmap.org/"},
     ],
 )
 result = await source.send_rich(approved_number, card)
 ```
 
 For simple choices use `quick_replies=["Montréal", "Québec"]`. Each label
-also serves as its callback value. The provider accepts one to three
-distinct reply buttons, each with a single line of up to 20 characters
-and up to 256 bytes of callback data. The body can contain up to 1024
-characters. URL buttons and groups are unsupported.
+also serves as its callback value. Use one to three buttons in total,
+each with a distinct single-line label of up to 20 characters. The body
+can contain up to 1024 characters. Reply data is limited to 256 bytes.
+Buttons are unavailable in groups.
+
+Links must be absolute HTTP or HTTPS URLs of up to 2048 bytes without
+embedded credentials. A link opens on the recipient's device. The provider
+does not fetch the URL and receives no callback for an opened link. On a
+mixed card only a reply button can consume the pending choice.
 
 The provider stores callbacks in memory and sends an opaque button ID.
 The first matching live tap on the latest acknowledged card for a recipient

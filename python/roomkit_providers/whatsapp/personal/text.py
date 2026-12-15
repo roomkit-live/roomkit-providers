@@ -54,18 +54,27 @@ def _refuse(reason: str) -> ProviderResult:
     return ProviderResult(success=False, error=reason, metadata={"retryable": False})
 
 
-def _buttons(content: RichContent) -> list[tuple[str, str]]:
-    """Read RoomKit quick replies, Telegram-style buttons and postbacks."""
-    buttons: list[tuple[str, str]] = []
+def _buttons(content: RichContent) -> list[tuple[str, str, str]]:
+    """Read RoomKit quick replies, Telegram-style links and postbacks."""
+    buttons: list[tuple[str, str, str]] = []
     for button in content.buttons:
-        if "url" in button or button.get("type", "postback") != "postback":
-            raise ValueError("Unsupported button")
         label = button.get("text", button.get("label"))
-        data = button.get("callback_data", button.get("payload", button.get("id")))
+        if "url" in button:
+            if (
+                button.get("type", "url") != "url"
+                or {"callback_data", "payload", "id"} & button.keys()
+            ):
+                raise ValueError("Ambiguous link button")
+            kind, data = "url", button["url"]
+        elif button.get("type", "postback") == "postback":
+            kind = "reply"
+            data = button.get("callback_data", button.get("payload", button.get("id")))
+        else:
+            raise ValueError("Unsupported button")
         if not isinstance(label, str) or not isinstance(data, str):
-            raise ValueError("Missing button label or callback")
-        buttons.append((label, data))
-    buttons.extend((text, text) for text in content.quick_replies)
+            raise ValueError("Missing button label or action")
+        buttons.append((label, kind, data))
+    buttons.extend((text, "reply", text) for text in content.quick_replies)
     return buttons
 
 
@@ -210,7 +219,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         )
 
     async def send_rich(self, to: str, content: RichContent) -> ProviderResult:
-        """Send RoomKit text with up to three native reply buttons in a direct chat."""
+        """Send RoomKit text with up to three native reply or link buttons in a direct chat."""
         body = content.plain_text or content.body
         if not content.buttons and not content.quick_replies:
             return await self.send_text(to, body)

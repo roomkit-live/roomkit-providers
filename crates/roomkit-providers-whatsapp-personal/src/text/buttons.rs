@@ -1,4 +1,4 @@
-//! Native quick replies. Keep callbacks local and bind each tap to one sent card.
+//! Native reply and link buttons. Keep callbacks local and bind each tap to one sent card.
 
 use std::{collections::VecDeque, sync::Mutex};
 
@@ -16,7 +16,50 @@ use whatsapp_rust::{
 
 use crate::Error;
 
-type Options = Vec<(String, String)>;
+/// The action taken when a native card button is tapped.
+#[derive(Clone, PartialEq, Eq)]
+pub enum ButtonAction {
+    /// Return local callback data with the selected label.
+    Reply(String),
+    /// Open an absolute HTTP(S) URL on the recipient's device.
+    Url(String),
+}
+
+impl std::fmt::Debug for ButtonAction {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Reply(_) => "Reply(…)",
+            Self::Url(_) => "Url(…)",
+        })
+    }
+}
+
+impl ButtonAction {
+    fn valid(&self) -> bool {
+        match self {
+            Self::Reply(data) => !data.trim().is_empty() && data.len() <= 256,
+            Self::Url(value) => {
+                value.len() <= 2048
+                    && !value
+                        .chars()
+                        .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+                    && value.split_once("://").is_some_and(|(scheme, tail)| {
+                        (scheme.eq_ignore_ascii_case("http")
+                            || scheme.eq_ignore_ascii_case("https"))
+                            && tail
+                                .split(['/', '?', '#'])
+                                .next()
+                                .is_some_and(|host| !host.is_empty() && !host.contains('@'))
+                    })
+                    && url::Url::parse(value).is_ok_and(|url| url.has_host())
+            }
+        }
+    }
+}
+
+type Options = Vec<(String, ButtonAction)>;
+// Keep the indices of links, but never store a URL as a callback.
+type Replies = Vec<Option<(String, String)>>;
 
 pub(super) struct Buttons {
     body: String,
@@ -32,33 +75,41 @@ impl Buttons {
                 label.trim().is_empty()
                     || label.chars().count() > 20
                     || label.contains(['\r', '\n'])
-                    || data.trim().is_empty()
-                    || data.len() > 256
+                    || !data.valid()
                     || options
                         .iter()
                         .take(index)
                         .any(|(l, d)| l.trim() == label.trim() || d == data)
             })
         {
-            return Err(Error::Invalid("Invalid WhatsApp reply buttons"));
+            return Err(Error::Invalid("Invalid WhatsApp card buttons"));
         }
         Ok(Self { body, options })
     }
 
-    pub(super) fn encode(self, id: &str) -> (wa::Message, Options) {
+    pub(super) fn encode(self, id: &str) -> (wa::Message, Replies) {
         let mut flow = im::NativeFlowMessage::default();
         flow.message_version = Some(1);
         flow.message_params_json = Some("{}".into());
-        for (index, (label, _)) in self.options.iter().enumerate() {
+        let mut replies = Vec::with_capacity(self.options.len());
+        for (index, (label, action)) in self.options.into_iter().enumerate() {
             let mut button = im::native_flow_message::NativeFlowButton::default();
-            button.name = Some("quick_reply".into());
-            button.button_params_json = Some(
-                json!({
-                    "display_text": label,
-                    "id": format!("rk:{id}:{index}"),
-                })
-                .to_string(),
-            );
+            let (name, params) = match action {
+                ButtonAction::Reply(data) => {
+                    let params = json!({"display_text": label, "id": format!("rk:{id}:{index}")});
+                    replies.push(Some((label, data)));
+                    ("quick_reply", params)
+                }
+                ButtonAction::Url(url) => {
+                    replies.push(None);
+                    (
+                        "cta_url",
+                        json!({"display_text": label, "url": url, "merchant_url": url}),
+                    )
+                }
+            };
+            button.name = Some(name.into());
+            button.button_params_json = Some(params.to_string());
             flow.buttons.push(button);
         }
         let mut body = im::Body::default();
@@ -68,26 +119,29 @@ impl Buttons {
         card.interactive_message = Some(im::InteractiveMessage::NativeFlowMessage(Box::new(flow)));
         let mut message = wa::Message::default();
         message.interactive_message = MessageField::some(card);
-        (message, self.options)
+        (message, replies)
     }
 }
 
 struct Card {
     id: String,
     to: Jid,
-    options: Options,
+    options: Replies,
 }
 
 #[derive(Default)]
 pub(super) struct Cards(Mutex<VecDeque<Card>>);
 
 impl Cards {
-    pub(super) fn remember(&self, id: String, to: Jid, options: Options) {
+    pub(super) fn remember(&self, id: String, to: Jid, options: Replies) {
         let mut cards = self
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         cards.retain(|card| card.to != to);
+        if options.iter().all(Option::is_none) {
+            return;
+        }
         if cards.len() >= 64 {
             cards.pop_front();
         }
@@ -146,10 +200,12 @@ impl Cards {
         };
         let mut cards = self.0.lock().ok()?;
         let pos = cards.iter().position(|c| {
-            c.id == id && (c.to == *sender || c.to == *chat) && index < c.options.len()
+            c.id == id
+                && (c.to == *sender || c.to == *chat)
+                && c.options.get(index).is_some_and(Option::is_some)
         })?;
         let mut card = cards.remove(pos)?;
-        let (label, data) = card.options.swap_remove(index);
+        let (label, data) = card.options.swap_remove(index)?;
         Some((label, (card.id, data)))
     }
 }
@@ -182,8 +238,11 @@ mod tests {
 
     fn choices() -> Options {
         vec![
-            ("Thé".into(), "tea".into()),
-            ("Café ☕".into(), "private.callback".into()),
+            ("Thé".into(), ButtonAction::Reply("tea".into())),
+            (
+                "Café ☕".into(),
+                ButtonAction::Reply("private.callback".into()),
+            ),
         ]
     }
 
@@ -209,9 +268,12 @@ mod tests {
         assert_eq!(params, json!({"display_text":"Café ☕","id":"rk:card:1"}));
         for invalid in [
             vec![],
-            vec![("A".into(), "id".into()); 4],
-            vec![("A".repeat(21), "id".into())],
-            vec![("A".into(), "id".into()), ("B".into(), "id".into())],
+            vec![("A".into(), ButtonAction::Reply("id".into())); 4],
+            vec![("A".repeat(21), ButtonAction::Reply("id".into()))],
+            vec![
+                ("A".into(), ButtonAction::Reply("id".into())),
+                ("B".into(), ButtonAction::Reply("id".into())),
+            ],
         ] {
             assert!(Buttons::new("Q".into(), invalid).is_err());
         }
@@ -220,6 +282,73 @@ mod tests {
             ..Default::default()
         });
         assert!(endpoint.buttons("123@g.us", "Q".into(), choices()).is_err());
+    }
+
+    #[test]
+    fn link_buttons_open_the_exact_url_without_registering_a_callback() {
+        let url = "https://example.org/menu?lang=fr&city=Qu%C3%A9bec#soir";
+        let link = ("Menu".into(), ButtonAction::Url(url.into()));
+        let reply = ("Oui".into(), ButtonAction::Reply("accept".into()));
+        let (message, replies) = Buttons::new("Restaurant ?".into(), vec![link.clone(), reply])
+            .unwrap()
+            .encode("mixed");
+        let interactive = message.interactive_message.as_option().unwrap();
+        let Some(im::InteractiveMessage::NativeFlowMessage(flow)) =
+            &interactive.interactive_message
+        else {
+            panic!("Missing native flow")
+        };
+        let button = flow.buttons.first().unwrap();
+        assert_eq!(button.name.as_deref(), Some("cta_url"));
+        let params: Value =
+            serde_json::from_str(button.button_params_json.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            params,
+            json!({"display_text":"Menu", "url":url, "merchant_url":url})
+        );
+        let cards = Cards::default();
+        let to = Jid::pn("12025550123");
+        cards.remember("mixed".into(), to.clone(), replies);
+        assert!(
+            cards
+                .select(&test_reply("rk:mixed:0", "mixed"), &to, &to)
+                .is_none()
+        );
+        assert_eq!(
+            cards.select(&test_reply("rk:mixed:1", "mixed"), &to, &to),
+            Some(("Oui".into(), ("mixed".into(), "accept".into())))
+        );
+        let (_, links) = Buttons::new("Menu".into(), vec![link])
+            .unwrap()
+            .encode("links");
+        cards.remember("links".into(), to.clone(), links);
+        assert!(cards.0.lock().unwrap().is_empty());
+        assert!(
+            cards
+                .select(&test_reply("rk:links:0", "links"), &to, &to)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn link_buttons_require_an_absolute_web_address_without_credentials() {
+        for value in [
+            "",
+            "example.org",
+            "//example.org",
+            "https:///example.org",
+            "https://user:pass@example.org",
+            "https://a b",
+            "https://example.org:99999",
+            "https://example.org\n",
+            "file:///tmp/test",
+            "javascript:alert(1)",
+            "data:text/plain,test",
+        ] {
+            assert!(!ButtonAction::Url(value.into()).valid());
+        }
+        assert!(!ButtonAction::Url(format!("https://example.org/{}", "b".repeat(2048))).valid());
+        assert!(ButtonAction::Url("http://example.org/a#test".into()).valid());
     }
 
     #[tokio::test]
@@ -233,10 +362,11 @@ mod tests {
         let phone = fixture.client().pn().unwrap().to_non_ad();
         let lid = fixture.client().lid().unwrap().to_non_ad();
         for id in ["old", "card"] {
-            service
-                .inbox
-                .cards
-                .remember(id.into(), phone.clone(), choices());
+            service.inbox.cards.remember(
+                id.into(),
+                phone.clone(),
+                Buttons::new("Q".into(), choices()).unwrap().encode(id).1,
+            );
         }
         let deliver = |sender: &Jid, offline, token, quoted| {
             let mut info = direct();

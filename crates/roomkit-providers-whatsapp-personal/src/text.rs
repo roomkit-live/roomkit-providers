@@ -3,6 +3,7 @@
 mod buttons;
 mod interaction;
 
+pub use buttons::ButtonAction;
 use buttons::{Buttons, Cards};
 use interaction::{ActivePoll, Interaction};
 use std::{
@@ -584,7 +585,7 @@ impl Endpoint {
         &self,
         recipient: &str,
         body: String,
-        buttons: Vec<(String, String)>,
+        buttons: Vec<(String, ButtonAction)>,
     ) -> Result<PendingText, Error> {
         let to = address(recipient, false).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
         let buttons = Buttons::new(body, buttons)?;
@@ -972,16 +973,25 @@ mod tests {
             ..TextOptions::default()
         });
         service.register(client);
-        for (expected, card) in [
-            ("acknowledged", false),
-            ("rejected", false),
-            ("acknowledged", true),
-            ("rejected", true),
+        let reply = ("Québec".to_owned(), ButtonAction::Reply("local".into()));
+        let link = (
+            "Map".to_owned(),
+            ButtonAction::Url("https://example.org/map".into()),
+        );
+        for (expected, options) in [
+            ("acknowledged", vec![]),
+            ("rejected", vec![]),
+            ("acknowledged", vec![reply.clone()]),
+            ("acknowledged", vec![link.clone()]),
+            ("acknowledged", vec![reply.clone(), link.clone()]),
+            ("rejected", vec![reply, link]),
         ] {
+            let card = !options.is_empty();
+            let has_reply = options
+                .iter()
+                .any(|(_, action)| matches!(action, ButtonAction::Reply(_)));
             let content = if card {
-                Body::Buttons(
-                    Buttons::new("Where?".into(), vec![("Québec".into(), "local".into())]).unwrap(),
-                )
+                Body::Buttons(Buttons::new("Where?".into(), options).unwrap())
             } else {
                 Body::Text("synthetic text".to_owned())
             };
@@ -1002,7 +1012,17 @@ mod tests {
             assert_eq!(node.attrs().jid("to"), *fixture.peer());
             assert!(node.get_optional_child("participants").is_some());
             if card {
-                assert!(node.get_optional_child("biz").is_some());
+                let flow = node
+                    .get_optional_child("biz")
+                    .unwrap()
+                    .get_optional_child("interactive")
+                    .unwrap()
+                    .get_optional_child("native_flow")
+                    .unwrap();
+                assert_eq!(
+                    flow.attrs().optional_string("name").as_deref(),
+                    Some("mixed")
+                );
                 assert!(node.get_optional_child("bot").is_none());
             }
             let id = node.attrs().optional_string("id").unwrap().into_owned();
@@ -1037,7 +1057,7 @@ mod tests {
                     .inbox
                     .cards
                     .select(&reply, fixture.peer(), fixture.peer());
-                assert_eq!(tap.is_some(), expected == "acknowledged");
+                assert_eq!(tap.is_some(), has_reply && expected == "acknowledged");
             }
         }
         fixture.shutdown().await?;

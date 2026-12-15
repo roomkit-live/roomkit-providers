@@ -31,7 +31,7 @@ use whatsapp_rust::{
     wacore::types::events::ConnectFailureReason,
 };
 
-pub use text::{IncomingText, PendingText, TextOptions};
+pub use text::{ButtonAction, IncomingText, PendingText, TextOptions};
 
 /// Errors returned before an operation is accepted. Later failures are
 /// reported by [`Session::failure`] or [`PendingText::poll`].
@@ -561,6 +561,26 @@ impl Session {
         to: &str,
         body: String,
         buttons: Vec<(String, String)>,
+    ) -> Result<PendingText, Error> {
+        self.send_card(
+            to,
+            body,
+            buttons
+                .into_iter()
+                .map(|(label, data)| (label, ButtonAction::Reply(data)))
+                .collect(),
+        )
+    }
+
+    /// Send one direct message with up to three reply or web link buttons.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid recipient, action or unavailable session.
+    pub fn send_card(
+        &self,
+        to: &str,
+        body: String,
+        buttons: Vec<(String, ButtonAction)>,
     ) -> Result<PendingText, Error> {
         self.messaging()?.buttons(to, body, buttons)
     }
