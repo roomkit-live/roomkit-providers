@@ -1,0 +1,724 @@
+//! A linked session may opt into text before login. The SDK drains pending
+//! messages during startup, before wait_for_session_ready returns.
+use std::{
+    sync::{Arc, Mutex, OnceLock, Weak},
+    time::Duration,
+};
+
+use pyo3::{
+    exceptions::{PyRuntimeError, PyValueError},
+    prelude::*,
+};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore, oneshot},
+    time::timeout,
+};
+use tokio_util::sync::CancellationToken;
+use whatsapp_rust::{
+    NodeFilter,
+    async_channel::{self, Receiver, Sender},
+    prelude::{
+        Client, Event, EventHandler, EventInterest, EventKind, InboundMessage, Jid,
+        MessageBuilderExt, SendOptions, SendRequest, Server,
+    },
+    wacore::types::message::EditAttribute,
+    waproto::whatsapp::Message,
+};
+
+use crate::{Worker, destination};
+
+fn digits(value: &str) -> bool {
+    !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit())
+}
+
+// Only user and group addresses. Never let a device, status, broadcast list
+// or plaintext newsletter through the general SDK send entry point.
+fn address(value: &str, groups: bool) -> Option<Jid> {
+    if let Some(id) = value.strip_suffix("@lid") {
+        return digits(id).then(|| Jid::lid(id));
+    }
+    if let Some(id) = value.strip_suffix("@g.us") {
+        // Legacy groups have a creator and timestamp separated by a hyphen.
+        let valid = digits(id)
+            || id
+                .split_once('-')
+                .is_some_and(|(a, b)| digits(a) && digits(b));
+        return (groups && valid).then(|| Jid::group(id));
+    }
+    if value.starts_with('+') {
+        return destination(value);
+    }
+    let phone = value.strip_suffix("@s.whatsapp.net").unwrap_or(value);
+    destination(&format!("+{phone}"))
+}
+
+fn sender_id(sender: &Jid, alt: Option<&Jid>) -> Option<String> {
+    if sender.is_pn() {
+        let number = format!("+{}", sender.user);
+        destination(&number)?;
+        return Some(number);
+    }
+    if !sender.is_lid() || !digits(&sender.user) {
+        return None;
+    }
+    // A LID's digits are never a telephone number.
+    if let Some(pn) = alt.filter(|jid| jid.is_pn()) {
+        return sender_id(pn, None);
+    }
+    Some(sender.to_non_ad().to_string())
+}
+
+#[pyclass(frozen, get_all)]
+pub(super) struct IncomingText {
+    sender_id: String,
+    raw_jid: String,
+    chat_jid: String,
+    is_group: bool,
+    message_id: String,
+    timestamp: i64,
+    push_name: String,
+    body: String,
+}
+
+fn incoming(item: &InboundMessage, groups: bool) -> Option<IncomingText> {
+    let info = &item.info;
+    let src = &info.source;
+    let chat = src.chat.to_non_ad();
+    let is_group = chat.server == Server::Group;
+    if src.is_from_me
+        || info.is_status_stanza
+        || info.id.is_empty()
+        || src.is_group != is_group
+        || src.broadcast_list_owner.is_some()
+        || !matches!(info.edit, EditAttribute::Empty)
+        || item.edit_origin.is_some()
+        || item.comment_target.is_some()
+        || address(&chat.to_string(), groups).as_ref() != Some(&chat)
+    {
+        return None;
+    }
+    let sender = src.sender.to_non_ad();
+    if !is_group
+        && chat != sender
+        && !src
+            .sender_alt
+            .as_ref()
+            .is_some_and(|alt| alt.to_non_ad() == chat)
+    {
+        return None;
+    }
+    let sender_id = sender_id(&sender, src.sender_alt.as_ref())?;
+    // Unwrap disappearing text only. Never treat a caption, edit, quoted
+    // message, status mention or a copy from another device as new text.
+    let envelope = &item.message;
+    let msg = envelope
+        .ephemeral_message
+        .as_option()
+        .and_then(|wrapper| wrapper.message.as_option())
+        .unwrap_or(envelope);
+    let body = msg
+        .conversation
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .or_else(|| msg.extended_text_message.as_option()?.text.as_deref())?;
+    if body.trim().is_empty() {
+        return None;
+    }
+    Some(IncomingText {
+        sender_id,
+        raw_jid: sender.to_string(),
+        chat_jid: chat.to_string(),
+        is_group,
+        message_id: info.id.to_string(),
+        timestamp: info.timestamp.as_secs(),
+        push_name: info.push_name.to_string(),
+        body: body.to_owned(),
+    })
+}
+
+pub(super) struct Inbox {
+    groups: bool,
+    incoming: Sender<IncomingText>,
+}
+
+impl EventHandler for Inbox {
+    fn interest(&self) -> EventInterest {
+        EventInterest::of(&[EventKind::Messages])
+    }
+
+    fn handle_event(&self, event: Arc<Event>) {
+        let Event::Messages(batch) = event.as_ref() else {
+            return;
+        };
+        for item in batch {
+            if let Some(text) = incoming(item, self.groups)
+                && self.incoming.try_send(text).is_err()
+            {
+                // Never stall the SDK event loop. Report overload once the
+                // source has consumed the messages that fit.
+                self.incoming.close();
+                return;
+            }
+        }
+    }
+}
+
+type Outcome = (&'static str, Option<String>);
+
+#[pyclass(frozen)]
+pub(super) struct PendingText(Mutex<oneshot::Receiver<Outcome>>);
+
+#[pymethods]
+impl PendingText {
+    fn poll(&self) -> Option<Outcome> {
+        match self.0.lock().unwrap().try_recv() {
+            Ok(result) => Some(result),
+            Err(oneshot::error::TryRecvError::Empty) => None,
+            Err(oneshot::error::TryRecvError::Closed) => Some(("unconfirmed", None)),
+        }
+    }
+
+    fn cancel(&self) {
+        self.0.lock().unwrap().close();
+    }
+}
+
+pub(super) struct Request {
+    to: Jid,
+    body: String,
+    result: oneshot::Sender<Outcome>,
+}
+
+impl Request {
+    pub(super) fn new(to: Jid, body: String) -> PyResult<(Self, PendingText)> {
+        if body.trim().is_empty() {
+            return Err(PyValueError::new_err("Empty WhatsApp message"));
+        }
+        let (result, rx) = oneshot::channel();
+        Ok((Self { to, body, result }, PendingText(Mutex::new(rx))))
+    }
+
+    pub(super) async fn dispatch(self, client: &Client, account: &str, stop: &CancellationToken) {
+        let Self {
+            to,
+            body,
+            mut result,
+        } = self;
+        let outcome =
+            if client.is_session_ready() && client.pn().is_some_and(|pn| pn.user == account) {
+                tokio::select! {
+                    biased;
+                    _ = stop.cancelled() => return,
+                    _ = result.closed() => return,
+                    outcome = send(client, &to, body, Duration::from_secs(30)) => outcome,
+                }
+            } else {
+                ("unavailable", None)
+            };
+        let _ = result.send(outcome);
+    }
+}
+
+async fn send(client: &Client, to: &Jid, body: String, deadline: Duration) -> Outcome {
+    let message_id = client.generate_message_id();
+    let id = message_id.to_string();
+    // Subscribe before the write. An ACK may arrive before send() returns.
+    let ack = client.wait_for_node(
+        NodeFilter::tag("ack")
+            .attr("class", "message")
+            .attr("id", &id),
+    );
+    let request = SendRequest::new(to, Message::text(body))
+        .with_options(SendOptions::default().with_message_id(message_id));
+    let attempt = async {
+        let Ok(sent) = client.send(request).await else {
+            return "send_failed";
+        };
+        let Ok(node) = ack.await else {
+            return "unconfirmed";
+        };
+        if node.get_attr("error").is_some()
+            || node.get_attr("code").is_some()
+            || node.get_optional_child("error").is_some()
+            || node.attrs().optional_string("type").as_deref() == Some("error")
+        {
+            return "rejected";
+        }
+        if sent
+            .recipient_fanout
+            .is_some_and(|fanout| fanout.is_partial())
+        {
+            "acknowledged_partial"
+        } else {
+            "acknowledged"
+        }
+    };
+    let status = timeout(deadline, attempt).await.unwrap_or("unconfirmed");
+    (status, Some(id))
+}
+
+pub(super) struct Endpoint {
+    groups: bool,
+    client: Arc<OnceLock<Weak<Client>>>,
+    incoming: Receiver<IncomingText>,
+    requests: Sender<Request>,
+    line_slot: Arc<Semaphore>,
+    lines: Sender<(Worker, OwnedSemaphorePermit)>,
+}
+
+pub(super) struct Service {
+    client: Arc<OnceLock<Weak<Client>>>,
+    pub(super) inbox: Arc<Inbox>,
+    requests: Receiver<Request>,
+    lines: Receiver<(Worker, OwnedSemaphorePermit)>,
+}
+
+pub(super) fn open(groups: bool) -> (Endpoint, Service) {
+    let (tx, incoming) = async_channel::bounded(256);
+    let (requests, rx) = async_channel::bounded(8);
+    let (lines, calls) = async_channel::bounded(1);
+    let client = Arc::new(OnceLock::new());
+    (
+        Endpoint {
+            groups,
+            client: client.clone(),
+            incoming,
+            requests,
+            line_slot: Arc::new(Semaphore::new(1)),
+            lines,
+        },
+        Service {
+            client,
+            inbox: Arc::new(Inbox {
+                groups,
+                incoming: tx,
+            }),
+            requests: rx,
+            lines: calls,
+        },
+    )
+}
+
+impl Endpoint {
+    pub(super) fn lend(&self, worker: Worker) -> PyResult<()> {
+        // Keep the linked-device exclusion for callers. A second approval
+        // must not turn into a delayed dial when the first call ends.
+        let permit = self
+            .line_slot
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| PyRuntimeError::new_err("WhatsApp line in use"))?;
+        self.lines
+            .try_send((worker, permit))
+            .map_err(|_| PyRuntimeError::new_err("WhatsApp line unavailable"))
+    }
+
+    pub(super) fn ready(&self, account: &str) -> bool {
+        self.client
+            .get()
+            .and_then(Weak::upgrade)
+            .is_some_and(|client| {
+                client.is_session_ready() && client.pn().is_some_and(|pn| pn.user == account)
+            })
+    }
+
+    pub(super) fn read(&self) -> PyResult<Option<IncomingText>> {
+        match self.incoming.try_recv() {
+            Ok(text) => Ok(Some(text)),
+            Err(async_channel::TryRecvError::Empty) => Ok(None),
+            Err(async_channel::TryRecvError::Closed) => {
+                Err(PyRuntimeError::new_err("WhatsApp inbox interrupted"))
+            }
+        }
+    }
+
+    pub(super) fn submit(&self, recipient: &str, body: String) -> PyResult<PendingText> {
+        let to = address(recipient, self.groups)
+            .ok_or_else(|| PyValueError::new_err("Invalid WhatsApp recipient"))?;
+        let (request, pending) = Request::new(to, body)?;
+        self.requests
+            .try_send(request)
+            .map_err(|_| PyRuntimeError::new_err("WhatsApp outbox unavailable"))?;
+        Ok(pending)
+    }
+}
+
+impl Service {
+    pub(super) fn register(&self, client: &Arc<Client>) {
+        let _ = self.client.set(Arc::downgrade(client));
+    }
+
+    pub(super) async fn run(&self, client: &Arc<Client>, account: &str, stop: &CancellationToken) {
+        let send_messages = async {
+            while let Some(Ok(request)) = stop.run_until_cancelled(self.requests.recv()).await {
+                request.dispatch(client, account, stop).await;
+            }
+        };
+        // The same linked device can take an approved call or contact lookup
+        // without a second login. Those operations keep their own stop token.
+        let serve_lines = async {
+            while let Some(Ok((mut line, _permit))) =
+                stop.run_until_cancelled(self.lines.recv()).await
+            {
+                let cancel = line.stop.clone();
+                let result = {
+                    let task = line.use_line(client.clone(), account, &cancel);
+                    tokio::pin!(task);
+                    tokio::select! {
+                        result = &mut task => result,
+                        _ = stop.cancelled() => {
+                            cancel.cancel();
+                            task.await
+                        }
+                    }
+                };
+                super::finish(&line.status, result);
+            }
+        };
+        tokio::join!(send_messages, serve_lines);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Session;
+    use whatsapp_rust::{
+        NodeBuilder,
+        prelude::{BatchOrigin, MessageBatch, MessageInfo},
+        test_support::CallFixture,
+        wacore::types::message::MessageSource,
+        waproto::whatsapp::ContextInfo,
+    };
+
+    type Result = std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>;
+
+    fn received(info: MessageInfo, message: Message) -> InboundMessage {
+        InboundMessage::builder()
+            .info(Arc::new(info))
+            .message(Arc::new(message))
+            .build()
+    }
+
+    fn direct() -> MessageInfo {
+        MessageInfo {
+            source: MessageSource {
+                sender: Jid::lid_device("111111111111111", 2),
+                chat: Jid::lid("111111111111111"),
+                ..Default::default()
+            },
+            id: "WA1".into(),
+            push_name: "Chloé".into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn direct_and_group_addresses_are_distinct() {
+        for pn in ["+12025550123", "12025550123", "12025550123@s.whatsapp.net"] {
+            assert_eq!(address(pn, false), Some(Jid::pn("12025550123")));
+        }
+        assert_eq!(
+            address("12025550123@lid", false),
+            Some(Jid::lid("12025550123"))
+        );
+        for group in ["1234", "123-456"] {
+            let jid = format!("{group}@g.us");
+            assert_eq!(address(&jid, true), Some(Jid::group(group)));
+            assert!(address(&jid, false).is_none());
+        }
+        for invalid in [
+            "",
+            "0",
+            "+01",
+            "1:2@lid",
+            "12:3@s.whatsapp.net",
+            "12@newsletter",
+            "status@broadcast",
+            "12@g.us@lid",
+            "12-@g.us",
+            "1-2-3@g.us",
+            "+123@lid",
+            "123 @lid",
+        ] {
+            assert!(address(invalid, true).is_none(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn sdk_batch_preserves_order_sender_and_group_without_own_echo() {
+        let (endpoint, service) = open(true);
+        let mut group = direct();
+        group.id = "WA2".into();
+        group.source.chat = Jid::group("123-456");
+        group.source.sender_alt = Some(Jid::pn("12025550123"));
+        group.source.is_group = true;
+        let group = received(
+            group,
+            Message::text_with_context("réponse", ContextInfo::default()),
+        );
+        assert!(incoming(&group, false).is_none());
+        let mut own = direct();
+        own.source.is_from_me = true;
+        let batch = MessageBatch::builder()
+            .origin(BatchOrigin::OfflineDrain)
+            .messages(Arc::from([
+                received(direct(), Message::text("  Allô 👋\n")),
+                received(own, Message::text("echo")),
+                group,
+            ]))
+            .build();
+        service.inbox.handle_event(Arc::new(Event::Messages(batch)));
+        let first = endpoint.read().unwrap().unwrap();
+        assert_eq!(first.sender_id, "111111111111111@lid");
+        assert_eq!(first.raw_jid, first.sender_id);
+        assert_eq!(first.chat_jid, first.sender_id);
+        assert_eq!(first.body, "  Allô 👋\n");
+        assert_eq!(first.push_name, "Chloé");
+        assert_eq!(first.message_id, "WA1");
+        assert!(!first.is_group);
+        let second = endpoint.read().unwrap().unwrap();
+        assert_eq!(second.message_id, "WA2");
+        assert_eq!(second.body, "réponse");
+        assert_eq!(second.raw_jid, first.raw_jid);
+        assert_eq!(second.sender_id, "+12025550123");
+        assert!(second.is_group);
+        assert_eq!(second.chat_jid, "123-456@g.us");
+        assert!(endpoint.read().unwrap().is_none());
+    }
+
+    #[test]
+    fn ignores_non_text_edits_status_and_unroutable_messages() {
+        let mut info = direct();
+        info.source.sender = Jid::pn_device("12025550123", 3);
+        info.source.chat = Jid::pn("12025550123");
+        let text = |info| incoming(&received(info, Message::text("hey")), true);
+        assert_eq!(text(info.clone()).unwrap().sender_id, "+12025550123");
+        for message in [Message::default(), Message::text("  ")] {
+            assert!(incoming(&received(info.clone(), message), true).is_none());
+        }
+        for chat in [
+            Jid::pn("12025550124"),
+            Jid::newsletter("123"),
+            Jid::status_broadcast(),
+        ] {
+            let mut bad = info.clone();
+            bad.source.chat = chat;
+            assert!(text(bad).is_none());
+        }
+        info.is_status_stanza = true;
+        assert!(text(info.clone()).is_none());
+        info.is_status_stanza = false;
+        info.edit = EditAttribute::MessageEdit;
+        assert!(text(info).is_none());
+    }
+
+    #[tokio::test]
+    async fn send_waits_for_its_message_ack_and_propagates_rejection() -> Result {
+        let fixture = CallFixture::new().await?;
+        let client = fixture.client();
+        for expected in ["acknowledged", "rejected"] {
+            let observe = client.wait_for_sent_node(NodeFilter::tag("message"));
+            let operation = send(
+                client,
+                fixture.peer(),
+                "synthetic text".to_owned(),
+                Duration::from_secs(5),
+            );
+            tokio::pin!(operation);
+            let stanza = tokio::select! {
+                result = &mut operation => panic!("finished before ack: {result:?}"),
+                sent = timeout(Duration::from_secs(3), observe) => sent??,
+            };
+            let node = stanza.as_node_ref();
+            assert_eq!(node.attrs().jid("to"), *fixture.peer());
+            assert!(node.get_optional_child("participants").is_some());
+            let id = node.attrs().optional_string("id").unwrap().into_owned();
+            let ack =
+                |class: &str, id: &str| NodeBuilder::new("ack").attr("class", class).attr("id", id);
+            fixture.inject(ack("call", &id).build()).await?;
+            fixture.inject(ack("message", "other").build()).await?;
+            assert!(
+                timeout(Duration::from_millis(20), &mut operation)
+                    .await
+                    .is_err()
+            );
+            let mut response = ack("message", &id);
+            if expected == "rejected" {
+                response = response.attr("error", "403");
+            }
+            fixture.inject(response.build()).await?;
+            assert_eq!(
+                timeout(Duration::from_secs(2), operation).await?,
+                (expected, Some(id))
+            );
+        }
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn missing_ack_is_unconfirmed_without_resend() -> Result {
+        let fixture = CallFixture::new().await?;
+        let (status, id) = send(
+            fixture.client(),
+            fixture.peer(),
+            "hello".into(),
+            Duration::from_millis(500),
+        )
+        .await;
+        assert_eq!(status, "unconfirmed");
+        let sent = fixture.outgoing_stanzas()?;
+        let texts: Vec<_> = sent.iter().filter(|node| node.tag == "message").collect();
+        assert_eq!(texts.len(), 1);
+        assert_eq!(
+            texts[0]
+                .as_node_ref()
+                .attrs()
+                .optional_string("id")
+                .as_deref(),
+            id.as_deref()
+        );
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn outbound_only_uses_one_command_without_subscription() -> Result {
+        let fixture = CallFixture::new().await?;
+        fixture.cache_peer_phone("12025550123").await;
+        let stop = CancellationToken::new();
+        let (session, mut worker) = Session::channels(true, stop.clone());
+        assert!(worker.text.is_none() && session.text.is_none());
+        let drive = worker.serve(fixture.client().clone(), Some("15550002222"), &stop);
+        let exercise = async {
+            while session.state() != "ready" {
+                tokio::task::yield_now().await;
+            }
+            let observe = fixture
+                .client()
+                .wait_for_sent_node(NodeFilter::tag("message"));
+            assert!(session.send_text_once("1111@lid", "no".into()).is_err());
+            let pending = session
+                .send_text_once("+12025550123", "once".into())
+                .unwrap();
+            assert!(
+                session
+                    .send_text_once("+12025550123", "again".into())
+                    .is_err()
+            );
+            let sent = observe.await.unwrap();
+            let id = sent
+                .as_node_ref()
+                .attrs()
+                .optional_string("id")
+                .unwrap()
+                .into_owned();
+            assert!(pending.poll().is_none());
+            fixture
+                .inject(
+                    NodeBuilder::new("ack")
+                        .attr("id", &id)
+                        .attr("class", "message")
+                        .build(),
+                )
+                .await
+                .unwrap();
+            (pending, id)
+        };
+        let (done, (pending, id)) = timeout(Duration::from_secs(4), async {
+            tokio::join!(drive, exercise)
+        })
+        .await?;
+        done.unwrap();
+        assert_eq!(pending.poll(), Some(("acknowledged", Some(id))));
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn shared_call_can_end_without_closing_the_text_session() -> Result {
+        let fixture = CallFixture::new().await?;
+        fixture.cache_peer_phone("12025550123").await;
+        let stop = CancellationToken::new();
+        let (mut session, mut worker) = Session::channels(false, stop.clone());
+        let (endpoint, service) = open(false);
+        service.register(fixture.client());
+        session.text = Some(endpoint);
+        worker.text = Some(service);
+        let drive = worker.serve(fixture.client().clone(), Some("15550002222"), &stop);
+        let exercise = async {
+            while session.state() != "ready" {
+                tokio::task::yield_now().await;
+            }
+            let line = session.open_line().unwrap();
+            while line.state() == "connecting" {
+                tokio::task::yield_now().await;
+            }
+            line.dial("+12025550123").unwrap();
+            fixture.next_offer().await.unwrap().complete().unwrap();
+            while line.state() == "ready" {
+                tokio::task::yield_now().await;
+            }
+            assert_eq!(line.state(), "dialing");
+            assert!(session.open_line().is_err());
+            line.close();
+            while !line.finished() {
+                tokio::task::yield_now().await;
+            }
+            assert_eq!(line.hangup_status(), Some("sent"));
+            assert_eq!(session.state(), "ready");
+            let observe = fixture
+                .client()
+                .wait_for_sent_node(NodeFilter::tag("message"));
+            let pending = session
+                .send_text("+12025550123", "still here".into())
+                .unwrap();
+            let cancelled = session.send_text("+12025550123", "queued".into()).unwrap();
+            cancelled.cancel();
+            let sent = observe.await.unwrap();
+            let id = sent
+                .as_node_ref()
+                .attrs()
+                .optional_string("id")
+                .unwrap()
+                .into_owned();
+            assert!(pending.poll().is_none());
+            fixture
+                .inject(
+                    NodeBuilder::new("ack")
+                        .attr("id", &id)
+                        .attr("class", "message")
+                        .build(),
+                )
+                .await
+                .unwrap();
+            let result = loop {
+                if let Some(result) = pending.poll() {
+                    break result;
+                }
+                tokio::task::yield_now().await;
+            };
+            assert_eq!(result, ("acknowledged", Some(id)));
+            pending.cancel();
+            let next_line = session.open_line().unwrap();
+            next_line.close();
+            while !next_line.finished() {
+                tokio::task::yield_now().await;
+            }
+            session.close();
+        };
+        timeout(Duration::from_secs(5), async {
+            let (done, ()) = tokio::join!(drive, exercise);
+            done.unwrap();
+        })
+        .await?;
+        let sent = fixture.outgoing_stanzas()?;
+        assert_eq!(
+            sent.iter().filter(|stanza| stanza.tag == "message").count(),
+            1
+        );
+        fixture.shutdown().await?;
+        Ok(())
+    }
+}

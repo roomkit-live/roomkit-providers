@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- [WhatsApp Personal](bindings/whatsapp-personal/README.md#text-in-roomkit) can now send and receive private text in RoomKit and optionally handle groups. The text source shares its linked device with calls and contact lookups. Sends wait for the matching server acknowledgement. RoomKit Assistant can also send one private text with `WhatsAppDevice.send_text` without starting the source.
+
 - The OpenAI catalogues now match RoomKit's. They add `gpt-6.3-astra` and mark `gpt-image-2` as deprecated. The lists no longer include `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `o3`, `o3-pro`, `gpt-image-1`, `gpt-image-1-mini`, `gpt-image-1.5` or `chatgpt-image-latest`.
 
 - The experimental [WhatsApp Personal provider](bindings/whatsapp-personal/README.md) lets RoomKit Assistant link a device by QR code, search contacts and make individual audio calls. It builds as a separate Python extension.

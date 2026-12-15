@@ -5,7 +5,7 @@ build-backend = "maturin"
 [project]
 name = "roomkit-providers-whatsapp-personal"
 version = "0.1.0"
-description = "Experimental outbound WhatsApp audio for RoomKit"
+description = "Experimental WhatsApp Personal text and outgoing audio for RoomKit"
 requires-python = ">=3.12"
 dependencies = ["roomkit>=0.122.0", "segno>=1.6,<2"]
 

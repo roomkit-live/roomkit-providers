@@ -1,7 +1,8 @@
-//! One explicitly opened device link or outgoing call. No Python callbacks run
+//! An explicitly opened device link, line or text session. No Python callbacks run
 //! on the SDK runtime. The owner can cancel at any stage, including setup.
 mod contacts;
 mod hangup;
+mod text;
 
 use std::{
     fs::File,
@@ -36,6 +37,7 @@ const FRAME_BYTES: usize = 960 * 2;
 
 enum Command {
     Dial(Jid),
+    SendText(text::Request),
     LoadContacts,
 }
 
@@ -81,13 +83,15 @@ struct Session {
     mic: async_channel::Sender<Vec<i16>>,
     speaker: async_channel::Receiver<Vec<i16>>,
     stop: CancellationToken,
-    worker: thread::JoinHandle<()>,
+    worker: Option<thread::JoinHandle<()>>,
+    text: Option<text::Endpoint>,
 }
 
 struct Worker {
     status: watch::Sender<Status>,
     command: oneshot::Receiver<Command>,
     device_name: String,
+    text: Option<text::Service>,
     mic: async_channel::Receiver<Vec<i16>>,
     speaker: async_channel::Sender<Vec<i16>>,
     stop: CancellationToken,
@@ -159,7 +163,7 @@ impl Worker {
             let id = store.device_id();
             let bot = self.build(store, account.is_none()).await?;
             let client = bot.client();
-            // Never provision or replace a device on a dial or contact lookup.
+            // Never provision or replace a device outside explicit pairing.
             if let Some(expected) = account.as_deref()
                 && client.pn().is_none_or(|pn| pn.user.as_str() != expected)
             {
@@ -170,6 +174,10 @@ impl Worker {
                 return Ok(());
             }
             let can_relink = account.is_none() && client.pn().is_some() && !retried;
+            let _subscription = self.text.as_ref().map(|service| {
+                service.register(&client);
+                client.subscribe_handler(service.inbox.clone())
+            });
             let mut driver = bot.spawn();
             let stop = self.stop.child_token();
             let outcome = {
@@ -232,37 +240,56 @@ impl Worker {
             self.status.send_replace(Status::Unlinked);
             return Err(());
         }
-        self.status.send_replace(Status::Ready(phone));
-        if account.is_none() {
+        let Some(account) = account else {
+            self.status.send_replace(Status::Ready(phone));
             stop.cancelled().await;
             return Ok(());
+        };
+        if let Some(service) = &self.text {
+            self.status.send_replace(Status::Ready(phone));
+            service.run(&client, account, stop).await;
+            return Ok(());
         }
+        self.use_line(client, account, stop).await
+    }
+
+    async fn use_line(
+        &mut self,
+        client: Arc<Client>,
+        account: &str,
+        stop: &CancellationToken,
+    ) -> Result<(), ()> {
+        self.status.send_replace(Status::Ready(account.to_owned()));
         let command = tokio::select! {
             biased;
             _ = stop.cancelled() => return Ok(()),
             target = &mut self.command => target.map_err(|_| ())?,
         };
-        if !client.is_session_ready()
-            || client
-                .pn()
-                .is_none_or(|pn| Some(pn.user.as_str()) != account)
-        {
+        if !client.is_session_ready() || client.pn().is_none_or(|pn| pn.user.as_str() != account) {
             return Err(());
         }
-        let Command::Dial(peer) = command else {
-            let rows = contacts::snapshot(&client).await?;
-            self.status.send_replace(Status::Contacts(rows));
-            return Ok(());
-        };
-        call(
-            client,
-            peer,
-            self.mic.clone(),
-            self.speaker.clone(),
-            &self.status,
-            stop,
-        )
-        .await
+        match command {
+            Command::SendText(request) => {
+                request.dispatch(&client, account, stop).await;
+                Ok(())
+            }
+            Command::LoadContacts => {
+                let rows = contacts::snapshot(&client).await?;
+                self.status.send_replace(Status::Contacts(rows));
+                Ok(())
+            }
+            Command::Dial(peer) => {
+                call(
+                    client,
+                    peer,
+                    self.mic.clone(),
+                    self.speaker.clone(),
+                    &self.status,
+                    stop,
+                )
+                .await
+            }
+        }
     }
 }
 
@@ -384,8 +411,16 @@ fn destination(number: &str) -> Option<Jid> {
 #[pymethods]
 impl Session {
     #[new]
-    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit"))]
-    fn new(directory: PathBuf, account: Option<String>, device_name: &str) -> PyResult<Self> {
+    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None))]
+    fn new(
+        directory: PathBuf,
+        account: Option<String>,
+        device_name: &str,
+        text_groups: Option<bool>,
+    ) -> PyResult<Self> {
+        if text_groups.is_some() && account.is_none() {
+            return Err(PyValueError::new_err("Link WhatsApp before enabling text"));
+        }
         let lock = File::options()
             .write(true)
             .create(true)
@@ -398,20 +433,17 @@ impl Session {
             .into_os_string()
             .into_string()
             .map_err(|_| PyValueError::new_err("Invalid device path"))?;
-        let (tx, status) = watch::channel(Status::Connecting);
-        let (target, command) = oneshot::channel();
-        let (mic, source) = async_channel::bounded(1);
-        let (sink, speaker) = async_channel::bounded(8);
-        let stop = CancellationToken::new();
-        let worker = Worker {
-            status: tx.clone(),
-            command,
-            device_name: device_name.into(),
-            mic: source,
-            speaker: sink,
-            stop: stop.clone(),
-        };
-        let can_dial = account.is_some();
+        let (mut session, mut worker) = Self::channels(
+            account.is_some() && text_groups.is_none(),
+            CancellationToken::new(),
+        );
+        worker.device_name = device_name.into();
+        if let Some(groups) = text_groups {
+            let (endpoint, service) = text::open(groups);
+            session.text = Some(endpoint);
+            worker.text = Some(service);
+        }
+        let tx = worker.status.clone();
         let worker = thread::Builder::new()
             .name("whatsapp".into())
             .stack_size(8 << 20)
@@ -428,45 +460,42 @@ impl Session {
                         runtime.shutdown_timeout(Duration::from_secs(2));
                         result
                     });
-                tx.send_modify(|state| {
-                    if matches!(state, Status::Contacts(_)) && result.is_ok() {
-                        return;
-                    }
-                    if !matches!(
-                        state,
-                        Status::Ended(_)
-                            | Status::Unlinked
-                            | Status::Locked
-                            | Status::Replaced
-                            | Status::Failed(_)
-                    ) {
-                        *state = if result.is_ok() {
-                            Status::Closed
-                        } else {
-                            Status::Failed(match state {
-                                Status::Connecting | Status::Qr(..) => "connection_failed",
-                                Status::Ready(_) => "session_lost",
-                                Status::Dialing | Status::Answered => "call_disconnected",
-                                _ => "worker_failed",
-                            })
-                        };
-                    }
-                });
+                finish(&tx, result);
             })?;
-        Ok(Self {
-            status,
-            command: Mutex::new(can_dial.then_some(target)),
-            mic,
-            speaker,
-            stop,
-            worker,
-        })
+        session.worker = Some(worker);
+        Ok(session)
+    }
+
+    fn open_line(&self) -> PyResult<Self> {
+        let text = self.messaging()?;
+        let (session, worker) = Self::channels(true, self.stop.child_token());
+        text.lend(worker)?;
+        Ok(session)
+    }
+
+    fn read_text(&self) -> PyResult<Option<text::IncomingText>> {
+        if self.state() == "reconnecting" {
+            return Ok(None);
+        }
+        self.messaging()?.read()
+    }
+
+    fn send_text(&self, to: &str, body: String) -> PyResult<text::PendingText> {
+        self.messaging()?.submit(to, body)
     }
 
     #[getter]
     fn state(&self) -> &'static str {
-        let state = self.status.borrow().name();
-        if self.finished()
+        let status = self.status.borrow();
+        let state = status.name();
+        let finished = self.finished();
+        if let (Status::Ready(account), Some(text)) = (&*status, &self.text)
+            && !finished
+            && !text.ready(account)
+        {
+            return "reconnecting";
+        }
+        if finished
             && !matches!(
                 state,
                 "closed" | "ended" | "unlinked" | "contacts" | "locked" | "replaced"
@@ -498,7 +527,11 @@ impl Session {
 
     #[getter]
     fn finished(&self) -> bool {
-        self.worker.is_finished()
+        match &self.worker {
+            Some(thread) => thread.is_finished(),
+            // A borrowed line's only sender belongs to its operation.
+            None => self.status.has_changed().is_err(),
+        }
     }
 
     #[getter]
@@ -515,6 +548,15 @@ impl Session {
             Status::Ready(phone) => Some(phone.clone()),
             _ => None,
         }
+    }
+
+    // An outbound-only operation on an ordinary restored session. No
+    // subscription to Event::Messages and no long-lived text service.
+    fn send_text_once(&self, number: &str, body: String) -> PyResult<text::PendingText> {
+        let peer = destination(number).ok_or_else(|| PyValueError::new_err("Expected E.164"))?;
+        let (request, pending) = text::Request::new(peer, body)?;
+        self.send(Command::SendText(request))?;
+        Ok(pending)
     }
 
     fn dial(&self, number: &str) -> PyResult<()> {
@@ -561,7 +603,67 @@ impl Session {
     }
 }
 
+fn finish(tx: &watch::Sender<Status>, result: Result<(), ()>) {
+    tx.send_modify(|state| {
+        if matches!(state, Status::Contacts(_)) && result.is_ok() {
+            return;
+        }
+        if !matches!(
+            state,
+            Status::Ended(_)
+                | Status::Unlinked
+                | Status::Locked
+                | Status::Replaced
+                | Status::Failed(_)
+        ) {
+            *state = if result.is_ok() {
+                Status::Closed
+            } else {
+                Status::Failed(match state {
+                    Status::Connecting | Status::Qr(..) => "connection_failed",
+                    Status::Ready(_) => "session_lost",
+                    Status::Dialing | Status::Answered => "call_disconnected",
+                    _ => "worker_failed",
+                })
+            };
+        }
+    });
+}
+
 impl Session {
+    fn channels(allow_command: bool, stop: CancellationToken) -> (Self, Worker) {
+        let (tx, status) = watch::channel(Status::Connecting);
+        let (target, command) = oneshot::channel();
+        let (mic, source) = async_channel::bounded(1);
+        let (sink, speaker) = async_channel::bounded(8);
+        let worker = Worker {
+            status: tx,
+            command,
+            device_name: String::new(),
+            text: None,
+            mic: source,
+            speaker: sink,
+            stop: stop.clone(),
+        };
+        let session = Self {
+            status,
+            command: Mutex::new(allow_command.then_some(target)),
+            mic,
+            speaker,
+            stop,
+            worker: None,
+            text: None,
+        };
+        (session, worker)
+    }
+
+    fn messaging(&self) -> PyResult<&text::Endpoint> {
+        self.text
+            .as_ref()
+            .filter(|_| self.state() == "ready" && !self.stop.is_cancelled())
+            .ok_or_else(|| PyRuntimeError::new_err("WhatsApp text is not ready"))
+    }
+
     fn send(&self, command: Command) -> PyResult<()> {
         if self.state() != "ready" || self.stop.is_cancelled() {
             return Err(PyRuntimeError::new_err("WhatsApp not ready"));
@@ -583,6 +685,8 @@ impl Drop for Session {
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<text::IncomingText>()?;
+    module.add_class::<text::PendingText>()?;
     module.add_class::<Session>()
 }
 

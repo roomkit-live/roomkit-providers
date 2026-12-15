@@ -7,7 +7,7 @@ on WhatsApp. International numbers cannot route calls to the public phone
 network through WhatsApp.
 
 This guide records the offline experiment and dependency choices from
-14 December 2026. It also outlines possible Rust and messaging work.
+14 December 2026. It also outlines the remaining work for a Rust application.
 
 ## Run the experiment
 
@@ -124,7 +124,7 @@ PCM to RoomKit and feeds [Opus](https://github.com/oxidezap/whatsapp-rust/blob/7
 960 samples every 60 ms. Check the first syllable, pauses and interruptions
 on a real handset.
 
-## Possible Rust and messaging extensions
+## Text and possible Rust extensions
 
 A native Rust application could share an `Arc<Client>` for messaging and
 calls on the same account. Implement `roomkit::voice::VoiceBackend` following
@@ -132,10 +132,11 @@ the [WebRTC backend](../../crates/roomkit-providers-webrtc/src/lib.rs).
 The host would implement [TelephonyBackend](https://github.com/roomkit-live/roomkit-tools/blob/4f0c09cdc379764fba8ac8daa007af9bbbb01cd6/crates/roomkit-tools-telephony/src/lib.rs)
 and own the contacts, approval, call registry, agent mission and report.
 
-For messaging, preserve the split between the Python [neonize source](https://github.com/roomkit-live/roomkit/blob/1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f/src/roomkit/sources/neonize.py)
+The [text binding](../../bindings/whatsapp-personal/README.md#text-in-roomkit)
+preserves the split between the Python [neonize source](https://github.com/roomkit-live/roomkit/blob/1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f/src/roomkit/sources/neonize.py)
 and [outbound provider](https://github.com/roomkit-live/roomkit/blob/1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f/src/roomkit/providers/whatsapp/personal.py).
 The Rust core already covers [direct and group routing](https://github.com/roomkit-live/roomkit-rs/blob/2a58f6009bebea143b45ccd1486875e5cee7b1ef/crates/roomkit/tests/routing.rs#L1181-L1210)
-for `WHATSAPP_PERSONAL`. A port would need a `WhatsAppProvider` trait,
+for `WHATSAPP_PERSONAL`. A native Rust port would need a `WhatsAppProvider` trait,
 a [TransportProvider](https://github.com/roomkit-live/roomkit-rs/blob/2a58f6009bebea143b45ccd1486875e5cee7b1ef/crates/roomkit/src/transport/provider.rs)
 constructor, a channel factory and a `SourceProvider` using `EmitCallback::emit`.
 Preserve message IDs, filter echoes, keep `@lid` for unknown numbers and

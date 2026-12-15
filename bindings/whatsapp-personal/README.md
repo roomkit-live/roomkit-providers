@@ -1,6 +1,9 @@
-# WhatsApp Personal voice for RoomKit
+# WhatsApp Personal for RoomKit
 
-This experimental provider makes individual outgoing WhatsApp audio calls.
+This experimental provider sends and receives [text](#text-in-roomkit) and
+makes individual outgoing WhatsApp audio calls. RoomKit Assistant provides
+QR pairing, voice calls and [outgoing private texts](#send-from-roomkit-assistant).
+The [standalone test](#try-one-text) also exercises incoming text.
 It requires Python 3.12+, Rust 1.95+, a C compiler and CMake. The local build
 was tested on macOS arm64 with Python 3.12 and Rust 1.99.1.
 
@@ -94,17 +97,117 @@ or account secret goes into Assistant preferences. Historical message sync
 is disabled. Protect the directory and never share QR screenshots or the
 database in a bug report.
 
+## Send from RoomKit Assistant
+
+In **Settings → Integrations → Tools → Phone**, select **WhatsApp Personal**
+under **Configure service**. Link a test device as above. Enable **Allow
+WhatsApp messages** and keep **Send messages** on. Calls can stay off.
+Save and open a new conversation.
+
+Ask to send a specific text to a name or international number. The generic
+`send_message` tool opens one dialog with the exact text, account and matching
+numbers. Select **Send** on the intended recipient or cancel. An explicit
+service choice restricts the dialog to that service. An acknowledgement means
+the server accepted the text. Delivery and reading are unknown. If the result
+is uncertain, check the phone before requesting another send.
+
+Assistant uses `await device.send_text(number, body, can_send=allowed)` for
+one private number with a leading `+`. The optional synchronous callback
+checks authorization before opening the connection and again before sending.
+This path closes the session after the attempt. It starts no text source and
+forwards no incoming messages to Assistant. Replies stay in WhatsApp.
+
+## Try one text
+
+Link a dedicated test device as above. Stop other clients using that device
+directory before starting this separate process. From `bindings/whatsapp-personal`
+on macOS, run the following command for an Assistant link.
+
+```sh
+uv run --no-project --python 3.12 --with . python examples/text.py \
+  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal"
+```
+
+On Linux the default directory is `~/.local/share/roomkit-assistant/whatsapp-personal`.
+The [example](examples/text.py) prompts for an international number and
+message, then shows both and the linked account suffix. Type `SEND` to
+connect and send once. Any other answer cancels before connecting.
+Use a private terminal. After WhatsApp acknowledges the send, the example
+prints the first new private text from that number within two minutes.
+If WhatsApp supplies only a hidden identifier, the example cannot match
+it to the approved number. The example never replies automatically.
+
+## Text in RoomKit
+
+Use the existing linked device with RoomKit's source and delivery APIs.
+This example assumes `kit` is a RoomKit instance and `directory` is the
+`Path` to the paired device. Register your room routing and authorization
+rules before attaching the source.
+
+```python
+from roomkit_providers_whatsapp_personal import (
+    WhatsAppDevice,
+    WhatsAppPersonalProvider,
+    WhatsAppPersonalSourceProvider,
+)
+
+device = WhatsAppDevice(directory)
+source = WhatsAppPersonalSourceProvider(device, channel_id="wa")
+provider = WhatsAppPersonalProvider(source)
+kit.register_channel(provider.channel())
+await kit.attach_source("wa", source, auto_restart=False)
+
+# When finished, release the connection and device lock.
+await kit.detach_source("wa")
+```
+
+- The source starts listening only when explicitly started or attached.
+  It receives private texts for the linked account, including pending
+  deliveries during login. History sync is disabled. Messages entering a
+  room can be stored or reach its agents. Restrict senders and tools in the
+  host before exposing a personal account to an agent.
+- The source emits `InboundMessage` with the original text, WhatsApp message
+  ID, sender, chat and a deduplication key. It skips messages from this
+  account, edits, statuses, media and reactions. Known phone numbers use
+  E.164. With no phone number, the full `@lid` stays routable.
+- Pass `groups=True` to the source to receive and send group texts as
+  well. RoomKit uses `group_jid` for the group conversation and replies
+  there. The participant remains the sender. Group members' private chats
+  have separate rooms.
+- `provider.channel()` uses the WhatsApp Personal channel type with text
+  capabilities. The standard `WhatsAppPersonalChannel("wa", provider=provider)`
+  also accepts this provider, but advertises additional media types.
+  `provider.send(event, to)` handles plain text and the text of rich content.
+  For a direct, host-approved send after the source reaches `CONNECTED`,
+  use `await source.send_text(to, body)`. The host controls approvals.
+- A successful `ProviderResult` includes the WhatsApp message ID and
+  `metadata["status"]`. `acknowledged` confirms server acceptance.
+  `acknowledged_partial` means some recipient devices were skipped during
+  encryption. Neither proves handset delivery or reading. A missing ACK
+  yields `whatsapp_unconfirmed`. The message may still arrive. No failure
+  triggers an automatic resend.
+- The SDK feeds a bounded, in-memory inbox of 256 texts. Slow consumers
+  can lose messages. Overflow ends the source with an error after the
+  queue drains. The provider has no durable replay queue.
+- Pass the **same** `WhatsAppDevice` instance to the voice backend or
+  `load_contacts()` while the text source is connected. One call or
+  lookup can borrow that connection at a time. Hanging up keeps text
+  active. Stopping the source also ends any borrowed call. Separate
+  processes and device instances still respect the exclusive file lock.
+
 ## Integration boundary
 
 - The Python package `roomkit_providers_whatsapp_personal` exposes
-  `WhatsAppDevice`, `Pairing` and `WhatsAppVoiceBackend`. The PyO3 extension
+  `WhatsAppDevice`, `Pairing`, `WhatsAppVoiceBackend`,
+  `WhatsAppPersonalSourceProvider` and `WhatsAppPersonalProvider`.
+  The PyO3 extension
   owns the Tokio worker, SDK, SQLite session, call handle and bounded PCM
   channels. An exclusive file lock prevents simultaneous use of a device.
 - Assistant owns the directory of contacts, selected agent, owner consent and
   reports. Its `telephony_call` tool accepts an optional `service` of
   `whatsapp` or `sip`. The host authorizes the service and destination together.
   WhatsApp calls cannot specify a JID, transfer a call or send keypad tones. There is no
-  inbound handler, PSTN route, SIP fallback or automatic redial.
+  inbound call handler, PSTN route, SIP fallback or automatic redial.
 - Call requests go directly to `telephony_call`. When contact search is
   enabled, opening a name search loads a WhatsApp contact snapshot into
   local memory once per conversation. This can connect to WhatsApp before
@@ -154,7 +257,7 @@ and telephony integration tests.
 
 ```sh
 QT_QPA_PLATFORM=offscreen uv run --no-sync --with ../roomkit-tools \
-  --with ../roomkit-providers/bindings/whatsapp-personal python -m pytest -q tests/test_phone_whatsapp.py
+  --with ../roomkit-providers/bindings/whatsapp-personal python -m pytest -q tests/test_phone_whatsapp.py tests/test_send_message.py
 ```
 
 The production and test dependency entries in [Cargo.toml](Cargo.toml) pin

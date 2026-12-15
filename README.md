@@ -19,9 +19,11 @@ and, behind a Python binding, for RoomKit's Python.
 > [changelog](CHANGELOG.md) says what exists; the rest of this page says
 > where the project is going.
 
-The experimental [WhatsApp Personal voice provider](bindings/whatsapp-personal/README.md)
-supports QR linking and outgoing calls from RoomKit Assistant. It builds as a
-separate optional Python package.
+The experimental [WhatsApp Personal provider](bindings/whatsapp-personal/README.md)
+supports QR linking, outgoing calls and [private text sends](bindings/whatsapp-personal/README.md#send-from-roomkit-assistant)
+from RoomKit Assistant. Its optional
+Python package also provides [two-way text for RoomKit](bindings/whatsapp-personal/README.md#text-in-roomkit),
+with group chats enabled on request.
 
 For local GGUF inference, the [managed llama.cpp provider](crates/roomkit-providers-llamacpp/README.md)
 installs the pinned server or runs an explicit binary. In Python, import

@@ -1,0 +1,203 @@
+"""RoomKit text transport for an explicitly opened WhatsApp linked device."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+
+from roomkit.channels.transport import TransportChannel
+from roomkit.models.channel import ChannelCapabilities
+from roomkit.models.delivery import InboundMessage, ProviderResult
+from roomkit.models.enums import ChannelType
+from roomkit.models.event import RichContent, RoomEvent, TextContent
+from roomkit.providers.http_errors import final_refusal
+from roomkit.providers.whatsapp.base import WhatsAppProvider
+from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
+
+from ._native import IncomingText, PendingText, Session
+from .device import WhatsAppDevice
+
+
+def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
+    return InboundMessage(
+        channel_id=channel_id,
+        sender_id=message.sender_id,
+        external_id=message.message_id,
+        provider_message_id=message.message_id,
+        idempotency_key=f"{message.chat_jid}:{message.raw_jid}:{message.message_id}",
+        content=TextContent(body=message.body),
+        metadata={
+            "raw_jid": message.raw_jid,
+            "chat_jid": message.chat_jid,
+            "chat_id": message.chat_jid.partition("@")[0],
+            "group_jid": message.chat_jid if message.is_group else "",
+            "is_from_me": False,
+            "is_group": message.is_group,
+            "push_name": message.push_name,
+            "timestamp": str(message.timestamp),
+        },
+    )
+
+
+def _refuse(reason: str) -> ProviderResult:
+    return final_refusal(reason, result_cls=ProviderResult)
+
+
+async def _await_send(
+    pending: PendingText, stopped: Callable[[], bool] | None = None
+) -> ProviderResult:
+    try:
+        async with asyncio.timeout(35):
+            while (outcome := pending.poll()) is None:  # noqa: ASYNC110 - native worker
+                if stopped is not None and stopped():
+                    return _refuse("whatsapp_unconfirmed")
+                await asyncio.sleep(0.02)
+    except TimeoutError:
+        return _refuse("whatsapp_unconfirmed")
+    finally:
+        pending.cancel()
+    status, message_id = outcome
+    if not message_id or status not in ("acknowledged", "acknowledged_partial"):
+        return _refuse(f"whatsapp_{status}")
+    return ProviderResult(
+        success=True,
+        provider_message_id=message_id,
+        metadata={"sent_message_ids": [message_id], "status": status},
+    )
+
+
+class WhatsAppPersonalSourceProvider(BaseSourceProvider):
+    """Receive private texts and, when enabled, group texts on a linked account."""
+
+    def __init__(
+        self,
+        device: WhatsAppDevice,
+        channel_id: str = "whatsapp-personal",
+        *,
+        groups: bool = False,
+    ) -> None:
+        super().__init__()
+        self.channel_id = channel_id
+        self._device = device
+        self._groups = groups
+        self._session: Session | None = None
+        self._listener: asyncio.Task[None] | None = None
+        self._closed = asyncio.Event()
+        self._closed.set()
+
+    @property
+    def name(self) -> str:
+        return f"whatsapp-personal:{self.channel_id}"
+
+    async def start(self, emit: EmitCallback) -> None:
+        """Run until stopped. Joining a source never creates or replaces a link."""
+        if not self._closed.is_set():
+            raise RuntimeError("WhatsApp source already running")
+        self._closed.clear()
+        self._reset_stop()
+        self._set_status(SourceStatus.CONNECTING)
+        try:
+            self._session = self._device._start_text(self._groups)
+            self._listener = asyncio.create_task(self._listen(self._session, emit))
+            await self._listener
+        except asyncio.CancelledError:
+            if not self._should_stop():
+                raise
+        except Exception:
+            # An exception from the SDK, storage or the host's emit callback
+            # can carry private data. Keep it out of RoomKit lifecycle logs.
+            failure = self._session.failure if self._session else None
+            error = f"WhatsApp text source failed ({failure or 'unavailable'})"
+            self._set_status(SourceStatus.ERROR, error)
+            raise RuntimeError(error) from None
+        finally:
+            self._listener = None
+            session, self._session = self._session, None
+            try:
+                if session is not None:
+                    session.close()
+                    try:
+                        async with asyncio.timeout(20):
+                            while not session.finished:  # noqa: ASYNC110 - native worker
+                                await asyncio.sleep(0.02)
+                    finally:
+                        self._device._release_text(session)
+            finally:
+                if self.status != SourceStatus.ERROR:
+                    self._set_status(SourceStatus.STOPPED)
+                self._closed.set()
+
+    async def _listen(self, session: Session, emit: EmitCallback) -> None:
+        while not self._should_stop():
+            state = session.state
+            if state == "ready":
+                if self.status != SourceStatus.CONNECTED:
+                    self._set_status(SourceStatus.CONNECTED)
+                if message := session.read_text():
+                    await emit(_inbound(self.channel_id, message))
+                    self._record_message()
+                    continue
+            elif state == "reconnecting":
+                if self.status != SourceStatus.RECONNECTING:
+                    self._set_status(SourceStatus.RECONNECTING)
+            elif state != "connecting":
+                raise RuntimeError("WhatsApp session ended")
+            await asyncio.sleep(0.05)
+
+    async def stop(self) -> None:
+        """Stop receiving, cancel pending work and let the SDK flush the link."""
+        self._stop_event.set()
+        if self._listener is asyncio.current_task():
+            return
+        if self._listener is not None:
+            self._listener.cancel()
+        await self._closed.wait()
+        self._set_status(SourceStatus.STOPPED)
+
+    async def send_text(self, to: str, body: str) -> ProviderResult:
+        """Submit one text and wait for WhatsApp's matching server acknowledgement."""
+        if not body.strip():
+            return _refuse("empty_message")
+        session = self._session
+        if session is None or self.status != SourceStatus.CONNECTED or self._should_stop():
+            return _refuse("whatsapp_disconnected")
+        try:
+            pending = session.send_text(to, body)
+        except ValueError:
+            return _refuse("invalid_recipient")
+        except RuntimeError:
+            return _refuse("whatsapp_unavailable")
+        return await _await_send(
+            pending, lambda: self._session is not session or self._should_stop()
+        )
+
+
+class WhatsAppPersonalProvider(WhatsAppProvider):
+    """Outbound RoomKit provider. The paired source owns the connection."""
+
+    def __init__(self, source: WhatsAppPersonalSourceProvider) -> None:
+        self._source = source
+
+    @property
+    def name(self) -> str:
+        return "whatsapp-personal"
+
+    def channel(self, *, default_country_code: str | None = None) -> TransportChannel:
+        """Use RoomKit's WhatsApp Personal routing with only text capabilities."""
+        return TransportChannel(
+            self._source.channel_id,
+            ChannelType.WHATSAPP_PERSONAL,
+            provider=self,
+            capabilities=ChannelCapabilities(max_length=4096),
+            country_code=default_country_code,
+        )
+
+    async def send(self, event: RoomEvent, to: str) -> ProviderResult:
+        content = event.content
+        if isinstance(content, TextContent):
+            body = content.body
+        elif isinstance(content, RichContent):
+            body = content.plain_text or content.body
+        else:
+            return _refuse("unsupported_content")
+        return await self._source.send_text(to, body)

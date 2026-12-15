@@ -6,9 +6,11 @@ import asyncio
 import io
 import re
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 
 import segno
+from roomkit.models.delivery import ProviderResult
 
 from ._native import Session
 
@@ -18,6 +20,7 @@ class WhatsAppDevice:
 
     def __init__(self, directory: Path, *, device_name: str = "RoomKit") -> None:
         self._device_name = device_name
+        self._text: Session | None = None
         self._contacts: list[tuple[str, str]] | None = None
         self.directory = directory
         self._marker = directory / "account"
@@ -38,10 +41,76 @@ class WhatsAppDevice:
         self.directory.chmod(0o700)
         return Pairing(self, Session(self.directory, device_name=self._device_name))
 
-    def connect(self) -> Session:
+    def _linked_account(self) -> str:
         if not self.account or WhatsAppDevice(self.directory).account != self.account:
             raise RuntimeError("Link the WhatsApp account again")
-        return Session(self.directory, self.account, device_name=self._device_name)
+        return self.account
+
+    def connect(self) -> Session:
+        """Open one call or contact lookup, sharing a running text connection."""
+        account = self._linked_account()
+        if self._text is not None:
+            if self._text.account != account:
+                raise RuntimeError("Check the WhatsApp link")
+            return self._text.open_line()
+        return Session(self.directory, account, device_name=self._device_name)
+
+    async def send_text(
+        self, to: str, body: str, *, can_send: Callable[[], bool] | None = None
+    ) -> ProviderResult:
+        """Send one private text without starting an inbound source.
+
+        The host can revoke its approval while the device reconnects. Recheck
+        immediately before passing the exact approved text to the SDK.
+        """
+        from .text import _await_send, _refuse
+
+        if not re.fullmatch(r"\+[1-9][0-9]{1,14}", to):
+            return _refuse("invalid_recipient")
+        if not body.strip():
+            return _refuse("empty_message")
+        if can_send is not None and not can_send():
+            return _refuse("access_ended")
+        try:
+            session = self.connect()
+        except (OSError, ValueError, RuntimeError):
+            return _refuse("whatsapp_unavailable")
+        try:
+            async with asyncio.timeout(45):
+                while session.state == "connecting":  # noqa: ASYNC110 - native worker
+                    await asyncio.sleep(0.05)
+            if session.state != "ready" or session.account != self._linked_account():
+                return _refuse("whatsapp_disconnected")
+            if can_send is not None and not can_send():
+                return _refuse("access_ended")
+            pending = session.send_text_once(to, body)
+            return await _await_send(pending)
+        except (OSError, ValueError, RuntimeError, TimeoutError):
+            return _refuse("whatsapp_unavailable")
+        finally:
+            session.close()
+            # Once acknowledged, a slow SQLite flush doesn't undo the send.
+            try:
+                async with asyncio.timeout(20):
+                    while not session.finished:  # noqa: ASYNC110 - native worker
+                        await asyncio.sleep(0.02)
+            except TimeoutError:
+                pass
+
+    def _start_text(self, groups: bool) -> Session:
+        if self._text is not None:
+            raise RuntimeError("WhatsApp text source already running")
+        self._text = Session(
+            self.directory,
+            self._linked_account(),
+            device_name=self._device_name,
+            text_groups=groups,
+        )
+        return self._text
+
+    def _release_text(self, session: Session) -> None:
+        if self._text is session:
+            self._text = None
 
     @property
     def contacts_loaded(self) -> bool:
