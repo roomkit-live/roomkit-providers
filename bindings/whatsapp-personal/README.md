@@ -11,11 +11,14 @@ follow the voice model settings in Assistant.
 
 ## Try it in RoomKit Assistant
 
-With the two repositories side by side and the Assistant development
-environment already set up, run this from the Assistant checkout.
+Check out `roomkit-assistant`, `roomkit-tools` and `roomkit-providers` side
+by side and set up the Assistant development environment. Use the
+`roomkit-tools` checkout for its telephony adapters. The published 0.4.0
+package lacks those adapters. Run this from the Assistant checkout.
 
 ```sh
-uv run --no-sync --with ../roomkit-providers/bindings/whatsapp-personal python -m roomkit_assistant
+uv run --no-sync --with ../roomkit-tools \
+  --with ../roomkit-providers/bindings/whatsapp-personal python -m roomkit_assistant
 ```
 
 The first run builds the extension. The extra package is scoped to this
@@ -26,7 +29,7 @@ To also use SIP in the same conversation with the local RoomKit checkout,
 launch from the Assistant directory with both sets of dependencies.
 
 ```sh
-PYTHONPATH=../roomkit/src uv run --no-sync \
+PYTHONPATH=../roomkit/src uv run --no-sync --with ../roomkit-tools \
   --with ../roomkit-providers/bindings/whatsapp-personal \
   --with 'aiosipua[rtp]>=0.7.1' --with 'aiortp[g722]>=0.8.0' \
   python -m roomkit_assistant
@@ -150,7 +153,8 @@ From the Assistant checkout with its test dependencies installed, run the UI
 and telephony integration tests.
 
 ```sh
-QT_QPA_PLATFORM=offscreen uv run --no-sync --with ../roomkit-providers/bindings/whatsapp-personal python -m pytest -q tests/test_phone_whatsapp.py
+QT_QPA_PLATFORM=offscreen uv run --no-sync --with ../roomkit-tools \
+  --with ../roomkit-providers/bindings/whatsapp-personal python -m pytest -q tests/test_phone_whatsapp.py
 ```
 
 The production and test dependency entries in [Cargo.toml](Cargo.toml) pin
