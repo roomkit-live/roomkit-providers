@@ -97,7 +97,7 @@ class WhatsAppDevice:
             except TimeoutError:
                 pass
 
-    def _start_text(self, groups: bool) -> Session:
+    def _start_text(self, *, groups: bool, live_only: bool) -> Session:
         if self._text is not None:
             raise RuntimeError("WhatsApp text source already running")
         self._text = Session(
@@ -105,6 +105,7 @@ class WhatsAppDevice:
             self._linked_account(),
             device_name=self._device_name,
             text_groups=groups,
+            live_only=live_only,
         )
         return self._text
 

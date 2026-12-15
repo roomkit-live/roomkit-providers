@@ -31,7 +31,7 @@ use whatsapp_rust::{
     wacore::types::events::ConnectFailureReason,
 };
 
-pub use text::{IncomingText, PendingText};
+pub use text::{IncomingText, PendingText, TextOptions};
 
 /// Errors returned before an operation is accepted. Later failures are
 /// reported by [`Session::failure`] or [`PendingText::poll`].
@@ -451,7 +451,29 @@ impl Session {
         device_name: &str,
         text_groups: Option<bool>,
     ) -> Result<Self, Error> {
-        if text_groups.is_some() && account.is_none() {
+        Self::open(
+            directory,
+            account,
+            device_name,
+            text_groups.map(|groups| TextOptions {
+                groups,
+                ..TextOptions::default()
+            }),
+        )
+    }
+
+    /// Open a session with explicit text options. Use `None` for pairing or
+    /// a single outgoing operation without a message subscription.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid mode, an unavailable directory or a busy device.
+    pub fn open(
+        directory: &Path,
+        account: Option<String>,
+        device_name: &str,
+        text: Option<TextOptions>,
+    ) -> Result<Self, Error> {
+        if text.is_some() && account.is_none() {
             return Err(Error::Invalid("Link WhatsApp before enabling text"));
         }
         let lock = File::options()
@@ -467,12 +489,12 @@ impl Session {
             .into_string()
             .map_err(|_| Error::Invalid("Invalid device path"))?;
         let (mut session, mut worker) = Self::channels(
-            account.is_some() && text_groups.is_none(),
+            account.is_some() && text.is_none(),
             CancellationToken::new(),
         );
         worker.device_name = device_name.into();
-        if let Some(groups) = text_groups {
-            let (endpoint, service) = text::open(groups);
+        if let Some(options) = text {
+            let (endpoint, service) = text::open(options);
             session.text = Some(endpoint);
             worker.text = Some(service);
         }

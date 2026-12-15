@@ -39,6 +39,7 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "group_jid": message.chat_jid if message.is_group else "",
             "is_from_me": False,
             "is_group": message.is_group,
+            "is_offline": message.is_offline,
             "push_name": message.push_name,
             "timestamp": str(message.timestamp),
         },
@@ -73,7 +74,11 @@ async def _await_send(
 
 
 class WhatsAppPersonalSourceProvider(BaseSourceProvider):
-    """Receive private texts and, when enabled, group texts on a linked account."""
+    """Receive private texts and, when enabled, group texts on a linked account.
+
+    Pending deliveries are included by default. With `live_only=True`, the
+    native inbox ignores texts WhatsApp marks as offline on every connection.
+    """
 
     def __init__(
         self,
@@ -81,11 +86,13 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         channel_id: str = "whatsapp-personal",
         *,
         groups: bool = False,
+        live_only: bool = False,
     ) -> None:
         super().__init__()
         self.channel_id = channel_id
         self._device = device
         self._groups = groups
+        self._live_only = live_only
         self._session: Session | None = None
         self._listener: asyncio.Task[None] | None = None
         self._closed = asyncio.Event()
@@ -103,7 +110,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self._reset_stop()
         self._set_status(SourceStatus.CONNECTING)
         try:
-            self._session = self._device._start_text(self._groups)
+            self._session = self._device._start_text(groups=self._groups, live_only=self._live_only)
             self._listener = asyncio.create_task(self._listen(self._session, emit))
             await self._listener
         except asyncio.CancelledError:

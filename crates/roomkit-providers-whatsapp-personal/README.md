@@ -11,6 +11,13 @@ A text service can lend a line for a call or a contact lookup. A one-off send
 does not subscribe to incoming messages. Treat the QR payload, database, contact
 list and transcripts as private.
 
+For a linked device, `Session::open` with `Some(TextOptions::default())`
+receives private texts including pending deliveries. Set `live_only` to
+ignore texts marked offline before they enter the inbox. `Session::read_text`
+returns an `IncomingText` with the sender, chat, message ID, timestamp,
+offline flag and body. The [receive-only example](../../guide/whatsapp-personal/python.md#receive-private-texts)
+uses the same inbox through the Python binding.
+
 The [Python binding and Assistant setup](../../guide/whatsapp-personal/python.md)
 use this crate through the shared `roomkit-providers` package. The Rust provider builds
 without Python and shares the main workspace's RTC stack with

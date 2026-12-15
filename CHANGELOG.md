@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal exposes the offline delivery flag on incoming texts.
+  Set `live_only=True` on `WhatsAppPersonalSourceProvider` to skip pending
+  deliveries during login and reconnects. The [standalone listener](guide/whatsapp-personal/python.md#receive-private-texts)
+  can receive private texts without sending a message or running an agent.
+
 ## 0.1.0a1 — 2026-12-15
 
 The first Python alpha packages AI, messaging and voice providers in one

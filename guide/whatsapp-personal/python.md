@@ -5,7 +5,8 @@ WhatsApp Personal ships in `roomkit-providers`. The
 sends and receives [text](#text-in-roomkit) and
 makes individual outgoing WhatsApp audio calls. RoomKit Assistant provides
 QR pairing, voice calls and [outgoing private texts](#send-from-roomkit-assistant).
-The [standalone test](#try-one-text) also exercises incoming text.
+The [standalone listener](#receive-private-texts) exercises incoming text
+independently of Assistant.
 The package requires Python 3.12 or newer. Building from source requires a C
 compiler, CMake and Rust 1.95 or newer (1.98 on Apple Silicon for Uzu).
 
@@ -16,13 +17,12 @@ follow the voice model settings in Assistant.
 
 ## Try it in RoomKit Assistant
 
-Check out `roomkit-assistant` and `roomkit-providers` side by side.
-From the Assistant checkout, use the shared Python package for both text
-and voice. The first run builds the native extension. Assistant uses
-`roomkit-tools` 0.5.0 or newer for telephony.
+RoomKit Assistant 0.7.0 includes `roomkit-providers` 0.1.0a1 with its
+`all` extra on CPython for Apple Silicon (macOS 26+) and Linux x86_64
+(glibc 2.34+ for the wheel). Run the published app with uv.
 
 ```sh
-uv run --locked --extra all --with ../roomkit-providers python -m roomkit_assistant
+uv run --no-project --with 'roomkit-assistant[all]==0.7.0' python -m roomkit_assistant
 ```
 
 The SIP settings are independent. You can enable SIP and WhatsApp together.
@@ -105,6 +105,29 @@ checks authorization before opening the connection and again before sending.
 This path closes the session after the attempt. It starts no text source and
 forwards no incoming messages to Assistant. Replies stay in WhatsApp.
 
+## Receive private texts
+
+The published 0.1.0a1 source already receives messages. The `--listen`
+example, `live_only` option and `is_offline` metadata below use the current
+checkout. Link a dedicated test device and close any other process using
+its directory. On macOS, run this from the `roomkit-providers` root.
+
+```sh
+uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
+  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" --listen
+```
+
+On Linux use `"$HOME/.local/share/roomkit-assistant/whatsapp-personal"`.
+Wait for the listening prompt, then send a private text from a second
+account. The example reports the text length. Add `--show-text` to display
+the body in a private terminal. Press Ctrl+C to release the device.
+
+The listener calls `source.start(receive)` directly. Its callback receives
+a RoomKit `InboundMessage`. It creates no room, runs no agent and sends no
+reply. It excludes groups, the linked account's own messages and texts
+WhatsApp marks as offline. Filtering is local to this device. A skipped
+delivery may no longer be pending the next time the device connects.
+
 ## Try one text
 
 Link a dedicated test device as above. Stop other clients using that device
@@ -154,6 +177,12 @@ await kit.detach_source("wa")
   deliveries during login. History sync is disabled. Messages entering a
   room can be stored or reach its agents. Restrict senders and tools in the
   host before exposing a personal account to an agent.
+- Each text carries a boolean `metadata["is_offline"]` from WhatsApp.
+  To ignore pending deliveries, construct the source with `live_only=True`.
+  The Rust provider applies this filter before enqueuing messages on every
+  connection. The flag describes delivery from the offline queue. It does
+  not guarantee freshness or uniqueness. RoomKit still uses the same
+  idempotency key for a message delivered again.
 - The source emits `InboundMessage` with the original text, WhatsApp message
   ID, sender, chat and a deduplication key. It skips messages from this
   account, edits, statuses, media and reactions. Known phone numbers use

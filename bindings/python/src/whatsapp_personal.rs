@@ -41,6 +41,10 @@ impl IncomingText {
         self.0.is_group
     }
     #[getter]
+    fn is_offline(&self) -> bool {
+        self.0.is_offline
+    }
+    #[getter]
     fn message_id(&self) -> &str {
         &self.0.message_id
     }
@@ -89,14 +93,16 @@ impl Session {
         clippy::needless_pass_by_value,
         reason = "PyO3 extracts a Python path as an owned PathBuf"
     )]
-    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None))]
+    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None, live_only=false))]
     fn new(
         directory: std::path::PathBuf,
         account: Option<String>,
         device_name: &str,
         text_groups: Option<bool>,
+        live_only: bool,
     ) -> PyResult<Self> {
-        provider::Session::new(&directory, account, device_name, text_groups)
+        let text = text_groups.map(|groups| provider::TextOptions { groups, live_only });
+        provider::Session::open(&directory, account, device_name, text)
             .map(Self)
             .map_err(to_python)
     }

@@ -64,6 +64,15 @@ fn sender_id(sender: &Jid, alt: Option<&Jid>) -> Option<String> {
     Some(sender.to_non_ad().to_string())
 }
 
+/// Select which incoming messages enter the linked device's inbox.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TextOptions {
+    /// Enable group chats for both receiving and sending.
+    pub groups: bool,
+    /// Ignore messages marked offline by `WhatsApp`, including on reconnection.
+    pub live_only: bool,
+}
+
 /// A received text with its original routing information.
 pub struct IncomingText {
     /// Normalized sender identifier.
@@ -74,6 +83,8 @@ pub struct IncomingText {
     pub chat_jid: String,
     /// Whether the chat is a group.
     pub is_group: bool,
+    /// Whether `WhatsApp` delivered the message from its offline queue.
+    pub is_offline: bool,
     /// `WhatsApp` message identifier.
     pub message_id: String,
     /// Message time in Unix seconds.
@@ -141,6 +152,7 @@ fn incoming(item: &InboundMessage, groups: bool) -> Option<IncomingText> {
         raw_jid: sender.to_string(),
         chat_jid: chat.to_string(),
         is_group,
+        is_offline: info.is_offline,
         message_id: info.id.to_string(),
         timestamp: info.timestamp.as_secs(),
         push_name: info.push_name.to_string(),
@@ -149,7 +161,7 @@ fn incoming(item: &InboundMessage, groups: bool) -> Option<IncomingText> {
 }
 
 pub(super) struct Inbox {
-    groups: bool,
+    options: TextOptions,
     incoming: Sender<IncomingText>,
 }
 
@@ -163,7 +175,12 @@ impl EventHandler for Inbox {
             return;
         };
         for item in batch {
-            if let Some(text) = incoming(item, self.groups)
+            // Batch origin describes how the SDK grouped deliveries. Only the
+            // per-message flag tells us whether WhatsApp queued this text.
+            if self.options.live_only && item.info.is_offline {
+                continue;
+            }
+            if let Some(text) = incoming(item, self.options.groups)
                 && self.incoming.try_send(text).is_err()
             {
                 // Never stall the SDK event loop. Report overload once the
@@ -295,14 +312,14 @@ pub(super) struct Service {
     lines: Receiver<(Worker, OwnedSemaphorePermit)>,
 }
 
-pub(super) fn open(groups: bool) -> (Endpoint, Service) {
+pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
     let (tx, incoming) = async_channel::bounded(256);
     let (requests, rx) = async_channel::bounded(8);
     let (lines, calls) = async_channel::bounded(1);
     let client = Arc::new(OnceLock::new());
     (
         Endpoint {
-            groups,
+            groups: options.groups,
             client: Arc::clone(&client),
             incoming,
             requests,
@@ -312,7 +329,7 @@ pub(super) fn open(groups: bool) -> (Endpoint, Service) {
         Service {
             client,
             inbox: Arc::new(Inbox {
-                groups,
+                options,
                 incoming: tx,
             }),
             requests: rx,
@@ -467,9 +484,13 @@ mod tests {
 
     #[test]
     fn sdk_batch_preserves_order_sender_and_group_without_own_echo() {
-        let (endpoint, service) = open(true);
+        let (endpoint, service) = open(TextOptions {
+            groups: true,
+            ..TextOptions::default()
+        });
         let mut group = direct();
         group.id = "WA2".into();
+        group.is_offline = true;
         group.source.chat = Jid::group("123-456");
         group.source.sender_alt = Some(Jid::pn("12025550123"));
         group.source.is_group = true;
@@ -497,13 +518,47 @@ mod tests {
         assert_eq!(first.push_name, "Chloé");
         assert_eq!(first.message_id, "WA1");
         assert!(!first.is_group);
+        assert!(!first.is_offline);
         let second = endpoint.read().unwrap().unwrap();
         assert_eq!(second.message_id, "WA2");
         assert_eq!(second.body, "réponse");
         assert_eq!(second.raw_jid, first.raw_jid);
         assert_eq!(second.sender_id, "+12025550123");
         assert!(second.is_group);
+        assert!(second.is_offline);
         assert_eq!(second.chat_jid, "123-456@g.us");
+        assert!(endpoint.read().unwrap().is_none());
+    }
+
+    #[test]
+    fn live_only_filters_each_delivery_before_it_can_fill_the_inbox() {
+        let (endpoint, service) = open(TextOptions {
+            live_only: true,
+            ..TextOptions::default()
+        });
+        let mut offline = direct();
+        offline.is_offline = true;
+        let pending = Arc::new(Event::Messages(
+            MessageBatch::builder()
+                .origin(BatchOrigin::Live)
+                .messages(Arc::from([received(offline.clone(), Message::text("old"))]))
+                .build(),
+        ));
+        // More than the entire inbox can arrive while the session starts.
+        for _ in 0..257 {
+            service.inbox.handle_event(Arc::clone(&pending));
+        }
+        let mixed = MessageBatch::builder()
+            .origin(BatchOrigin::OfflineDrain)
+            .messages(Arc::from([
+                received(offline, Message::text("pending")),
+                received(direct(), Message::text("new")),
+            ]))
+            .build();
+        service.inbox.handle_event(Arc::new(Event::Messages(mixed)));
+        let text = endpoint.read().unwrap().unwrap();
+        assert_eq!(text.body, "new");
+        assert!(!text.is_offline);
         assert!(endpoint.read().unwrap().is_none());
     }
 
@@ -662,7 +717,8 @@ mod tests {
         fixture.cache_peer_phone("12025550123").await;
         let stop = CancellationToken::new();
         let (mut session, mut worker) = Session::channels(false, stop.clone());
-        let (endpoint, service) = open(false);
+        let (endpoint, service) = open(TextOptions::default());
+        let inbox = Arc::clone(&service.inbox);
         service.register(fixture.client());
         session.text = Some(endpoint);
         worker.text = Some(service);
@@ -682,6 +738,15 @@ mod tests {
             }
             assert_eq!(line.state(), "dialing");
             assert!(session.open_line().is_err());
+            let batch = MessageBatch::builder()
+                .origin(BatchOrigin::Live)
+                .messages(Arc::from([received(
+                    direct(),
+                    Message::text("while dialing"),
+                )]))
+                .build();
+            inbox.handle_event(Arc::new(Event::Messages(batch)));
+            assert_eq!(session.read_text().unwrap().unwrap().body, "while dialing");
             line.close();
             while !line.finished() {
                 tokio::task::yield_now().await;
