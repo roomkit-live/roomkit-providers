@@ -1,0 +1,26 @@
+# The SDK pins rtc-dtls 0.21.1, while the main WebRTC provider uses 0.21.2.
+[workspace]
+resolver = "3"
+
+[package]
+name = "roomkit-providers-whatsapp-personal"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[lib]
+name = "_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.30", features = ["abi3-py312"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio-util = "0.7"
+whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "7b0ba6296c61fd781ca1eba48f04b955132fd44c", default-features = false, features = ["sqlite-storage-bundled", "tokio-native", "tokio-transport", "ureq-client", "ring", "voip"] }
+
+[dev-dependencies]
+whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "7b0ba6296c61fd781ca1eba48f04b955132fd44c", default-features = false, features = ["test-support"] }
+
+[profile.dev]
+debug = 0

@@ -1,0 +1,28 @@
+# Isolate the experiment from the providers workspace and its WebRTC pins.
+[workspace]
+resolver = "3"
+
+[package]
+name = "roomkit-whatsapp-experiment"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[[test]]
+name = "offline"
+path = "offline.rs"
+
+[dev-dependencies]
+roomkit = { git = "https://github.com/roomkit-live/roomkit-rs", rev = "2a58f6009bebea143b45ccd1486875e5cee7b1ef" }
+roomkit-ai = { git = "https://github.com/roomkit-live/roomkit-rs", rev = "2a58f6009bebea143b45ccd1486875e5cee7b1ef" }
+roomkit-tools-roomkit = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "4f0c09cdc379764fba8ac8daa007af9bbbb01cd6", features = ["telephony"] }
+roomkit-tools-telephony = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "4f0c09cdc379764fba8ac8daa007af9bbbb01cd6" }
+roomkit-tools-core = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "4f0c09cdc379764fba8ac8daa007af9bbbb01cd6" }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
+tokio-util = "0.7"
+whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "7b0ba6296c61fd781ca1eba48f04b955132fd44c", default-features = false, features = ["voip", "test-support"] }
+
+[profile.dev]
+debug = 0

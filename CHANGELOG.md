@@ -5,6 +5,8 @@ nothing has been released yet.
 
 ## Unreleased
 
+- The experimental [WhatsApp Personal provider](bindings/whatsapp-personal/README.md) lets RoomKit Assistant link a device by QR code, search contacts and make individual audio calls. It builds as a separate Python extension.
+
 - Rust applications can connect a `ConferenceChannel` to LiveKit. The [provider guide](crates/roomkit-providers-livekit/README.md) covers credentials, participant permissions and a two-client audio check.
 
 - The local audio backend can lower the other applications while a session lasts (RoomKit's audio focus, RFC §12.13): `LocalAudioOptions::audio_focus` is requested under each session's id before its capture starts, and abandoned at its disconnect, when opening it failed, and at the backend's close. A lowering that fails fails no session. Without a focus nothing is lowered.
