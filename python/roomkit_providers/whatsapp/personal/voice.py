@@ -11,11 +11,15 @@ from collections.abc import AsyncIterator, Callable
 from typing import Any
 from uuid import uuid4
 
-from roomkit.core.callbacks import subscribe_callback
-from roomkit.voice.audio_frame import AudioFrame
-from roomkit.voice.backends.base import VoiceBackend
-from roomkit.voice.base import AudioChunk, VoiceCapability, VoiceSession, VoiceSessionState
-from roomkit.voice.pipeline.resampler.linear import LinearResamplerProvider
+from roomkit.voice import (
+    AudioChunk,
+    AudioFrame,
+    LinearResamplerProvider,
+    VoiceBackend,
+    VoiceCapability,
+    VoiceSession,
+    VoiceSessionState,
+)
 
 from ..._native import _WhatsAppSession as Session
 from .device import WhatsAppDevice
@@ -33,8 +37,19 @@ async def _wait_native(check: Callable[[], bool]) -> None:
         await asyncio.sleep(0.02)
 
 
-async def _notify(callbacks: list[Callable], *args: Any) -> None:
-    for callback in tuple(callbacks):
+def _subscribe(callbacks: dict[object, Callable], callback: Callable) -> Callable[[], None]:
+    # Each subscription owns its registration, even for a repeated callback.
+    key = object()
+    callbacks[key] = callback
+
+    def unsubscribe() -> None:
+        callbacks.pop(key, None)
+
+    return unsubscribe
+
+
+async def _notify(callbacks: dict[object, Callable], *args: Any) -> None:
+    for callback in tuple(callbacks.values()):
         result = callback(*args)
         if inspect.isawaitable(result):
             await result
@@ -55,9 +70,9 @@ class WhatsAppVoiceBackend(VoiceBackend):
         self._client: Session | None = None
         self._session: VoiceSession | None = None
         self._pump: asyncio.Task[None] | None = None
-        self._incoming: list[Callable] = []
-        self._played: list[Callable] = []
-        self._disconnected: list[Callable] = []
+        self._incoming: dict[object, Callable] = {}
+        self._played: dict[object, Callable] = {}
+        self._disconnected: dict[object, Callable] = {}
         self._out = bytearray()
         self._generation = 0
         self._drain_at = 0.0
@@ -84,17 +99,17 @@ class WhatsAppVoiceBackend(VoiceBackend):
         """The SDK has no incoming call handler on this outbound-only line."""
 
     def on_call_disconnected(self, callback: Callable) -> Callable[[], None]:
-        return subscribe_callback(self._disconnected, callback)
+        return _subscribe(self._disconnected, callback)
 
     on_client_disconnected = on_call_disconnected
 
     def on_audio_received(self, callback: Callable) -> Callable[[], None]:
-        return subscribe_callback(self._incoming, callback)
+        return _subscribe(self._incoming, callback)
 
     subscribe_audio_received = on_audio_received
 
     def on_audio_played(self, callback: Callable) -> Callable[[], None]:
-        return subscribe_callback(self._played, callback)
+        return _subscribe(self._played, callback)
 
     def get_codec_rate(self, session_id: str) -> int:
         return _RATE

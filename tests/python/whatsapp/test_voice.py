@@ -112,6 +112,21 @@ async def test_bidirectional_pcm_and_remote_disconnect(line):
     assert peer.numbers == [NUMBER]
 
 
+async def test_unsubscribe_removes_only_its_own_registration(line):
+    backend, peer = line
+    callback = Mock()
+    unsubscribe = backend.on_call_disconnected(callback)
+    backend.on_call_disconnected(callback)
+    unsubscribe()
+    unsubscribe()
+    ended = asyncio.Event()
+    backend.on_call_disconnected(lambda _: ended.set())
+    session = await backend.dial(**ARGS)
+    peer.state = "ended"
+    await asyncio.wait_for(ended.wait(), 1)
+    callback.assert_called_once_with(session)
+
+
 async def test_stream_resampling_and_interruption(line):
     backend, peer = line
     session = await backend.dial(**ARGS)

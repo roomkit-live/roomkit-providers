@@ -5,14 +5,18 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 
-from roomkit.channels.transport import TransportChannel
-from roomkit.models.channel import ChannelCapabilities
-from roomkit.models.delivery import InboundMessage, ProviderResult
-from roomkit.models.enums import ChannelType
-from roomkit.models.event import RichContent, RoomEvent, TextContent
-from roomkit.providers.http_errors import final_refusal
-from roomkit.providers.whatsapp.base import WhatsAppProvider
-from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
+from roomkit.channels import TransportChannel
+from roomkit.models import (
+    ChannelCapabilities,
+    ChannelType,
+    InboundMessage,
+    ProviderResult,
+    RichContent,
+    RoomEvent,
+    TextContent,
+)
+from roomkit.providers.whatsapp import WhatsAppProvider
+from roomkit.sources import BaseSourceProvider, EmitCallback, SourceStatus
 
 from ..._native import _WhatsAppIncomingText as IncomingText
 from ..._native import _WhatsAppPendingText as PendingText
@@ -42,7 +46,7 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
 
 
 def _refuse(reason: str) -> ProviderResult:
-    return final_refusal(reason, result_cls=ProviderResult)
+    return ProviderResult(success=False, error=reason, metadata={"retryable": False})
 
 
 async def _await_send(

@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import segno
-from roomkit.models.delivery import ProviderResult
+from roomkit.models import ProviderResult
 
 from ..._native import _WhatsAppSession as Session
 

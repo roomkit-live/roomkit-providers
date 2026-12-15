@@ -59,6 +59,24 @@ exclude = ["docs/**", "AGENTS.md"]
 # minimum when its provider is constructed.
 macos-deployment-target = "26.0"
 
+# Assistant can load a neighboring checkout with uv run --with ../roomkit-providers.
+# Refresh its cached wheel when the Python package or its Rust sources change.
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "README.md" },
+    { file = "Cargo.toml" },
+    { file = "bindings/python/Cargo.toml" },
+    { file = "bindings/python/Cargo.lock" },
+    { file = "bindings/python/src/**/*.rs" },
+    { file = "crates/*/Cargo.toml" },
+    { file = "crates/*/build.rs" },
+    { file = "crates/*/src/**/*" },
+    { file = "python/roomkit_providers/**/*.py" },
+    { file = "python/roomkit_providers/**/*.pyi" },
+    { file = "python/roomkit_providers/licenses/native_dependencies.txt" },
+]
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
