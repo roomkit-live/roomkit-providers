@@ -40,6 +40,7 @@ class Peer:
     def __init__(self):
         self.inbox = deque()
         self.sent = []
+        self.sent_event = asyncio.Event()
         self.pending = Mock()
         self.pending.poll.return_value = ("acknowledged", "WA-SENT")
         self.open_line = Mock()
@@ -49,6 +50,7 @@ class Peer:
 
     def send_text(self, to, body):
         self.sent.append((to, body))
+        self.sent_event.set()
         return self.pending
 
     def close(self):
@@ -188,7 +190,7 @@ async def test_cancelling_the_sender_drops_queued_work(running):
     source, peer, _ = running
     peer.pending.poll.return_value = None
     sender = asyncio.create_task(source.send_text(PHONE, "hello"))
-    await until(lambda: peer.sent)
+    await asyncio.wait_for(peer.sent_event.wait(), 3)
     sender.cancel()
     with pytest.raises(asyncio.CancelledError):
         await sender
@@ -259,11 +261,14 @@ async def test_roomkit_answers_each_private_sender_and_the_group_in_place(linked
 
     try:
         await kit.attach_source("wa", source, auto_restart=False)
-        for index, (sender, group) in enumerate(
-            [(PHONE, False), (PHONE, True), (LID, True), (LID, False)]
-        ):
-            peer.inbox.append(message(sender, group=group, message_id=f"in-{index}"))
-            await until(lambda i=index: len(peer.sent) > i)
+        # Allow for RoomKit's first room and agent initialization on a cold interpreter.
+        async with asyncio.timeout(30):
+            for index, (sender, group) in enumerate(
+                [(PHONE, False), (PHONE, True), (LID, True), (LID, False)]
+            ):
+                peer.sent_event.clear()
+                peer.inbox.append(message(sender, group=group, message_id=f"in-{index}"))
+                await peer.sent_event.wait()
         peer.inbox.append(message(LID, message_id="in-3"))
         async with asyncio.timeout(3):
             while (await source.healthcheck()).messages_received < 5:  # noqa: ASYNC110
@@ -292,7 +297,7 @@ async def test_example_sends_once_and_shows_only_a_new_private_reply(linked, cap
     previous.body = "earlier"
     peer.inbox.append(previous)
     task = asyncio.create_task(example["exchange"](device, PHONE, "hello"))
-    await until(lambda: peer.sent)
+    await asyncio.wait_for(peer.sent_event.wait(), 3)
     other = message(LID)
     other.body = "unrelated"
     peer.inbox.extend([other, message()])
