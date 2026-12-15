@@ -254,6 +254,8 @@ the Text chat model and keeps the conversation separate from desktop tools.
 
 ## Reply and link buttons
 
+Version 0.1.0a3 adds native reply and web link buttons for direct chats.
+
 For a direct chat, pass a RoomKit `RichContent` to the channel or to
 `source.send_rich`. Use the same button fields as Telegram. A button has
 `text` and either `callback_data` for a reply or `url` for a web link.

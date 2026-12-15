@@ -67,7 +67,7 @@ accepts Tilly, Reuben, Sterling, Russell, Toby, Harper, Marlowe, Brooklyn and Fr
 
 ## Python
 
-Install `roomkit-providers==0.1.0a2` with pip on CPython 3.12 or later.
+Install `roomkit-providers==0.1.0a3` with pip on CPython 3.12 or later.
 To build from source, use `make python-wheel PYTHON=python3.12`.
 The constructor also accepts RoomKit's own `PhononTTSConfig`.
 

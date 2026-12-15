@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.1.0a3 — 2026-12-15
+
 - WhatsApp Personal uses known linked identifiers for typing updates on
   accounts that use them for direct messages. The `--typing-test` example
   reports the address type used for each update. Use it to check
