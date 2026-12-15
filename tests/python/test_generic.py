@@ -106,6 +106,12 @@ SHARED_MODULES = {
     "python/roomkit_providers/buzz/_failure.py",
     "python/roomkit_providers/buzz/_provider.py",
     "python/roomkit_providers/buzz/_url_refusal.py",
+    # The linked device and its session serve both the text and voice providers.
+    "python/roomkit_providers/whatsapp/__init__.py",
+    "python/roomkit_providers/whatsapp/personal/__init__.py",
+    "python/roomkit_providers/whatsapp/personal/device.py",
+    "python/roomkit_providers/whatsapp/personal/text.py",
+    "python/roomkit_providers/whatsapp/personal/voice.py",
     "bindings/python/src/buzz.rs",
     "bindings/python/src/buzz_vendor.rs",
     "bindings/python/src/discord.rs",
@@ -143,6 +149,7 @@ SHARED_MODULES = {
     "bindings/python/src/teams.rs",
     "bindings/python/src/teams_vendor.rs",
     "bindings/python/src/vendor.rs",
+    "bindings/python/src/whatsapp_personal.rs",
 }
 # The tests of the shared part, which run with no vendor.
 SHARED_TESTS = {

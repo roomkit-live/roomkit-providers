@@ -1,5 +1,4 @@
-//! Python bindings for the WhatsApp Personal provider.
-use std::path::PathBuf;
+//! Python bindings for the `WhatsApp` Personal provider.
 
 use pyo3::{
     exceptions::{PyRuntimeError, PyValueError},
@@ -16,7 +15,11 @@ fn to_python(error: provider::Error) -> PyErr {
     }
 }
 
-#[pyclass(frozen)]
+#[pyclass(
+    frozen,
+    name = "_WhatsAppIncomingText",
+    module = "roomkit_providers._native"
+)]
 struct IncomingText(provider::IncomingText);
 
 #[pymethods]
@@ -55,7 +58,11 @@ impl IncomingText {
     }
 }
 
-#[pyclass(frozen)]
+#[pyclass(
+    frozen,
+    name = "_WhatsAppPendingText",
+    module = "roomkit_providers._native"
+)]
 struct PendingText(provider::PendingText);
 
 #[pymethods]
@@ -68,15 +75,23 @@ impl PendingText {
     }
 }
 
-#[pyclass(frozen)]
+#[pyclass(
+    frozen,
+    name = "_WhatsAppSession",
+    module = "roomkit_providers._native"
+)]
 struct Session(provider::Session);
 
 #[pymethods]
 impl Session {
     #[new]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "PyO3 extracts a Python path as an owned PathBuf"
+    )]
     #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None))]
     fn new(
-        directory: PathBuf,
+        directory: std::path::PathBuf,
         account: Option<String>,
         device_name: &str,
         text_groups: Option<bool>,
@@ -152,8 +167,7 @@ impl Session {
     }
 }
 
-#[pymodule]
-fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<IncomingText>()?;
     module.add_class::<PendingText>()?;
     module.add_class::<Session>()

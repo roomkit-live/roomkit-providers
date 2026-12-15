@@ -12,7 +12,7 @@ from pathlib import Path
 import segno
 from roomkit.models.delivery import ProviderResult
 
-from ._native import Session
+from ..._native import _WhatsAppSession as Session
 
 
 class WhatsAppDevice:

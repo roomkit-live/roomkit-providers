@@ -11,8 +11,8 @@ A text service can lend a line for a call or a contact lookup. A one-off send
 does not subscribe to incoming messages. Treat the QR payload, database, contact
 list and transcripts as private.
 
-The [Python binding and Assistant setup](../../bindings/whatsapp-personal/README.md)
-use this crate. The Python package remains optional. The Rust provider builds
+The [Python binding and Assistant setup](../../guide/whatsapp-personal/python.md)
+use this crate through the shared `roomkit-providers` package. The Rust provider builds
 without Python and shares the main workspace's RTC stack with
 [WebRTC](../roomkit-providers-webrtc/README.md).
 

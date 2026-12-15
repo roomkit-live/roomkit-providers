@@ -1,7 +1,7 @@
 # Calling a WhatsApp contact from RoomKit
 
 The [Rust provider](../../crates/roomkit-providers-whatsapp-personal/README.md) and
-[Assistant setup guide](../../bindings/whatsapp-personal/README.md)
+[Assistant setup guide](python.md)
 cover outgoing one-to-one audio calls. The Rust client, linked device and
 audio bridge live in `roomkit-providers`. The destination must be reachable
 on WhatsApp. International numbers cannot route calls to the public phone
@@ -87,8 +87,7 @@ After updating the SDK, verify the combined build and the Python package.
 
 ```sh
 cargo test --locked -p roomkit-providers-whatsapp-personal -p roomkit-providers-webrtc -p roomkit-providers-sqlite
-cd bindings/whatsapp-personal
-uv run --no-project --isolated --python 3.12 --with . --with pytest --with pytest-asyncio python -m pytest -q tests
+uv run --no-project --isolated --python 3.12 --with . --with pytest --with pytest-asyncio python -m pytest -q tests/python/whatsapp
 ```
 
 ## Call lifecycle
@@ -140,7 +139,7 @@ the [WebRTC backend](../../crates/roomkit-providers-webrtc/src/lib.rs).
 The host would implement [TelephonyBackend](https://github.com/roomkit-live/roomkit-tools/blob/4f0c09cdc379764fba8ac8daa007af9bbbb01cd6/crates/roomkit-tools-telephony/src/lib.rs)
 and own the contacts, approval, call registry, agent mission and report.
 
-The [text binding](../../bindings/whatsapp-personal/README.md#text-in-roomkit)
+The [text binding](python.md#text-in-roomkit)
 preserves the split between the Python [neonize source](https://github.com/roomkit-live/roomkit/blob/1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f/src/roomkit/sources/neonize.py)
 and [outbound provider](https://github.com/roomkit-live/roomkit/blob/1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f/src/roomkit/providers/whatsapp/personal.py).
 The Rust core already covers [direct and group routing](https://github.com/roomkit-live/roomkit-rs/blob/2a58f6009bebea143b45ccd1486875e5cee7b1ef/crates/roomkit/tests/routing.rs#L1181-L1210)

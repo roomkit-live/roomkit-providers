@@ -5,17 +5,16 @@ build-backend = "maturin"
 [project]
 name = "roomkit-providers"
 version = "0.1.0a1"
-description = "RoomKit's model providers, implemented in Rust"
+description = "RoomKit providers for AI, messaging and voice, implemented in Rust"
 readme = "README.md"
 requires-python = ">=3.12"
-# A provider is a RoomKit provider: RoomKit's interface, models and
-# exceptions. The range is the one the package is tested against.
-dependencies = ["roomkit>=0.118.0,<0.124"]
+# RoomKit provides the interfaces and segno encodes WhatsApp pairing codes.
+dependencies = ["roomkit>=0.123", "segno>=1.6,<2"]
 # The licenses of the available native extension builds, including local STT.
 # This includes every crate the extension
 # links, each taken under MIT where it offers it
 # (`scripts/native-notices.py check` holds the expression to them).
-license = "MIT AND Unicode-3.0 AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND CC0-1.0 AND CDLA-Permissive-2.0 AND ISC AND MPL-2.0 AND NCSA AND Zlib AND bzip2-1.0.6"
+license = "MIT AND Unicode-3.0 AND Apache-2.0 AND BSD-2-Clause AND BSD-3-Clause AND BSL-1.0 AND CC0-1.0 AND CDLA-Permissive-2.0 AND ISC AND MIT-0 AND MPL-2.0 AND NCSA AND Zlib AND bzip2-1.0.6"
 # The MIT license, the notice of the Unicode data two of the crates the
 # extension links derive a table from, and the notices of its dependencies.
 license-files = [
@@ -59,6 +58,10 @@ exclude = ["docs/**", "AGENTS.md"]
 # The shared extension supports macOS 26. Uzu checks the shaders' macOS 27
 # minimum when its provider is constructed.
 macos-deployment-target = "26.0"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 target-version = "py312"

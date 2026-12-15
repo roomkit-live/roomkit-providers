@@ -202,5 +202,23 @@
     "parse_telegram_message",
     "parse_telegram_update",
     "parse_telegram_webhook"
+  ],
+  "roomkit_providers.whatsapp.personal": [
+    "Pairing",
+    "WhatsAppDevice",
+    "WhatsAppPersonalProvider",
+    "WhatsAppPersonalSourceProvider",
+    "WhatsAppVoiceBackend"
+  ],
+  "roomkit_providers.whatsapp.personal.device": [
+    "Pairing",
+    "WhatsAppDevice"
+  ],
+  "roomkit_providers.whatsapp.personal.text": [
+    "WhatsAppPersonalProvider",
+    "WhatsAppPersonalSourceProvider"
+  ],
+  "roomkit_providers.whatsapp.personal.voice": [
+    "WhatsAppVoiceBackend"
   ]
 }

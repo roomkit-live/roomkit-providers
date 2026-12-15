@@ -1,11 +1,13 @@
 # WhatsApp Personal for RoomKit
 
-This binding for the [Rust provider](../../crates/roomkit-providers-whatsapp-personal/README.md) sends and receives [text](#text-in-roomkit) and
+WhatsApp Personal ships in `roomkit-providers`. The
+[Rust provider](../../crates/roomkit-providers-whatsapp-personal/README.md)
+sends and receives [text](#text-in-roomkit) and
 makes individual outgoing WhatsApp audio calls. RoomKit Assistant provides
 QR pairing, voice calls and [outgoing private texts](#send-from-roomkit-assistant).
 The [standalone test](#try-one-text) also exercises incoming text.
-It requires Python 3.12+, Rust 1.95+, a C compiler and CMake. The local build
-was tested on macOS arm64 with Python 3.12 and Rust 1.99.1.
+The package requires Python 3.12 or newer. Building from source requires a C
+compiler, CMake and Rust 1.95 or newer (1.98 on Apple Silicon for Uzu).
 
 [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust#disclaimer) is an
 unofficial linked-device client. WhatsApp may suspend the account. Use a
@@ -14,28 +16,16 @@ follow the voice model settings in Assistant.
 
 ## Try it in RoomKit Assistant
 
-Check out `roomkit-assistant`, `roomkit-tools` and `roomkit-providers` side
-by side and set up the Assistant development environment. The commands below use the
-`roomkit-tools` checkout for the telephony adapters introduced in 0.5.0. Run this from the Assistant checkout.
+Check out `roomkit-assistant` and `roomkit-providers` side by side.
+From the Assistant checkout, use the shared Python package for both text
+and voice. The first run builds the native extension. Assistant uses
+`roomkit-tools` 0.5.0 or newer for telephony.
 
 ```sh
-uv run --no-sync --with ../roomkit-tools \
-  --with ../roomkit-providers/bindings/whatsapp-personal python -m roomkit_assistant
+uv run --locked --extra all --with ../roomkit-providers python -m roomkit_assistant
 ```
 
-The first run builds the extension. The extra package is scoped to this
-command. Use the same command on subsequent launches. The SIP extra is
-optional. The standard Assistant distribution does not bundle this module.
-
-To also use SIP in the same conversation with the local RoomKit checkout,
-launch from the Assistant directory with both sets of dependencies.
-
-```sh
-PYTHONPATH=../roomkit/src uv run --no-sync --with ../roomkit-tools \
-  --with ../roomkit-providers/bindings/whatsapp-personal \
-  --with 'aiosipua[rtp]>=0.7.1' --with 'aiortp[g722]>=0.8.0' \
-  python -m roomkit_assistant
-```
+The SIP settings are independent. You can enable SIP and WhatsApp together.
 
 1. Configure a working voice in Conversation. Open **Settings → Integrations
    → Communications**. In **Calls**, enable **Allow phone calls** and
@@ -118,16 +108,16 @@ forwards no incoming messages to Assistant. Replies stay in WhatsApp.
 ## Try one text
 
 Link a dedicated test device as above. Stop other clients using that device
-directory before starting this separate process. From `bindings/whatsapp-personal`
+directory before starting this separate process. From the `roomkit-providers` root
 on macOS, run the following command for an Assistant link.
 
 ```sh
-uv run --no-project --python 3.12 --with . python examples/text.py \
+uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
   "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal"
 ```
 
 On Linux the default directory is `~/.local/share/roomkit-assistant/whatsapp-personal`.
-The [example](examples/text.py) prompts for an international number and
+The [example](../../examples/whatsapp_personal.py) prompts for an international number and
 message, then shows both and the linked account suffix. Type `SEND` to
 connect and send once. Any other answer cancels before connecting.
 Use a private terminal. After WhatsApp acknowledges the send, the example
@@ -143,7 +133,7 @@ This example assumes `kit` is a RoomKit instance and `directory` is the
 rules before attaching the source.
 
 ```python
-from roomkit_providers_whatsapp_personal import (
+from roomkit_providers.whatsapp.personal import (
     WhatsAppDevice,
     WhatsAppPersonalProvider,
     WhatsAppPersonalSourceProvider,
@@ -195,7 +185,7 @@ await kit.detach_source("wa")
 
 ## Integration boundary
 
-- The Python package `roomkit_providers_whatsapp_personal` exposes
+- The module `roomkit_providers.whatsapp.personal` in `roomkit-providers` exposes
   `WhatsAppDevice`, `Pairing`, `WhatsAppVoiceBackend`,
   `WhatsAppPersonalSourceProvider` and `WhatsAppPersonalProvider`.
   The PyO3 extension adapts Python arguments, results and exceptions.
@@ -241,24 +231,24 @@ await kit.detach_source("wa")
 
 ## Offline checks and updates
 
-From this directory, run the Rust and installed-package tests. The synthetic
+From the repository root, run the Rust and installed-package tests. The synthetic
 peer, QR and empty SQLite database do not need a WhatsApp login.
 
 ```sh
-cargo test --locked --manifest-path ../../Cargo.toml -p roomkit-providers-whatsapp-personal
-cargo clippy --locked --all-targets -- -D warnings
-uv run --no-project --isolated --python 3.12 --with . --with pytest --with pytest-asyncio python -m pytest -q tests
+cargo test --locked -p roomkit-providers-whatsapp-personal
+cargo clippy --locked --manifest-path bindings/python/Cargo.toml --all-targets -- -D warnings
+uv run --no-project --isolated --python 3.12 --with . --with pytest --with pytest-asyncio python -m pytest -q tests/python/whatsapp
 ```
 
 From the Assistant checkout with its test dependencies installed, run the UI
 and telephony integration tests.
 
 ```sh
-QT_QPA_PLATFORM=offscreen uv run --no-sync --with ../roomkit-tools \
-  --with ../roomkit-providers/bindings/whatsapp-personal python -m pytest -q tests/test_phone_whatsapp.py tests/test_send_message.py
+QT_QPA_PLATFORM=offscreen uv run --no-sync \
+  --with ../roomkit-providers python -m pytest -q tests/test_phone_whatsapp.py tests/test_send_message.py
 ```
 
 The [workspace manifest](../../Cargo.toml) selects one SDK revision for
 both Rust and Python. Only the provider tests enable the SDK test fixture.
 When updating it, regenerate both lockfiles and run the
-[RTC compatibility checks](../../guide/whatsapp-personal/README.md#rtc-dependencies).
+[RTC compatibility checks](README.md#rtc-dependencies).

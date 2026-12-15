@@ -14,6 +14,11 @@ DENY_FLAGS ?=
 # package is built for and tested on: CPython 3.12 or newer.
 PYTHON ?= python3
 PYTHON_MANIFEST := bindings/python/Cargo.toml
+PYTHON_MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' $(PYTHON_MANIFEST)).0
+# Apple Silicon wheels also link Uzu, whose engine requires Rust 1.98.
+ifeq ($(shell uname -s)-$(shell uname -m),Darwin-arm64)
+PYTHON_MSRV := 1.98.0
+endif
 # Runs a command with no network but loopback, and nothing where this machine
 # lets a user make no such place (scripts/no-network.sh).
 NO_NETWORK := scripts/no-network.sh
@@ -214,7 +219,7 @@ msrv:
 msrv-toolchain:
 	rustup toolchain install $(MSRV) --profile minimal
 	rustup toolchain install $(ENGINE_MSRV) --profile minimal
-	rustup toolchain install $(WHATSAPP_MSRV) --profile minimal
+	rustup toolchain install $(sort $(WHATSAPP_MSRV) $(PYTHON_MSRV)) --profile minimal
 
 hooks:
 	git config core.hooksPath .githooks
@@ -252,7 +257,7 @@ python-check:
 	MATURIN="$(MATURIN)" $(PYTHON) scripts/check-python.py
 
 python-msrv:
-	$(CARGO) +$(MSRV) check --manifest-path $(PYTHON_MANIFEST) --all-targets --features testing --locked
+	$(CARGO) +$(PYTHON_MSRV) check --manifest-path $(PYTHON_MANIFEST) --all-targets --features testing --locked
 
 # Rewrites the snapshot of the Python public API from a freshly built wheel.
 # The Python tests fail while the snapshot differs from the code: the commit

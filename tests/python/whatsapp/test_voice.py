@@ -6,8 +6,8 @@ from unittest.mock import Mock
 
 import pytest
 from roomkit.voice.base import AudioChunk, VoiceSessionState
-from roomkit_providers_whatsapp_personal import WhatsAppDevice, WhatsAppVoiceBackend
-from roomkit_providers_whatsapp_personal import device as storage
+from roomkit_providers.whatsapp.personal import WhatsAppDevice, WhatsAppVoiceBackend
+from roomkit_providers.whatsapp.personal import device as storage
 
 NUMBER = "+12025550123"
 ARGS = dict(to_uri=NUMBER, room_id="room", channel_id="phone", timeout=1)

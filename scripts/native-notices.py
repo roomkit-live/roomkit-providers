@@ -63,6 +63,27 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
 # a86ce27c).
 UPSTREAM = "bindings/python/licenses/upstream"
 UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
+    # From the source revisions recorded in the published crates.
+    "asn1-rs-impl-0.2.0": (f"{UPSTREAM}/asn1-rs-a20e5f7-LICENSE-MIT.txt",),
+    "core-models-0.0.7": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
+    "crabgrind-0.4.0": (f"{UPSTREAM}/crabgrind-b9ad158-LICENSE.txt",),
+    "diesel_attribute_parser-0.1.0": (f"{UPSTREAM}/diesel-f01af46-LICENSE-MIT.txt",),
+    "gloo-timers-0.4.1": (f"{UPSTREAM}/gloo-74e5ff6-LICENSE-MIT.txt",),
+    "hax-lib-0.3.7": (f"{UPSTREAM}/hax-d8b5b3d-LICENSE.txt",),
+    "hax-lib-macros-0.3.7": (f"{UPSTREAM}/hax-d8b5b3d-LICENSE.txt",),
+    "hax-lib-macros-types-0.3.7": (f"{UPSTREAM}/hax-d8b5b3d-LICENSE.txt",),
+    "libcrux-intrinsics-0.0.10": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
+    "libcrux-ml-kem-0.0.12": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
+    "libcrux-platform-0.0.4": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
+    "libcrux-secrets-0.0.8": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
+    "libcrux-sha3-0.0.12": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
+    "libcrux-traits-0.0.10": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
+    "rsqlite-vfs-0.2.0": (f"{UPSTREAM}/sqlite-wasm-rs-3d83184-LICENSE.txt",),
+    "rtc-crypto-0.21.4": (f"{UPSTREAM}/rtc-1414099-LICENSE-MIT.txt",),
+    "rtc-datachannel-0.21.4": (f"{UPSTREAM}/rtc-1414099-LICENSE-MIT.txt",),
+    "rtc-dtls-0.21.4": (f"{UPSTREAM}/rtc-1414099-LICENSE-MIT.txt",),
+    "rtc-sctp-0.21.4": (f"{UPSTREAM}/rtc-1414099-LICENSE-MIT.txt",),
+    "rtc-shared-0.21.4": (f"{UPSTREAM}/rtc-1414099-LICENSE-MIT.txt",),
     "symphonia*-0.5.5": (f"{UPSTREAM}/Symphonia-6d533f2-LICENSE.txt",),
     "ndk-context-0.1.1": (f"{UPSTREAM}/android-ndk-rs-10f2ba3-LICENSE-MIT.txt",),
     "async-openai-0.42.3": (f"{UPSTREAM}/async-openai-23ec44c-LICENSE.txt",),
@@ -195,8 +216,10 @@ def notice_files(package: dict[str, Any]) -> list[tuple[str, Path]]:
     if not own:
         own = [source / name for name in configured(CRATE_FILES, package)]
         own += [ROOT / name for name in configured(UPSTREAM_FILES, package)]
-    if not own and package["source"].startswith("git+https://github.com/sboily/uzu?"):
-        # Uzu's workspace crates use the license at its checkout root.
+    if not own and package["source"].startswith(
+        ("git+https://github.com/sboily/uzu?", "git+https://github.com/sboily/whatsapp-rust?")
+    ):
+        # These workspace crates use the license at their checkout root.
         checkout = next(parent for parent in source.parents if (parent / ".git").exists())
         own = [checkout / "LICENSE"]
     if not own:

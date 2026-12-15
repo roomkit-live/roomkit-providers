@@ -3,7 +3,7 @@ name = "roomkit-providers-python"
 description = "Optional Python bindings for the RoomKit model providers"
 version = "0.1.0-alpha.1"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.95"
 license = "MIT"
 # The native module of the roomkit-providers Python package, shipped in its
 # wheel.
@@ -55,6 +55,7 @@ roomkit-providers-sinch = { version = "0.1.0-alpha.1", path = "../../crates/room
 roomkit-providers-telnyx = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-telnyx", features = ["replay"] }
 roomkit-providers-voicemeup = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-voicemeup", features = ["replay"] }
 roomkit-providers-messenger = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-messenger", features = ["replay"] }
+roomkit-providers-whatsapp-personal = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-whatsapp-personal" }
 roomkit-providers-telegram = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-telegram", features = ["replay"] }
 roomkit-providers-teams = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-teams", features = ["replay"] }
 roomkit-providers-webhook = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-webhook", features = ["replay"] }

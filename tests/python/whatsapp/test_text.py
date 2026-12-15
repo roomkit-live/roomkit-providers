@@ -17,17 +17,18 @@ from roomkit.models.enums import ChannelType
 from roomkit.models.event import EventSource, MediaContent, RichContent, RoomEvent, TextContent
 from roomkit.providers.ai.mock import MockAIProvider
 from roomkit.sources.base import SourceStatus
-from roomkit_providers_whatsapp_personal import (
+from roomkit_providers.whatsapp.personal import (
     WhatsAppDevice,
     WhatsAppPersonalProvider,
     WhatsAppPersonalSourceProvider,
 )
-from roomkit_providers_whatsapp_personal import device as storage
+from roomkit_providers.whatsapp.personal import device as storage
 
 PHONE = "+12025550123"
 LID = "333333333333333@lid"
 GROUP = "120363000000000@g.us"
 ACCOUNT = "15550002222"
+EXAMPLE = Path(__file__).parents[3] / "examples" / "whatsapp_personal.py"
 
 
 class Peer:
@@ -278,16 +279,15 @@ async def test_roomkit_answers_each_private_sender_and_the_group_in_place(linked
 
 def test_example_declining_keeps_the_device_offline(linked, monkeypatch):
     device, _ = linked
-    example = Path(__file__).parents[1] / "examples" / "text.py"
-    monkeypatch.setattr(sys, "argv", [str(example), str(device.directory)])
+    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), str(device.directory)])
     monkeypatch.setattr("builtins.input", Mock(side_effect=[PHONE, "hello", "cancel"]))
-    runpy.run_path(str(example), run_name="__main__")
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
     storage.Session.assert_not_called()
 
 
 async def test_example_sends_once_and_shows_only_a_new_private_reply(linked, capsys):
     device, peer = linked
-    example = runpy.run_path(str(Path(__file__).parents[1] / "examples" / "text.py"))
+    example = runpy.run_path(str(EXAMPLE))
     previous = message()
     previous.body = "earlier"
     peer.inbox.append(previous)

@@ -955,5 +955,59 @@
   },
   "roomkit_providers.telegram.botapi.parse_telegram_webhook": {
     "__call__": ["def", "payload", "channel_id"]
+  },
+  "roomkit_providers.whatsapp.personal.Pairing": {
+    "__init__": ["def", "device", "session"],
+    "close": ["def"],
+    "poll": ["def"],
+    "qr_png": ["def"]
+  },
+  "roomkit_providers.whatsapp.personal.WhatsAppDevice": {
+    "__init__": ["def", "directory", "*", "device_name='RoomKit'"],
+    "connect": ["def"],
+    "contacts_loaded": ["property"],
+    "find_contacts": ["def", "query"],
+    "label": ["property"],
+    "load_contacts": ["async def"],
+    "pair": ["def"],
+    "send_text": ["async def", "to", "body", "*", "can_send=None"]
+  },
+  "roomkit_providers.whatsapp.personal.WhatsAppPersonalProvider": {
+    "__bases__": ["bases", "roomkit.providers.whatsapp.base.WhatsAppProvider"],
+    "__init__": ["def", "source"],
+    "channel": ["def", "*", "default_country_code=None"],
+    "name": ["property"],
+    "send": ["async def", "event", "to"]
+  },
+  "roomkit_providers.whatsapp.personal.WhatsAppPersonalSourceProvider": {
+    "__bases__": ["bases", "roomkit.sources.base.BaseSourceProvider"],
+    "__init__": ["def", "device", "channel_id='whatsapp-personal'", "*", "groups=False"],
+    "name": ["property"],
+    "send_text": ["async def", "to", "body"],
+    "start": ["async def", "emit"],
+    "stop": ["async def"]
+  },
+  "roomkit_providers.whatsapp.personal.WhatsAppVoiceBackend": {
+    "__bases__": ["bases", "roomkit.voice.backends.base.VoiceBackend"],
+    "__init__": ["def", "device", "*", "can_dial=None"],
+    "cancel_audio": ["async def", "session"],
+    "close": ["async def"],
+    "dial": ["async def", "*", "to_uri", "room_id", "channel_id", "timeout"],
+    "disconnect": ["async def", "session"],
+    "end_of_response": ["def", "session"],
+    "get_codec_rate": ["def", "session_id"],
+    "get_session": ["def", "session_id"],
+    "hangup_status": ["property"],
+    "is_playing": ["def", "session"],
+    "list_sessions": ["def", "room_id"],
+    "on_audio_played": ["def", "callback"],
+    "on_audio_received": ["def", "callback"],
+    "on_call_disconnected": ["def", "callback"],
+    "on_client_disconnected": ["def", "callback"],
+    "send_audio": ["async def", "session", "audio"],
+    "set_invite_filter": ["def", "callback"],
+    "start": ["async def"],
+    "subscribe_audio_received": ["def", "callback"],
+    "wait_playback": ["async def", "session"]
   }
 }

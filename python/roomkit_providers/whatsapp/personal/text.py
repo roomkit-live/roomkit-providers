@@ -14,7 +14,9 @@ from roomkit.providers.http_errors import final_refusal
 from roomkit.providers.whatsapp.base import WhatsAppProvider
 from roomkit.sources.base import BaseSourceProvider, EmitCallback, SourceStatus
 
-from ._native import IncomingText, PendingText, Session
+from ..._native import _WhatsAppIncomingText as IncomingText
+from ..._native import _WhatsAppPendingText as PendingText
+from ..._native import _WhatsAppSession as Session
 from .device import WhatsAppDevice
 
 

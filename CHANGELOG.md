@@ -5,11 +5,13 @@ nothing has been released yet.
 
 ## Unreleased
 
-- [WhatsApp Personal](bindings/whatsapp-personal/README.md#text-in-roomkit) can now send and receive private text in RoomKit and optionally handle groups. The text source shares its linked device with calls and contact lookups. Sends wait for the matching server acknowledgement. RoomKit Assistant can also send one private text with `WhatsAppDevice.send_text` without starting the source.
+- Import WhatsApp Personal from `roomkit_providers.whatsapp.personal`. The Python package requires RoomKit 0.123 or newer and includes QR support through Segno. Building the extension requires Rust 1.95 or newer, or 1.98 on Apple Silicon for Uzu.
+
+- [WhatsApp Personal](guide/whatsapp-personal/python.md#text-in-roomkit) can now send and receive private text in RoomKit and optionally handle groups. The text source shares its linked device with calls and contact lookups. Sends wait for the matching server acknowledgement. RoomKit Assistant can also send one private text with `WhatsAppDevice.send_text` without starting the source.
 
 - The OpenAI catalogues now match RoomKit's. They add `gpt-6.3-astra` and mark `gpt-image-2` as deprecated. The lists no longer include `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `o3`, `o3-pro`, `gpt-image-1`, `gpt-image-1-mini`, `gpt-image-1.5` or `chatgpt-image-latest`.
 
-- The experimental [WhatsApp Personal provider](crates/roomkit-providers-whatsapp-personal/README.md) lets RoomKit Assistant link a device by QR code, search contacts and make individual audio calls. The Rust crate shares the workspace RTC dependencies with WebRTC. The [Python extension](bindings/whatsapp-personal/README.md) is optional.
+- The experimental [WhatsApp Personal provider](crates/roomkit-providers-whatsapp-personal/README.md) lets RoomKit Assistant link a device by QR code, search contacts and make individual audio calls. The Rust crate shares the workspace RTC dependencies with WebRTC. The [Python API](guide/whatsapp-personal/python.md) ships in the shared `roomkit-providers` extension.
 
 - Rust applications can connect a `ConferenceChannel` to LiveKit. The [provider guide](crates/roomkit-providers-livekit/README.md) covers credentials, participant permissions and a two-client audio check.
 

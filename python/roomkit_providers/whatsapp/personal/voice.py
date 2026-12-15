@@ -17,7 +17,7 @@ from roomkit.voice.backends.base import VoiceBackend
 from roomkit.voice.base import AudioChunk, VoiceCapability, VoiceSession, VoiceSessionState
 from roomkit.voice.pipeline.resampler.linear import LinearResamplerProvider
 
-from ._native import Session
+from ..._native import _WhatsAppSession as Session
 from .device import WhatsAppDevice
 
 logger = logging.getLogger(__name__)

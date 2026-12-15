@@ -9,7 +9,7 @@ from typing import Any
 from roomkit.models.delivery import InboundMessage, InboundResult
 from roomkit.models.event import TextContent
 from roomkit.sources.base import SourceStatus
-from roomkit_providers_whatsapp_personal import WhatsAppDevice, WhatsAppPersonalSourceProvider
+from roomkit_providers.whatsapp.personal import WhatsAppDevice, WhatsAppPersonalSourceProvider
 
 
 async def exchange(device: WhatsAppDevice, recipient: str, body: str) -> None:

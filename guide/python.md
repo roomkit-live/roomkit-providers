@@ -1,32 +1,29 @@
 # Python
 
-`roomkit-providers` is the Python package of this repository: RoomKit's
-model providers, implemented in Rust behind a native extension. A provider
-is a RoomKit `AIProvider`: an AI channel takes it as it takes RoomKit's own.
-
-It needs CPython 3.12 or newer, and RoomKit, which it depends on.
+`roomkit-providers` packages RoomKit's providers in a single Python distribution.
+The model, messaging and voice providers share one native Rust extension.
+The package requires CPython 3.12 or newer and `roomkit>=0.123`.
 
 **Early development.** Nothing is published. The package is built from this
 repository for Linux x86_64 and macOS arm64.
 
 ## Installation
 
-The package requires `roomkit>=0.118.0,<0.124`. This range includes RoomKit
-0.122 and the development version of 0.123 on the `main` branch.
-Install RoomKit first, then build and install the wheel.
+Build the wheel from the repository root. Installing it also installs RoomKit
+and the QR code encoder used during WhatsApp pairing.
 
 ```sh
-pip install "roomkit @ git+https://github.com/roomkit-live/roomkit"
 make python-wheel          # writes dist/roomkit_providers-*.whl
-pip install dist/roomkit_providers-*.whl
+python -m pip install dist/roomkit_providers-*.whl
 ```
 
-The build needs the Rust toolchain of `rust-toolchain.toml` and
-[uv](https://docs.astral.sh/uv/), which runs maturin. The wheel is built for
-the stable ABI: one wheel serves CPython 3.12 and every later version.
+The build uses the Rust toolchain in `rust-toolchain.toml`, a C compiler,
+CMake and [uv](https://docs.astral.sh/uv/), which runs maturin. Each platform's
+wheel uses the stable ABI and works on CPython 3.12 and later.
 
-The package is tested against RoomKit 0.119.0.dev0, the development version
-of RoomKit's repository, and against no other.
+For [WhatsApp Personal](whatsapp-personal/python.md), import
+`WhatsAppDevice` from `roomkit_providers.whatsapp.personal`. The same
+installation supports text messages, contact lookup and individual voice calls.
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.

@@ -19,11 +19,12 @@ and, behind a Python binding, for RoomKit's Python.
 > [changelog](CHANGELOG.md) says what exists; the rest of this page says
 > where the project is going.
 
-The experimental [WhatsApp Personal provider](crates/roomkit-providers-whatsapp-personal/README.md) (Rust 1.95+)
-supports QR linking, outgoing calls and [private text sends](bindings/whatsapp-personal/README.md#send-from-roomkit-assistant)
-from RoomKit Assistant. Its optional
-[Python package](bindings/whatsapp-personal/README.md) also provides [two-way text for RoomKit](bindings/whatsapp-personal/README.md#text-in-roomkit),
-with group chats enabled on request.
+The `roomkit-providers` package includes [WhatsApp Personal](guide/whatsapp-personal/python.md).
+Import `WhatsAppDevice` from `roomkit_providers.whatsapp.personal` to link a
+test device by QR code. The [Rust provider](crates/roomkit-providers-whatsapp-personal/README.md)
+supports outgoing voice calls and [two-way text](guide/whatsapp-personal/python.md#text-in-roomkit).
+RoomKit Assistant supports calls and [approved private sends](guide/whatsapp-personal/python.md#send-from-roomkit-assistant).
+The client is experimental and unofficial.
 
 For local GGUF inference, the [managed llama.cpp provider](crates/roomkit-providers-llamacpp/README.md)
 installs the pinned server or runs an explicit binary. In Python, import

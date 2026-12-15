@@ -6,7 +6,7 @@ distinct from what is planned.
 
 ## Development environment
 
-Rustup selects the toolchain pinned in `rust-toolchain.toml`; the workspace defaults to Rust 1.94. The WhatsApp Personal SDK requires Rust 1.95. On Linux, [LiveKit WebRTC](crates/roomkit-providers-livekit/README.md#check-admission-offline) requires pkg-config and GLib development headers. Checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
+Rustup selects the toolchain pinned in `rust-toolchain.toml`; the workspace defaults to Rust 1.94. The WhatsApp Personal SDK requires Rust 1.95. The Python binding requires 1.95 on Linux and 1.98 on Apple Silicon for Uzu. On Linux, [LiveKit WebRTC](crates/roomkit-providers-livekit/README.md#check-admission-offline) requires pkg-config and GLib development headers. Checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
 Install cargo-deny for dependency checks:
 
 ```sh
@@ -402,8 +402,8 @@ its own: what a provider sends and reads stays in the provider crates.
 CI runs `make python-check` on CPython 3.12 and 3.14, and the binding's
 MSRV check; the `Python distributions` workflow builds the Linux x86_64
 wheel and the source distribution on demand and checks both. Each installs
-RoomKit from its repository first, while the version the package asks for
-is not released. Nothing is published from either.
+RoomKit 0.123.0 and runs the WhatsApp tests alongside the other providers.
+Neither workflow publishes packages.
 
 ### Adding a provider
 

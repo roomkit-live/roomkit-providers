@@ -50,7 +50,7 @@ TESTING = "pyo3/extension-module,testing"
 # websockets, which buzzkit brings to a Buzz host, for the Buzz source's
 # words of a URL websockets refuses, held to RoomKit's (InvalidProxy came
 # with websockets 15).
-TEST_REQUIREMENTS = ("websockets>=15",)
+TEST_REQUIREMENTS = ("websockets>=15", "pytest>=8", "pytest-asyncio>=1")
 
 
 def run(*arguments: str, cwd: Path) -> None:
@@ -156,6 +156,7 @@ def check_wheel(wheel: Path, root: Path, work: Path) -> None:
         assert any(name.endswith((".so", ".pyd")) for name in names), names
         assert f"{PACKAGE}/py.typed" in names, names
         assert f"{PACKAGE}/_native.pyi" in names, names
+        assert f"{PACKAGE}/whatsapp/personal/__init__.py" in names, names
         check_notices(archive, root, work)
         metadata = archive.read(next(n for n in names if n.endswith("/METADATA")))
         check_metadata(metadata, names, root)
@@ -180,6 +181,18 @@ def run_tests(python: Path, root: Path, work: Path) -> None:
         ],
         cwd=work,
         check=True,
+    )
+
+    # The WhatsApp fixtures use pytest's async event loop and temporary devices.
+    run(
+        str(root / NO_NETWORK),
+        str(python),
+        "-I",
+        "-m",
+        "pytest",
+        "-q",
+        str(root / "tests/python/whatsapp"),
+        cwd=work,
     )
 
 

@@ -58,6 +58,7 @@ mod testing_telegram;
 mod tokens;
 mod vendor;
 mod vendors;
+mod whatsapp_personal;
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -78,6 +79,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     http_vendor::register(module)?;
     discord_vendor::register(module)?;
     buzz_vendor::register(module)?;
+    whatsapp_personal::register(module)?;
     #[cfg(feature = "testing")]
     testing::register(module)?;
     Ok(())
