@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal can receive notes sent to yourself from another device
+  on the same account. Enable `self_chat=True` on the source or run the
+  [example](guide/whatsapp-personal/python.md#receive-private-texts) with
+  `--listen --self-chat` to test on one phone.
+
 - WhatsApp Personal exposes the offline delivery flag on incoming texts.
   Set `live_only=True` on `WhatsAppPersonalSourceProvider` to skip pending
   deliveries during login and reconnects. The [standalone listener](guide/whatsapp-personal/python.md#receive-private-texts)

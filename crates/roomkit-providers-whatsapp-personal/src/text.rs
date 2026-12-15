@@ -1,6 +1,7 @@
 //! A linked session may opt into text before login. The SDK drains pending
 //! messages during startup, before `wait_for_session_ready` returns.
 use std::{
+    collections::VecDeque,
     sync::{Arc, Mutex, OnceLock, Weak},
     time::Duration,
 };
@@ -71,6 +72,8 @@ pub struct TextOptions {
     pub groups: bool,
     /// Ignore messages marked offline by `WhatsApp`, including on reconnection.
     pub live_only: bool,
+    /// Also receive the linked account's notes to itself from other devices.
+    pub self_chat: bool,
 }
 
 /// A received text with its original routing information.
@@ -83,6 +86,8 @@ pub struct IncomingText {
     pub chat_jid: String,
     /// Whether the chat is a group.
     pub is_group: bool,
+    /// True only for a note to self from another device on this account.
+    pub is_from_me: bool,
     /// Whether `WhatsApp` delivered the message from its offline queue.
     pub is_offline: bool,
     /// `WhatsApp` message identifier.
@@ -103,36 +108,38 @@ impl std::fmt::Debug for IncomingText {
     }
 }
 
-fn incoming(item: &InboundMessage, groups: bool) -> Option<IncomingText> {
+fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
     let info = &item.info;
     let src = &info.source;
     let chat = src.chat.to_non_ad();
     let is_group = chat.server == Server::Group;
-    if src.is_from_me
-        || info.is_status_stanza
+    if info.is_status_stanza
         || info.id.is_empty()
         || src.is_group != is_group
         || src.broadcast_list_owner.is_some()
         || !matches!(info.edit, EditAttribute::Empty)
         || item.edit_origin.is_some()
         || item.comment_target.is_some()
-        || address(&chat.to_string(), groups).as_ref() != Some(&chat)
+        || address(&chat.to_string(), inbox.options.groups).as_ref() != Some(&chat)
     {
         return None;
     }
     let sender = src.sender.to_non_ad();
-    if !is_group
-        && chat != sender
-        && !src
-            .sender_alt
-            .as_ref()
-            .is_some_and(|alt| alt.to_non_ad() == chat)
-    {
-        return None;
-    }
-    let sender_id = sender_id(&sender, src.sender_alt.as_ref())?;
-    // Unwrap disappearing text only. Never treat a caption, edit, quoted
-    // message, status mention or a copy from another device as new text.
+    let sender_id = if src.is_from_me {
+        inbox.self_sender(item)?
+    } else {
+        if !is_group
+            && chat != sender
+            && !src
+                .sender_alt
+                .as_ref()
+                .is_some_and(|alt| alt.to_non_ad() == chat)
+        {
+            return None;
+        }
+        sender_id(&sender, src.sender_alt.as_ref())?
+    };
+    // The SDK unwraps device-sent copies. Only unwrap disappearing text here.
     let envelope = &item.message;
     let msg = envelope
         .ephemeral_message
@@ -152,6 +159,7 @@ fn incoming(item: &InboundMessage, groups: bool) -> Option<IncomingText> {
         raw_jid: sender.to_string(),
         chat_jid: chat.to_string(),
         is_group,
+        is_from_me: src.is_from_me,
         is_offline: info.is_offline,
         message_id: info.id.to_string(),
         timestamp: info.timestamp.as_secs(),
@@ -161,8 +169,65 @@ fn incoming(item: &InboundMessage, groups: bool) -> Option<IncomingText> {
 }
 
 pub(super) struct Inbox {
+    client: Arc<OnceLock<Weak<Client>>>,
     options: TextOptions,
     incoming: Sender<IncomingText>,
+    sent: Mutex<VecDeque<String>>,
+}
+
+impl Inbox {
+    fn self_sender(&self, item: &InboundMessage) -> Option<String> {
+        let src = &item.info.source;
+        if !self.options.self_chat || src.is_group {
+            return None;
+        }
+        let client = self.client.get()?.upgrade()?;
+        let phone = client.pn()?;
+        // The primary phone uses device 0. Check the originating device before
+        // normalizing the JID, and suppress even bare-JID copies of our sends.
+        if src.sender.device == phone.device
+            || self
+                .sent
+                .lock()
+                .ok()?
+                .iter()
+                .any(|id| id == item.info.id.as_str())
+        {
+            return None;
+        }
+        let pn = phone.to_non_ad();
+        let lid = client.lid().map(|jid| jid.to_non_ad());
+        let own = |jid: &Jid| {
+            let bare = jid.to_non_ad();
+            bare == pn || lid.as_ref() == Some(&bare)
+        };
+        // is_from_me also marks outgoing copies to *other* chats. Never infer
+        // ownership from the digits of a LID or a peer-supplied alternate.
+        if !own(&src.sender)
+            || !own(&src.chat)
+            || src
+                .recipient
+                .iter()
+                .chain(&src.recipient_alt)
+                .any(|jid| !own(jid))
+        {
+            return None;
+        }
+        sender_id(&pn, None)
+    }
+
+    fn remember_send(&self, id: &str) {
+        if self.options.self_chat {
+            let mut sent = self
+                .sent
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if sent.len() == 256 {
+                sent.pop_front();
+            }
+            sent.push_back(id.to_owned());
+        }
+    }
 }
 
 impl EventHandler for Inbox {
@@ -180,7 +245,7 @@ impl EventHandler for Inbox {
             if self.options.live_only && item.info.is_offline {
                 continue;
             }
-            if let Some(text) = incoming(item, self.options.groups)
+            if let Some(text) = incoming(item, self)
                 && self.incoming.try_send(text).is_err()
             {
                 // Never stall the SDK event loop. Report overload once the
@@ -237,7 +302,13 @@ impl Request {
         Ok((Self { to, body, result }, PendingText(Mutex::new(rx))))
     }
 
-    pub(super) async fn dispatch(self, client: &Client, account: &str, stop: &CancellationToken) {
+    pub(super) async fn dispatch(
+        self,
+        client: &Client,
+        account: &str,
+        stop: &CancellationToken,
+        inbox: Option<&Inbox>,
+    ) {
         let Self {
             to,
             body,
@@ -249,7 +320,7 @@ impl Request {
                     biased;
                     () = stop.cancelled() => return,
                     () = result.closed() => return,
-                    outcome = send(client, &to, body, Duration::from_secs(30)) => outcome,
+                    outcome = send(client, &to, body, Duration::from_secs(30), inbox) => outcome,
                 }
             } else {
                 ("unavailable", None)
@@ -258,9 +329,19 @@ impl Request {
     }
 }
 
-async fn send(client: &Client, to: &Jid, body: String, deadline: Duration) -> Outcome {
+async fn send(
+    client: &Client,
+    to: &Jid,
+    body: String,
+    deadline: Duration,
+    inbox: Option<&Inbox>,
+) -> Outcome {
     let message_id = client.generate_message_id();
     let id = message_id.to_string();
+    if let Some(inbox) = inbox {
+        // An echo can arrive before the ACK, even if the caller later times out.
+        inbox.remember_send(&id);
+    }
     // Subscribe before the write. An ACK may arrive before send() returns.
     let ack = client.wait_for_node(
         NodeFilter::tag("ack")
@@ -306,7 +387,6 @@ pub(super) struct Endpoint {
 }
 
 pub(super) struct Service {
-    client: Arc<OnceLock<Weak<Client>>>,
     pub(super) inbox: Arc<Inbox>,
     requests: Receiver<Request>,
     lines: Receiver<(Worker, OwnedSemaphorePermit)>,
@@ -327,10 +407,11 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
             lines,
         },
         Service {
-            client,
             inbox: Arc::new(Inbox {
+                client,
                 options,
                 incoming: tx,
+                sent: Mutex::default(),
             }),
             requests: rx,
             lines: calls,
@@ -382,13 +463,15 @@ impl Endpoint {
 
 impl Service {
     pub(super) fn register(&self, client: &Arc<Client>) {
-        drop(self.client.set(Arc::downgrade(client)));
+        drop(self.inbox.client.set(Arc::downgrade(client)));
     }
 
     pub(super) async fn run(&self, client: &Arc<Client>, account: &str, stop: &CancellationToken) {
         let send_messages = async {
             while let Some(Ok(request)) = stop.run_until_cancelled(self.requests.recv()).await {
-                request.dispatch(client, account, stop).await;
+                request
+                    .dispatch(client, account, stop, Some(&self.inbox))
+                    .await;
             }
         };
         // The same linked device can take an approved call or contact lookup
@@ -399,7 +482,8 @@ impl Service {
             {
                 let cancel = line.stop.clone();
                 let result = {
-                    let task = line.use_line(Arc::clone(client), account, &cancel);
+                    let task =
+                        line.use_line(Arc::clone(client), account, &cancel, Some(&self.inbox));
                     tokio::pin!(task);
                     tokio::select! {
                         result = &mut task => result,
@@ -498,7 +582,7 @@ mod tests {
             group,
             Message::text_with_context("réponse", ContextInfo::default()),
         );
-        assert!(incoming(&group, false).is_none());
+        assert!(incoming(&group, &open(TextOptions::default()).1.inbox).is_none());
         let mut own = direct();
         own.source.is_from_me = true;
         let batch = MessageBatch::builder()
@@ -562,15 +646,95 @@ mod tests {
         assert!(endpoint.read().unwrap().is_none());
     }
 
+    #[tokio::test]
+    async fn self_chat_requires_our_chat_and_a_different_device() -> Result {
+        let fixture = CallFixture::new().await?;
+        let (endpoint, service) = open(TextOptions {
+            self_chat: true,
+            groups: true,
+            live_only: true,
+        });
+        let mut phone = direct();
+        phone.source.is_from_me = true;
+        phone.source.sender = Jid::pn("15550002222");
+        phone.source.chat = phone.source.sender.clone();
+        let note = |info| received(info, Message::text("note"));
+        // No identity yet, then a registered device with self-chat disabled.
+        assert!(incoming(&note(phone.clone()), &service.inbox).is_none());
+        let (_, defaults) = open(TextOptions::default());
+        defaults.register(fixture.client());
+        assert!(incoming(&note(phone.clone()), &defaults.inbox).is_none());
+        service.register(fixture.client());
+
+        let mut linked = direct();
+        linked.source.is_from_me = true;
+        linked.source.recipient = Some(linked.source.chat.clone());
+        linked.source.recipient_alt = Some(phone.source.chat.clone());
+        linked.id = "WA2".into();
+        let mut mixed = linked.clone();
+        mixed.source.chat = phone.source.chat.clone();
+        mixed.source.recipient = Some(mixed.source.chat.clone());
+        mixed.id = "WA3".into();
+        let mut offline = phone.clone();
+        offline.is_offline = true;
+        let mut local = linked.clone();
+        local.source.sender = fixture.client().lid().unwrap();
+        let mut peer = phone.clone();
+        peer.source.chat = fixture.peer().clone();
+        peer.source.recipient = Some(peer.source.chat.clone());
+        let mut group = phone.clone();
+        group.source.chat = Jid::group("123-456");
+        group.source.is_group = true;
+        let mut wrong_domain = phone.clone();
+        wrong_domain.source.chat = Jid::lid("15550002222");
+        let mut other = phone.clone();
+        other.source.sender = fixture.peer().clone();
+        let mut misdirected = linked.clone();
+        misdirected.source.recipient_alt = Some(Jid::pn("12025550123"));
+        let batch = MessageBatch::builder()
+            .origin(BatchOrigin::Live)
+            .messages(Arc::from([
+                note(offline),
+                note(local),
+                note(peer),
+                note(group),
+                note(wrong_domain),
+                note(other),
+                note(misdirected),
+                note(phone),
+                note(linked),
+                note(mixed),
+                note(direct()),
+            ]))
+            .build();
+        service.inbox.handle_event(Arc::new(Event::Messages(batch)));
+        for (id, chat) in [
+            ("WA1", "15550002222@s.whatsapp.net"),
+            ("WA2", "111111111111111@lid"),
+            ("WA3", "15550002222@s.whatsapp.net"),
+        ] {
+            let text = endpoint.read().unwrap().unwrap();
+            assert!(text.is_from_me);
+            assert_eq!(text.sender_id, "+15550002222");
+            assert_eq!(text.message_id, id);
+            assert_eq!(text.chat_jid, chat);
+        }
+        assert!(!endpoint.read().unwrap().unwrap().is_from_me);
+        assert!(endpoint.read().unwrap().is_none());
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
     #[test]
     fn ignores_non_text_edits_status_and_unroutable_messages() {
+        let (_, service) = open(TextOptions::default());
         let mut info = direct();
         info.source.sender = Jid::pn_device("12025550123", 3);
         info.source.chat = Jid::pn("12025550123");
-        let text = |info| incoming(&received(info, Message::text("hey")), true);
+        let text = |info| incoming(&received(info, Message::text("hey")), &service.inbox);
         assert_eq!(text(info.clone()).unwrap().sender_id, "+12025550123");
         for message in [Message::default(), Message::text("  ")] {
-            assert!(incoming(&received(info.clone(), message), true).is_none());
+            assert!(incoming(&received(info.clone(), message), &service.inbox).is_none());
         }
         for chat in [
             Jid::pn("12025550124"),
@@ -592,6 +756,11 @@ mod tests {
     async fn send_waits_for_its_message_ack_and_propagates_rejection() -> Result {
         let fixture = CallFixture::new().await?;
         let client = fixture.client();
+        let (_, service) = open(TextOptions {
+            self_chat: true,
+            ..TextOptions::default()
+        });
+        service.register(client);
         for expected in ["acknowledged", "rejected"] {
             let observe = client.wait_for_sent_node(NodeFilter::tag("message"));
             let operation = send(
@@ -599,6 +768,7 @@ mod tests {
                 fixture.peer(),
                 "synthetic text".to_owned(),
                 Duration::from_secs(5),
+                Some(&service.inbox),
             );
             tokio::pin!(operation);
             let stanza = tokio::select! {
@@ -609,6 +779,13 @@ mod tests {
             assert_eq!(node.attrs().jid("to"), *fixture.peer());
             assert!(node.get_optional_child("participants").is_some());
             let id = node.attrs().optional_string("id").unwrap().into_owned();
+            // Even a copy with a bare sender JID arriving before the ACK
+            // cannot turn this session's output into another agent turn.
+            let mut echo = direct();
+            echo.source.is_from_me = true;
+            echo.source.sender = echo.source.chat.clone();
+            echo.id = id.as_str().into();
+            assert!(incoming(&received(echo, Message::text("echo")), &service.inbox).is_none());
             let ack =
                 |class: &str, id: &str| NodeBuilder::new("ack").attr("class", class).attr("id", id);
             fixture.inject(ack("call", &id).build()).await?;
@@ -640,6 +817,7 @@ mod tests {
             fixture.peer(),
             "hello".into(),
             Duration::from_millis(500),
+            None,
         )
         .await;
         assert_eq!(status, "unconfirmed");

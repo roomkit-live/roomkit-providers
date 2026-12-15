@@ -57,13 +57,14 @@ class Peer:
         self.finished = True
 
 
-def message(sender_id=PHONE, *, group=False, message_id="WA-IN", offline=False):
+def message(sender_id=PHONE, *, group=False, message_id="WA-IN", offline=False, own=False):
     raw = sender_id[1:] + "@s.whatsapp.net" if sender_id.startswith("+") else sender_id
     return SimpleNamespace(
         sender_id=sender_id,
         raw_jid=raw,
         chat_jid=GROUP if group else raw,
         is_group=group,
+        is_from_me=own,
         is_offline=offline,
         message_id=message_id,
         timestamp=1788840000,
@@ -124,7 +125,12 @@ async def test_source_is_opt_in_and_preserves_inbound_fields_and_health(linked):
     task = asyncio.create_task(source.start(emit))
     await until(lambda: emit.await_count == 1)
     storage.Session.assert_called_once_with(
-        device.directory, ACCOUNT, device_name="RoomKit", text_groups=False, live_only=False
+        device.directory,
+        ACCOUNT,
+        device_name="RoomKit",
+        text_groups=False,
+        live_only=False,
+        self_chat=False,
     )
     inbound = emit.await_args.args[0]
     assert inbound.external_id == "WA-IN" and inbound.channel_id == "wa"
@@ -323,10 +329,47 @@ async def test_roomkit_answers_each_private_sender_and_the_group_in_place(linked
     assert peer.finished
 
 
-def test_example_declining_keeps_the_device_offline(linked, monkeypatch):
+async def test_roomkit_answers_a_self_note_once_on_its_own_number(linked):
+    device, peer = linked
+    source = WhatsAppPersonalSourceProvider(device, "wa", live_only=True, self_chat=True)
+    kit = RoomKit()
+    kit.register_channel(WhatsAppPersonalProvider(source).channel())
+    kit.register_channel(AIChannel("ai", provider=MockAIProvider(responses=["Salut !"])))
+
+    @kit.hook(HookTrigger.ON_ROOM_CREATED)
+    async def agent_joins(event, ctx):
+        await kit.attach_channel(ctx.room.id, "ai")
+
+    async def notes_only(message):
+        if message.metadata.get("is_from_me") is True:
+            return await kit.process_inbound(message)
+        return InboundResult()
+
+    listener = asyncio.create_task(source.start(notes_only))
+    try:
+        note = message(f"+{ACCOUNT}", own=True)
+        note.raw_jid = note.chat_jid = "111111111111111@lid"
+        peer.inbox.extend([message(PHONE), note, note])
+        async with asyncio.timeout(30):
+            await peer.sent_event.wait()
+            while (await source.healthcheck()).messages_received < 3:  # noqa: ASYNC110
+                await asyncio.sleep(0.01)
+        assert storage.Session.call_args.kwargs["self_chat"] is True
+        assert peer.sent == [(f"+{ACCOUNT}", "Salut !")]
+    finally:
+        await source.stop()
+        await listener
+        await kit.close()
+    assert peer.finished
+
+
+@pytest.mark.parametrize("self_chat", [False, True])
+def test_example_declining_keeps_the_device_offline(linked, monkeypatch, self_chat):
     device, _ = linked
-    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), str(device.directory)])
-    monkeypatch.setattr("builtins.input", Mock(side_effect=[PHONE, "hello", "cancel"]))
+    args = ["--self-chat"] if self_chat else []
+    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), str(device.directory), *args])
+    responses = [] if self_chat else [PHONE]
+    monkeypatch.setattr("builtins.input", Mock(side_effect=[*responses, "hello", "cancel"]))
     runpy.run_path(str(EXAMPLE), run_name="__main__")
     storage.Session.assert_not_called()
 
@@ -341,7 +384,12 @@ async def test_listening_does_not_send_or_expose_private_fields(linked, capsys, 
     try:
         await until(lambda: not peer.inbox)
         storage.Session.assert_called_once_with(
-            device.directory, ACCOUNT, device_name="RoomKit", text_groups=False, live_only=True
+            device.directory,
+            ACCOUNT,
+            device_name="RoomKit",
+            text_groups=False,
+            live_only=True,
+            self_chat=True,
         )
         peer.inbox.append(message(LID, message_id="WA-NEW"))
         await until(lambda: not peer.inbox)
@@ -357,6 +405,46 @@ async def test_listening_does_not_send_or_expose_private_fields(linked, capsys, 
         with pytest.raises(asyncio.CancelledError):
             await task
     assert peer.finished and not peer.sent
+
+
+@pytest.mark.parametrize("self_only", [False, True])
+async def test_listener_accepts_my_notes_and_can_hide_other_chats(linked, capsys, self_only):
+    device, peer = linked
+    example = runpy.run_path(str(EXAMPLE))
+    note = message(f"+{ACCOUNT}", own=True)
+    note.body = "memo"
+    peer.inbox.extend([message(), note])
+    task = asyncio.create_task(example["listen"](device, self_only=self_only, show_text=True))
+    try:
+        await until(lambda: not peer.inbox)
+        shown = capsys.readouterr().out
+        assert "Note to self received ('memo')" in shown
+        assert ("Allô" in shown) != self_only
+        assert ACCOUNT not in shown
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert peer.finished and not peer.sent
+
+
+async def test_example_waits_for_a_new_note_and_skips_its_own_send(linked, capsys):
+    device, peer = linked
+    example = runpy.run_path(str(EXAMPLE))
+    recipient = f"+{ACCOUNT}"
+    task = asyncio.create_task(example["exchange"](device, recipient, "test"))
+    await asyncio.wait_for(peer.sent_event.wait(), 3)
+    echo = message(recipient, message_id="WA-SENT", own=True)
+    echo.body = "echo"
+    note = message(recipient, own=True)
+    note.body = "from phone"
+    peer.inbox.extend([echo, message(), note])
+    await asyncio.wait_for(task, 3)
+    assert storage.Session.call_args.kwargs["self_chat"] is True
+    assert peer.sent == [(recipient, "test")]
+    shown = capsys.readouterr().out
+    assert "from phone" in shown and "echo" not in shown and "Allô" not in shown
+    assert peer.finished
 
 
 async def test_example_sends_once_and_shows_only_a_new_private_reply(linked, capsys):

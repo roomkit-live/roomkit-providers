@@ -107,26 +107,29 @@ forwards no incoming messages to Assistant. Replies stay in WhatsApp.
 
 ## Receive private texts
 
-The published 0.1.0a1 source already receives messages. The `--listen`
-example, `live_only` option and `is_offline` metadata below use the current
-checkout. Link a dedicated test device and close any other process using
+The published 0.1.0a1 source already receives messages from contacts. The
+`--listen` example and the `live_only` and `self_chat` options below use the
+current checkout. Link a dedicated test device and close any other process using
 its directory. On macOS, run this from the `roomkit-providers` root.
 
 ```sh
 uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
-  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" --listen
+  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" --listen --self-chat
 ```
 
 On Linux use `"$HOME/.local/share/roomkit-assistant/whatsapp-personal"`.
-Wait for the listening prompt, then send a private text from a second
-account. The example reports the text length. Add `--show-text` to display
-the body in a private terminal. Press Ctrl+C to release the device.
+Wait for the listening prompt, then open **Message yourself** on the linked
+phone and type a new text. The example reports the text length. Add
+`--show-text` to display the body in a private terminal. Omit `--self-chat`
+to see private messages from contacts as well. Press Ctrl+C to release
+the device.
 
 The listener calls `source.start(receive)` directly. Its callback receives
 a RoomKit `InboundMessage`. It creates no room, runs no agent and sends no
-reply. It excludes groups, the linked account's own messages and texts
-WhatsApp marks as offline. Filtering is local to this device. A skipped
-delivery may no longer be pending the next time the device connects.
+reply. It excludes groups, outgoing copies to other chats, messages sent
+by this device and texts WhatsApp marks as offline. Filtering is local to
+this device. A skipped delivery may no longer be pending the next time
+the device connects.
 
 ## Try one text
 
@@ -136,13 +139,16 @@ on macOS, run the following command for an Assistant link.
 
 ```sh
 uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
-  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal"
+  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" --self-chat
 ```
 
 On Linux the default directory is `~/.local/share/roomkit-assistant/whatsapp-personal`.
-The [example](../../examples/whatsapp_personal.py) prompts for an international number and
-message, then shows both and the linked account suffix. Type `SEND` to
-connect and send once. Any other answer cancels before connecting.
+With `--self-chat`, the [example](../../examples/whatsapp_personal.py) uses the
+linked account as the recipient. Enter a message and type `SEND` to connect
+and send once. Any other answer cancels before connecting. After the server
+acknowledges the send, write a new note on your phone to test reception.
+
+Omit `--self-chat` to enter an international number and review the recipient.
 Use a private terminal. After WhatsApp acknowledges the send, the example
 prints the first new private text from that number within two minutes.
 If WhatsApp supplies only a hidden identifier, the example cannot match
@@ -184,9 +190,16 @@ await kit.detach_source("wa")
   not guarantee freshness or uniqueness. RoomKit still uses the same
   idempotency key for a message delivered again.
 - The source emits `InboundMessage` with the original text, WhatsApp message
-  ID, sender, chat and a deduplication key. It skips messages from this
-  account, edits, statuses, media and reactions. Known phone numbers use
-  E.164. With no phone number, the full `@lid` stays routable.
+  ID, sender, chat and a deduplication key. It skips edits, statuses, media
+  and reactions. Known phone numbers use E.164. With no phone number,
+  the full `@lid` stays routable.
+- By default the source skips the linked account's own messages.
+  `self_chat=True` adds notes sent to yourself from the phone or another
+  linked device. Only those notes set `metadata["is_from_me"]` to true.
+  The sender is your linked number in E.164 even if WhatsApp supplied a
+  LID, so a channel response goes back to **Message yourself**. The provider
+  checks the originating device and remembers the last 256 outgoing IDs
+  for the active session to suppress echoes.
 - Pass `groups=True` to the source to receive and send group texts as
   well. RoomKit uses `group_jid` for the group conversation and replies
   there. The participant remains the sender. Group members' private chats
@@ -211,6 +224,30 @@ await kit.detach_source("wa")
   lookup can borrow that connection at a time. Hanging up keeps text
   active. Stopping the source also ends any borrowed call. Separate
   processes and device instances still respect the exclusive file lock.
+
+## Route only your notes to an agent
+
+The source still receives ordinary private messages with `self_chat=True`.
+For a personal agent, filter them before RoomKit creates a room. Use this
+alternative to `kit.attach_source` with the same imports and a `kit` that
+already has your agent routing configured.
+
+```python
+from roomkit.models import InboundResult
+
+source = WhatsAppPersonalSourceProvider(device, "wa", live_only=True, self_chat=True)
+kit.register_channel(WhatsAppPersonalProvider(source).channel())
+
+async def notes_only(message):
+    if message.metadata.get("is_from_me") is True:
+        return await kit.process_inbound(message)
+    return InboundResult()
+
+await source.start(notes_only)  # Runs until another task calls await source.stop().
+```
+
+Other linked devices on this account can also write notes. Keep tool
+approvals in the host. RoomKit Assistant does not start this listener.
 
 ## Integration boundary
 

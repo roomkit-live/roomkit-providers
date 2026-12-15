@@ -13,7 +13,10 @@ list and transcripts as private.
 
 For a linked device, `Session::open` with `Some(TextOptions::default())`
 receives private texts including pending deliveries. Set `live_only` to
-ignore texts marked offline before they enter the inbox. `Session::read_text`
+ignore texts marked offline before they enter the inbox. Set `self_chat`
+to also receive notes to self from the phone or another linked device.
+Only those notes set `is_from_me`. The inbox skips this device's replies
+and copies of messages to other chats. `Session::read_text`
 returns an `IncomingText` with the sender, chat, message ID, timestamp,
 offline flag and body. The [receive-only example](../../guide/whatsapp-personal/python.md#receive-private-texts)
 uses the same inbox through the Python binding.

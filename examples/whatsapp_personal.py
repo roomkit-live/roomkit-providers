@@ -15,9 +15,9 @@ from roomkit_providers.whatsapp.personal import WhatsAppDevice, WhatsAppPersonal
 
 @asynccontextmanager
 async def connected(
-    device: WhatsAppDevice, receive: EmitCallback
+    device: WhatsAppDevice, receive: EmitCallback, *, self_chat: bool
 ) -> AsyncIterator[tuple[WhatsAppPersonalSourceProvider, asyncio.Task[None]]]:
-    source = WhatsAppPersonalSourceProvider(device, live_only=True)
+    source = WhatsAppPersonalSourceProvider(device, live_only=True, self_chat=self_chat)
     listener = asyncio.create_task(source.start(receive))
     try:
         async with asyncio.timeout(60):
@@ -32,28 +32,38 @@ async def connected(
         await listener
 
 
-async def listen(device: WhatsAppDevice, *, show_text: bool = False) -> None:
+async def listen(
+    device: WhatsAppDevice, *, show_text: bool = False, self_only: bool = False
+) -> None:
     """Receive without a room, an agent or an outbound message."""
 
     async def receive(message: InboundMessage) -> InboundResult:
+        own = message.metadata["is_from_me"]
+        if self_only and not own:
+            return InboundResult()
         if isinstance(message.content, TextContent):
             body = message.content.body
             detail = repr(body) if show_text else f"{len(body)} characters"
-            print(f"Private text received ({detail})", flush=True)
+            label = "Note to self" if own else "Private text"
+            print(f"{label} received ({detail})", flush=True)
         return InboundResult()
 
-    async with connected(device, receive) as (_, listener):
-        print("Listening for private texts. Press Ctrl+C to stop.", flush=True)
+    async with connected(device, receive, self_chat=True) as (_, listener):
+        scope = "notes to yourself only" if self_only else "private texts and notes to yourself"
+        print(f"Listening for {scope}. Press Ctrl+C to stop.", flush=True)
         await listener
 
 
 async def exchange(device: WhatsAppDevice, recipient: str, body: str) -> None:
     reply: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-    accepted = False
+    self_chat = recipient == f"+{device.account}"
+    sent_id = None
 
     async def receive(message: InboundMessage) -> InboundResult:
         if (
-            accepted
+            sent_id
+            and message.provider_message_id != sent_id
+            and message.metadata["is_from_me"] == self_chat
             and message.sender_id == recipient
             and not message.metadata["is_group"]
             and isinstance(message.content, TextContent)
@@ -62,13 +72,15 @@ async def exchange(device: WhatsAppDevice, recipient: str, body: str) -> None:
             reply.set_result(message.content.body)
         return InboundResult()
 
-    async with connected(device, receive) as (source, listener):
+    async with connected(device, receive, self_chat=self_chat) as (source, listener):
         result = await source.send_text(recipient, body)
         if not result.success:
             print(f"Send result {result.error}. Check WhatsApp before trying again.")
             return
-        accepted = True
+        sent_id = result.provider_message_id
         print(f"Server result {result.metadata['status']}. Waiting up to two minutes.")
+        if self_chat:
+            print("Write a new note in Message yourself on your phone.")
         waiting: list[asyncio.Future[Any]] = [listener, reply]
         done, _ = await asyncio.wait(waiting, timeout=120, return_when=asyncio.FIRST_COMPLETED)
         if reply in done:
@@ -81,6 +93,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="Directory of an existing linked test device")
     parser.add_argument("--listen", action="store_true", help="Receive live private texts only")
+    parser.add_argument(
+        "--self-chat",
+        action="store_true",
+        help="Listen only to notes to yourself or send to yourself",
+    )
     parser.add_argument("--show-text", action="store_true", help="Display texts with --listen")
     args = parser.parse_args()
     if args.show_text and not args.listen:
@@ -90,9 +107,9 @@ def main() -> None:
         raise SystemExit("Link a test device first.")
     try:
         if args.listen:
-            asyncio.run(listen(device, show_text=args.show_text))
+            asyncio.run(listen(device, show_text=args.show_text, self_only=args.self_chat))
         else:
-            send_once(device)
+            send_once(device, self_chat=args.self_chat)
     except KeyboardInterrupt:
         print("Stopped.")
     except TimeoutError:
@@ -101,14 +118,19 @@ def main() -> None:
         raise SystemExit(str(exc)) from None
 
 
-def send_once(device: WhatsAppDevice) -> None:
-    recipient = input("Consenting test recipient (+ and international number) > ").strip()
+def send_once(device: WhatsAppDevice, *, self_chat: bool = False) -> None:
+    recipient = (
+        f"+{device.account}"
+        if self_chat
+        else input("Consenting test recipient (+ and international number) > ").strip()
+    )
     if not re.fullmatch(r"\+[1-9][0-9]{1,14}", recipient):
         raise SystemExit("Expected an international phone number.")
     body = input("Text > ")
     if not body.strip():
         raise SystemExit("Empty message.")
-    print(f"{device.label} → {recipient}\n{body!r}")
+    target = "Message yourself" if recipient == f"+{device.account}" else recipient
+    print(f"{device.label} → {target}\n{body!r}")
     if input("Type SEND to send this one message > ") != "SEND":
         print("Cancelled.")
         return

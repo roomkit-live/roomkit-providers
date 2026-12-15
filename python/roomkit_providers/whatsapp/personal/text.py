@@ -37,7 +37,7 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "chat_jid": message.chat_jid,
             "chat_id": message.chat_jid.partition("@")[0],
             "group_jid": message.chat_jid if message.is_group else "",
-            "is_from_me": False,
+            "is_from_me": message.is_from_me,
             "is_group": message.is_group,
             "is_offline": message.is_offline,
             "push_name": message.push_name,
@@ -78,6 +78,8 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
 
     Pending deliveries are included by default. With `live_only=True`, the
     native inbox ignores texts WhatsApp marks as offline on every connection.
+    Set `self_chat=True` to also receive notes sent to yourself from another
+    device. Only those notes have `metadata["is_from_me"]` set to True.
     """
 
     def __init__(
@@ -87,12 +89,14 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         *,
         groups: bool = False,
         live_only: bool = False,
+        self_chat: bool = False,
     ) -> None:
         super().__init__()
         self.channel_id = channel_id
         self._device = device
         self._groups = groups
         self._live_only = live_only
+        self._self_chat = self_chat
         self._session: Session | None = None
         self._listener: asyncio.Task[None] | None = None
         self._closed = asyncio.Event()
@@ -110,7 +114,9 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self._reset_stop()
         self._set_status(SourceStatus.CONNECTING)
         try:
-            self._session = self._device._start_text(groups=self._groups, live_only=self._live_only)
+            self._session = self._device._start_text(
+                groups=self._groups, live_only=self._live_only, self_chat=self._self_chat
+            )
             self._listener = asyncio.create_task(self._listen(self._session, emit))
             await self._listener
         except asyncio.CancelledError:

@@ -268,7 +268,7 @@ impl Worker {
             service.run(&client, account, stop).await;
             return Ok(());
         }
-        self.use_line(client, account, stop).await
+        self.use_line(client, account, stop, None).await
     }
 
     async fn use_line(
@@ -276,6 +276,7 @@ impl Worker {
         client: Arc<Client>,
         account: &str,
         stop: &CancellationToken,
+        inbox: Option<&text::Inbox>,
     ) -> Result<(), ()> {
         self.status.send_replace(Status::Ready(account.to_owned()));
         let command = tokio::select! {
@@ -288,7 +289,7 @@ impl Worker {
         }
         match command {
             Command::SendText(request) => {
-                request.dispatch(&client, account, stop).await;
+                request.dispatch(&client, account, stop, inbox).await;
                 Ok(())
             }
             Command::LoadContacts => {
