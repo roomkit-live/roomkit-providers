@@ -4,13 +4,17 @@
 The model, messaging and voice providers share one native Rust extension.
 The package requires CPython 3.12 or newer and `roomkit>=0.123`.
 
-**Early development.** Nothing is published. The package is built from this
-repository for Linux x86_64 and macOS arm64.
-
 ## Installation
 
-Build the wheel from the repository root. Installing it also installs RoomKit
-and the QR code encoder used during WhatsApp pairing.
+Install the [Python alpha](https://pypi.org/project/roomkit-providers/) with pip.
+The wheels target Linux x86_64 with glibc 2.34 or later and macOS 26 or later
+on Apple Silicon. Installation includes RoomKit and the WhatsApp QR code encoder.
+
+```sh
+python -m pip install roomkit-providers==0.1.0a1
+```
+
+To build from source, run these commands from the repository root.
 
 ```sh
 make python-wheel          # writes dist/roomkit_providers-*.whl

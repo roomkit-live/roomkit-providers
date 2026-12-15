@@ -1,6 +1,6 @@
 # RoomKit Providers
 
-**Model providers for AI applications, written in Rust.**
+**AI, messaging and voice providers for RoomKit, written in Rust.**
 
 [![CI](https://github.com/roomkit-live/roomkit-providers/actions/workflows/ci.yml/badge.svg)](https://github.com/roomkit-live/roomkit-providers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/roomkit-live/roomkit-providers/blob/main/LICENSE)
@@ -11,15 +11,18 @@ RoomKit Providers is where the clients of model services live for the
 implementation per service, written once in Rust, for RoomKit's Rust core
 and, behind a Python binding, for RoomKit's Python.
 
-> **Early development.** The HTTP client the providers are built on is
-> written, with providers for OpenAI, Anthropic, Gemini, Mistral, Ollama,
-> PolarGrid and managed local llama.cpp: whole answers, streams and the model listing. A Python package exposes them
-> behind a native extension, each as a RoomKit provider. Nothing is
-> released. The
-> [changelog](CHANGELOG.md) says what exists; the rest of this page says
-> where the project is going.
+Install the [Python alpha](https://pypi.org/project/roomkit-providers/) on CPython
+3.12 or later. One package includes the providers and their shared native extension.
 
-The `roomkit-providers` package includes [WhatsApp Personal](guide/whatsapp-personal/python.md).
+```sh
+python -m pip install roomkit-providers==0.1.0a1
+```
+
+See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md)
+for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
+for release notes.
+
+The `roomkit-providers` package includes [WhatsApp Personal](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/whatsapp-personal/python.md).
 Import `WhatsAppDevice` from `roomkit_providers.whatsapp.personal` to link a
 test device by QR code. The [Rust provider](crates/roomkit-providers-whatsapp-personal/README.md)
 supports outgoing voice calls and [two-way text](guide/whatsapp-personal/python.md#text-in-roomkit).
@@ -199,11 +202,11 @@ In this order:
    whole or as a stream and lists its endpoint's models, replaying the cases
    captured on RoomKit's Python provider;
 2. a Python package holding the same implementation behind a native
-   extension, `roomkit-providers`: written, not released, for Linux x86_64 and macOS arm64.
+   extension, `roomkit-providers`, for Linux x86_64 and macOS arm64.
    A provider is a RoomKit `AIProvider`, and what translates between RoomKit
    and the contract is written once for every provider ([Python](#python));
 3. a provider for Anthropic's Messages API,
-   `roomkit-providers-anthropic`: written, not released, in Rust and in the
+   `roomkit-providers-anthropic`, in Rust and in the
    Python package, which it joined with no change to what every provider
    shares there. It replays the cases captured on RoomKit's Python
    provider, and is written on the HTTP client the OpenAI provider is
@@ -240,7 +243,7 @@ assistant = AIChannel("assistant", provider=OpenAI(config))
 ```
 
 The providers are filed by kind, then by vendor, each class named for its
-vendor. Nothing is published: `make python-wheel` builds the wheel from this
+vendor. For a local build, `make python-wheel` builds the wheel from this
 repository. The [Python guide](guide/python.md) says how to install it, how
 to switch a RoomKit agent to it, what the provider holds, how a call is
 cancelled and how it fails, and where it differs from RoomKit's own

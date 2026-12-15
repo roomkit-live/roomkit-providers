@@ -1,9 +1,14 @@
 # Changelog
 
-User-visible changes. Entries under **Unreleased** describe the source tree;
-nothing has been released yet.
+User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
+
+## 0.1.0a1 — 2026-12-15
+
+The first Python alpha packages AI, messaging and voice providers in one
+`roomkit-providers` distribution. The Rust workspace changes below describe
+the source used for this release. The Rust crates remain unpublished.
 
 - Import WhatsApp Personal from `roomkit_providers.whatsapp.personal`. The Python package requires RoomKit 0.123 or newer and includes QR support through Segno. Building the extension requires Rust 1.95 or newer, or 1.98 on Apple Silicon for Uzu.
 
