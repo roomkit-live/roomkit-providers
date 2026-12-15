@@ -57,6 +57,10 @@ impl IncomingText {
         self.0.poll_id.as_deref()
     }
     #[getter]
+    fn button_reply(&self) -> Option<(String, String)> {
+        self.0.button_reply.clone()
+    }
+    #[getter]
     fn timestamp(&self) -> i64 {
         self.0.timestamp
     }
@@ -132,6 +136,17 @@ impl Session {
     fn send_text(&self, to: &str, body: String) -> PyResult<PendingText> {
         self.0
             .send_text(to, body)
+            .map(PendingText)
+            .map_err(to_python)
+    }
+    fn send_buttons(
+        &self,
+        to: &str,
+        body: String,
+        buttons: Vec<(String, String)>,
+    ) -> PyResult<PendingText> {
+        self.0
+            .send_buttons(to, body, buttons)
             .map(PendingText)
             .map_err(to_python)
     }

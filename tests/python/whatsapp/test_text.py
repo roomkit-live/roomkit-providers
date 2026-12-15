@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from roomkit import HookTrigger, RoomKit
-from roomkit.channels import WhatsAppPersonalChannel
+from roomkit.channels import WebSocketChannel, WhatsAppPersonalChannel
 from roomkit.channels.ai import AIChannel
 from roomkit.models.delivery import InboundResult
 from roomkit.models.enums import ChannelType
@@ -68,6 +68,7 @@ def message(sender_id=PHONE, *, group=False, message_id="WA-IN", offline=False, 
         is_offline=offline,
         message_id=message_id,
         poll_id=None,
+        button_reply=None,
         timestamp=1788840000,
         push_name="Chloé",
         body="  Allô 👋\n",
@@ -222,6 +223,78 @@ async def test_send_tracks_ack_and_rejects_unsupported_content_before_submission
     assert sent.success and sent.provider_message_id == "WA-OUT"
     assert sent.metadata == {"status": "acknowledged", "sent_message_ids": ["WA-OUT"]}
     assert peer.sent == [(LID, "OK")]
+
+
+async def test_roomkit_routes_reply_buttons_to_the_whatsapp_binding(linked):
+    device, peer = linked
+    peer.send_buttons = Mock(return_value=peer.pending)
+    source = WhatsAppPersonalSourceProvider(device, "wa", self_chat=True)
+    kit = RoomKit()
+    kit.register_channel(WhatsAppPersonalProvider(source).channel())
+    kit.register_channel(WebSocketChannel("host"))
+    try:
+        await kit.attach_source("wa", source, auto_restart=False)
+        await until(lambda: source.status == SourceStatus.CONNECTED)
+        await kit.create_room(room_id="room")
+        await kit.attach_channel("room", "host")
+        await kit.attach_channel("room", "wa", metadata={"phone_number": f"+{ACCOUNT}"})
+        await kit.send_event(
+            "room",
+            "host",
+            RichContent(body="Où ?", buttons=[{"text": "Québec", "callback_data": "qc"}]),
+        )
+        await until(lambda: peer.send_buttons.called)
+        peer.send_buttons.assert_called_once_with(f"+{ACCOUNT}", "Où ?", [("Québec", "qc")])
+        assert not peer.sent
+    finally:
+        await kit.close()
+
+
+async def test_roomkit_rich_buttons_preserve_callback_data_and_label(running):
+    source, peer, emit = running
+    peer.send_buttons = Mock(return_value=peer.pending)
+    provider = WhatsAppPersonalProvider(source)
+    caps = provider.channel().capabilities()
+    assert caps.supports_buttons and caps.supports_quick_replies and caps.max_buttons == 3
+    rich = RichContent(
+        body="**Boisson ?**",
+        plain_text="Boisson ?",
+        buttons=[
+            {"text": "Thé", "callback_data": "tea"},
+            {"type": "postback", "label": "Café", "payload": "coffee"},
+        ],
+        quick_replies=["Eau"],
+    )
+    result = await provider.send(event(rich), PHONE)
+    assert result.success and result.provider_message_id == "WA-SENT"
+    peer.send_buttons.assert_called_once_with(
+        PHONE, "Boisson ?", [("Thé", "tea"), ("Café", "coffee"), ("Eau", "Eau")]
+    )
+    tap = message()
+    tap.body = "Thé"
+    tap.button_reply = ("WA-SENT", "tea")
+    peer.inbox.append(tap)
+    await until(lambda: emit.await_count == 1)
+    received = emit.await_args.args[0]
+    assert received.content.body == "Thé"
+    assert received.metadata["button_message_id"] == "WA-SENT"
+    assert received.metadata["callback_data"] == "tea"
+    assert "poll_id" not in received.metadata
+    assert not peer.sent
+
+
+async def test_unsupported_or_unconfirmed_buttons_never_resend_as_text(running):
+    source, peer, _ = running
+    peer.send_buttons = Mock(return_value=peer.pending)
+    for button in [{"text": "Open", "url": "https://example.org"}, {"text": "No id"}]:
+        result = await source.send_rich(PHONE, RichContent(body="Q", buttons=[button]))
+        assert not result.success and result.error == "unsupported_button"
+    peer.send_buttons.assert_not_called()
+    peer.pending.poll.return_value = ("unconfirmed", "WA-SENT")
+    result = await source.send_rich(PHONE, RichContent(body="Q", quick_replies=["Yes", "No"]))
+    assert not result.success
+    peer.send_buttons.assert_called_once_with(PHONE, "Q", [("Yes", "Yes"), ("No", "No")])
+    assert not peer.sent
 
 
 async def test_typing_is_best_effort_and_private_actions_require_self_chat(running):
@@ -471,6 +544,27 @@ async def test_listener_accepts_my_notes_and_can_hide_other_chats(linked, capsys
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+    assert peer.finished and not peer.sent
+
+
+async def test_button_example_waits_for_the_exact_card_and_ignores_text(linked, capsys):
+    device, peer = linked
+    example = runpy.run_path(str(EXAMPLE))
+    peer.send_buttons = Mock(return_value=peer.pending)
+    own = f"+{ACCOUNT}"
+    task = asyncio.create_task(example["exchange"](device, own, "Which city?", buttons=True))
+    await until(lambda: peer.send_buttons.called)
+    peer.send_buttons.assert_called_once_with(
+        own, "Which city?", [(city, city) for city in ("Montréal", "Québec", "Ottawa")]
+    )
+    for mid, button in [("text", None), ("old", "old"), ("tap", "WA-SENT")]:
+        item = message(own, own=True, message_id=mid)
+        item.body = "Québec" if mid == "tap" else "ignored"
+        item.button_reply = (button, item.body) if button else None
+        peer.inbox.append(item)
+    await asyncio.wait_for(task, 3)
+    output = capsys.readouterr().out
+    assert "Received 'Québec'" in output and "ignored" not in output
     assert peer.finished and not peer.sent
 
 

@@ -203,10 +203,10 @@ await kit.detach_source("wa")
   well. RoomKit uses `group_jid` for the group conversation and replies
   there. The participant remains the sender. Group members' private chats
   have separate rooms.
-- `provider.channel()` uses the WhatsApp Personal channel type with text
-  capabilities. The standard `WhatsAppPersonalChannel("wa", provider=provider)`
+- `provider.channel()` uses the WhatsApp Personal channel type with text,
+  typing and reply buttons. The standard `WhatsAppPersonalChannel("wa", provider=provider)`
   also accepts this provider, but advertises additional media types.
-  `provider.send(event, to)` handles plain text and the text of rich content.
+  `provider.send(event, to)` accepts `TextContent` and `RichContent`.
   For a direct, host-approved send after the source reaches `CONNECTED`,
   use `await source.send_text(to, body)`. The host controls approvals.
 - A successful `ProviderResult` includes the WhatsApp message ID and
@@ -252,7 +252,48 @@ The development version has its own opt-in listener under **Integrations
 → Communications → Messages → Chat with Assistant on WhatsApp**. It uses
 the Text chat model and keeps the conversation separate from desktop tools.
 
-## Typing, reactions and choices
+## Reply buttons
+
+For a direct chat, pass a RoomKit `RichContent` to the channel or to
+`source.send_rich`. Use Telegram's button fields for an application callback.
+
+```python
+from roomkit.models import RichContent
+
+card = RichContent(
+    body="Where should we go?",
+    buttons=[
+        {"text": "Montréal", "callback_data": "mtl"},
+        {"text": "Québec", "callback_data": "qc"},
+    ],
+)
+result = await source.send_rich(approved_number, card)
+```
+
+For simple choices use `quick_replies=["Montréal", "Québec"]`. Each label
+also serves as its callback value. The provider accepts one to three
+distinct reply buttons, each with a single line of up to 20 characters
+and up to 256 bytes of callback data. The body can contain up to 1024
+characters. URL buttons and groups are unsupported.
+
+The provider stores callbacks in memory and sends an opaque button ID.
+The first matching live tap on the latest acknowledged card for a recipient
+arrives as text with the saved label, `metadata["callback_data"]` and
+`metadata["button_message_id"]`. Verify that the sender and original message
+ID still match your pending question. Stopping the source or exceeding 64
+pending chats discards old cards. A plain text reply has no button metadata.
+
+To check whether your phone shows buttons in **Message yourself**, quit
+Assistant to release the device, run the example and type `SEND` for one
+test card. Tap a city within two minutes. An ACK alone cannot verify display.
+
+```sh
+uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
+  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" \
+  --self-chat --buttons
+```
+
+## Typing, reactions and polls
 
 On a connected source, use `await source.send_typing(to)` before preparing
 an answer and `await source.send_typing(to, is_typing=False)` in a
@@ -263,7 +304,7 @@ the indicator appears on each device.
 When `self_chat=True`, two additional operations target the linked account
 only. In the verified note callback, pass the current note's
 `provider_message_id` to `await source.react_to_self(message_id, "👍")`.
-An empty emoji removes the reaction. To offer a choice, use
+An empty emoji removes the reaction. To request a single-choice poll, use
 `await source.send_self_poll("Which drink?", ["Tea", "Coffee"])`. Both
 operations return a `ProviderResult` and wait for a matching message ACK.
 

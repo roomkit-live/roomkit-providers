@@ -6025,6 +6025,7 @@ dependencies = [
 name = "roomkit-providers-whatsapp-personal"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",

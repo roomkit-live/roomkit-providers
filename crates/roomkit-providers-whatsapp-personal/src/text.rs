@@ -1,7 +1,9 @@
 //! A linked session may opt into text before login. The SDK drains pending
 //! messages during startup, before `wait_for_session_ready` returns.
+mod buttons;
 mod interaction;
 
+use buttons::{Buttons, Cards};
 use interaction::{ActivePoll, Interaction};
 use std::{
     collections::VecDeque,
@@ -97,6 +99,8 @@ pub struct IncomingText {
     pub message_id: String,
     /// Original question ID if this text represents a verified single choice.
     pub poll_id: Option<String>,
+    /// Original card ID and the locally stored callback data for a reply button.
+    pub button_reply: Option<(String, String)>,
     /// Message time in Unix seconds.
     pub timestamp: i64,
     /// Sender-provided display name.
@@ -151,7 +155,19 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         .as_option()
         .and_then(|wrapper| wrapper.message.as_option())
         .unwrap_or(envelope);
-    let (poll_id, body) = if let Some(vote) = msg.poll_update_message.as_option() {
+    let mut button_reply = None;
+    let (poll_id, body) = if msg.interactive_response_message.is_set()
+        || msg.buttons_response_message.is_set()
+        || msg.template_button_reply_message.is_set()
+    {
+        if is_group || info.is_offline {
+            return None;
+        }
+        let identity = address(&sender_id, false)?;
+        let (label, reply) = inbox.cards.select(msg, &identity, &chat)?;
+        button_reply = Some(reply);
+        (None, label)
+    } else if let Some(vote) = msg.poll_update_message.as_option() {
         if !src.is_from_me || info.is_offline {
             return None;
         }
@@ -180,6 +196,7 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         timestamp: info.timestamp.as_secs(),
         push_name: info.push_name.to_string(),
         poll_id,
+        button_reply,
         body,
     })
 }
@@ -190,6 +207,7 @@ pub(super) struct Inbox {
     incoming: Sender<IncomingText>,
     sent: Mutex<VecDeque<String>>,
     poll: ActivePoll,
+    cards: Cards,
 }
 
 impl Inbox {
@@ -310,8 +328,13 @@ pub(super) struct Request {
 }
 
 enum Outgoing {
-    Text(Jid, String),
+    Message(Jid, Body),
     SelfChat(Interaction),
+}
+
+enum Body {
+    Text(String),
+    Buttons(Buttons),
 }
 
 impl Request {
@@ -319,7 +342,7 @@ impl Request {
         if body.trim().is_empty() {
             return Err(Error::Invalid("Empty WhatsApp message"));
         }
-        Ok(Self::prepare(Outgoing::Text(to, body)))
+        Ok(Self::prepare(Outgoing::Message(to, Body::Text(body))))
     }
 
     fn prepare(content: Outgoing) -> (Self, PendingText) {
@@ -341,7 +364,7 @@ impl Request {
         let deadline = Duration::from_secs(30);
         let operation = async {
             match content {
-                Outgoing::Text(to, body) => send(client, &to, body, deadline, inbox).await,
+                Outgoing::Message(to, body) => send(client, &to, body, deadline, inbox).await,
                 Outgoing::SelfChat(action) => {
                     let Some(inbox) = inbox.filter(|i| i.options.self_chat) else {
                         return ("unavailable", None);
@@ -370,12 +393,19 @@ impl Request {
 async fn send(
     client: &Client,
     to: &Jid,
-    body: String,
+    body: Body,
     deadline: Duration,
     inbox: Option<&Inbox>,
 ) -> Outcome {
     let message_id = client.generate_message_id();
     let id = message_id.to_string();
+    let (message, options) = match body {
+        Body::Text(text) => (Message::text(text), None),
+        Body::Buttons(buttons) => {
+            let (message, options) = buttons.encode(&id);
+            (message, Some(options))
+        }
+    };
     if let Some(inbox) = inbox {
         // An echo can arrive before the ACK, even if the caller later times out.
         inbox.remember_send(&id);
@@ -386,7 +416,7 @@ async fn send(
             .attr("class", "message")
             .attr("id", &id),
     );
-    let request = SendRequest::new(to, Message::text(body))
+    let request = SendRequest::new(to, message)
         .with_options(SendOptions::default().with_message_id(message_id));
     let attempt = async {
         let Ok(sent) = client.send(request).await else {
@@ -401,6 +431,9 @@ async fn send(
             || node.attrs().optional_string("type").as_deref() == Some("error")
         {
             return "rejected";
+        }
+        if let (Some(inbox), Some(options)) = (inbox, options) {
+            inbox.cards.remember(id.clone(), to.clone(), options);
         }
         if sent
             .recipient_fanout
@@ -500,6 +533,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
                 incoming: tx,
                 sent: Mutex::default(),
                 poll: ActivePoll::default(),
+                cards: Cards::default(),
             }),
             requests: rx,
             typing: states,
@@ -543,6 +577,18 @@ impl Endpoint {
         let to =
             address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
         let (request, pending) = Request::new(to, body)?;
+        self.enqueue(request, pending)
+    }
+
+    pub(super) fn buttons(
+        &self,
+        recipient: &str,
+        body: String,
+        buttons: Vec<(String, String)>,
+    ) -> Result<PendingText, Error> {
+        let to = address(recipient, false).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
+        let buttons = Buttons::new(body, buttons)?;
+        let (request, pending) = Request::prepare(Outgoing::Message(to, Body::Buttons(buttons)));
         self.enqueue(request, pending)
     }
 
@@ -643,14 +689,14 @@ mod tests {
 
     type Result = std::result::Result<(), Box<dyn std::error::Error + Send + Sync>>;
 
-    fn received(info: MessageInfo, message: Message) -> InboundMessage {
+    pub(super) fn received(info: MessageInfo, message: Message) -> InboundMessage {
         InboundMessage::builder()
             .info(Arc::new(info))
             .message(Arc::new(message))
             .build()
     }
 
-    fn direct() -> MessageInfo {
+    pub(super) fn direct() -> MessageInfo {
         MessageInfo {
             source: MessageSource {
                 sender: Jid::lid_device("111111111111111", 2),
@@ -926,12 +972,24 @@ mod tests {
             ..TextOptions::default()
         });
         service.register(client);
-        for expected in ["acknowledged", "rejected"] {
+        for (expected, card) in [
+            ("acknowledged", false),
+            ("rejected", false),
+            ("acknowledged", true),
+            ("rejected", true),
+        ] {
+            let content = if card {
+                Body::Buttons(
+                    Buttons::new("Where?".into(), vec![("Québec".into(), "local".into())]).unwrap(),
+                )
+            } else {
+                Body::Text("synthetic text".to_owned())
+            };
             let observe = client.wait_for_sent_node(NodeFilter::tag("message"));
             let operation = send(
                 client,
                 fixture.peer(),
-                "synthetic text".to_owned(),
+                content,
                 Duration::from_secs(5),
                 Some(&service.inbox),
             );
@@ -943,6 +1001,10 @@ mod tests {
             let node = stanza.as_node_ref();
             assert_eq!(node.attrs().jid("to"), *fixture.peer());
             assert!(node.get_optional_child("participants").is_some());
+            if card {
+                assert!(node.get_optional_child("biz").is_some());
+                assert!(node.get_optional_child("bot").is_none());
+            }
             let id = node.attrs().optional_string("id").unwrap().into_owned();
             // Even a copy with a bare sender JID arriving before the ACK
             // cannot turn this session's output into another agent turn.
@@ -967,8 +1029,16 @@ mod tests {
             fixture.inject(response.build()).await?;
             assert_eq!(
                 timeout(Duration::from_secs(2), operation).await?,
-                (expected, Some(id))
+                (expected, Some(id.clone()))
             );
+            if card {
+                let reply = buttons::test_reply(&format!("rk:{id}:0"), &id);
+                let tap = service
+                    .inbox
+                    .cards
+                    .select(&reply, fixture.peer(), fixture.peer());
+                assert_eq!(tap.is_some(), expected == "acknowledged");
+            }
         }
         fixture.shutdown().await?;
         Ok(())
@@ -980,7 +1050,7 @@ mod tests {
         let (status, id) = send(
             fixture.client(),
             fixture.peer(),
-            "hello".into(),
+            Body::Text("hello".into()),
             Duration::from_millis(500),
             None,
         )

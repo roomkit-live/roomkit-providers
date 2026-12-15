@@ -552,6 +552,19 @@ impl Session {
         self.messaging()?.submit(to, body)
     }
 
+    /// Send a direct message with up to three (label, callback data) reply buttons.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid address, invalid buttons or an unavailable text session.
+    pub fn send_buttons(
+        &self,
+        to: &str,
+        body: String,
+        buttons: Vec<(String, String)>,
+    ) -> Result<PendingText, Error> {
+        self.messaging()?.buttons(to, body, buttons)
+    }
+
     /// Send a composing or paused chat state. A successful local write
     /// returns `("sent", None)` without waiting for a message acknowledgement.
     ///

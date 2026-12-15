@@ -8,6 +8,7 @@ from collections.abc import Callable
 from roomkit.channels import TransportChannel
 from roomkit.models import (
     ChannelCapabilities,
+    ChannelMediaType,
     ChannelType,
     InboundMessage,
     ProviderResult,
@@ -25,6 +26,7 @@ from .device import WhatsAppDevice
 
 
 def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
+    button = message.button_reply
     return InboundMessage(
         channel_id=channel_id,
         sender_id=message.sender_id,
@@ -41,6 +43,7 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "is_group": message.is_group,
             "is_offline": message.is_offline,
             **({"poll_id": message.poll_id} if message.poll_id else {}),
+            **({"button_message_id": button[0], "callback_data": button[1]} if button else {}),
             "push_name": message.push_name,
             "timestamp": str(message.timestamp),
         },
@@ -49,6 +52,21 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
 
 def _refuse(reason: str) -> ProviderResult:
     return ProviderResult(success=False, error=reason, metadata={"retryable": False})
+
+
+def _buttons(content: RichContent) -> list[tuple[str, str]]:
+    """Read RoomKit quick replies, Telegram-style buttons and postbacks."""
+    buttons: list[tuple[str, str]] = []
+    for button in content.buttons:
+        if "url" in button or button.get("type", "postback") != "postback":
+            raise ValueError("Unsupported button")
+        label = button.get("text", button.get("label"))
+        data = button.get("callback_data", button.get("payload", button.get("id")))
+        if not isinstance(label, str) or not isinstance(data, str):
+            raise ValueError("Missing button label or callback")
+        buttons.append((label, data))
+    buttons.extend((text, text) for text in content.quick_replies)
+    return buttons
 
 
 async def _await_send(
@@ -191,6 +209,19 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             pending, lambda: self._session is not session or self._should_stop()
         )
 
+    async def send_rich(self, to: str, content: RichContent) -> ProviderResult:
+        """Send RoomKit text with up to three native reply buttons in a direct chat."""
+        body = content.plain_text or content.body
+        if not content.buttons and not content.quick_replies:
+            return await self.send_text(to, body)
+        try:
+            buttons = _buttons(content)
+        except ValueError:
+            return _refuse("unsupported_button")
+        return await self._action(
+            lambda session: session.send_buttons(to, body, buttons), self_only=False
+        )
+
     async def send_typing(self, to: str, *, is_typing: bool = True) -> None:
         """Best-effort composing or paused state on the current connection."""
         session = self._session
@@ -212,16 +243,18 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
 
     async def send_self_poll(self, question: str, choices: list[str]) -> ProviderResult:
         """Ask one question in Message yourself. Only the latest question accepts a vote."""
-        return await self._self_action(lambda session: session.send_self_poll(question, choices))
+        return await self._action(lambda session: session.send_self_poll(question, choices))
 
     async def react_to_self(self, message_id: str, emoji: str) -> ProviderResult:
         """React to a note in Message yourself. An empty emoji removes a reaction."""
-        return await self._self_action(lambda session: session.react_to_self(message_id, emoji))
+        return await self._action(lambda session: session.react_to_self(message_id, emoji))
 
-    async def _self_action(self, submit: Callable[[Session], PendingText]) -> ProviderResult:
+    async def _action(
+        self, submit: Callable[[Session], PendingText], *, self_only: bool = True
+    ) -> ProviderResult:
         session = self._session
         if (
-            not self._self_chat
+            (self_only and not self._self_chat)
             or session is None
             or self.status != SourceStatus.CONNECTED
             or self._should_stop()
@@ -255,21 +288,26 @@ class WhatsAppPersonalProvider(WhatsAppProvider):
         await self._source.send_typing(to, is_typing=is_typing)
 
     def channel(self, *, default_country_code: str | None = None) -> TransportChannel:
-        """Use RoomKit's WhatsApp Personal routing with only text capabilities."""
+        """Use RoomKit's WhatsApp Personal routing for texts and reply buttons."""
         return TransportChannel(
             self._source.channel_id,
             ChannelType.WHATSAPP_PERSONAL,
             provider=self,
-            capabilities=ChannelCapabilities(max_length=4096),
+            capabilities=ChannelCapabilities(
+                media_types=[ChannelMediaType.TEXT, ChannelMediaType.RICH],
+                max_length=4096,
+                supports_typing=True,
+                supports_buttons=True,
+                max_buttons=3,
+                supports_quick_replies=True,
+            ),
             country_code=default_country_code,
         )
 
     async def send(self, event: RoomEvent, to: str) -> ProviderResult:
         content = event.content
+        if isinstance(content, RichContent):
+            return await self._source.send_rich(to, content)
         if isinstance(content, TextContent):
-            body = content.body
-        elif isinstance(content, RichContent):
-            body = content.plain_text or content.body
-        else:
-            return _refuse("unsupported_content")
-        return await self._source.send_text(to, body)
+            return await self._source.send_text(to, content.body)
+        return _refuse("unsupported_content")

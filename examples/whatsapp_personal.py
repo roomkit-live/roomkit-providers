@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from roomkit.models import InboundMessage, InboundResult, TextContent
+from roomkit.models import InboundMessage, InboundResult, RichContent, TextContent
 from roomkit.sources import EmitCallback, SourceStatus
 from roomkit_providers.whatsapp.personal import WhatsAppDevice, WhatsAppPersonalSourceProvider
 
@@ -54,7 +54,9 @@ async def listen(
         await listener
 
 
-async def exchange(device: WhatsAppDevice, recipient: str, body: str) -> None:
+async def exchange(
+    device: WhatsAppDevice, recipient: str, body: str, *, buttons: bool = False
+) -> None:
     reply: asyncio.Future[str] = asyncio.get_running_loop().create_future()
     self_chat = recipient == f"+{device.account}"
     sent_id = None
@@ -66,6 +68,7 @@ async def exchange(device: WhatsAppDevice, recipient: str, body: str) -> None:
             and message.metadata["is_from_me"] == self_chat
             and message.sender_id == recipient
             and not message.metadata["is_group"]
+            and (not buttons or message.metadata.get("button_message_id") == sent_id)
             and isinstance(message.content, TextContent)
             and not reply.done()
         ):
@@ -73,18 +76,27 @@ async def exchange(device: WhatsAppDevice, recipient: str, body: str) -> None:
         return InboundResult()
 
     async with connected(device, receive, self_chat=self_chat) as (source, listener):
-        result = await source.send_text(recipient, body)
+        if buttons:
+            result = await source.send_rich(
+                recipient, RichContent(body=body, quick_replies=["Montréal", "Québec", "Ottawa"])
+            )
+        else:
+            result = await source.send_text(recipient, body)
         if not result.success:
             print(f"Send result {result.error}. Check WhatsApp before trying again.")
             return
         sent_id = result.provider_message_id
         print(f"Server result {result.metadata['status']}. Waiting up to two minutes.")
-        if self_chat:
+        if buttons:
+            print("Tap a button in Message yourself on your phone.", flush=True)
+        elif self_chat:
             print("Write a new note in Message yourself on your phone.")
         waiting: list[asyncio.Future[Any]] = [listener, reply]
         done, _ = await asyncio.wait(waiting, timeout=120, return_when=asyncio.FIRST_COMPLETED)
         if reply in done:
             print(f"Received {reply.result()!r}")
+        elif buttons:
+            print("No matching button tap received. Server acceptance does not confirm display.")
         else:
             print("No new private text matched the approved number.")
 
@@ -99,9 +111,14 @@ def main() -> None:
         help="Listen only to notes to yourself or send to yourself",
     )
     parser.add_argument("--show-text", action="store_true", help="Display texts with --listen")
+    parser.add_argument(
+        "--buttons", action="store_true", help="Test reply buttons with --self-chat"
+    )
     args = parser.parse_args()
     if args.show_text and not args.listen:
         parser.error("--show-text requires --listen")
+    if args.buttons and (args.listen or not args.self_chat):
+        parser.error("--buttons requires --self-chat without --listen")
     device = WhatsAppDevice(args.directory)
     if not device.label:
         raise SystemExit("Link a test device first.")
@@ -109,7 +126,7 @@ def main() -> None:
         if args.listen:
             asyncio.run(listen(device, show_text=args.show_text, self_only=args.self_chat))
         else:
-            send_once(device, self_chat=args.self_chat)
+            send_once(device, self_chat=args.self_chat, buttons=args.buttons)
     except KeyboardInterrupt:
         print("Stopped.")
     except TimeoutError:
@@ -118,7 +135,7 @@ def main() -> None:
         raise SystemExit(str(exc)) from None
 
 
-def send_once(device: WhatsAppDevice, *, self_chat: bool = False) -> None:
+def send_once(device: WhatsAppDevice, *, self_chat: bool = False, buttons: bool = False) -> None:
     recipient = (
         f"+{device.account}"
         if self_chat
@@ -126,15 +143,17 @@ def send_once(device: WhatsAppDevice, *, self_chat: bool = False) -> None:
     )
     if not re.fullmatch(r"\+[1-9][0-9]{1,14}", recipient):
         raise SystemExit("Expected an international phone number.")
-    body = input("Text > ")
+    body = "Which city?" if buttons else input("Text > ")
     if not body.strip():
         raise SystemExit("Empty message.")
     target = "Message yourself" if recipient == f"+{device.account}" else recipient
     print(f"{device.label} → {target}\n{body!r}")
+    if buttons:
+        print("[ Montréal ]  [ Québec ]  [ Ottawa ]")
     if input("Type SEND to send this one message > ") != "SEND":
         print("Cancelled.")
         return
-    asyncio.run(exchange(device, recipient, body))
+    asyncio.run(exchange(device, recipient, body, buttons=buttons))
 
 
 if __name__ == "__main__":
