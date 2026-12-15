@@ -1,6 +1,6 @@
 # WhatsApp Personal for RoomKit
 
-This experimental provider sends and receives [text](#text-in-roomkit) and
+This binding for the [Rust provider](../../crates/roomkit-providers-whatsapp-personal/README.md) sends and receives [text](#text-in-roomkit) and
 makes individual outgoing WhatsApp audio calls. RoomKit Assistant provides
 QR pairing, voice calls and [outgoing private texts](#send-from-roomkit-assistant).
 The [standalone test](#try-one-text) also exercises incoming text.
@@ -15,9 +15,8 @@ follow the voice model settings in Assistant.
 ## Try it in RoomKit Assistant
 
 Check out `roomkit-assistant`, `roomkit-tools` and `roomkit-providers` side
-by side and set up the Assistant development environment. Use the
-`roomkit-tools` checkout for its telephony adapters. The published 0.4.0
-package lacks those adapters. Run this from the Assistant checkout.
+by side and set up the Assistant development environment. The commands below use the
+`roomkit-tools` checkout for the telephony adapters introduced in 0.5.0. Run this from the Assistant checkout.
 
 ```sh
 uv run --no-sync --with ../roomkit-tools \
@@ -199,9 +198,9 @@ await kit.detach_source("wa")
 - The Python package `roomkit_providers_whatsapp_personal` exposes
   `WhatsAppDevice`, `Pairing`, `WhatsAppVoiceBackend`,
   `WhatsAppPersonalSourceProvider` and `WhatsAppPersonalProvider`.
-  The PyO3 extension
-  owns the Tokio worker, SDK, SQLite session, call handle and bounded PCM
-  channels. An exclusive file lock prevents simultaneous use of a device.
+  The PyO3 extension adapts Python arguments, results and exceptions.
+  The Rust provider owns the Tokio worker, SDK, SQLite session, call handle
+  and bounded PCM channels. An exclusive file lock prevents simultaneous use of a device.
 - Assistant owns the directory of contacts, selected agent, owner consent and
   reports. Its `telephony_call` tool accepts an optional `service` of
   `whatsapp` or `sip`. The host authorizes the service and destination together.
@@ -246,7 +245,7 @@ From this directory, run the Rust and installed-package tests. The synthetic
 peer, QR and empty SQLite database do not need a WhatsApp login.
 
 ```sh
-cargo test --locked
+cargo test --locked --manifest-path ../../Cargo.toml -p roomkit-providers-whatsapp-personal
 cargo clippy --locked --all-targets -- -D warnings
 uv run --no-project --isolated --python 3.12 --with . --with pytest --with pytest-asyncio python -m pytest -q tests
 ```
@@ -259,10 +258,7 @@ QT_QPA_PLATFORM=offscreen uv run --no-sync --with ../roomkit-tools \
   --with ../roomkit-providers/bindings/whatsapp-personal python -m pytest -q tests/test_phone_whatsapp.py tests/test_send_message.py
 ```
 
-The production and test dependency entries in [Cargo.toml](Cargo.toml) pin
-[main at 7b0ba629](https://github.com/oxidezap/whatsapp-rust/tree/7b0ba6296c61fd781ca1eba48f04b955132fd44c).
-Only tests enable the upstream test fixture. A separate Cargo workspace avoids
-the incompatible RTC pins in the main WebRTC provider. On the next upstream
-release, check the [compatibility notes](../../guide/whatsapp-personal/README.md),
-update both dependency entries and the separate experiment, regenerate the lock
-and repeat the tests before trying a live call.
+The [workspace manifest](../../Cargo.toml) selects one SDK revision for
+both Rust and Python. Only the provider tests enable the SDK test fixture.
+When updating it, regenerate both lockfiles and run the
+[RTC compatibility checks](../../guide/whatsapp-personal/README.md#rtc-dependencies).

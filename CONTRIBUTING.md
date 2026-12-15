@@ -6,7 +6,7 @@ distinct from what is planned.
 
 ## Development environment
 
-Rustup selects the toolchain pinned in `rust-toolchain.toml`; the MSRV is 1.94. On Linux, [LiveKit WebRTC](crates/roomkit-providers-livekit/README.md#check-admission-offline) requires pkg-config and GLib development headers. Checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
+Rustup selects the toolchain pinned in `rust-toolchain.toml`; the workspace defaults to Rust 1.94. The WhatsApp Personal SDK requires Rust 1.95. On Linux, [LiveKit WebRTC](crates/roomkit-providers-livekit/README.md#check-admission-offline) requires pkg-config and GLib development headers. Checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
 Install cargo-deny for dependency checks:
 
 ```sh

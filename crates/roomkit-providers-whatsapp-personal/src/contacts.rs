@@ -20,6 +20,10 @@ impl EventHandler for Contacts {
     }
 
     fn handle_event(&self, event: Arc<Event>) {
+        #[expect(
+            clippy::wildcard_enum_match_arm,
+            reason = "The subscription only consumes contact updates and removals"
+        )]
         match event.as_ref() {
             Event::ContactUpdate(update) if update.jid.is_pn() || update.jid.is_lid() => {
                 let action = &update.action;
@@ -28,7 +32,10 @@ impl EventHandler for Contacts {
                     .flatten()
                     .map(str::trim)
                     .find(|s| !s.is_empty());
-                let mut rows = self.0.lock().unwrap();
+                let mut rows = self
+                    .0
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 rows.remove(&update.jid);
                 if let Some(name) = name {
                     let pn = action
@@ -40,7 +47,10 @@ impl EventHandler for Contacts {
                 }
             }
             Event::ContactRemoved(update) => {
-                self.0.lock().unwrap().remove(&update.jid);
+                self.0
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .remove(&update.jid);
             }
             _ => {}
         }
@@ -49,7 +59,12 @@ impl EventHandler for Contacts {
 
 impl Contacts {
     async fn numbers(&self, client: &Client) -> Vec<(String, String)> {
-        let rows = std::mem::take(&mut *self.0.lock().unwrap());
+        let rows = std::mem::take(
+            &mut *self
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        );
         let mut resolved = Vec::new();
         for (jid, (name, pn)) in rows {
             // A LID can look like a phone number. Never use its digits to dial.
@@ -75,7 +90,7 @@ impl Contacts {
 
 pub(super) async fn snapshot(client: &Client) -> Result<Vec<(String, String)>, ()> {
     let contacts = Arc::new(Contacts::default());
-    let subscription = client.subscribe_handler(contacts.clone());
+    let subscription = client.subscribe_handler(Arc::<Contacts>::clone(&contacts));
     // Use the SDK's serialized sync path. Let an in-progress baseline apply
     // finish even when the owner dismisses the picker.
     let report = client
@@ -112,7 +127,10 @@ mod tests {
             .build();
         contacts.handle_event(Arc::new(Event::ContactUpdate(update)));
         assert_eq!(
-            contacts.0.lock().unwrap()[&jid],
+            contacts
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)[&jid],
             ("Chloé".into(), Some(Jid::pn("12025550123")))
         );
         let removed = ContactRemoved::builder()
@@ -121,7 +139,13 @@ mod tests {
             .from_full_sync(false)
             .build();
         contacts.handle_event(Arc::new(Event::ContactRemoved(removed)));
-        assert!(contacts.0.lock().unwrap().is_empty());
+        assert!(
+            contacts
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .is_empty()
+        );
     }
 
     #[tokio::test]
@@ -129,15 +153,19 @@ mod tests {
         let fixture = CallFixture::new().await.unwrap();
         fixture.cache_peer_phone("12025550123").await;
         let contacts = Contacts::default();
-        contacts.0.lock().unwrap().extend([
-            (fixture.peer().clone(), ("A".into(), None)),
-            (Jid::lid("12025550999"), ("B".into(), None)),
-            (
-                Jid::lid("12025550888"),
-                ("C".into(), Some(Jid::pn("12025550124"))),
-            ),
-            (Jid::pn("12025550125"), ("D".into(), None)),
-        ]);
+        contacts
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend([
+                (fixture.peer().clone(), ("A".into(), None)),
+                (Jid::lid("12025550999"), ("B".into(), None)),
+                (
+                    Jid::lid("12025550888"),
+                    ("C".into(), Some(Jid::pn("12025550124"))),
+                ),
+                (Jid::pn("12025550125"), ("D".into(), None)),
+            ]);
         assert_eq!(
             contacts.numbers(fixture.client()).await,
             vec![

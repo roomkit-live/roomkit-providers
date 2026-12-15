@@ -31,5 +31,8 @@ cache-keys = [
     { file = "Cargo.toml" },
     { file = "Cargo.lock" },
     { file = "src/**/*.rs" },
+    { file = "../../Cargo.toml" },
+    { file = "../../crates/roomkit-providers-whatsapp-personal/Cargo.toml" },
+    { file = "../../crates/roomkit-providers-whatsapp-personal/src/**/*.rs" },
     { file = "python/**/*.py" },
 ]

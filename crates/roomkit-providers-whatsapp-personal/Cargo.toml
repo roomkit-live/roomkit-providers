@@ -1,0 +1,22 @@
+[package]
+name = "roomkit-providers-whatsapp-personal"
+description = "Linked WhatsApp devices, text messaging and outgoing voice calls"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.95"
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[dependencies]
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio-util = "0.7"
+whatsapp-rust = { workspace = true, features = ["sqlite-storage-bundled", "tokio-native", "tokio-transport", "ureq-client", "ring", "voip"] }
+
+[dev-dependencies]
+whatsapp-rust = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

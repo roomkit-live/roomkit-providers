@@ -156,6 +156,15 @@ async def test_refuse_extension_before_signaling(line):
     assert not peer.numbers
 
 
+def test_native_session_preserves_python_errors_before_starting_worker(tmp_path):
+    missing = tmp_path / "missing"
+    with pytest.raises(ValueError, match="Link WhatsApp"):
+        storage.Session(missing, text_groups=False)
+    with pytest.raises(FileNotFoundError):
+        storage.Session(missing, "15550002222")
+    assert not missing.exists()
+
+
 async def test_native_missing_identity_fails_before_network(tmp_path):
     # Run the actual Python extension, SQLite store and SDK builder. An empty
     # database cannot belong to the selected account and must never start a bot.
@@ -165,10 +174,12 @@ async def test_native_missing_identity_fails_before_network(tmp_path):
             assert session.qr is None
             await asyncio.sleep(0.02)
     assert session.state == "unlinked"
+    assert session.failure == "unlinked"
+    assert session.read() is None
     assert (tmp_path / "device.db").is_file()
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="WhatsApp not ready"):
         session.dial(NUMBER)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="PCM16"):
         session.write(bytes(2))
 
 

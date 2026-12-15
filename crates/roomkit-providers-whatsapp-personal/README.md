@@ -1,0 +1,30 @@
+# WhatsApp Personal
+
+This experimental Rust provider links a device by QR code, loads saved contacts,
+makes one-to-one voice calls and exchanges text messages. It uses the unofficial
+[whatsapp-rust client](https://github.com/oxidezap/whatsapp-rust). Use a test
+account and contact only consenting recipients. WhatsApp may suspend the account.
+
+[`Session`](src/lib.rs) owns the device lock, SDK worker and audio queues. Open a
+session for pairing, a single outbound operation, or a running text service.
+A text service can lend a line for a call or a contact lookup. A one-off send
+does not subscribe to incoming messages. Treat the QR payload, database, contact
+list and transcripts as private.
+
+The [Python binding and Assistant setup](../../bindings/whatsapp-personal/README.md)
+use this crate. The Python package remains optional. The Rust provider builds
+without Python and shares the main workspace's RTC stack with
+[WebRTC](../roomkit-providers-webrtc/README.md).
+
+## Offline tests
+
+From the repository root, use Rust 1.95 or newer, a C compiler and CMake.
+
+```sh
+cargo test --locked -p roomkit-providers-whatsapp-personal
+```
+
+The tests exercise the SDK's in-memory client, synthetic calls, termination
+acknowledgements and message delivery. They require no phone or account.
+See the [integration notes](../../guide/whatsapp-personal/README.md#rtc-dependencies)
+for the SDK revision and the RTC compatibility checks.

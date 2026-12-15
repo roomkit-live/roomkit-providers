@@ -1,14 +1,10 @@
 //! A linked session may opt into text before login. The SDK drains pending
-//! messages during startup, before wait_for_session_ready returns.
+//! messages during startup, before `wait_for_session_ready` returns.
 use std::{
     sync::{Arc, Mutex, OnceLock, Weak},
     time::Duration,
 };
 
-use pyo3::{
-    exceptions::{PyRuntimeError, PyValueError},
-    prelude::*,
-};
 use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore, oneshot},
     time::timeout,
@@ -25,7 +21,7 @@ use whatsapp_rust::{
     waproto::whatsapp::Message,
 };
 
-use crate::{Worker, destination};
+use crate::{Error, Worker, destination};
 
 fn digits(value: &str) -> bool {
     !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit())
@@ -68,16 +64,32 @@ fn sender_id(sender: &Jid, alt: Option<&Jid>) -> Option<String> {
     Some(sender.to_non_ad().to_string())
 }
 
-#[pyclass(frozen, get_all)]
-pub(super) struct IncomingText {
-    sender_id: String,
-    raw_jid: String,
-    chat_jid: String,
-    is_group: bool,
-    message_id: String,
-    timestamp: i64,
-    push_name: String,
-    body: String,
+/// A received text with its original routing information.
+pub struct IncomingText {
+    /// Normalized sender identifier.
+    pub sender_id: String,
+    /// Original sender address.
+    pub raw_jid: String,
+    /// Address to reply to.
+    pub chat_jid: String,
+    /// Whether the chat is a group.
+    pub is_group: bool,
+    /// `WhatsApp` message identifier.
+    pub message_id: String,
+    /// Message time in Unix seconds.
+    pub timestamp: i64,
+    /// Sender-provided display name.
+    pub push_name: String,
+    /// Plain text body.
+    pub body: String,
+}
+
+impl std::fmt::Debug for IncomingText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IncomingText")
+            .field("is_group", &self.is_group)
+            .finish_non_exhaustive()
+    }
 }
 
 fn incoming(item: &InboundMessage, groups: bool) -> Option<IncomingText> {
@@ -165,21 +177,31 @@ impl EventHandler for Inbox {
 
 type Outcome = (&'static str, Option<String>);
 
-#[pyclass(frozen)]
-pub(super) struct PendingText(Mutex<oneshot::Receiver<Outcome>>);
+/// A single submitted message awaiting a delivery result.
+#[derive(Debug)]
+pub struct PendingText(Mutex<oneshot::Receiver<Outcome>>);
 
-#[pymethods]
 impl PendingText {
-    fn poll(&self) -> Option<Outcome> {
-        match self.0.lock().unwrap().try_recv() {
+    /// Take the result and optional message ID once available.
+    pub fn poll(&self) -> Option<Outcome> {
+        match self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .try_recv()
+        {
             Ok(result) => Some(result),
             Err(oneshot::error::TryRecvError::Empty) => None,
             Err(oneshot::error::TryRecvError::Closed) => Some(("unconfirmed", None)),
         }
     }
 
-    fn cancel(&self) {
-        self.0.lock().unwrap().close();
+    /// Cancel pending work without retrying an in-flight send.
+    pub fn cancel(&self) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .close();
     }
 }
 
@@ -190,9 +212,9 @@ pub(super) struct Request {
 }
 
 impl Request {
-    pub(super) fn new(to: Jid, body: String) -> PyResult<(Self, PendingText)> {
+    pub(super) fn new(to: Jid, body: String) -> Result<(Self, PendingText), Error> {
         if body.trim().is_empty() {
-            return Err(PyValueError::new_err("Empty WhatsApp message"));
+            return Err(Error::Invalid("Empty WhatsApp message"));
         }
         let (result, rx) = oneshot::channel();
         Ok((Self { to, body, result }, PendingText(Mutex::new(rx))))
@@ -208,14 +230,14 @@ impl Request {
             if client.is_session_ready() && client.pn().is_some_and(|pn| pn.user == account) {
                 tokio::select! {
                     biased;
-                    _ = stop.cancelled() => return,
-                    _ = result.closed() => return,
+                    () = stop.cancelled() => return,
+                    () = result.closed() => return,
                     outcome = send(client, &to, body, Duration::from_secs(30)) => outcome,
                 }
             } else {
                 ("unavailable", None)
             };
-        let _ = result.send(outcome);
+        drop(result.send(outcome));
     }
 }
 
@@ -281,7 +303,7 @@ pub(super) fn open(groups: bool) -> (Endpoint, Service) {
     (
         Endpoint {
             groups,
-            client: client.clone(),
+            client: Arc::clone(&client),
             incoming,
             requests,
             line_slot: Arc::new(Semaphore::new(1)),
@@ -300,17 +322,15 @@ pub(super) fn open(groups: bool) -> (Endpoint, Service) {
 }
 
 impl Endpoint {
-    pub(super) fn lend(&self, worker: Worker) -> PyResult<()> {
+    pub(super) fn lend(&self, worker: Worker) -> Result<(), Error> {
         // Keep the linked-device exclusion for callers. A second approval
         // must not turn into a delayed dial when the first call ends.
-        let permit = self
-            .line_slot
-            .clone()
+        let permit = Arc::clone(&self.line_slot)
             .try_acquire_owned()
-            .map_err(|_| PyRuntimeError::new_err("WhatsApp line in use"))?;
+            .map_err(|_| Error::Unavailable("WhatsApp line in use"))?;
         self.lines
             .try_send((worker, permit))
-            .map_err(|_| PyRuntimeError::new_err("WhatsApp line unavailable"))
+            .map_err(|_| Error::Unavailable("WhatsApp line unavailable"))
     }
 
     pub(super) fn ready(&self, account: &str) -> bool {
@@ -322,30 +342,30 @@ impl Endpoint {
             })
     }
 
-    pub(super) fn read(&self) -> PyResult<Option<IncomingText>> {
+    pub(super) fn read(&self) -> Result<Option<IncomingText>, Error> {
         match self.incoming.try_recv() {
             Ok(text) => Ok(Some(text)),
             Err(async_channel::TryRecvError::Empty) => Ok(None),
             Err(async_channel::TryRecvError::Closed) => {
-                Err(PyRuntimeError::new_err("WhatsApp inbox interrupted"))
+                Err(Error::Unavailable("WhatsApp inbox interrupted"))
             }
         }
     }
 
-    pub(super) fn submit(&self, recipient: &str, body: String) -> PyResult<PendingText> {
-        let to = address(recipient, self.groups)
-            .ok_or_else(|| PyValueError::new_err("Invalid WhatsApp recipient"))?;
+    pub(super) fn submit(&self, recipient: &str, body: String) -> Result<PendingText, Error> {
+        let to =
+            address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
         let (request, pending) = Request::new(to, body)?;
         self.requests
             .try_send(request)
-            .map_err(|_| PyRuntimeError::new_err("WhatsApp outbox unavailable"))?;
+            .map_err(|_| Error::Unavailable("WhatsApp outbox unavailable"))?;
         Ok(pending)
     }
 }
 
 impl Service {
     pub(super) fn register(&self, client: &Arc<Client>) {
-        let _ = self.client.set(Arc::downgrade(client));
+        drop(self.client.set(Arc::downgrade(client)));
     }
 
     pub(super) async fn run(&self, client: &Arc<Client>, account: &str, stop: &CancellationToken) {
@@ -362,11 +382,11 @@ impl Service {
             {
                 let cancel = line.stop.clone();
                 let result = {
-                    let task = line.use_line(client.clone(), account, &cancel);
+                    let task = line.use_line(Arc::clone(client), account, &cancel);
                     tokio::pin!(task);
                     tokio::select! {
                         result = &mut task => result,
-                        _ = stop.cancelled() => {
+                        () = stop.cancelled() => {
                             cancel.cancel();
                             task.await
                         }
@@ -590,7 +610,7 @@ mod tests {
         let stop = CancellationToken::new();
         let (session, mut worker) = Session::channels(true, stop.clone());
         assert!(worker.text.is_none() && session.text.is_none());
-        let drive = worker.serve(fixture.client().clone(), Some("15550002222"), &stop);
+        let drive = worker.serve(Arc::clone(fixture.client()), Some("15550002222"), &stop);
         let exercise = async {
             while session.state() != "ready" {
                 tokio::task::yield_now().await;
@@ -646,7 +666,7 @@ mod tests {
         service.register(fixture.client());
         session.text = Some(endpoint);
         worker.text = Some(service);
-        let drive = worker.serve(fixture.client().clone(), Some("15550002222"), &stop);
+        let drive = worker.serve(Arc::clone(fixture.client()), Some("15550002222"), &stop);
         let exercise = async {
             while session.state() != "ready" {
                 tokio::task::yield_now().await;

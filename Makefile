@@ -3,6 +3,8 @@ MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' Cargo.toml).0
 # The crates moved from RoomKit's Rust core keep the Rust release it
 # supports, below the workspace's: its stores and its telemetry provider.
 ENGINE_MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' crates/roomkit-providers-sqlite/Cargo.toml).0
+# The linked-device SDK has a higher minimum than the rest of the providers.
+WHATSAPP_MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' crates/roomkit-providers-whatsapp-personal/Cargo.toml).0
 ENGINE_MSRV_CRATES := -p roomkit-providers-sqlite -p roomkit-providers-postgres -p roomkit-providers-opentelemetry
 DENY_FLAGS ?=
 # The interpreter of the generated files: one with RoomKit's Python package
@@ -204,13 +206,15 @@ deny:
 msrv:
 	# Uzu's optional Vulkan engine requires Rust 1.98. Check the standard
 	# Linux provider at the workspace minimum and all other crates with every feature.
-	$(CARGO) +$(MSRV) check --workspace --exclude roomkit-providers-uzu --all-targets --all-features --locked
+	$(CARGO) +$(MSRV) check --workspace --exclude roomkit-providers-uzu --exclude roomkit-providers-whatsapp-personal --all-targets --all-features --locked
 	$(CARGO) +$(MSRV) check -p roomkit-providers-uzu --all-targets --locked
+	$(CARGO) +$(WHATSAPP_MSRV) check -p roomkit-providers-whatsapp-personal --all-targets --all-features --locked
 	$(CARGO) +$(ENGINE_MSRV) check $(ENGINE_MSRV_CRATES) --all-targets --all-features --locked
 
 msrv-toolchain:
 	rustup toolchain install $(MSRV) --profile minimal
 	rustup toolchain install $(ENGINE_MSRV) --profile minimal
+	rustup toolchain install $(WHATSAPP_MSRV) --profile minimal
 
 hooks:
 	git config core.hooksPath .githooks

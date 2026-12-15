@@ -13,7 +13,7 @@ const ACK_WAIT: Duration = Duration::from_secs(2);
 
 // This is the SDK send outcome, not an acknowledgment from the handset.
 // Even a local-only termination tears down media. Never retry a stale handle.
-fn hangup_status(outcome: CallTermination) -> &'static str {
+fn hangup_status(outcome: &CallTermination) -> &'static str {
     match outcome {
         CallTermination::PeerNotified => "sent",
         CallTermination::PartlyNotified { .. } => "partial",
@@ -57,7 +57,7 @@ pub(super) async fn terminate(
         (sent, early)
     });
     let result = match timeout(Duration::from_secs(5), handle.terminate()).await {
-        Ok(outcome) => hangup_status(outcome),
+        Ok(outcome) => hangup_status(&outcome),
         Err(_) => return "timeout",
     };
     let Some((mut sent, mut early)) = observers else {
@@ -77,7 +77,11 @@ pub(super) async fn terminate(
     if action.attrs().optional_string("call-id").as_deref() != Some(handle.call_id()) {
         return "unverified_target";
     }
-    let Some(id) = node.attrs().optional_string("id").map(|id| id.into_owned()) else {
+    let Some(id) = node
+        .attrs()
+        .optional_string("id")
+        .map(std::borrow::Cow::into_owned)
+    else {
         return "unverified_target";
     };
     // Subscribe by id before inspecting the first buffered ACK so that a late
@@ -207,15 +211,15 @@ mod tests {
     #[test]
     fn hangup_distinguishes_local_teardown_from_notification() {
         assert_eq!(
-            hangup_status(CallTermination::AlreadyEnded),
+            hangup_status(&CallTermination::AlreadyEnded),
             "already_ended"
         );
         assert_eq!(
-            hangup_status(CallTermination::LocalOnly(CallError::ResponseTimeout)),
+            hangup_status(&CallTermination::LocalOnly(CallError::ResponseTimeout)),
             "local_only"
         );
         assert_eq!(
-            hangup_status(CallTermination::PartlyNotified {
+            hangup_status(&CallTermination::PartlyNotified {
                 notified: 1,
                 unconfirmed: 1
             }),

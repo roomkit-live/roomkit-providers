@@ -18,8 +18,10 @@ livekit-protocol = "0.11"
 prost = "0.14"
 hound = "3.5"
 # The participant-side WebRTC peer, its media types and the Opus PCM codec.
-webrtc = { version = "~0.21.2", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
-rtc = { version = "~0.21.2", default-features = false, features = ["crypto-ring"] }
+webrtc = { version = "0.21", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
+rtc = { version = "0.21", default-features = false, features = ["crypto-ring"] }
+# Awaiting oxidezap/whatsapp-rust#2406 so the host and VoIP share RTC 0.21.
+whatsapp-rust = { git = "https://github.com/sboily/whatsapp-rust", rev = "f2b60798f08d5d3a20746e91acb07d75e73c0b15", default-features = false }
 opus = "0.4"
 async-trait = "0.1"
 # Native device I/O for the local microphone and speaker.

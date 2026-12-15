@@ -9,7 +9,7 @@ nothing has been released yet.
 
 - The OpenAI catalogues now match RoomKit's. They add `gpt-6.3-astra` and mark `gpt-image-2` as deprecated. The lists no longer include `gpt-5`, `gpt-5-mini`, `gpt-5-nano`, `o3`, `o3-pro`, `gpt-image-1`, `gpt-image-1-mini`, `gpt-image-1.5` or `chatgpt-image-latest`.
 
-- The experimental [WhatsApp Personal provider](bindings/whatsapp-personal/README.md) lets RoomKit Assistant link a device by QR code, search contacts and make individual audio calls. It builds as a separate Python extension.
+- The experimental [WhatsApp Personal provider](crates/roomkit-providers-whatsapp-personal/README.md) lets RoomKit Assistant link a device by QR code, search contacts and make individual audio calls. The Rust crate shares the workspace RTC dependencies with WebRTC. The [Python extension](bindings/whatsapp-personal/README.md) is optional.
 
 - Rust applications can connect a `ConferenceChannel` to LiveKit. The [provider guide](crates/roomkit-providers-livekit/README.md) covers credentials, participant permissions and a two-client audio check.
 

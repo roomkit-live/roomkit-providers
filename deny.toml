@@ -15,6 +15,7 @@ yanked = "deny"
 # it on WebAssembly targets, which no target of this workspace is. Ignored
 # until the Buzz crates move to a nostr that leaves it.
 ignore = [
+    { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 is only used under cfg(hax) through libcrux-intrinsics in wacore-libsignal. Remove when the hax dependency drops it." },
     { id = "RUSTSEC-2024-0436", reason = "paste is an unmaintained build-time macro required by Uzu through tokenizers and rav1e; remove when both dependencies migrate" },
     { id = "RUSTSEC-2026-0543", reason = "chrono, through rmcp in the examples and buzz-core in the Buzz provider; no safe version; until both drop it" },
     { id = "RUSTSEC-2024-0384", reason = "instant, through nostr 0.44, which Block's Buzz crates pin; read on WebAssembly targets only; until they move past it" },
@@ -29,6 +30,8 @@ ignore = [
 allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 # Any other license is allowed for the one crate that needs it.
 exceptions = [
+    { crate = "wacore-libsignal", allow = ["BSD-3-Clause"] },
+    { crate = "borrow-or-share", allow = ["MIT-0"] },
     # Archive codecs used by the sherpa-onnx native-library build script.
     { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
     { crate = "ppmd-rust", allow = ["MIT-0"] },
@@ -138,4 +141,4 @@ unknown-git = "deny"
 # pins: the events of the Buzz provider, built and verified as Block's relay
 # reads them.
 required-git-spec = "rev"
-allow-git = ["https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres", "https://github.com/block/buzz", "https://github.com/sboily/uzu", "https://github.com/FloatyMonkey/slang-rs"]
+allow-git = ["https://github.com/sboily/whatsapp-rust", "https://github.com/roomkit-live/roomkit-rs", "https://github.com/roomkit-live/roomkit-auth", "https://github.com/sboily/rust-postgres", "https://github.com/block/buzz", "https://github.com/sboily/uzu", "https://github.com/FloatyMonkey/slang-rs"]

@@ -1,6 +1,7 @@
 # Calling a WhatsApp contact from RoomKit
 
-The [experimental provider and Assistant setup guide](../../bindings/whatsapp-personal/README.md)
+The [Rust provider](../../crates/roomkit-providers-whatsapp-personal/README.md) and
+[Assistant setup guide](../../bindings/whatsapp-personal/README.md)
 cover outgoing one-to-one audio calls. The Rust client, linked device and
 audio bridge live in `roomkit-providers`. The destination must be reachable
 on WhatsApp. International numbers cannot route calls to the public phone
@@ -18,7 +19,8 @@ run the following command.
 cargo test --manifest-path guide/whatsapp-personal/Cargo.toml
 ```
 
-The [manifest](Cargo.toml) defines an independent Cargo workspace. The first
+The [original experiment](Cargo.toml) records the SDK and RoomKit versions
+tested on 14 December. The provider itself belongs to the main workspace. The first
 build downloads dependencies and creates a local `Cargo.lock`. Subsequent
 runs can use `--locked --offline`. The tests need no credentials, QR code,
 microphone or real recipient.
@@ -67,21 +69,27 @@ See the SDK's [macOS support notes](https://github.com/oxidezap/whatsapp-rust/bl
 | Unmodified `7b0ba629` | 0.14.12 | 0.21.1 | 4/4, selected for this experiment |
 | Temporary copy of `7b0ba629` | 0.14.10 | 0.21.2 | 4/4 in a project that also builds the SQLite and WebRTC providers |
 
-### Why the separate Cargo workspace?
+## RTC dependencies
 
-The [SDK manifest](https://github.com/oxidezap/whatsapp-rust/blob/7b0ba6296c61fd781ca1eba48f04b955132fd44c/Cargo.toml#L325-L339)
-pins `rtc-datachannel`, `rtc-dtls`, `rtc-sctp` and `rtc-shared` to `=0.21.1`.
-[RoomKit WebRTC](../../Cargo.toml) requires `rtc ~0.21.2` and locks those
-four crates to 0.21.2. Cargo cannot resolve them together even behind a
-disabled-by-default `voice = ["whatsapp-rust/voip"]` feature. Messaging alone
-resolves when the feature is removed.
+The [Rust provider](../../crates/roomkit-providers-whatsapp-personal) and
+[WebRTC](../../crates/roomkit-providers-webrtc) build in the same Cargo
+workspace. The [root manifest](../../Cargo.toml) accepts RTC 0.21. Its
+lockfile and the Python binding's lockfile select 0.21.4.
 
-The separate workspace keeps RoomKit's WebRTC versions intact. A temporary
-SDK copy with four version changes built without Rust source changes. Before
-moving to the main workspace, check for compatible upstream versions and
-verify the Rust baseline. The SDK requires 1.95 and the main workspace
-supports 1.94. Review transitive licenses and, for a Git dependency in the
-main workspace, add the exact source to [deny.toml](../../deny.toml).
+The original SDK required exactly 0.21.1 for `rtc-datachannel`, `rtc-dtls`,
+`rtc-sctp` and `rtc-shared`. That prevented Cargo from resolving the provider
+with newer WebRTC patch versions. Until [upstream PR #2406](https://github.com/oxidezap/whatsapp-rust/pull/2406)
+lands, the workspace uses [its commit](https://github.com/sboily/whatsapp-rust/commit/f2b60798f08d5d3a20746e91acb07d75e73c0b15).
+It keeps the SDK's 0.21.1 minimum and accepts patch updates below 0.22.
+The original experiment above remains a record of the earlier SDK.
+
+After updating the SDK, verify the combined build and the Python package.
+
+```sh
+cargo test --locked -p roomkit-providers-whatsapp-personal -p roomkit-providers-webrtc -p roomkit-providers-sqlite
+cd bindings/whatsapp-personal
+uv run --no-project --isolated --python 3.12 --with . --with pytest --with pytest-asyncio python -m pytest -q tests
+```
 
 ## Call lifecycle
 
@@ -145,9 +153,9 @@ note and reaction cases. Keep neonize available while validating the port.
 
 ## At the next upstream release
 
-- Verify the DTLS fix, call APIs and RTC versions. Replace the Git revision
-  in both provider dependency entries and the experiment with the published
-  version. Regenerate the lock files.
+- Verify the DTLS fix, call APIs and RTC versions. Switch the workspace dependency
+  to the upstream release, update the source policy in `deny.toml` and
+  regenerate the workspace and Python lockfiles.
 - Run the provider tests, these four tests, the upstream UDP relay test and
   a combined build with WebRTC and SQLite.
 - Use a dedicated account and a consenting recipient. Verify a question and
