@@ -79,7 +79,7 @@ fn stating(effort: &'static str) -> Turn {
 async fn a_tagged_model_follows_the_catalogue_whatever_the_config_states() {
     let (warnings, _capturing) = Warnings::capture();
     for stated in [None, Some(true), Some(false)] {
-        let keeps = effort(on_openai("gpt-5-mini", Some("low"), stated), UNSAID, true).await;
+        let keeps = effort(on_openai("gpt-5.1", Some("low"), stated), UNSAID, true).await;
         let unset = effort(on_openai("gpt-6-luna", None, stated), UNSAID, true).await;
         let locked = effort(on_openai("gpt-6-luna", Some("low"), stated), UNSAID, true).await;
         assert_eq!(keeps, json!("low"), "{stated:?}");
@@ -150,21 +150,21 @@ async fn off_sends_the_model_s_floor() {
     let floors = [
         ("gpt-5.1", "none"),
         ("gpt-5.2", "none"),
-        ("gpt-5", "minimal"),
-        ("gpt-5-nano", "minimal"),
-        ("o3", "low"),
+        ("gpt-6.3-astra", "low"),
     ];
     for (model, floor) in floors {
         for tools in [false, true] {
+            // Astra has a floor but no tag for effort alongside tools.
+            let stated = (tools && model == "gpt-6.3-astra").then_some(true);
             // Off stated by the turn over a configured effort.
-            let over = on_openai(model, Some("high"), None);
+            let over = on_openai(model, Some("high"), stated);
             assert_eq!(
                 effort(over, stating("none"), tools).await,
                 json!(floor),
                 "{model} tools={tools}"
             );
             // Off stated by the configuration alone.
-            let configured = on_openai(model, Some("none"), None);
+            let configured = on_openai(model, Some("none"), stated);
             assert_eq!(
                 effort(configured, UNSAID, tools).await,
                 json!(floor),
@@ -176,7 +176,7 @@ async fn off_sends_the_model_s_floor() {
                 off: true,
             };
             assert_eq!(
-                effort(on_openai(model, None, None), off, tools).await,
+                effort(on_openai(model, None, stated), off, tools).await,
                 json!(floor),
                 "{model} tools={tools}, off"
             );
@@ -189,7 +189,7 @@ async fn off_sends_the_model_s_floor() {
 async fn behind_a_base_url_an_effort_of_none_has_no_floor() {
     let config = OpenAiConfig {
         reasoning_effort: Some("none".to_owned()),
-        ..elsewhere("gpt-5")
+        ..elsewhere("gpt-6.3-astra")
     };
     assert_eq!(effort(config, UNSAID, false).await, json!("none"));
 }
@@ -211,7 +211,7 @@ async fn tools_for_a_model_that_takes_none_fail_before_the_request() {
 // Source: src/reasoning/tests.rs::a_responses_only_model_fails_before_the_request
 #[tokio::test]
 async fn a_responses_only_model_fails_before_the_request() {
-    for model in ["gpt-5.5-pro", "gpt-5.4-pro", "o3-pro"] {
+    for model in ["gpt-5.5-pro", "gpt-5.4-pro"] {
         let error = refused(official(model), &hello()).await;
         assert!(error.to_string().contains("Responses API only"), "{error}");
         assert!(error.before_request);
@@ -257,7 +257,7 @@ async fn a_turn_value_outranks_the_configured_one_even_when_falsy() {
 // Source: src/reasoning/tests.rs::a_tool_turn_carries_the_effort_as_a_turn_without_does
 #[tokio::test]
 async fn a_tool_turn_carries_the_effort_as_a_turn_without_does() {
-    let config = on_openai("gpt-5-mini", Some("high"), None);
+    let config = on_openai("gpt-5.1", Some("high"), None);
     assert_eq!(effort(config, stating("low"), true).await, json!("low"));
 }
 

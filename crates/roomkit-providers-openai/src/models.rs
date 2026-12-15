@@ -135,17 +135,19 @@ mod tests {
     fn the_catalogue_reads_whole_and_names_what_the_provider_reads() {
         let whole = read(Vendor::OpenAi).unwrap();
         assert_eq!(whole.len(), models().len());
-        assert!(whole.len() >= 26);
         let entry = |model: &str| entry(model);
+        assert!(!tagged(entry("gpt-6.3-astra"), CHAT_TOOLS_REFUSED));
+        for retired in ["gpt-5", "gpt-5-mini", "gpt-5-nano", "o3", "o3-pro"] {
+            assert!(entry(retired).is_none(), "{retired}");
+        }
         assert!(tagged(entry("gpt-5.5-pro"), RESPONSES_ONLY));
         assert!(tagged(entry("gpt-6-astra"), CHAT_TOOLS_REFUSED));
         assert!(tagged(entry("gpt-5.4"), TOOLS_REASONING_NONE));
         assert!(tagged(entry("gpt-5.1"), TOOLS_REASONING_EFFORT));
         assert!(!tagged(entry("gpt-4o"), TOOLS_REASONING_EFFORT));
         assert!(!tagged(None, RESPONSES_ONLY));
-        assert_eq!(reasoning_floor(entry("gpt-5")), Some("minimal"));
+        assert_eq!(reasoning_floor(entry("gpt-6.3-astra")), Some("low"));
         assert_eq!(reasoning_floor(entry("gpt-5.1")), Some("none"));
-        assert_eq!(reasoning_floor(entry("o3")), Some("low"));
         assert_eq!(reasoning_floor(entry("gpt-4o")), None);
         assert_eq!(reasoning_floor(entry("no-such-model")), None);
     }

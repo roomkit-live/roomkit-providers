@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_openai_image_cases.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "3b1f66b82b27f2d88b26007d3b45c0da0ac77546",
+ "roomkit_version": "0.123.0.dev0",
+ "roomkit_commit": "1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f",
  "roomkit_dirty": false,
  "openai_version": "3.60.0",
  "pydantic_version": "2.14.4",
@@ -410,7 +410,7 @@
    "call": "image_generate",
    "config": {
     "api_key": "placeholder-not-a-key",
-    "model": "gpt-image-1-mini"
+    "model": "gpt-image-2.6-sunburst"
    },
    "request": {
     "prompt": "an origami fox",
@@ -438,7 +438,7 @@
        "pool": 120.0
       },
       "body": {
-       "model": "gpt-image-1-mini",
+       "model": "gpt-image-2.6-sunburst",
        "prompt": "an origami fox",
        "n": 1,
        "size": "auto"
@@ -498,7 +498,7 @@
        "total_tokens": 1106
       },
       "effective_options": {
-       "model": "gpt-image-1-mini",
+       "model": "gpt-image-2.6-sunburst",
        "n": 1,
        "size": "1024x1536",
        "quality": "high",
@@ -2014,7 +2014,7 @@
    }
   },
   {
-   "name": "a_faithful_edit",
+   "name": "an_edit_at_extra_high_quality",
    "kinds": [
     "answer",
     "edit",
@@ -2024,7 +2024,7 @@
    "call": "image_generate_with_options",
    "config": {
     "api_key": "placeholder-not-a-key",
-    "model": "gpt-image-1.5"
+    "model": "gpt-image-2.6-sunburst"
    },
    "request": {
     "prompt": "make it blue",
@@ -2037,7 +2037,7 @@
      }
     ],
     "options": {
-     "input_fidelity": "high"
+     "quality": "xhigh"
     },
     "mask": null,
     "progress": null
@@ -2065,16 +2065,16 @@
          "text": "make it blue"
         },
         {
-         "name": "\"input_fidelity\"",
-         "text": "high"
-        },
-        {
          "name": "\"model\"",
-         "text": "gpt-image-1.5"
+         "text": "gpt-image-2.6-sunburst"
         },
         {
          "name": "\"n\"",
          "text": "1"
+        },
+        {
+         "name": "\"quality\"",
+         "text": "xhigh"
         },
         {
          "name": "\"image[]\"",
@@ -2100,7 +2100,7 @@
        ],
        "background": "opaque",
        "output_format": "png",
-       "quality": "high",
+       "quality": "xhigh",
        "size": "1024x1024",
        "usage": {
         "input_tokens": 50,
@@ -2139,11 +2139,10 @@
        "total_tokens": 1106
       },
       "effective_options": {
-       "model": "gpt-image-1.5",
+       "model": "gpt-image-2.6-sunburst",
        "n": 1,
-       "input_fidelity": "high",
+       "quality": "xhigh",
        "size": "1024x1024",
-       "quality": "high",
        "background": "opaque",
        "output_format": "png"
       },
@@ -4386,11 +4385,11 @@
    "call": "image_generate",
    "config": {
     "api_key": "placeholder-not-a-key",
-    "model": "gpt-image-1-mini"
+    "model": "gpt-image-2.6-sunburst"
    },
    "request": {
     "prompt": "an origami fox",
-    "size": "2048x2048",
+    "size": "4096x4096",
     "n": 1,
     "reference_images": [],
     "options": null,
@@ -4401,8 +4400,8 @@
    "expected": {
     "error": {
      "class": "ValueError",
-     "message": "size must be one of auto, 1024x1024, 1536x1024, 1024x1536",
-     "text": "size must be one of auto, 1024x1024, 1536x1024, 1024x1536",
+     "message": "Image dimensions must be multiples of 16, at most 3840 per edge, at most 3:1, and between 655360 and 8294400 pixels",
+     "text": "Image dimensions must be multiples of 16, at most 3840 per edge, at most 3:1, and between 655360 and 8294400 pixels",
      "raised_from": null
     }
    },
@@ -4529,7 +4528,7 @@
    }
   },
   {
-   "name": "a_fidelity_with_no_reference",
+   "name": "a_retired_model_has_no_known_controls",
    "kinds": [
     "options",
     "refused"
@@ -4540,10 +4539,15 @@
     "model": "gpt-image-1.5"
    },
    "request": {
-    "prompt": "an origami fox",
+    "prompt": "make it blue",
     "size": null,
     "n": 1,
-    "reference_images": [],
+    "reference_images": [
+     {
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "mime_type": "image/png"
+     }
+    ],
     "options": {
      "input_fidelity": "high"
     },
@@ -4554,8 +4558,8 @@
    "expected": {
     "error": {
      "class": "ValueError",
-     "message": "input_fidelity requires reference images",
-     "text": "input_fidelity requires reference images",
+     "message": "Advanced controls require a model with known image capabilities",
+     "text": "Advanced controls require a model with known image capabilities",
      "raised_from": null
     }
    },

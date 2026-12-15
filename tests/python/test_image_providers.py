@@ -15,6 +15,7 @@ from fake_endpoint import Fake, Silent, ThreadedFake, Whole
 from replay_cases import CLOCK
 from roomkit.providers.gemini import GeminiImageConfig as RoomKitGeminiImageConfig
 from roomkit.providers.image import ImageAttempt, ImageGenerationError, ImageModelInfo
+from roomkit.providers.openai import OpenAIImageProvider as RoomKitOpenAIImageProvider
 from roomkit_providers import _native
 from roomkit_providers.image.gemini import GeminiImage, GeminiImageConfig
 from roomkit_providers.image.openai import OpenAIImage, OpenAIImageConfig
@@ -375,6 +376,11 @@ def _tellings() -> list[asyncio.Task[Any]]:
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_openai_image_catalogue_matches_roomkit(self) -> None:
+        self.assertEqual(
+            OpenAIImage.available_models(), RoomKitOpenAIImageProvider.available_models()
+        )
+
     # A provider is built from the package's configuration or RoomKit's,
     # and answers RoomKit's names and catalogue.
     def test_either_configuration_builds_the_provider(self) -> None:

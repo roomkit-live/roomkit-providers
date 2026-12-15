@@ -474,6 +474,7 @@ case(
 # -- Reasoning, temperature and the token bound ----------------------------------
 
 MODERN = {"api_key": KEY, "model": "gpt-5.1"}
+ASTRA = {"api_key": KEY, "model": "gpt-6.3-astra", "reasoning_effort": "high"}
 case(
     "reasoning_effort_of_the_configuration",
     "reasoning_effort no_temperature max_completion_tokens",
@@ -494,18 +495,18 @@ case(
     "reasoning_turned_off_on_a_model_that_cannot",
     "reasoning_effort",
     GENERATE,
-    {"api_key": KEY, "model": "gpt-5", "reasoning_effort": "high"},
+    ASTRA,
     {**HELLO, "enable_thinking": False},
-    answer(completion(model="gpt-5")),
+    answer(completion(model="gpt-6.3-astra")),
     note="Off is the least effort the catalogue says the model takes.",
 )
 case(
     "reasoning_effort_none_on_a_model_that_cannot",
     "reasoning_effort",
     GENERATE,
-    {"api_key": KEY, "model": "o3"},
+    {"api_key": KEY, "model": "gpt-6.2-astra"},
     {**HELLO, "reasoning_effort": "none"},
-    answer(completion(model="o3")),
+    answer(completion(model="gpt-6.2-astra")),
 )
 case(
     "tools_on_a_model_that_takes_them_without_reasoning",
@@ -2155,27 +2156,26 @@ case(
 # -- The reasoning switch and its order -------------------------------------------------
 
 SWITCH = "reasoning_effort reasoning_switch"
-GPT_5 = {"api_key": KEY, "model": "gpt-5", "reasoning_effort": "high"}
 HIGH = {**MODERN, "reasoning_effort": "high"}
 for name, config, request in (
-    ("thinking_budget_of_zero", GPT_5, {"thinking_budget": 0}),
+    ("thinking_budget_of_zero", ASTRA, {"thinking_budget": 0}),
     ("thinking_budget_above_zero", HIGH, {"thinking_budget": 2048}),
     (
         "thinking_budget_over_the_switch_and_the_effort",
-        GPT_5,
+        ASTRA,
         {"thinking_budget": 2048, "enable_thinking": False, "reasoning_effort": "medium"},
     ),
     (
         "thinking_budget_of_zero_over_the_switch",
-        GPT_5,
+        ASTRA,
         {"thinking_budget": 0, "enable_thinking": True, "reasoning_effort": "medium"},
     ),
     (
         "switch_on_over_an_effort_of_none",
-        GPT_5,
+        ASTRA,
         {"enable_thinking": True, "reasoning_effort": "none"},
     ),
-    ("switch_off_over_an_effort", GPT_5, {"enable_thinking": False, "reasoning_effort": "medium"}),
+    ("switch_off_over_an_effort", ASTRA, {"enable_thinking": False, "reasoning_effort": "medium"}),
     ("reasoning_turned_off_on_a_model_that_can", HIGH, {"enable_thinking": False}),
     ("effort_of_none_on_a_model_that_can", HIGH, {"reasoning_effort": "none"}),
     ("effort_behind_a_base_url_without_tools", {**LOCAL, "reasoning_effort": "high"}, {}),
@@ -2865,7 +2865,7 @@ case(
     "thinking_budget_below_zero",
     SWITCH,
     GENERATE,
-    GPT_5,
+    ASTRA,
     {**HELLO, "thinking_budget": -1},
     answer(completion()),
 )

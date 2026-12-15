@@ -508,7 +508,7 @@ async fn a_single_tool_namespace_can_be_omitted_by_the_provider_and_is_restored_
 async fn a_tool_name_openai_refuses_is_refused_on_the_responses_api_too() {
     let config = OpenAiConfig {
         api: OpenAiApi::Responses,
-        ..official("gpt-5")
+        ..official("gpt-5.1")
     };
     let request = AiContext {
         tools: vec![tool("files.read")],

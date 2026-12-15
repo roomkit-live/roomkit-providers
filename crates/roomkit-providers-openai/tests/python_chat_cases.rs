@@ -300,12 +300,12 @@ fn a_case_on_openai_s_endpoint_holds_the_catalogue_facts_it_rests_on() {
     }
     for model in [
         "gpt-4o",
-        "gpt-5",
         "gpt-5.1",
         "gpt-5.4",
         "gpt-5.5-pro",
         "gpt-6-astra",
-        "o3",
+        "gpt-6.2-astra",
+        "gpt-6.3-astra",
     ] {
         assert!(models.contains(model), "no case on {model}");
     }

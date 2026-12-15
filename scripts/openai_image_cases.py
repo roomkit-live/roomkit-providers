@@ -41,9 +41,7 @@ PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA6
 JPEG = base64.b64encode(b"\xff\xd8\xff\xe0 the rest of a jpeg").decode()
 
 CONFIG = {"api_key": KEY, "model": "gpt-image-2"}
-MINI = {"api_key": KEY, "model": "gpt-image-1-mini"}
-# A model that keeps its references as closely as asked (input_fidelity).
-FAITHFUL = {"api_key": KEY, "model": "gpt-image-1.5"}
+SUNBURST = {"api_key": KEY, "model": "gpt-image-2.6-sunburst"}
 # A deployment no catalogue entry describes, as a user names an Azure one.
 UNKNOWN = {"api_key": KEY, "model": "my-image-deployment"}
 DEFAULTS = {**CONFIG, "quality": "high", "background": "opaque", "output_format": "webp"}
@@ -144,7 +142,7 @@ case(
     "an_auto_size",
     "generate answer size",
     IMAGE_GENERATE,
-    MINI,
+    SUNBURST,
     asked(size="auto"),
     answer(drawn(size="1024x1536"), **REQUEST_ID),
 )
@@ -262,12 +260,12 @@ case(
 )
 
 case(
-    "a_faithful_edit",
+    "an_edit_at_extra_high_quality",
     "edit answer multipart options",
     IMAGE_WITH_OPTIONS,
-    FAITHFUL,
-    asked("make it blue", reference_images=[part()], options={"input_fidelity": "high"}),
-    answer(drawn(), **REQUEST_ID),
+    SUNBURST,
+    asked("make it blue", reference_images=[part()], options={"quality": "xhigh"}),
+    answer(drawn(quality="xhigh"), **REQUEST_ID),
 )
 
 # -- A stream of previews --------------------------------------------------------------
@@ -376,7 +374,13 @@ case(
 case("too_many_images", "refused", IMAGE_GENERATE, CONFIG, asked(n=11))
 case("no_image", "refused", IMAGE_GENERATE, CONFIG, asked(n=0))
 case("a_size_unread", "refused size", IMAGE_GENERATE, CONFIG, asked(size="huge"))
-case("a_size_the_model_does_not_draw", "refused size", IMAGE_GENERATE, MINI, asked(size="2048x2048"))
+case(
+    "a_size_the_model_does_not_draw",
+    "refused size",
+    IMAGE_GENERATE,
+    SUNBURST,
+    asked(size="4096x4096"),
+)
 case(
     "a_control_the_model_does_not_take",
     "refused options",
@@ -399,11 +403,11 @@ case(
     asked(options={"input_fidelity": "high"}),
 )
 case(
-    "a_fidelity_with_no_reference",
+    "a_retired_model_has_no_known_controls",
     "refused options",
     IMAGE_WITH_OPTIONS,
-    FAITHFUL,
-    asked(options={"input_fidelity": "high"}),
+    {"api_key": KEY, "model": "gpt-image-1.5"},
+    asked("make it blue", reference_images=[part()], options={"input_fidelity": "high"}),
 )
 case(
     "previews_with_no_callback",

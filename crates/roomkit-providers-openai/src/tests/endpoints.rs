@@ -24,7 +24,7 @@ async fn tool_turn_effort(base_url: Option<&str>, stated: Option<bool>) -> Value
     let config = OpenAiConfig {
         reasoning_effort: Some("low".to_owned()),
         supports_reasoning_effort_with_tools: stated,
-        ..at(base_url, "gpt-5")
+        ..at(base_url, "gpt-5.1")
     };
     body_sent(config, &hello_with_a_tool()).await["reasoning_effort"].clone()
 }

@@ -215,7 +215,10 @@ impl Asked<'_> {
     fn check_model_serves(&self, request: &AiContext) -> Result<(), ProviderError> {
         let model = &self.config.model;
         let refused = if tagged(self.entry, RESPONSES_ONLY) {
-            format!("{model} is served by OpenAI's Responses API only, not Chat Completions")
+            format!(
+                "{model} is served by OpenAI's Responses API only, not Chat Completions: \
+                 set api=\"responses\" on the config"
+            )
         } else if !request.tools.is_empty() && tagged(self.entry, CHAT_TOOLS_REFUSED) {
             format!("{model} takes no function tools on Chat Completions")
         } else {

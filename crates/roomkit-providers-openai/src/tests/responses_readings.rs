@@ -374,18 +374,18 @@ async fn effort_sent(
 #[tokio::test]
 async fn on_the_responses_api_the_floor_applies_and_the_tool_turn_locks_do_not() {
     assert_eq!(
-        effort_sent("gpt-5", Some("none"), None, false).await,
-        json!("minimal")
+        effort_sent("gpt-6.3-astra", Some("none"), None, false).await,
+        json!("low")
     );
     assert_eq!(
         effort_sent("gpt-6-luna", Some("high"), None, true).await,
         json!("high")
     );
     assert_eq!(
-        effort_sent("gpt-5-mini", Some("high"), Some("low"), true).await,
+        effort_sent("gpt-5.1", Some("high"), Some("low"), true).await,
         json!("low")
     );
-    assert_eq!(effort_sent("gpt-5", None, None, false).await, Value::Null);
+    assert_eq!(effort_sent("gpt-5.1", None, None, false).await, Value::Null);
 }
 
 // roomkit-rs: src/wire.rs, read here on the wire. An author's image goes as

@@ -108,6 +108,7 @@ fn the_image_catalogue_reads_whole() {
     let provider = OpenAiImage::new(config("gpt-image-2-2026-04-21")).unwrap();
     let entry = provider.catalog_entry().expect("an alias of gpt-image-2");
     assert_eq!(entry.id(), "gpt-image-2");
+    assert!(matches!(entry, ImageCatalogEntry::Image(image) if image.deprecated));
     let provider = OpenAiImage::new(config("my-image-deployment")).unwrap();
     assert!(provider.catalog_entry().is_none());
 }
