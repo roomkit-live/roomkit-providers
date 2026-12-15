@@ -3,6 +3,11 @@ name: Python distributions
 # Build and test artifacts on demand. Nothing is published from here.
 on:
   workflow_dispatch:
+    inputs:
+      build_macos:
+        description: Build the Apple Silicon wheel on the xcode-27 runner
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -37,10 +42,15 @@ jobs:
           rust-toolchain: ${{ steps.toolchain.outputs.channel }}
           manylinux: "2_34"
           container: quay.io/pypa/manylinux_2_34_x86_64@sha256:834a2a31de5eabacd4411417b3bbc9fcb6ff9f959972711ab3b73355e7b0928d
+          docker-options: -e CFLAGS
           args: --locked --release --strip --auditwheel check --interpreter python3.12 --out dist
         env:
-          # The paths of the container that builds stay out of the wheel.
-          RUSTFLAGS: --remap-path-prefix=/root/.cargo=/cargo --remap-path-prefix=/io=/roomkit-providers
+          # The container mounts the checkout at its host path. Map both Rust
+          # locations and the C sources compiled for the Opus codec.
+          RUSTFLAGS: --remap-path-prefix=/root/.cargo=/cargo --remap-path-prefix=${{ github.workspace }}=/roomkit-providers
+          CFLAGS: -ffile-prefix-map=/root/.cargo=/cargo -ffile-prefix-map=${{ github.workspace }}=/roomkit-providers
+      - name: Normalize checkout paths in the wheel's bill of materials
+        run: python scripts/wheel_paths.py dist/roomkit_providers-*.whl
       - name: Build the source distribution
         run: uv tool run --from 'maturin==1.16.0' maturin sdist --out dist
       - name: Check package metadata and description rendering
@@ -56,6 +66,7 @@ jobs:
 
   macos:
     name: Build Apple Silicon wheel with Uzu
+    if: inputs.build_macos
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
