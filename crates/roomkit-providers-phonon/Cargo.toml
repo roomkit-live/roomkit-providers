@@ -1,0 +1,24 @@
+[package]
+name = "roomkit-providers-phonon"
+description = "Local Gradium Phonon speech synthesis for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+roomkit.workspace = true
+roomkit-providers-speech = { path = "../roomkit-providers-speech" }
+futures-util.workspace = true
+# The HF tokenizer reads local files. Leave the separate Hub downloader disabled.
+ptts = { workspace = true, features = ["hf"] }
+serde = { workspace = true, features = ["derive"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

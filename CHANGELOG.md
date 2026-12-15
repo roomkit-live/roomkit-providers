@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [Phonon](crates/roomkit-providers-phonon/README.md) synthesizes local speech
+  in Rust and Python with the same cached models as RoomKit Assistant. The
+  voice channel example accepts `TTS_PROVIDER=phonon` and can write a sample
+  without opening the microphone.
+
 - WhatsApp Personal sources can signal typing with `send_typing`. Self-chat
   sources can also react to notes and ask a single-choice question. A
   verified vote comes back with the selected label and the original poll ID.

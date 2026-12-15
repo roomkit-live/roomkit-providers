@@ -56,6 +56,7 @@ mod testing_sms;
 #[cfg(feature = "testing")]
 mod testing_telegram;
 mod tokens;
+mod tts;
 mod vendor;
 mod vendors;
 mod whatsapp_personal;
@@ -68,6 +69,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<stream::PythonStream>()?;
     tokens::install(module)?;
     module.add_class::<stt::SttRecognizer>()?;
+    module.add_class::<tts::Synthesizer>()?;
+    module.add_class::<tts::TtsStream>()?;
     vendor::register(module)?;
     image_vendor::register(module)?;
     email_vendor::register(module)?;

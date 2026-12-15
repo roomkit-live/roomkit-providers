@@ -50,6 +50,7 @@ mod openai_image;
 mod openrouter;
 mod openrouter_image;
 mod parakeet_stt;
+mod phonon_tts;
 mod polargrid;
 mod qwen;
 mod relay_buzz;
@@ -152,3 +153,7 @@ pub(crate) static BUZZ_VENDORS: &[BuzzEntries] =
 /// Speech recognizers registered by the Python binding.
 pub(crate) static STT_VENDORS: &[super::stt::SttEntry] =
     &[super::stt::SttEntry::of::<parakeet_stt::Parakeet>()];
+
+/// Speech synthesizers registered by the Python binding.
+pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] =
+    &[super::tts::TtsEntry::of::<phonon_tts::Phonon>()];

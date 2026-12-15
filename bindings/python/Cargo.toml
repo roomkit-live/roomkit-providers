@@ -26,6 +26,7 @@ uzu-vulkan = ["roomkit-providers-uzu/vulkan"]
 testing = []
 
 [dependencies]
+roomkit-providers-phonon = { path = "../../crates/roomkit-providers-phonon" }
 roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron", optional = true }
 # RoomKit's core: the request a provider is given, the answer and the events
 # it gives, the failure a call raises. The revision is the providers'.

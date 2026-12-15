@@ -223,6 +223,7 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         ("deepgram", "gradium", "DeepgramSTT", "GradiumTTS"),
         ("gradium", "llamacpp", "GradiumSTT", "LlamaCppTTS"),
         ("llamacpp", "llamacpp", "LlamaCppSTT", "LlamaCppTTS"),
+        ("llamacpp", "phonon", "LlamaCppSTT", "PhononTTS"),
         ("gradium", "gradium", "GradiumSTT", "GradiumTTS"),
     ] {
         let mut child = std::process::Command::new(env::current_exe().unwrap());

@@ -108,6 +108,7 @@ pub(super) fn recognizer() -> Result<Arc<dyn SttProvider>, ChannelError> {
 
 pub(super) fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
     match name {
+        "phonon" => super::local_tts::phonon(),
         "sherpa-onnx" | "pocket" => super::local_tts::open(name),
         "llamacpp" => llama::synthesizer(),
         "elevenlabs" => {
@@ -130,8 +131,9 @@ pub(super) fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelErr
             );
             Ok(Arc::new(GradiumTtsProvider::new(config)?))
         }
-        _ => {
-            Err("TTS_PROVIDER must be elevenlabs, gradium, sherpa-onnx, pocket or llamacpp".into())
-        }
+        _ => Err(
+            "TTS_PROVIDER must be elevenlabs, gradium, sherpa-onnx, phonon, pocket or llamacpp"
+                .into(),
+        ),
     }
 }

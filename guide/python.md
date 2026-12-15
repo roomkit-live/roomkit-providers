@@ -505,6 +505,24 @@ is `Anthropic`. What is Anthropic's own:
 
 The optional `parakeet` build exposes `roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider`. Give it the Multitalker TDT model directory and the Sortformer ONNX path. A voice channel with a local VAD submits each completed passage and publishes the words attributed to each speaker. Independent bindings have their own speaker labels. See the [provider guide](../crates/roomkit-providers-nemotron/README.md#python) for installation and a channel example.
 
+## Local speech synthesis
+
+The [Phonon provider](../crates/roomkit-providers-phonon/README.md#python)
+uses the CPU and the same local checkpoints as RoomKit Assistant. The native
+extension includes the runtime. Download the weights separately before use.
+
+```python
+from roomkit_providers.tts.phonon import PhononTTSConfig, PhononTTSProvider
+
+tts = PhononTTSProvider(PhononTTSConfig(model="phonon-40m-fr", language="fr"))
+```
+
+Pass `tts` to a voice channel or call `await tts.synthesize("Bonjour !")`
+in an async function. Call `await tts.close()` when finished. Existing callers
+can pass a `PhononTTSConfig` from `roomkit.voice.tts` directly. For a catalog
+voice such as Noémie, cache the voice in Assistant first or supply a local
+`catalog` with the corresponding voice file.
+
 ## Image providers
 
 `roomkit_providers.image` holds the image providers (RFC §25), one module per

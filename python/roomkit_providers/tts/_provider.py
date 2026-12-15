@@ -1,0 +1,121 @@
+"""Pass complete text and incremental text to the same native speech provider."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import aclosing
+from typing import ClassVar
+
+from pydantic import TypeAdapter
+from roomkit.models import AudioContent
+from roomkit.voice import AudioChunk, TTSContext, TTSProvider, VoiceInfo
+
+from .. import _native, _process
+from ..llm._failure import failing_as_roomkit
+from ._config import Config
+
+_VOICES = TypeAdapter(list[VoiceInfo])
+
+
+class Provider[C](TTSProvider):
+    """A RoomKit synthesizer backed by the shared native extension."""
+
+    _configured_by: ClassVar[type[Config]]
+
+    def __init_subclass__(cls, *, config: type[Config] | None = None) -> None:
+        super().__init_subclass__()
+        if config is not None:
+            cls._configured_by = config
+
+    def __init__(self, config: C | None = None) -> None:
+        _process.enter()
+        own = self._configured_by
+        if config is None:
+            options = own()
+        elif type(config) in (own, own._stands_for):
+            options = own.model_validate(config, from_attributes=True)
+        else:
+            raise TypeError("expected a configuration for this speech provider")
+        _process.start()
+        self._native = _native._Synthesizer(own._vendor, options.model_dump_json())
+        self._name, self._voice, self._streaming = self._native.info()
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def default_voice(self) -> str | None:
+        return self._voice
+
+    @property
+    def supports_streaming_input(self) -> bool:
+        return self._streaming
+
+    async def warmup(self) -> None:
+        _process.enter()
+        with failing_as_roomkit():
+            await self._native.warmup()
+
+    async def close(self) -> None:
+        _process.enter()
+        with failing_as_roomkit():
+            await self._native.close()
+
+    async def list_voices(
+        self, *, language: str | None = None, gender: str | None = None, query: str | None = None
+    ) -> list[VoiceInfo]:
+        _process.enter()
+        with failing_as_roomkit():
+            return _VOICES.validate_json(await self._native.voices(language, gender, query))
+
+    async def synthesize(self, text: str, *, voice: str | None = None) -> AudioContent:
+        _process.enter()
+        with failing_as_roomkit():
+            url, mime, duration, transcript = await self._native.synthesize(text, voice)
+        return AudioContent(
+            url=url, mime_type=mime, duration_seconds=duration, transcript=transcript
+        )
+
+    async def synthesize_stream(
+        self, text: str, *, voice: str | None = None, context: TTSContext | None = None
+    ) -> AsyncIterator[AudioChunk]:
+        async with aclosing(self._frames(text, voice, None)) as frames:
+            async for frame in frames:
+                yield frame
+
+    async def synthesize_stream_input(
+        self,
+        text_stream: AsyncIterator[str],
+        *,
+        voice: str | None = None,
+        context: TTSContext | None = None,
+    ) -> AsyncIterator[AudioChunk]:
+        async with aclosing(self._frames(None, voice, text_stream)) as frames:
+            async for frame in frames:
+                yield frame
+
+    async def _frames(
+        self, text: str | None, voice: str | None, source: AsyncIterator[str] | None
+    ) -> AsyncIterator[AudioChunk]:
+        _process.enter()
+        stream = self._native.stream(text, voice)
+        delta = None
+        try:
+            while True:
+                _process.enter()
+                with failing_as_roomkit():
+                    frame = await stream.next(delta)
+                if frame is None:
+                    if source is None:
+                        raise RuntimeError("unexpected speech input request")
+                    delta = await anext(source, None)
+                    continue
+                delta = None
+                chunk = AudioChunk(*frame)
+                yield chunk
+                if chunk.is_final:
+                    return
+        finally:
+            # Release the native reader even if an exception retains this frame.
+            del stream

@@ -956,6 +956,24 @@
   "roomkit_providers.telegram.botapi.parse_telegram_webhook": {
     "__call__": ["def", "payload", "channel_id"]
   },
+  "roomkit_providers.tts.phonon.PhononTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "model=None", "language='en'", "voice=None", "voices=<factory>", "catalog=None", "quant='q8'", "temperature=None", "duration_delta=None"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.phonon.PhononTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "name": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.whatsapp.personal.Pairing": {
     "__init__": ["def", "device", "session"],
     "close": ["def"],

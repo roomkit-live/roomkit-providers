@@ -221,6 +221,10 @@ Items 5 and 6 are not started.
 
 ## Python
 
+For local speech synthesis, import `PhononTTSProvider` and `PhononTTSConfig` from
+`roomkit_providers.tts.phonon`. [Phonon](crates/roomkit-providers-phonon/README.md)
+runs on the CPU and reuses RoomKit Assistant's French and English downloads.
+
 For a local speech recognizer, the optional `parakeet` build exposes `ParakeetMultitalkerSTTProvider`. See [per-speaker microphone transcription](crates/roomkit-providers-nemotron/README.md#python) for the models and voice channel setup.
 
 The Python package holds the same providers behind a native extension,
@@ -267,6 +271,7 @@ provider.
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization and WAV transcription |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
+| [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with streaming text input and 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
 | [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |
 | [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
@@ -440,6 +445,8 @@ STT_PROVIDER=sherpa-onnx STT_LANGUAGE=fr TTS_PROVIDER=pocket VOICE_VAD=energy \
 ```
 
 Replace `TTS_PROVIDER=pocket` with `TTS_PROVIDER=sherpa-onnx` to use Kokoro.
+Use `TTS_PROVIDER=phonon` for [Phonon](crates/roomkit-providers-phonon/README.md)
+with a cached French 40M model. Set `TTS_VOICE=Noémie` if the voice is cached.
 Set `VOICE_OUTPUT_GAIN_DB=-6` to attenuate synthesized speech before it reaches the speaker.
 To hear the difference, run `--compare-output-gain new-file.wav` with the local Pocket model installed. The WAV plays one synthesis at its original level and again at −6 dB after a one-second pause.
 

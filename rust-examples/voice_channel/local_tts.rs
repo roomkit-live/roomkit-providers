@@ -1,6 +1,30 @@
-//! Select an in-process French voice independently of recognition and the LLM.
+//! Select an in-process voice independently of recognition and the LLM.
 use roomkit::{ChannelError, voice::TtsProvider};
+use roomkit_providers_phonon::{PhononTtsConfig, PhononTtsProvider};
 use std::sync::Arc;
+
+pub(super) fn phonon_config() -> PhononTtsConfig {
+    use std::env;
+
+    let model = env::var("TTS_MODEL_DIR")
+        .or_else(|_| env::var("TTS_MODEL"))
+        .unwrap_or_else(|_| "phonon-40m-fr".into());
+    let lang = env::var("TTS_LANGUAGE")
+        .unwrap_or_else(|_| if model.contains("-en") { "en" } else { "fr" }.into());
+    let mut config = PhononTtsConfig::new(model, lang);
+    config.voice = env::var("TTS_VOICE").ok();
+    config
+}
+
+pub(super) fn phonon() -> Result<Arc<dyn TtsProvider>, ChannelError> {
+    let config = phonon_config();
+    println!(
+        "TTS | Phonon | {} | {} | local CPU",
+        config.language,
+        config.voice.as_deref().unwrap_or("model default")
+    );
+    Ok(Arc::new(PhononTtsProvider::new(config)?))
+}
 
 #[cfg(feature = "sherpa-onnx")]
 pub(super) fn open(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelError> {
@@ -56,9 +80,12 @@ pub(super) async fn sample(path: &std::path::Path) -> Result<(), ChannelError> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     use std::{env, io::Write, time::Instant};
     let name = env::var("TTS_PROVIDER").unwrap_or_else(|_| "sherpa-onnx".into());
-    if !matches!(name.as_str(), "pocket" | "sherpa-onnx" | "llamacpp") {
+    if !matches!(
+        name.as_str(),
+        "pocket" | "sherpa-onnx" | "phonon" | "llamacpp"
+    ) {
         return Err(
-            "choose TTS_PROVIDER=pocket, sherpa-onnx or llamacpp for a local sample".into(),
+            "choose TTS_PROVIDER=phonon, pocket, sherpa-onnx or llamacpp for a local sample".into(),
         );
     }
     let tts = super::speech::synthesizer(&name)?;
@@ -67,7 +94,12 @@ pub(super) async fn sample(path: &std::path::Path) -> Result<(), ChannelError> {
     let loaded = start.elapsed();
 
     let synthesizing = Instant::now();
-    let audio = tts.synthesize(SAMPLE_TEXT, None).await?;
+    let text = if name == "phonon" && phonon_config().language == "en" {
+        "Hello! The meeting in Toronto starts at 2 PM. Are you joining us?"
+    } else {
+        SAMPLE_TEXT
+    };
+    let audio = tts.synthesize(text, None).await?;
     let generated = synthesizing.elapsed();
     let wav = STANDARD.decode(
         audio

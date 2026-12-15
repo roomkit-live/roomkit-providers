@@ -1,0 +1,216 @@
+//! Pull speech frames on the bridge runtime. Only ask Python for a text
+//! delta when the Rust provider is ready to consume it.
+use crate::{
+    errors::Failure,
+    fork::{self, Kept},
+    runtime,
+};
+use pyo3::{
+    exceptions::{PyRuntimeError, PyValueError},
+    prelude::*,
+};
+use roomkit::{
+    ChannelError,
+    voice::{AudioChunk, TtsProvider},
+};
+use roomkit_providers_client::items::{Items, items, next};
+use std::sync::Arc;
+use tokio::sync::{Mutex, mpsc};
+
+type Provider = Arc<dyn TtsProvider>;
+type Builder = fn(&str) -> Result<Provider, String>;
+
+pub(crate) trait TtsVendor {
+    const NAME: &'static str;
+    fn build(config: &str) -> Result<Provider, String>;
+}
+
+pub(crate) struct TtsEntry {
+    name: &'static str,
+    build: Builder,
+}
+
+impl TtsEntry {
+    pub(crate) const fn of<V: TtsVendor>() -> Self {
+        Self {
+            name: V::NAME,
+            build: V::build,
+        }
+    }
+}
+
+#[pyclass(frozen, name = "_Synthesizer", module = "roomkit_providers._native")]
+pub(super) struct Synthesizer(Kept<Provider>);
+
+impl Synthesizer {
+    fn provider(&self) -> PyResult<&Provider> {
+        fork::ensure_unforked()?;
+        self.0
+            .get()
+            .ok_or_else(|| PyRuntimeError::new_err("the synthesizer was released"))
+    }
+}
+
+#[pymethods]
+impl Synthesizer {
+    #[new]
+    fn new(vendor: &str, config: &str) -> PyResult<Self> {
+        fork::ensure_unforked()?;
+        let entry = crate::vendors::TTS_VENDORS
+            .iter()
+            .find(|v| v.name == vendor)
+            .ok_or_else(|| PyValueError::new_err("unknown speech synthesizer"))?;
+        fork::mark_started();
+        Ok(Self(Kept::new(
+            (entry.build)(config).map_err(PyValueError::new_err)?,
+        )))
+    }
+
+    fn info(&self) -> PyResult<(String, Option<String>, bool)> {
+        let tts = self.provider()?;
+        Ok((
+            tts.name().to_owned(),
+            tts.default_voice().map(str::to_owned),
+            tts.supports_streaming_input(),
+        ))
+    }
+
+    fn warmup<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let tts = Arc::clone(self.provider()?);
+        runtime::call(py, self.provider()?.name(), async move {
+            tts.warmup()
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))
+        })
+    }
+
+    fn close<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let tts = Arc::clone(self.provider()?);
+        runtime::call(py, self.provider()?.name(), async move {
+            tts.close()
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))
+        })
+    }
+
+    fn voices<'py>(
+        &self,
+        py: Python<'py>,
+        language: Option<String>,
+        gender: Option<String>,
+        query: Option<String>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let tts = Arc::clone(self.provider()?);
+        runtime::call(py, self.provider()?.name(), async move {
+            let voices = tts
+                .list_voices(language.as_deref(), gender.as_deref(), query.as_deref())
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))?;
+            serde_json::to_string(&voices).map_err(|e| Failure::refused(&e.to_string(), tts.name()))
+        })
+    }
+
+    fn synthesize<'py>(
+        &self,
+        py: Python<'py>,
+        text: String,
+        voice: Option<String>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let tts = Arc::clone(self.provider()?);
+        runtime::call(py, self.provider()?.name(), async move {
+            let audio = tts
+                .synthesize(&text, voice.as_deref())
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), tts.name()))?;
+            Ok((
+                audio.url,
+                audio.mime_type,
+                audio.duration_seconds,
+                audio.transcript,
+            ))
+        })
+    }
+
+    fn stream(&self, text: Option<String>, voice: Option<String>) -> PyResult<TtsStream> {
+        let tts = Arc::clone(self.provider()?);
+        let label = tts.name().to_owned();
+        let (tx, mut rx) = mpsc::channel(1);
+        let output = items(move |out| async move {
+            let mut audio = if let Some(ref text) = text {
+                tts.synthesize_stream(text, voice.as_deref(), None)
+            } else {
+                let request = &out;
+                let input = items(|input| async move {
+                    loop {
+                        // Yield control to the Python text iterator. On the next
+                        // pull its answer is in the one-place mailbox.
+                        request.give(Ok(None)).await;
+                        let Some(Some(delta)) = rx.recv().await else {
+                            break;
+                        };
+                        input.give(Ok(delta)).await;
+                    }
+                });
+                tts.synthesize_stream_input(Box::pin(input), voice.as_deref(), None)
+            };
+            while let Some(frame) = next(&mut audio).await {
+                out.give(frame.map(Some)).await;
+            }
+        });
+        Ok(TtsStream(
+            Kept::new(Arc::new(Mutex::new(Reader {
+                output,
+                tx,
+                needs_text: false,
+            }))),
+            label,
+        ))
+    }
+}
+
+struct Reader {
+    output: Items<'static, Result<Option<AudioChunk>, ChannelError>>,
+    tx: mpsc::Sender<Option<String>>,
+    needs_text: bool,
+}
+
+/// Owns the pending stream. Dropping the last reference cancels synthesis.
+#[pyclass(frozen, name = "_TtsStream", module = "roomkit_providers._native")]
+pub(super) struct TtsStream(Kept<Arc<Mutex<Reader>>>, String);
+
+#[pymethods]
+impl TtsStream {
+    fn next<'py>(&self, py: Python<'py>, delta: Option<String>) -> PyResult<Bound<'py, PyAny>> {
+        fork::ensure_unforked()?;
+        let reader = Arc::clone(
+            self.0
+                .get()
+                .ok_or_else(|| PyRuntimeError::new_err("speech stream released"))?,
+        );
+        let label = self.1.clone();
+        runtime::call(py, &self.1, async move {
+            let mut reader = reader.lock().await;
+            if reader.needs_text {
+                reader
+                    .tx
+                    .try_send(delta)
+                    .map_err(|_| Failure::refused("speech input closed", &label))?;
+            }
+            let frame = next(&mut reader.output)
+                .await
+                .ok_or_else(|| Failure::refused("missing final speech frame", &label))?
+                .map_err(|e| Failure::refused(&e.to_string(), &label))?;
+            reader.needs_text = frame.is_none();
+            Ok(frame.map(|f| {
+                (
+                    f.data.to_vec(),
+                    f.sample_rate,
+                    f.channels,
+                    f.format,
+                    f.timestamp_ms,
+                    f.is_final,
+                )
+            }))
+        })
+    }
+}
