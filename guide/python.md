@@ -11,9 +11,9 @@ repository for Linux x86_64 and macOS arm64.
 
 ## Installation
 
-The package asks for `roomkit>=0.118.0,<0.123`: RoomKit 0.118, 0.119, 0.120
-or 0.121, which PyPI holds, or its repository's main. Install RoomKit first, then build a
-wheel and install it:
+The package requires `roomkit>=0.118.0,<0.124`. This range includes RoomKit
+0.122 and the development version of 0.123 on the `main` branch.
+Install RoomKit first, then build and install the wheel.
 
 ```sh
 pip install "roomkit @ git+https://github.com/roomkit-live/roomkit"
