@@ -1002,6 +1002,7 @@
   "roomkit_providers.whatsapp.personal.WhatsAppPersonalSourceProvider": {
     "__bases__": ["bases", "roomkit.sources.base.BaseSourceProvider"],
     "__init__": ["def", "device", "channel_id='whatsapp-personal'", "*", "groups=False", "live_only=False", "self_chat=False"],
+    "last_typing_route": ["property"],
     "name": ["property"],
     "react_to_self": ["async def", "message_id", "emoji"],
     "send_rich": ["async def", "to", "content"],

@@ -1,4 +1,4 @@
-"""Listen for private texts or send one approved message from a linked test account."""
+"""Listen for texts, check typing or send approved messages from a linked test account."""
 
 import argparse
 import asyncio
@@ -52,6 +52,52 @@ async def listen(
         scope = "notes to yourself only" if self_only else "private texts and notes to yourself"
         print(f"Listening for {scope}. Press Ctrl+C to stop.", flush=True)
         await listener
+
+
+async def check_typing(device: WhatsAppDevice, recipient: str, *, markers: bool = False) -> None:
+    """Check typing in one chat, optionally between two approved text messages."""
+
+    async def ignore(_: InboundMessage) -> InboundResult:
+        return InboundResult()
+
+    own = recipient == f"+{device.account}"
+    async with connected(device, ignore, self_chat=own) as (source, _):
+
+        async def marker(body: str) -> bool:
+            receipt = await source.send_text(recipient, body)
+            if not receipt.success:
+                print(
+                    f"{body} unconfirmed ({receipt.error}). Check WhatsApp before retrying.",
+                    flush=True,
+                )
+                return False
+            print(f"{body} server result: {receipt.metadata['status']}", flush=True)
+            return True
+
+        if markers and not await marker("START"):
+            return
+
+        clock = asyncio.get_running_loop().time
+        start = clock()
+
+        async def signal(active: bool) -> str:
+            result = await source.send_typing(recipient, is_typing=active)
+            state = "composing" if active else "paused"
+            route = source.last_typing_route or "unknown"
+            print(
+                f"+{clock() - start:.3f}s {state} local write: {result} route={route}", flush=True
+            )
+            return result
+
+        try:
+            for _ in range(3):
+                if await signal(True) != "sent":
+                    break
+                await asyncio.sleep(4)
+        finally:
+            await signal(False)
+        if markers:
+            await marker("END")
 
 
 async def exchange(
@@ -112,9 +158,16 @@ def main() -> None:
     )
     parser.add_argument("--show-text", action="store_true", help="Display texts with --listen")
     parser.add_argument(
+        "--typing-test",
+        action="store_true",
+        help="Check typing for 12 seconds, optionally between START and END messages",
+    )
+    parser.add_argument(
         "--buttons", action="store_true", help="Test reply buttons with --self-chat"
     )
     args = parser.parse_args()
+    if args.typing_test and (args.listen or args.buttons):
+        parser.error("--typing-test cannot be combined with --listen or --buttons")
     if args.show_text and not args.listen:
         parser.error("--show-text requires --listen")
     if args.buttons and (args.listen or not args.self_chat):
@@ -126,7 +179,9 @@ def main() -> None:
         if args.listen:
             asyncio.run(listen(device, show_text=args.show_text, self_only=args.self_chat))
         else:
-            send_once(device, self_chat=args.self_chat, buttons=args.buttons)
+            send_once(
+                device, self_chat=args.self_chat, buttons=args.buttons, typing_test=args.typing_test
+            )
     except KeyboardInterrupt:
         print("Stopped.")
     except TimeoutError:
@@ -135,7 +190,13 @@ def main() -> None:
         raise SystemExit(str(exc)) from None
 
 
-def send_once(device: WhatsAppDevice, *, self_chat: bool = False, buttons: bool = False) -> None:
+def send_once(
+    device: WhatsAppDevice,
+    *,
+    self_chat: bool = False,
+    buttons: bool = False,
+    typing_test: bool = False,
+) -> None:
     recipient = (
         f"+{device.account}"
         if self_chat
@@ -143,10 +204,18 @@ def send_once(device: WhatsAppDevice, *, self_chat: bool = False, buttons: bool 
     )
     if not re.fullmatch(r"\+[1-9][0-9]{1,14}", recipient):
         raise SystemExit("Expected an international phone number.")
+    target = "Message yourself" if recipient == f"+{device.account}" else recipient
+    if typing_test:
+        print(f"{device.label} → {target}. Watch the chat for 12 seconds.")
+        mode = input("Enter SEND for START and END messages, or TYPE for typing only > ")
+        if mode in {"SEND", "TYPE"}:
+            asyncio.run(check_typing(device, recipient, markers=mode == "SEND"))
+        else:
+            print("Cancelled.")
+        return
     body = "Which city?" if buttons else input("Text > ")
     if not body.strip():
         raise SystemExit("Empty message.")
-    target = "Message yourself" if recipient == f"+{device.account}" else recipient
     print(f"{device.label} → {target}\n{body!r}")
     if buttons:
         print("[ Montréal ]  [ Québec ]  [ Ottawa ]")

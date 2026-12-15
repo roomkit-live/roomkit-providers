@@ -125,6 +125,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self._groups = groups
         self._live_only = live_only
         self._self_chat = self_chat
+        self._last_typing_route: str | None = None
         self._session: Session | None = None
         self._listener: asyncio.Task[None] | None = None
         self._closed = asyncio.Event()
@@ -231,8 +232,14 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             lambda session: session.send_buttons(to, body, buttons), self_only=False
         )
 
+    @property
+    def last_typing_route(self) -> str | None:
+        """Address family used by the latest typing update, without the recipient ID."""
+        return self._last_typing_route
+
     async def send_typing(self, to: str, *, is_typing: bool = True) -> str:
         """Return a local status. Only a completed transport write yields `sent`."""
+        self._last_typing_route = None
         session = self._session
         if session is None or self.status != SourceStatus.CONNECTED:
             return "unavailable"
@@ -245,6 +252,9 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
                 async with asyncio.timeout(0.6):
                     while (outcome := pending.poll()) is None:  # noqa: ASYNC110 - native worker
                         await asyncio.sleep(0.01)
+                    route = pending.typing_route
+                    if route in ("pn", "lid", "group"):
+                        self._last_typing_route = route
                     return outcome[0]
             finally:
                 pending.cancel()

@@ -86,6 +86,10 @@ impl PendingText {
     fn poll(&self) -> Option<(&'static str, Option<String>)> {
         self.0.poll()
     }
+    #[getter]
+    fn typing_route(&self) -> Option<&'static str> {
+        self.0.typing_route()
+    }
     fn cancel(&self) {
         self.0.cancel();
     }

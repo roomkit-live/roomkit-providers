@@ -6,7 +6,7 @@ import sys
 from collections import deque
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, call
 
 import pytest
 from roomkit import HookTrigger, RoomKit
@@ -343,12 +343,16 @@ async def test_typing_is_best_effort_and_private_actions_require_self_chat(runni
     provider = WhatsAppPersonalProvider(source)
     peer.send_typing = Mock(return_value=peer.pending)
     peer.pending.poll.return_value = ("sent", None)
+    peer.pending.typing_route = "lid"
     await provider.send_typing(PHONE)
+    assert source.last_typing_route == "lid"
     peer.send_typing.assert_called_once_with(PHONE, True)
     peer.pending.cancel.assert_called_once()
     assert await source.send_typing(PHONE) == "sent"
     peer.pending.poll.return_value = ("send_failed", None)
+    peer.pending.typing_route = PHONE
     assert await source.send_typing(PHONE) == "send_failed"
+    assert source.last_typing_route is None
     peer.pending.poll.return_value = ("timeout", None)
     assert await source.send_typing(PHONE) == "timeout"
     peer.send_typing.side_effect = RuntimeError("unavailable")
@@ -538,6 +542,68 @@ def test_example_declining_keeps_the_device_offline(linked, monkeypatch, self_ch
     monkeypatch.setattr("builtins.input", Mock(side_effect=[*responses, "hello", "cancel"]))
     runpy.run_path(str(EXAMPLE), run_name="__main__")
     storage.Session.assert_not_called()
+
+
+@pytest.mark.parametrize("own", [False, True])
+@pytest.mark.parametrize("mode", ["TYPE", "SEND"])
+def test_typing_check_sends_only_the_confirmed_sequence(linked, monkeypatch, capsys, own, mode):
+    device, peer = linked
+    target = f"+{ACCOUNT}" if own else PHONE
+    args = ["--self-chat"] if own else []
+    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), str(device.directory), "--typing-test", *args])
+    answers = [] if own else [PHONE]
+    monkeypatch.setattr("builtins.input", Mock(side_effect=[*answers, "cancel"]))
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
+    storage.Session.assert_not_called()
+
+    sleep = asyncio.sleep
+
+    async def fast_sleep(delay):
+        await sleep(0 if delay == 4 else delay)
+
+    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
+    monkeypatch.setattr("builtins.input", Mock(side_effect=[*answers, mode]))
+    events = Mock()
+    events.send_text.side_effect = peer.send_text
+    events.send_typing.return_value.poll.return_value = ("sent", None)
+    events.send_typing.return_value.typing_route = "pn" if own else "lid"
+    peer.send_text = events.send_text
+    peer.send_typing = events.send_typing
+    peer.inbox.append(message())
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
+    expected = [call.send_typing(target, True)] * 3 + [call.send_typing(target, False)]
+    if mode == "SEND":
+        expected = [call.send_text(target, "START"), *expected, call.send_text(target, "END")]
+    assert events.method_calls == expected
+    assert peer.finished
+    shown = capsys.readouterr().out
+    assert "Allô" not in shown and "Chloé" not in shown
+    assert shown.count("composing local write: sent") == 3
+    assert shown.count("route=pn" if own else "route=lid") == 4
+    assert "paused local write: sent" in shown
+    assert ("START server result: acknowledged" in shown) == (mode == "SEND")
+    assert ("END server result: acknowledged" in shown) == (mode == "SEND")
+
+
+@pytest.mark.parametrize("failed", ["START", "END"])
+async def test_typing_markers_never_retry_an_unconfirmed_message(linked, capsys, failed):
+    device, peer = linked
+    example = runpy.run_path(str(EXAMPLE))
+    outcomes = [("unconfirmed", None)]
+    if failed == "END":
+        outcomes.insert(0, ("acknowledged", "sent"))
+    peer.pending.poll.side_effect = outcomes
+    peer.send_typing = Mock()
+    peer.send_typing.return_value.poll.return_value = ("send_failed", None)
+    await example["check_typing"](device, PHONE, markers=True)
+    expected = [(PHONE, "START")]
+    if failed == "START":
+        peer.send_typing.assert_not_called()
+    else:
+        expected.append((PHONE, "END"))
+        assert peer.send_typing.call_args_list == [call(PHONE, True), call(PHONE, False)]
+    assert peer.finished and peer.sent == expected
+    assert f"{failed} unconfirmed" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("show_text", [False, True])

@@ -4,6 +4,12 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal uses known linked identifiers for typing updates on
+  accounts that use them for direct messages. The `--typing-test` example
+  reports the address type used for each update. Use it to check
+  the indicator. Choose `TYPE` for signals alone or `SEND` to bracket the
+  test with `START` and `END` messages.
+
 - WhatsApp Personal sources now return a local write status from
   `send_typing`. This helps diagnose missing typing indicators without
   changing account presence or recording message text.

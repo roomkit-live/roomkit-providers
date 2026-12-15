@@ -297,13 +297,16 @@ type Outcome = (&'static str, Option<String>);
 
 /// A submitted text or chat state awaiting its result.
 #[derive(Debug)]
-pub struct PendingText(Mutex<oneshot::Receiver<Outcome>>);
+pub struct PendingText {
+    result: Mutex<oneshot::Receiver<Outcome>>,
+    typing_route: Option<Arc<OnceLock<&'static str>>>,
+}
 
 impl PendingText {
     /// Take the result and optional message ID once available.
     pub fn poll(&self) -> Option<Outcome> {
         match self
-            .0
+            .result
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .try_recv()
@@ -316,10 +319,15 @@ impl PendingText {
 
     /// Cancel pending work without retrying an in-flight send.
     pub fn cancel(&self) {
-        self.0
+        self.result
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .close();
+    }
+
+    /// Address family used by a typing update, without any recipient identifier.
+    pub fn typing_route(&self) -> Option<&'static str> {
+        self.typing_route.as_ref()?.get().copied()
     }
 }
 
@@ -348,7 +356,13 @@ impl Request {
 
     fn prepare(content: Outgoing) -> (Self, PendingText) {
         let (result, rx) = oneshot::channel();
-        (Self { content, result }, PendingText(Mutex::new(rx)))
+        (
+            Self { content, result },
+            PendingText {
+                result: Mutex::new(rx),
+                typing_route: None,
+            },
+        )
     }
 
     pub(super) async fn dispatch(
@@ -470,7 +484,28 @@ pub(super) struct Service {
 struct Typing {
     to: Jid,
     active: bool,
+    route: Arc<OnceLock<&'static str>>,
     result: oneshot::Sender<Outcome>,
+}
+
+// Client::send resolves a phone number before building a direct message.
+// Chatstate::send writes its JID verbatim. Follow the SDK's account migration
+// flag and known aliases without issuing a contact lookup on each refresh.
+async fn typing_target(client: &Client, account: &str, to: Jid) -> Jid {
+    if !to.is_pn() || !client.is_lid_migrated().await {
+        return to;
+    }
+    if to.user == account {
+        // A note to self must never be redirected by a contact mapping.
+        return client.lid().map_or(to, |lid| lid.to_non_ad());
+    }
+    if let Ok(Some(entry)) = client.get_lid_pn_entry(&to).await
+        && entry.phone_number.as_ref() == to.user.as_str()
+        && digits(&entry.lid)
+    {
+        return Jid::lid(entry.lid.as_ref());
+    }
+    to
 }
 
 impl Typing {
@@ -478,21 +513,23 @@ impl Typing {
         let Self {
             to,
             active,
+            route,
             mut result,
         } = self;
         if !client.is_session_ready() || client.pn().is_none_or(|pn| pn.user != account) {
             drop(result.send(("unavailable", None)));
             return;
         }
-        // Chat states are sent directly, without the message sender's address
-        // resolution. Use the linked account's own LID for notes to self.
-        let to = if to.is_pn() && to.user == account {
-            client.lid().map_or(to, |lid| lid.to_non_ad())
-        } else {
-            to
-        };
         let state = client.chatstate();
         let write = async {
+            let to = typing_target(client, account, to).await;
+            let _ = route.set(if to.is_lid() {
+                "lid"
+            } else if to.is_pn() {
+                "pn"
+            } else {
+                "group"
+            });
             if active {
                 state.send_composing(&to).await
             } else {
@@ -628,10 +665,19 @@ impl Endpoint {
         let to =
             address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
         let (result, rx) = oneshot::channel();
+        let route = Arc::new(OnceLock::new());
         self.typing
-            .try_send(Typing { to, active, result })
+            .try_send(Typing {
+                to,
+                active,
+                route: Arc::clone(&route),
+                result,
+            })
             .map_err(|_| Error::Unavailable("WhatsApp typing unavailable"))?;
-        Ok(PendingText(Mutex::new(rx)))
+        Ok(PendingText {
+            result: Mutex::new(rx),
+            typing_route: Some(route),
+        })
     }
 }
 
@@ -933,21 +979,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn composing_and_paused_go_to_the_linked_chat_without_a_message() -> Result {
+    async fn typing_keeps_phone_numbers_until_the_account_migrates() -> Result {
         let fixture = CallFixture::new().await?;
         let client = fixture.client();
+        let peer_phone = fixture.cache_peer_phone("12025550123").await;
+        assert!(!client.is_lid_migrated().await);
         let (endpoint, service) = open(TextOptions::default());
         service.register(client);
         assert!(endpoint.send_typing("123@g.us", true).is_err());
+        // The fixture has already sent its own presence during login.
+        let start = fixture.outgoing_stanzas()?.len();
         let stop = CancellationToken::new();
         let exercise = async {
-            for (active, tag) in [(true, "composing"), (false, "paused")] {
-                let observe = client.wait_for_sent_node(NodeFilter::tag("chatstate"));
-                let pending = endpoint.send_typing("+15550002222", active).unwrap();
-                let sent = observe.await.unwrap();
-                let node = sent.as_node_ref();
-                assert_eq!(node.attrs().jid("to"), client.lid().unwrap().to_non_ad());
-                assert!(node.get_optional_child(tag).is_some());
+            let phone = client.pn().unwrap().to_non_ad();
+            let lid = client.lid().unwrap().to_non_ad();
+            let own_lid = lid.to_string();
+            for (target, active, chat) in [
+                ("+15550002222", true, phone.clone()),
+                ("15550002222@s.whatsapp.net", false, phone),
+                (own_lid.as_str(), true, lid),
+                ("+12025550123", true, peer_phone),
+                ("12025550123@lid", false, Jid::lid("12025550123")),
+            ] {
+                let tag = if active { "composing" } else { "paused" };
+                let pending = endpoint.send_typing(target, active).unwrap();
                 let outcome = loop {
                     if let Some(outcome) = pending.poll() {
                         break outcome;
@@ -955,6 +1010,16 @@ mod tests {
                     tokio::task::yield_now().await;
                 };
                 assert_eq!(outcome, ("sent", None));
+                assert_eq!(
+                    pending.typing_route(),
+                    Some(if chat.is_lid() { "lid" } else { "pn" })
+                );
+                let wire = fixture.outgoing_stanzas().unwrap();
+                let sent = wire.iter().rfind(|n| n.tag == "chatstate").unwrap();
+                let node = sent.as_node_ref();
+                assert_eq!(node.attrs().jid("to"), chat);
+                assert!(node.get_attr("from").is_none());
+                assert!(node.get_optional_child(tag).is_some());
             }
             stop.cancel();
         };
@@ -962,12 +1027,109 @@ mod tests {
             tokio::join!(service.run(client, "15550002222", &stop), exercise);
         })
         .await?;
+        let wire = fixture.outgoing_stanzas()?;
+        let updates = &wire[start..];
+        assert_eq!(updates.iter().filter(|n| n.tag == "chatstate").count(), 5);
         assert!(
-            !fixture
-                .outgoing_stanzas()?
+            !updates
                 .iter()
-                .any(|node| node.tag == "message")
+                .any(|n| n.tag == "message" || n.tag == "presence")
         );
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn typing_follows_the_direct_message_address_on_migrated_accounts() -> Result {
+        check_typing_sequence(false).await
+    }
+
+    #[tokio::test]
+    async fn typing_and_both_markers_target_the_same_linked_account() -> Result {
+        check_typing_sequence(true).await
+    }
+
+    async fn check_typing_sequence(self_chat: bool) -> Result {
+        use whatsapp_rust::store::commands::DeviceCommand;
+
+        let fixture = CallFixture::new().await?;
+        let client = fixture.client();
+        let number = if self_chat {
+            // Model our companion (1) sending to the fixture's other two
+            // devices (primary 0 and companion 2) on the same account.
+            client
+                .persistence_manager()
+                .process_command(DeviceCommand::SetLid(Some(
+                    fixture.peer().clone().with_device(1),
+                )))
+                .await;
+            "15550002222"
+        } else {
+            "12025550123"
+        };
+        client
+            .persistence_manager()
+            .process_command(DeviceCommand::SetLidMigrated(true))
+            .await;
+        let own = client.pn().unwrap().to_non_ad();
+        let own_lid = client.lid().unwrap().to_non_ad();
+        assert_eq!(typing_target(client, "15550002222", own).await, own_lid);
+        for to in [Jid::pn("12025550124"), Jid::group("123"), own_lid] {
+            assert_eq!(typing_target(client, "15550002222", to.clone()).await, to);
+        }
+        let phone = fixture.cache_peer_phone(number).await;
+        let target = format!("+{number}");
+        let (endpoint, service) = open(TextOptions {
+            self_chat,
+            ..TextOptions::default()
+        });
+        service.register(client);
+        let stop = CancellationToken::new();
+        let exercise = async {
+            client
+                .send(SendRequest::new(&phone, Message::text("START")))
+                .await
+                .unwrap();
+            for active in [true, true, true, false] {
+                let pending = endpoint.send_typing(&target, active).unwrap();
+                let outcome = loop {
+                    if let Some(outcome) = pending.poll() {
+                        break outcome;
+                    }
+                    tokio::task::yield_now().await;
+                };
+                assert_eq!(outcome, ("sent", None));
+                assert_eq!(pending.typing_route(), Some("lid"));
+            }
+            client
+                .send(SendRequest::new(&phone, Message::text("END")))
+                .await
+                .unwrap();
+            stop.cancel();
+        };
+        timeout(Duration::from_secs(5), async {
+            tokio::join!(service.run(client, "15550002222", &stop), exercise);
+        })
+        .await?;
+        let wire = fixture.outgoing_stanzas()?;
+        let sent: Vec<_> = wire
+            .iter()
+            .filter(|n| n.tag == "message" || n.tag == "chatstate")
+            .collect();
+        assert_eq!(sent.len(), 6);
+        for (i, stanza) in sent.iter().enumerate() {
+            let node = stanza.as_node_ref();
+            assert_eq!(node.attrs().jid("to"), *fixture.peer(), "{}", stanza.tag);
+            if i == 0 || i == 5 {
+                assert_eq!(stanza.tag, "message");
+            } else {
+                assert_eq!(stanza.tag, "chatstate");
+                assert!(
+                    node.get_optional_child(if i == 4 { "paused" } else { "composing" })
+                        .is_some()
+                );
+            }
+        }
         fixture.shutdown().await?;
         Ok(())
     }

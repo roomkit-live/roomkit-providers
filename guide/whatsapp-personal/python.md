@@ -302,15 +302,63 @@ uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py 
 
 ## Typing, reactions and polls
 
-On a connected source, use `await source.send_typing(to)` before preparing
-an answer and `await source.send_typing(to, is_typing=False)` in a
-`finally` block. Renew the indicator during long turns. This sends a
-chat state without changing global presence. A return value of `sent`
+On a connected source, pass the same approved number to the typing
+indicator and the reply. On accounts migrated to WhatsApp's linked
+identifiers (LIDs), the provider uses the known LID for that number, or
+the linked device's own LID for Message yourself. It keeps the phone
+number when the account still uses phone addressing or no mapping is
+known. Typing does not trigger a contact sync. The provider uses the SDK's
+[chat state methods](https://github.com/oxidezap/whatsapp-rust-docs/blob/main/api/chatstate.mdx)
+without changing global presence. Pause typing **before** sending the
+reply, including when generation fails or is cancelled.
+
+```python
+try:
+    await source.send_typing(to)
+    body = await prepare_reply()
+finally:
+    await source.send_typing(to, is_typing=False)
+result = await source.send_text(to, body)
+```
+
+For long turns, renew typing every four seconds while the reply is being
+prepared. Stop the renewal task before pausing. A return value of `sent`
 means the local transport completed the write. Chat states have no
 delivery acknowledgement. WhatsApp controls whether the indicator
 appears on each device, including in Message yourself. Other status
 values include `unavailable`, `stopping`, `send_failed`, `timeout` and
 `unconfirmed`. Continue preparing the reply even if the signal fails.
+
+To isolate typing from the assistant, quit any app using this device
+directory. Open **Message yourself** on your phone and run the example from
+the provider checkout. Watch for the indicator for 12 seconds.
+
+```sh
+uv run --no-project --python 3.12 --refresh-package roomkit-providers --with . \
+  python examples/whatsapp_personal.py \
+  "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" \
+  --self-chat --typing-test
+```
+
+To check with a separate consenting test account, omit `--self-chat` and
+enter its number when prompted. Check the display on that account's phone.
+
+- Enter `TYPE` for typing signals only.
+- Enter `SEND` to send two real texts to the displayed chat. The test waits
+  for WhatsApp to acknowledge `START` before it begins, then sends `END`
+  after pausing. An unconfirmed `START` stops the test. Check the receiving
+  phone for both texts since a server acknowledgement does not confirm delivery.
+
+The example reports local writes at about 0, 4 and 8 seconds, then pauses
+at 12 seconds. The `route` field shows the address type used for typing
+(`pn` for phone number or `lid` for linked identifier). The source exposes
+this as `last_typing_route` without the identifier itself. Neither mode
+sends reactions or automatically retries a text.
+
+In **Message yourself**, both texts can arrive with `route=lid` and no
+visible typing indicator. The markers confirm text delivery only. To
+compare with the official client, keep the chat open on your phone and
+type in the same chat on WhatsApp Web without sending anything.
 
 When `self_chat=True`, two additional operations target the linked account
 only. In the verified note callback, pass the current note's
