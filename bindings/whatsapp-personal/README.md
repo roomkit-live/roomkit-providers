@@ -39,13 +39,12 @@ PYTHONPATH=../roomkit/src uv run --no-sync --with ../roomkit-tools \
 ```
 
 1. Configure a working voice in Conversation. Open **Settings → Integrations
-   → Tools → Phone**, enable **Allow phone calls** and open **WhatsApp
-   Personal** under **Configure service**. This menu only chooses the pane to
-   edit. **Allow WhatsApp calls** and **Allow SIP calls** can both be on.
-   Enable **Call**, **Call status** and **Hang up**. Enable
-   **Search WhatsApp contacts** to automatically look up names on the
-   linked account when you open a contact search or request a call by name.
-2. Click **Link with QR code…**. On the test phone, open **WhatsApp → Linked
+   → Communications**. In **Calls**, enable **Allow phone calls** and
+   **Allow WhatsApp calls**. You can leave **Allow SIP calls** on too.
+   In **Call tools**, enable **Call**, **Call status** and **Hang up**.
+   In **Contacts**, enable **Search WhatsApp contacts** to look up names
+   on the linked account when searching or requesting a call by name.
+2. In **Accounts**, click **Link with QR code…**. On the test phone, open **WhatsApp → Linked
    devices → Link a device** and scan the code privately. Wait for the saved
    device suffix. Linking takes effect immediately. **Check link…** verifies a
    saved link and offers a fresh code when the previous one is no longer valid.
@@ -99,9 +98,9 @@ database in a bug report.
 
 ## Send from RoomKit Assistant
 
-In **Settings → Integrations → Tools → Phone**, select **WhatsApp Personal**
-under **Configure service**. Link a test device as above. Enable **Allow
-WhatsApp messages** and keep **Send messages** on. Calls can stay off.
+In **Settings → Integrations → Communications**, link a WhatsApp Personal
+test device in **Accounts**. In **Messages**, enable **Allow WhatsApp
+messages** and keep **Send messages** on. Calls can stay off.
 Save and open a new conversation.
 
 Ask to send a specific text to a name or international number. The generic
