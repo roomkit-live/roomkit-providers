@@ -253,6 +253,29 @@ The development version has its own opt-in listener under **Integrations
 → Communications → Messages → Chat with Assistant on WhatsApp**. It uses
 the Text chat model and keeps the conversation separate from desktop tools.
 
+## Typing, reactions and choices
+
+On a connected source, use `await source.send_typing(to)` before preparing
+an answer and `await source.send_typing(to, is_typing=False)` in a
+`finally` block. Renew the indicator during long turns. This sends a
+chat state without changing global presence. WhatsApp controls whether
+the indicator appears on each device.
+
+When `self_chat=True`, two additional operations target the linked account
+only. In the verified note callback, pass the current note's
+`provider_message_id` to `await source.react_to_self(message_id, "👍")`.
+An empty emoji removes the reaction. To offer a choice, use
+`await source.send_self_poll("Which drink?", ["Tea", "Coffee"])`. Both
+operations return a `ProviderResult` and wait for a matching message ACK.
+
+Keep the acknowledged question ID. The first valid single vote on the
+latest question arrives as text containing the exact label, with
+`metadata["poll_id"]` pointing to the question. Check it against the
+question you are still waiting on. Ignore superseded questions. The
+provider keeps the question secret in memory and verifies the voter,
+the original question and the option hash. It excludes offline votes.
+Stopping the source ends this interaction.
+
 ## Integration boundary
 
 - The module `roomkit_providers.whatsapp.personal` in `roomkit-providers` exposes

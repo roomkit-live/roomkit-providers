@@ -40,6 +40,7 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "is_from_me": message.is_from_me,
             "is_group": message.is_group,
             "is_offline": message.is_offline,
+            **({"poll_id": message.poll_id} if message.poll_id else {}),
             "push_name": message.push_name,
             "timestamp": str(message.timestamp),
         },
@@ -190,6 +191,54 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             pending, lambda: self._session is not session or self._should_stop()
         )
 
+    async def send_typing(self, to: str, *, is_typing: bool = True) -> None:
+        """Best-effort composing or paused state on the current connection."""
+        session = self._session
+        if session is None or self.status != SourceStatus.CONNECTED:
+            return
+        # A cancelled reply can still clear its indicator before the source closes.
+        if is_typing and self._should_stop():
+            return
+        try:
+            pending = session.send_typing(to, is_typing)
+            try:
+                async with asyncio.timeout(0.6):
+                    while pending.poll() is None:  # noqa: ASYNC110 - native worker
+                        await asyncio.sleep(0.01)
+            finally:
+                pending.cancel()
+        except (RuntimeError, ValueError, TimeoutError):
+            return
+
+    async def send_self_poll(self, question: str, choices: list[str]) -> ProviderResult:
+        """Ask one question in Message yourself. Only the latest question accepts a vote."""
+        return await self._self_action(lambda session: session.send_self_poll(question, choices))
+
+    async def react_to_self(self, message_id: str, emoji: str) -> ProviderResult:
+        """React to a note in Message yourself. An empty emoji removes a reaction."""
+        return await self._self_action(lambda session: session.react_to_self(message_id, emoji))
+
+    async def _self_action(self, submit: Callable[[Session], PendingText]) -> ProviderResult:
+        session = self._session
+        if (
+            not self._self_chat
+            or session is None
+            or self.status != SourceStatus.CONNECTED
+            or self._should_stop()
+        ):
+            return _refuse("whatsapp_unavailable")
+        try:
+            if session.account != self._device._linked_account():
+                return _refuse("whatsapp_unavailable")
+            pending = submit(session)
+        except ValueError:
+            return _refuse("invalid_content")
+        except (RuntimeError, OSError):
+            return _refuse("whatsapp_unavailable")
+        return await _await_send(
+            pending, lambda: self._session is not session or self._should_stop()
+        )
+
 
 class WhatsAppPersonalProvider(WhatsAppProvider):
     """Outbound RoomKit provider. The paired source owns the connection."""
@@ -200,6 +249,10 @@ class WhatsAppPersonalProvider(WhatsAppProvider):
     @property
     def name(self) -> str:
         return "whatsapp-personal"
+
+    async def send_typing(self, to: str, *, is_typing: bool = True) -> None:
+        """Advertise text activity for this chat only."""
+        await self._source.send_typing(to, is_typing=is_typing)
 
     def channel(self, *, default_country_code: str | None = None) -> TransportChannel:
         """Use RoomKit's WhatsApp Personal routing with only text capabilities."""

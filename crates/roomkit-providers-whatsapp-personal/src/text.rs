@@ -1,5 +1,8 @@
 //! A linked session may opt into text before login. The SDK drains pending
 //! messages during startup, before `wait_for_session_ready` returns.
+mod interaction;
+
+use interaction::{ActivePoll, Interaction};
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex, OnceLock, Weak},
@@ -92,6 +95,8 @@ pub struct IncomingText {
     pub is_offline: bool,
     /// `WhatsApp` message identifier.
     pub message_id: String,
+    /// Original question ID if this text represents a verified single choice.
+    pub poll_id: Option<String>,
     /// Message time in Unix seconds.
     pub timestamp: i64,
     /// Sender-provided display name.
@@ -146,11 +151,21 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         .as_option()
         .and_then(|wrapper| wrapper.message.as_option())
         .unwrap_or(envelope);
-    let body = msg
-        .conversation
-        .as_deref()
-        .filter(|s| !s.is_empty())
-        .or_else(|| msg.extended_text_message.as_option()?.text.as_deref())?;
+    let (poll_id, body) = if let Some(vote) = msg.poll_update_message.as_option() {
+        if !src.is_from_me || info.is_offline {
+            return None;
+        }
+        let client = inbox.client.get()?.upgrade()?;
+        let (id, choice) = inbox.poll.answer(vote, &client)?;
+        (Some(id), choice)
+    } else {
+        let text = msg
+            .conversation
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .or_else(|| msg.extended_text_message.as_option()?.text.as_deref())?;
+        (None, text.to_owned())
+    };
     if body.trim().is_empty() {
         return None;
     }
@@ -164,7 +179,8 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         message_id: info.id.to_string(),
         timestamp: info.timestamp.as_secs(),
         push_name: info.push_name.to_string(),
-        body: body.to_owned(),
+        poll_id,
+        body,
     })
 }
 
@@ -173,6 +189,7 @@ pub(super) struct Inbox {
     options: TextOptions,
     incoming: Sender<IncomingText>,
     sent: Mutex<VecDeque<String>>,
+    poll: ActivePoll,
 }
 
 impl Inbox {
@@ -259,7 +276,7 @@ impl EventHandler for Inbox {
 
 type Outcome = (&'static str, Option<String>);
 
-/// A single submitted message awaiting a delivery result.
+/// A submitted text or chat state awaiting its result.
 #[derive(Debug)]
 pub struct PendingText(Mutex<oneshot::Receiver<Outcome>>);
 
@@ -288,9 +305,13 @@ impl PendingText {
 }
 
 pub(super) struct Request {
-    to: Jid,
-    body: String,
+    content: Outgoing,
     result: oneshot::Sender<Outcome>,
+}
+
+enum Outgoing {
+    Text(Jid, String),
+    SelfChat(Interaction),
 }
 
 impl Request {
@@ -298,8 +319,12 @@ impl Request {
         if body.trim().is_empty() {
             return Err(Error::Invalid("Empty WhatsApp message"));
         }
+        Ok(Self::prepare(Outgoing::Text(to, body)))
+    }
+
+    fn prepare(content: Outgoing) -> (Self, PendingText) {
         let (result, rx) = oneshot::channel();
-        Ok((Self { to, body, result }, PendingText(Mutex::new(rx))))
+        (Self { content, result }, PendingText(Mutex::new(rx)))
     }
 
     pub(super) async fn dispatch(
@@ -310,17 +335,30 @@ impl Request {
         inbox: Option<&Inbox>,
     ) {
         let Self {
-            to,
-            body,
+            content,
             mut result,
         } = self;
+        let deadline = Duration::from_secs(30);
+        let operation = async {
+            match content {
+                Outgoing::Text(to, body) => send(client, &to, body, deadline, inbox).await,
+                Outgoing::SelfChat(action) => {
+                    let Some(inbox) = inbox.filter(|i| i.options.self_chat) else {
+                        return ("unavailable", None);
+                    };
+                    timeout(deadline, Box::pin(action.send(client, inbox)))
+                        .await
+                        .unwrap_or(("unconfirmed", None))
+                }
+            }
+        };
         let outcome =
             if client.is_session_ready() && client.pn().is_some_and(|pn| pn.user == account) {
                 tokio::select! {
                     biased;
                     () = stop.cancelled() => return,
                     () = result.closed() => return,
-                    outcome = send(client, &to, body, Duration::from_secs(30), inbox) => outcome,
+                    outcome = operation => outcome,
                 }
             } else {
                 ("unavailable", None)
@@ -379,9 +417,11 @@ async fn send(
 
 pub(super) struct Endpoint {
     groups: bool,
+    self_chat: bool,
     client: Arc<OnceLock<Weak<Client>>>,
     incoming: Receiver<IncomingText>,
     requests: Sender<Request>,
+    typing: Sender<Typing>,
     line_slot: Arc<Semaphore>,
     lines: Sender<(Worker, OwnedSemaphorePermit)>,
 }
@@ -389,20 +429,67 @@ pub(super) struct Endpoint {
 pub(super) struct Service {
     pub(super) inbox: Arc<Inbox>,
     requests: Receiver<Request>,
+    typing: Receiver<Typing>,
     lines: Receiver<(Worker, OwnedSemaphorePermit)>,
+}
+
+struct Typing {
+    to: Jid,
+    active: bool,
+    result: oneshot::Sender<Outcome>,
+}
+
+impl Typing {
+    async fn dispatch(self, client: &Client, account: &str) {
+        let Self {
+            to,
+            active,
+            mut result,
+        } = self;
+        if !client.is_session_ready() || client.pn().is_none_or(|pn| pn.user != account) {
+            return;
+        }
+        // Chat states are sent directly, without the message sender's address
+        // resolution. Use the linked account's own LID for notes to self.
+        let to = if to.is_pn() && to.user == account {
+            client.lid().map_or(to, |lid| lid.to_non_ad())
+        } else {
+            to
+        };
+        let state = client.chatstate();
+        let write = async {
+            if active {
+                state.send_composing(&to).await
+            } else {
+                state.send_paused(&to).await
+            }
+        };
+        tokio::select! {
+            biased;
+            () = result.closed() => (),
+            outcome = timeout(Duration::from_millis(500), write) => {
+                if matches!(outcome, Ok(Ok(()))) {
+                    drop(result.send(("sent", None)));
+                }
+            }
+        }
+    }
 }
 
 pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
     let (tx, incoming) = async_channel::bounded(256);
     let (requests, rx) = async_channel::bounded(8);
+    let (typing, states) = async_channel::bounded(8);
     let (lines, calls) = async_channel::bounded(1);
     let client = Arc::new(OnceLock::new());
     (
         Endpoint {
             groups: options.groups,
+            self_chat: options.self_chat,
             client: Arc::clone(&client),
             incoming,
             requests,
+            typing,
             line_slot: Arc::new(Semaphore::new(1)),
             lines,
         },
@@ -412,8 +499,10 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
                 options,
                 incoming: tx,
                 sent: Mutex::default(),
+                poll: ActivePoll::default(),
             }),
             requests: rx,
+            typing: states,
             lines: calls,
         },
     )
@@ -454,10 +543,44 @@ impl Endpoint {
         let to =
             address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
         let (request, pending) = Request::new(to, body)?;
+        self.enqueue(request, pending)
+    }
+
+    fn enqueue(&self, request: Request, pending: PendingText) -> Result<PendingText, Error> {
         self.requests
             .try_send(request)
             .map_err(|_| Error::Unavailable("WhatsApp outbox unavailable"))?;
         Ok(pending)
+    }
+
+    fn interact(&self, action: Interaction) -> Result<PendingText, Error> {
+        if !self.self_chat {
+            return Err(Error::Unavailable("WhatsApp self-chat is disabled"));
+        }
+        let (request, pending) = Request::prepare(Outgoing::SelfChat(action));
+        self.enqueue(request, pending)
+    }
+
+    pub(super) fn self_poll(
+        &self,
+        question: String,
+        choices: Vec<String>,
+    ) -> Result<PendingText, Error> {
+        self.interact(Interaction::poll(question, choices)?)
+    }
+
+    pub(super) fn react(&self, id: &str, emoji: String) -> Result<PendingText, Error> {
+        self.interact(Interaction::reaction(id, emoji)?)
+    }
+
+    pub(super) fn send_typing(&self, recipient: &str, active: bool) -> Result<PendingText, Error> {
+        let to =
+            address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
+        let (result, rx) = oneshot::channel();
+        self.typing
+            .try_send(Typing { to, active, result })
+            .map_err(|_| Error::Unavailable("WhatsApp typing unavailable"))?;
+        Ok(PendingText(Mutex::new(rx)))
     }
 }
 
@@ -467,6 +590,12 @@ impl Service {
     }
 
     pub(super) async fn run(&self, client: &Arc<Client>, account: &str, stop: &CancellationToken) {
+        // A typing update must never wait for an unrelated message's ACK.
+        let send_states = async {
+            while let Some(Ok(state)) = stop.run_until_cancelled(self.typing.recv()).await {
+                state.dispatch(client, account).await;
+            }
+        };
         let send_messages = async {
             while let Some(Ok(request)) = stop.run_until_cancelled(self.requests.recv()).await {
                 request
@@ -496,7 +625,7 @@ impl Service {
                 super::finish(&line.status, result);
             }
         };
-        tokio::join!(send_messages, serve_lines);
+        tokio::join!(send_messages, Box::pin(send_states), serve_lines);
     }
 }
 
@@ -750,6 +879,42 @@ mod tests {
         info.is_status_stanza = false;
         info.edit = EditAttribute::MessageEdit;
         assert!(text(info).is_none());
+    }
+
+    #[tokio::test]
+    async fn composing_and_paused_go_to_the_linked_chat_without_a_message() -> Result {
+        let fixture = CallFixture::new().await?;
+        let client = fixture.client();
+        let (endpoint, service) = open(TextOptions::default());
+        service.register(client);
+        assert!(endpoint.send_typing("123@g.us", true).is_err());
+        let stop = CancellationToken::new();
+        let exercise = async {
+            for (active, tag) in [(true, "composing"), (false, "paused")] {
+                let observe = client.wait_for_sent_node(NodeFilter::tag("chatstate"));
+                let pending = endpoint.send_typing("+15550002222", active).unwrap();
+                let sent = observe.await.unwrap();
+                let node = sent.as_node_ref();
+                assert_eq!(node.attrs().jid("to"), client.lid().unwrap().to_non_ad());
+                assert!(node.get_optional_child(tag).is_some());
+                while pending.poll().is_none() {
+                    tokio::task::yield_now().await;
+                }
+            }
+            stop.cancel();
+        };
+        timeout(Duration::from_secs(3), async {
+            tokio::join!(service.run(client, "15550002222", &stop), exercise);
+        })
+        .await?;
+        assert!(
+            !fixture
+                .outgoing_stanzas()?
+                .iter()
+                .any(|node| node.tag == "message")
+        );
+        fixture.shutdown().await?;
+        Ok(())
     }
 
     #[tokio::test]

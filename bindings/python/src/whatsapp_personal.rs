@@ -53,6 +53,10 @@ impl IncomingText {
         &self.0.message_id
     }
     #[getter]
+    fn poll_id(&self) -> Option<&str> {
+        self.0.poll_id.as_deref()
+    }
+    #[getter]
     fn timestamp(&self) -> i64 {
         self.0.timestamp
     }
@@ -128,6 +132,24 @@ impl Session {
     fn send_text(&self, to: &str, body: String) -> PyResult<PendingText> {
         self.0
             .send_text(to, body)
+            .map(PendingText)
+            .map_err(to_python)
+    }
+    fn send_typing(&self, to: &str, is_typing: bool) -> PyResult<PendingText> {
+        self.0
+            .send_typing(to, is_typing)
+            .map(PendingText)
+            .map_err(to_python)
+    }
+    fn send_self_poll(&self, question: String, choices: Vec<String>) -> PyResult<PendingText> {
+        self.0
+            .send_self_poll(question, choices)
+            .map(PendingText)
+            .map_err(to_python)
+    }
+    fn react_to_self(&self, id: &str, emoji: String) -> PyResult<PendingText> {
+        self.0
+            .react_to_self(id, emoji)
             .map(PendingText)
             .map_err(to_python)
     }

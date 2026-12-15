@@ -67,6 +67,7 @@ def message(sender_id=PHONE, *, group=False, message_id="WA-IN", offline=False, 
         is_from_me=own,
         is_offline=offline,
         message_id=message_id,
+        poll_id=None,
         timestamp=1788840000,
         push_name="Chloé",
         body="  Allô 👋\n",
@@ -221,6 +222,51 @@ async def test_send_tracks_ack_and_rejects_unsupported_content_before_submission
     assert sent.success and sent.provider_message_id == "WA-OUT"
     assert sent.metadata == {"status": "acknowledged", "sent_message_ids": ["WA-OUT"]}
     assert peer.sent == [(LID, "OK")]
+
+
+async def test_typing_is_best_effort_and_private_actions_require_self_chat(running):
+    source, peer, _ = running
+    provider = WhatsAppPersonalProvider(source)
+    peer.send_typing = Mock(return_value=peer.pending)
+    await provider.send_typing(PHONE)
+    peer.send_typing.assert_called_once_with(PHONE, True)
+    peer.pending.cancel.assert_called_once()
+    peer.send_typing.side_effect = RuntimeError("unavailable")
+    await source.send_typing(PHONE, is_typing=False)
+    peer.send_typing.assert_called_with(PHONE, False)
+    assert not (await source.send_self_poll("Pick?", ["A", "B"])).success
+    assert not (await source.react_to_self("id", "👍")).success
+    assert not peer.sent
+
+
+async def test_self_chat_actions_and_single_choice_metadata(linked):
+    device, peer = linked
+    source = WhatsAppPersonalSourceProvider(device, self_chat=True, live_only=True)
+    peer.send_self_poll = Mock(return_value=peer.pending)
+    peer.react_to_self = Mock(return_value=peer.pending)
+    emit = AsyncMock(return_value=InboundResult())
+    listener = asyncio.create_task(source.start(emit))
+    try:
+        await until(lambda: source.status == SourceStatus.CONNECTED)
+        assert (await source.react_to_self("note", "❤️")).success
+        peer.react_to_self.assert_called_once_with("note", "❤️")
+        poll = await source.send_self_poll("Pick?", ["A", "B"])
+        peer.send_self_poll.assert_called_once_with("Pick?", ["A", "B"])
+        assert poll.success
+        vote = message(f"+{ACCOUNT}", own=True)
+        vote.body = "B"
+        vote.poll_id = poll.provider_message_id
+        peer.inbox.append(vote)
+        await until(lambda: emit.await_count == 1)
+        incoming = emit.await_args.args[0]
+        assert incoming.metadata["poll_id"] == "WA-SENT"
+        assert incoming.content.body == "B"
+        (device.directory / "account").write_text("15550003333")
+        assert not (await source.react_to_self("note", "👀")).success
+        peer.react_to_self.assert_called_once()
+    finally:
+        await source.stop()
+        await listener
 
 
 @pytest.mark.parametrize("status", ["unconfirmed", "rejected", "send_failed", "unavailable"])

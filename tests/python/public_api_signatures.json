@@ -978,13 +978,17 @@
     "__init__": ["def", "source"],
     "channel": ["def", "*", "default_country_code=None"],
     "name": ["property"],
-    "send": ["async def", "event", "to"]
+    "send": ["async def", "event", "to"],
+    "send_typing": ["async def", "to", "*", "is_typing=True"]
   },
   "roomkit_providers.whatsapp.personal.WhatsAppPersonalSourceProvider": {
     "__bases__": ["bases", "roomkit.sources.base.BaseSourceProvider"],
     "__init__": ["def", "device", "channel_id='whatsapp-personal'", "*", "groups=False", "live_only=False", "self_chat=False"],
     "name": ["property"],
+    "react_to_self": ["async def", "message_id", "emoji"],
+    "send_self_poll": ["async def", "question", "choices"],
     "send_text": ["async def", "to", "body"],
+    "send_typing": ["async def", "to", "*", "is_typing=True"],
     "start": ["async def", "emit"],
     "stop": ["async def"]
   },

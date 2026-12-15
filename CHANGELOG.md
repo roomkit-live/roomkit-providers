@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal sources can signal typing with `send_typing`. Self-chat
+  sources can also react to notes and ask a single-choice question. A
+  verified vote comes back with the selected label and the original poll ID.
+
 - WhatsApp Personal can receive notes sent to yourself from another device
   on the same account. Enable `self_chat=True` on the source or run the
   [example](guide/whatsapp-personal/python.md#receive-private-texts) with

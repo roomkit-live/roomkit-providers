@@ -552,6 +552,35 @@ impl Session {
         self.messaging()?.submit(to, body)
     }
 
+    /// Send a composing or paused chat state. A successful local write
+    /// returns `("sent", None)` without waiting for a message acknowledgement.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid recipient or unavailable text session.
+    pub fn send_typing(&self, to: &str, is_typing: bool) -> Result<PendingText, Error> {
+        self.messaging()?.send_typing(to, is_typing)
+    }
+
+    /// Ask one single-choice question in the linked account's own chat.
+    ///
+    /// # Errors
+    /// Returns an error for invalid options or an unavailable self-chat.
+    pub fn send_self_poll(
+        &self,
+        question: String,
+        choices: Vec<String>,
+    ) -> Result<PendingText, Error> {
+        self.messaging()?.self_poll(question, choices)
+    }
+
+    /// React to a message in the linked account's own chat.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid target or an unavailable self-chat.
+    pub fn react_to_self(&self, id: &str, emoji: String) -> Result<PendingText, Error> {
+        self.messaging()?.react(id, emoji)
+    }
+
     /// Current operation state, including reconnects and expired QR codes.
     pub fn state(&self) -> &'static str {
         let status = self.status.borrow();
