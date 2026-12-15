@@ -231,24 +231,27 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             lambda session: session.send_buttons(to, body, buttons), self_only=False
         )
 
-    async def send_typing(self, to: str, *, is_typing: bool = True) -> None:
-        """Best-effort composing or paused state on the current connection."""
+    async def send_typing(self, to: str, *, is_typing: bool = True) -> str:
+        """Return a local status. Only a completed transport write yields `sent`."""
         session = self._session
         if session is None or self.status != SourceStatus.CONNECTED:
-            return
+            return "unavailable"
         # A cancelled reply can still clear its indicator before the source closes.
         if is_typing and self._should_stop():
-            return
+            return "stopping"
         try:
             pending = session.send_typing(to, is_typing)
             try:
                 async with asyncio.timeout(0.6):
-                    while pending.poll() is None:  # noqa: ASYNC110 - native worker
+                    while (outcome := pending.poll()) is None:  # noqa: ASYNC110 - native worker
                         await asyncio.sleep(0.01)
+                    return outcome[0]
             finally:
                 pending.cancel()
-        except (RuntimeError, ValueError, TimeoutError):
-            return
+        except TimeoutError:
+            return "timeout"
+        except (RuntimeError, ValueError):
+            return "unavailable"
 
     async def send_self_poll(self, question: str, choices: list[str]) -> ProviderResult:
         """Ask one question in Message yourself. Only the latest question accepts a vote."""

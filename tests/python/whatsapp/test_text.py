@@ -342,11 +342,17 @@ async def test_typing_is_best_effort_and_private_actions_require_self_chat(runni
     source, peer, _ = running
     provider = WhatsAppPersonalProvider(source)
     peer.send_typing = Mock(return_value=peer.pending)
+    peer.pending.poll.return_value = ("sent", None)
     await provider.send_typing(PHONE)
     peer.send_typing.assert_called_once_with(PHONE, True)
     peer.pending.cancel.assert_called_once()
+    assert await source.send_typing(PHONE) == "sent"
+    peer.pending.poll.return_value = ("send_failed", None)
+    assert await source.send_typing(PHONE) == "send_failed"
+    peer.pending.poll.return_value = ("timeout", None)
+    assert await source.send_typing(PHONE) == "timeout"
     peer.send_typing.side_effect = RuntimeError("unavailable")
-    await source.send_typing(PHONE, is_typing=False)
+    assert await source.send_typing(PHONE, is_typing=False) == "unavailable"
     peer.send_typing.assert_called_with(PHONE, False)
     assert not (await source.send_self_poll("Pick?", ["A", "B"])).success
     assert not (await source.react_to_self("id", "👍")).success

@@ -305,8 +305,12 @@ uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py 
 On a connected source, use `await source.send_typing(to)` before preparing
 an answer and `await source.send_typing(to, is_typing=False)` in a
 `finally` block. Renew the indicator during long turns. This sends a
-chat state without changing global presence. WhatsApp controls whether
-the indicator appears on each device.
+chat state without changing global presence. A return value of `sent`
+means the local transport completed the write. Chat states have no
+delivery acknowledgement. WhatsApp controls whether the indicator
+appears on each device, including in Message yourself. Other status
+values include `unavailable`, `stopping`, `send_failed`, `timeout` and
+`unconfirmed`. Continue preparing the reply even if the signal fails.
 
 When `self_chat=True`, two additional operations target the linked account
 only. In the verified note callback, pass the current note's

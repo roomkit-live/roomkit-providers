@@ -481,6 +481,7 @@ impl Typing {
             mut result,
         } = self;
         if !client.is_session_ready() || client.pn().is_none_or(|pn| pn.user != account) {
+            drop(result.send(("unavailable", None)));
             return;
         }
         // Chat states are sent directly, without the message sender's address
@@ -502,9 +503,12 @@ impl Typing {
             biased;
             () = result.closed() => (),
             outcome = timeout(Duration::from_millis(500), write) => {
-                if matches!(outcome, Ok(Ok(()))) {
-                    drop(result.send(("sent", None)));
-                }
+                let status = match outcome {
+                    Ok(Ok(())) => "sent",
+                    Ok(Err(_)) => "send_failed",
+                    Err(_) => "timeout",
+                };
+                drop(result.send((status, None)));
             }
         }
     }
@@ -944,9 +948,13 @@ mod tests {
                 let node = sent.as_node_ref();
                 assert_eq!(node.attrs().jid("to"), client.lid().unwrap().to_non_ad());
                 assert!(node.get_optional_child(tag).is_some());
-                while pending.poll().is_none() {
+                let outcome = loop {
+                    if let Some(outcome) = pending.poll() {
+                        break outcome;
+                    }
                     tokio::task::yield_now().await;
-                }
+                };
+                assert_eq!(outcome, ("sent", None));
             }
             stop.cancel();
         };

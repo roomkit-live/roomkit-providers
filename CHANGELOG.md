@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal sources now return a local write status from
+  `send_typing`. This helps diagnose missing typing indicators without
+  changing account presence or recording message text.
+
 - WhatsApp Personal renders RoomKit `RichContent.buttons` and `quick_replies`
   as native reply and web link buttons in direct chats. The first matching
   reply returns the saved label, callback data and original message ID.
