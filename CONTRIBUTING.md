@@ -28,12 +28,11 @@ uv pip install --python .venv/bin/python 'maturin>=1.15,<2' 'ruff>=0.14,<1'
 make python-check PYTHON=.venv/bin/python MATURIN=$PWD/.venv/bin/maturin RUFF=$PWD/.venv/bin/ruff
 ```
 
-The package depends on RoomKit, and its check installs the RoomKit
-`PYTHON`'s environment has, in the version `pyproject.toml` names. Install it
-there from a checkout of RoomKit, not editable:
+The checks install the version of RoomKit present in `PYTHON`'s environment.
+To reproduce the CI checks, install the same release.
 
 ```sh
-uv pip install --python .venv/bin/python ../roomkit
+uv pip install --python .venv/bin/python roomkit==0.123.0
 ```
 
 ## Validation gates
