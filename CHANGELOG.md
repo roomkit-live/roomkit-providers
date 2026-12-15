@@ -8,6 +8,8 @@ User-visible changes in the Python package and Rust workspace.
   on the same account. Enable `self_chat=True` on the source or run the
   [example](guide/whatsapp-personal/python.md#receive-private-texts) with
   `--listen --self-chat` to test on one phone.
+  `WhatsAppDevice.clear_contacts()` releases a conversation's contact list
+  without interrupting the listener.
 
 - WhatsApp Personal exposes the offline delivery flag on incoming texts.
   Set `live_only=True` on `WhatsAppPersonalSourceProvider` to skip pending

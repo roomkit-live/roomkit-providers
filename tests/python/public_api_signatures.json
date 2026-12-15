@@ -964,6 +964,7 @@
   },
   "roomkit_providers.whatsapp.personal.WhatsAppDevice": {
     "__init__": ["def", "directory", "*", "device_name='RoomKit'"],
+    "clear_contacts": ["def"],
     "connect": ["def"],
     "contacts_loaded": ["property"],
     "find_contacts": ["def", "query"],

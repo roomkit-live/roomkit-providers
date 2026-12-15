@@ -118,8 +118,12 @@ class WhatsAppDevice:
     def contacts_loaded(self) -> bool:
         return self._contacts is not None
 
+    def clear_contacts(self) -> None:
+        """Release the conversation's contact snapshot without closing the text source."""
+        self._contacts = None
+
     async def load_contacts(self) -> None:
-        """Fetch once per device instance when the host enables contact search."""
+        """Fetch on demand and reuse the snapshot until the host clears it."""
         if self.contacts_loaded:
             return
         session = self.connect()

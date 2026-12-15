@@ -222,7 +222,8 @@ await kit.detach_source("wa")
 - Pass the **same** `WhatsAppDevice` instance to the voice backend or
   `load_contacts()` while the text source is connected. One call or
   lookup can borrow that connection at a time. Hanging up keeps text
-  active. Stopping the source also ends any borrowed call. Separate
+  active. Call `device.clear_contacts()` when a conversation ends to drop
+  its contact snapshot. Stopping the source also ends any borrowed call. Separate
   processes and device instances still respect the exclusive file lock.
 
 ## Route only your notes to an agent
@@ -247,7 +248,10 @@ await source.start(notes_only)  # Runs until another task calls await source.sto
 ```
 
 Other linked devices on this account can also write notes. Keep tool
-approvals in the host. RoomKit Assistant does not start this listener.
+approvals in the host. RoomKit Assistant 0.7.0 ships without this listener.
+The development version has its own opt-in listener under **Integrations
+→ Communications → Messages → Chat with Assistant on WhatsApp**. It uses
+the Text chat model and keeps the conversation separate from desktop tools.
 
 ## Integration boundary
 

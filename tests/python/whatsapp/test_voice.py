@@ -233,6 +233,10 @@ async def test_contact_snapshot_is_local_scoped_and_accent_insensitive(monkeypat
     assert device.find_contacts("dupre chloe") == peer.contacts[:1]
     assert not device.find_contacts("")
     assert not WhatsAppDevice(tmp_path).contacts_loaded
+    device.clear_contacts()
+    assert not device.contacts_loaded and not device.find_contacts("Chloe")
+    await device.load_contacts()
+    assert peer.load_contacts.call_count == 2
 
 
 async def test_setup_failure_is_not_pickup_or_no_answer(line, caplog):
