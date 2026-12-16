@@ -16,7 +16,8 @@ class ParakeetTests(unittest.IsolatedAsyncioTestCase):
         )
         second.transcribe = AsyncMock(return_value=("again", [("A", "again", None, None)]))
         with patch.object(_native, "SttRecognizer") as constructor:
-            constructor.return_value.capabilities.return_value = (True, True)
+            constructor.return_value.capabilities.return_value = (True, True, False)
+            constructor.return_value.close = AsyncMock()
             constructor.return_value.open_session.side_effect = [first, second]
             provider = ParakeetMultitalkerSTTProvider("models", "sortformer.onnx")
             self.assertTrue(provider.supports_segmented_diarization)
@@ -33,6 +34,7 @@ class ParakeetTests(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual((await two.transcribe(AudioChunk(data=b"\x00\x00"))).text, "again")
             await provider.close()
+            constructor.return_value.close.assert_awaited_once()
             with self.assertRaisesRegex(RuntimeError, "closed"):
                 provider.open_diarization_session()
 

@@ -76,12 +76,35 @@ impl SttRecognizer {
         Ok(Self(Kept::new(provider), label))
     }
 
-    fn capabilities(&self) -> PyResult<(bool, bool)> {
+    fn capabilities(&self) -> PyResult<(bool, bool, bool)> {
         let provider = self.provider()?;
         Ok((
             provider.supports_diarization(),
             provider.supports_segmented_diarization(),
+            provider.supports_language_override(),
         ))
+    }
+
+    fn warmup<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let provider = Arc::clone(self.provider()?);
+        let label = self.1;
+        runtime::call(py, label, async move {
+            provider
+                .warmup()
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), label))
+        })
+    }
+
+    fn close<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let provider = Arc::clone(self.provider()?);
+        let label = self.1;
+        runtime::call(py, label, async move {
+            provider
+                .close()
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), label))
+        })
     }
 
     fn open_session(&self) -> PyResult<Self> {

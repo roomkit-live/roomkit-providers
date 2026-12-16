@@ -5478,7 +5478,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "bytes",
  "futures-core",
@@ -5501,7 +5501,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -5541,7 +5541,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -5730,6 +5730,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-mlx-audio"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bytes",
+ "roomkit",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-nemotron"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -5826,6 +5838,7 @@ dependencies = [
  "roomkit-providers-llamacpp",
  "roomkit-providers-messenger",
  "roomkit-providers-mistral",
+ "roomkit-providers-mlx-audio",
  "roomkit-providers-nemotron",
  "roomkit-providers-ollama",
  "roomkit-providers-openai",

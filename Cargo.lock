@@ -6503,6 +6503,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "regress"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32eef8b209c3c1c15dbad02c1f30f9539f00dc7253e0cbcdaae442a50a09d7c1"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "rend"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6720,7 +6729,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "bytes",
  "futures-core",
@@ -6743,7 +6752,7 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "base64 0.23.1",
  "fancy-regex 0.20.2",
@@ -6783,7 +6792,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -6797,10 +6806,11 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "jsonschema",
  "nix 0.31.4",
+ "regress",
  "rmcp",
  "roomkit",
  "roomkit-ai",
@@ -7200,6 +7210,18 @@ dependencies = [
  "roomkit-providers-python-forms",
  "serde",
  "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "roomkit-providers-mlx-audio"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bytes",
+ "roomkit",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -7633,7 +7655,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=59aed943c21bacd150541c7d509889d546ce5fb2#59aed943c21bacd150541c7d509889d546ce5fb2"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a7f68e22417db427db628115734ee66fff7f50a2#a7f68e22417db427db628115734ee66fff7f50a2"
 dependencies = [
  "bytes",
  "futures-core",

@@ -194,6 +194,7 @@ READ_BY_ROOMKIT_S_COPY = "python/roomkit_providers/buzz/_url_refusal.py: __name_
 SHARED_CLASSES = {
     "Config": "_config",
     "Provider": "_provider",
+    "WorkerProvider": "_provider",
     "ManagedServer": "_provider",
     "Api": "_provider",
     "Gateway": "_provider",
@@ -439,6 +440,8 @@ def kind_of(node: ast.ClassDef) -> str | None:
     # its provider.
     if not managed and isinstance(over, ast.Name) and over.id in SOURCES:
         return "provider" if keywords == OF_A_PROVIDER else None
+    if not managed and isinstance(over, ast.Name) and over.id == "WorkerProvider":
+        return "provider" if keywords == OF_A_PROVIDER else None
     if isinstance(over, ast.Name) and over.id == "Provider":
         stated = OF_A_PROVIDER <= keywords <= OF_A_PROVIDER | OF_A_KIND_S_PROVIDER
         literal = all(
@@ -566,6 +569,8 @@ def taken_from_the_shared_class(tree: ast.Module, defined: dict[str, set[str]]) 
         for base in node.bases:
             over = base.value if isinstance(base, ast.Subscript) else base
             shared = defined.get(getattr(over, "id", ""), set())
+            if isinstance(over, ast.Name) and over.id == "WorkerProvider":
+                shared = shared | defined["Provider"]
             taken += [f"{node.name}.{name}" for name in sorted(defined_in(node) & shared)]
     return taken
 
@@ -703,7 +708,18 @@ class GenericTests(unittest.TestCase):
                     if isinstance(node, ast.ImportFrom) and node.level
                     for alias in node.names
                 }
-                expected = {"_config.Config", "_provider.Provider"}
+                worker = any(
+                    isinstance(base, ast.Subscript)
+                    and isinstance(base.value, ast.Name)
+                    and base.value.id == "WorkerProvider"
+                    for node in tree.body
+                    if isinstance(node, ast.ClassDef)
+                    for base in node.bases
+                )
+                if worker:
+                    self.assertEqual(module.parent.name, "stt")
+                provider = "WorkerProvider" if worker else "Provider"
+                expected = {"_config.Config", f"_provider.{provider}"}
                 if any(
                     isinstance(node, ast.ClassDef)
                     and any(

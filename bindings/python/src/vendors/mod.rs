@@ -44,6 +44,7 @@ mod meta;
 mod meta_image;
 mod minimax;
 mod mistral;
+mod mlx_audio_stt;
 mod ollama;
 mod openai;
 mod openai_image;
@@ -151,8 +152,10 @@ pub(crate) static BUZZ_VENDORS: &[BuzzEntries] =
     &[BuzzEntries::of::<relay_buzz::BuzzRelayVendor>()];
 
 /// Speech recognizers registered by the Python binding.
-pub(crate) static STT_VENDORS: &[super::stt::SttEntry] =
-    &[super::stt::SttEntry::of::<parakeet_stt::Parakeet>()];
+pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
+    super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),
+    super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),
+];
 
 /// Speech synthesizers registered by the Python binding.
 pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] =

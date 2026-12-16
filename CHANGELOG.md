@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [MLX Audio](crates/roomkit-providers-mlx-audio/README.md) runs Cohere
+  Transcribe 2 and Nano locally on Apple silicon. The Rust and Python STT
+  providers share a persistent worker and support per-call language selection.
+
 ## 0.1.0a3 — 2026-12-15
 
 - WhatsApp Personal uses known linked identifiers for typing updates on

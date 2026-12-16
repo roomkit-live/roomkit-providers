@@ -225,7 +225,12 @@ For local speech synthesis, import `PhononTTSProvider` and `PhononTTSConfig` fro
 `roomkit_providers.tts.phonon`. [Phonon](crates/roomkit-providers-phonon/README.md)
 runs on the CPU and reuses RoomKit Assistant's French and English downloads.
 
-For a local speech recognizer, the optional `parakeet` build exposes `ParakeetMultitalkerSTTProvider`. See [per-speaker microphone transcription](crates/roomkit-providers-nemotron/README.md#python) for the models and voice channel setup.
+For local speech recognition on Apple silicon, import `MLXAudioSTTProvider`
+from `roomkit_providers.stt.mlx_audio`. The [MLX Audio guide](crates/roomkit-providers-mlx-audio/README.md)
+covers Cohere Transcribe 2 and Nano, the isolated interpreter and live
+previews with RoomKit's `StreamingSTTAdapter`.
+
+For speaker labels, the optional `parakeet` build exposes `ParakeetMultitalkerSTTProvider`. See [per-speaker microphone transcription](crates/roomkit-providers-nemotron/README.md#python) for the models and voice channel setup.
 
 The Python package holds the same providers behind a native extension,
 OpenAI's and Anthropic's, for RoomKit on CPython 3.12 or newer. A provider
@@ -271,6 +276,7 @@ provider.
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization and WAV transcription |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
+| [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |
 | [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with streaming text input and 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
 | [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |
