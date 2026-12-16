@@ -18,7 +18,7 @@
     "typing-inspection": "0.4.4"
   },
   "pins_file": "scripts/http_capture_requirements.txt",
-  "roomkit_commit": "04294739aae0362fdfc1e5ec7e60932b706ecc34",
+  "roomkit_commit": "8ca0cf8adf53798fba5229239aa6930c6f761308",
   "roomkit_version": "0.124.0.dev0",
   "webcam": {
     "disconnected": "ended",

@@ -90,8 +90,8 @@ impl Capture {
             opening
         };
         let run = opening.wait().await?;
-        self.check_opening()?;
         for callback in ready {
+            self.check_opening()?;
             callback(Arc::clone(&self.session));
         }
         let mut slot = lock(&self.worker);
@@ -155,7 +155,7 @@ impl Capture {
 }
 
 struct Worker {
-    opening: Option<oneshot::Sender<()>>,
+    opening: Option<Arc<oneshot::Sender<()>>>,
     run: Option<mpsc::Sender<()>>,
     finished: watch::Receiver<bool>,
 }
@@ -195,12 +195,16 @@ impl Worker {
         let (opened, result) = oneshot::channel();
         let (run, commands) = mpsc::channel();
         let (cancel, cancelled) = oneshot::channel();
+        let cancel = Arc::new(cancel);
+        let pending = Arc::downgrade(&cancel);
         let (done, finished) = watch::channel(false);
         let runtime = tokio::runtime::Handle::try_current().ok();
         thread::Builder::new()
             .name("roomkit-camera".into())
             .spawn(move || {
-                match open(options) {
+                // Either the session or the caller can abandon an open.
+                let cancelled = || pending.strong_count() == 0 || opened.is_closed();
+                match open(options, &cancelled) {
                     Ok(mut read) => {
                         if opened.send(Ok(())).is_ok() && commands.recv().is_ok() {
                             let _runtime = runtime.as_ref().map(tokio::runtime::Handle::enter);

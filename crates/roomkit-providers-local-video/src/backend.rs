@@ -27,6 +27,7 @@ pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct LocalVideoBackend {
     options: LocalVideoOptions,
     sessions: Mutex<Vec<Arc<Capture>>>,
+    closing: tokio::sync::RwLock<()>,
     callbacks: Mutex<Callbacks>,
     pub(crate) open: Open,
 }
@@ -51,6 +52,7 @@ impl LocalVideoBackend {
         Ok(Self {
             options,
             sessions: Mutex::default(),
+            closing: tokio::sync::RwLock::default(),
             callbacks: Mutex::default(),
             open: Arc::new(device::open),
         })
@@ -107,6 +109,10 @@ impl VideoBackend for LocalVideoBackend {
         metadata: Option<Metadata>,
     ) -> VideoFuture<'a, Arc<VideoSession>> {
         Box::pin(async move {
+            let _admission = self
+                .closing
+                .try_read()
+                .map_err(|_| "camera backend is closing")?;
             let mut attributes = Metadata::new();
             attributes.insert("device".into(), self.options.device.into());
             attributes.insert("width".into(), self.options.width.into());
@@ -146,20 +152,26 @@ impl VideoBackend for LocalVideoBackend {
     fn list_sessions(&self, room: &RoomId) -> Vec<Arc<VideoSession>> {
         lock(&self.sessions)
             .iter()
-            .filter(|s| &s.session.room_id == room)
+            .filter(|s| {
+                &s.session.room_id == room && *s.session.state.borrow() != VideoSessionState::Ended
+            })
             .map(|s| Arc::clone(&s.session))
             .collect()
     }
 
     fn close(&self) -> VideoFuture<'_> {
         Box::pin(async move {
-            let sessions = std::mem::take(&mut *lock(&self.sessions));
+            let _closing = self.closing.write().await;
+            // Preserve the handles across a cancelled close or a driver timeout.
+            let sessions = lock(&self.sessions).clone();
             let stops: Vec<_> = sessions.iter().map(|s| s.stop(true)).collect();
             let mut result = Ok(());
             for stop in stops {
                 result = result.and(stop.await);
             }
-            result
+            result?;
+            lock(&self.sessions).clear();
+            Ok(())
         })
     }
 

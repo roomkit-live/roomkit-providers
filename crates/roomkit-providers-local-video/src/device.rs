@@ -20,29 +20,56 @@ pub(crate) struct Rgb {
 }
 
 pub(crate) type ReadFrame = Box<dyn FnMut() -> Result<Rgb, ChannelError>>;
-pub(crate) type Open =
-    Arc<dyn Fn(LocalVideoOptions) -> Result<ReadFrame, ChannelError> + Send + Sync>;
+pub(crate) type Open = Arc<
+    dyn Fn(LocalVideoOptions, &dyn Fn() -> bool) -> Result<ReadFrame, ChannelError> + Send + Sync,
+>;
 
-pub(crate) fn open(options: LocalVideoOptions) -> Result<ReadFrame, ChannelError> {
+pub(crate) fn open(
+    options: LocalVideoOptions,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<ReadFrame, ChannelError> {
     #[cfg(any(target_os = "macos", target_os = "ios"))]
-    authorize()?;
+    authorize(cancelled)?;
+
+    if cancelled() {
+        return Err("camera opening cancelled".into());
+    }
 
     let mut camera = configure(options)
         .map_err(|error| format!("cannot open camera {}: {error}", options.device))?;
+    if cancelled() {
+        return Err("camera opening cancelled".into());
+    }
     camera.open_stream()?;
     Ok(Box::new(move || decode(&camera.frame()?)))
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-fn authorize() -> Result<(), ChannelError> {
+fn authorize(cancelled: &dyn Fn() -> bool) -> Result<(), ChannelError> {
     let (answer, permission) = std::sync::mpsc::channel();
     nokhwa::nokhwa_initialize(move |granted| {
         let _ = answer.send(granted);
     });
-    if !permission.recv()? {
-        return Err("camera permission denied".into());
+    wait_for_permission(&permission, cancelled)
+}
+
+#[cfg(any(test, target_os = "macos", target_os = "ios"))]
+pub(crate) fn wait_for_permission(
+    permission: &std::sync::mpsc::Receiver<bool>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), ChannelError> {
+    use std::sync::mpsc::RecvTimeoutError::{Disconnected, Timeout};
+    loop {
+        if cancelled() {
+            return Err("camera opening cancelled".into());
+        }
+        match permission.recv_timeout(std::time::Duration::from_millis(50)) {
+            Ok(true) if !cancelled() => return Ok(()),
+            Ok(true) => return Err("camera opening cancelled".into()),
+            Ok(false) | Err(Disconnected) => return Err("camera permission denied".into()),
+            Err(Timeout) => {}
+        }
     }
-    Ok(())
 }
 
 // AVFoundation enumerates complete formats at open. A second enumeration

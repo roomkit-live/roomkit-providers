@@ -34,7 +34,7 @@ fn pixel() -> Rgb {
 
 fn backend() -> LocalVideoBackend {
     let mut camera = LocalVideoBackend::new(LocalVideoOptions::default()).unwrap();
-    camera.open = Arc::new(|_| Ok(Box::new(|| Ok(pixel()))));
+    camera.open = Arc::new(|_, _| Ok(Box::new(|| Ok(pixel()))));
     camera
 }
 
@@ -67,7 +67,7 @@ fn invalid_capture_modes_are_rejected_before_open() {
 #[tokio::test]
 async fn connect_does_not_open_a_camera_and_preserves_session_metadata() {
     let mut camera = backend();
-    camera.open = Arc::new(|_| panic!("connecting must not access hardware"));
+    camera.open = Arc::new(|_, _| panic!("connecting must not access hardware"));
     assert_eq!(camera.capabilities(), VideoCapability::NONE);
     let first = connect(&camera, "one").await;
     let second = connect(&camera, "two").await;
@@ -181,10 +181,10 @@ async fn a_failed_open_never_announces_readiness_and_can_be_retried() {
     camera.on_session_ready(Arc::new(move |_| {
         observed.fetch_add(1, Ordering::Relaxed);
     }));
-    camera.open = Arc::new(|_| Err("device busy".into()));
+    camera.open = Arc::new(|_, _| Err("device busy".into()));
     assert!(camera.start_capture(&session).await.is_err());
     assert_eq!(starts.load(Ordering::Relaxed), 0);
-    camera.open = Arc::new(|_| Ok(Box::new(|| Ok(pixel()))));
+    camera.open = Arc::new(|_, _| Ok(Box::new(|| Ok(pixel()))));
     camera.start_capture(&session).await.unwrap();
     assert_eq!(starts.load(Ordering::Relaxed), 1);
     camera.close().await.unwrap();
@@ -195,7 +195,7 @@ async fn invalid_rgb_ends_the_connection_without_delivering_a_broken_frame() {
     let mut camera = backend();
     let session = connect(&camera, "room").await;
     let (tx, mut rx) = mpsc::unbounded_channel();
-    camera.open = Arc::new(|_| {
+    camera.open = Arc::new(|_, _| {
         Ok(Box::new(|| {
             Ok(Rgb {
                 width: 2,
@@ -211,6 +211,7 @@ async fn invalid_rgb_ends_the_connection_without_delivering_a_broken_frame() {
         serde_json::json!(*session.state.borrow()),
         python_webcam()["read_failure"]
     );
+    assert!(camera.list_sessions(&session.room_id).is_empty());
     assert!(camera.start_capture(&session).await.is_err());
     camera.close().await.unwrap();
     assert!(rx.try_recv().is_err());
@@ -221,7 +222,7 @@ async fn a_frame_reaches_a_joined_channel_and_leave_releases_the_camera() {
     let kit = RoomKit::new(RoomKitOptions::default());
     let mut camera = backend();
     let (opened, mut probe) = mpsc::unbounded_channel();
-    camera.open = Arc::new(move |_| {
+    camera.open = Arc::new(move |_, _| {
         let held = Arc::new(());
         opened.send(Arc::downgrade(&held)).unwrap();
         Ok(Box::new(move || {
@@ -265,7 +266,7 @@ async fn cancelling_during_open_releases_the_device_without_starting_delivery() 
     let session = connect(&camera, "room").await;
     let (opening, mut entered) = mpsc::unbounded_channel();
     let (released, mut closed) = mpsc::unbounded_channel();
-    camera.open = Arc::new(move |_| {
+    camera.open = Arc::new(move |_, _| {
         let (resume, wait) = std::sync::mpsc::channel();
         opening.send(resume).unwrap();
         wait.recv().unwrap();
@@ -292,7 +293,7 @@ async fn cancelling_during_open_releases_the_device_without_starting_delivery() 
 async fn an_interrupted_stop_cannot_leave_a_false_running_capture() {
     let mut camera = backend();
     let (tx, mut waiting) = mpsc::unbounded_channel();
-    camera.open = Arc::new(move |_| {
+    camera.open = Arc::new(move |_, _| {
         let (resume, release) = std::sync::mpsc::channel();
         let mut opened = Some((tx.clone(), resume));
         Ok(Box::new(move || {

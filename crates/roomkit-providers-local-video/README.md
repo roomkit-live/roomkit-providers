@@ -48,7 +48,7 @@ to open the device. Repeating the call while capturing has no effect.
 Session metadata holds the requested mode. The device selects the nearest
 supported resolution and then the closest frame rate on Linux and Windows.
 On macOS the camera uses the requested resolution if available, or its
-native default. Capture is paced at most at the requested rate. Use the dimensions
+first compatible format. Capture is paced at most at the requested rate. Use the dimensions
 on each `raw_rgb24` frame when reading its packed RGB bytes. The first frame
 of the session has sequence zero. Each start produces a keyframe.
 Sequence numbers continue across pauses and timestamps measure elapsed

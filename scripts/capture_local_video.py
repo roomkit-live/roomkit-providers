@@ -12,7 +12,7 @@ PINS_FILE = "scripts/http_capture_requirements.txt"
 OUTPUT = REPOSITORY / "crates/roomkit-providers-local-video/tests/fixtures/python_webcam.json"
 
 
-async def capture():
+async def capture() -> dict[str, object]:
     from roomkit.video.backends.local import LocalVideoBackend
 
     cv = MagicMock()
@@ -47,8 +47,10 @@ async def capture():
         assert lost.empty()
         device.read.return_value = (False, None)
         await camera.start_capture(session)
-        assert await asyncio.wait_for(lost.get(), timeout=2) is session
+        disconnected = await asyncio.wait_for(lost.get(), timeout=2)
+        assert disconnected is session
         assert lost.empty()
+        assert not camera.list_sessions("room")
         loss_state = camera.get_session(session.id).state.value
         await camera.disconnect(session)
         return {
@@ -74,7 +76,7 @@ async def capture():
         await camera.close()
 
 
-def main():
+def main() -> None:
     header = pins_header(PINS_FILE)
     revision, dirty = roomkit_source()
     if not revision or dirty:
