@@ -175,7 +175,7 @@ impl Diagnostics {
     }
 }
 
-// Forward the original deltas unmodified, displaying them as ElevenLabs consumes them.
+// Display the channel's sentences as ElevenLabs consumes them.
 pub(super) struct MeasuredSpeech(pub ElevenLabsTtsProvider, pub Diagnostics);
 impl TtsProvider for MeasuredSpeech {
     fn synthesize<'a>(

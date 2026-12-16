@@ -781,8 +781,9 @@ cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example
 
 The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
 to transcribe live microphone audio, Claude Haiku 5.5 to answer in a RoomKit room, and
-Eleven v4 Turbo to speak it. The microphone and speaker attach to the room through [`VoiceChannel`](rust-examples/voice_local_agent/voice.rs). It groups stable transcript segments at the recognizer’s speech boundary and interrupts playback when the caller speaks. The terminal displays each text fragment from
-Claude as it arrives, then the agent forwards it to ElevenLabs. Audio plays
+Eleven v4 Turbo to speak it. The microphone and speaker attach to the room through [`VoiceChannel`](rust-examples/voice_local_agent/voice.rs). It groups stable transcript segments at the recognizer’s speech boundary and interrupts playback when the caller speaks. The terminal displays each sentence as the channel
+forwards it to ElevenLabs. Short fragments can wait for the next sentence
+or the end of the reply. Audio plays
 while Claude is still writing, over one WebSocket per reply. The room keeps
 the conversation history until you exit.
 
@@ -875,7 +876,7 @@ Interrupting also stops the model turn and synthesis. Claude's next turn sees ho
 The built-in Claude configuration requests low reasoning effort. It prints the
 selected model, effort and local setup time at startup. At each turn, the
 timestamp beside the assistant is the wait from when the conversation loop picks up the
-completed transcript (`turn ready`) to the first text. A turn received during
+completed transcript (`turn ready`) to the first text sent for synthesis. A turn received during
 the previous reply can spend time in the queue before this clock starts.
 The timing line also shows the wait from that text to the first ElevenLabs
 audio, from that audio to the first observed speaker render, and the total from

@@ -1,4 +1,5 @@
-//! Hold Claude's second delta until the first reaches TTS, then hold its last until audio plays.
+//! Claude splits a word across deltas. Hold the next sentence until ElevenLabs
+//! receives the first, then hold the last sentence until audio plays.
 use super::*;
 use axum::{
     Router,
@@ -36,8 +37,9 @@ fn sse(events: &[Value]) -> String {
     body
 }
 
-const MORE: &str = "lo there, I can help with your question today";
-const SPOKEN: &str = "Hello there, I can help with your question today";
+const FIRST: &str = "Hello there, I can help with your question today.";
+const SECOND: &str = "Which part should we work on?";
+const LAST: &str = "I'm ready.";
 
 #[derive(Default)]
 struct Gates {
@@ -47,16 +49,18 @@ struct Gates {
 }
 
 fn answer(gates: Arc<Gates>) -> Body {
+    let (lead, tail) = FIRST.split_at(3);
     let start = sse(&[
         json!({"type":"message_start","message":{"type":"message","role":"assistant","model":"local","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}),
         json!({"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}),
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hel"}}),
+        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":lead}}),
+        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":format!("{tail} ")}}),
     ]);
     let middle = sse(&[
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":MORE}}),
+        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":format!("{SECOND} ")}}),
     ]);
     let rest = sse(&[
-        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"."}}),
+        json!({"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":LAST}}),
         json!({"type":"content_block_stop","index":0}),
         json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":3}}),
         json!({"type":"message_stop"}),
@@ -86,9 +90,12 @@ async fn frame(ws: &mut WebSocket) -> Value {
 async fn synthesis(mut ws: WebSocket, cut: bool, gates: &Gates) {
     assert!(frame(&mut ws).await["voices"].is_array());
 
-    assert_eq!(frame(&mut ws).await["inputs"][0]["text"], "Hel");
+    assert_eq!(frame(&mut ws).await["inputs"][0]["text"], FIRST);
     gates.first_text.notify_one();
-    assert_eq!(frame(&mut ws).await["inputs"][0]["text"], MORE);
+    assert_eq!(
+        frame(&mut ws).await["inputs"][0]["text"],
+        format!(" {SECOND}")
+    );
     ws.send(Message::text(r#"{"audio":"AQI="}"#)).await.unwrap();
     if cut {
         assert!(matches!(
@@ -96,7 +103,10 @@ async fn synthesis(mut ws: WebSocket, cut: bool, gates: &Gates) {
             None | Some(Err(_) | Ok(Message::Close(_)))
         ));
     } else {
-        assert_eq!(frame(&mut ws).await["inputs"][0]["text"], ".");
+        assert_eq!(
+            frame(&mut ws).await["inputs"][0]["text"],
+            format!(" {LAST}")
+        );
         assert_eq!(frame(&mut ws).await, json!({"close_socket":true}));
         ws.send(Message::text(r#"{"audio":"AwQ=","is_final":true}"#))
             .await
@@ -283,9 +293,9 @@ async fn run(cut: bool, heard: bool) -> Result<(), ChannelError> {
         .find(|e| e.source.channel_id == ai)
         .ok_or("expected an answer in the room")?;
     let expected = if cut {
-        SPOKEN.to_owned()
+        format!("{FIRST} {SECOND} ")
     } else {
-        format!("{SPOKEN}.")
+        format!("{FIRST} {SECOND} {LAST}")
     };
     assert!(matches!(&answer.content, EventContent::Text(t) if t.body==expected));
     if cut && heard {

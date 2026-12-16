@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Rust voice channel now groups model fragments into sentences even
+  without a hook or sentence limit. This removes pauses between words with
+  sentence-based TTS. Native streaming providers receive those sentences on
+  one stream per reply.
+
 - [transcribe.cpp](crates/roomkit-providers-transcribe-cpp/README.md) runs
   Cohere Transcribe 2 and Nano GGUFs in process in Rust and Python. Builds
   include CPU support, Metal on Apple silicon and optional Vulkan on Linux
