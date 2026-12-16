@@ -1,34 +1,10 @@
 use super::*;
 
-#[tokio::test]
-async fn cancelling_disconnect_during_read_still_ends_the_session() {
-    let mut camera = backend();
-    let (tx, mut waiting) = mpsc::unbounded_channel();
-    camera.open = Arc::new(move |_, _| {
-        let tx = tx.clone();
-        Ok(Box::new(move || {
-            let (resume, release) = std::sync::mpsc::channel();
-            tx.send(resume).unwrap();
-            release.recv().unwrap();
-            Ok(pixel())
-        }))
-    });
-    let session = connect(&camera, "room").await;
-    camera.start_capture(&session).await.unwrap();
-    let resume = waiting.recv().await.unwrap();
-    tokio::select! {
-        biased;
-        result = camera.disconnect(&session) => panic!("device is still held: {result:?}"),
-        () = std::future::ready(()) => {}
-    }
-    resume.send(()).unwrap();
-    camera.stop_capture(&session).await.unwrap();
-    assert_eq!(*session.state.borrow(), VideoSessionState::Ended);
-    assert!(camera.start_capture(&session).await.is_err());
-}
-
-#[tokio::test]
-async fn close_retries_a_cancelled_wait_for_the_reader() {
+async fn blocked_reader() -> (
+    LocalVideoBackend,
+    Arc<VideoSession>,
+    std::sync::mpsc::Sender<()>,
+) {
     let mut camera = backend();
     let (tx, mut waiting) = mpsc::unbounded_channel();
     camera.open = Arc::new(move |_, _| {
@@ -42,7 +18,26 @@ async fn close_retries_a_cancelled_wait_for_the_reader() {
     });
     let session = connect(&camera, "room").await;
     camera.start_capture(&session).await.unwrap();
-    let resume = waiting.recv().await.unwrap();
+    (camera, session, waiting.recv().await.unwrap())
+}
+
+#[tokio::test]
+async fn cancelling_disconnect_during_read_still_ends_the_session() {
+    let (camera, session, resume) = blocked_reader().await;
+    tokio::select! {
+        biased;
+        result = camera.disconnect(&session) => panic!("device is still held: {result:?}"),
+        () = std::future::ready(()) => {}
+    }
+    resume.send(()).unwrap();
+    camera.stop_capture(&session).await.unwrap();
+    assert_eq!(*session.state.borrow(), VideoSessionState::Ended);
+    assert!(camera.start_capture(&session).await.is_err());
+}
+
+#[tokio::test]
+async fn close_retries_a_cancelled_wait_for_the_reader() {
+    let (camera, session, resume) = blocked_reader().await;
     for _ in 0..2 {
         tokio::select! {
             biased;

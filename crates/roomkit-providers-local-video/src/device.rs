@@ -28,12 +28,11 @@ pub(crate) fn open(
     options: LocalVideoOptions,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<ReadFrame, ChannelError> {
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    authorize(cancelled)?;
-
     if cancelled() {
         return Err("camera opening cancelled".into());
     }
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    authorize(cancelled)?;
 
     let mut camera = configure(options)
         .map_err(|error| format!("cannot open camera {}: {error}", options.device))?;
