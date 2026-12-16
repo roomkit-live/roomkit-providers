@@ -5,6 +5,18 @@ on the CPU. The Python class uses the same Rust implementation through the
 shared `roomkit_providers` extension. Both accept a complete sentence or an
 incremental text stream. Output is a WAV clip or mono PCM16LE frames at 24 kHz.
 
+## Voice channels
+
+Pass the provider directly as `tts`. In automatic mode RoomKit calls
+`synthesize_stream` once for each approved sentence. It forwards audio
+immediately and holds the final marker until the reply ends. Rust and
+Python advertise `supports_sentence_synthesis`. Set `TtsMode::Batch` in
+Rust or `tts_mode="batch"` in Python to wait for the full reply.
+
+Direct token streams still use `synthesize_stream_input`. On older Python
+RoomKit versions without `TTSMode`, the bridge advertises this entry point
+so existing voice channels keep streaming.
+
 ## Prepare local files
 
 Download the model once in RoomKit Assistant under **Models & components →

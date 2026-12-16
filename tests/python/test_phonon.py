@@ -10,8 +10,11 @@ import unittest
 import wave
 from contextlib import aclosing
 
+import roomkit.voice.tts as tts_api
+from roomkit import VoiceChannel
 from roomkit.providers.ai import ProviderError
 from roomkit.voice import TTSProvider
+from roomkit.voice.backends.mock import MockVoiceBackend
 from roomkit.voice.tts import PhononTTSConfig as RoomKitPhononTTSConfig
 from roomkit_providers.tts.phonon import PhononTTSConfig, PhononTTSProvider
 
@@ -27,8 +30,19 @@ class PhononTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsInstance(provider, TTSProvider)
             self.assertEqual(provider.name, "PhononTTS")
             self.assertEqual(provider.default_voice, "Noémie")
-            self.assertTrue(provider.supports_streaming_input)
+            self.assertTrue(provider.supports_sentence_synthesis)
+            self.assertEqual(provider.supports_streaming_input, not hasattr(tts_api, "TTSMode"))
         self.assertIsNone(PhononTTSProvider().default_voice)
+
+    def test_automatic_speech_with_current_and_legacy_channels(self):
+        tts = PhononTTSProvider(PhononTTSConfig(model=_MISSING))
+        voice = VoiceChannel("voice", tts=tts, backend=MockVoiceBackend())
+        self.assertTrue(voice.supports_streaming_delivery)
+        if hasattr(tts_api, "TTSMode"):
+            batch = VoiceChannel("whole", tts=tts, backend=MockVoiceBackend(), tts_mode="batch")
+            self.assertFalse(batch.supports_streaming_delivery)
+            with self.assertRaises(ValueError):
+                VoiceChannel("native", tts=tts, tts_mode="native")
 
     def test_rejects_incompatible_options_before_loading(self):
         with self.assertRaises(TypeError):
@@ -109,6 +123,18 @@ class PhononTests(unittest.IsolatedAsyncioTestCase):
             PhononTTSConfig(model=os.environ["PHONON_FR_TEST_DIR"], language="fr")
         )
         await tts.warmup()
+
+        async def approved():
+            yield "Bonjour"
+            self.fail("the adapter read ahead before yielding speech")
+
+        if hasattr(tts_api, "StreamingTTSAdapter"):
+            adapter = tts_api.StreamingTTSAdapter(tts)
+            async with aclosing(adapter.synthesize_stream_input(approved())) as frames:
+                first = await anext(frames)
+                self.assertTrue(first.data)
+                self.assertFalse(first.is_final)
+                self.assertEqual(first.sample_rate, 24000)
 
         async def sentence():
             yield "Bon"

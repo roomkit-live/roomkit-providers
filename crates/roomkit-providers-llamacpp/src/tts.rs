@@ -146,7 +146,7 @@ impl TtsProvider for LlamaCppTtsProvider {
         "LlamaCppTTS"
     }
 
-    fn supports_streaming_input(&self) -> bool {
+    fn supports_sentence_synthesis(&self) -> bool {
         true
     }
 
@@ -172,6 +172,8 @@ impl TtsProvider for LlamaCppTtsProvider {
         self.render(stream::iter(phrase).boxed(), voice)
     }
 
+    // Direct callers may still send raw tokens. VoiceChannel supplies approved
+    // sentences to synthesize_stream through StreamingTtsAdapter instead.
     fn synthesize_stream_input<'a>(
         &'a self,
         text: BoxStream<'a, Result<String, ChannelError>>,

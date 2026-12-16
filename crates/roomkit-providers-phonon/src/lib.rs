@@ -155,7 +155,7 @@ impl TtsProvider for PhononTtsProvider {
         self.config.voice.as_deref().filter(|v| !v.is_empty())
     }
 
-    fn supports_streaming_input(&self) -> bool {
+    fn supports_sentence_synthesis(&self) -> bool {
         true
     }
 
@@ -211,6 +211,8 @@ impl TtsProvider for PhononTtsProvider {
         self.render(input.boxed(), voice)
     }
 
+    // Direct callers may still send raw tokens. VoiceChannel supplies approved
+    // sentences to synthesize_stream through StreamingTtsAdapter instead.
     fn synthesize_stream_input<'a>(
         &'a self,
         text: BoxStream<'a, Result<String, ChannelError>>,
@@ -296,6 +298,12 @@ mod tests {
     async fn cached_model_streams_before_input_ends_and_survives_interruption() {
         let provider = PhononTtsProvider::new(PhononTtsConfig::new("phonon-40m-fr", "fr")).unwrap();
         provider.warmup().await.unwrap();
+        let adapter = roomkit::voice::StreamingTtsAdapter::new(Arc::new(provider.clone())).unwrap();
+        let approved = stream::iter([Ok("Bonjour".into())]).chain(stream::pending());
+        let mut speech = adapter.synthesize_stream_input(approved.boxed(), None, None);
+        let first = speech.try_next().await.unwrap().unwrap();
+        assert!(!first.is_final && !first.data.is_empty());
+        drop(speech);
         let text = stream::iter([Ok("Bon".into()), Ok("jour !".into())]).chain(stream::pending());
         let mut audio = provider.synthesize_stream_input(text.boxed(), None, None);
         let first = audio.try_next().await.unwrap().unwrap();

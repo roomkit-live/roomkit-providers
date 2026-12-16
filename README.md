@@ -434,7 +434,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |
-| [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with streaming text input and 24 kHz audio in Rust and Python |
+| [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with automatic sentence delivery and 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
 | [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |
 | [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
@@ -631,6 +631,20 @@ The example calls `voice.say()` to speak a greeting through ElevenLabs. Set `VOI
 WebRTC echo cancellation is enabled by default in this build. Speak over a reply to interrupt it. Use `AEC=0` to disable cancellation with headphones. Set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to select a device by name. Recognition defaults to French with Deepgram Nova-3. Set `STT_LANGUAGE` to choose another language.
 
 Select recognition and synthesis independently with `STT_PROVIDER` and `TTS_PROVIDER`.
+The voice channel selects the synthesis strategy with `VoiceChannelOptions.tts_mode`.
+In the default `TtsMode::Auto`, Phonon, Pocket TTS, Sherpa-ONNX and llama.cpp
+use RoomKit's `StreamingTtsAdapter`. The channel runs its filters and hooks
+first. Each approved sentence starts one synthesis request. Playback can
+begin while the model is still writing. Select `TtsMode::Batch` to send the
+complete reply once. A direct `say` call also takes complete text.
+
+Gradium and ElevenLabs keep their native text streams where enabled.
+ElevenLabs waits for the whole reply when streaming is disabled or the
+model lacks a streaming socket. The local providers retain
+`synthesize_stream_input` for callers passing raw token fragments outside a
+channel. In a channel use `Auto` or `Adapted` for these providers. `Native`
+requires a provider that advertises streaming text input.
+
 To run speech synthesis on another machine with llama-server, select `TTS_PROVIDER=llamacpp`,
 set `TTS_BASE_URL` to its API base including `/v1`, and set `TTS_MODEL` to its speech model alias.
 For Drama 3, set `TTS_REFERENCE_WAV` to a speaker sample with its matching `.txt` transcript.

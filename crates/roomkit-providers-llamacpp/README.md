@@ -62,6 +62,8 @@ Enable the `voice` feature to use `LlamaCppTtsProvider::new(base_url, model)`
 with an existing llama-server that serves a speech model. It requests mono
 PCM16 from `POST /v1/audio/speech` and reads the server's sample rate. A voice
 channel can start playing the first phrase while its LLM is still writing.
+In automatic mode RoomKit sends one request per approved sentence. Use
+`TtsMode::Batch` if the server should receive one request for the whole reply.
 Interrupting playback drops the active HTTP stream. The server keeps running.
 One-shot synthesis buffers up to 32 MiB of PCM for its WAV. Use streaming for longer audio.
 

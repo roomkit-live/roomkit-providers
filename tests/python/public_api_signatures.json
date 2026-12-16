@@ -1040,6 +1040,7 @@
     "default_voice": ["property"],
     "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
     "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
     "supports_streaming_input": ["property"],
     "synthesize": ["async def", "text", "*", "voice=None"],
     "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],

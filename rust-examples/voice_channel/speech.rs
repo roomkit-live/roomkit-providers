@@ -22,7 +22,7 @@ pub(super) fn options(
     let tts = synthesizer(&env::var("TTS_PROVIDER").unwrap_or_else(|_| "elevenlabs".into()))?;
     Ok(VoiceChannelOptions {
         stt: Some(stt),
-        tts: Some(Profile::speech(profile, tts)),
+        tts: Some(Profile::speech(profile, tts)?),
         tts_filter: Some(text_filter()),
         pipeline: pipeline(backend.feeds_aec_reference())?,
         backend: Some(backend),

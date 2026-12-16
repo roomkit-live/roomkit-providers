@@ -5,7 +5,10 @@ mod text;
 use roomkit::{
     ChannelError, HookOptions, HookTrigger, RoomKit,
     model::{HookResult, RoomContext, hook::AllowOptions},
-    voice::{BackchannelEvent, TranscriptionEvent, TtsProvider, VoiceBackend, VoiceSession},
+    voice::{
+        BackchannelEvent, StreamingTtsAdapter, TranscriptionEvent, TtsProvider, VoiceBackend,
+        VoiceSession,
+    },
 };
 use roomkit_providers_local_audio::LocalAudioBackend;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -295,11 +298,19 @@ impl Profile {
     pub(super) fn speech(
         profile: Option<&Self>,
         tts: Arc<dyn TtsProvider>,
-    ) -> Arc<dyn TtsProvider> {
-        match profile {
-            Some(p) => Arc::new(speech::Measured(tts, p.clone())),
-            None => tts,
-        }
+    ) -> Result<Arc<dyn TtsProvider>, ChannelError> {
+        let Some(profile) = profile else {
+            return Ok(tts);
+        };
+        // Observe one reply around the adapter. Measuring individual sentence
+        // calls would classify them as greetings and reset the latency clock.
+        let input: Arc<dyn TtsProvider> =
+            if !tts.supports_streaming_input() && tts.supports_sentence_synthesis() {
+                Arc::new(StreamingTtsAdapter::new(tts)?)
+            } else {
+                tts
+            };
+        Ok(Arc::new(speech::Measured(input, profile.clone())))
     }
 }
 
@@ -322,6 +333,27 @@ mod tests {
         model::{ChannelId, ParticipantId, RoomId},
         voice::{TranscriptionEventOptions, VoiceSessionOptions},
     };
+    #[test]
+    fn the_profiler_measures_the_adapted_reply_as_one_stream() -> Result<(), ChannelError> {
+        use roomkit_providers_phonon::{PhononTtsConfig, PhononTtsProvider};
+
+        let profile = Profile {
+            state: Arc::default(),
+            backend: Weak::new(),
+            show_words: false,
+        };
+        let tts: Arc<dyn TtsProvider> = Arc::new(PhononTtsProvider::new(PhononTtsConfig::new(
+            "./unused", "fr",
+        ))?);
+        let plain = Profile::speech(None, Arc::clone(&tts))?;
+        assert!(Arc::ptr_eq(&plain, &tts));
+        assert!(plain.supports_sentence_synthesis());
+        let measured = Profile::speech(Some(&profile), tts)?;
+        assert!(measured.supports_streaming_input());
+        assert_eq!(measured.name(), plain.name());
+        Ok(())
+    }
+
     fn speech() -> Result<TranscriptionEvent, ChannelError> {
         let session = Arc::new(VoiceSession::new(
             "headset".into(),

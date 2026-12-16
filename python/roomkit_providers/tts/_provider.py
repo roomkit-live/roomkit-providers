@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import aclosing
 from typing import ClassVar
 
+import roomkit.voice.tts as tts
 from pydantic import TypeAdapter
 from roomkit.models import AudioContent
 from roomkit.voice import AudioChunk, TTSContext, TTSProvider, VoiceInfo
@@ -38,7 +39,7 @@ class Provider[C](TTSProvider):
             raise TypeError("expected a configuration for this speech provider")
         _process.start()
         self._native = _native._Synthesizer(own._vendor, options.model_dump_json())
-        self._name, self._voice, self._streaming = self._native.info()
+        self._name, self._voice, self._streaming, self._sentences = self._native.info()
 
     @property
     def name(self) -> str:
@@ -50,7 +51,13 @@ class Provider[C](TTSProvider):
 
     @property
     def supports_streaming_input(self) -> bool:
-        return self._streaming
+        # RoomKit 0.123 only knows the original token stream. Keep the
+        # direct implementation available to channels on that release.
+        return self._streaming or (self._sentences and not hasattr(tts, "TTSMode"))
+
+    @property
+    def supports_sentence_synthesis(self) -> bool:
+        return self._sentences
 
     async def warmup(self) -> None:
         _process.enter()

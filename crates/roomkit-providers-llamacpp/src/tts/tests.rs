@@ -7,8 +7,9 @@ use axum::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::stream;
+use roomkit::voice::StreamingTtsAdapter;
 use serde_json::{Value, json};
-use std::convert::Infallible;
+use std::{convert::Infallible, sync::Arc};
 use tokio::{net::TcpListener, sync::mpsc};
 
 #[tokio::test]
@@ -45,7 +46,9 @@ async fn interrupt_and_start_next_turn() {
             .unwrap();
     });
     let tts = LlamaCppTtsProvider::new(&base, "test-model").unwrap();
-    let open_text = stream::once(async { Ok("Hello!".to_owned()) })
+    let tts = StreamingTtsAdapter::new(Arc::new(tts)).unwrap();
+    // A sentence approved by the channel is ready even without punctuation.
+    let open_text = stream::once(async { Ok("Hello".to_owned()) })
         .chain(stream::pending())
         .boxed();
     let mut audio = tts.synthesize_stream_input(open_text, None, None);
@@ -53,7 +56,7 @@ async fn interrupt_and_start_next_turn() {
         let (call, send) = received.recv().await.unwrap();
         assert_eq!(
             call,
-            json!({"model":"test-model","input":"Hello!","stream_format":"audio","response_format":"pcm"})
+            json!({"model":"test-model","input":"Hello","stream_format":"audio","response_format":"pcm"})
         );
         send.send(Bytes::from_static(&[1])).await.unwrap();
         send.send(Bytes::from_static(&[2])).await.unwrap();
@@ -162,18 +165,30 @@ async fn one_reference_conditions_the_greeting_and_every_streamed_phrase() {
         .with_speaker_reference(wav, "Hello there.")
         .unwrap();
     tts.synthesize("Welcome.", None).await.unwrap();
-    let text = stream::iter(["One.", " Two!"].map(|s| Ok(s.to_owned()))).boxed();
-    tts.synthesize_stream_input(text, None, None)
+    let tts = Arc::new(tts);
+    let adapter = StreamingTtsAdapter::new(Arc::<LlamaCppTtsProvider>::clone(&tts)).unwrap();
+    let text = stream::iter(["One. Still one.", " ", " Two!"].map(|s| Ok(s.to_owned()))).boxed();
+    let chunks = adapter
+        .synthesize_stream_input(text, None, None)
         .try_collect::<Vec<_>>()
         .await
         .unwrap();
-    for phrase in ["Welcome.", "One.", "Two!"] {
+    assert_eq!(chunks.iter().filter(|chunk| chunk.is_final).count(), 1);
+    assert!(chunks.last().unwrap().is_final);
+    // Standalone token callers still get phrase assembly.
+    let raw = stream::iter(["Th", "ree!"].map(|s| Ok(s.to_owned()))).boxed();
+    tts.synthesize_stream_input(raw, None, None)
+        .try_collect::<Vec<_>>()
+        .await
+        .unwrap();
+    for phrase in ["Welcome.", "One. Still one.", "Two!", "Three!"] {
         let body = requests.try_recv().unwrap();
         assert_eq!(body["input"].as_str().unwrap().trim(), phrase);
         assert_eq!(body["speaker_ref_b64"], STANDARD.encode(wav));
         assert_eq!(body["speaker_ref_text"], "Hello there.");
         assert!(body.get("voice").is_none());
     }
+    assert!(requests.try_recv().is_err());
     assert!(tts.synthesize("Conflict.", Some("reader")).await.is_err());
     assert!(!format!("{tts:?}").contains("Hello there."));
     task.abort();

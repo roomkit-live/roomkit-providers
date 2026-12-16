@@ -6,6 +6,10 @@ The provider applies the export's character replacements and semicolon rule to
 each spoken phrase before tokenization. The French export removes parentheses
 around an aside while keeping its words. Exports can supply their own table.
 
+In a voice channel, automatic mode uses RoomKit's sentence adapter. The
+provider applies the export's text rules to each approved sentence and
+reuses the selected voice. Set `TtsMode::Batch` for a complete reply.
+
 ## Use in Rust
 
 ```rust

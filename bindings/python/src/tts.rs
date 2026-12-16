@@ -66,12 +66,13 @@ impl Synthesizer {
         )))
     }
 
-    fn info(&self) -> PyResult<(String, Option<String>, bool)> {
+    fn info(&self) -> PyResult<(String, Option<String>, bool, bool)> {
         let tts = self.provider()?;
         Ok((
             tts.name().to_owned(),
             tts.default_voice().map(str::to_owned),
             tts.supports_streaming_input(),
+            tts.supports_sentence_synthesis(),
         ))
     }
 

@@ -158,7 +158,7 @@ impl<M: SpeechModel> SherpaOnnxTtsProvider<M> {
             return stream::once(async move { Err(err) }).boxed();
         }
         let voice = selected.to_owned();
-        let audio = phrases(text)
+        let audio = text
             .and_then(move |phrase| self.phrase(phrase, voice.clone()))
             .try_flatten()
             .boxed();
@@ -186,7 +186,7 @@ impl<M: SpeechModel> TtsProvider for SherpaOnnxTtsProvider<M> {
     fn default_voice(&self) -> Option<&str> {
         Some(&self.voice)
     }
-    fn supports_streaming_input(&self) -> bool {
+    fn supports_sentence_synthesis(&self) -> bool {
         true
     }
     fn warmup(&self) -> VoiceFuture<'_> {
@@ -216,16 +216,18 @@ impl<M: SpeechModel> TtsProvider for SherpaOnnxTtsProvider<M> {
         _: Option<&'a TtsContext>,
     ) -> Audio<'a> {
         self.render(
-            stream::once(async move { Ok(text.to_owned()) }).boxed(),
+            stream::iter(has_speech(text).then(|| Ok(text.to_owned()))).boxed(),
             voice,
         )
     }
+    // Direct callers may still send raw tokens. VoiceChannel supplies approved
+    // sentences to synthesize_stream through StreamingTtsAdapter instead.
     fn synthesize_stream_input<'a>(
         &'a self,
         text: BoxStream<'a, Result<String, ChannelError>>,
         voice: Option<&'a str>,
         _: Option<&'a TtsContext>,
     ) -> Audio<'a> {
-        self.render(text, voice)
+        self.render(phrases(text), voice)
     }
 }

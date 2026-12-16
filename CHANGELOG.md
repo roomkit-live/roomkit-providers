@@ -4,6 +4,13 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Phonon, Pocket TTS, Sherpa-ONNX and llama.cpp now opt into RoomKit's
+  sentence synthesis. The voice channel uses its approved sentences once
+  and can wait for the whole reply with `TtsMode::Batch`. Applications
+  passing raw tokens directly can still call `synthesize_stream_input`.
+  The Python Phonon bridge exposes both speech capabilities and preserves
+  streaming for RoomKit versions predating `tts_mode`.
+
 - [WhatsApp Personal](guide/whatsapp-personal/python.md#group-texts) lists
   groups and fetches membership details on demand. Group texts expose
   native mentions and quoted message IDs. Use `source.reply_text(message, body)`

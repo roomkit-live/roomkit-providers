@@ -143,6 +143,10 @@ let pipeline = AudioPipelineConfig {
 
 ## French speech synthesis
 
+In automatic mode RoomKit supplies each approved sentence to the same
+loaded engine. The Sherpa-ONNX callback streams PCM as it becomes available.
+Use `TtsMode::Batch` to synthesize the complete reply in one call.
+
 The French Kokoro provider loads a multilingual v1.0 INT8 ONNX model in process. It converts French text to IPA with a Rust phonemizer and returns mono PCM16 at the model's native rate (24 kHz with this export). `ff_siwis` is speaker 30. [Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M) · [Sherpa-ONNX TTS releases](https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models)
 
 ```rust

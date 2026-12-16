@@ -5,6 +5,7 @@ mod offline;
 mod peers;
 #[cfg(feature = "sherpa-onnx")]
 mod sherpa;
+mod tts_modes;
 use super::*;
 use bytes::Bytes;
 use peers::Vendor;
