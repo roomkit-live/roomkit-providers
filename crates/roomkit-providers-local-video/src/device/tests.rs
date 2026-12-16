@@ -16,6 +16,18 @@ fn unsupported_sizes_use_the_nearest_complete_mode() {
 }
 
 #[test]
+fn apple_negotiation_accepts_a_single_native_format() {
+    let native = CameraFormat::new_from(640, 480, FrameFormat::NV12, 30);
+    let other = CameraFormat::new_from(1280, 720, FrameFormat::NV12, 30);
+    for (modes, expected) in [(vec![other, native], native), (vec![other], other)] {
+        let selected = apple_requests(LocalVideoOptions::default())
+            .into_iter()
+            .find_map(|request| RequestedFormat::new::<RgbFormat>(request).fulfill(&modes));
+        assert_eq!(selected, Some(expected));
+    }
+}
+
+#[test]
 fn raw_bgr_is_converted_to_rgb() {
     let buffer = Buffer::new(
         Resolution::new(2, 1),

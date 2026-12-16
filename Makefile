@@ -32,7 +32,7 @@ PYTHON_SOURCES := python tests/python examples benchmarks scripts/check-python.p
 
 .PHONY: all fmt fmt-check clippy no-network-test test examples doc deny \
 	msrv msrv-toolchain hooks redis-test postgres-test postgres-fixture sqlite-fixture \
-	python-public-urls python-api-base-urls python-proxy-cases python-openai-config \
+	python-local-video python-public-urls python-api-base-urls python-proxy-cases python-openai-config \
 	python-openai-chat-cases python-openai-image-cases python-openai-live-cases python-gemini-live-cases python-openrouter-image-cases \
 	python-xai-image-cases python-meta-image-cases \
 	python-sendgrid-email-cases python-elasticemail-email-cases \
@@ -269,6 +269,10 @@ api-snapshot:
 # Each capture below runs in the environment its script names
 # (scripts/<family>_capture_requirements.txt, whose comment says how to build
 # it) and refuses another: PYTHON is that environment's interpreter.
+
+# Record the Python webcam session with an in-memory camera.
+python-local-video:
+	$(PYTHON) scripts/capture_local_video.py
 
 # Rewrites the fixture of what RoomKit's Python decides of a table of URLs,
 # and the license file of the Unicode data the fixture's list of characters

@@ -2,10 +2,12 @@
 use std::{io::Cursor, sync::Arc};
 
 use image::{DynamicImage, ImageDecoder, codecs::jpeg::JpegDecoder};
+#[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
+use nokhwa::utils::CameraFormat;
 use nokhwa::{
     Buffer, Camera, FormatDecoder,
     pixel_format::RgbFormat,
-    utils::{CameraFormat, CameraIndex, FrameFormat, RequestedFormat, RequestedFormatType},
+    utils::{CameraIndex, FrameFormat, RequestedFormat, RequestedFormatType},
 };
 use roomkit::ChannelError;
 
@@ -25,18 +27,8 @@ pub(crate) fn open(options: LocalVideoOptions) -> Result<ReadFrame, ChannelError
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     authorize()?;
 
-    let mut camera = Camera::new(
-        CameraIndex::Index(options.device),
-        RequestedFormat::new::<RgbFormat>(RequestedFormatType::None),
-    )
-    .map_err(|error| format!("cannot open camera {}: {error}", options.device))?;
-    let mode = closest(camera.compatible_camera_formats()?, options)
-        .ok_or("camera has no compatible color mode")?;
-    if mode != camera.camera_format() {
-        camera.set_camera_requset(RequestedFormat::new::<RgbFormat>(
-            RequestedFormatType::Exact(mode),
-        ))?;
-    }
+    let mut camera = configure(options)
+        .map_err(|error| format!("cannot open camera {}: {error}", options.device))?;
     camera.open_stream()?;
     Ok(Box::new(move || decode(&camera.frame()?)))
 }
@@ -53,8 +45,51 @@ fn authorize() -> Result<(), ChannelError> {
     Ok(())
 }
 
+// AVFoundation enumerates complete formats at open. A second enumeration
+// through compatible_list_by_resolution excludes the queried pixel format
+// in Nokhwa 0.10.11, leaving single-format cameras with no usable mode.
+#[cfg(any(test, target_os = "macos", target_os = "ios"))]
+fn apple_requests(options: LocalVideoOptions) -> [RequestedFormatType; 2] {
+    [
+        RequestedFormatType::HighestResolution(nokhwa::utils::Resolution::new(
+            options.width,
+            options.height,
+        )),
+        RequestedFormatType::None,
+    ]
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn configure(options: LocalVideoOptions) -> Result<Camera, ChannelError> {
+    let open = |mode| {
+        Camera::new(
+            CameraIndex::Index(options.device),
+            RequestedFormat::new::<RgbFormat>(mode),
+        )
+    };
+    let [preferred, fallback] = apple_requests(options);
+    Ok(open(preferred).or_else(|_| open(fallback))?)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+fn configure(options: LocalVideoOptions) -> Result<Camera, ChannelError> {
+    let mut camera = Camera::new(
+        CameraIndex::Index(options.device),
+        RequestedFormat::new::<RgbFormat>(RequestedFormatType::None),
+    )?;
+    let mode = closest(camera.compatible_camera_formats()?, options)
+        .ok_or("camera has no compatible color mode")?;
+    if mode != camera.camera_format() {
+        camera.set_camera_requset(RequestedFormat::new::<RgbFormat>(
+            RequestedFormatType::Exact(mode),
+        ))?;
+    }
+    Ok(camera)
+}
+
 // Compare complete modes, since a camera may expose different frame rates at
 // different resolutions. Prefer uncompressed video when the modes tie.
+#[cfg(any(test, not(any(target_os = "macos", target_os = "ios"))))]
 fn closest(modes: Vec<CameraFormat>, requested: LocalVideoOptions) -> Option<CameraFormat> {
     modes
         .into_iter()

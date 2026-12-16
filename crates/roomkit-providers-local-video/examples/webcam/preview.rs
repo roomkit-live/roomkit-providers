@@ -75,6 +75,8 @@ pub(super) async fn show(
     mut state: watch::Receiver<VideoSessionState>,
 ) -> Result<(), ChannelError> {
     let mut window: Option<Window> = None;
+    let mut image = Vec::new();
+    let mut size = (0, 0);
     let mut count = 0;
     let mut last = Instant::now();
     let interrupt = tokio::signal::ctrl_c();
@@ -91,9 +93,6 @@ pub(super) async fn show(
                 if last.elapsed() > Duration::from_secs(10) {
                     return Err("no camera frames received for ten seconds".into());
                 }
-                if let Some(display) = window.as_mut() {
-                    display.update();
-                }
             }
             result = frames.changed() => {
                 result?;
@@ -106,13 +105,17 @@ pub(super) async fn show(
                         window = Some(create_window(&frame)?);
                     }
                 }
-                if let Some(display) = window.as_mut() {
-                    display.update_with_buffer(
-                        &pixels(&frame.data), frame.width as usize, frame.height as usize,
-                    )?;
+                if window.is_some() {
+                    image = pixels(&frame.data);
+                    size = (frame.width as usize, frame.height as usize);
                 }
-                if options.limit == Some(count) { break; }
             }
+        }
+        if let Some(display) = window.as_mut() {
+            display.update_with_buffer(&image, size.0, size.1)?;
+        }
+        if options.limit == Some(count) {
+            break;
         }
         if window
             .as_ref()

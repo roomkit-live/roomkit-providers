@@ -14,11 +14,12 @@ include = ["/LICENSE", "/README.md", "/src", "/tests", "/examples"]
 image.workspace = true
 nokhwa.workspace = true
 roomkit.workspace = true
-tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
+serde_json.workspace = true
 minifb.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
 

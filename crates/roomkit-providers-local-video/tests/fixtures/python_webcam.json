@@ -1,0 +1,53 @@
+{
+  "pins": {
+    "annotated-types": "0.8.0",
+    "anyio": "4.15.1",
+    "certifi": "2026.10.23",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpcore2": "2.17.1",
+    "httpx": "0.28.1",
+    "httpx2": "2.17.1",
+    "idna": "3.18",
+    "pydantic": "2.13.5",
+    "pydantic-core": "2.46.5",
+    "python": "3.13.3",
+    "pyyaml": "6.0.3",
+    "truststore": "0.10.4",
+    "typing-extensions": "4.16.0",
+    "typing-inspection": "0.4.4"
+  },
+  "pins_file": "scripts/http_capture_requirements.txt",
+  "roomkit_commit": "04294739aae0362fdfc1e5ec7e60932b706ecc34",
+  "roomkit_version": "0.124.0.dev0",
+  "webcam": {
+    "disconnected": "ended",
+    "first_frame": {
+      "codec": "raw_rgb24",
+      "data": [
+        11,
+        22,
+        33
+      ],
+      "height": 1,
+      "keyframe": true,
+      "sequence": 0,
+      "width": 1
+    },
+    "metadata": {
+      "backend": "LocalVideoBackend",
+      "device": 0,
+      "fps": 30,
+      "height": 480,
+      "label": "desk",
+      "width": 640
+    },
+    "read_failure": "ended",
+    "ready_count": 1,
+    "resume": {
+      "keyframe": true,
+      "sequence_step": 1,
+      "timestamp_advanced": true
+    }
+  }
+}

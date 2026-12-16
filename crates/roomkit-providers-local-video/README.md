@@ -46,14 +46,25 @@ the channel for processed frames, then register and attach the channel.
 to open the device. Repeating the call while capturing has no effect.
 
 Session metadata holds the requested mode. The device selects the nearest
-supported resolution and then the closest frame rate. Use the dimensions
+supported resolution and then the closest frame rate on Linux and Windows.
+On macOS the camera uses the requested resolution if available, or its
+native default. Capture is paced at most at the requested rate. Use the dimensions
 on each `raw_rgb24` frame when reading its packed RGB bytes. The first frame
-has sequence zero and is marked as a keyframe. Timestamps use elapsed
-milliseconds from capture start.
+of the session has sequence zero. Each start produces a keyframe.
+Sequence numbers continue across pauses and timestamps measure elapsed
+milliseconds since the session was created.
 
-Callbacks run on the device thread. Keep them short and hand off expensive work
+Ready callbacks run in the calling task. Frame and disconnect callbacks run
+on the device thread. Keep them short and hand off expensive work
 to a bounded queue. A device read failure ends the session and notifies
 disconnect listeners. `stop_capture` releases the camera and keeps the session
 available for a restart. A blocked native read can delay release. After three
 seconds the stop returns an error and the worker discards any late frame.
 `kit.leave` disconnects the session. Close the kit to release all sessions.
+
+## Offline checks
+
+Run `cargo test -p roomkit-providers-local-video` without a camera. The tests
+replay a Python session with a simulated camera, a pause and a read failure.
+To refresh the fixture from a clean RoomKit checkout, use the environment in
+`scripts/http_capture_requirements.txt` and run `make python-local-video PYTHON=/path/to/python`.

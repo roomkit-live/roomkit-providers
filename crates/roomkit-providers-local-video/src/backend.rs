@@ -1,5 +1,4 @@
 use std::{
-    collections::HashMap,
     fmt,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
@@ -20,17 +19,15 @@ use crate::{
     device::{self, Open},
 };
 
-fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
     value.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// A local, capture-only webcam. Connecting a session does not open the device.
 pub struct LocalVideoBackend {
     options: LocalVideoOptions,
-    sessions: Mutex<Vec<Arc<VideoSession>>>,
+    sessions: Mutex<Vec<Arc<Capture>>>,
     callbacks: Mutex<Callbacks>,
-    // Serialize device transitions, never frame delivery or session lookups.
-    captures: tokio::sync::Mutex<HashMap<String, Capture>>,
     pub(crate) open: Open,
 }
 
@@ -55,14 +52,15 @@ impl LocalVideoBackend {
             options,
             sessions: Mutex::default(),
             callbacks: Mutex::default(),
-            captures: tokio::sync::Mutex::default(),
             open: Arc::new(device::open),
         })
     }
 
-    fn original(&self, session: &VideoSession) -> Option<Arc<VideoSession>> {
-        self.get_session(&session.id)
-            .filter(|known| std::ptr::eq(known.as_ref(), session))
+    fn original(&self, session: &VideoSession) -> Option<Arc<Capture>> {
+        lock(&self.sessions)
+            .iter()
+            .find(|entry| std::ptr::eq(entry.session.as_ref(), session))
+            .cloned()
     }
 
     /// Open the device and start sending RGB frames for this session. Idempotent
@@ -71,29 +69,13 @@ impl LocalVideoBackend {
     /// # Errors
     /// The session is unknown or ended, or the camera could not be opened.
     pub async fn start_capture(&self, session: &VideoSession) -> Result<(), ChannelError> {
-        let mut captures = self.captures.lock().await;
-        let session = self
+        let entry = self
             .original(session)
-            .filter(|known| *known.state.borrow() != VideoSessionState::Ended)
             .ok_or("camera session is unavailable")?;
-        if let Some(previous) = captures.get_mut(&session.id) {
-            if previous.running() {
-                return Ok(());
-            }
-            // A cancelled stop may still be releasing the native device.
-            previous.stop().await?;
-            captures.remove(&session.id);
-        }
         let callbacks = lock(&self.callbacks).clone();
-        let capture = Capture::start(
-            self.options,
-            Arc::clone(&self.open),
-            Arc::clone(&session),
-            callbacks,
-        )
-        .await?;
-        captures.insert(session.id.clone(), capture);
-        Ok(())
+        entry
+            .start(self.options, Arc::clone(&self.open), callbacks)
+            .await
     }
 
     /// Release the camera without disconnecting its session.
@@ -105,16 +87,8 @@ impl LocalVideoBackend {
     }
 
     async fn stop(&self, session: &VideoSession, end: bool) -> Result<(), ChannelError> {
-        let mut captures = self.captures.lock().await;
-        if self.original(session).is_none() {
-            return Ok(());
-        }
-        if let Some(capture) = captures.get_mut(&session.id) {
-            capture.stop().await?;
-            captures.remove(&session.id);
-        }
-        if end {
-            session.state.send_replace(VideoSessionState::Ended);
+        if let Some(entry) = self.original(session) {
+            entry.stop(end).await?;
         }
         Ok(())
     }
@@ -153,7 +127,7 @@ impl VideoBackend for LocalVideoBackend {
                     ..Default::default()
                 },
             ));
-            lock(&self.sessions).push(Arc::clone(&session));
+            lock(&self.sessions).push(Arc::new(Capture::new(Arc::clone(&session))));
             Ok(session)
         })
     }
@@ -163,30 +137,27 @@ impl VideoBackend for LocalVideoBackend {
     }
 
     fn get_session(&self, id: &str) -> Option<Arc<VideoSession>> {
-        lock(&self.sessions).iter().find(|s| s.id == id).cloned()
+        lock(&self.sessions)
+            .iter()
+            .find(|s| s.session.id == id)
+            .map(|s| Arc::clone(&s.session))
     }
 
     fn list_sessions(&self, room: &RoomId) -> Vec<Arc<VideoSession>> {
         lock(&self.sessions)
             .iter()
-            .filter(|s| &s.room_id == room)
-            .cloned()
+            .filter(|s| &s.session.room_id == room)
+            .map(|s| Arc::clone(&s.session))
             .collect()
     }
 
     fn close(&self) -> VideoFuture<'_> {
         Box::pin(async move {
-            let mut captures = self.captures.lock().await;
-            for capture in captures.values_mut() {
-                capture.cancel();
-            }
+            let sessions = std::mem::take(&mut *lock(&self.sessions));
+            let stops: Vec<_> = sessions.iter().map(|s| s.stop(true)).collect();
             let mut result = Ok(());
-            for capture in captures.values_mut() {
-                result = result.and(capture.stop().await);
-            }
-            captures.clear();
-            for session in lock(&self.sessions).drain(..) {
-                session.state.send_replace(VideoSessionState::Ended);
+            for stop in stops {
+                result = result.and(stop.await);
             }
             result
         })
