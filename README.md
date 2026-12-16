@@ -253,6 +253,124 @@ to switch a RoomKit agent to it, what the provider holds, how a call is
 cancelled and how it fails, and where it differs from RoomKit's own
 provider.
 
+## Decision classifiers
+
+A classifier answers a batch of named questions about the same state. Use
+`answers.yes(name)` for a probability, `answers.choice(name)` for the selected
+option or `answers.score(name)` for the expected level (starting at zero).
+The choice and score answers also carry their probabilities.
+
+| `CLASSIFIER` in the voice examples | Rust type | Python module under `roomkit_providers.classifiers` | Default model and settings |
+| --- | --- | --- | --- |
+| `jev` | `JevClassifier` | `jev.JevClassifier` | `jev-latest` or `TYPESAFE_DEFAULT_MODEL`, with `TYPESAFE_API_KEY` |
+| `gemini` | `GeminiClassifier` | `gemini.GeminiClassifier` | [`gemini-decision-2`](https://aistudio.google.com/docs/decisions-api), with `GEMINI_API_KEY` |
+| `openai` | `OpenAiClassifier` | `openai.OpenAIClassifier` | [`gpt-6-luna`](https://developers.openai.com/api/docs/guides/decisions), with `OPENAI_API_KEY` |
+| `llamacpp` | `LlamaCppClassifier` | `llamacpp.LlamaCppClassifier` | Managed `LiquidAI/d1-2B-GGUF:Q8_0` or a running server with `CLASSIFIER_BASE_URL` **including** `/v1` and `CLASSIFIER_MODEL` |
+| `system_one` | `SystemOneClassifier` | `system_one.SystemOneClassifier` | Set the server root in `CLASSIFIER_BASE_URL` **without** `/v1` and the served model in `CLASSIFIER_MODEL` |
+| `nemotron` | `SystemOneClassifier` | `system_one.SystemOneClassifier` | [NVIDIA Nemotron 3.5 Decision 8B BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16) on a compatible System One server |
+
+Both `voice_channel` and `voice_local_agent` read these variables. The default
+is `off` for a fixed reply model and `jev` when routing between models.
+`CLASSIFIER_MODEL` overrides any default. The selected classifier receives
+the conversation even when the reply model runs locally.
+
+For an existing Nemotron server on port 8000, set the following before
+running either example. The client posts to `/v1/systemone`. Use
+`CLASSIFIER_MODEL` if the server uses an alias. Both `system_one` and
+`nemotron` accept an optional `CLASSIFIER_API_KEY` and allow plain HTTP
+only on loopback. The server hosts the weights.
+
+```sh
+export CLASSIFIER=nemotron
+export CLASSIFIER_BASE_URL=http://127.0.0.1:8000
+```
+
+In Python, use RoomKit's own questions and answers. The native providers
+require no vendor SDK. Supply the API key explicitly for Gemini and OpenAI.
+Passing a Python SDK client explicitly with `client=`
+uses RoomKit's corresponding adapter and leaves the client open.
+
+```python
+import os
+from roomkit import ChoiceQuestion, YesNoQuestion
+from roomkit_providers.classifiers.gemini import GeminiClassifier
+
+async def decide(text: str):
+    async with GeminiClassifier(os.environ["GEMINI_API_KEY"]) as classifier:
+        answers = await classifier.classify(text, {
+            "done": YesNoQuestion("Has the caller finished speaking?"),
+            "route": ChoiceQuestion("Which team?", {"sales": "Orders", "help": "Support"}),
+        })
+        return answers.yes("done"), answers.choice("route")
+```
+
+For Rust, import the classifier from its provider crate and the trait from
+`roomkit_ai`. Pass the API key directly to the Gemini or OpenAI constructor.
+
+```rust
+use roomkit_ai::classifiers::{Classifier, Question, Questions, SharedState, YesNoQuestion};
+use roomkit_providers_openai::OpenAiClassifier;
+
+async fn finished(key: &str, text: &str) -> Result<f64, roomkit::ChannelError> {
+    let classifier = OpenAiClassifier::new(Some(key), Default::default())?;
+    let questions = Questions::new();
+    questions.insert("done", Question::YesNo(YesNoQuestion::new("Is the turn complete?")));
+    let state = SharedState::new(serde_json::json!(text));
+    let answers = classifier.classify(&state, &questions).await?;
+    classifier.close().await?;
+    answers.yes("done")
+}
+```
+
+For Gemini and OpenAI, `classify` sends structured state as JSON text.
+Use `classify_content` on a native client for Gemini content blocks or
+OpenAI input messages with media. For a model that supports JSON schemas,
+`roomkit_providers_client::decisions::LlmClassifier` gives discrete answers.
+For scripted tests, use `roomkit_ai::classifiers::MockClassifier`. Python
+exposes RoomKit's `LLMClassifier` and `MockClassifier` directly from
+`roomkit_providers.classifiers`.
+
+### Test a classifier
+
+Run the [decision example](rust-examples/decisions.rs) from the repository
+root. By default it uses a scripted System One server on loopback, even
+when API keys are set. It needs no microphone, reply model or GPU.
+
+```sh
+cargo run --locked -p roomkit-providers-examples --example decisions
+```
+
+To test a model, set its credentials or server URL as listed above and
+add `--live`. This sends two sample messages, each with three questions.
+Hosted requests may incur charges.
+
+```sh
+CLASSIFIER=gemini cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+CLASSIFIER=nemotron CLASSIFIER_BASE_URL=http://127.0.0.1:8000 \
+  cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+```
+
+To try Nemotron without a GPU, get a preview-enabled key from
+[NVIDIA Build](https://build.nvidia.com/nvidia/nemotron-3.5-decision-8b)
+and set `NVIDIA_API_KEY` in your shell. The [hosted API](https://build.nvidia.com/nvidia/nemotron-3.5-decision-8b/apireference)
+expects text in `state` and uses its own model ID. The example sends only
+the two fixed sample messages and their questions.
+
+```sh
+CLASSIFIER=nemotron \
+CLASSIFIER_BASE_URL=https://integrate.api.nvidia.com \
+CLASSIFIER_MODEL=nvidia/nemotron-3.5-decision-8b \
+CLASSIFIER_API_KEY="${NVIDIA_API_KEY:?Set NVIDIA_API_KEY first}" \
+  cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+```
+
+The first message asks for an urgent cancellation. Expect `cancel`, a
+cancellation probability above 0.5 and an urgency score above 1 out of 2.
+The second asks to reschedule without urgency. Expect `move` and values
+below both thresholds. The example prints each batch and elapsed time.
+A failed check or request returns a nonzero exit code. These two cases
+check basic behavior. Use representative conversations to assess accuracy.
+
 ## Layout
 
 | Path | Contents |
@@ -265,6 +383,7 @@ provider.
 | `crates/roomkit-providers-mistral` | The Mistral provider (`Mistral`): whole answers, streams and the model listing on Mistral's chat completions, its configuration (`MistralConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-ollama` | The Ollama provider (`Ollama`): whole answers, streams of JSON lines and the listing of the models a server holds, on Ollama's native API, its configuration (`OllamaConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
+| `crates/roomkit-providers-system-one` | System One protocol and classifier for self-hosted decision models, including NVIDIA Nemotron 3.5 Decision |
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
 | [`crates/roomkit-providers-nemotron`](crates/roomkit-providers-nemotron/README.md) | Local Nemotron 3 streaming speaker activity and Parakeet per-speaker STT on CPU |
 | [`crates/roomkit-providers-livekit`](crates/roomkit-providers-livekit/README.md) | LiveKit conference rooms, participant access, moderation, subscriptions and interruptible bot audio. |
@@ -433,7 +552,7 @@ To run speech synthesis on another machine with llama-server, select `TTS_PROVID
 set `TTS_BASE_URL` to its API base including `/v1`, and set `TTS_MODEL` to its speech model alias.
 For Drama 3, set `TTS_REFERENCE_WAV` to a speaker sample with its matching `.txt` transcript.
 Use `STT_PROVIDER=llamacpp`, `STT_BASE_URL` and `STT_MODEL` for a realtime transcription server.
-Set `CLASSIFIER=llamacpp` to select a separate System One decision model for the speaking policy.
+Set `CLASSIFIER=llamacpp` for a local decision model or select another [decision classifier](#decision-classifiers) for the speaking policy.
 See the [llama.cpp provider examples](crates/roomkit-providers-llamacpp/README.md#speech-from-an-http-server).
 
 For an entirely local conversation in French, install the [recognizer and Kokoro](crates/roomkit-providers-sherpa-onnx/README.md)
@@ -589,7 +708,7 @@ then “Claude, where is the meeting?” The room keeps the first two turns
 as context. Each decision prints its reason and elapsed time.
 
 To route spoken replies between two Claude models, set `ANTHROPIC_COMPLEX_MODEL`.
-This enables Jev and requires the same `TYPESAFE_API_KEY`. Jev judges complexity
+Routing uses Jev by default. Set [`CLASSIFIER`](#decision-classifiers) to choose another provider. The classifier judges complexity
 in the same request as the speaking decision. The terminal prints the decision
 time and, for spoken turns, the selected model.
 
@@ -609,8 +728,8 @@ To choose a provider independently for each route, copy
 the GGUF path for your local llama.cpp model. This configuration sends greetings
 and factual questions to the local model and requests for advice or explanations
 to Sonnet. Both routes accept `llamacpp`, `anthropic` or `openai`.
-Set `TYPESAFE_API_KEY` for Jev and the API key of each hosted provider used
-(`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). Jev receives the conversation for its
+Configure the [classifier](#decision-classifiers) and each hosted reply model
+(`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`). The classifier receives the conversation for its
 decision, including turns answered locally. You can set the optional local
 `binary` path to use your own llama.cpp installation. The first local turn starts
 `llama-server` and loads the model. Set `"gpu_layers": 0` on a local route to run it on the CPU.
@@ -628,7 +747,7 @@ Both inputs use the same room delivery and routing code. Text mode needs only
 the classifier and selected models' credentials.
 
 The JSON file takes precedence over `ANTHROPIC_MODEL` and
-`ANTHROPIC_COMPLEX_MODEL`. Its optional `instructions` field replaces Jev's
+`ANTHROPIC_COMPLEX_MODEL`. Its optional `instructions` field replaces the classifier's
 rule for choosing between `simple` and `complex`. For example, “Use complex
 for any support question about billing” lets an application set its own
 threshold. The optional `reasoning_effort` applies to both routes. Omit it

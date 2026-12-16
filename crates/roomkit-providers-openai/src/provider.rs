@@ -35,7 +35,7 @@ const AZURE_KEY: HeaderName = HeaderName::from_static("api-key");
 /// Where the retry rule of Python's openai SDK stands: a server may ask for
 /// a wait of two minutes at most, and an answer that asks for more is
 /// final.
-const RETRY: Rule = Rule {
+pub(crate) const RETRY: Rule = Rule {
     longest_asked: 120.0,
     past_it: Past::Final,
 };

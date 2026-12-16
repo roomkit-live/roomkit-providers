@@ -1,0 +1,108 @@
+{
+  "roomkit": "0.123.0",
+  "google-genai": "3.2.0",
+  "state": {
+    "text": "Nova, peux-tu déplacer la réunion ?"
+  },
+  "response": {
+    "usage": {
+      "total_input_tokens": 124,
+      "total_output_tokens": 0,
+      "total_tokens": 124
+    },
+    "answers": {
+      "addressed": {
+        "type": "noul",
+        "noul": 0.997,
+        "confidence": 0.997
+      },
+      "finished": {
+        "type": "noul",
+        "noul": 1.0,
+        "confidence": 1.0
+      },
+      "intent": {
+        "type": "choice",
+        "choice": "move",
+        "confidence": 0.9,
+        "probabilities": {
+          "move": 0.9,
+          "cancel": 0.1
+        }
+      },
+      "urgency": {
+        "type": "score",
+        "score": 0.4,
+        "confidence": 0.6,
+        "legend": {
+          "0": "can wait",
+          "1": "soon",
+          "2": "now"
+        },
+        "probabilities": {
+          "0": 0.8,
+          "2": 0.2
+        }
+      }
+    }
+  },
+  "path": "/v1beta/decisions",
+  "request": {
+    "input": "{\"text\": \"Nova, peux-tu déplacer la réunion ?\"}",
+    "model": "gemini-decision-2",
+    "questions": {
+      "addressed": {
+        "instructions": "Is this addressed to Nova?",
+        "type": "noul"
+      },
+      "finished": {
+        "instructions": "Is this complete?",
+        "criteria": {
+          "false_description": "cut off",
+          "true_description": "a full thought"
+        },
+        "type": "noul"
+      },
+      "intent": {
+        "criteria": {
+          "move": "reschedule",
+          "cancel": "cancel"
+        },
+        "instructions": "What is the intent?",
+        "type": "choice"
+      },
+      "urgency": {
+        "criteria": [
+          "can wait",
+          "soon",
+          "now"
+        ],
+        "instructions": "How urgent?",
+        "type": "score"
+      }
+    }
+  },
+  "answers": {
+    "addressed": {
+      "probability": 0.997
+    },
+    "finished": {
+      "probability": 1.0
+    },
+    "intent": {
+      "choice": "move",
+      "probabilities": {
+        "move": 0.9,
+        "cancel": 0.1
+      }
+    },
+    "urgency": {
+      "score": 0.4,
+      "probabilities": [
+        0.8,
+        0.0,
+        0.2
+      ]
+    }
+  }
+}

@@ -4,6 +4,7 @@
 //!   for the servers that speak it behind a base URL, Python's
 //!   `OpenAIAIProvider`. It answers a request whole or as a stream, of
 //!   events or of text, and lists the models its endpoint serves.
+//! - [`OpenAiClassifier`]: typed questions on the Decisions API with GPT-6 Luna.
 //! - [`OpenAiConfig`]: what the provider is configured with, the
 //!   `OpenAIConfig` of `RoomKit`'s Python implementation: the same names,
 //!   the same defaults and the same JSON form.
@@ -47,6 +48,7 @@ mod answer;
 mod azure;
 mod cerebras;
 mod config;
+mod decisions;
 mod deepseek;
 mod dialect;
 mod endpoint;
@@ -82,6 +84,7 @@ mod xai;
 pub use azure::{AzureAi, AzureAiConfig};
 pub use cerebras::{Cerebras, CerebrasConfig, CerebrasReasoningFormat};
 pub use config::{OpenAiApi, OpenAiConfig};
+pub use decisions::{OpenAiClassifier, OpenAiClassifierOptions, OpenAiDecisionClient};
 pub use deepseek::{DeepSeek, DeepSeekConfig};
 pub use images::{
     MetaImage, MetaImageConfig, OpenAiImage, OpenAiImageConfig, OpenRouterImage,

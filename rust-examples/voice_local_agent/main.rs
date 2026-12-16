@@ -5,6 +5,8 @@
 )]
 
 mod assistant;
+#[path = "../shared/voice_classifier.rs"]
+mod classifier;
 mod conversation;
 mod decisions;
 #[path = "../shared/voice_deepgram.rs"]
@@ -57,7 +59,7 @@ async fn main() -> Result<(), ChannelError> {
     }
     let stt = deepgram::open()?;
 
-    let assistant = Assistant::from_env()?;
+    let assistant = Assistant::from_env().await?;
     let mut config = ElevenLabsConfig::new(env::var("ELEVENLABS_API_KEY")?);
     config.stream_input = true;
     config.output_format = "pcm_16000".into();

@@ -1,0 +1,119 @@
+{
+  "roomkit": "0.123.0",
+  "openai": "3.57.0",
+  "state": {
+    "text": "Nova, peux-tu déplacer la réunion ?"
+  },
+  "response": {
+    "model": "gpt-6-luna",
+    "usage": {
+      "input_tokens": 124,
+      "output_tokens": 0,
+      "total_tokens": 124
+    },
+    "answers": [
+      {
+        "name": "finished",
+        "type": "predicate",
+        "probability": 0.997
+      },
+      {
+        "type": "choice",
+        "name": "intent",
+        "choice": "move",
+        "confidence": 0.9,
+        "probabilities": [
+          {
+            "value": "move",
+            "probability": 0.9
+          },
+          {
+            "value": "cancel",
+            "probability": 0.1
+          }
+        ]
+      },
+      {
+        "type": "score",
+        "name": "urgency",
+        "score": 0.4,
+        "confidence": 0.6,
+        "probabilities": [
+          {
+            "value": 0,
+            "label": "can wait",
+            "probability": 0.8
+          },
+          {
+            "value": 2,
+            "label": "now",
+            "probability": 0.2
+          }
+        ]
+      }
+    ]
+  },
+  "path": "/v1/decisions",
+  "request": {
+    "model": "gpt-6-luna",
+    "input": "{\"text\": \"Nova, peux-tu déplacer la réunion ?\"}",
+    "questions": [
+      {
+        "type": "predicate",
+        "name": "finished",
+        "instructions": "Is this complete? Yes: a full thought No: cut off"
+      },
+      {
+        "type": "choice",
+        "name": "intent",
+        "instructions": "What is the intent?",
+        "choices": [
+          {
+            "value": "move",
+            "description": "reschedule"
+          },
+          {
+            "value": "cancel",
+            "description": "cancel"
+          }
+        ]
+      },
+      {
+        "type": "score",
+        "name": "urgency",
+        "instructions": "How urgent?",
+        "levels": [
+          {
+            "label": "can wait"
+          },
+          {
+            "label": "soon"
+          },
+          {
+            "label": "now"
+          }
+        ]
+      }
+    ]
+  },
+  "answers": {
+    "finished": {
+      "probability": 0.997
+    },
+    "intent": {
+      "choice": "move",
+      "probabilities": {
+        "move": 0.9,
+        "cancel": 0.1
+      }
+    },
+    "urgency": {
+      "score": 0.4,
+      "probabilities": [
+        0.8,
+        0.0,
+        0.2
+      ]
+    }
+  }
+}

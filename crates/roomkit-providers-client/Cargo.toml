@@ -82,7 +82,7 @@ rustls = { workspace = true }
 roomkit-providers-python-forms = { workspace = true, optional = true }
 # The reader a provider's configuration is read through; and, with its
 # derives, the fixture of recorded cases, which the harness reads.
-serde = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
 # A JSON object keeps its members in the order they were written, as a
 # Python dict does, and a number is read as the float nearest to its digits,
 # as Python reads it: a provider writes a body and reads an answer so.

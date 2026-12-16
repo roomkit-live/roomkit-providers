@@ -16,6 +16,7 @@ use pyo3::prelude::*;
 
 mod buzz;
 mod buzz_vendor;
+mod classifier;
 mod discord;
 mod discord_vendor;
 mod dynamic;
@@ -68,6 +69,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<provider::PythonProvider>()?;
     module.add_class::<stream::PythonStream>()?;
     tokens::install(module)?;
+    module.add_class::<classifier::PythonClassifier>()?;
     module.add_class::<stt::SttRecognizer>()?;
     module.add_class::<tts::Synthesizer>()?;
     module.add_class::<tts::TtsStream>()?;

@@ -68,6 +68,10 @@ SHARED_MODULES = {
     "python/roomkit_providers/tts/__init__.py",
     "python/roomkit_providers/tts/_config.py",
     "python/roomkit_providers/tts/_provider.py",
+    "python/roomkit_providers/classifiers/__init__.py",
+    "python/roomkit_providers/classifiers/_config.py",
+    "python/roomkit_providers/classifiers/_provider.py",
+    "bindings/python/src/classifier.rs",
     "python/roomkit_providers/stt/__init__.py",
     "python/roomkit_providers/stt/_config.py",
     "python/roomkit_providers/stt/_provider.py",
@@ -195,6 +199,8 @@ SHARED_CLASSES = {
     "Config": "_config",
     "Provider": "_provider",
     "ManagedServer": "_provider",
+    "Endpoint": "_provider",
+    "Multimodal": "_provider",
     "Api": "_provider",
     "Gateway": "_provider",
     "Source": "_provider",
@@ -389,7 +395,7 @@ def _is_a_member_s_rule(node: ast.AST) -> bool:
     return sorted(decorators) in (["classmethod", "field_validator"], ["model_validator"])
 
 
-def imported_beyond_the_list(tree: ast.AST) -> list[str]:
+def imported_beyond_the_list(tree: ast.AST, *, classifiers: bool = False) -> list[str]:
     """What `tree`, a vendor's module, imports that it may not, wherever
     the import is written. A module imported whole is a handle on all it
     holds, so every import is of names, from the short list."""
@@ -405,7 +411,12 @@ def imported_beyond_the_list(tree: ast.AST) -> list[str]:
                 shared = SHARED_CLASSES.get(alias.name) or SHARED_READERS.get(alias.name)
                 allowed = node.level == 1 and shared == module
             elif module.split(".")[0] == ROOMKIT:
-                allowed = alias.name.endswith(A_CONFIGURATION)
+                allowed = alias.name.endswith(A_CONFIGURATION) or (
+                    classifiers
+                    and module == "roomkit.classifiers"
+                    and alias.name.endswith("Classifier")
+                    and alias.asname == f"RoomKit{alias.name}"
+                )
             else:
                 allowed = module in FOR_THE_MEMBERS and alias.name != "*"
             if not allowed:
@@ -421,8 +432,12 @@ def kind_of(node: ast.ClassDef) -> str | None:
     shared class's methods another's."""
     keywords = {keyword.arg for keyword in node.keywords}
     bases = node.bases
-    # A managed provider may add the shared lifecycle mixin, before its provider base.
-    managed = len(bases) == 2 and isinstance(bases[0], ast.Name) and bases[0].id == "ManagedServer"
+    # A provider may add a shared constructor, lifecycle or content mixin.
+    managed = (
+        len(bases) == 2
+        and isinstance(bases[0], ast.Name)
+        and bases[0].id in {"ManagedServer", "Endpoint", "Multimodal"}
+    )
     if managed:
         bases = bases[1:]
     if len(bases) != 1:
@@ -704,6 +719,14 @@ class GenericTests(unittest.TestCase):
                     for alias in node.names
                 }
                 expected = {"_config.Config", "_provider.Provider"}
+                if module.parent.name == "classifiers":
+                    expected |= {
+                        f"_provider.{base.id}"
+                        for node in tree.body
+                        if isinstance(node, ast.ClassDef)
+                        for base in node.bases
+                        if isinstance(base, ast.Name) and base.id in {"Endpoint", "Multimodal"}
+                    }
                 if any(
                     isinstance(node, ast.ClassDef)
                     and any(
@@ -726,7 +749,10 @@ class GenericTests(unittest.TestCase):
                 }
                 readers = {f"{SHARED_READERS[name]}.{name}" for name in makers}
                 self.assertEqual(shared - readers, expected)
-                self.assertEqual(imported_beyond_the_list(tree), [])
+                self.assertEqual(
+                    imported_beyond_the_list(tree, classifiers=module.parent.name == "classifiers"),
+                    [],
+                )
 
     def test_a_vendor_s_classes_hold_a_class_statement_s_worth(self) -> None:
         """A vendor's provider is a class statement and a docstring: it
@@ -811,6 +837,7 @@ class GenericTests(unittest.TestCase):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
                 kinds = "Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord|Buzz|Stt|Tts"
+                kinds += "|Classifier"
                 self.assertRegex(text, rf"impl ({kinds})?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)

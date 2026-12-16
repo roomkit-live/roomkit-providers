@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust and Python support Gemini Decision 2, OpenAI Decisions and System One
+  servers, including NVIDIA Nemotron 3.5 Decision. Python also exposes the
+  Rust Jev and llama.cpp classifiers. Rust adds a schema-based LLM classifier.
+  Both voice examples accept the same `CLASSIFIER` settings.
+
 ## 0.1.0a3 — 2026-12-15
 
 - WhatsApp Personal uses known linked identifiers for typing updates on

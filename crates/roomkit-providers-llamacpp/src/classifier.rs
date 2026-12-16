@@ -91,7 +91,7 @@ impl Classifier for LlamaCppClassifier {
         questions: &'a Questions,
     ) -> ClassifierFuture<'a, Answers> {
         Box::pin(async move {
-            let asked = questions.iter().collect();
+            let asked = roomkit_providers_client::decisions::snapshot(questions);
             let body = roomkit_providers_system_one::request(
                 "llama.cpp",
                 self.server.model_name(),
@@ -117,7 +117,7 @@ impl Classifier for LlamaCppClassifier {
                 ))
                 .into());
             }
-            Ok(roomkit_providers_system_one::answers(
+            Ok(roomkit_providers_system_one::expected_answers(
                 "llama.cpp",
                 &reply.body,
                 &asked,

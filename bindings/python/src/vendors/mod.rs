@@ -15,6 +15,7 @@
 //! [`BUZZ_VENDORS`].
 
 use super::buzz_vendor::BuzzEntries;
+use super::classifier::Entry;
 use super::discord_vendor::DiscordEntries;
 use super::email_vendor::EmailEntries;
 use super::http_vendor::HttpEntries;
@@ -36,16 +37,20 @@ mod deepseek;
 mod elasticemail_email;
 mod facebook_messenger;
 mod gemini;
+mod gemini_classifiers;
 mod gemini_image;
+mod jev_classifiers;
 mod kimi;
 mod litellm;
 mod llamacpp;
+mod llamacpp_classifiers;
 mod meta;
 mod meta_image;
 mod minimax;
 mod mistral;
 mod ollama;
 mod openai;
+mod openai_classifiers;
 mod openai_image;
 mod openrouter;
 mod openrouter_image;
@@ -56,6 +61,7 @@ mod qwen;
 mod relay_buzz;
 mod sendgrid_email;
 mod sinch_sms;
+mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
 mod twilio_rcs;
@@ -157,3 +163,11 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] =
 /// Speech synthesizers registered by the Python binding.
 pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] =
     &[super::tts::TtsEntry::of::<phonon_tts::Phonon>()];
+
+pub(crate) static CLASSIFIERS: &[Entry] = &[
+    Entry::of::<gemini_classifiers::Gemini>(),
+    Entry::of::<openai_classifiers::OpenAi>(),
+    Entry::of::<jev_classifiers::Jev>(),
+    Entry::of::<system_one_classifiers::SystemOne>(),
+    Entry::of::<llamacpp_classifiers::LlamaCpp>(),
+];

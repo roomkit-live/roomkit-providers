@@ -1,6 +1,7 @@
 use super::*;
 use roomkit::model::{ChannelId, ChannelType, EventSource, RoomEvent, RoomId, TextContent};
 use roomkit_ai::speaking::{SpeakMode, SpeakTurn};
+use roomkit_providers_llamacpp::{LlamaCppClassifier, LlamaCppConfig};
 
 fn caller(text: &str) -> Result<SpeakTurn, ChannelError> {
     let event = RoomEvent::new(

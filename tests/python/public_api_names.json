@@ -7,6 +7,38 @@
     "parse_buzz_event",
     "parse_buzz_reaction"
   ],
+  "roomkit_providers.classifiers": [
+    "Answer",
+    "Answers",
+    "ChoiceAnswer",
+    "ChoiceQuestion",
+    "Classifier",
+    "ClassifierError",
+    "LLMClassifier",
+    "MockClassifier",
+    "Question",
+    "ScoreAnswer",
+    "ScoreQuestion",
+    "State",
+    "YesNoAnswer",
+    "YesNoQuestion",
+    "check_answers"
+  ],
+  "roomkit_providers.classifiers.gemini": [
+    "GeminiClassifier"
+  ],
+  "roomkit_providers.classifiers.jev": [
+    "JevClassifier"
+  ],
+  "roomkit_providers.classifiers.llamacpp": [
+    "LlamaCppClassifier"
+  ],
+  "roomkit_providers.classifiers.openai": [
+    "OpenAIClassifier"
+  ],
+  "roomkit_providers.classifiers.system_one": [
+    "SystemOneClassifier"
+  ],
   "roomkit_providers.discord": [
     "DiscordMessage",
     "MessageAttachment",
