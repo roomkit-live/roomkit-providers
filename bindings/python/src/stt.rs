@@ -76,12 +76,13 @@ impl SttRecognizer {
         Ok(Self(Kept::new(provider), label))
     }
 
-    fn capabilities(&self) -> PyResult<(bool, bool, bool)> {
+    fn capabilities(&self) -> PyResult<(bool, bool, bool, bool)> {
         let provider = self.provider()?;
         Ok((
             provider.supports_diarization(),
             provider.supports_segmented_diarization(),
             provider.supports_language_override(),
+            provider.supports_batch_previews(),
         ))
     }
 

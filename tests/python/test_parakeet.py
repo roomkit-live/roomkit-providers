@@ -16,11 +16,12 @@ class ParakeetTests(unittest.IsolatedAsyncioTestCase):
         )
         second.transcribe = AsyncMock(return_value=("again", [("A", "again", None, None)]))
         with patch.object(_native, "SttRecognizer") as constructor:
-            constructor.return_value.capabilities.return_value = (True, True, False)
+            constructor.return_value.capabilities.return_value = (True, True, False, False)
             constructor.return_value.close = AsyncMock()
             constructor.return_value.open_session.side_effect = [first, second]
             provider = ParakeetMultitalkerSTTProvider("models", "sortformer.onnx")
             self.assertTrue(provider.supports_segmented_diarization)
+            self.assertFalse(provider.supports_batch_previews)
             self.assertTrue(provider.supports_diarization)
             constructor.assert_called_once_with(
                 "parakeet", '{"model_dir":"models","diarizer_path":"sortformer.onnx"}'

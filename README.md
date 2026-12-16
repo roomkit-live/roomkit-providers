@@ -255,8 +255,8 @@ runs on the CPU and reuses RoomKit Assistant's French and English downloads.
 
 For local speech recognition on Apple silicon, import `MLXAudioSTTProvider`
 from `roomkit_providers.stt.mlx_audio`. The [MLX Audio guide](crates/roomkit-providers-mlx-audio/README.md)
-covers Cohere Transcribe 2 and Nano, the isolated interpreter and live
-previews with RoomKit's `StreamingSTTAdapter`.
+covers Cohere Transcribe 2 and Nano, the isolated interpreter and automatic
+live previews in RoomKit's voice channel with local voice activity detection.
 
 For speaker labels, the optional `parakeet` build exposes `ParakeetMultitalkerSTTProvider`. See [per-speaker microphone transcription](crates/roomkit-providers-nemotron/README.md#python) for the models and voice channel setup.
 

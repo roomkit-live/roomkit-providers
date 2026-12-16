@@ -189,6 +189,10 @@ fn samples(audio: SttAudio) -> Result<Bytes, MlxAudioError> {
 }
 
 impl SttProvider for MlxAudioSttProvider {
+    fn supports_batch_previews(&self) -> bool {
+        true
+    }
+
     fn supports_language_override(&self) -> bool {
         true
     }
@@ -238,6 +242,7 @@ mod tests {
         use roomkit::voice::{StreamingSttAdapter, StreamingSttAdapterOptions};
         let provider = recognizer(MlxAudioSttOptions::default()).unwrap();
         assert!(!provider.supports_streaming());
+        assert!(provider.supports_batch_previews());
         let adapter =
             StreamingSttAdapter::new(Arc::new(provider), StreamingSttAdapterOptions::default())
                 .unwrap();

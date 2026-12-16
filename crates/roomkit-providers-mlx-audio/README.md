@@ -52,17 +52,27 @@ async def recognize(audio):
         await recognizer.close()
 ```
 
-For live text, wrap the recognizer in RoomKit's `StreamingSTTAdapter` and
-configure local VAD on the voice channel. Each update replaces the preceding
-preview. At the end of the utterance the model reads all the audio again.
-A separate native streaming provider may supply the previews through the
-adapter's `preview` parameter. The adapter warms up and closes both engines.
+On RoomKit versions with `stt_mode`, pass the recognizer directly to
+`VoiceChannel` with a local voice activity detector (VAD). The default
+`auto` mode sees `supports_batch_previews` and installs RoomKit's
+`StreamingSTTAdapter`. Each update replaces the preceding preview.
+The final pass reads the whole utterance. Set `stt_mode="batch"` to
+spend only one inference per utterance.
 
 ```python
-from roomkit.voice.stt import StreamingSTTAdapter
+from roomkit import VoiceChannel
+from roomkit.voice.pipeline import AudioPipelineConfig
 
-stt = StreamingSTTAdapter(recognizer)
+def channel(backend, vad):
+    return VoiceChannel(
+        "voice", backend=backend, stt=recognizer,
+        pipeline=AudioPipelineConfig(vad=vad),
+    )
 ```
+
+To get previews from a separate native recognizer, pass
+`StreamingSTTAdapter(recognizer, preview=other_recognizer)` as `stt`.
+The adapter warms up and closes both engines.
 
 With a RoomKit version that includes the adapter, replay a mono 16 kHz WAV
 at its original speed to see the provisional and final text.
@@ -85,7 +95,11 @@ let recognizer = MlxAudioSttProvider::new(
 )?;
 ```
 
-The recognizer implements `roomkit::voice::SttProvider`. Use a Tokio
+The recognizer implements `roomkit::voice::SttProvider`. With a local VAD,
+`VoiceChannelOptions` selects the same adapter under `SttMode::Auto`.
+Use `SttMode::Batch` to disable the extra passes.
+
+Use a Tokio
 runtime with I/O and timers enabled. The first nonempty call or `warmup`
 starts the private worker. One worker handles one request at a time. A
 cancelled preview already in flight drains its reply before the next call.

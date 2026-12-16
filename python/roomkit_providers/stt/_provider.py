@@ -55,7 +55,7 @@ class Provider[C: Config](STTProvider):
         _process.start()
         native = _native.SttRecognizer(config._vendor, config.model_dump_json())
         self._native: _native.SttRecognizer | None = native
-        self._diarization, self._segmented, self._language = native.capabilities()
+        self._diarization, self._segmented, self._language, self._previews = native.capabilities()
 
     def _recognizer(self) -> _native.SttRecognizer:
         if self._native is None:
@@ -77,6 +77,11 @@ class Provider[C: Config](STTProvider):
     @property
     def supports_language_override(self) -> bool:
         return self._language
+
+    @property
+    def supports_batch_previews(self) -> bool:
+        """Whether the native recognizer permits repeated passes on growing audio."""
+        return self._previews
 
     @property
     def supports_diarization(self) -> bool:

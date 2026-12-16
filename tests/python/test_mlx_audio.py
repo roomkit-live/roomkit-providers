@@ -79,6 +79,7 @@ class MLXAudioTests(unittest.IsolatedAsyncioTestCase):
         provider = self.provider
         self.assertTrue(provider.supports_language_override)
         self.assertFalse(provider.supports_streaming)
+        self.assertTrue(provider.supports_batch_previews)
         self.assertFalse(provider.supports_diarization)
         await provider.warmup()
         result = await provider.transcribe(AudioChunk(data=b"\x00\xe0"), language="en")
