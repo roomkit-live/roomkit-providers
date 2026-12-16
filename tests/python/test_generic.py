@@ -200,6 +200,7 @@ SHARED_CLASSES = {
     "Config": "_config",
     "Provider": "_provider",
     "WorkerProvider": "_provider",
+    "LocalModel": "_provider",
     "ManagedServer": "_provider",
     "ModelLibrary": "_provider",
     "Endpoint": "_provider",
@@ -439,7 +440,7 @@ def kind_of(node: ast.ClassDef) -> str | None:
     managed = (
         len(bases) == 2
         and isinstance(bases[0], ast.Name)
-        and bases[0].id in {"ManagedServer", "ModelLibrary", "Endpoint", "Multimodal"}
+        and bases[0].id in {"ManagedServer", "ModelLibrary", "Endpoint", "LocalModel", "Multimodal"}
     )
     if managed:
         bases = bases[1:]
@@ -739,7 +740,7 @@ class GenericTests(unittest.TestCase):
                 expected = {"_config.Config", f"_provider.{provider}"}
                 mixins = ("ManagedServer", "ModelLibrary")
                 if module.parent.name == "classifiers":
-                    mixins += ("Endpoint", "Multimodal")
+                    mixins += ("Endpoint", "LocalModel", "Multimodal")
                 for mixin in mixins:
                     if any(
                         isinstance(node, ast.ClassDef)

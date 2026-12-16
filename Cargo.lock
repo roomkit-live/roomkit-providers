@@ -6993,6 +6993,7 @@ dependencies = [
  "roomkit-providers-local-audio",
  "roomkit-providers-local-models",
  "roomkit-providers-meta",
+ "roomkit-providers-mlx",
  "roomkit-providers-nemotron",
  "roomkit-providers-openai",
  "roomkit-providers-phonon",
@@ -7210,6 +7211,17 @@ dependencies = [
  "roomkit-providers-client",
  "roomkit-providers-python-forms",
  "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "roomkit-providers-mlx"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-providers-system-one",
  "serde_json",
  "tokio",
 ]

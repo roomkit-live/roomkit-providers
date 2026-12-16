@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel, SecretStr
@@ -175,3 +176,13 @@ class ManagedServer(_Bridge):
             await self._native_classifier.start()
         except ProviderFailure as exc:
             raise ClassifierError(str(exc)) from exc
+
+
+class LocalModel(ManagedServer):
+    """Run a local checkpoint with the selected Python interpreter."""
+
+    def __init__(
+        self, model_dir: str | Path, python_executable: str | Path, *, timeout: float = 60.0
+    ) -> None:
+        config = self._config(model_dir=str(model_dir), python_executable=str(python_executable))
+        self._build(config, None, timeout)

@@ -47,6 +47,7 @@ roomkit-providers-uzu = { version = "0.1.0-alpha.1", path = "../../crates/roomki
 roomkit-providers-llamacpp = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-llamacpp", features = ["replay"] }
 roomkit-providers-gemini = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-gemini", features = ["replay"] }
 roomkit-providers-jev = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-jev" }
+roomkit-providers-mlx = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-mlx" }
 roomkit-providers-system-one = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-system-one" }
 roomkit-providers-mistral = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-mistral", features = ["replay"] }
 roomkit-providers-ollama = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-ollama", features = ["replay"] }
