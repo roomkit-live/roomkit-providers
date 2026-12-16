@@ -131,6 +131,7 @@ SHARED_MODULES = {
     "bindings/python/src/messenger.rs",
     "bindings/python/src/messenger_vendor.rs",
     "bindings/python/src/lib.rs",
+    "bindings/python/src/model_library.rs",
     "bindings/python/src/provider.rs",
     "bindings/python/src/rcs.rs",
     "bindings/python/src/rcs_vendor.rs",
@@ -196,6 +197,7 @@ SHARED_CLASSES = {
     "Provider": "_provider",
     "WorkerProvider": "_provider",
     "ManagedServer": "_provider",
+    "ModelLibrary": "_provider",
     "Api": "_provider",
     "Gateway": "_provider",
     "Source": "_provider",
@@ -423,7 +425,11 @@ def kind_of(node: ast.ClassDef) -> str | None:
     keywords = {keyword.arg for keyword in node.keywords}
     bases = node.bases
     # A managed provider may add the shared lifecycle mixin, before its provider base.
-    managed = len(bases) == 2 and isinstance(bases[0], ast.Name) and bases[0].id == "ManagedServer"
+    managed = (
+        len(bases) == 2
+        and isinstance(bases[0], ast.Name)
+        and bases[0].id in {"ManagedServer", "ModelLibrary"}
+    )
     if managed:
         bases = bases[1:]
     if len(bases) != 1:
@@ -720,15 +726,15 @@ class GenericTests(unittest.TestCase):
                     self.assertEqual(module.parent.name, "stt")
                 provider = "WorkerProvider" if worker else "Provider"
                 expected = {"_config.Config", f"_provider.{provider}"}
-                if any(
-                    isinstance(node, ast.ClassDef)
-                    and any(
-                        isinstance(base, ast.Name) and base.id == "ManagedServer"
-                        for base in node.bases
-                    )
-                    for node in tree.body
-                ):
-                    expected.add("_provider.ManagedServer")
+                for mixin in ("ManagedServer", "ModelLibrary"):
+                    if any(
+                        isinstance(node, ast.ClassDef)
+                        and any(
+                            isinstance(base, ast.Name) and base.id == mixin for base in node.bases
+                        )
+                        for node in tree.body
+                    ):
+                        expected.add(f"_provider.{mixin}")
                 if any(
                     isinstance(node, ast.ClassDef)
                     and any(isinstance(base, ast.Name) and base.id == "Api" for base in node.bases)
@@ -794,6 +800,10 @@ class GenericTests(unittest.TestCase):
                     self.assertGreater(len(defined[base]), 5)
                 if module.parent.name == LANGUAGE_MODELS:
                     self.assertGreaterEqual(defined["ManagedServer"], {"base_url", "start"})
+                    self.assertGreaterEqual(
+                        defined["ModelLibrary"],
+                        {"prepare_model", "managed_models", "install_model", "remove_model"},
+                    )
                 tree = ast.parse(module.read_text(encoding="utf-8"))
                 self.assertEqual(taken_from_the_shared_class(tree, defined), [])
 

@@ -29,6 +29,7 @@ mod image;
 mod image_vendor;
 mod messenger;
 mod messenger_vendor;
+mod model_library;
 mod provider;
 mod rcs;
 mod rcs_vendor;
@@ -66,6 +67,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     runtime::install(module)?;
     module.add("_engines", vendors::ENGINES.to_vec())?;
     module.add_class::<provider::PythonProvider>()?;
+    module.add_class::<model_library::Download>()?;
     module.add_class::<stream::PythonStream>()?;
     tokens::install(module)?;
     module.add_class::<stt::SttRecognizer>()?;

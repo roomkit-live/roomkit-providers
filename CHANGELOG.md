@@ -4,6 +4,13 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Python applications can now manage Mirai checkpoints with
+  `Uzu.managed_models()`, `install_model()` and `remove_model()`. Transfers
+  report byte counts and can be cancelled and resumed. Set
+  `UzuConfig(download_missing=False)` to require explicit installation.
+  `prepare_model()` loads the selected model and returns its capabilities
+  before the first turn.
+
 - [MLX Audio](crates/roomkit-providers-mlx-audio/README.md) runs Cohere
   Transcribe 2 and Nano locally on Apple silicon. The Rust and Python STT
   providers share a persistent worker and support per-call language selection.

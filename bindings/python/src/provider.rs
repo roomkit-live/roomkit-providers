@@ -22,6 +22,7 @@ use serde_json::Value;
 use super::dynamic::AnyProvider;
 use super::errors::{Failure, guarded};
 use super::fork::Kept;
+use super::model_library::{Download, Library};
 use super::runtime;
 use super::stream::PythonStream;
 use super::tokens::{PythonTokenAsks, asking};
@@ -111,23 +112,34 @@ pub(crate) struct PythonProvider {
     provider: Kept<Held>,
     said: Said,
     managed: Kept<Option<Arc<dyn Managed>>>,
+    library: Kept<Option<Arc<dyn Library>>>,
 }
 
 impl PythonProvider {
     /// `provider` as Python holds it, with what it says of itself, and
     /// `label`, the name its vendor states its failures carry.
     pub(crate) fn holding(
-        provider: impl AiProvider,
+        provider: Arc<impl AiProvider>,
         label: &str,
         managed: Option<Arc<dyn Managed>>,
+        library: Option<Arc<dyn Library>>,
     ) -> Result<Self, Failure> {
-        let provider: Held = Arc::new(provider);
+        let provider: Held = provider;
         let said = Said::of(&provider, label)?;
         Ok(Self {
             provider: Kept::new(provider),
             said,
             managed: Kept::new(managed),
+            library: Kept::new(library),
         })
+    }
+
+    fn library(&self) -> PyResult<Arc<dyn Library>> {
+        self.library
+            .get()
+            .and_then(Option::as_ref)
+            .cloned()
+            .ok_or_else(|| PyRuntimeError::new_err("this provider has no model library"))
     }
 
     fn managed(&self) -> PyResult<&Arc<dyn Managed>> {
@@ -300,6 +312,41 @@ impl PythonProvider {
                 api_key,
                 asks,
             )
+        })
+    }
+
+    fn prepare_model<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        guarded(py, self.label(), || {
+            runtime::call(py, self.label(), self.library()?.prepare())
+        })
+    }
+
+    fn managed_models<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        guarded(py, self.label(), || {
+            runtime::call(py, self.label(), self.library()?.models())
+        })
+    }
+
+    fn install_model<'py>(
+        &self,
+        py: Python<'py>,
+        id: String,
+        revision: String,
+    ) -> PyResult<(Download, Bound<'py, PyAny>)> {
+        guarded(py, self.label(), || {
+            let (download, work) = Download::start(self.library()?, id, revision);
+            Ok((download, runtime::call(py, self.label(), work)?))
+        })
+    }
+
+    fn remove_model<'py>(
+        &self,
+        py: Python<'py>,
+        id: String,
+        revision: String,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        guarded(py, self.label(), || {
+            runtime::call(py, self.label(), self.library()?.remove(id, revision))
         })
     }
 

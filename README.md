@@ -35,7 +35,31 @@ installs the pinned server or runs an explicit binary. In Python, import
 
 On Apple Silicon with macOS 27 or later, the [Uzu provider](crates/roomkit-providers-uzu/README.md)
 runs Qwen in process. Linux source builds can enable the experimental Vulkan backend. Select Qwen4 with `Uzu(UzuConfig(model="trymirai/Qwen4-35B-A3B-M"))`.
-RoomKit downloads the weights on first use and reuses them offline.
+RoomKit downloads the weights on first use and reuses them offline by default.
+To manage installations explicitly, set `download_missing=False`. The example below
+uses the default model and installs only the revision returned by the registry.
+
+```python
+from roomkit_providers.llm.uzu import Uzu, UzuConfig
+
+async def install_default_model():
+    config = UzuConfig(download_missing=False, persist_kv_cache=False)
+    provider = Uzu(config)
+    try:
+        models = await provider.managed_models()
+        model = next(m for m in models if m.id == config.model)
+        if not model.installed:
+            await provider.install_model(model.id, model.revision, progress=print)
+        return await provider.prepare_model()
+    finally:
+        await provider.close()
+```
+
+Progress reports received and total bytes. The total can be zero until the file list
+arrives. Cancel the installation task to pause it and call `install_model` again
+to resume. After closing any sessions using the model, use
+`await provider.remove_model(model.id, model.revision)` on an open provider
+to remove its files. A changed revision requires a fresh catalogue lookup.
 
 DeepSeek, Kimi, MiniMax, xAI, Cerebras, Qwen, Meta, OpenRouter, LiteLLM, Azure
 and vLLM are in Python too, each in its module of `roomkit_providers.llm`:

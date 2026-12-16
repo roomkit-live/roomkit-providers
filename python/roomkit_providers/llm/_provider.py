@@ -10,8 +10,9 @@ one class statement, and nothing of what follows.
 
 from __future__ import annotations
 
+import asyncio
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
 from typing import Annotated, Any, ClassVar, Self
 
@@ -344,6 +345,85 @@ class Provider[C: BaseModel](AIProvider):
         _process.start()
         with suppress(RuntimeError):
             await self._native.close()
+
+
+class ManagedModel(BaseModel):
+    """A registry revision and its state on disk. Zero bytes means size unknown."""
+
+    id: str
+    revision: str
+    aliases: list[str]
+    bytes: int
+    quantization: str | None
+    installed: bool
+    context_window: int | None
+    capabilities: list[str]
+
+
+_MANAGED_MODELS = TypeAdapter(list[ManagedModel])
+
+
+class ModelLibrary:
+    """Optional control over local checkpoints and their downloads."""
+
+    _native: _native._Provider
+    _catalog_entry: ModelInfo | None
+    _supports_vision: bool
+
+    async def prepare_model(self) -> ModelInfo:
+        """Load the selected model and return its capabilities without generating a turn."""
+        _process.start()
+        with failing_as_roomkit():
+            entry = ModelInfo.model_validate_json(await self._native.prepare_model())
+        self._catalog_entry = entry
+        self._supports_vision = bool(entry.supports_vision)
+        return entry
+
+    async def managed_models(self) -> list[ManagedModel]:
+        """Reconcile local chat models with the registry without installing weights."""
+        _process.start()
+        with failing_as_roomkit():
+            return _MANAGED_MODELS.validate_json(await self._native.managed_models())
+
+    async def install_model(
+        self,
+        model: str,
+        revision: str,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> None:
+        """Install a revision. Report received/total bytes on the caller's loop.
+
+        Cancelling this coroutine pauses the transfer until the next installation.
+        """
+        _process.start()
+        with failing_as_roomkit():
+            transfer, done = self._native.install_model(model, revision)
+            try:
+                last = None
+                while True:
+                    if not done.done():
+                        await asyncio.wait((done,), timeout=0.12 if progress else None)
+                    _process.enter()
+                    current = transfer.progress()
+                    if progress and last != current:
+                        progress(*current)
+                        last = current
+                    if done.done():
+                        await done
+                        break
+            except (asyncio.CancelledError, Exception):
+                # Let the engine release its storage lock before the caller retries.
+                if not _process.forked():
+                    transfer.cancel()
+                    with suppress(Exception):
+                        await asyncio.shield(done)
+                raise
+
+    async def remove_model(self, model: str, revision: str) -> None:
+        """Remove a complete revision unless it has changed or is in use."""
+        _process.start()
+        with failing_as_roomkit():
+            await self._native.remove_model(model, revision)
 
 
 class ManagedServer:

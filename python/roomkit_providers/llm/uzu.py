@@ -3,7 +3,7 @@
 from pydantic import Field, field_validator
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import ModelLibrary, Provider
 
 __all__ = ["Uzu", "UzuConfig"]
 
@@ -13,6 +13,7 @@ class UzuConfig(Config, vendor="uzu"):
 
     model: str = "trymirai/Qwen3.5-0.8B-M"
     cache_dir: str | None = None
+    download_missing: bool = True
     persist_kv_cache: bool = True
     checkpoint_dir: str | None = None
     context_window: int | None = Field(default=None, gt=0, le=2**32 - 1)
@@ -27,10 +28,10 @@ class UzuConfig(Config, vendor="uzu"):
 
 
 class Uzu(
+    ModelLibrary,
     Provider[UzuConfig],
     config=UzuConfig,
     metadata=("uzu_sampling", "capability_prompt"),
     room_as="uzu_session_id",
 ):
-    """Download the selected model on first use and generate locally. A room
-    keeps its conversation's cache from one request to the next."""
+    """Generate locally, optionally downloading the selected model on first use."""

@@ -11,12 +11,40 @@ use uzu::{
 const IN_USE: &str = "This Mirai model is in use. Close its sessions and downloads, then try again";
 
 impl Uzu {
+    async fn library_resources(
+        &self,
+    ) -> Result<tokio::sync::RwLockReadGuard<'_, super::Resources>, ProviderError> {
+        let resources = self.runtime.resources.read().await;
+        if self.runtime.closed.is_cancelled() {
+            return Err(error("Uzu provider is closed"));
+        }
+        Ok(resources)
+    }
+
+    /// Load the configured checkpoint before the first turn, respecting `download_missing`.
+    ///
+    /// # Errors
+    /// The model is missing, incompatible or cannot be loaded on this device.
+    pub async fn prepare_model(&self) -> Result<roomkit_ai::ModelInfo, ProviderError> {
+        let resources = self.library_resources().await?;
+        let engine = resources.engine(&self.config).await?;
+        let model = resources
+            .model
+            .get_or_try_init(|| super::describe(engine, &self.config.model))
+            .await?;
+        resources
+            .instance
+            .get_or_try_init(|| super::load(engine, &model.model, &self.config))
+            .await?;
+        Ok(super::model_entry(engine, &model.model).await)
+    }
+
     /// Read the configured model's capabilities from the local catalogue without fetching weights.
     ///
     /// # Errors
     /// The selected identifier cannot be resolved to a local chat model.
     pub async fn configured_model_info(&self) -> Result<roomkit_ai::ModelInfo, ProviderError> {
-        let resources = self.runtime.resources.read().await;
+        let resources = self.library_resources().await?;
         let engine = resources.engine(&self.config).await?;
         let model = engine
             .model(self.config.model.clone())
@@ -32,7 +60,7 @@ impl Uzu {
     /// # Errors
     /// The registry or the storage manager could not be opened.
     pub async fn managed_models(&self) -> Result<Vec<ManagedModel>, ProviderError> {
-        let resources = self.runtime.resources.read().await;
+        let resources = self.library_resources().await?;
         let engine = resources.engine(&self.config).await?;
         let models = engine.models().await.map_err(error)?;
         let states = engine.download_states().await.map_err(error)?;
@@ -70,7 +98,7 @@ impl Uzu {
         cancel: &CancellationToken,
         progress: impl Fn(u64, u64) + Send + Sync,
     ) -> Result<(), ProviderError> {
-        let resources = self.runtime.resources.read().await;
+        let resources = self.library_resources().await?;
         let (engine, model) = tokio::select! {
             biased;
             () = cancel.cancelled() => return Err(error("Download cancelled")),
@@ -88,7 +116,7 @@ impl Uzu {
     /// # Errors
     /// The revision changed, is in use by a session or a download, or is no longer installed.
     pub async fn remove_model(&self, id: &str, revision: &str) -> Result<(), ProviderError> {
-        let resources = self.runtime.resources.read().await;
+        let resources = self.library_resources().await?;
         let engine = resources.engine(&self.config).await?;
         let model = checkpoint(engine, id, revision).await?;
         let downloader = engine.downloader(&model).map_err(error)?;

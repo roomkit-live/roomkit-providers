@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock
 
 from roomkit import (
     AIChannel,
@@ -43,6 +44,8 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(UzuConfig().model, models)
         self.assertIn("trymirai/Qwen4-35B-A3B-M", models)
         self.assertTrue(UzuConfig().persist_kv_cache)
+        self.assertTrue(UzuConfig().download_missing)
+        self.assertFalse(UzuConfig(download_missing=False).model_dump()["download_missing"])
         config = UzuConfig(persist_kv_cache=False, checkpoint_dir="project-cache")
         self.assertFalse(config.model_dump()["persist_kv_cache"])
         self.assertEqual(config.model_dump()["checkpoint_dir"], "project-cache")
@@ -55,6 +58,35 @@ class UzuTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaises(ValueError):
                 UzuConfig(**values)
+
+    async def test_cancel_install_waits_for_the_native_lock(self) -> None:
+        loop = asyncio.get_running_loop()
+        done = loop.create_future()
+        transfer = Mock()
+        transfer.cancel.side_effect = lambda: loop.call_soon(done.set_result, None)
+        client = Uzu.__new__(Uzu)
+        client._native = Mock()
+        client._native.install_model.return_value = transfer, done
+        task = asyncio.create_task(client.install_model("test/chat", "rev"))
+        await asyncio.sleep(0)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        transfer.cancel.assert_called_once_with()
+        self.assertTrue(done.done())
+        self.assertFalse(done.cancelled())
+
+    async def test_immediate_install_reports_final_progress(self) -> None:
+        done = asyncio.get_running_loop().create_future()
+        done.set_result(None)
+        transfer = Mock()
+        transfer.progress.return_value = (128, 128)
+        client = Uzu.__new__(Uzu)
+        client._native = Mock()
+        client._native.install_model.return_value = transfer, done
+        report = Mock()
+        await client.install_model("test/chat", "rev", report)
+        report.assert_called_once_with(128, 128)
 
     async def test_startup_is_lazy_and_unsupported_hosts_fail_at_construction(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -148,6 +180,33 @@ class UzuInferenceTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
         self.provider = Uzu(UzuConfig(cache_dir=os.environ["ROOMKIT_UZU_TEST_CACHE"]))
         self.addAsyncCleanup(self.provider.close)
+
+    async def test_model_management_and_explicit_download_policy(self) -> None:
+        models = await self.provider.managed_models()
+        model = next(m for m in models if m.id == self.provider.model_name)
+        self.assertTrue(model.installed)
+        report = Mock()
+        await self.provider.install_model(model.id, model.revision, report)
+        report.assert_called()
+        with self.assertRaisesRegex(ProviderError, "changed"):
+            await self.provider.remove_model(model.id, "wrong-revision")
+        with self.assertRaisesRegex(ProviderError, "changed"):
+            await self.provider.install_model(model.id, "wrong-revision")
+        info = await self.provider.prepare_model()
+        self.assertEqual(info.id, model.id)
+        self.assertEqual(info.supports_vision, self.provider.supports_vision)
+        missing = next((m for m in models if not m.installed), None)
+        if missing:
+            other = Uzu(
+                UzuConfig(
+                    model=missing.id,
+                    download_missing=False,
+                    cache_dir=os.environ["ROOMKIT_UZU_TEST_CACHE"],
+                )
+            )
+            self.addAsyncCleanup(other.close)
+            with self.assertRaisesRegex(ProviderError, "not installed"):
+                await other.prepare_model()
 
     async def test_private_checkpoint_and_live_cache_opt_out(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

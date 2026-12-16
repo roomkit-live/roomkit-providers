@@ -344,7 +344,12 @@ impl PythonScripted {
 impl PythonScripted {
     /// The provider, as any provider crosses.
     fn provider(&self, py: Python<'_>) -> PyResult<PythonProvider> {
-        let held = PythonProvider::holding(self.scripted.clone(), &self.scripted.label, None);
+        let held = PythonProvider::holding(
+            Arc::new(self.scripted.clone()),
+            &self.scripted.label,
+            None,
+            None,
+        );
         held.map_err(|failure| failure.raised(py))
     }
 

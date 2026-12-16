@@ -60,6 +60,11 @@ pub(crate) trait Vendor: 'static {
     /// carries the same.
     const LABEL: &'static str;
 
+    /// Optional installation and warm-up of the provider's local checkpoints.
+    fn library(_provider: &Arc<Self::Provider>) -> Option<Arc<dyn super::model_library::Library>> {
+        None
+    }
+
     /// Explicit startup for a provider that owns a local service.
     fn managed(_provider: &Self::Provider) -> Option<Arc<dyn super::provider::Managed>> {
         None
@@ -166,7 +171,9 @@ fn config_of<V: Vendor>(json: &str) -> PyResult<V::Config> {
 fn held<V: Vendor>(py: Python<'_>, provider: V::Provider) -> PyResult<PythonProvider> {
     let labelled = V::label(&provider) == V::LABEL;
     let managed = V::managed(&provider);
-    let held = PythonProvider::holding(provider, V::LABEL, managed);
+    let provider = Arc::new(provider);
+    let library = V::library(&provider);
+    let held = PythonProvider::holding(provider, V::LABEL, managed, library);
     let held = held.map_err(|failure| failure.raised(py))?;
     if labelled && held.name() == V::RECORDED_AS {
         Ok(held)
