@@ -678,25 +678,35 @@ class LifetimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(await stream.next(), turn)
 
     @unittest.skipUnless(os.path.isdir("/proc/self/task"), "the threads of a process, in /proc")
-    async def test_the_calls_run_on_a_few_threads_whatever_their_number(self) -> None:
+    def test_the_calls_run_on_a_few_threads_whatever_their_number(self) -> None:
         workers, lookups = _native._threads()
         self.assertLessEqual(workers + lookups, 8)
-        provider, _ = scripted(WHOLE, streaming=True, tool_call_delta_chunks=3)
+        # Tokio can retain idle blocking threads from local speech providers.
+        # Count only the threads used by this workload, in a fresh interpreter.
+        result = run_child(f"""
+            import threading
 
-        async def reads() -> int:
-            return len([event async for event in provider.generate_structured_stream(HELLO)])
+            async def main():
+                provider, _ = scripted(
+                    responses=[{written(WHOLE)!r}], streaming=True, tool_call_delta_chunks=3
+                )
 
-        def own_threads() -> int:
-            return len(os.listdir("/proc/self/task")) - threading.active_count()
+                async def reads():
+                    return [event async for event in provider.generate_structured_stream(HELLO)]
 
-        await reads()
-        counts = []
-        for _ in range(5):
-            await asyncio.gather(*(reads() for _ in range(200)))
-            counts.append(own_threads())
+                await reads()
+                counts = []
+                for _ in range(5):
+                    await asyncio.gather(*(reads() for _ in range(200)))
+                    counts.append(len(os.listdir("/proc/self/task")) - threading.active_count())
+                print(json.dumps(counts))
+
+            asyncio.run(main())
+        """)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         # The workers, and the one thread that hands what they read to
         # Python: no call brings a thread of its own.
-        self.assertEqual(counts, [workers + 1] * 5)
+        self.assertEqual(json.loads(result.stdout), [workers + 1] * 5)
 
     async def test_the_first_token_is_recorded_under_the_provider_s_own_name(self) -> None:
         telemetry = MockTelemetryProvider()

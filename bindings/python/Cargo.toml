@@ -20,6 +20,7 @@ crate-type = ["cdylib", "rlib"]
 [features]
 parakeet = ["dep:roomkit-providers-nemotron"]
 uzu-vulkan = ["roomkit-providers-uzu/vulkan"]
+transcribe-vulkan = ["roomkit-providers-transcribe-cpp/vulkan"]
 # A scripted provider of no vendor, which the Python tests of the crossing
 # are written against: built into the wheels the tests install, never into
 # one that is distributed.
@@ -27,6 +28,7 @@ testing = []
 
 [dependencies]
 roomkit-providers-mlx-audio = { path = "../../crates/roomkit-providers-mlx-audio" }
+roomkit-providers-transcribe-cpp = { path = "../../crates/roomkit-providers-transcribe-cpp" }
 roomkit-providers-phonon = { path = "../../crates/roomkit-providers-phonon" }
 roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron", optional = true }
 # RoomKit's core: the request a provider is given, the answer and the events

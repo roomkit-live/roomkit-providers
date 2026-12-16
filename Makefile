@@ -234,9 +234,12 @@ hooks:
 # directory, the registry of crates and the checkout as the names below (a
 # later mapping wins, so the checkout's does under the home directory), and
 # the bill of materials the build adds is rewritten the same way.
-# The C a crate compiles is told the same as the Rust.
+# Apply the same mapping to native C and C++ sources.
 NAMED := $(HOME)=/home $(HOME)/.cargo=/cargo $(CURDIR)=/roomkit-providers
+# Do not specialize the distributed CPU backend for the build machine.
 python-wheel:
+	TRANSCRIBE_CMAKE_ARGS="-DTRANSCRIBE_X86_CONSERVATIVE=ON $(TRANSCRIBE_CMAKE_ARGS)" \
+	CXXFLAGS="$(CXXFLAGS) $(addprefix -ffile-prefix-map=,$(NAMED))" \
 	RUSTFLAGS="$(RUSTFLAGS) $(addprefix --remap-path-prefix=,$(NAMED))" \
 	CFLAGS="$(CFLAGS) $(addprefix -ffile-prefix-map=,$(NAMED))" \
 		$(MATURIN) build --locked --release --interpreter $(PYTHON) --out dist

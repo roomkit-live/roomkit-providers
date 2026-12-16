@@ -70,9 +70,13 @@ def build_wheel(root: Path, work: Path) -> Path:
     one that is distributed: the paths of this machine written as names."""
     wheels = work / "wheels"
     # A later mapping wins: the registry's and the checkout's do under the
-    # home directory. The C a crate compiles is told the same as the Rust.
+    # home directory. Apply the same mapping to native C and C++ sources.
     named = {Path.home(): "/home", Path.home() / ".cargo": "/cargo", root: "/roomkit-providers"}
-    flags = {"RUSTFLAGS": "--remap-path-prefix", "CFLAGS": "-ffile-prefix-map"}
+    flags = {
+        "RUSTFLAGS": "--remap-path-prefix",
+        "CFLAGS": "-ffile-prefix-map",
+        "CXXFLAGS": "-ffile-prefix-map",
+    }
     mapped = {
         variable: " ".join(
             [

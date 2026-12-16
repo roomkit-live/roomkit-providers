@@ -34,7 +34,7 @@ async fn offline_turn(enable_camera: bool, expected: Option<&str>) -> Result<(),
     ));
     assert!(matches!(
         env::var("STT_PROVIDER")?.as_str(),
-        "sherpa-onnx" | "llamacpp"
+        "sherpa-onnx" | "llamacpp" | "transcribe-cpp"
     ));
     assert_eq!(
         env::var("LLM_PROVIDER").as_deref().unwrap_or("llamacpp"),

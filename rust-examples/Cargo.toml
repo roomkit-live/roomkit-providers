@@ -15,6 +15,8 @@ name = "shared"
 path = "shared/lib.rs"
 
 [features]
+transcribe-cpp = ["dep:roomkit-providers-transcribe-cpp"]
+transcribe-vulkan = ["transcribe-cpp", "roomkit-providers-transcribe-cpp/vulkan"]
 nemotron = ["dep:roomkit-providers-nemotron", "dep:roomkit-providers-local-models"]
 smart-turn = ["dep:roomkit-providers-smart-turn", "dep:roomkit-providers-local-models"]
 sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts", "dep:roomkit-providers-local-models"]
@@ -24,6 +26,7 @@ webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
 webrtc-agc = ["local-audio", "roomkit-providers-local-audio/webrtc-agc"]
 
 [dependencies]
+roomkit-providers-transcribe-cpp = { path = "../crates/roomkit-providers-transcribe-cpp", optional = true }
 terminal_size = { version = "0.4", optional = true }
 unicode-width = { version = "0.2", optional = true }
 roomkit-providers-local-models = { path = "../crates/roomkit-providers-local-models", optional = true }

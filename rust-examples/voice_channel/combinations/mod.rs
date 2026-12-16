@@ -212,7 +212,10 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         assert_eq!(
             local_vad.as_ref().map(|v| v.name()),
             (env::var_os("VOICE_VAD").is_some()
-                || env::var("STT_PROVIDER").as_deref() == Ok("llamacpp"))
+                || matches!(
+                    env::var("STT_PROVIDER").as_deref(),
+                    Ok("llamacpp" | "transcribe-cpp")
+                ))
             .then_some("EnergyVADProvider")
         );
         let stt = options.stt.unwrap();
@@ -226,6 +229,13 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         ("deepgram", "gradium", "DeepgramSTT", "GradiumTTS"),
         ("gradium", "llamacpp", "GradiumSTT", "LlamaCppTTS"),
         ("llamacpp", "llamacpp", "LlamaCppSTT", "LlamaCppTTS"),
+        #[cfg(feature = "transcribe-cpp")]
+        (
+            "transcribe-cpp",
+            "phonon",
+            "TranscribeCppSttProvider",
+            "PhononTTS",
+        ),
         ("llamacpp", "phonon", "LlamaCppSTT", "PhononTTS"),
         ("gradium", "gradium", "GradiumSTT", "GradiumTTS"),
     ] {
@@ -249,6 +259,9 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
         }
         if stt == "gradium" {
             child.env("VOICE_VAD", "energy");
+        }
+        if stt == "transcribe-cpp" {
+            child.env("STT_MODEL", "local.gguf");
         }
         if stt == "llamacpp" {
             child

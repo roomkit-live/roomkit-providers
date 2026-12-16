@@ -25,8 +25,7 @@
 //!
 //! The runtime is small and fixed: the work of a call is waiting on a
 //! socket and reading what comes, which a few threads do for hundreds of
-//! calls. Its blocking threads serve the lookups of names, and nothing
-//! else.
+//! calls. Its blocking pool serves name lookups and native speech models.
 
 use std::future::Future;
 use std::panic::AssertUnwindSafe;
@@ -54,8 +53,7 @@ use super::fork::{self, Kept};
 /// two serve them a third slower.
 const WORKERS: usize = 4;
 
-/// The most threads that look names up at once: a lookup blocks its thread,
-/// and the ones past these wait their turn.
+/// Limit concurrent blocking work, including name lookups and local inference.
 const LOOKUPS: usize = 4;
 
 /// The most completions handed to Python under one hold of its lock.

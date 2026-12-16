@@ -922,6 +922,18 @@
     "transcribe": ["async def", "audio", "*", "language=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.stt.transcribe_cpp.TranscribeCppSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "model_path", "*", "backend='auto'", "language='auto'", "transcript_mode='clean'"],
+    "close": ["async def"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.teams.botframework.BotFrameworkTeams": {
     "__bases__": ["bases", "roomkit.providers.teams.base.TeamsProvider"],
     "__init__": ["def", "config", "*", "conversation_store=None"],

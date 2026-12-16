@@ -1,6 +1,7 @@
 //! Choose recognition and synthesis independently for the same voice channel.
 mod llama;
 mod local_text;
+mod transcribe;
 use super::{deepgram, profile::Profile};
 use roomkit::{
     ChannelError, VoiceChannelOptions,
@@ -82,6 +83,7 @@ pub(super) fn recognizer() -> Result<Arc<dyn SttProvider>, ChannelError> {
     match env::var("STT_PROVIDER").as_deref().unwrap_or("deepgram") {
         "sherpa-onnx" => super::sherpa::open(),
         "llamacpp" => llama::recognizer(),
+        "transcribe-cpp" => transcribe::recognizer(),
         "deepgram" => Ok(Arc::new(deepgram::open()?)),
         "meta" => Ok(Arc::new(super::diarization::recognizer()?)),
         "gradium" => {
@@ -102,7 +104,10 @@ pub(super) fn recognizer() -> Result<Arc<dyn SttProvider>, ChannelError> {
             );
             Ok(Arc::new(GradiumSttProvider::new(config)?))
         }
-        _ => Err("STT_PROVIDER must be meta, deepgram, gradium, sherpa-onnx or llamacpp".into()),
+        _ => Err(
+            "STT_PROVIDER must be meta, deepgram, gradium, sherpa-onnx, transcribe-cpp or llamacpp"
+                .into(),
+        ),
     }
 }
 
@@ -136,4 +141,19 @@ pub(super) fn synthesizer(name: &str) -> Result<Arc<dyn TtsProvider>, ChannelErr
                 .into(),
         ),
     }
+}
+
+pub(super) async fn check_model() -> Result<(), ChannelError> {
+    use roomkit::voice::{AudioChunk, SttAudio};
+    let provider = if env::var("STT_PROVIDER").as_deref() == Ok("transcribe-cpp") {
+        transcribe::recognizer()?
+    } else {
+        super::sherpa::open()?
+    };
+    provider.warmup().await?;
+    let silence = AudioChunk::new(vec![0; 64_000].into());
+    provider.transcribe(SttAudio::Chunk(silence), None).await?;
+    provider.close().await?;
+    println!("Local STT model loaded and decoded audio.");
+    Ok(())
 }

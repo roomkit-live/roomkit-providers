@@ -42,13 +42,15 @@ jobs:
           rust-toolchain: ${{ steps.toolchain.outputs.channel }}
           manylinux: "2_34"
           container: quay.io/pypa/manylinux_2_34_x86_64@sha256:834a2a31de5eabacd4411417b3bbc9fcb6ff9f959972711ab3b73355e7b0928d
-          docker-options: -e CFLAGS
+          docker-options: -e CFLAGS -e CXXFLAGS -e TRANSCRIBE_CMAKE_ARGS
           args: --locked --release --strip --auditwheel check --interpreter python3.12 --out dist
         env:
           # The container mounts the checkout at its host path. Map both Rust
-          # locations and the C sources compiled for the Opus codec.
+          # locations and native sources for Opus and transcribe.cpp.
           RUSTFLAGS: --remap-path-prefix=/root/.cargo=/cargo --remap-path-prefix=${{ github.workspace }}=/roomkit-providers
           CFLAGS: -ffile-prefix-map=/root/.cargo=/cargo -ffile-prefix-map=${{ github.workspace }}=/roomkit-providers
+          CXXFLAGS: -ffile-prefix-map=/root/.cargo=/cargo -ffile-prefix-map=${{ github.workspace }}=/roomkit-providers
+          TRANSCRIBE_CMAKE_ARGS: -DTRANSCRIBE_X86_CONSERVATIVE=ON
       - name: Normalize checkout paths in the wheel's bill of materials
         run: python scripts/wheel_paths.py dist/roomkit_providers-*.whl
       - name: Build the source distribution

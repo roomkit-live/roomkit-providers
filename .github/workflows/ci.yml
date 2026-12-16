@@ -47,6 +47,18 @@ jobs:
           cargo clean --locked -p sherpa-onnx-sys
       - run: make fmt-check clippy test doc
 
+  windows-stt:
+    name: Link embedded speech recognition on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      # Link the CPU recognizer with MSVC. The offline tests run on Linux.
+      - run: cargo test --locked --no-run -p roomkit-providers-transcribe-cpp
+
   python:
     name: Python ${{ matrix.python }} wheel and source distribution
     runs-on: ubuntu-latest
@@ -157,8 +169,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - name: Install ALSA and GLib development headers
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libglib2.0-dev
+      - name: Install ALSA, GLib and Vulkan build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libglib2.0-dev libvulkan-dev glslc spirv-headers
       - run: make msrv-toolchain msrv
 
   dependencies:

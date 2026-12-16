@@ -218,6 +218,9 @@
   "roomkit_providers.stt.parakeet": [
     "ParakeetMultitalkerSTTProvider"
   ],
+  "roomkit_providers.stt.transcribe_cpp": [
+    "TranscribeCppSTTProvider"
+  ],
   "roomkit_providers.teams.botframework": [
     "BotFrameworkTeams",
     "TeamsConfig",

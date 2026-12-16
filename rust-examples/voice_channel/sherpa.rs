@@ -60,16 +60,6 @@ pub(super) fn open() -> Result<Arc<dyn SttProvider>, ChannelError> {
     Err("build voice_channel with --features webrtc-aec,sherpa-onnx to use STT_PROVIDER=sherpa-onnx".into())
 }
 
-pub(super) async fn check_model() -> Result<(), ChannelError> {
-    use roomkit::voice::{AudioChunk, SttAudio};
-    let provider = open()?;
-    let silence = AudioChunk::new(vec![0; 64_000].into());
-    provider.transcribe(SttAudio::Chunk(silence), None).await?;
-    provider.close().await?;
-    println!("Local STT model loaded and decoded audio.");
-    Ok(())
-}
-
 #[cfg(all(test, feature = "sherpa-onnx"))]
 mod tests {
     use super::*;

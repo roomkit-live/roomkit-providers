@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [transcribe.cpp](crates/roomkit-providers-transcribe-cpp/README.md) runs
+  Cohere Transcribe 2 and Nano GGUFs in process in Rust and Python. Builds
+  include CPU support, Metal on Apple silicon and optional Vulkan on Linux
+  and Windows. The Rust headset example accepts `STT_PROVIDER=transcribe-cpp`.
+
 - Phonon, Pocket TTS, Sherpa-ONNX and llama.cpp now opt into RoomKit's
   sentence synthesis. The voice channel uses its approved sentences once
   and can wait for the whole reply with `TtsMode::Batch`. Applications

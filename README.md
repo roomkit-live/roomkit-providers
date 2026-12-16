@@ -253,6 +253,12 @@ For local speech synthesis, import `PhononTTSProvider` and `PhononTTSConfig` fro
 `roomkit_providers.tts.phonon`. [Phonon](crates/roomkit-providers-phonon/README.md)
 runs on the CPU and reuses RoomKit Assistant's French and English downloads.
 
+For embedded speech recognition in Rust and Python, use
+[transcribe.cpp](crates/roomkit-providers-transcribe-cpp/README.md) with a
+local Cohere Transcribe 2 or Nano GGUF. Import `TranscribeCppSTTProvider`
+from `roomkit_providers.stt.transcribe_cpp`. CPU is built in, Metal is
+enabled on Apple silicon and Vulkan is optional on Linux and Windows.
+
 For local speech recognition on Apple silicon, import `MLXAudioSTTProvider`
 from `roomkit_providers.stt.mlx_audio`. The [MLX Audio guide](crates/roomkit-providers-mlx-audio/README.md)
 covers Cohere Transcribe 2 and Nano, the isolated interpreter and automatic
@@ -433,6 +439,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization and WAV transcription |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
+| [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |
 | [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with automatic sentence delivery and 24 kHz audio in Rust and Python |
 | [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
@@ -667,6 +674,9 @@ Set `VOICE_OUTPUT_GAIN_DB=-6` to attenuate synthesized speech before it reaches 
 To hear the difference, run `--compare-output-gain new-file.wav` with the local Pocket model installed. The WAV plays one synthesis at its original level and again at −6 dB after a one-second pause.
 
 Run `--sample-local-tts output.wav` to hear the chosen voice say the same French sentence without opening the microphone.
+
+For local Cohere recognition, set `STT_PROVIDER=transcribe-cpp` and point
+`STT_MODEL` at a compatible GGUF. See the [build and device settings](crates/roomkit-providers-transcribe-cpp/README.md#build-and-select-a-device).
 
 For local French recognition, use `STT_PROVIDER=sherpa-onnx` with the
 [model selection and native build instructions](crates/roomkit-providers-sherpa-onnx/README.md#french-speech-recognition).

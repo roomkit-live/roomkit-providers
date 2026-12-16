@@ -66,6 +66,7 @@ mod sinch_sms;
 mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
+mod transcribe_cpp_stt;
 mod twilio_rcs;
 mod twilio_sms;
 mod uzu;
@@ -162,6 +163,7 @@ pub(crate) static BUZZ_VENDORS: &[BuzzEntries] =
 pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),
     super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),
+    super::stt::SttEntry::of::<transcribe_cpp_stt::TranscribeCpp>(),
 ];
 
 /// Speech synthesizers registered by the Python binding.

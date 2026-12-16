@@ -1,10 +1,10 @@
-name: Set up Slang for Uzu Vulkan builds
+name: Set up Vulkan builds for Uzu and transcribe.cpp
 description: Install the pinned Linux x86-64 shader compiler in the runner's temporary directory
 runs:
   using: composite
   steps:
     - shell: bash
-      run: sudo apt-get update && sudo apt-get install -y libasound2-dev libclang-dev
+      run: sudo apt-get update && sudo apt-get install -y libasound2-dev libclang-dev libvulkan-dev glslc spirv-headers
     - shell: bash
       working-directory: ${{ runner.temp }}
       run: |

@@ -522,6 +522,11 @@ types independently of speech recognition or a chat model.
 
 ## Local speech recognition
 
+Import `TranscribeCppSTTProvider` from `roomkit_providers.stt.transcribe_cpp`
+to run a local Cohere Transcribe 2 or Nano GGUF in the Python process.
+The [transcribe.cpp guide](../crates/roomkit-providers-transcribe-cpp/README.md)
+covers device selection, Vulkan builds and WAV transcription.
+
 The optional `parakeet` build exposes `roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider`. Give it the Multitalker TDT model directory and the Sortformer ONNX path. A voice channel with a local VAD submits each completed passage and publishes the words attributed to each speaker. Independent bindings have their own speaker labels. See the [provider guide](../crates/roomkit-providers-nemotron/README.md#python) for installation and a channel example.
 
 ## Local speech synthesis

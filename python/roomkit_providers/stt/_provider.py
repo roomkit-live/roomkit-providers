@@ -124,3 +124,24 @@ class WorkerProvider[C: Config](Provider[C]):
                 timeout_seconds=timeout_seconds,
             )
         )
+
+
+class EmbeddedProvider[C: Config](Provider[C]):
+    """A native recognizer loading a single local model file."""
+
+    def __init__(
+        self,
+        model_path: str | Path,
+        *,
+        backend: str = "auto",
+        language: str = "auto",
+        transcript_mode: Literal["clean", "verbatim"] = "clean",
+    ) -> None:
+        self._configure(
+            self._config(
+                model_path=str(model_path),
+                backend=backend,
+                language=language,
+                transcript_mode=transcript_mode,
+            )
+        )
