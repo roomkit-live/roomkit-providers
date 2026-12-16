@@ -5680,6 +5680,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-jev"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest 0.13.5",
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "roomkit-providers-system-one",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-llamacpp"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -5835,6 +5849,7 @@ dependencies = [
  "roomkit-providers-discord",
  "roomkit-providers-elasticemail",
  "roomkit-providers-gemini",
+ "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
  "roomkit-providers-messenger",
  "roomkit-providers-mistral",
@@ -5847,6 +5862,7 @@ dependencies = [
  "roomkit-providers-python-forms",
  "roomkit-providers-sendgrid",
  "roomkit-providers-sinch",
+ "roomkit-providers-system-one",
  "roomkit-providers-teams",
  "roomkit-providers-telegram",
  "roomkit-providers-telnyx",
@@ -5915,9 +5931,13 @@ dependencies = [
 name = "roomkit-providers-system-one"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "reqwest 0.13.5",
  "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

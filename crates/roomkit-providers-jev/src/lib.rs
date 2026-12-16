@@ -97,7 +97,7 @@ impl Classifier for JevClassifier {
                 .filter(|name| !name.is_empty())
                 .unwrap_or(&client.model);
             // Both the request and its answer must refer to the same questions across the await.
-            let asked: Questions = questions.iter().collect();
+            let asked = roomkit_providers_client::decisions::snapshot(questions);
             let body = protocol::request("Jev", model, &state.snapshot(), &asked)?;
             let response = tokio::time::timeout(self.timeout, client.send(&body))
                 .await

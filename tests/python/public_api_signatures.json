@@ -32,6 +32,48 @@
   "roomkit_providers.buzz.relay.parse_buzz_reaction": {
     "__call__": ["def", "event"]
   },
+  "roomkit_providers.classifiers.Answer": {
+    "__members__": ["union", "<class 'roomkit.classifiers.base.YesNoAnswer'>", "<class 'roomkit.classifiers.base.ChoiceAnswer'>", "<class 'roomkit.classifiers.base.ScoreAnswer'>"]
+  },
+  "roomkit_providers.classifiers.Question": {
+    "__members__": ["union", "<class 'roomkit.classifiers.base.YesNoQuestion'>", "<class 'roomkit.classifiers.base.ChoiceQuestion'>", "<class 'roomkit.classifiers.base.ScoreQuestion'>"]
+  },
+  "roomkit_providers.classifiers.State": {
+    "__members__": ["union", "<class 'str'>", "collections.abc.Mapping[str, typing.Any]", "list[typing.Any]"]
+  },
+  "roomkit_providers.classifiers.gemini.GeminiClassifier": {
+    "__bases__": ["bases", "roomkit.classifiers.base.Classifier"],
+    "__init__": ["def", "api_key=None", "*", "model=None", "timeout=3.0", "client=None"],
+    "classify": ["async def", "state", "questions"],
+    "classify_content": ["async def", "content", "questions"],
+    "close": ["async def"]
+  },
+  "roomkit_providers.classifiers.jev.JevClassifier": {
+    "__bases__": ["bases", "roomkit.classifiers.base.Classifier"],
+    "__init__": ["def", "api_key=None", "*", "model=None", "timeout=3.0", "client=None"],
+    "classify": ["async def", "state", "questions"],
+    "close": ["async def"]
+  },
+  "roomkit_providers.classifiers.llamacpp.LlamaCppClassifier": {
+    "__bases__": ["bases", "roomkit.classifiers.base.Classifier"],
+    "__init__": ["def", "config", "*", "timeout=30.0"],
+    "classify": ["async def", "state", "questions"],
+    "close": ["async def"],
+    "start": ["async def"]
+  },
+  "roomkit_providers.classifiers.openai.OpenAIClassifier": {
+    "__bases__": ["bases", "roomkit.classifiers.base.Classifier"],
+    "__init__": ["def", "api_key=None", "*", "model=None", "timeout=3.0", "client=None"],
+    "classify": ["async def", "state", "questions"],
+    "classify_content": ["async def", "content", "questions"],
+    "close": ["async def"]
+  },
+  "roomkit_providers.classifiers.system_one.SystemOneClassifier": {
+    "__bases__": ["bases", "roomkit.classifiers.base.Classifier"],
+    "__init__": ["def", "base_url=None", "*", "model=None", "api_key=None", "timeout=10.0", "client=None"],
+    "classify": ["async def", "state", "questions"],
+    "close": ["async def"]
+  },
   "roomkit_providers.discord.DiscordMessage": {
     "__init__": ["def", "id", "content", "author", "channel", "guild", "attachments", "reference"]
   },

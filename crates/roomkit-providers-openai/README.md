@@ -4,6 +4,10 @@ The OpenAI model provider of RoomKit Providers.
 
 **Early development.** The crate holds today:
 
+- `OpenAiClassifier` answers typed RoomKit questions on `/v1/decisions`
+  with `gpt-6-luna` by default. Use `OpenAiClassifierOptions` for the model,
+  timeout or a shared `OpenAiDecisionClient`. See the
+  [classifier examples](../../README.md#decision-classifiers).
 - `OpenAi`, a provider for OpenAI's Chat Completions, for its Responses
   API and for the servers that speak either behind a base URL. It answers a request whole
   (`generate`), as a stream of events (`generate_structured_stream`) or of

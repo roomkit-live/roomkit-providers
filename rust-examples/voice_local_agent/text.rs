@@ -11,7 +11,7 @@ use std::{
 use tokio::sync::mpsc;
 
 pub(super) async fn run() -> Result<(), ChannelError> {
-    let room = Conversation::open(Assistant::from_env()?, ChannelType::CLI).await?;
+    let room = Conversation::open(Assistant::from_env().await?, ChannelType::CLI).await?;
     println!("Type a turn on each line. Press Ctrl+D or Ctrl+C to quit.");
     let result = tokio::select! {
         result = read_turns(&room) => result,

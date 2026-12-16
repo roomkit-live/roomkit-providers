@@ -264,7 +264,7 @@ impl Gemini {
 }
 
 /// The client of a provider: no try again, as the SDK takes none.
-fn client(timeouts: Timeouts) -> Result<Client, Failure> {
+pub(crate) fn client(timeouts: Timeouts) -> Result<Client, Failure> {
     Client::new(Settings {
         timeouts,
         max_retries: 0,

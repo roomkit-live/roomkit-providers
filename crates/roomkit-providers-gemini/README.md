@@ -2,6 +2,10 @@
 
 The Gemini model provider of RoomKit Providers, on Google's Developer API.
 
+- `GeminiClassifier` answers typed RoomKit questions on `/v1beta/decisions`
+  with `gemini-decision-2` by default. Use `GeminiClassifierOptions` for the model,
+  timeout or a shared `GeminiDecisionClient`. See the
+  [classifier examples](../../README.md#decision-classifiers).
 - `Gemini`, a provider for Gemini's models: Python's `GeminiAIProvider`. It
   answers a request whole (`generate`), as a stream of events
   (`generate_structured_stream`) or of text (`generate_stream`), and lists

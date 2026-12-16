@@ -49,6 +49,7 @@ pub mod catalogue;
 pub mod chat;
 mod client;
 mod credential;
+pub mod decisions;
 pub mod delivery;
 pub mod email;
 pub mod endpoint;

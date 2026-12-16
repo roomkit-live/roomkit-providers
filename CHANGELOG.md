@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust and Python support Gemini Decision 2, OpenAI Decisions and System One
+  servers, including NVIDIA Nemotron 3.5 Decision. Python also exposes the
+  Rust Jev and llama.cpp classifiers. Rust adds a schema-based LLM classifier.
+  Both voice examples accept the same `CLASSIFIER` settings.
+
 - Python applications can now manage Mirai checkpoints with
   `Uzu.managed_models()`, `install_model()` and `remove_model()`. Transfers
   report byte counts and can be cancelled and resumed. Set

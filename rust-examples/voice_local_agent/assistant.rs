@@ -11,7 +11,6 @@ use roomkit_ai::{
     ClassifierSpeakPolicyOptions, SpeakPolicy, classifiers::Questions,
 };
 use roomkit_providers_anthropic::{Anthropic, AnthropicConfig};
-use roomkit_providers_jev::{JevClassifier, JevClassifierOptions};
 use std::{env, path::Path, sync::Arc};
 
 pub(super) enum Assistant<P> {
@@ -24,16 +23,10 @@ pub(super) enum Assistant<P> {
 }
 
 impl Assistant<Anthropic> {
-    pub(super) fn from_env() -> Result<Self, ChannelError> {
-        let classifier = setting("CLASSIFIER")?;
-        if classifier.as_deref().is_some_and(|name| name != "jev") {
-            return Err(
-                "set CLASSIFIER=jev to enable the speaking policy, or leave it unset".into(),
-            );
-        }
+    pub(super) async fn from_env() -> Result<Self, ChannelError> {
         if let Some(path) = setting("MODEL_ROUTING_CONFIG")? {
             let (models, instructions) = RoutingConfig::read(Path::new(&path))?;
-            return Self::routed(models, instructions);
+            return Self::routed(models, instructions).await;
         }
         let key = env::var("ANTHROPIC_API_KEY")?;
         let make_model = |name: String| Anthropic::new(AnthropicConfig::new(key.clone(), name));
@@ -45,17 +38,20 @@ impl Assistant<Anthropic> {
                 simple: Arc::new(simple),
                 complex: Arc::new(make_model(name)?),
             };
-            return Self::routed(models, DEFAULT_INSTRUCTIONS.into());
+            return Self::routed(models, DEFAULT_INSTRUCTIONS.into()).await;
         }
         println!(
             "LLM: {} (requested reasoning effort: {REASONING_EFFORT})",
             simple.model_name()
         );
-        let policy = classifier.map(|_| policy(jev()?, None)).transpose()?;
+        let policy = crate::classifier::selected(false)
+            .await?
+            .map(|c| policy(c, None))
+            .transpose()?;
         Ok(Self::Fixed(simple, policy))
     }
 
-    fn routed(models: Models, instructions: String) -> Result<Self, ChannelError> {
+    async fn routed(models: Models, instructions: String) -> Result<Self, ChannelError> {
         println!(
             "Routing | simple: {} {} | complex: {} {} | reasoning effort: {}",
             models.simple.dyn_name(),
@@ -70,15 +66,11 @@ impl Assistant<Anthropic> {
         Ok(Self::Routed {
             models,
             instructions,
-            classifier: jev()?,
+            classifier: crate::classifier::selected(true)
+                .await?
+                .ok_or("model routing needs a classifier")?,
         })
     }
-}
-
-fn jev() -> Result<Arc<dyn Classifier>, ChannelError> {
-    let classifier = JevClassifier::new(None, JevClassifierOptions::default())?;
-    println!("Speaking policy | Jev | listening for Claude");
-    Ok(Arc::new(classifier))
 }
 
 fn setting(name: &str) -> Result<Option<String>, ChannelError> {

@@ -7000,6 +7000,7 @@ dependencies = [
  "roomkit-providers-sherpa-onnx",
  "roomkit-providers-smart-turn",
  "roomkit-providers-sqlite",
+ "roomkit-providers-system-one",
  "roomkit-providers-webrtc",
  "roomkit-providers-websocket",
  "roomkit-realtime",
@@ -7483,9 +7484,13 @@ dependencies = [
 name = "roomkit-providers-system-one"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "reqwest 0.13.5",
  "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

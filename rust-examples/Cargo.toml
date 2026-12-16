@@ -68,6 +68,7 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 bytes = { workspace = true }
 roomkit-providers-llamacpp = { path = "../crates/roomkit-providers-llamacpp", features = ["voice"] }
 roomkit-providers-jev = { path = "../crates/roomkit-providers-jev" }
+roomkit-providers-system-one = { path = "../crates/roomkit-providers-system-one" }
 roomkit-providers-meta = { path = "../crates/roomkit-providers-meta" }
 roomkit-providers-deepgram = { path = "../crates/roomkit-providers-deepgram" }
 roomkit-providers-elevenlabs = { path = "../crates/roomkit-providers-elevenlabs" }
@@ -98,6 +99,10 @@ path = "anthropic_agent.rs"
 [[example]]
 name = "ai_response_schema"
 path = "ai_response_schema.rs"
+
+[[example]]
+name = "decisions"
+path = "decisions.rs"
 
 [[example]]
 name = "agent_fallback"

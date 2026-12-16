@@ -7,6 +7,8 @@
 //! - [`GeminiConfig`]: what the provider is configured with, the
 //!   `GeminiConfig` of `RoomKit`'s Python implementation: the same names,
 //!   the same defaults and the same JSON form.
+//! - [`GeminiClassifier`]: typed judgments on the Decisions API, using
+//!   Gemini Decision 2 by default.
 //! - [`GeminiVertex`]: the same models on Vertex AI, in a Google Cloud
 //!   project's region, as a service account: Python's
 //!   `GeminiVertexProvider`, configured with [`GeminiVertexConfig`].
@@ -35,6 +37,7 @@
 #![forbid(unsafe_code)]
 
 mod config;
+mod decisions;
 mod endpoint;
 mod failure;
 mod folding;
@@ -51,6 +54,7 @@ mod stream;
 mod vertex;
 
 pub use config::GeminiConfig;
+pub use decisions::{GeminiClassifier, GeminiClassifierOptions, GeminiDecisionClient};
 pub use images::{GeminiImage, GeminiImageConfig};
 pub use provider::Gemini;
 #[cfg(feature = "replay")]
