@@ -2,67 +2,37 @@
 use super::Webcam;
 use super::snapshot::Snapshot;
 
-use roomkit::{
-    AttachChannelOptions, ChannelError, RoomKit, VideoChannel, VideoChannelOptions,
-    model::{ChannelId, Metadata, ParticipantId, RoomId},
-    tools::fence,
-    video::{VideoJoinOptions, VisionProvider},
+use roomkit::{ChannelError, model::Metadata, tools::fence, video::VisionProvider};
+use roomkit_ai::{
+    AiContentPart, AiContext, AiMessage, AiProvider, AiRole, AiTextPart, AiTool, Tool, ToolEntry,
+    ToolError, ToolFuture, ToolResult,
 };
-use roomkit_ai::{AiTool, Tool, ToolEntry, ToolError, ToolFuture, ToolResult};
 use roomkit_providers_llamacpp::{LlamaCpp, LlamaCppConfig};
-use roomkit_providers_local_video::{LocalVideoBackend, LocalVideoOptions};
+use roomkit_tools_desktop::LocalDesktop;
 use serde_json::json;
 use std::{env, sync::Arc, time::Instant};
 
 const DEFAULT_MODEL: &str = "Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M";
 const TOOL: &str = "describe_webcam";
 
-pub(super) async fn connect(kit: &RoomKit, room: &RoomId) -> Result<Webcam, ChannelError> {
+pub(super) async fn connect() -> Result<Webcam, ChannelError> {
     let device = match env::var("WEBCAM_DEVICE") {
         Err(env::VarError::NotPresent) => 0,
         value => value?.parse::<u32>()?,
     };
-    let camera = Arc::new(LocalVideoBackend::new(LocalVideoOptions {
-        device,
-        ..Default::default()
-    })?);
-    let id = ChannelId::new("webcam")?;
-    let channel = VideoChannel::new(
-        id.clone(),
-        Arc::<LocalVideoBackend>::clone(&camera),
-        VideoChannelOptions::default(),
-    );
-    kit.register_channel(channel.clone())?;
-    kit.attach_channel(room, &id, AttachChannelOptions::default())
-        .await?;
-    let session = kit
-        .join(
-            room,
-            &id,
-            VideoJoinOptions {
-                participant_id: Some(ParticipantId::new("caller")?),
-                ..Default::default()
-            },
-        )
-        .await?;
-    let snapshot = Snapshot::new(&channel, camera, Arc::clone(&session));
-    let vision = local_vision()?;
+    let snapshot = Arc::new(Snapshot::new(Arc::new(LocalDesktop::new()), device));
+    let vision = Arc::new(local_vision()?);
     vision.warmup().await?;
     println!(
-        "Webcam {device} | the assistant can request a fresh frame. Only descriptions go to the chat model."
+        "Webcam {device} | RoomKit Tools camera_capture | only descriptions go to the chat model."
     );
-    let vision: Arc<dyn VisionProvider> = Arc::new(vision);
     let tool = ToolEntry::Tool(Arc::new(Describe {
         snapshot,
         vision: Arc::clone(&vision),
         definition: definition()?,
         language: env::var("STT_LANGUAGE").ok(),
     }));
-    Ok(Webcam {
-        session,
-        tool,
-        vision,
-    })
+    Ok(Webcam { tool, vision })
 }
 
 fn local_vision() -> Result<LlamaCpp, ChannelError> {
@@ -112,7 +82,7 @@ fn definition() -> Result<AiTool, ChannelError> {
 #[derive(Clone)]
 struct Describe {
     snapshot: Arc<Snapshot>,
-    vision: Arc<dyn VisionProvider>,
+    vision: Arc<LlamaCpp>,
     definition: AiTool,
     language: Option<String>,
 }
@@ -131,27 +101,38 @@ impl Tool for Describe {
             let prompt = visual_query(&arguments, tool.language.as_deref())?;
             let started = Instant::now();
             println!("Webcam | capturing one view");
-            let frame = tool.snapshot.take().await.map_err(|err| {
-                println!("Webcam | capture failed: {err}");
-                ToolError::failed("No webcam frame available. Tell the caller.")
+            let image = tool.snapshot.take().await.inspect_err(|err| {
+                println!("Webcam | camera_capture failed: {err}");
             })?;
             let captured = started.elapsed();
             let analysis = Instant::now();
+            // camera_capture already prepared a JPEG. Send it directly to
+            // the local vision model without decoding and encoding it again.
+            let question = AiMessage::new(
+                AiRole::User,
+                vec![
+                    AiContentPart::Text(AiTextPart::new(prompt)),
+                    AiContentPart::Image(image),
+                ],
+            );
             let result = tool
                 .vision
-                .analyze_frame(&frame, Some(&prompt), None)
+                .generate(&AiContext {
+                    messages: vec![question],
+                    temperature: 0.3,
+                    ..Default::default()
+                })
                 .await
-                .map_err(|err| vision_failure(err.as_ref()))?;
-            if result.description.trim().is_empty() {
+                .map_err(|err| vision_failure(&err))?;
+            if !result.tool_calls.is_empty() || result.content.trim().is_empty() {
                 return Err(ToolError::failed("The camera returned no description."));
             }
             println!(
-                "Webcam | frame {} | capture {} ms | vision {} ms",
-                frame.sequence,
+                "Webcam | capture {} ms | vision {} ms",
                 captured.as_millis(),
                 analysis.elapsed().as_millis()
             );
-            Ok(ToolResult::Text(fence("vision", &result.description)))
+            Ok(ToolResult::Text(fence("vision", result.content.trim())))
         })
     }
 }

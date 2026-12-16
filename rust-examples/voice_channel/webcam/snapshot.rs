@@ -1,179 +1,147 @@
-//! Open only for a snapshot. Keep the release path alive if the caller interrupts.
-use roomkit::{
-    ChannelError, VideoChannel,
-    video::{VideoFrame, VideoSession, VideoSessionState},
-};
-use roomkit_providers_local_video::LocalVideoBackend;
-use std::{sync::Arc, time::Duration};
-use tokio::sync::{Mutex, broadcast, oneshot};
+//! Only the host selects the camera. RoomKit Tools owns capture and cleanup.
+use roomkit_ai::{AiImagePart, ToolError};
+use roomkit_tools_desktop::{CameraCaptureInput, CameraCaptureTool, DesktopBackend};
+use std::sync::Arc;
+use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 
 pub(super) struct Snapshot {
-    backend: Arc<LocalVideoBackend>,
-    session: Arc<VideoSession>,
-    frames: broadcast::Sender<VideoFrame>,
+    backend: Arc<dyn DesktopBackend>,
+    device: u32,
     active: Mutex<()>,
 }
 
 impl Snapshot {
-    pub(super) fn new(
-        channel: &VideoChannel,
-        backend: Arc<LocalVideoBackend>,
-        session: Arc<VideoSession>,
-    ) -> Arc<Self> {
-        let frames = broadcast::Sender::new(1);
-        let sender = frames.clone();
-        let source = Arc::downgrade(&session);
-        channel.add_media_tap(Arc::new(move |current, frame| {
-            if source.ptr_eq(&Arc::downgrade(&current)) {
-                drop(sender.send(frame));
-            }
-        }));
-        Arc::new(Self {
+    pub(super) fn new(backend: Arc<dyn DesktopBackend>, device: u32) -> Self {
+        Self {
             backend,
-            session,
-            frames,
+            device,
             active: Mutex::new(()),
-        })
+        }
     }
 
-    pub(super) async fn take(self: &Arc<Self>) -> Result<VideoFrame, ChannelError> {
-        let camera = Arc::clone(self);
-        let (tx, rx) = oneshot::channel();
-        // A cancelled tool drops rx. The worker still stops the camera, even
-        // if the cancellation happens after start_capture returned.
-        tokio::spawn(async move {
-            let Ok(_active) = camera.active.try_lock() else {
-                drop(tx.send(Err("a snapshot is in progress".into())));
-                return;
-            };
-            if let Err(err) = capture_and_stop(
-                tx,
-                camera.capture(),
-                camera.backend.stop_capture(&camera.session),
+    pub(super) async fn take(&self) -> Result<AiImagePart, ToolError> {
+        let _active = self
+            .active
+            .try_lock()
+            .map_err(|_| ToolError::failed("A webcam capture is already in progress."))?;
+        let cancel = CancellationToken::new();
+        let _cancel_on_drop = cancel.clone().drop_guard();
+        // Linux indices refer to device nodes, including gaps for metadata devices.
+        #[cfg(target_os = "linux")]
+        let camera = format!("/dev/video{}", self.device);
+        #[cfg(not(target_os = "linux"))]
+        let camera = self.camera_id(&cancel).await?;
+        let result = CameraCaptureTool::new(Arc::clone(&self.backend))
+            .call(
+                CameraCaptureInput {
+                    camera: Some(camera),
+                },
+                &cancel,
             )
             .await
-            {
-                println!("Webcam | capture or release failed after cancellation: {err}");
-            }
-        });
-        rx.await?
+            .map_err(|error| ToolError::failed(error.to_string()))?;
+        let image = result.data.image;
+        Ok(AiImagePart {
+            url: image.data_url(),
+            mime_type: Some(image.mime_type.as_str().to_owned()),
+        })
     }
 
-    async fn capture(&self) -> Result<VideoFrame, ChannelError> {
-        let mut frames = self.frames.subscribe();
-        let mut state = self.session.state.subscribe();
-        self.backend.start_capture(&self.session).await?;
-        tokio::select! {
-            biased;
-            _ = state.wait_for(|s| *s == VideoSessionState::Ended) => Err("camera disconnected".into()),
-            frame = exposed_frame(&mut frames) => frame,
-        }
-    }
-}
-
-async fn capture_and_stop(
-    mut reply: oneshot::Sender<Result<VideoFrame, ChannelError>>,
-    capture: impl Future<Output = Result<VideoFrame, ChannelError>>,
-    stop: impl Future<Output = Result<(), ChannelError>>,
-) -> Result<(), ChannelError> {
-    let shot = tokio::select! {
-        biased;
-        () = reply.closed() => return stop.await,
-        result = tokio::time::timeout(Duration::from_secs(8), capture) =>
-            result.unwrap_or_else(|_| Err("webcam capture timed out".into())),
-    };
-    // The receiver may have closed while the driver was stopping.
-    if let Err(Err(err)) = reply.send(stop.await.and(shot)) {
-        return Err(err);
-    }
-    Ok(())
-}
-
-// Match the Python webcam tool's five warmup frames for auto-exposure.
-async fn exposed_frame(
-    frames: &mut broadcast::Receiver<VideoFrame>,
-) -> Result<VideoFrame, ChannelError> {
-    let mut warmup = 5;
-    loop {
-        match frames.recv().await {
-            Ok(frame) if warmup == 0 => return Ok(frame),
-            Ok(_) => warmup -= 1,
-            Err(broadcast::error::RecvError::Lagged(_)) => {}
-            Err(broadcast::error::RecvError::Closed) => return Err("camera channel closed".into()),
-        }
+    #[cfg(not(target_os = "linux"))]
+    async fn camera_id(&self, cancel: &CancellationToken) -> Result<String, ToolError> {
+        use roomkit_tools_desktop::{CameraListInput, CameraListTool};
+        let list = CameraListTool::new(Arc::clone(&self.backend))
+            .call(CameraListInput {}, cancel)
+            .await
+            .map_err(|error| ToolError::failed(error.to_string()))?;
+        list.data
+            .cameras
+            .into_iter()
+            .nth(self.device as usize)
+            .map(|camera| camera.id)
+            .ok_or_else(|| ToolError::failed("The selected camera is not connected."))
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
-    use roomkit::video::VideoFrameOptions;
+    use roomkit_tools_desktop::{CameraCaptureResult, DesktopFuture};
+    use tokio::sync::mpsc;
 
-    #[tokio::test]
-    async fn every_request_waits_for_fresh_frames_after_exposure() -> Result<(), ChannelError> {
-        let frames = broadcast::Sender::new(8);
-        for start in [0, 6] {
-            let mut input = frames.subscribe();
-            for sequence in start..start + 6 {
-                frames.send(VideoFrame::new(
-                    vec![0; 3].into(),
-                    VideoFrameOptions {
-                        width: 1,
-                        height: 1,
-                        codec: "raw_rgb24".into(),
-                        sequence,
-                        ..Default::default()
-                    },
-                )?)?;
+    #[derive(Debug)]
+    struct Camera {
+        pending: mpsc::Sender<CancellationToken>,
+        photo: fn() -> DesktopFuture<'static, CameraCaptureResult>,
+    }
+
+    impl DesktopBackend for Camera {
+        fn capture_camera<'a>(
+            &'a self,
+            args: CameraCaptureInput,
+            cancel: &'a CancellationToken,
+        ) -> DesktopFuture<'a, CameraCaptureResult> {
+            assert_eq!(args.camera.as_deref(), Some("/dev/video2"));
+            if self.pending.try_send(cancel.clone()).is_ok() {
+                return Box::pin(std::future::pending());
             }
-            assert_eq!(exposed_frame(&mut input).await?.sequence, start + 5);
+            (self.photo)()
         }
-        let mut input = frames.subscribe();
-        drop(frames);
-        assert!(exposed_frame(&mut input).await.is_err());
-        Ok(())
     }
 
     #[tokio::test]
-    async fn interruption_during_capture_still_releases_the_device() {
-        let (tx, rx) = oneshot::channel();
-        let (opened, ready) = oneshot::channel();
-        let mut stopped = false;
-        let worker = capture_and_stop(
-            tx,
-            async {
-                opened.send(()).unwrap();
-                std::future::pending().await
+    async fn cancelling_capture_releases_the_camera_for_the_next_question() {
+        let (sender, mut receiver) = mpsc::channel(1);
+        let camera = Camera {
+            pending: sender,
+            photo: || {
+                Box::pin(async {
+                    Ok(serde_json::from_value(serde_json::json!({
+                        "text": "Photo",
+                        "data": {
+                            "camera": "Camera", "original_width": 1, "original_height": 1,
+                            "width": 1, "height": 1, "resized": false,
+                            "image": {"mime_type": "image/jpeg", "base64": "AQID"}
+                        }
+                    }))
+                    .unwrap())
+                })
             },
-            async {
-                stopped = true;
-                Ok(())
-            },
-        );
-        let (result, ()) = tokio::join!(worker, async {
-            ready.await.unwrap();
-            drop(rx);
-        });
-        result.unwrap();
-        assert!(stopped);
+        };
+        let snapshot = Snapshot::new(Arc::new(camera), 2);
+        let mut capture = Box::pin(snapshot.take());
+        assert!(futures_util::poll!(capture.as_mut()).is_pending());
+        let token = receiver.try_recv().unwrap();
+        assert!(!token.is_cancelled());
+        assert!(snapshot.take().await.is_err());
+        drop(capture);
+        assert!(token.is_cancelled());
+        drop(receiver);
+        let image = snapshot.take().await.unwrap();
+        assert_eq!(image.mime_type.as_deref(), Some("image/jpeg"));
+        assert_eq!(image.url, "data:image/jpeg;base64,AQID");
     }
 
-    #[tokio::test]
-    async fn release_failure_survives_cancellation_before_or_during_stop() {
-        let (tx, rx) = oneshot::channel();
-        drop(rx);
-        let stopped = capture_and_stop(tx, std::future::pending(), async {
-            Err("driver timeout".into())
-        })
-        .await;
-        assert_eq!(stopped.unwrap_err().to_string(), "driver timeout");
+    #[derive(Debug)]
+    struct Unavailable;
+    impl DesktopBackend for Unavailable {}
 
-        let (tx, rx) = oneshot::channel();
-        let stopped = capture_and_stop(tx, async { Err("no frame".into()) }, async {
-            drop(rx);
-            Err("driver timeout".into())
-        })
-        .await;
-        assert_eq!(stopped.unwrap_err().to_string(), "driver timeout");
+    #[tokio::test]
+    async fn capture_failure_preserves_the_tools_explanation_for_the_model() {
+        let expected = CameraCaptureTool::new(Arc::new(Unavailable))
+            .call(
+                CameraCaptureInput {
+                    camera: Some("/dev/video2".into()),
+                },
+                &CancellationToken::new(),
+            )
+            .await
+            .unwrap_err();
+        let snapshot = Snapshot::new(Arc::new(Unavailable), 2);
+        let Err(ToolError::Failed(message)) = snapshot.take().await else {
+            panic!("the model should receive the capture failure");
+        };
+        assert_eq!(message, expected.to_string());
     }
 }

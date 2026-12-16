@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Rust `voice_channel --webcam` example now takes photos with RoomKit
+  Tools' `camera_capture`. It passes camera errors to the assistant so it
+  can explain when another application has the camera open. Linux requires
+  FFmpeg on `PATH`.
+
 - The Rust voice channel now groups model fragments into sentences even
   without a hook or sentence limit. This removes pauses between words with
   sentence-based TTS. Native streaming providers receive those sentences on

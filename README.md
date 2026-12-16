@@ -545,11 +545,15 @@ camera index (default 0). Press Ctrl+C to end the call.
 
 `--webcam` lets the chat model call `describe_webcam` without further
 confirmation. The model is instructed to use it only for explicit visual
-questions. On each call the video channel opens the camera, skips five frames
-for exposure, takes one frame and releases the camera before inference.
-The example keeps images in memory. Only the local vision model receives the
-image. The chat model receives the description, including when you select a
-hosted chat service.
+questions. Each call uses `camera_capture` from `roomkit-tools-desktop` to
+take a fresh photo. Only the local vision model receives the image. The chat
+model receives a description or a capture error, even with a hosted chat
+service. If another app holds the camera, release it there and ask again
+during the same call.
+
+On Linux, install FFmpeg on `PATH`. The tool captures from `/dev/videoN`
+and removes its temporary image after reading it. This one-shot capture
+does not require the Nokhwa stream used by the standalone `webcam` example.
 
 Omit both vision paths to let llama.cpp load
 `Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M`. The first run may download model
