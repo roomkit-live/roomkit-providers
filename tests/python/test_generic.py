@@ -201,6 +201,7 @@ SHARED_CLASSES = {
     "Provider": "_provider",
     "WorkerProvider": "_provider",
     "LocalModel": "_provider",
+    "ManagedModel": "_provider",
     "ManagedServer": "_provider",
     "ModelLibrary": "_provider",
     "Endpoint": "_provider",
@@ -750,6 +751,8 @@ class GenericTests(unittest.TestCase):
                         for node in tree.body
                     ):
                         expected.add(f"_provider.{mixin}")
+                if "_provider.ModelLibrary" in expected:
+                    expected.add("_provider.ManagedModel")
                 if any(
                     isinstance(node, ast.ClassDef)
                     and any(isinstance(base, ast.Name) and base.id == "Api" for base in node.bases)

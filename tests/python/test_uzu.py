@@ -29,7 +29,7 @@ from roomkit.providers.ai import (
     StreamThinkingDelta,
 )
 from roomkit_providers import _native
-from roomkit_providers.llm.uzu import Uzu, UzuConfig
+from roomkit_providers.llm.uzu import ManagedModel, Uzu, UzuConfig
 
 SUPPORTED_HOST = "uzu-vulkan" in _native._engines or (
     sys.platform == "darwin"
@@ -184,6 +184,7 @@ class UzuInferenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_model_management_and_explicit_download_policy(self) -> None:
         models = await self.provider.managed_models()
         model = next(m for m in models if m.id == self.provider.model_name)
+        self.assertIsInstance(model, ManagedModel)
         self.assertTrue(model.installed)
         report = Mock()
         await self.provider.install_model(model.id, model.revision, report)

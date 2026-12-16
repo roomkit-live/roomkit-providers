@@ -654,6 +654,10 @@
     "__init__": ["def", "*", "api_key=None", "base_url='https://dashscope-intl.aliyuncs.com/compatible-mode/v1'", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None", "enable_thinking=None"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.llm.uzu.ManagedModel": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "id", "revision", "aliases", "bytes", "quantization", "installed", "context_window", "capabilities"]
+  },
   "roomkit_providers.llm.uzu.Uzu": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
     "__init__": ["def", "config"],

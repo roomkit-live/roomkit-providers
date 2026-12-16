@@ -14,8 +14,9 @@ User-visible changes in the Python package and Rust workspace.
   Both voice examples accept the same `CLASSIFIER` settings.
 
 - Python applications can now manage Mirai checkpoints with
-  `Uzu.managed_models()`, `install_model()` and `remove_model()`. Transfers
-  report byte counts and can be cancelled and resumed. Set
+  `Uzu.managed_models()`, `install_model()` and `remove_model()`. Import
+  `ManagedModel` from `roomkit_providers.llm.uzu` to annotate catalogue entries.
+  Transfers report byte counts and can be cancelled and resumed. Set
   `UzuConfig(download_missing=False)` to require explicit installation.
   `prepare_model()` loads the selected model and returns its capabilities
   before the first turn.

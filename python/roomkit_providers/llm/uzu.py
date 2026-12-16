@@ -3,9 +3,9 @@
 from pydantic import Field, field_validator
 
 from ._config import Config
-from ._provider import ModelLibrary, Provider
+from ._provider import ManagedModel, ModelLibrary, Provider
 
-__all__ = ["Uzu", "UzuConfig"]
+__all__ = ["ManagedModel", "Uzu", "UzuConfig"]
 
 
 class UzuConfig(Config, vendor="uzu"):

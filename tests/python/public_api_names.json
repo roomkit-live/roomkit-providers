@@ -155,6 +155,7 @@
     "QwenConfig"
   ],
   "roomkit_providers.llm.uzu": [
+    "ManagedModel",
     "Uzu",
     "UzuConfig"
   ],
