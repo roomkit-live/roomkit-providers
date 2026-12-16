@@ -61,6 +61,13 @@
     "close": ["async def"],
     "start": ["async def"]
   },
+  "roomkit_providers.classifiers.mlx.MLXClassifier": {
+    "__bases__": ["bases", "roomkit.classifiers.base.Classifier"],
+    "__init__": ["def", "model_dir", "python_executable", "*", "timeout=60.0"],
+    "classify": ["async def", "state", "questions"],
+    "close": ["async def"],
+    "start": ["async def"]
+  },
   "roomkit_providers.classifiers.openai.OpenAIClassifier": {
     "__bases__": ["bases", "roomkit.classifiers.base.Classifier"],
     "__init__": ["def", "api_key=None", "*", "model=None", "timeout=3.0", "client=None"],

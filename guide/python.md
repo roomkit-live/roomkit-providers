@@ -501,6 +501,25 @@ is `Anthropic`. What is Anthropic's own:
 - **The `anthropic` SDK is not needed.** The provider runs without
   RoomKit's `anthropic` extra.
 
+## Decision classifiers
+
+Build the wheel from this checkout for the latest [decision providers](../README.md#decision-classifiers).
+Use RoomKit's own `YesNoQuestion`, `ChoiceQuestion` and `ScoreQuestion` in one
+call to `classify(state, questions)`. Read the probability, selected label or
+expected level with `answers.yes(name)`, `answers.choice(name)` and
+`answers.score(name)`.
+
+For NVIDIA Nemotron 3.5 Decision, choose where the conversation is processed.
+
+- [MLXClassifier](../crates/roomkit-providers-mlx/README.md#python) runs locally
+  on Apple silicon with a checkpoint directory and a dedicated interpreter.
+- [SystemOneClassifier](../crates/roomkit-providers-system-one/README.md#python)
+  sends a batch to the NVIDIA API or to a compatible server you run.
+
+Use `async with` to release the model or the HTTP client after the last batch.
+The [decision example](../README.md#test-a-classifier) checks all three question
+types independently of speech recognition or a chat model.
+
 ## Local speech recognition
 
 The optional `parakeet` build exposes `roomkit_providers.stt.parakeet.ParakeetMultitalkerSTTProvider`. Give it the Multitalker TDT model directory and the Sortformer ONNX path. A voice channel with a local VAD submits each completed passage and publishes the words attributed to each speaker. Independent bindings have their own speaker labels. See the [provider guide](../crates/roomkit-providers-nemotron/README.md#python) for installation and a channel example.

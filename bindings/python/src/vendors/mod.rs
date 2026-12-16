@@ -44,6 +44,7 @@ mod kimi;
 mod litellm;
 mod llamacpp;
 mod llamacpp_classifiers;
+mod mlx_classifiers;
 mod meta;
 mod meta_image;
 mod minimax;
@@ -170,4 +171,5 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
     Entry::of::<jev_classifiers::Jev>(),
     Entry::of::<system_one_classifiers::SystemOne>(),
     Entry::of::<llamacpp_classifiers::LlamaCpp>(),
+    Entry::of::<mlx_classifiers::Mlx>(),
 ];

@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [MLX](crates/roomkit-providers-mlx/README.md) runs Nemotron 3.5 Decision
+  locally on Apple silicon in Rust and Python. Set `CLASSIFIER=mlx` in the
+  decision and voice examples to use a local checkpoint.
+
 - Rust and Python support Gemini Decision 2, OpenAI Decisions and System One
   servers, including NVIDIA Nemotron 3.5 Decision. Python also exposes the
   Rust Jev and llama.cpp classifiers. Rust adds a schema-based LLM classifier.

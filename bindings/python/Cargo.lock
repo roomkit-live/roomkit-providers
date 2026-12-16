@@ -5744,6 +5744,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-mlx"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-providers-system-one",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-nemotron"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -5841,6 +5852,7 @@ dependencies = [
  "roomkit-providers-llamacpp",
  "roomkit-providers-messenger",
  "roomkit-providers-mistral",
+ "roomkit-providers-mlx",
  "roomkit-providers-nemotron",
  "roomkit-providers-ollama",
  "roomkit-providers-openai",

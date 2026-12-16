@@ -22,6 +22,10 @@ See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/ma
 for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
 for release notes.
 
+For [decision classifiers](#decision-classifiers), see the Rust and Python
+examples for [System One and the NVIDIA API](crates/roomkit-providers-system-one/README.md)
+or [local Nemotron with MLX on Apple silicon](crates/roomkit-providers-mlx/README.md).
+
 The `roomkit-providers` package includes [WhatsApp Personal](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/whatsapp-personal/python.md).
 Import `WhatsAppDevice` from `roomkit_providers.whatsapp.personal` to link a
 test device by QR code. The [Rust provider](crates/roomkit-providers-whatsapp-personal/README.md)
@@ -260,12 +264,15 @@ A classifier answers a batch of named questions about the same state. Use
 option or `answers.score(name)` for the expected level (starting at zero).
 The choice and score answers also carry their probabilities.
 
-| `CLASSIFIER` in the voice examples | Rust type | Python module under `roomkit_providers.classifiers` | Default model and settings |
+For these Python classifiers, [build the wheel from this checkout](guide/python.md#installation).
+
+| `CLASSIFIER` in the examples | Rust type | Python module under `roomkit_providers.classifiers` | Default model and settings |
 | --- | --- | --- | --- |
 | `jev` | `JevClassifier` | `jev.JevClassifier` | `jev-latest` or `TYPESAFE_DEFAULT_MODEL`, with `TYPESAFE_API_KEY` |
 | `gemini` | `GeminiClassifier` | `gemini.GeminiClassifier` | [`gemini-decision-2`](https://aistudio.google.com/docs/decisions-api), with `GEMINI_API_KEY` |
 | `openai` | `OpenAiClassifier` | `openai.OpenAIClassifier` | [`gpt-6-luna`](https://developers.openai.com/api/docs/guides/decisions), with `OPENAI_API_KEY` |
 | `llamacpp` | `LlamaCppClassifier` | `llamacpp.LlamaCppClassifier` | Managed `LiquidAI/d1-2B-GGUF:Q8_0` or a running server with `CLASSIFIER_BASE_URL` **including** `/v1` and `CLASSIFIER_MODEL` |
+| `mlx` | `MlxClassifier` | `mlx.MLXClassifier` | [Nemotron 3.5 Decision on Apple silicon](crates/roomkit-providers-mlx/README.md) with a local snapshot in `CLASSIFIER_MODEL` and an absolute interpreter path in `CLASSIFIER_PYTHON` |
 | `system_one` | `SystemOneClassifier` | `system_one.SystemOneClassifier` | Set the server root in `CLASSIFIER_BASE_URL` **without** `/v1` and the served model in `CLASSIFIER_MODEL` |
 | `nemotron` | `SystemOneClassifier` | `system_one.SystemOneClassifier` | [NVIDIA Nemotron 3.5 Decision 8B BF16](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16) on a compatible System One server |
 
@@ -273,6 +280,9 @@ Both `voice_channel` and `voice_local_agent` read these variables. The default
 is `off` for a fixed reply model and `jev` when routing between models.
 `CLASSIFIER_MODEL` overrides any default. The selected classifier receives
 the conversation even when the reply model runs locally.
+
+To run Nemotron locally on Apple silicon, follow the [MLX setup](crates/roomkit-providers-mlx/README.md#setup).
+The worker keeps the weights loaded between batches and runs offline.
 
 For an existing Nemotron server on port 8000, set the following before
 running either example. The client posts to `/v1/systemone`. Use
@@ -340,11 +350,14 @@ when API keys are set. It needs no microphone, reply model or GPU.
 cargo run --locked -p roomkit-providers-examples --example decisions
 ```
 
-To test a model, set its credentials or server URL as listed above and
+To test a model, configure the selected provider as listed above and
 add `--live`. This sends two sample messages, each with three questions.
 Hosted requests may incur charges.
 
 ```sh
+# After the MLX setup above, both sample messages stay on the Mac.
+CLASSIFIER=mlx cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+
 CLASSIFIER=gemini cargo run --locked -p roomkit-providers-examples --example decisions -- --live
 CLASSIFIER=nemotron CLASSIFIER_BASE_URL=http://127.0.0.1:8000 \
   cargo run --locked -p roomkit-providers-examples --example decisions -- --live
@@ -383,7 +396,8 @@ check basic behavior. Use representative conversations to assess accuracy.
 | `crates/roomkit-providers-mistral` | The Mistral provider (`Mistral`): whole answers, streams and the model listing on Mistral's chat completions, its configuration (`MistralConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-ollama` | The Ollama provider (`Ollama`): whole answers, streams of JSON lines and the listing of the models a server holds, on Ollama's native API, its configuration (`OllamaConfig`), and the wire cases it replays |
 | `crates/roomkit-providers-polargrid` | The PolarGrid provider (`PolarGrid`): whole answers, streams and the model listing on the chat completions of an edge, pinned or picked by the autorouter, its configuration (`PolarGridConfig`), and the wire cases it replays |
-| `crates/roomkit-providers-system-one` | System One protocol and classifier for self-hosted decision models, including NVIDIA Nemotron 3.5 Decision |
+| [`crates/roomkit-providers-system-one`](crates/roomkit-providers-system-one/README.md) | System One protocol and classifier for hosted and self-hosted decision models, including NVIDIA Nemotron 3.5 Decision |
+| [`crates/roomkit-providers-mlx`](crates/roomkit-providers-mlx/README.md) | Local Nemotron 3.5 Decision 8B BF16 on Apple silicon in Rust and Python |
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
 | [`crates/roomkit-providers-nemotron`](crates/roomkit-providers-nemotron/README.md) | Local Nemotron 3 streaming speaker activity and Parakeet per-speaker STT on CPU |
 | [`crates/roomkit-providers-livekit`](crates/roomkit-providers-livekit/README.md) | LiveKit conference rooms, participant access, moderation, subscriptions and interruptible bot audio. |
@@ -552,7 +566,7 @@ To run speech synthesis on another machine with llama-server, select `TTS_PROVID
 set `TTS_BASE_URL` to its API base including `/v1`, and set `TTS_MODEL` to its speech model alias.
 For Drama 3, set `TTS_REFERENCE_WAV` to a speaker sample with its matching `.txt` transcript.
 Use `STT_PROVIDER=llamacpp`, `STT_BASE_URL` and `STT_MODEL` for a realtime transcription server.
-Set `CLASSIFIER=llamacpp` for a local decision model or select another [decision classifier](#decision-classifiers) for the speaking policy.
+Set `CLASSIFIER=llamacpp` or `CLASSIFIER=mlx` for a local decision model or select another [decision classifier](#decision-classifiers) for the speaking policy.
 See the [llama.cpp provider examples](crates/roomkit-providers-llamacpp/README.md#speech-from-an-http-server).
 
 For an entirely local conversation in French, install the [recognizer and Kokoro](crates/roomkit-providers-sherpa-onnx/README.md)

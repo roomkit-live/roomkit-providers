@@ -198,6 +198,7 @@ READ_BY_ROOMKIT_S_COPY = "python/roomkit_providers/buzz/_url_refusal.py: __name_
 SHARED_CLASSES = {
     "Config": "_config",
     "Provider": "_provider",
+    "LocalModel": "_provider",
     "ManagedServer": "_provider",
     "Endpoint": "_provider",
     "Multimodal": "_provider",
@@ -436,7 +437,7 @@ def kind_of(node: ast.ClassDef) -> str | None:
     managed = (
         len(bases) == 2
         and isinstance(bases[0], ast.Name)
-        and bases[0].id in {"ManagedServer", "Endpoint", "Multimodal"}
+        and bases[0].id in {"ManagedServer", "Endpoint", "LocalModel", "Multimodal"}
     )
     if managed:
         bases = bases[1:]
@@ -725,7 +726,8 @@ class GenericTests(unittest.TestCase):
                         for node in tree.body
                         if isinstance(node, ast.ClassDef)
                         for base in node.bases
-                        if isinstance(base, ast.Name) and base.id in {"Endpoint", "Multimodal"}
+                        if isinstance(base, ast.Name)
+                        and base.id in {"Endpoint", "LocalModel", "Multimodal"}
                     }
                 if any(
                     isinstance(node, ast.ClassDef)

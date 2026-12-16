@@ -1,5 +1,8 @@
 # RoomKit Nemotron diarization provider
 
+For Nemotron **Decision** classification, see [local MLX on Apple silicon](../roomkit-providers-mlx/README.md)
+or [the NVIDIA API and System One servers](../roomkit-providers-system-one/README.md).
+
 Identify up to eight speakers on a live mono 16 kHz PCM16 stream. The provider runs NVIDIA Nemotron 3 Diarization inside the application using parakeet-rs and CPU ONNX Runtime. Each stream assigns A, B and subsequent labels in order of first appearance. No enrollment or service key is required.
 
 Download the [Sortformer v3 ONNX export](https://huggingface.co/altunenes/parakeet-rs/tree/main/nemotron-3-diarization) of the [NVIDIA model](https://huggingface.co/nvidia/Nemotron-3-Diarization). Provide the path when constructing the stage.

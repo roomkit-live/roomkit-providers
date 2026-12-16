@@ -4,6 +4,7 @@ use roomkit_ai::Classifier;
 use roomkit_providers_gemini::{GeminiClassifier, GeminiClassifierOptions};
 use roomkit_providers_jev::{JevClassifier, JevClassifierOptions};
 use roomkit_providers_llamacpp::{LlamaCppClassifier, LlamaCppConfig};
+use roomkit_providers_mlx::{MlxClassifier, MlxClassifierOptions};
 use roomkit_providers_openai::{OpenAiClassifier, OpenAiClassifierOptions};
 use roomkit_providers_system_one::{SystemOneClassifier, SystemOneClassifierOptions};
 use std::{env, sync::Arc};
@@ -75,6 +76,15 @@ pub(crate) async fn selected(routing: bool) -> Result<Option<Arc<dyn Classifier>
                 ..Default::default()
             },
         )?),
+        "mlx" => {
+            let classifier = MlxClassifier::new(
+                required("CLASSIFIER_MODEL")?.into(),
+                required("CLASSIFIER_PYTHON")?.into(),
+                MlxClassifierOptions::default(),
+            )?;
+            classifier.start().await?;
+            Arc::new(classifier)
+        }
         "llamacpp" => {
             let classifier = if let Some(base) = setting("CLASSIFIER_BASE_URL")? {
                 let alias = model.ok_or(
@@ -92,7 +102,7 @@ pub(crate) async fn selected(routing: bool) -> Result<Option<Arc<dyn Classifier>
         }
         _ => {
             return Err(
-                "CLASSIFIER must be off, jev, gemini, openai, llamacpp, nemotron or system_one"
+                "CLASSIFIER must be off, jev, gemini, openai, llamacpp, mlx, nemotron or system_one"
                     .into(),
             );
         }

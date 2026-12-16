@@ -33,6 +33,9 @@
   "roomkit_providers.classifiers.llamacpp": [
     "LlamaCppClassifier"
   ],
+  "roomkit_providers.classifiers.mlx": [
+    "MLXClassifier"
+  ],
   "roomkit_providers.classifiers.openai": [
     "OpenAIClassifier"
   ],
