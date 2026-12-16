@@ -1,6 +1,6 @@
 # RoomKit Providers
 
-**AI, messaging and voice providers for RoomKit, written in Rust.**
+**AI, messaging, voice and video providers for RoomKit, written in Rust.**
 
 [![CI](https://github.com/roomkit-live/roomkit-providers/actions/workflows/ci.yml/badge.svg)](https://github.com/roomkit-live/roomkit-providers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/roomkit-live/roomkit-providers/blob/main/LICENSE)
@@ -507,6 +507,15 @@ Open <http://127.0.0.1:8787/> with a headset, click **Start conversation** and a
 Select **WebRTC** to send microphone audio and hear replies on a native browser audio track. The [WebRTC provider guide](crates/roomkit-providers-webrtc/README.md) covers room binding, signaling and TURN. **WebSocket** remains the default.
 
 Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
+
+### Local webcam
+
+Preview frames from a RoomKit video channel with the [local video backend](crates/roomkit-providers-local-video/README.md).
+The example opens camera 0 and displays the processed RGB frames. Press Escape or Ctrl+C to quit.
+
+```sh
+cargo run --locked -p roomkit-providers-local-video --example webcam
+```
 
 ### Local microphone and speaker
 

@@ -27,6 +27,11 @@ opus = "0.4"
 async-trait = "0.1"
 # Native device I/O for the local microphone and speaker.
 cpal = { version = "0.17.3", default-features = false }
+# Native camera capture. The preview window is only used in the webcam example.
+nokhwa = { version = "0.10.11", default-features = false, features = ["input-native"] }
+# Reuse the workspace's image decoder for MJPEG without linking a second native JPEG stack.
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
+minifb = { version = "0.28", default-features = false, features = ["x11"] }
 tiktoken-rs = "0.12.1"
 # RoomKit's Rust core: what a provider is, what it is asked and what it
 # answers. A build holds one of each of these crates, the provider's and

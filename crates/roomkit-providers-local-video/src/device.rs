@@ -1,0 +1,112 @@
+//! Native camera negotiation and RGB conversion, confined to the capture thread.
+use std::{io::Cursor, sync::Arc};
+
+use image::{DynamicImage, ImageDecoder, codecs::jpeg::JpegDecoder};
+use nokhwa::{
+    Buffer, Camera, FormatDecoder,
+    pixel_format::RgbFormat,
+    utils::{CameraFormat, CameraIndex, FrameFormat, RequestedFormat, RequestedFormatType},
+};
+use roomkit::ChannelError;
+
+use crate::LocalVideoOptions;
+
+pub(crate) struct Rgb {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) data: Vec<u8>,
+}
+
+pub(crate) type ReadFrame = Box<dyn FnMut() -> Result<Rgb, ChannelError>>;
+pub(crate) type Open =
+    Arc<dyn Fn(LocalVideoOptions) -> Result<ReadFrame, ChannelError> + Send + Sync>;
+
+pub(crate) fn open(options: LocalVideoOptions) -> Result<ReadFrame, ChannelError> {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    authorize()?;
+
+    let mut camera = Camera::new(
+        CameraIndex::Index(options.device),
+        RequestedFormat::new::<RgbFormat>(RequestedFormatType::None),
+    )
+    .map_err(|error| format!("cannot open camera {}: {error}", options.device))?;
+    let mode = closest(camera.compatible_camera_formats()?, options)
+        .ok_or("camera has no compatible color mode")?;
+    if mode != camera.camera_format() {
+        camera.set_camera_requset(RequestedFormat::new::<RgbFormat>(
+            RequestedFormatType::Exact(mode),
+        ))?;
+    }
+    camera.open_stream()?;
+    Ok(Box::new(move || decode(&camera.frame()?)))
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn authorize() -> Result<(), ChannelError> {
+    let (answer, permission) = std::sync::mpsc::channel();
+    nokhwa::nokhwa_initialize(move |granted| {
+        let _ = answer.send(granted);
+    });
+    if !permission.recv()? {
+        return Err("camera permission denied".into());
+    }
+    Ok(())
+}
+
+// Compare complete modes, since a camera may expose different frame rates at
+// different resolutions. Prefer uncompressed video when the modes tie.
+fn closest(modes: Vec<CameraFormat>, requested: LocalVideoOptions) -> Option<CameraFormat> {
+    modes
+        .into_iter()
+        .filter(|mode| RgbFormat::FORMATS.contains(&mode.format()) && mode.frame_rate() > 0)
+        .min_by_key(|mode| {
+            let dx = u128::from(mode.width().abs_diff(requested.width));
+            let dy = u128::from(mode.height().abs_diff(requested.height));
+            (
+                dx * dx + dy * dy,
+                mode.frame_rate().abs_diff(requested.fps),
+                mode.format() == FrameFormat::MJPEG,
+            )
+        })
+}
+
+fn decode(buffer: &Buffer) -> Result<Rgb, ChannelError> {
+    let size = buffer.resolution();
+    let (width, height) = (size.width(), size.height());
+    let data = if buffer.source_frame_format() == FrameFormat::MJPEG {
+        let decoder = JpegDecoder::new(Cursor::new(buffer.buffer()))?;
+        if decoder.dimensions() != (width, height) {
+            return Err("JPEG dimensions disagree with the camera mode".into());
+        }
+        DynamicImage::from_decoder(decoder)?.into_rgb8().into_raw()
+    } else {
+        let packed = packed_bytes(buffer, width, height)?;
+        RgbFormat::write_output(buffer.source_frame_format(), size, packed)?
+    };
+    Ok(Rgb {
+        width,
+        height,
+        data,
+    })
+}
+
+// V4L2 can return the entire page-aligned mapping, including trailing bytes.
+// Only the packed image belongs to the decoder. Never pad a short read.
+fn packed_bytes(buffer: &Buffer, width: u32, height: u32) -> Result<&[u8], ChannelError> {
+    let pixels = u64::from(width) * u64::from(height);
+    let size = match buffer.source_frame_format() {
+        FrameFormat::RAWRGB | FrameFormat::RAWBGR => pixels.checked_mul(3),
+        FrameFormat::YUYV if width.is_multiple_of(2) => pixels.checked_mul(2),
+        FrameFormat::NV12 if width.is_multiple_of(2) && height.is_multiple_of(2) => {
+            pixels.checked_add(pixels / 2)
+        }
+        FrameFormat::GRAY => Some(pixels),
+        FrameFormat::MJPEG | FrameFormat::NV12 | FrameFormat::YUYV => None,
+    };
+    size.and_then(|count| usize::try_from(count).ok())
+        .and_then(|count| buffer.buffer().get(..count))
+        .ok_or_else(|| "incomplete or invalid raw camera frame".into())
+}
+
+#[cfg(test)]
+mod tests;

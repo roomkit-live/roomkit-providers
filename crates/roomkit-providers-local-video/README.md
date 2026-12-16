@@ -1,0 +1,59 @@
+# Local video
+
+[LocalVideoBackend](src/backend.rs) captures a webcam in the Rust process with
+[Nokhwa](https://docs.rs/nokhwa/). It implements RoomKit's `VideoBackend`.
+The camera is an input. The optional preview belongs to the
+[webcam example](examples/webcam.rs).
+
+## Try a camera
+
+On Linux the capture build needs libclang and the Video4Linux headers.
+The preview uses X11 or XWayland. Grant your application camera access on
+the host. From the repository root run
+
+```sh
+cargo run --locked -p roomkit-providers-local-video --example webcam
+```
+
+Press Escape, close the window or press Ctrl+C to leave. The example opens
+the default camera, creates no recording and sends no frames over the network.
+The window displays the latest frame from the channel's media tap.
+Use a different camera and request a particular mode with
+
+```sh
+cargo run --locked -p roomkit-providers-local-video --example webcam -- --device 1 --width 1280 --height 720 --fps 30
+```
+
+To check a real camera without a display, add `--headless --frames 60`.
+To check the room lifecycle and the display's pixel order without accessing
+a camera or window, use `--check`. Run `cargo test --locked -p roomkit-providers-local-video`
+for the capture loop and the complete path through the channel with a synthetic source.
+
+## Use the backend
+
+`LocalVideoOptions` has the same defaults as RoomKit Python's webcam backend.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `device` | 0 | Native camera index |
+| `width` | 640 | Requested width in pixels |
+| `height` | 480 | Requested height in pixels |
+| `fps` | 30 | Requested frames per second |
+
+Pass an `Arc<LocalVideoBackend>` to `VideoChannel::new`. Register a media tap on
+the channel for processed frames, then register and attach the channel.
+`kit.join` creates the session. Call `camera.start_capture(&session).await`
+to open the device. Repeating the call while capturing has no effect.
+
+Session metadata holds the requested mode. The device selects the nearest
+supported resolution and then the closest frame rate. Use the dimensions
+on each `raw_rgb24` frame when reading its packed RGB bytes. The first frame
+has sequence zero and is marked as a keyframe. Timestamps use elapsed
+milliseconds from capture start.
+
+Callbacks run on the device thread. Keep them short and hand off expensive work
+to a bounded queue. A device read failure ends the session and notifies
+disconnect listeners. `stop_capture` releases the camera and keeps the session
+available for a restart. A blocked native read can delay release. After three
+seconds the stop returns an error and the worker discards any late frame.
+`kit.leave` disconnects the session. Close the kit to release all sessions.

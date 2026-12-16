@@ -1,0 +1,26 @@
+[package]
+name = "roomkit-providers-local-video"
+description = "Local webcam capture for RoomKit video channels"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+include = ["/LICENSE", "/README.md", "/src", "/tests", "/examples"]
+
+[dependencies]
+image.workspace = true
+nokhwa.workspace = true
+roomkit.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+
+[dev-dependencies]
+minifb.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
+
+[lints]
+workspace = true
