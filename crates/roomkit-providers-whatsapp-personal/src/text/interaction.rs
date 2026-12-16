@@ -1,4 +1,4 @@
-//! Single-choice polls and reactions in the linked account's own chat.
+//! Self-chat polls and reactions to a note or a verified group message.
 
 use std::sync::{Arc, Mutex};
 
@@ -13,6 +13,12 @@ use whatsapp_rust::{
 use super::{Inbox, Outcome};
 use crate::Error;
 
+pub(super) struct GroupTarget {
+    pub chat: Jid,
+    pub sender: Jid,
+    pub from_me: bool,
+}
+
 pub(super) enum Interaction {
     Poll {
         question: String,
@@ -21,6 +27,7 @@ pub(super) enum Interaction {
     Reaction {
         id: MessageId,
         emoji: String,
+        group: Option<GroupTarget>,
     },
 }
 
@@ -40,19 +47,38 @@ impl Interaction {
         Ok(Self::Poll { question, choices })
     }
 
-    pub(super) fn reaction(id: &str, emoji: String) -> Result<Self, Error> {
+    pub(super) fn reaction(
+        id: &str,
+        emoji: String,
+        group: Option<GroupTarget>,
+    ) -> Result<Self, Error> {
         let id = MessageId::new(id).map_err(|_| Error::Invalid("Invalid WhatsApp message ID"))?;
         if emoji.chars().count() > 16 || emoji.chars().any(char::is_whitespace) {
             return Err(Error::Invalid("Invalid WhatsApp reaction"));
         }
-        Ok(Self::Reaction { id, emoji })
+        Ok(Self::Reaction { id, emoji, group })
     }
 
     pub(super) async fn send(self, client: &Client, inbox: &Inbox) -> Outcome {
-        let Some(own) = client.lid().or_else(|| client.pn()) else {
-            return ("unavailable", None);
+        let to = if let Self::Reaction {
+            group: Some(target),
+            ..
+        } = &self
+        {
+            if !inbox.options.groups {
+                return ("unavailable", None);
+            }
+            target.chat.clone()
+        } else {
+            if !inbox.options.self_chat {
+                return ("unavailable", None);
+            }
+            let Some(own) = client.lid().or_else(|| client.pn()) else {
+                return ("unavailable", None);
+            };
+            own.to_non_ad()
         };
-        self.send_to(client, inbox, own.to_non_ad()).await
+        self.send_to(client, inbox, to).await
     }
 
     async fn send_to(self, client: &Client, inbox: &Inbox, to: Jid) -> Outcome {
@@ -64,8 +90,11 @@ impl Interaction {
             Arc::new(Acks(tx)),
         );
         let id = match self {
-            Self::Reaction { id, emoji } => {
-                let Ok(target) = MessageRef::new(&to, id, Some(&to), true) else {
+            Self::Reaction { id, emoji, group } => {
+                let (sender, from_me) = group
+                    .as_ref()
+                    .map_or((&to, true), |g| (&g.sender, g.from_me));
+                let Ok(target) = MessageRef::new(&to, id, Some(sender), from_me) else {
                     return ("send_failed", None);
                 };
                 let Ok(sent) = client.send_reaction(&target, &emoji).await else {
@@ -251,7 +280,7 @@ mod tests {
                 "acknowledged",
             ),
             (
-                Interaction::reaction("note", "👍".into()).unwrap(),
+                Interaction::reaction("note", "👍".into(), None).unwrap(),
                 "rejected",
             ),
         ] {

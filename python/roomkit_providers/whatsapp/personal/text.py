@@ -36,6 +36,8 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "quoted_sender_jid": message.quoted_sender_jid,
             "is_reply_to_assistant": message.is_reply_to_assistant,
         }
+        if message.media_kind:
+            group_context["group_media"] = message.media_kind
     return InboundMessage(
         channel_id=channel_id,
         sender_id=message.sender_id,
@@ -117,7 +119,11 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
     Pending deliveries are included by default. With `live_only=True`, the
     native inbox ignores texts WhatsApp marks as offline on every connection.
     Set `self_chat=True` to also receive notes sent to yourself from another
-    device. Only those notes have `metadata["is_from_me"]` set to True.
+    device. With groups enabled, set `own_group_messages=True` to receive group
+    texts from other devices on the linked account. Both use `is_from_me=True`.
+    Check `is_group` before routing private notes. With `groups=True`, opt in
+    to `group_media=True` for live photo captions and voice note events.
+    Explicitly authorize each attachment before calling `download_group_media`.
     """
 
     def __init__(
@@ -128,6 +134,8 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         groups: bool = False,
         live_only: bool = False,
         self_chat: bool = False,
+        own_group_messages: bool = False,
+        group_media: bool = False,
     ) -> None:
         super().__init__()
         self.channel_id = channel_id
@@ -135,6 +143,8 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self._groups = groups
         self._live_only = live_only
         self._self_chat = self_chat
+        self._own_group_messages = own_group_messages
+        self._group_media = groups and group_media
         self._last_typing_route: str | None = None
         self._session: Session | None = None
         self._listener: asyncio.Task[None] | None = None
@@ -154,7 +164,11 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self._set_status(SourceStatus.CONNECTING)
         try:
             self._session = self._device._start_text(
-                groups=self._groups, live_only=self._live_only, self_chat=self._self_chat
+                groups=self._groups,
+                live_only=self._live_only,
+                self_chat=self._self_chat,
+                own_group_messages=self._own_group_messages,
+                group_media=self._group_media,
             )
             self._listener = asyncio.create_task(self._listen(self._session, emit))
             await self._listener
@@ -229,8 +243,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             pending, lambda: self._session is not session or self._should_stop()
         )
 
-    async def reply_text(self, message: InboundMessage, body: str) -> ProviderResult:
-        """Quote a recently received group text in its original group."""
+    def _group_target(self, message: InboundMessage) -> tuple[str, str, str] | None:
         metadata = message.metadata
         group = metadata.get("group_jid")
         sender = metadata.get("raw_jid")
@@ -239,7 +252,14 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             not self._groups
             or message.channel_id != self.channel_id
             or metadata.get("is_group") is not True
-            or metadata.get("is_from_me") is not False
+            or (
+                metadata.get("is_from_me") is not False
+                and not (
+                    self._own_group_messages
+                    and metadata.get("is_from_me") is True
+                    and message.sender_id == f"+{self._device.account}"
+                )
+            )
             or not isinstance(group, str)
             or not group
             or group != metadata.get("chat_jid")
@@ -248,11 +268,61 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             or not mid
             or not isinstance(message.content, TextContent)
         ):
+            return None
+        return group, sender, mid
+
+    async def download_group_media(self, message: InboundMessage) -> bytes:
+        """Fetch a recent, live group photo (JPEG) or voice note (16 kHz mono PCM16LE).
+
+        Authorize the group, participant and request before calling. The linked
+        session holds the encrypted reference. No key or URL is in the message.
+        """
+        session = self._session
+        target = self._group_target(message)
+        kind = message.metadata.get("group_media")
+        if (
+            not self._group_media
+            or target is None
+            or kind not in ("photo", "voice")
+            or message.metadata.get("is_offline") is not False
+            or session is None
+            or self.status != SourceStatus.CONNECTED
+            or self._should_stop()
+        ):
+            raise ValueError("Unavailable WhatsApp group attachment")
+        account = self._device._linked_account()
+        pending = session.download_group_media(*target, kind)
+        try:
+            async with asyncio.timeout(35):
+                while self._session is session and not self._should_stop():
+                    data = pending.poll()
+                    if data is not None:
+                        if data and self._device._linked_account() == account:
+                            return data
+                        break
+                    await asyncio.sleep(0.02)
+            raise RuntimeError("WhatsApp media unavailable")
+        finally:
+            pending.cancel()
+
+    async def react_to_group(self, message: InboundMessage, emoji: str) -> ProviderResult:
+        """React to a recent group text. An empty emoji removes the reaction."""
+        target = self._group_target(message)
+        if target is None:
+            return _refuse("invalid_quote")
+        return await self._action(
+            lambda session: session.react_to_group(*target, emoji), self_only=False
+        )
+
+    async def reply_text(self, message: InboundMessage, body: str) -> ProviderResult:
+        """Quote a recently received group text in its original group."""
+        target = self._group_target(message)
+        if target is None:
             return _refuse("invalid_quote")
         if not body.strip():
             return _refuse("empty_message")
         return await self._action(
-            lambda session: session.reply_text(group, sender, mid, body), self_only=False
+            lambda session: session.reply_text(*target, body), self_only=False
         )
 
     async def send_rich(self, to: str, content: RichContent) -> ProviderResult:

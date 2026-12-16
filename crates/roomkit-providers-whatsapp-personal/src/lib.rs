@@ -33,7 +33,7 @@ use whatsapp_rust::{
 };
 
 pub use groups::{Group, GroupMetadata, GroupParticipant};
-pub use text::{ButtonAction, GroupContext, IncomingText, PendingText, TextOptions};
+pub use text::{ButtonAction, GroupContext, IncomingText, PendingMedia, PendingText, TextOptions};
 
 /// Errors returned before an operation is accepted. Later failures are
 /// reported by [`Session::failure`] or [`PendingText::poll`].
@@ -51,6 +51,11 @@ pub enum Error {
 }
 
 const FRAME_BYTES: usize = 960 * 2;
+
+enum Operation {
+    Connect(Option<String>),
+    Unlink { account: String, local_only: bool },
+}
 
 enum Command {
     Dial(Jid),
@@ -154,6 +159,22 @@ async fn release_client(client: Arc<Client>) -> Result<(), ()> {
     Ok(())
 }
 
+// A clean shutdown alone says nothing about whether WhatsApp removed the
+// companion. Only the server's acknowledgment allows a normal local reset.
+async fn deregister(client: &Arc<Client>) -> Result<(), ()> {
+    let report = timeout(Duration::from_secs(20), client.logout())
+        .await
+        .map_err(|_| ())?;
+    if matches!(
+        report.deregistration,
+        whatsapp_rust::DeregistrationOutcome::Confirmed
+    ) {
+        Ok(())
+    } else {
+        Err(())
+    }
+}
+
 impl Worker {
     async fn build(&self, store: SqliteStore, pairing: bool) -> Result<Bot, ()> {
         let qr = self.status.clone();
@@ -179,6 +200,48 @@ impl Worker {
             .build()
             .await
             .map_err(|_| ())
+    }
+
+    async fn unlink(self, path: &str, account: &str, local_only: bool) -> Result<(), ()> {
+        let store = SqliteStore::open(path).await.map_err(|_| ())?;
+        let database = store.database();
+        let id = store.device_id();
+        let bot = self.build(store, false).await?;
+        let client = bot.client();
+        // Check the stored identity before connecting, even when the UI marker
+        // still matches. A local retry can finish an interrupted reset.
+        if self.stop.is_cancelled()
+            || client
+                .pn()
+                .map_or(!local_only, |pn| pn.user.as_str() != account)
+        {
+            return Err(());
+        }
+        if local_only {
+            drop(bot);
+        } else {
+            let mut driver = bot.spawn();
+            let ready = tokio::select! {
+                biased;
+                () = self.stop.cancelled() => false,
+                _ = &mut driver => false,
+                ready = client.wait_for_session_ready(Duration::from_secs(15)) => ready.is_ok(),
+            };
+            if !ready
+                || self.stop.is_cancelled()
+                || client.pn().is_none_or(|pn| pn.user.as_str() != account)
+            {
+                drop(timeout(Duration::from_secs(8), client.shutdown()).await);
+                return Err(());
+            }
+            // logout shuts down the client. Join the driver before fencing writes.
+            deregister(&client).await?;
+            drop(timeout(Duration::from_secs(8), driver).await);
+        }
+        release_client(client).await?;
+        database.reset_device(id).await.map_err(|_| ())?;
+        self.status.send_replace(Status::Closed);
+        Ok(())
     }
 
     async fn run(mut self, path: &str, account: Option<String>) -> Result<(), ()> {
@@ -501,6 +564,46 @@ impl Session {
         if text.is_some() && account.is_none() {
             return Err(Error::Invalid("Link WhatsApp before enabling text"));
         }
+        Self::start(directory, Operation::Connect(account), device_name, text)
+    }
+
+    /// Remove this companion device from `WhatsApp` and reset its SQLite identity.
+    /// Only use `local_only` when the user explicitly chose to skip deregistration.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid account, missing store or busy device.
+    /// Wait for a finished session in the closed state before starting pairing.
+    pub fn unlink(
+        directory: &Path,
+        account: String,
+        device_name: &str,
+        local_only: bool,
+    ) -> Result<Self, Error> {
+        let store = directory.join("device.db");
+        if destination(&format!("+{account}")).is_none()
+            || directory.is_symlink()
+            || store.is_symlink()
+            || !store.is_file()
+        {
+            return Err(Error::Invalid("Invalid WhatsApp device"));
+        }
+        Self::start(
+            directory,
+            Operation::Unlink {
+                account,
+                local_only,
+            },
+            device_name,
+            None,
+        )
+    }
+
+    fn start(
+        directory: &Path,
+        operation: Operation,
+        device_name: &str,
+        text: Option<TextOptions>,
+    ) -> Result<Self, Error> {
         let lock = File::options()
             .write(true)
             .create(true)
@@ -514,7 +617,7 @@ impl Session {
             .into_string()
             .map_err(|_| Error::Invalid("Invalid device path"))?;
         let (mut session, mut worker) = Self::channels(
-            account.is_some() && text.is_none(),
+            matches!(operation, Operation::Connect(Some(_))) && text.is_none(),
             CancellationToken::new(),
         );
         worker.device_name = device_name.into();
@@ -536,7 +639,15 @@ impl Session {
                     .build()
                     .map_err(|_| ())
                     .and_then(|runtime| {
-                        let result = runtime.block_on(worker.run(&path, account));
+                        let result = match operation {
+                            Operation::Connect(account) => {
+                                runtime.block_on(worker.run(&path, account))
+                            }
+                            Operation::Unlink {
+                                account,
+                                local_only,
+                            } => runtime.block_on(worker.unlink(&path, &account, local_only)),
+                        };
                         runtime.shutdown_timeout(Duration::from_secs(2));
                         result
                     });
@@ -546,11 +657,19 @@ impl Session {
         Ok(session)
     }
 
+    /// Whether an outgoing operation is using this text session's line.
+    pub fn line_busy(&self) -> bool {
+        self.text.as_ref().is_some_and(text::Endpoint::line_busy)
+    }
+
     /// Borrow a line without stopping the text service.
     ///
     /// # Errors
     /// Returns an error if the service is unavailable or the line is busy.
     pub fn open_line(&self) -> Result<Self, Error> {
+        if self.stop.is_cancelled() {
+            return Err(Error::Unavailable("WhatsApp session closing"));
+        }
         let text = self.messaging()?;
         let (session, worker) = Self::channels(true, self.stop.child_token());
         text.lend(worker)?;
@@ -566,6 +685,20 @@ impl Session {
             return Ok(None);
         }
         self.messaging()?.read()
+    }
+
+    /// Download one recently read group photo or voice note through this session.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown attachment or unavailable service.
+    pub fn download_group_media(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        kind: &str,
+    ) -> Result<PendingMedia, Error> {
+        self.messaging()?.download(chat, sender, id, kind)
     }
 
     /// Submit a message to the running text service.
@@ -643,6 +776,20 @@ impl Session {
         choices: Vec<String>,
     ) -> Result<PendingText, Error> {
         self.messaging()?.self_poll(question, choices)
+    }
+
+    /// React to a recent group text read from this session. An empty emoji removes it.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown message, invalid reaction or unavailable service.
+    pub fn react_to_group(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        emoji: String,
+    ) -> Result<PendingText, Error> {
+        self.messaging()?.react_to_group(chat, sender, id, emoji)
     }
 
     /// React to a message in the linked account's own chat.
@@ -1056,6 +1203,68 @@ mod tests {
         release_client(stored).await.unwrap();
         let reset = database.reset_device(id).await?;
         let fresh = Bot::builder().with_backend(reset).build().await?.client();
+        assert!(fresh.pn().is_none());
+        release_client(fresh).await.unwrap();
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn refused_unlink_is_not_a_successful_shutdown() -> Result {
+        // The fixture refuses unsupported IQ requests with a synthetic 503.
+        let fixture = CallFixture::new().await?;
+        let identity = fixture.client().pn().unwrap();
+        assert!(deregister(fixture.client()).await.is_err());
+        let requests = fixture.outgoing_stanzas()?;
+        let mut removals = requests.iter().filter_map(|node| {
+            node.as_node_ref()
+                .get_optional_child("remove-companion-device")
+                .and_then(|child| child.attrs().optional_jid("jid"))
+        });
+        assert_eq!(removals.next(), Some(identity));
+        assert!(removals.next().is_none());
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn unlink_checks_identity_before_reset_and_never_pairs() -> Result {
+        use whatsapp_rust::store::commands::DeviceCommand;
+        let path = "file:unlink_test?mode=memory&cache=shared";
+        let store = SqliteStore::open(path).await?;
+        let database = store.database();
+        let id = store.device_id();
+        let client = Bot::builder().with_backend(store).build().await?.client();
+        let phone = Jid::pn("12025550123").with_device(1);
+        client
+            .persistence_manager()
+            .process_command(DeviceCommand::SetId(Some(phone.clone())))
+            .await;
+        client.persistence_manager().flush().await?;
+        release_client(client).await.unwrap();
+
+        for local_only in [false, true] {
+            let (_session, worker) = Session::channels(false, CancellationToken::new());
+            assert!(
+                worker
+                    .unlink(path, "12025550124", local_only)
+                    .await
+                    .is_err()
+            );
+        }
+        let stored = Bot::builder()
+            .with_backend(database.store(id))
+            .build()
+            .await?
+            .client();
+        assert_eq!(stored.pn(), Some(phone));
+        release_client(stored).await.unwrap();
+        let (_session, worker) = Session::channels(false, CancellationToken::new());
+        worker.unlink(path, "12025550123", true).await.unwrap();
+        let fresh = Bot::builder()
+            .with_backend(database.store(id))
+            .build()
+            .await?
+            .client();
         assert!(fresh.pn().is_none());
         release_client(fresh).await.unwrap();
         Ok(())

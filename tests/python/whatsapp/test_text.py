@@ -67,6 +67,7 @@ def message(sender_id=PHONE, *, group=False, message_id="WA-IN", offline=False, 
         raw_jid=raw,
         chat_jid=GROUP if group else raw,
         is_group=group,
+        media_kind=None,
         mentioned_jids=[],
         mentions_self=False,
         quoted_message_id=None,
@@ -141,6 +142,8 @@ async def test_source_is_opt_in_and_preserves_inbound_fields_and_health(linked):
         text_groups=False,
         live_only=False,
         self_chat=False,
+        own_group_messages=False,
+        group_media=False,
     )
     inbound = emit.await_args.args[0]
     assert inbound.external_id == "WA-IN" and inbound.channel_id == "wa"
@@ -541,6 +544,33 @@ async def test_cancel_group_lookup_closes_pending_line(linked):
     assert peer.finished
 
 
+@pytest.mark.parametrize("own", [True, False])
+async def test_group_reaction_and_cleanup_stay_on_the_original_message(linked, own):
+    device, peer = linked
+    source = WhatsAppPersonalSourceProvider(device, "wa", groups=True, own_group_messages=own)
+    item = message("+" + ACCOUNT if own else LID, group=True, own=own)
+    item.raw_jid = LID
+    peer.inbox.append(item)
+    peer.react_to_group = Mock(return_value=peer.pending)
+    emit = AsyncMock(return_value=InboundResult())
+    task = asyncio.create_task(source.start(emit))
+    try:
+        await until(lambda: emit.await_count == 1)
+        text = emit.await_args.args[0]
+        for emoji in ("👀", "", "👍"):
+            assert (await source.react_to_group(text, emoji)).success
+        assert peer.react_to_group.call_args_list == [
+            call(GROUP, LID, "WA-IN", emoji) for emoji in ("👀", "", "👍")
+        ]
+        text.metadata["chat_jid"] = "999@g.us"
+        assert not (await source.react_to_group(text, "❤️")).success
+        assert peer.react_to_group.call_count == 3
+        assert not peer.sent
+    finally:
+        await source.stop()
+        await task
+
+
 async def test_group_metadata_and_quoted_reply_keep_chat_and_author(linked):
     device, peer = linked
     source = WhatsAppPersonalSourceProvider(device, "wa", groups=True)
@@ -576,6 +606,38 @@ async def test_group_metadata_and_quoted_reply_keep_chat_and_author(linked):
         incoming.metadata["group_jid"] = "999@g.us"
         assert not (await source.reply_text(incoming, "wrong chat")).success
         peer.reply_text.assert_called_once()
+        assert not peer.sent
+    finally:
+        await source.stop()
+        await listener
+
+
+@pytest.mark.parametrize("receive_own", [False, True])
+async def test_own_group_quotes_are_independent_of_self_chat(linked, receive_own):
+    device, peer = linked
+    source = WhatsAppPersonalSourceProvider(
+        device, "wa", groups=True, live_only=True, own_group_messages=receive_own
+    )
+    peer.reply_text = Mock(return_value=peer.pending)
+    item = message("+" + ACCOUNT, group=True, own=True)
+    item.raw_jid = LID
+    peer.inbox.append(item)
+    emit = AsyncMock(return_value=InboundResult())
+    listener = asyncio.create_task(source.start(emit))
+    try:
+        await until(lambda: emit.await_count == 1)
+        options = storage.Session.call_args.kwargs
+        assert options["own_group_messages"] is receive_own and not options["self_chat"]
+        incoming = emit.await_args.args[0]
+        assert incoming.metadata["is_from_me"] is True
+        assert not (
+            await source.reply_text(incoming.model_copy(update={"sender_id": PHONE}), "x")
+        ).success
+        assert (await source.reply_text(incoming, "Hello")).success is receive_own
+        if receive_own:
+            peer.reply_text.assert_called_once_with(GROUP, LID, "WA-IN", "Hello")
+        else:
+            peer.reply_text.assert_not_called()
         assert not peer.sent
     finally:
         await source.stop()
@@ -791,6 +853,8 @@ async def test_listening_does_not_send_or_expose_private_fields(linked, capsys, 
             text_groups=False,
             live_only=True,
             self_chat=True,
+            own_group_messages=False,
+            group_media=False,
         )
         peer.inbox.append(message(LID, message_id="WA-NEW"))
         await until(lambda: not peer.inbox)
@@ -912,3 +976,42 @@ async def test_one_shot_rechecks_approval_after_connect(linked):
     assert not result.success and result.error == "access_ended"
     peer.send_text_once.assert_not_called()
     assert peer.finished
+
+
+@pytest.mark.parametrize("kind", ["photo", "voice"])
+async def test_fetch_only_after_explicit_request_on_this_session(linked, kind):
+    device, peer = linked
+    source = WhatsAppPersonalSourceProvider(device, "wa", groups=True, group_media=True)
+    emit = AsyncMock(return_value=InboundResult())
+    item = message(LID, group=True)
+    item.media_kind, item.body, item.is_reply_to_assistant = kind, "", True
+    peer.inbox.append(item)
+    pending = Mock()
+    pending.poll.side_effect = [None, b"verified bytes"]
+    peer.download_group_media = Mock(return_value=pending)
+    task = asyncio.create_task(source.start(emit))
+    try:
+        await until(lambda: emit.await_count == 1)
+        msg = emit.await_args.args[0]
+        assert storage.Session.call_args.kwargs["group_media"]
+        assert msg.metadata["group_media"] == kind
+        assert msg.content.body == "" and msg.metadata["is_reply_to_assistant"]
+        for update in ({"is_offline": True}, {"chat_jid": "23@g.us"}, {"is_group": False}):
+            changed = msg.model_copy(update={"metadata": {**msg.metadata, **update}})
+            with pytest.raises(ValueError):
+                await source.download_group_media(changed)
+        peer.download_group_media.assert_not_called()
+        assert await source.download_group_media(msg) == b"verified bytes"
+        peer.download_group_media.assert_called_once_with(GROUP, LID, "WA-IN", kind)
+        pending.cancel.assert_called_once()
+        pending.poll.side_effect = None
+        pending.poll.return_value = None
+        waiting = asyncio.create_task(source.download_group_media(msg))
+        await until(lambda: pending.poll.call_count == 3)
+        waiting.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        assert pending.cancel.call_count == 2
+    finally:
+        await source.stop()
+        await task

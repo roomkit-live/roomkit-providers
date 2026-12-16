@@ -33,6 +33,10 @@ struct IncomingText(provider::IncomingText);
 #[pymethods]
 impl IncomingText {
     #[getter]
+    fn media_kind(&self) -> Option<&'static str> {
+        self.0.media_kind()
+    }
+    #[getter]
     fn sender_id(&self) -> &str {
         &self.0.sender_id
     }
@@ -125,6 +129,27 @@ impl PendingText {
 
 #[pyclass(
     frozen,
+    name = "_WhatsAppPendingMedia",
+    module = "roomkit_providers._native"
+)]
+struct PendingMedia(provider::PendingMedia);
+
+#[pymethods]
+impl PendingMedia {
+    fn poll<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyBytes>>> {
+        self.0
+            .poll()
+            .map(|data| data.map(|value| PyBytes::new(py, &value)))
+            .map_err(to_python)
+    }
+
+    fn cancel(&self) {
+        self.0.cancel();
+    }
+}
+
+#[pyclass(
+    frozen,
     name = "_WhatsAppSession",
     module = "roomkit_providers._native"
 )]
@@ -134,10 +159,15 @@ struct Session(provider::Session);
 impl Session {
     #[new]
     #[expect(
+        clippy::too_many_arguments,
+        clippy::fn_params_excessive_bools,
+        reason = "Keyword-only switches for Python callers"
+    )]
+    #[expect(
         clippy::needless_pass_by_value,
         reason = "PyO3 extracts a Python path as an owned PathBuf"
     )]
-    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None, live_only=false, self_chat=false))]
+    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None, live_only=false, self_chat=false, own_group_messages=false, group_media=false))]
     fn new(
         directory: std::path::PathBuf,
         account: Option<String>,
@@ -145,20 +175,64 @@ impl Session {
         text_groups: Option<bool>,
         live_only: bool,
         self_chat: bool,
+        own_group_messages: bool,
+        group_media: bool,
     ) -> PyResult<Self> {
         let text = text_groups.map(|groups| provider::TextOptions {
             groups,
             live_only,
             self_chat,
+            own_group_messages,
+            group_media,
         });
         provider::Session::open(&directory, account, device_name, text)
             .map(Self)
             .map_err(to_python)
     }
 
+    #[staticmethod]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "PyO3 extracts a Python path as an owned PathBuf"
+    )]
+    #[pyo3(signature = (directory, account, *, device_name="RoomKit", local_only=false))]
+    fn unlink(
+        directory: std::path::PathBuf,
+        account: String,
+        device_name: &str,
+        local_only: bool,
+    ) -> PyResult<Self> {
+        provider::Session::unlink(&directory, account, device_name, local_only)
+            .map(Self)
+            .map_err(|error| match error {
+                provider::Error::Unavailable(message) => {
+                    pyo3::exceptions::PyBlockingIOError::new_err(message)
+                }
+                other @ (provider::Error::Invalid(_) | provider::Error::Io(_)) => to_python(other),
+            })
+    }
+
+    #[getter]
+    fn line_busy(&self) -> bool {
+        self.0.line_busy()
+    }
+
     fn open_line(&self) -> PyResult<Self> {
         self.0.open_line().map(Self).map_err(to_python)
     }
+    fn download_group_media(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        kind: &str,
+    ) -> PyResult<PendingMedia> {
+        self.0
+            .download_group_media(chat, sender, id, kind)
+            .map(PendingMedia)
+            .map_err(to_python)
+    }
+
     fn read_text(&self) -> PyResult<Option<IncomingText>> {
         self.0
             .read_text()
@@ -214,6 +288,18 @@ impl Session {
     fn send_self_poll(&self, question: String, choices: Vec<String>) -> PyResult<PendingText> {
         self.0
             .send_self_poll(question, choices)
+            .map(PendingText)
+            .map_err(to_python)
+    }
+    fn react_to_group(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        emoji: String,
+    ) -> PyResult<PendingText> {
+        self.0
+            .react_to_group(chat, sender, id, emoji)
             .map(PendingText)
             .map_err(to_python)
     }
@@ -305,5 +391,6 @@ impl Session {
 pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<IncomingText>()?;
     module.add_class::<PendingText>()?;
+    module.add_class::<PendingMedia>()?;
     module.add_class::<Session>()
 }

@@ -11,12 +11,19 @@ A text service can lend a line for a call, contact lookup or group query. A one-
 does not subscribe to incoming messages. Treat the QR payload, database, contact
 list and transcripts as private.
 
+To switch accounts, finish any borrowed line (`Session::line_busy`) and
+close the text session. Wait for it to finish. Start `Session::unlink`
+with the expected phone number and `local_only = false`. A finished
+session in the `closed` state confirms deregistration and a fresh SQLite
+identity. Set `local_only = true` only with explicit consent to leave
+remote device removal to the account owner.
+
 For a linked device, `Session::open` with `Some(TextOptions::default())`
 receives private texts including pending deliveries. Set `live_only` to
 ignore texts marked offline before they enter the inbox. Set `self_chat`
 to also receive notes to self from the phone or another linked device.
-Only those notes set `is_from_me`. The inbox skips this device's replies
-and copies of messages to other chats. `Session::read_text`
+The inbox skips this device's replies and copies of messages to other
+private chats. `Session::read_text`
 returns an `IncomingText` with the sender, chat, message ID, timestamp,
 offline flag and body. The [receive-only example](../../guide/whatsapp-personal/python.md#receive-private-texts)
 uses the same inbox through the Python binding.
@@ -30,13 +37,29 @@ Use a fresh line for `load_group_metadata(jid)` and `group_metadata()` to
 request participants, administrator roles, description and announcement mode.
 These operations do not enable group messaging.
 
-Set `TextOptions.groups` to receive and send group texts. Check
-`IncomingText.group_context` for native mentions and same-group quotes.
+Set `TextOptions.groups` to receive and send group texts. Also enable
+`TextOptions.own_group_messages` to receive group texts sent from the
+linked account's other devices. This is independent of `self_chat`. Both
+kinds of own messages set `is_from_me`. Use `is_group` to distinguish
+them. The source checks the sender against the account's phone JID and
+LID, excludes this device and remembers outgoing message IDs before
+transmission to avoid echoes. Check `IncomingText.group_context` for
+native mentions and same-group quotes.
 The application's permission check should use the account and `chat_jid`.
 Keep `raw_jid` as the author of the original message. To send a quoted reply
 use `session.reply_text(&text.chat_jid, &text.raw_jid, &text.message_id, body)`
 on the same text session and poll the returned `PendingText` as for a plain send.
-See the [Python guide](../../guide/whatsapp-personal/python.md#group-texts)
+Pass the same chat, sender and ID to `session.react_to_group` with an emoji,
+or an empty string to remove a reaction. The original inbox entry determines
+whether the author was the linked account. For typing updates, pass the
+group's chat JID to `session.send_typing`.
+With both `groups` and `group_media` enabled, `IncomingText::media_kind()`
+identifies live photos and voice notes. After authorizing a request, call
+`session.download_group_media(chat, sender, id, kind)` and poll the returned
+`PendingMedia` for JPEG or mono 16 kHz PCM16LE bytes. Dropping the handle
+cancels pending work. The session keeps encrypted references in its
+bounded quote history and never follows a sender-provided URL.
+See the [Python guide](../../guide/whatsapp-personal/python.md#group-attachments)
 for retention limits and a receive-only check.
 
 The [Python binding and Assistant setup](../../guide/whatsapp-personal/python.md)

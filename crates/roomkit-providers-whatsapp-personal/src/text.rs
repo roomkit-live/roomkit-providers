@@ -3,12 +3,15 @@
 mod buttons;
 mod context;
 mod interaction;
+mod media;
+
+pub use media::PendingMedia;
 
 pub use buttons::ButtonAction;
 use buttons::{Buttons, Cards};
 pub use context::GroupContext;
 use context::{GroupReplies, Quote, Quotes};
-use interaction::{ActivePoll, Interaction};
+use interaction::{ActivePoll, GroupTarget, Interaction};
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex, OnceLock, Weak},
@@ -89,6 +92,10 @@ fn sender_id(sender: &Jid, alt: Option<&Jid>) -> Option<String> {
 
 /// Select which incoming messages enter the linked device's inbox.
 #[derive(Clone, Copy, Debug, Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent opt-ins shared with the Python source, all off by default"
+)]
 pub struct TextOptions {
     /// Enable group chats for both receiving and sending.
     pub groups: bool,
@@ -96,6 +103,10 @@ pub struct TextOptions {
     pub live_only: bool,
     /// Also receive the linked account's notes to itself from other devices.
     pub self_chat: bool,
+    /// With groups enabled, also receive group texts from our other devices.
+    pub own_group_messages: bool,
+    /// Announce live group photos and voice notes for explicit download.
+    pub group_media: bool,
 }
 
 /// A received text with its original routing information.
@@ -110,7 +121,7 @@ pub struct IncomingText {
     pub is_group: bool,
     /// Native mentions and quote information for group texts.
     pub group_context: GroupContext,
-    /// True only for a note to self from another device on this account.
+    /// A verified note to self or group text from another device on this account.
     pub is_from_me: bool,
     /// Whether `WhatsApp` delivered the message from its offline queue.
     pub is_offline: bool,
@@ -124,8 +135,9 @@ pub struct IncomingText {
     pub timestamp: i64,
     /// Sender-provided display name.
     pub push_name: String,
-    /// Plain text body.
+    /// Plain text or photo caption. Empty for a voice note.
     pub body: String,
+    media: Option<Arc<media::Media>>,
 }
 
 impl std::fmt::Debug for IncomingText {
@@ -174,6 +186,7 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         .as_option()
         .and_then(|wrapper| wrapper.message.as_option())
         .unwrap_or(envelope);
+    let mut media = None;
     let mut button_reply = None;
     let (poll_id, body) = if msg.interactive_response_message.is_set()
         || msg.buttons_response_message.is_set()
@@ -187,12 +200,23 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         button_reply = Some(reply);
         (None, label)
     } else if let Some(vote) = msg.poll_update_message.as_option() {
-        if !src.is_from_me || info.is_offline {
+        if is_group || !src.is_from_me || info.is_offline {
             return None;
         }
         let client = inbox.client.get()?.upgrade()?;
         let (id, choice) = inbox.poll.answer(vote, &client)?;
         (Some(id), choice)
+    } else if msg.image_message.is_set() || msg.audio_message.is_set() {
+        if !is_group
+            || !inbox.options.group_media
+            || info.is_offline
+            || envelope.ephemeral_message.is_set()
+        {
+            return None;
+        }
+        let (attachment, caption) = media::Media::parse(msg)?;
+        media = Some(Arc::new(attachment));
+        (None, caption)
     } else {
         let text = msg
             .conversation
@@ -201,7 +225,7 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
             .or_else(|| msg.extended_text_message.as_option()?.text.as_deref())?;
         (None, text.to_owned())
     };
-    if body.trim().is_empty() {
+    if media.is_none() && body.trim().is_empty() {
         return None;
     }
     Some(IncomingText {
@@ -221,6 +245,7 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         push_name: info.push_name.to_string(),
         poll_id,
         button_reply,
+        media,
         body,
     })
 }
@@ -238,7 +263,17 @@ pub(super) struct Inbox {
 impl Inbox {
     fn self_sender(&self, item: &InboundMessage) -> Option<String> {
         let src = &item.info.source;
-        if !self.options.self_chat || src.is_group {
+        if src.is_group {
+            // The SDK uses the group as chat and the participant as sender.
+            // A direct-chat recipient must never pass through this branch.
+            if !self.options.groups
+                || !self.options.own_group_messages
+                || src.recipient.is_some()
+                || src.recipient_alt.is_some()
+            {
+                return None;
+            }
+        } else if !self.options.self_chat {
             return None;
         }
         let client = self.client.get()?.upgrade()?;
@@ -263,11 +298,12 @@ impl Inbox {
         };
         // is_from_me also marks outgoing copies to *other* chats. Never infer
         // ownership from the digits of a LID or a peer-supplied alternate.
-        if !own(&src.sender)
-            || !own(&src.chat)
-            || src
-                .recipient
-                .iter()
+        if !own(&src.sender) {
+            return None;
+        }
+        if !src.is_group
+            && std::iter::once(&src.chat)
+                .chain(&src.recipient)
                 .chain(&src.recipient_alt)
                 .any(|jid| !own(jid))
         {
@@ -277,7 +313,7 @@ impl Inbox {
     }
 
     fn remember_send(&self, id: &str) {
-        if self.options.self_chat {
+        if self.options.self_chat || self.options.own_group_messages {
             let mut sent = self
                 .sent
                 .lock()
@@ -362,7 +398,7 @@ pub(super) struct Request {
 
 enum Outgoing {
     Message(Jid, Body),
-    SelfChat(Interaction),
+    Interaction(Interaction),
 }
 
 enum Body {
@@ -405,8 +441,8 @@ impl Request {
         let operation = async {
             match content {
                 Outgoing::Message(to, body) => send(client, &to, body, deadline, inbox).await,
-                Outgoing::SelfChat(action) => {
-                    let Some(inbox) = inbox.filter(|i| i.options.self_chat) else {
+                Outgoing::Interaction(action) => {
+                    let Some(inbox) = inbox else {
                         return ("unavailable", None);
                     };
                     timeout(deadline, Box::pin(action.send(client, inbox)))
@@ -496,6 +532,7 @@ async fn send(
 pub(super) struct Endpoint {
     groups: bool,
     quotes: Quotes,
+    downloads: Sender<media::Request>,
     self_chat: bool,
     client: Arc<OnceLock<Weak<Client>>>,
     incoming: Receiver<IncomingText>,
@@ -508,6 +545,7 @@ pub(super) struct Endpoint {
 pub(super) struct Service {
     pub(super) inbox: Arc<Inbox>,
     requests: Receiver<Request>,
+    downloads: Receiver<media::Request>,
     typing: Receiver<Typing>,
     lines: Receiver<(Worker, OwnedSemaphorePermit)>,
 }
@@ -585,6 +623,7 @@ impl Typing {
 pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
     let (tx, incoming) = async_channel::bounded(256);
     let (requests, rx) = async_channel::bounded(8);
+    let (downloads, attachments) = async_channel::bounded(4);
     let (typing, states) = async_channel::bounded(8);
     let (lines, calls) = async_channel::bounded(1);
     let client = Arc::new(OnceLock::new());
@@ -592,6 +631,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
         Endpoint {
             groups: options.groups,
             quotes: Quotes::default(),
+            downloads,
             self_chat: options.self_chat,
             client: Arc::clone(&client),
             incoming,
@@ -611,6 +651,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
                 cards: Cards::default(),
             }),
             requests: rx,
+            downloads: attachments,
             typing: states,
             lines: calls,
         },
@@ -618,6 +659,10 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
 }
 
 impl Endpoint {
+    pub(super) fn line_busy(&self) -> bool {
+        self.line_slot.available_permits() == 0
+    }
+
     pub(super) fn lend(&self, worker: Worker) -> Result<(), Error> {
         // Keep the linked-device exclusion for callers. A second approval
         // must not turn into a delayed dial when the first call ends.
@@ -667,17 +712,40 @@ impl Endpoint {
         id: &str,
         body: String,
     ) -> Result<PendingText, Error> {
-        let to = group_address(chat)
-            .filter(|_| self.groups)
-            .ok_or(Error::Invalid("Invalid WhatsApp group"))?;
+        let (to, quote) = self.group_quote(chat, sender, id)?;
         if body.trim().is_empty() {
             return Err(Error::Invalid("Empty WhatsApp message"));
         }
+        let (request, pending) = Request::prepare(Outgoing::Message(to, Body::Reply(quote, body)));
+        self.enqueue(request, pending)
+    }
+
+    fn group_quote(&self, chat: &str, sender: &str, id: &str) -> Result<(Jid, Quote), Error> {
+        let to = group_address(chat)
+            .filter(|_| self.groups)
+            .ok_or(Error::Invalid("Invalid WhatsApp group"))?;
         let quote = self
             .quotes
             .find(chat, sender, id)
             .ok_or(Error::Invalid("Unknown WhatsApp quote"))?;
-        let (request, pending) = Request::prepare(Outgoing::Message(to, Body::Reply(quote, body)));
+        Ok((to, quote))
+    }
+
+    pub(super) fn react_to_group(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        emoji: String,
+    ) -> Result<PendingText, Error> {
+        let (chat, quote) = self.group_quote(chat, sender, id)?;
+        let target = GroupTarget {
+            chat,
+            sender: user_address(sender).ok_or(Error::Invalid("Invalid WhatsApp participant"))?,
+            from_me: quote.from_me,
+        };
+        let action = Interaction::reaction(id, emoji, Some(target))?;
+        let (request, pending) = Request::prepare(Outgoing::Interaction(action));
         self.enqueue(request, pending)
     }
 
@@ -704,7 +772,7 @@ impl Endpoint {
         if !self.self_chat {
             return Err(Error::Unavailable("WhatsApp self-chat is disabled"));
         }
-        let (request, pending) = Request::prepare(Outgoing::SelfChat(action));
+        let (request, pending) = Request::prepare(Outgoing::Interaction(action));
         self.enqueue(request, pending)
     }
 
@@ -717,7 +785,7 @@ impl Endpoint {
     }
 
     pub(super) fn react(&self, id: &str, emoji: String) -> Result<PendingText, Error> {
-        self.interact(Interaction::reaction(id, emoji)?)
+        self.interact(Interaction::reaction(id, emoji, None)?)
     }
 
     pub(super) fn send_typing(&self, recipient: &str, active: bool) -> Result<PendingText, Error> {
@@ -781,7 +849,17 @@ impl Service {
                 super::finish(&line.status, result);
             }
         };
-        tokio::join!(send_messages, Box::pin(send_states), serve_lines);
+        let download = async {
+            while let Ok(request) = self.downloads.recv().await {
+                request.run(client, account).await;
+            }
+        };
+        tokio::join!(
+            send_messages,
+            Box::pin(send_states),
+            serve_lines,
+            Box::pin(stop.run_until_cancelled(download))
+        );
     }
 }
 
@@ -932,12 +1010,101 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn own_group_messages_require_a_verified_other_device_and_exclude_our_sends() -> Result {
+        let fixture = CallFixture::new().await?;
+        let (endpoint, service) = open(TextOptions {
+            groups: true,
+            own_group_messages: true,
+            live_only: true,
+            ..TextOptions::default()
+        });
+        let mut phone = direct();
+        phone.source.is_from_me = true;
+        phone.source.sender = Jid::pn("15550002222");
+        phone.source.chat = Jid::group("123-456");
+        phone.source.is_group = true;
+        let text = |info| received(info, Message::text("Matcha tu es là ?"));
+        assert!(incoming(&text(phone.clone()), &service.inbox).is_none());
+        service.register(fixture.client());
+        for options in [
+            TextOptions {
+                groups: true,
+                ..TextOptions::default()
+            },
+            TextOptions {
+                own_group_messages: true,
+                ..TextOptions::default()
+            },
+        ] {
+            let (_, other) = open(options);
+            other.register(fixture.client());
+            assert!(incoming(&text(phone.clone()), &other.inbox).is_none());
+        }
+        let mut note = phone.clone();
+        note.source.is_group = false;
+        note.source.chat = note.source.sender.clone();
+        let mut peer = phone.clone();
+        peer.source.sender_alt = Some(phone.source.sender.clone());
+        peer.source.sender = fixture.peer().clone();
+        let mut wrong_domain = phone.clone();
+        wrong_domain.source.sender = Jid::lid("15550002222");
+        let mut local = phone.clone();
+        local.source.sender = fixture.client().lid().unwrap();
+        let mut offline = phone.clone();
+        offline.is_offline = true;
+        let mut echo = phone.clone();
+        echo.id = "our-send".into();
+        service.inbox.remember_send("our-send");
+        let mut mismatched = phone.clone();
+        mismatched.source.recipient = Some(fixture.peer().clone());
+        let mut linked = phone.clone();
+        linked.source.sender = Jid::lid_device("111111111111111", 2);
+        linked.id = "WA2".into();
+        let batch = MessageBatch::builder()
+            .origin(BatchOrigin::Live)
+            .messages(Arc::from([
+                text(note),
+                text(peer),
+                text(wrong_domain),
+                text(local),
+                text(offline),
+                text(echo),
+                text(mismatched),
+                text(phone),
+                text(linked),
+            ]))
+            .build();
+        service.inbox.handle_event(Arc::new(Event::Messages(batch)));
+        for (id, sender) in [
+            ("WA1", "15550002222@s.whatsapp.net"),
+            ("WA2", "111111111111111@lid"),
+        ] {
+            let item = endpoint.read().unwrap().unwrap();
+            assert!(item.is_from_me && item.is_group);
+            assert_eq!(item.sender_id, "+15550002222");
+            assert_eq!(item.message_id, id);
+            assert_eq!(item.raw_jid, sender);
+            assert_eq!(item.chat_jid, "123-456@g.us");
+            assert!(
+                endpoint
+                    .reply(&item.chat_jid, sender, id, "Oui !".to_owned())
+                    .is_ok()
+            );
+        }
+        assert!(endpoint.read().unwrap().is_none());
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn self_chat_requires_our_chat_and_a_different_device() -> Result {
         let fixture = CallFixture::new().await?;
         let (endpoint, service) = open(TextOptions {
             self_chat: true,
             groups: true,
             live_only: true,
+            own_group_messages: false,
+            group_media: false,
         });
         let mut phone = direct();
         phone.source.is_from_me = true;
@@ -1035,6 +1202,45 @@ mod tests {
         info.is_status_stanza = false;
         info.edit = EditAttribute::MessageEdit;
         assert!(text(info).is_none());
+    }
+
+    #[tokio::test]
+    async fn group_typing_and_pause_use_only_the_group_address() -> Result {
+        let fixture = CallFixture::new().await?;
+        let (endpoint, service) = open(TextOptions {
+            groups: true,
+            ..TextOptions::default()
+        });
+        let client = fixture.client();
+        service.register(client);
+        let stop = CancellationToken::new();
+        let exercise = async {
+            for active in [true, false] {
+                let pending = endpoint.send_typing("123-456@g.us", active).unwrap();
+                loop {
+                    if let Some(result) = pending.poll() {
+                        assert_eq!(result, ("sent", None));
+                        break;
+                    }
+                    tokio::task::yield_now().await;
+                }
+                assert_eq!(pending.typing_route(), Some("group"));
+            }
+            stop.cancel();
+        };
+        timeout(Duration::from_secs(3), async {
+            tokio::join!(service.run(client, "15550002222", &stop), exercise);
+        })
+        .await?;
+        let frames = fixture.outgoing_stanzas()?;
+        let states: Vec<_> = frames.iter().filter(|n| n.tag == "chatstate").collect();
+        assert_eq!(states.len(), 2);
+        for (node, state) in states.iter().zip(["composing", "paused"]) {
+            assert_eq!(node.as_node_ref().attrs().jid("to"), Jid::group("123-456"));
+            assert!(node.as_node_ref().get_optional_child(state).is_some());
+        }
+        fixture.shutdown().await?;
+        Ok(())
     }
 
     #[tokio::test]
@@ -1389,7 +1595,9 @@ mod tests {
             while session.state() != "ready" {
                 tokio::task::yield_now().await;
             }
+            assert!(!session.line_busy());
             let line = session.open_line().unwrap();
+            assert!(session.line_busy());
             while line.state() == "connecting" {
                 tokio::task::yield_now().await;
             }

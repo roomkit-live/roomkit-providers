@@ -52,6 +52,8 @@ impl Inbox {
             .extended_text_message
             .as_option()
             .and_then(|text| text.context_info.as_option())
+            .or_else(|| msg.image_message.as_option()?.context_info.as_option())
+            .or_else(|| msg.audio_message.as_option()?.context_info.as_option())
         else {
             return result;
         };
@@ -123,8 +125,10 @@ impl GroupReplies {
 pub(super) struct Quote {
     chat: String,
     sender: String,
+    pub(super) from_me: bool,
     id: String,
     text: String,
+    pub(super) media: Option<std::sync::Arc<super::media::Media>>,
 }
 
 impl Quote {
@@ -155,8 +159,17 @@ impl Quotes {
         rows.push_back(Quote {
             chat: text.chat_jid.clone(),
             sender: text.raw_jid.clone(),
+            from_me: text.is_from_me,
             id: text.message_id.clone(),
-            text: text.body.clone(),
+            text: if text.body.is_empty() {
+                match text.media_kind() {
+                    Some("photo") => "📷".to_owned(),
+                    _ => "🎤".to_owned(),
+                }
+            } else {
+                text.body.clone()
+            },
+            media: text.media.clone(),
         });
     }
 
@@ -251,6 +264,53 @@ mod tests {
         }
         assert!(!inbox.group_replies.contains(&group, "sent"));
         fixture.shutdown().await.unwrap();
+    }
+
+    #[test]
+    fn group_reactions_require_the_original_chat_participant_and_id() {
+        use crate::text::Interaction;
+
+        for owner in [false, true] {
+            let (endpoint, service) = open(TextOptions {
+                groups: true,
+                own_group_messages: owner,
+                ..TextOptions::default()
+            });
+            let mut text = group_text(Message::text("Hello"), &service.inbox);
+            if owner {
+                text.raw_jid = OWN_LID.to_owned();
+                text.is_from_me = true;
+            }
+            service.inbox.incoming.try_send(text).unwrap();
+            let author = if owner { OWN_LID } else { MEMBER };
+            let react = |chat, sender, id, emoji: &str| {
+                endpoint.react_to_group(chat, sender, id, emoji.to_owned())
+            };
+            assert!(react(GROUP, author, "WA1", "👀").is_err());
+            endpoint.read().unwrap().unwrap();
+            assert!(react("999@g.us", author, "WA1", "👀").is_err());
+            assert!(react(GROUP, OWN_PN, "WA1", "👀").is_err());
+            assert!(react(GROUP, author, "wrong", "👀").is_err());
+            assert!(react(GROUP, author, "WA1", "two words").is_err());
+            assert!(endpoint.react("WA1", "👀".into()).is_err());
+            for expected in ["👀", "", "👍"] {
+                let _pending = react(GROUP, author, "WA1", expected).unwrap();
+                let request = service.requests.try_recv().unwrap();
+                let Outgoing::Interaction(Interaction::Reaction {
+                    group: Some(target),
+                    id,
+                    emoji,
+                }) = request.content
+                else {
+                    panic!("expected a group reaction")
+                };
+                assert_eq!(target.chat.to_string(), GROUP);
+                assert_eq!(target.sender.to_string(), author);
+                assert_eq!(target.from_me, owner);
+                assert_eq!(id.as_str(), "WA1");
+                assert_eq!(emoji, expected);
+            }
+        }
     }
 
     #[test]

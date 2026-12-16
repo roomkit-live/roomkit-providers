@@ -66,6 +66,73 @@ def test_pair_link_requires_flush_and_private_storage(monkeypatch, tmp_path):
     assert storage.Session.call_count == 1
 
 
+async def test_unlink_requires_a_confirmed_reset_and_does_not_follow_a_relink(
+    monkeypatch, tmp_path
+):
+    marker = tmp_path / "account"
+    marker.write_text("15550002222")
+    (tmp_path / "device.db").touch()
+    device = WhatsAppDevice(tmp_path)
+    device._contacts = [("Example", NUMBER)]
+    cached = WhatsAppDevice(tmp_path)
+    cached._contacts = device._contacts
+    assert cached.find_contacts("Example")
+    session = Mock(state="failed", finished=True)
+    factory = Mock(unlink=Mock(return_value=session))
+    monkeypatch.setattr(storage, "Session", factory)
+    with pytest.raises(RuntimeError, match="Could not unlink"):
+        await device.unlink()
+    factory.unlink.assert_called_once_with(
+        tmp_path, "15550002222", device_name="RoomKit", local_only=False
+    )
+    assert marker.exists() and device.contacts_loaded
+    session.close.assert_called_once()
+
+    marker.write_text("15550003333")
+    with pytest.raises(RuntimeError):
+        await device.unlink(local_only=True)
+    assert factory.unlink.call_count == 1
+    marker.write_text("15550002222")
+    session.state = "closed"
+    await device.unlink()
+    assert not marker.exists() and not device.contacts_loaded and device.label is None
+    assert not cached.find_contacts("Example") and not cached.contacts_loaded
+    with pytest.raises(RuntimeError):
+        device.connect()
+
+
+async def test_unlink_local_only_obeys_native_device_lock_and_preserves_other_files(tmp_path):
+    fcntl = pytest.importorskip("fcntl")
+
+    marker = tmp_path / "account"
+    marker.write_text("15550002222")
+    (tmp_path / "device.db").touch()
+    other = tmp_path / "unrelated"
+    other.write_text("keep")
+    device = WhatsAppDevice(tmp_path)
+    with (tmp_path / "session.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with pytest.raises(BlockingIOError):
+            await device.unlink(local_only=True)
+    assert marker.exists()
+    # A blank store cannot authenticate a remote logout.
+    with pytest.raises(RuntimeError):
+        await device.unlink()
+    assert marker.exists()
+    await device.unlink(local_only=True)
+    assert not marker.exists() and other.read_text() == "keep"
+    assert WhatsAppDevice(tmp_path).account is None
+
+
+async def test_unlink_refuses_running_source(tmp_path):
+    device = WhatsAppDevice(tmp_path)
+    assert not device.line_busy
+    device._text = Mock(line_busy=True)
+    assert device.line_busy
+    with pytest.raises(BlockingIOError):
+        await device.unlink(local_only=True)
+
+
 def test_cancelled_pairing_never_records_device(monkeypatch, tmp_path):
     session = Mock(state="ready", account="15550002222")
     monkeypatch.setattr(storage, "Session", lambda *a, **kw: session)

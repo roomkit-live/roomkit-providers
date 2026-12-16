@@ -85,6 +85,25 @@ or account secret goes into Assistant preferences. Historical message sync
 is disabled. Protect the directory and never share QR screenshots or the
 database in a bug report.
 
+## Unlink a device
+
+In development builds of Assistant, open **Communications → Configure
+WhatsApp → Account & permissions**. Use **Unlink…** beside the saved number.
+After confirmation, link another account with **Link with QR code…**.
+
+In Python, finish active calls, sends and directory lookups first.
+`device.line_busy` reports operations borrowing a running text source.
+Stop that source before calling `await device.unlink()`. An independent
+session holding the same device lock raises `BlockingIOError`.
+
+The provider checks the selected account, asks WhatsApp to remove this
+companion device and resets the local identity after confirmation.
+A failed request leaves the local link available for retry. Only with
+explicit consent, use `await device.unlink(local_only=True)` to reset
+the device without a network request. The user must then check
+**WhatsApp → Linked devices** on their phone and remove any remaining
+entry. Clear account permissions in the host before pairing again.
+
 ## Send from RoomKit Assistant
 
 In **Settings → Integrations → Communications**, link a WhatsApp Personal
@@ -189,12 +208,13 @@ await kit.detach_source("wa")
   not guarantee freshness or uniqueness. RoomKit still uses the same
   idempotency key for a message delivered again.
 - The source emits `InboundMessage` with the original text, WhatsApp message
-  ID, sender, chat and a deduplication key. It skips edits, statuses, media
-  and reactions. Known phone numbers use E.164. With no phone number,
+  ID, sender, chat and a deduplication key. It skips edits, statuses and
+  reactions. Media is off by default. See [group attachments](#group-attachments).
+  Known phone numbers use E.164. With no phone number,
   the full `@lid` stays routable.
 - By default the source skips the linked account's own messages.
   `self_chat=True` adds notes sent to yourself from the phone or another
-  linked device. Only those notes set `metadata["is_from_me"]` to true.
+  linked device. Those notes set `metadata["is_from_me"]` to true.
   The sender is your linked number in E.164 even if WhatsApp supplied a
   LID, so a channel response goes back to **Message yourself**. The provider
   checks the originating device and remembers the last 256 outgoing IDs
@@ -308,11 +328,86 @@ Group messages add five fields to `metadata`.
 | `is_reply_to_assistant` | The author matches the linked account and the ID matches a recent acknowledged text sent by this session in this group. |
 
 These are conversation hints. They grant no permissions. The last flag
-includes manual sends through this source. Messages written on the linked
-account's own phone are still filtered from groups.
+includes manual sends through this source.
+
+### Receive your own group texts
+
+Turn on `own_group_messages` alongside `groups` to include new group texts
+sent from the phone or another linked device. The provider checks the
+originating device and sender and filters recent outgoing IDs, including
+sends still waiting for acknowledgement. Private self-chat stays separate.
+
+```python
+source = WhatsAppPersonalSourceProvider(
+    device, "wa", groups=True, live_only=True, own_group_messages=True
+)
+
+async def owner_only(message):
+    meta = message.metadata
+    if (
+        meta.get("is_group") is True
+        and meta.get("is_from_me") is True
+        and meta.get("group_jid") == meta.get("chat_jid") == approved_group_jid
+        and message.sender_id == f"+{device.account}"
+    ):
+        return await kit.process_inbound(message)
+    return InboundResult()
+```
+
+Apply this check before adding anything to a room's context. The source
+still receives other people's messages. Everyone in the group can see
+a reply, even when only the owner can trigger it.
+
+### Group typing and reactions
+
+After the host has authorized the account, group and sender, address
+typing to the **group JID**. Pause before sending a quoted reply.
+The status reports a local write. A successful write does not guarantee
+that a particular device displays the indicator.
+
+```python
+await source.send_typing(approved_group_jid)
+try:
+    body = await prepare_answer(message)
+finally:
+    await source.send_typing(approved_group_jid, is_typing=False)
+await source.reply_text(message, body)
+```
+
+Use `await source.react_to_group(message, "👍")` for a reaction on the
+original group message. An empty emoji removes the account's reaction.
+The original group, author and message ID must match a recent text read
+on this session. The provider uses the original sender and ownership
+information for messages sent by the phone as well as other participants.
+This operation needs `groups=True` and works independently of self-chat.
+
+### Group attachments
+
+Set both `groups=True` and `group_media=True` on
+`WhatsAppPersonalSourceProvider` to receive live group attachment events.
+The content remains `TextContent`. Its body holds the photo caption or an
+empty string. The optional `metadata["group_media"]` is `"photo"` for a
+JPEG or `"voice"` for a push-to-talk Ogg Opus recording. Native mentions
+and same-group replies come from the media's own context.
+
+Check the linked account, group, participant, permissions and trigger
+before calling `await source.download_group_media(message)`. The source
+uses the original session, chat, sender, message ID and media kind.
+Keys and download paths stay in the native session. No attachment bytes
+are fetched on delivery. The SDK downloads encrypted content and verifies
+its authentication and digests. The result is JPEG bytes (up to 8 MiB)
+or decoded mono signed 16-bit little-endian PCM at 16 kHz (up to two
+minutes, 4 MiB encoded). Apply image size limits before rendering.
+
+Offline, disappearing and view-once media are excluded. Private media,
+audio files, videos and documents are outside this option. A recent
+attachment can be quoted or reacted to like a text. The quote includes
+the original message ID and a caption or icon, without the file itself.
+
+### Quoted reply limits
 
 The live session keeps the latest 256 acknowledged group send IDs and
-the latest 256 eligible group texts read across all groups in memory.
+the latest 256 eligible group messages read across all groups in memory.
 Only texts up to 4,096 characters can be quoted. The provider matches the
 chat, original sender and message ID and quotes the original plain text
 without nested mentions. Missing, expired or mismatched references fail
@@ -333,7 +428,7 @@ source = WhatsAppPersonalSourceProvider(device, "wa", live_only=True, self_chat=
 kit.register_channel(WhatsAppPersonalProvider(source).channel())
 
 async def notes_only(message):
-    if message.metadata.get("is_from_me") is True:
+    if message.metadata.get("is_from_me") is True and message.metadata.get("is_group") is False:
         return await kit.process_inbound(message)
     return InboundResult()
 
@@ -343,7 +438,7 @@ await source.start(notes_only)  # Runs until another task calls await source.sto
 Other linked devices on this account can also write notes. Keep tool
 approvals in the host. RoomKit Assistant 0.7.0 ships without this listener.
 The development version has its own opt-in listener under **Integrations
-→ Communications → Messages → Chat with Assistant on WhatsApp**. It uses
+→ Communications → Configure WhatsApp → Private messages → Chat with Assistant on WhatsApp**. It uses
 the Text chat model and keeps the conversation separate from desktop tools.
 
 ## Reply and link buttons

@@ -28,7 +28,8 @@ or [local Nemotron with MLX on Apple silicon](crates/roomkit-providers-mlx/READM
 
 The `roomkit-providers` package includes [WhatsApp Personal](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/whatsapp-personal/python.md).
 Import `WhatsAppDevice` from `roomkit_providers.whatsapp.personal` to link a
-test device by QR code. The [Rust provider](crates/roomkit-providers-whatsapp-personal/README.md)
+test device by QR code or [unlink it](guide/whatsapp-personal/python.md#unlink-a-device)
+to switch accounts. The [Rust provider](crates/roomkit-providers-whatsapp-personal/README.md)
 supports outgoing voice calls and [two-way text](guide/whatsapp-personal/python.md#text-in-roomkit).
 RoomKit Assistant supports calls and [approved private sends](guide/whatsapp-personal/python.md#send-from-roomkit-assistant).
 The client is experimental and unofficial.

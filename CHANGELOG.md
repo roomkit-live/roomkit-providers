@@ -16,10 +16,21 @@ User-visible changes in the Python package and Rust workspace.
   The Python Phonon bridge exposes both speech capabilities and preserves
   streaming for RoomKit versions predating `tts_mode`.
 
+- [WhatsApp Personal](guide/whatsapp-personal/python.md#unlink-a-device)
+  can revoke a companion device with `await device.unlink()`. A separate
+  local reset is available when WhatsApp cannot confirm removal.
+
 - [WhatsApp Personal](guide/whatsapp-personal/python.md#group-texts) lists
   groups and fetches membership details on demand. Group texts expose
   native mentions and quoted message IDs. Use `source.reply_text(message, body)`
-  to quote a recent text in its original group.
+  to quote a recent text in its original group. With `groups=True`, opt in
+  to `own_group_messages=True` to also receive texts sent to groups from
+  your phone or another linked device. Group sources can react to a recent
+  message using `source.react_to_group(message, emoji)`.
+
+- [Group attachments](guide/whatsapp-personal/python.md#group-attachments)
+  allow an opted-in listener to fetch and verify a specific photo or voice
+  note on demand. Audio is decoded into mono 16 kHz PCM16LE.
 
 - Rust's [llama.cpp provider](crates/roomkit-providers-llamacpp/README.md)
   can analyze RGB and BGR frames through RoomKit's `VisionProvider`.

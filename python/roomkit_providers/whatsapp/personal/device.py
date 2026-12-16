@@ -76,6 +76,40 @@ class WhatsAppDevice:
             raise RuntimeError("Link the WhatsApp account again")
         return self.account
 
+    @property
+    def line_busy(self) -> bool:
+        """Whether a call, send or lookup is borrowing the running text session."""
+        return self._text is not None and self._text.line_busy
+
+    async def unlink(self, *, local_only: bool = False) -> None:
+        """Revoke this linked device, then reset its private storage.
+
+        Stop the text source first. Use local_only only after explicit consent
+        to leave removal from WhatsApp's Linked devices to the account owner.
+        """
+        if self._text is not None:
+            raise BlockingIOError("Stop the WhatsApp text source before unlinking")
+        if self._marker.is_symlink():
+            raise OSError("Use a private device directory")
+        account = self._linked_account()
+        session = Session.unlink(
+            self.directory, account, device_name=self._device_name, local_only=local_only
+        )
+        try:
+            async with asyncio.timeout(65):
+                while not session.finished:  # noqa: ASYNC110 - native worker holds the device lock
+                    await asyncio.sleep(0.05)
+            if session.state != "closed":
+                raise RuntimeError("Could not unlink the WhatsApp device")
+            if self._marker.exists():
+                if self._marker.read_text(encoding="ascii") != account:
+                    raise RuntimeError("The linked WhatsApp account changed")
+                self._marker.unlink()
+            self.account = None
+            self.clear_contacts()
+        finally:
+            session.close()
+
     def connect(self) -> Session:
         """Open one call, send or directory lookup, sharing a running text connection."""
         account = self._linked_account()
@@ -177,7 +211,15 @@ class WhatsAppDevice:
             except TimeoutError:
                 pass
 
-    def _start_text(self, *, groups: bool, live_only: bool, self_chat: bool) -> Session:
+    def _start_text(
+        self,
+        *,
+        groups: bool,
+        live_only: bool,
+        self_chat: bool,
+        own_group_messages: bool,
+        group_media: bool,
+    ) -> Session:
         if self._text is not None:
             raise RuntimeError("WhatsApp text source already running")
         self._text = Session(
@@ -187,6 +229,8 @@ class WhatsAppDevice:
             text_groups=groups,
             live_only=live_only,
             self_chat=self_chat,
+            own_group_messages=own_group_messages,
+            group_media=group_media,
         )
         return self._text
 
@@ -196,6 +240,13 @@ class WhatsAppDevice:
 
     @property
     def contacts_loaded(self) -> bool:
+        # Desktop conversations may still hold a different snapshot of a
+        # device after Settings has unlinked it or switched accounts.
+        if self._contacts is not None and self.account:
+            try:
+                self._linked_account()
+            except (OSError, RuntimeError, ValueError):
+                self.clear_contacts()
         return self._contacts is not None
 
     def clear_contacts(self) -> None:
@@ -232,7 +283,7 @@ class WhatsAppDevice:
             )
 
         parts = normalized(query).split()
-        if not parts:
+        if not parts or not self.contacts_loaded:
             return []
         matches = []
         for label, number in self._contacts or ():
