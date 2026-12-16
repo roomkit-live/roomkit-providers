@@ -49,6 +49,20 @@ async fn answer(
     if let Some(file) = record.and_then(|p| OpenOptions::new().append(true).open(p).ok()) {
         let _written = writeln!(&file, "{body}");
     }
+    if body
+        .pointer("/messages/0/content/1/image_url/url")
+        .is_some()
+    {
+        let answer = if body.get("response_format").is_some() {
+            r#"{"color":"red"}"#
+        } else {
+            "<think>private</think>  red  "
+        };
+        return Json(json!({
+            "choices":[{"index":0,"message":{"role":"assistant","content":answer},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":123,"completion_tokens":3}
+        })).into_response();
+    }
     let call =
         json!({"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{}"}});
     if body.get("stream") == Some(&Value::Bool(true)) {

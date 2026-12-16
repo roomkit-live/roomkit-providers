@@ -18,6 +18,7 @@ path = "shared/lib.rs"
 nemotron = ["dep:roomkit-providers-nemotron", "dep:roomkit-providers-local-models"]
 smart-turn = ["dep:roomkit-providers-smart-turn", "dep:roomkit-providers-local-models"]
 sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts", "dep:roomkit-providers-local-models"]
+local-video = ["dep:roomkit-providers-local-video", "roomkit-providers-llamacpp/vision"]
 local-audio = ["dep:roomkit-providers-local-audio", "dep:roomkit-providers-phonon", "dep:terminal_size", "dep:unicode-width"]
 webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
 webrtc-agc = ["local-audio", "roomkit-providers-local-audio/webrtc-agc"]
@@ -32,6 +33,7 @@ base64.workspace = true
 roomkit-providers-phonon = { path = "../crates/roomkit-providers-phonon", optional = true }
 roomkit-providers-pocket-tts = { path = "../crates/roomkit-providers-pocket-tts", optional = true }
 roomkit-providers-sherpa-onnx = { path = "../crates/roomkit-providers-sherpa-onnx", optional = true }
+roomkit-providers-local-video = { path = "../crates/roomkit-providers-local-video", optional = true }
 roomkit-providers-local-audio = { path = "../crates/roomkit-providers-local-audio", optional = true }
 roomkit = { workspace = true }
 roomkit-ai = { workspace = true }

@@ -29,7 +29,7 @@ pub(super) fn instructions(prompt: &mut String, language: Option<&str>) {
     spoken_language(prompt, language);
 }
 
-fn spoken_language(prompt: &mut String, language: Option<&str>) {
+pub(super) fn spoken_language(prompt: &mut String, language: Option<&str>) {
     if let Some(language) = language {
         prompt.push_str(" Answer in the caller's configured language (");
         prompt.push_str(language);

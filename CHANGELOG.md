@@ -9,6 +9,11 @@ User-visible changes in the Python package and Rust workspace.
   native mentions and quoted message IDs. Use `source.reply_text(message, body)`
   to quote a recent text in its original group.
 
+- Rust's [llama.cpp provider](crates/roomkit-providers-llamacpp/README.md)
+  can analyze RGB and BGR frames through RoomKit's `VisionProvider`.
+  The `voice_channel --webcam` example lets a voice agent request a fresh
+  image from a local camera.
+
 - [MLX](crates/roomkit-providers-mlx/README.md) runs Nemotron 3.5 Decision
   locally on Apple silicon in Rust and Python. Set `CLASSIFIER=mlx` in the
   decision and voice examples to use a local checkpoint.

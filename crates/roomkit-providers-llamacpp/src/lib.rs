@@ -13,6 +13,8 @@ mod server;
 mod stt;
 #[cfg(feature = "voice")]
 mod tts;
+#[cfg(feature = "vision")]
+mod vision;
 #[cfg(feature = "voice")]
 pub use stt::LlamaCppSttProvider;
 #[cfg(feature = "voice")]

@@ -19,6 +19,10 @@ async fn main() -> Result<()> {
     let fixture: Value = serde_json::from_str(include_str!("fixtures/python.json"))?;
     requests(&fixture, dir.path()).await?;
     external_chat().await?;
+    #[cfg(feature = "vision")]
+    vision(dir.path())
+        .await
+        .map_err(|err| -> Box<dyn Error> { err })?;
     reasoning_budgets(dir.path()).await?;
     failures(dir.path()).await?;
     cancel_loading(dir.path()).await?;
@@ -244,5 +248,69 @@ async fn cancel_loading(dir: &Path) -> Result<()> {
     })
     .await?;
     provider.close().await;
+    Ok(())
+}
+
+#[cfg(feature = "vision")]
+async fn vision(dir: &Path) -> std::result::Result<(), roomkit::ChannelError> {
+    use roomkit::video::{VideoFrame, VideoFrameOptions, VisionProvider};
+    use roomkit_ai::image::{ParseDataUriOptions, parse_data_uri};
+
+    let record = dir.join("frames");
+    let mut config = LlamaCppConfig::new("example/vision:Q4_K_M");
+    config.binary = Some(env::current_exe()?);
+    config.extra_args = vec!["--record".into(), record.display().to_string()];
+    let provider = LlamaCpp::new(config)?;
+    let mut frame = VideoFrame::new(
+        vec![255, 0, 0].into(),
+        VideoFrameOptions {
+            width: 1,
+            height: 1,
+            codec: "raw_rgb24".into(),
+            ..Default::default()
+        },
+    )?;
+    for codec in ["raw_rgb24", "raw_bgr24"] {
+        frame.codec = codec.into();
+        let result = provider.analyze_frame(&frame, Some("Color?"), None).await?;
+        assert_eq!(result.description, "red");
+        assert_eq!(
+            result.metadata.get("model"),
+            Some(&json!("example/vision:Q4_K_M"))
+        );
+        assert_eq!(
+            result.metadata.get("usage"),
+            Some(&json!({"prompt_tokens":123,"completion_tokens":3}))
+        );
+        frame.data = vec![0, 0, 255].into();
+    }
+    let schema = serde_json::from_value(json!({
+        "type": "object", "properties": {"color": {"type":"string"}},
+        "required": ["color"], "additionalProperties": false
+    }))?;
+    let structured = provider
+        .analyze_frame(&frame, Some("Color?"), Some(&schema))
+        .await?;
+    assert_eq!(structured.description, r#"{"color":"red"}"#);
+    VisionProvider::close(&provider).await?;
+    let log = fs::read_to_string(record)?;
+    assert_eq!(log.lines().count(), 4);
+    for row in log.lines().skip(1) {
+        let body: Value = serde_json::from_str(row)?;
+        let parts = body
+            .pointer("/messages/0/content")
+            .ok_or("missing image parts")?;
+        assert_eq!(parts.pointer("/0/text"), Some(&json!("Color?")));
+        let url = parts
+            .pointer("/1/image_url/url")
+            .and_then(Value::as_str)
+            .ok_or("missing JPEG")?;
+        let (mime, jpeg) = parse_data_uri(url, ParseDataUriOptions::default())?;
+        assert_eq!(mime, "image/jpeg");
+        let pixels = image::load_from_memory(&jpeg)?.into_rgb8();
+        assert_eq!(pixels.dimensions(), (1, 1));
+        let [r, g, b] = pixels.get_pixel(0, 0).0;
+        assert!(r > 240 && g < 15 && b < 15);
+    }
     Ok(())
 }

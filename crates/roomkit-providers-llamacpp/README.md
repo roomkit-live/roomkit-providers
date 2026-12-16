@@ -43,6 +43,19 @@ and reasoning settings as managed inference. The server stays up when the
 RoomKit client closes. In the voice example set `LLM_BASE_URL` to the API base
 and `LLM_MODEL` to the served alias. The speech endpoint is configured separately.
 
+## Video frames
+
+Enable the `vision` feature to use `LlamaCpp` as a RoomKit `VisionProvider`.
+Use a multimodal model. For a managed local GGUF, pass `--mmproj` and the
+matching projector path in `LlamaCppConfig::extra_args`. For an existing
+HTTP server, load the projector on that server.
+
+`analyze_frame` accepts packed `raw_rgb24` and `raw_bgr24` video frames.
+It encodes one frame as JPEG in memory and sends it with the prompt to
+the configured chat endpoint. A remote endpoint receives the image.
+The optional response schema follows the same rules as chat. The returned
+`VisionResult` contains the description and metadata for the model and usage.
+
 ## Speech from an HTTP server
 
 Enable the `voice` feature to use `LlamaCppTtsProvider::new(base_url, model)`

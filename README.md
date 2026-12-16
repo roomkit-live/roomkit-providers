@@ -517,6 +517,36 @@ The example opens camera 0 and displays the processed RGB frames. Press Escape o
 cargo run --locked -p roomkit-providers-local-video --example webcam
 ```
 
+### Ask the voice agent about the webcam
+
+Use a chat model that supports tool calls and a separate vision model. This
+example uses the local speech models described below. Replace the three paths
+with the chat GGUF, the vision GGUF and its matching projector.
+
+```sh
+STT_PROVIDER=sherpa-onnx STT_LANGUAGE=fr VOICE_VAD=ten TTS_PROVIDER=pocket \
+LLM_PROVIDER=llamacpp LLM_MODEL=/models/assistant.gguf \
+VISION_MODEL=/models/vision.gguf VISION_MMPROJ=/models/mmproj.gguf \
+cargo run --locked -p roomkit-providers-examples \
+  --features webrtc-aec,sherpa-onnx,local-video --example voice_channel -- --webcam --profile
+```
+
+Ask what the camera sees, change the scene, then ask again. The console
+reports capture and inference times separately. Set `WEBCAM_DEVICE` to the
+camera index (default 0). Press Ctrl+C to end the call.
+
+`--webcam` lets the chat model call `describe_webcam` without further
+confirmation. The model is instructed to use it only for explicit visual
+questions. On each call the video channel opens the camera, skips five frames
+for exposure, takes one frame and releases the camera before inference.
+The example keeps images in memory. Only the local vision model receives the
+image. The chat model receives the description, including when you select a
+hosted chat service.
+
+Omit both vision paths to let llama.cpp load
+`Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M`. The first run may download model
+files. Set `VISION_SERVER_BINARY` to select a compatible llama-server build.
+
 ### Local microphone and speaker
 
 Plug in a headset. For Gemini, export `GEMINI_API_KEY` and run the following command. Set `GEMINI_LIVE_VOICE` to choose a voice for the local headset.

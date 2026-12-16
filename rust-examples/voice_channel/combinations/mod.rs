@@ -120,7 +120,7 @@ async fn local_llm_speaks_through_the_voice_channel() -> Result<(), ChannelError
     );
     let kit = RoomKit::new(RoomKitOptions::default());
     let id = ChannelId::new("assistant")?;
-    assistant::register(&kit, id.clone()).await?;
+    assistant::register(&kit, id.clone(), None).await?;
     let (stt, reader) = peers::serve(Vendor::Flux).await?;
     let (tts, writer) = peers::serve(Vendor::GradiumTts(None)).await?;
     replay_room(
@@ -268,6 +268,20 @@ fn the_example_reads_only_credentials_for_the_selected_pair() {
 #[tokio::test]
 #[ignore = "requires local STT and GGUF, the selected TTS and SHERPA_STT_TEST_PCM"]
 async fn offline_french_voice_agent() -> Result<(), ChannelError> {
+    offline_turn(None).await
+}
+
+#[cfg(all(feature = "sherpa-onnx", feature = "local-video"))]
+#[tokio::test]
+#[ignore = "requires a camera, a spoken question, local models and WEBCAM_EXPECT"]
+async fn offline_webcam_voice_agent() -> Result<(), ChannelError> {
+    let expected = env::var("WEBCAM_EXPECT")?;
+    assert_ne!(expected.trim(), "");
+    offline_turn(Some(&expected)).await
+}
+
+#[cfg(feature = "sherpa-onnx")]
+async fn offline_turn(expected: Option<&str>) -> Result<(), ChannelError> {
     let pcm = std::fs::read(env::var("SHERPA_STT_TEST_PCM")?)?;
     let speaker = Arc::new(MockRealtimeTransport::new());
     let options = speech::options(Arc::<MockRealtimeTransport>::clone(&speaker), None)?;
@@ -285,11 +299,13 @@ async fn offline_french_voice_agent() -> Result<(), ChannelError> {
     );
     let kit = RoomKit::new(RoomKitOptions::default());
     let model = ChannelId::new("assistant")?;
-    assistant::register(&kit, model.clone()).await?;
+    let room = kit.create_room(CreateRoomOptions::default()).await?.id;
+    let webcam = Webcam::attach(&kit, &room, expected.is_some()).await?;
+    let tool = webcam.as_ref().map(Webcam::tool);
+    assistant::register(&kit, model.clone(), tool).await?;
     let voice_id = ChannelId::new("voice")?;
     let voice = VoiceChannel::new(voice_id.clone(), options)?;
     kit.register_channel(framework_aware(voice.clone()))?;
-    let room = kit.create_room(CreateRoomOptions::default()).await?.id;
     kit.attach_channel(&room, &model, AttachChannelOptions::default())
         .await?;
     let binding = kit
@@ -312,6 +328,39 @@ async fn offline_french_voice_agent() -> Result<(), ChannelError> {
         rendered.iter().any(|(_, pcm)| pcm.iter().any(|s| *s != 0)),
         "no synthesized speech"
     );
+    if let Some(camera) = webcam {
+        camera.close(&kit).await?;
+    }
+    if let Some(expected) = expected {
+        check_answer(&kit, &room, &model, expected).await?;
+    }
     kit.close().await?;
+    Ok(())
+}
+
+#[cfg(feature = "sherpa-onnx")]
+async fn check_answer(
+    kit: &RoomKit,
+    room: &RoomId,
+    model: &ChannelId,
+    expected: &str,
+) -> Result<(), ChannelError> {
+    let timeline = kit
+        .get_timeline(room, roomkit::GetTimelineOptions::default())
+        .await?;
+    let mut answers = Vec::new();
+    for event in &timeline {
+        if let roomkit::model::EventContent::Text(t) = &event.content {
+            println!("Voice test | {} | {}", event.source.channel_id, t.body);
+            if &event.source.channel_id == model {
+                answers.push(t.body.to_lowercase());
+            }
+        }
+    }
+    assert!(
+        answers
+            .iter()
+            .any(|answer| answer.contains(&expected.to_lowercase()))
+    );
     Ok(())
 }
