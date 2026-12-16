@@ -59,8 +59,10 @@ exceptions = [
     { crate = "symphonia", allow = ["MPL-2.0"] },
     { crate = "symphonia-codec-pcm", allow = ["MPL-2.0"] },
     { crate = "symphonia-core", allow = ["MPL-2.0"] },
+    { crate = "symphonia-format-ogg", allow = ["MPL-2.0"] },
     { crate = "symphonia-format-riff", allow = ["MPL-2.0"] },
     { crate = "symphonia-metadata", allow = ["MPL-2.0"] },
+    { crate = "symphonia-utils-xiph", allow = ["MPL-2.0"] },
     { crate = "tiny-keccak", allow = ["CC0-1.0"] },
     { crate = "v_frame", allow = ["BSD-2-Clause"] },
     # The native Opus codec for negotiated browser audio.
