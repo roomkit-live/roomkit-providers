@@ -28,11 +28,11 @@ pub(crate) fn open(
     options: LocalVideoOptions,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<ReadFrame, ChannelError> {
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    wait_for_permission(request_permission, cancelled)?;
     if cancelled() {
         return Err("camera opening cancelled".into());
     }
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    authorize(cancelled)?;
 
     let mut camera = configure(options)
         .map_err(|error| format!("cannot open camera {}: {error}", options.device))?;
@@ -44,20 +44,24 @@ pub(crate) fn open(
 }
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
-fn authorize(cancelled: &dyn Fn() -> bool) -> Result<(), ChannelError> {
+fn request_permission() -> std::sync::mpsc::Receiver<bool> {
     let (answer, permission) = std::sync::mpsc::channel();
     nokhwa::nokhwa_initialize(move |granted| {
         let _ = answer.send(granted);
     });
-    wait_for_permission(&permission, cancelled)
+    permission
 }
 
 #[cfg(any(test, target_os = "macos", target_os = "ios"))]
 pub(crate) fn wait_for_permission(
-    permission: &std::sync::mpsc::Receiver<bool>,
+    request: impl FnOnce() -> std::sync::mpsc::Receiver<bool>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<(), ChannelError> {
     use std::sync::mpsc::RecvTimeoutError::{Disconnected, Timeout};
+    if cancelled() {
+        return Err("camera opening cancelled".into());
+    }
+    let permission = request();
     loop {
         if cancelled() {
             return Err("camera opening cancelled".into());

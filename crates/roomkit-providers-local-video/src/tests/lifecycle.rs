@@ -93,7 +93,7 @@ async fn late_permission_cannot_open_the_camera_after_disconnect() {
     camera.open = Arc::new(move |_, cancelled| {
         let (grant, permission) = std::sync::mpsc::channel();
         prompt.send(grant).unwrap();
-        crate::device::wait_for_permission(&permission, cancelled)?;
+        crate::device::wait_for_permission(|| permission, cancelled)?;
         admitted.send(()).unwrap();
         Ok(Box::new(|| Ok(pixel())))
     });

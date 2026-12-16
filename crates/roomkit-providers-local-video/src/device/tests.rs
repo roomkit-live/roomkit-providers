@@ -16,6 +16,12 @@ fn unsupported_sizes_use_the_nearest_complete_mode() {
 }
 
 #[test]
+fn an_abandoned_open_never_prompts_for_permission() {
+    let prompt = || panic!("prompted for an abandoned camera");
+    assert!(wait_for_permission(prompt, &|| true).is_err());
+}
+
+#[test]
 fn apple_negotiation_accepts_a_single_native_format() {
     let native = CameraFormat::new_from(640, 480, FrameFormat::NV12, 30);
     let other = CameraFormat::new_from(1280, 720, FrameFormat::NV12, 30);
