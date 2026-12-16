@@ -51,7 +51,18 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// extensions each connection offered are set apart, the one difference
 /// every session shows ([`offered`]).
 pub(super) fn checks() -> Checks {
-    let mut fixture: Value = serde_json::from_str(INBOUND).unwrap();
+    // The Linux capture quotes asyncio's ECONNREFUSED (111). Like the
+    // Discord replay, use this host's errno for that specific message.
+    let refused = (1..=20_000)
+        .find(|code| {
+            std::io::Error::from_raw_os_error(*code).kind() == std::io::ErrorKind::ConnectionRefused
+        })
+        .expect("the system names a refused connection");
+    let captured = INBOUND.replace(
+        "[Errno 111] Connect call failed",
+        &format!("[Errno {refused}] Connect call failed"),
+    );
+    let mut fixture: Value = serde_json::from_str(&captured).unwrap();
     offered::set_apart(&mut fixture);
     for case in fixture["cases"].as_array_mut().unwrap() {
         case.as_object_mut()

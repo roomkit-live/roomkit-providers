@@ -32,6 +32,7 @@ import asyncio
 import base64
 import contextlib
 import copy
+import errno
 import gc
 import hashlib
 import json
@@ -139,7 +140,14 @@ def fixture(kind: str = "") -> dict[str, Any]:
     """The fixture of `kind`: the sends, or ``inbound``."""
     suffix = f"_{kind}" if kind else ""
     path = FIXTURES / f"python_buzz{suffix}_cases.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    # The Linux capture uses 111 for a refused connection. asyncio
+    # includes the host's errno in this message (61 on macOS).
+    captured = path.read_text(encoding="utf-8")
+    return json.loads(
+        captured.replace(
+            "[Errno 111] Connect call failed", f"[Errno {errno.ECONNREFUSED}] Connect call failed"
+        )
+    )
 
 
 @contextlib.contextmanager

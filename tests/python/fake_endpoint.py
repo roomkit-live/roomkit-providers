@@ -154,8 +154,15 @@ class Fake:
     async def start(self) -> Fake:
         self._server = await asyncio.start_server(self._accepted, "127.0.0.1", 0, ssl=self._tls)
         self.port = self._server.sockets[0].getsockname()[1]
-        self._refusing = socket.socket()
-        self._refusing.bind(("127.0.0.1", 0))
+        # Match the Rust replay harness. On macOS an idle bound socket
+        # can time out instead of refusing the connection. Keep the client
+        # end of a local connection to reserve a port with no listener.
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            self._refusing = socket.create_connection(listener.getsockname(), timeout=DEADLINE)
+            peer, _ = listener.accept()
+            peer.close()
         self.refusing = self._refusing.getsockname()[1]
         if self._tls is not None:
             self._loop = asyncio.get_running_loop()

@@ -22,7 +22,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from discord_gateway import DEADLINE, GatewayFake
-from discord_replay import driven, event_of, fixture, replay_send, started
+from discord_replay import HOST_RESET, driven, event_of, fixture, replay_send, started
 from fake_endpoint import Fake
 from pydantic import ValidationError
 from roomkit import RoomKit
@@ -755,7 +755,7 @@ class LoggedTests(unittest.IsolatedAsyncioTestCase):
             "the_read_timed_out": "Discord send failed: ",
             "the_channel_read_lost": "Discord channel lookup failed: Server disconnected",
             "the_channel_read_timed_out": "Discord channel lookup failed: ",
-            "the_connection_reset": "Discord send failed: [Errno 104] Connection reset by peer",
+            "the_connection_reset": f"Discord send failed: {HOST_RESET}",
             "the_channel_read_cut": "Discord channel lookup failed: Response payload is not "
             "completed: <TransferEncodingError: 400, message='Not enough data to satisfy "
             "transfer length header.'>",

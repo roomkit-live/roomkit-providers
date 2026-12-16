@@ -537,24 +537,21 @@ class CallTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("placeholder-of-one-request", OpenAI(config)._request(context))
 
     async def test_the_time_a_connection_may_take_reaches_the_client(self) -> None:
-        # A socket that listens and accepts nothing, its queue full: a
-        # connection to it never opens. With an answer's time out of reach,
-        # the connection's is what ends the call.
-        with socket.socket() as full:
-            full.bind(("127.0.0.1", 0))
-            full.listen(0)
-            waiting = [socket.socket() for _ in range(3)]
-            for held in waiting:
-                held.setblocking(False)
-                held.connect_ex(full.getsockname())
-            settings = local_config(full.getsockname()[1])
-            provider = OpenAI(OpenAIConfig(**{**settings, "connect_timeout": 0.05}))
-            with self.assertRaises(ProviderError) as failed:
-                await provider.generate(HELLO)
+        # A loopback listener that never answers the TLS handshake stays
+        # in the connect phase on both macOS and Linux. A full TCP backlog
+        # alone can let the connection through on macOS.
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            port = listener.getsockname()[1]
+            settings = local_config(port)
+            settings["base_url"] = f"https://127.0.0.1:{port}/v1"
+            provider = OpenAI(OpenAIConfig(**settings, connect_timeout=0.05))
+            async with asyncio.timeout(3):
+                with self.assertRaises(ProviderError) as failed:
+                    await provider.generate(HELLO)
             self.assertTrue(failed.exception.retryable)
             self.assertIsNone(failed.exception.status_code)
-            for held in waiting:
-                held.close()
 
     async def test_the_first_token_of_a_whole_answer_is_recorded_once(self) -> None:
         self.fake.answer(Whole(200, JSON, completion("Yes.")), Whole(401, JSON, b"{}"))
