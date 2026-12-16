@@ -46,12 +46,15 @@ impl Snapshot {
                 drop(tx.send(Err("a snapshot is in progress".into())));
                 return;
             };
-            capture_and_stop(
+            if let Err(err) = capture_and_stop(
                 tx,
                 camera.capture(),
                 camera.backend.stop_capture(&camera.session),
             )
-            .await;
+            .await
+            {
+                println!("Webcam | capture or release failed after cancellation: {err}");
+            }
         });
         rx.await?
     }
@@ -72,14 +75,18 @@ async fn capture_and_stop(
     mut reply: oneshot::Sender<Result<VideoFrame, ChannelError>>,
     capture: impl Future<Output = Result<VideoFrame, ChannelError>>,
     stop: impl Future<Output = Result<(), ChannelError>>,
-) {
+) -> Result<(), ChannelError> {
     let shot = tokio::select! {
         biased;
-        () = reply.closed() => Err("snapshot cancelled".into()),
+        () = reply.closed() => return stop.await,
         result = tokio::time::timeout(Duration::from_secs(8), capture) =>
             result.unwrap_or_else(|_| Err("webcam capture timed out".into())),
     };
-    drop(reply.send(stop.await.and(shot)));
+    // The receiver may have closed while the driver was stopping.
+    if let Err(Err(err)) = reply.send(stop.await.and(shot)) {
+        return Err(err);
+    }
+    Ok(())
 }
 
 // Match the Python webcam tool's five warmup frames for auto-exposure.
@@ -143,10 +150,30 @@ mod tests {
                 Ok(())
             },
         );
-        tokio::join!(worker, async {
+        let (result, ()) = tokio::join!(worker, async {
             ready.await.unwrap();
             drop(rx);
         });
+        result.unwrap();
         assert!(stopped);
+    }
+
+    #[tokio::test]
+    async fn release_failure_survives_cancellation_before_or_during_stop() {
+        let (tx, rx) = oneshot::channel();
+        drop(rx);
+        let stopped = capture_and_stop(tx, std::future::pending(), async {
+            Err("driver timeout".into())
+        })
+        .await;
+        assert_eq!(stopped.unwrap_err().to_string(), "driver timeout");
+
+        let (tx, rx) = oneshot::channel();
+        let stopped = capture_and_stop(tx, async { Err("no frame".into()) }, async {
+            drop(rx);
+            Err("driver timeout".into())
+        })
+        .await;
+        assert_eq!(stopped.unwrap_err().to_string(), "driver timeout");
     }
 }

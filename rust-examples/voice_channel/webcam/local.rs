@@ -133,7 +133,7 @@ impl Tool for Describe {
             println!("Webcam | capturing one view");
             let frame = tool.snapshot.take().await.map_err(|err| {
                 println!("Webcam | capture failed: {err}");
-                ToolError::refused("No webcam frame available. Tell the caller.")
+                ToolError::failed("No webcam frame available. Tell the caller.")
             })?;
             let captured = started.elapsed();
             let analysis = Instant::now();
@@ -141,9 +141,9 @@ impl Tool for Describe {
                 .vision
                 .analyze_frame(&frame, Some(&prompt), None)
                 .await
-                .map_err(|_| ToolError::refused("Could not analyze the webcam image."))?;
+                .map_err(|err| vision_failure(err.as_ref()))?;
             if result.description.trim().is_empty() {
-                return Err(ToolError::refused("The camera returned no description."));
+                return Err(ToolError::failed("The camera returned no description."));
             }
             println!(
                 "Webcam | frame {} | capture {} ms | vision {} ms",
@@ -154,6 +154,19 @@ impl Tool for Describe {
             Ok(ToolResult::Text(fence("vision", &result.description)))
         })
     }
+}
+
+fn vision_failure(err: &(dyn std::error::Error + 'static)) -> ToolError {
+    // A server's error text can contain part of the request, including the image.
+    if let Some(failure) = err.downcast_ref::<roomkit_ai::ProviderError>() {
+        println!(
+            "Webcam | vision failed | status {:?} | retryable {} | context overflow {:?}",
+            failure.status_code, failure.retryable, failure.context_overflow
+        );
+    } else {
+        println!("Webcam | frame encoding or vision response failed");
+    }
+    ToolError::failed("Could not analyze the webcam image.")
 }
 
 fn visual_query(arguments: &Metadata, language: Option<&str>) -> Result<String, ToolError> {
@@ -190,5 +203,16 @@ mod tests {
         assert!(prompt.ends_with("language fr."));
         args.insert("device".into(), json!(3));
         assert!(visual_query(&args, None).is_err());
+    }
+
+    #[test]
+    fn model_gets_a_failure_without_provider_details() {
+        let err = roomkit_ai::ProviderError::new(
+            "request content",
+            roomkit_ai::ProviderErrorOptions::default(),
+        );
+        let failure = vision_failure(&err);
+        assert!(matches!(failure, ToolError::Failed(_)));
+        assert!(!failure.to_string().contains("request content"));
     }
 }

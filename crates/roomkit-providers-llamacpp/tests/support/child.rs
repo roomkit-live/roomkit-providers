@@ -52,6 +52,7 @@ async fn answer(
     if body
         .pointer("/messages/0/content/1/image_url/url")
         .is_some()
+        && body.pointer("/messages/0/content/0/text") != Some(&json!("Unexpected call"))
     {
         let answer = if body.get("response_format").is_some() {
             r#"{"color":"red"}"#
@@ -60,7 +61,8 @@ async fn answer(
         };
         return Json(json!({
             "choices":[{"index":0,"message":{"role":"assistant","content":answer},"finish_reason":"stop"}],
-            "usage":{"prompt_tokens":123,"completion_tokens":3}
+            "usage":{"prompt_tokens":123,"completion_tokens":3,
+                "prompt_tokens_details":{"cached_tokens":20,"cache_write_tokens":4}}
         })).into_response();
     }
     let call =

@@ -292,10 +292,16 @@ async fn vision(dir: &Path) -> std::result::Result<(), roomkit::ChannelError> {
         .analyze_frame(&frame, Some("Color?"), Some(&schema))
         .await?;
     assert_eq!(structured.description, r#"{"color":"red"}"#);
+    assert!(
+        provider
+            .analyze_frame(&frame, Some("Unexpected call"), Some(&schema))
+            .await
+            .is_err()
+    );
     VisionProvider::close(&provider).await?;
     let log = fs::read_to_string(record)?;
-    assert_eq!(log.lines().count(), 4);
-    for row in log.lines().skip(1) {
+    assert_eq!(log.lines().count(), 5);
+    for row in log.lines().skip(1).take(3) {
         let body: Value = serde_json::from_str(row)?;
         let parts = body
             .pointer("/messages/0/content")

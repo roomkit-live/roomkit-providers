@@ -60,6 +60,11 @@ impl VisionProvider for LlamaCpp {
                     ..Default::default()
                 })
                 .await?;
+            // Chat may return tool calls instead of schema-validated content.
+            // This single-frame request never offers a tool to the model.
+            if !answer.tool_calls.is_empty() {
+                return Err("unexpected tool call in a vision response".into());
+            }
             let mut result = VisionResult::new(answer.content.trim().to_owned());
             result
                 .metadata
@@ -67,13 +72,21 @@ impl VisionProvider for LlamaCpp {
             result.metadata.insert(
                 "usage".into(),
                 json!({
-                    "prompt_tokens": answer.usage.get("input_tokens"),
+                    "prompt_tokens": prompt_tokens(&answer.usage),
                     "completion_tokens": answer.usage.get("output_tokens")
                 }),
             );
             Ok(result)
         })
     }
+}
+
+// RoomKit chat counts cached tokens separately. Vision reports the whole prompt.
+fn prompt_tokens(usage: &Metadata) -> Option<u64> {
+    let count = |key: &str| usage.get(key).and_then(serde_json::Value::as_u64);
+    count("input_tokens")?
+        .checked_add(count("cache_read_input_tokens").unwrap_or_default())?
+        .checked_add(count("cache_creation_input_tokens").unwrap_or_default())
 }
 
 fn encode(frame: &VideoFrame) -> Result<AiImagePart, ChannelError> {
