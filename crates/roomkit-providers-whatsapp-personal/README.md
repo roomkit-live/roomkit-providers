@@ -7,7 +7,7 @@ account and contact only consenting recipients. WhatsApp may suspend the account
 
 [`Session`](src/lib.rs) owns the device lock, SDK worker and audio queues. Open a
 session for pairing, a single outbound operation, or a running text service.
-A text service can lend a line for a call or a contact lookup. A one-off send
+A text service can lend a line for a call, contact lookup or group query. A one-off send
 does not subscribe to incoming messages. Treat the QR payload, database, contact
 list and transcripts as private.
 
@@ -20,6 +20,24 @@ and copies of messages to other chats. `Session::read_text`
 returns an `IncomingText` with the sender, chat, message ID, timestamp,
 offline flag and body. The [receive-only example](../../guide/whatsapp-personal/python.md#receive-private-texts)
 uses the same inbox through the Python binding.
+
+## Group texts
+
+On a restored session or a line from `Session::open_line`, wait for `ready`,
+then call `list_groups()`. Read `groups()` once `finished()` is true.
+An empty directory returns `Some(vec![])`. A failed lookup returns `None`.
+Use a fresh line for `load_group_metadata(jid)` and `group_metadata()` to
+request participants, administrator roles, description and announcement mode.
+These operations do not enable group messaging.
+
+Set `TextOptions.groups` to receive and send group texts. Check
+`IncomingText.group_context` for native mentions and same-group quotes.
+The application's permission check should use the account and `chat_jid`.
+Keep `raw_jid` as the author of the original message. To send a quoted reply
+use `session.reply_text(&text.chat_jid, &text.raw_jid, &text.message_id, body)`
+on the same text session and poll the returned `PendingText` as for a plain send.
+See the [Python guide](../../guide/whatsapp-personal/python.md#group-texts)
+for retention limits and a receive-only check.
 
 The [Python binding and Assistant setup](../../guide/whatsapp-personal/python.md)
 use this crate through the shared `roomkit-providers` package. The Rust provider builds

@@ -1058,10 +1058,22 @@
     "connect": ["def"],
     "contacts_loaded": ["property"],
     "find_contacts": ["def", "query"],
+    "get_group_metadata": ["async def", "jid"],
     "label": ["property"],
+    "list_groups": ["async def"],
     "load_contacts": ["async def"],
     "pair": ["def"],
     "send_text": ["async def", "to", "body", "*", "can_send=None"]
+  },
+  "roomkit_providers.whatsapp.personal.WhatsAppGroup": {
+    "__init__": ["def", "jid", "name", "size", "is_community"]
+  },
+  "roomkit_providers.whatsapp.personal.WhatsAppGroupMetadata": {
+    "__bases__": ["bases", "roomkit_providers.whatsapp.personal.WhatsAppGroup"],
+    "__init__": ["def", "jid", "name", "size", "is_community", "description", "is_announcement", "participants"]
+  },
+  "roomkit_providers.whatsapp.personal.WhatsAppGroupParticipant": {
+    "__init__": ["def", "jid", "is_admin", "is_super_admin"]
   },
   "roomkit_providers.whatsapp.personal.WhatsAppPersonalProvider": {
     "__bases__": ["bases", "roomkit.providers.whatsapp.base.WhatsAppProvider"],
@@ -1077,6 +1089,7 @@
     "last_typing_route": ["property"],
     "name": ["property"],
     "react_to_self": ["async def", "message_id", "emoji"],
+    "reply_text": ["async def", "message", "body"],
     "send_rich": ["async def", "to", "content"],
     "send_self_poll": ["async def", "question", "choices"],
     "send_text": ["async def", "to", "body"],

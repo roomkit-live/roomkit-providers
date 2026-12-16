@@ -7,6 +7,14 @@ use pyo3::{
 };
 use roomkit_providers_whatsapp_personal as provider;
 
+type Group = (String, Option<String>, Option<u32>, bool);
+type Participant = (String, bool, bool);
+type GroupMetadata = (Group, Option<String>, bool, Vec<Participant>);
+
+fn group_row(group: provider::Group) -> Group {
+    (group.jid, group.name, group.size, group.is_community)
+}
+
 fn to_python(error: provider::Error) -> PyErr {
     match error {
         provider::Error::Invalid(message) => PyValueError::new_err(message),
@@ -39,6 +47,26 @@ impl IncomingText {
     #[getter]
     fn is_group(&self) -> bool {
         self.0.is_group
+    }
+    #[getter]
+    fn mentioned_jids(&self) -> Vec<String> {
+        self.0.group_context.mentioned_jids.clone()
+    }
+    #[getter]
+    fn mentions_self(&self) -> bool {
+        self.0.group_context.mentions_self
+    }
+    #[getter]
+    fn quoted_message_id(&self) -> Option<&str> {
+        self.0.group_context.quoted_message_id.as_deref()
+    }
+    #[getter]
+    fn quoted_sender_jid(&self) -> Option<&str> {
+        self.0.group_context.quoted_sender_jid.as_deref()
+    }
+    #[getter]
+    fn is_reply_to_assistant(&self) -> bool {
+        self.0.group_context.is_reply_to_assistant
     }
     #[getter]
     fn is_from_me(&self) -> bool {
@@ -143,6 +171,18 @@ impl Session {
             .map(PendingText)
             .map_err(to_python)
     }
+    fn reply_text(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        body: String,
+    ) -> PyResult<PendingText> {
+        self.0
+            .reply_text(chat, sender, id, body)
+            .map(PendingText)
+            .map_err(to_python)
+    }
     fn send_buttons(
         &self,
         to: &str,
@@ -222,6 +262,34 @@ impl Session {
     }
     fn load_contacts(&self) -> PyResult<()> {
         self.0.load_contacts().map_err(to_python)
+    }
+    fn list_groups(&self) -> PyResult<()> {
+        self.0.list_groups().map_err(to_python)
+    }
+    #[getter]
+    fn groups(&self) -> Option<Vec<Group>> {
+        self.0
+            .groups()
+            .map(|rows| rows.into_iter().map(group_row).collect())
+    }
+    fn load_group_metadata(&self, jid: &str) -> PyResult<()> {
+        self.0.load_group_metadata(jid).map_err(to_python)
+    }
+    #[getter]
+    fn group_metadata(&self) -> Option<GroupMetadata> {
+        self.0.group_metadata().map(|details| {
+            let participants = details
+                .participants
+                .into_iter()
+                .map(|p| (p.jid, p.is_admin, p.is_super_admin))
+                .collect();
+            (
+                group_row(details.group),
+                details.description,
+                details.is_announcement,
+                participants,
+            )
+        })
     }
     fn write(&self, pcm: &[u8]) -> PyResult<bool> {
         self.0.write(pcm).map_err(to_python)

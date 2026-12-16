@@ -249,13 +249,19 @@
   "roomkit_providers.whatsapp.personal": [
     "Pairing",
     "WhatsAppDevice",
+    "WhatsAppGroup",
+    "WhatsAppGroupMetadata",
+    "WhatsAppGroupParticipant",
     "WhatsAppPersonalProvider",
     "WhatsAppPersonalSourceProvider",
     "WhatsAppVoiceBackend"
   ],
   "roomkit_providers.whatsapp.personal.device": [
     "Pairing",
-    "WhatsAppDevice"
+    "WhatsAppDevice",
+    "WhatsAppGroup",
+    "WhatsAppGroupMetadata",
+    "WhatsAppGroupParticipant"
   ],
   "roomkit_providers.whatsapp.personal.text": [
     "WhatsAppPersonalProvider",

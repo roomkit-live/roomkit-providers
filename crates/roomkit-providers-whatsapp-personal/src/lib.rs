@@ -4,6 +4,7 @@
 //! service. Each device holds its own lock until the worker finishes.
 //! Dropping a session requests cancellation, including during setup.
 mod contacts;
+mod groups;
 mod hangup;
 mod text;
 
@@ -31,7 +32,8 @@ use whatsapp_rust::{
     wacore::types::events::ConnectFailureReason,
 };
 
-pub use text::{ButtonAction, IncomingText, PendingText, TextOptions};
+pub use groups::{Group, GroupMetadata, GroupParticipant};
+pub use text::{ButtonAction, GroupContext, IncomingText, PendingText, TextOptions};
 
 /// Errors returned before an operation is accepted. Later failures are
 /// reported by [`Session::failure`] or [`PendingText::poll`].
@@ -54,6 +56,8 @@ enum Command {
     Dial(Jid),
     SendText(text::Request),
     LoadContacts,
+    ListGroups,
+    GroupMetadata(Jid),
 }
 
 enum Status {
@@ -61,6 +65,8 @@ enum Status {
     Qr(String, Instant),
     Ready(String),
     Contacts(Vec<(String, String)>),
+    Groups(Vec<Group>),
+    GroupMetadata(GroupMetadata),
     Dialing,
     Answered,
     Ended(&'static str),
@@ -78,6 +84,8 @@ impl Status {
             Self::Connecting | Self::Qr(..) => "connecting",
             Self::Ready(_) => "ready",
             Self::Contacts(_) => "contacts",
+            Self::Groups(_) => "groups",
+            Self::GroupMetadata(_) => "group_metadata",
             Self::Dialing => "dialing",
             Self::Answered => "answered",
             Self::Ended(_) => "ended",
@@ -295,6 +303,22 @@ impl Worker {
             Command::LoadContacts => {
                 let rows = contacts::snapshot(&client).await?;
                 self.status.send_replace(Status::Contacts(rows));
+                Ok(())
+            }
+            Command::ListGroups => {
+                let rows = stop
+                    .run_until_cancelled(groups::list(&client))
+                    .await
+                    .ok_or(())??;
+                self.status.send_replace(Status::Groups(rows));
+                Ok(())
+            }
+            Command::GroupMetadata(jid) => {
+                let group = stop
+                    .run_until_cancelled(groups::metadata(&client, &jid))
+                    .await
+                    .ok_or(())??;
+                self.status.send_replace(Status::GroupMetadata(group));
                 Ok(())
             }
             Command::Dial(peer) => {
@@ -552,6 +576,21 @@ impl Session {
         self.messaging()?.submit(to, body)
     }
 
+    /// Reply in place to a recent group text read from this session.
+    /// Use the original chat, raw sender JID and message ID from [`IncomingText`].
+    ///
+    /// # Errors
+    /// Returns an error for an unknown quote, empty reply or unavailable service.
+    pub fn reply_text(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        body: String,
+    ) -> Result<PendingText, Error> {
+        self.messaging()?.reply(chat, sender, id, body)
+    }
+
     /// Send a direct message with up to three (label, callback data) reply buttons.
     ///
     /// # Errors
@@ -628,7 +667,14 @@ impl Session {
         if finished
             && !matches!(
                 state,
-                "closed" | "ended" | "unlinked" | "contacts" | "locked" | "replaced"
+                "closed"
+                    | "ended"
+                    | "unlinked"
+                    | "contacts"
+                    | "groups"
+                    | "group_metadata"
+                    | "locked"
+                    | "replaced"
             )
         {
             return "failed";
@@ -656,6 +702,8 @@ impl Session {
             | Status::Qr(..)
             | Status::Ready(_)
             | Status::Contacts(_)
+            | Status::Groups(_)
+            | Status::GroupMetadata(_)
             | Status::Dialing
             | Status::Answered
             | Status::Ended(_)
@@ -766,7 +814,11 @@ impl Session {
 
 fn finish(tx: &watch::Sender<Status>, result: Result<(), ()>) {
     tx.send_modify(|state| {
-        if matches!(state, Status::Contacts(_)) && result.is_ok() {
+        if matches!(
+            state,
+            Status::Contacts(_) | Status::Groups(_) | Status::GroupMetadata(_)
+        ) && result.is_ok()
+        {
             return;
         }
         if !matches!(
@@ -785,6 +837,8 @@ fn finish(tx: &watch::Sender<Status>, result: Result<(), ()>) {
                     Status::Ready(_) => "session_lost",
                     Status::Dialing | Status::Answered => "call_disconnected",
                     Status::Contacts(_)
+                    | Status::Groups(_)
+                    | Status::GroupMetadata(_)
                     | Status::Ended(_)
                     | Status::Unlinked
                     | Status::Locked

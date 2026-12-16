@@ -6,13 +6,43 @@ import asyncio
 import io
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import segno
 from roomkit.models import ProviderResult
 
 from ..._native import _WhatsAppSession as Session
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class WhatsAppGroup:
+    """Directory entry. The server may omit the subject or the membership count."""
+
+    jid: str
+    name: str | None
+    size: int | None
+    is_community: bool
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class WhatsAppGroupParticipant:
+    """Member with the JID supplied by WhatsApp, including hidden-number LIDs."""
+
+    jid: str
+    is_admin: bool
+    is_super_admin: bool
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class WhatsAppGroupMetadata(WhatsAppGroup):
+    """Details for one group. WhatsApp may return only part of the membership."""
+
+    description: str | None
+    is_announcement: bool
+    participants: tuple[WhatsAppGroupParticipant, ...]
 
 
 class WhatsAppDevice:
@@ -47,13 +77,63 @@ class WhatsAppDevice:
         return self.account
 
     def connect(self) -> Session:
-        """Open one call or contact lookup, sharing a running text connection."""
+        """Open one call, send or directory lookup, sharing a running text connection."""
         account = self._linked_account()
         if self._text is not None:
             if self._text.account != account:
                 raise RuntimeError("Check the WhatsApp link")
             return self._text.open_line()
         return Session(self.directory, account, device_name=self._device_name)
+
+    @asynccontextmanager
+    async def _group_query(self, jid: str | None) -> AsyncIterator[Session]:
+        account = self._linked_account()
+        session = self.connect()
+        try:
+            async with asyncio.timeout(60):
+                while session.state == "connecting":  # noqa: ASYNC110 - native worker
+                    await asyncio.sleep(0.05)
+                if (
+                    session.state != "ready"
+                    or session.account != account
+                    or self._linked_account() != account
+                ):
+                    raise RuntimeError("Check the WhatsApp link")
+                if jid is None:
+                    session.list_groups()
+                else:
+                    session.load_group_metadata(jid)
+                while not session.finished:  # noqa: ASYNC110 - native worker
+                    await asyncio.sleep(0.05)
+                if self._linked_account() != account:
+                    raise RuntimeError("Check the WhatsApp link")
+            yield session
+        finally:
+            session.close()
+
+    async def list_groups(self) -> list[WhatsAppGroup]:
+        """Fetch the linked account's groups without requesting participants."""
+        async with self._group_query(None) as session:
+            rows = session.groups
+            if rows is None:
+                raise RuntimeError("Cannot load WhatsApp groups")
+            return [WhatsAppGroup(*row) for row in rows]
+
+    async def get_group_metadata(self, jid: str) -> WhatsAppGroupMetadata:
+        """Fetch one group's details, including member addresses and administrator roles."""
+        if not re.fullmatch(r"[0-9]+(?:-[0-9]+)?@g\.us", jid):
+            raise ValueError("Invalid WhatsApp group")
+        async with self._group_query(jid) as session:
+            result = session.group_metadata
+            if result is None or result[0][0] != jid:
+                raise RuntimeError("Cannot load WhatsApp group details")
+            group, description, announcement, members = result
+            return WhatsAppGroupMetadata(
+                *group,
+                description,
+                announcement,
+                tuple(WhatsAppGroupParticipant(*member) for member in members),
+            )
 
     async def send_text(
         self, to: str, body: str, *, can_send: Callable[[], bool] | None = None

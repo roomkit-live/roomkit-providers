@@ -27,6 +27,15 @@ from .device import WhatsAppDevice
 
 def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
     button = message.button_reply
+    group_context = {}
+    if message.is_group:
+        group_context = {
+            "mentioned_jids": message.mentioned_jids,
+            "mentions_self": message.mentions_self,
+            "quoted_message_id": message.quoted_message_id,
+            "quoted_sender_jid": message.quoted_sender_jid,
+            "is_reply_to_assistant": message.is_reply_to_assistant,
+        }
     return InboundMessage(
         channel_id=channel_id,
         sender_id=message.sender_id,
@@ -42,6 +51,7 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "is_from_me": message.is_from_me,
             "is_group": message.is_group,
             "is_offline": message.is_offline,
+            **group_context,
             **({"poll_id": message.poll_id} if message.poll_id else {}),
             **({"button_message_id": button[0], "callback_data": button[1]} if button else {}),
             "push_name": message.push_name,
@@ -217,6 +227,32 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             return _refuse("whatsapp_unavailable")
         return await _await_send(
             pending, lambda: self._session is not session or self._should_stop()
+        )
+
+    async def reply_text(self, message: InboundMessage, body: str) -> ProviderResult:
+        """Quote a recently received group text in its original group."""
+        metadata = message.metadata
+        group = metadata.get("group_jid")
+        sender = metadata.get("raw_jid")
+        mid = message.provider_message_id
+        if (
+            not self._groups
+            or message.channel_id != self.channel_id
+            or metadata.get("is_group") is not True
+            or metadata.get("is_from_me") is not False
+            or not isinstance(group, str)
+            or not group
+            or group != metadata.get("chat_jid")
+            or not isinstance(sender, str)
+            or not sender
+            or not mid
+            or not isinstance(message.content, TextContent)
+        ):
+            return _refuse("invalid_quote")
+        if not body.strip():
+            return _refuse("empty_message")
+        return await self._action(
+            lambda session: session.reply_text(group, sender, mid, body), self_only=False
         )
 
     async def send_rich(self, to: str, content: RichContent) -> ProviderResult:

@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [WhatsApp Personal](guide/whatsapp-personal/python.md#group-texts) lists
+  groups and fetches membership details on demand. Group texts expose
+  native mentions and quoted message IDs. Use `source.reply_text(message, body)`
+  to quote a recent text in its original group.
+
 - [MLX](crates/roomkit-providers-mlx/README.md) runs Nemotron 3.5 Decision
   locally on Apple silicon in Rust and Python. Set `CLASSIFIER=mlx` in the
   decision and voice examples to use a local checkpoint.

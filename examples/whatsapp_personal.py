@@ -1,4 +1,4 @@
-"""Listen for texts, check typing or send approved messages from a linked test account."""
+"""List groups, listen for texts, check typing or send an approved private message."""
 
 import argparse
 import asyncio
@@ -15,9 +15,11 @@ from roomkit_providers.whatsapp.personal import WhatsAppDevice, WhatsAppPersonal
 
 @asynccontextmanager
 async def connected(
-    device: WhatsAppDevice, receive: EmitCallback, *, self_chat: bool
+    device: WhatsAppDevice, receive: EmitCallback, *, self_chat: bool, groups: bool = False
 ) -> AsyncIterator[tuple[WhatsAppPersonalSourceProvider, asyncio.Task[None]]]:
-    source = WhatsAppPersonalSourceProvider(device, live_only=True, self_chat=self_chat)
+    source = WhatsAppPersonalSourceProvider(
+        device, live_only=True, self_chat=self_chat, groups=groups
+    )
     listener = asyncio.create_task(source.start(receive))
     try:
         async with asyncio.timeout(60):
@@ -33,23 +35,41 @@ async def connected(
 
 
 async def listen(
-    device: WhatsAppDevice, *, show_text: bool = False, self_only: bool = False
+    device: WhatsAppDevice,
+    *,
+    show_text: bool = False,
+    self_only: bool = False,
+    group: str | None = None,
 ) -> None:
     """Receive without a room, an agent or an outbound message."""
 
     async def receive(message: InboundMessage) -> InboundResult:
-        own = message.metadata["is_from_me"]
-        if self_only and not own:
-            return InboundResult()
+        meta = message.metadata
+        if group is not None:
+            if not meta["is_group"] or meta["group_jid"] != group:
+                return InboundResult()
+            label = "Group text"
+            if meta["mentions_self"]:
+                label += " (mentioned)"
+            if meta["quoted_message_id"]:
+                label += " (quoted reply)"
+        else:
+            if meta["is_group"] or (self_only and not meta["is_from_me"]):
+                return InboundResult()
+            label = "Note to self" if meta["is_from_me"] else "Private text"
         if isinstance(message.content, TextContent):
             body = message.content.body
             detail = repr(body) if show_text else f"{len(body)} characters"
-            label = "Note to self" if own else "Private text"
             print(f"{label} received ({detail})", flush=True)
         return InboundResult()
 
-    async with connected(device, receive, self_chat=True) as (_, listener):
+    async with connected(device, receive, self_chat=group is None, groups=group is not None) as (
+        _,
+        listener,
+    ):
         scope = "notes to yourself only" if self_only else "private texts and notes to yourself"
+        if group is not None:
+            scope = "texts in the selected group"
         print(f"Listening for {scope}. Press Ctrl+C to stop.", flush=True)
         await listener
 
@@ -150,7 +170,13 @@ async def exchange(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="Directory of an existing linked test device")
-    parser.add_argument("--listen", action="store_true", help="Receive live private texts only")
+    parser.add_argument("--listen", action="store_true", help="Receive live texts without sending")
+    parser.add_argument(
+        "--list-groups", action="store_true", help="Display private group names, sizes and JIDs"
+    )
+    parser.add_argument(
+        "--group", action="store_true", help="With --listen, prompt for one group JID"
+    )
     parser.add_argument(
         "--self-chat",
         action="store_true",
@@ -166,6 +192,10 @@ def main() -> None:
         "--buttons", action="store_true", help="Test reply buttons with --self-chat"
     )
     args = parser.parse_args()
+    if args.list_groups and (args.listen or args.self_chat or args.typing_test or args.buttons):
+        parser.error("--list-groups must be used on its own")
+    if args.group and (not args.listen or args.self_chat):
+        parser.error("--group requires --listen without --self-chat")
     if args.typing_test and (args.listen or args.buttons):
         parser.error("--typing-test cannot be combined with --listen or --buttons")
     if args.show_text and not args.listen:
@@ -176,8 +206,22 @@ def main() -> None:
     if not device.label:
         raise SystemExit("Link a test device first.")
     try:
-        if args.listen:
-            asyncio.run(listen(device, show_text=args.show_text, self_only=args.self_chat))
+        if args.list_groups:
+            groups = asyncio.run(device.list_groups())
+            print(f"{len(groups)} groups")
+            for entry in groups:
+                kind = "Community" if entry.is_community else "Group"
+                size = entry.size if entry.size is not None else "?"
+                print(f"{kind} {entry.name!r} ({size} members) {entry.jid}")
+        elif args.listen:
+            group = None
+            if args.group:
+                group = input("Test group JID from --list-groups > ").strip()
+                if not re.fullmatch(r"[0-9]+(?:-[0-9]+)?@g\.us", group):
+                    raise SystemExit("Expected a WhatsApp group JID.")
+            asyncio.run(
+                listen(device, show_text=args.show_text, self_only=args.self_chat, group=group)
+            )
         else:
             send_once(
                 device, self_chat=args.self_chat, buttons=args.buttons, typing_test=args.typing_test

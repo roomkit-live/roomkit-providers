@@ -19,6 +19,9 @@ from roomkit.providers.ai.mock import MockAIProvider
 from roomkit.sources.base import SourceStatus
 from roomkit_providers.whatsapp.personal import (
     WhatsAppDevice,
+    WhatsAppGroup,
+    WhatsAppGroupMetadata,
+    WhatsAppGroupParticipant,
     WhatsAppPersonalProvider,
     WhatsAppPersonalSourceProvider,
 )
@@ -64,6 +67,11 @@ def message(sender_id=PHONE, *, group=False, message_id="WA-IN", offline=False, 
         raw_jid=raw,
         chat_jid=GROUP if group else raw,
         is_group=group,
+        mentioned_jids=[],
+        mentions_self=False,
+        quoted_message_id=None,
+        quoted_sender_jid=None,
+        is_reply_to_assistant=False,
         is_from_me=own,
         is_offline=offline,
         message_id=message_id,
@@ -458,6 +466,131 @@ async def test_missing_native_identity_never_pairs_or_opens_a_second_session(tmp
     assert (tmp_path / "account").read_text() == ACCOUNT
 
 
+async def test_group_directory_on_demand_and_details_share_the_running_link(linked):
+    device, peer = linked
+    row = (GROUP, "Montréal", 10, False)
+    peer.list_groups = Mock(side_effect=peer.close)
+    peer.groups = [row, ("123-456@g.us", None, None, True)]
+    groups = await device.list_groups()
+    assert groups == [WhatsAppGroup(*row), WhatsAppGroup("123-456@g.us", None, None, True)]
+    assert "Montréal" not in repr(groups) and GROUP not in repr(groups)
+    peer.list_groups.assert_called_once_with()
+    storage.Session.assert_called_once_with(device.directory, ACCOUNT, device_name="RoomKit")
+    assert peer.finished
+    peer.finished = False
+
+    line = peer.open_line.return_value
+    line.state, line.account, line.finished = "ready", ACCOUNT, True
+    line.group_metadata = (row, "Planning", True, [(LID, True, False)])
+    source = WhatsAppPersonalSourceProvider(device, groups=False, self_chat=True)
+    listener = asyncio.create_task(source.start(AsyncMock()))
+    try:
+        await until(lambda: source.status == SourceStatus.CONNECTED)
+        details = await device.get_group_metadata(groups[0].jid)
+        assert details == WhatsAppGroupMetadata(
+            *row, "Planning", True, (WhatsAppGroupParticipant(LID, True, False),)
+        )
+        assert details.size == 10 and len(details.participants) == 1
+        assert LID not in repr(details.participants)
+        line.load_group_metadata.assert_called_once_with(GROUP)
+        line.close.assert_called_once_with()
+        assert storage.Session.call_count == 2
+        assert storage.Session.call_args.kwargs["text_groups"] is False
+        assert not peer.finished and source.status == SourceStatus.CONNECTED
+    finally:
+        await source.stop()
+        await listener
+
+
+@pytest.mark.parametrize(
+    "invalid", [PHONE, LID, "1:2@g.us", "１２@g.us", "123-@g.us", "1@broadcast"]
+)
+async def test_invalid_group_lookups_never_connect(linked, invalid):
+    device, _ = linked
+    with pytest.raises(ValueError, match="Invalid WhatsApp group"):
+        await device.get_group_metadata(invalid)
+    storage.Session.assert_not_called()
+
+
+async def test_group_directory_rejects_changed_account_mismatch_and_unavailable(linked):
+    device, peer = linked
+    peer.groups = []
+    peer.list_groups = Mock(side_effect=peer.close)
+    assert await device.list_groups() == []
+    peer.groups = None
+    with pytest.raises(RuntimeError, match="Cannot load WhatsApp groups"):
+        await device.list_groups()
+    peer.load_group_metadata = Mock()
+    peer.group_metadata = (("123@g.us", "Other", 1, False), None, False, [])
+    with pytest.raises(RuntimeError, match="Cannot load WhatsApp group details"):
+        await device.get_group_metadata(GROUP)
+    peer.list_groups.side_effect = lambda: (device.directory / "account").write_text("15550003333")
+    with pytest.raises(RuntimeError, match="Link the WhatsApp account again"):
+        await device.list_groups()
+    assert peer.finished
+
+
+async def test_cancel_group_lookup_closes_pending_line(linked):
+    device, peer = linked
+    peer.list_groups = Mock()
+    pending = asyncio.create_task(device.list_groups())
+    await until(lambda: peer.list_groups.called)
+    pending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+    assert peer.finished
+
+
+async def test_group_metadata_and_quoted_reply_keep_chat_and_author(linked):
+    device, peer = linked
+    source = WhatsAppPersonalSourceProvider(device, "wa", groups=True)
+    peer.reply_text = Mock(return_value=peer.pending)
+    item = message(LID, group=True)
+    item.mentioned_jids = [f"{ACCOUNT}@s.whatsapp.net"]
+    item.mentions_self = True
+    item.quoted_message_id = "previous"
+    item.quoted_sender_jid = f"{ACCOUNT}@s.whatsapp.net"
+    item.is_reply_to_assistant = True
+    peer.inbox.append(item)
+    emit = AsyncMock(return_value=InboundResult())
+    listener = asyncio.create_task(source.start(emit))
+    try:
+        await until(lambda: emit.await_count == 1)
+        incoming = emit.await_args.args[0]
+        for key in (
+            "mentioned_jids",
+            "mentions_self",
+            "quoted_message_id",
+            "quoted_sender_jid",
+            "is_reply_to_assistant",
+        ):
+            assert incoming.metadata[key] == getattr(item, key)
+        assert incoming.sender_id == LID
+        assert not (await source.reply_text(incoming, " ")).success
+        assert not (
+            await source.reply_text(incoming.model_copy(update={"channel_id": "other"}), "x")
+        ).success
+        result = await source.reply_text(incoming, "Bonjour !")
+        assert result.success and result.provider_message_id == "WA-SENT"
+        peer.reply_text.assert_called_once_with(GROUP, LID, "WA-IN", "Bonjour !")
+        incoming.metadata["group_jid"] = "999@g.us"
+        assert not (await source.reply_text(incoming, "wrong chat")).success
+        peer.reply_text.assert_called_once()
+        assert not peer.sent
+    finally:
+        await source.stop()
+        await listener
+
+
+async def test_private_source_refuses_group_quote_and_never_falls_back_to_plain_text(running):
+    source, peer, emit = running
+    peer.inbox.append(message())
+    await until(lambda: emit.await_count == 1)
+    result = await source.reply_text(emit.await_args.args[0], "No")
+    assert not result.success and result.error == "invalid_quote"
+    assert not peer.sent
+
+
 @pytest.mark.parametrize("generic_channel", [False, True])
 async def test_roomkit_answers_each_private_sender_and_the_group_in_place(linked, generic_channel):
     device, peer = linked
@@ -604,6 +737,42 @@ async def test_typing_markers_never_retry_an_unconfirmed_message(linked, capsys,
         assert peer.send_typing.call_args_list == [call(PHONE, True), call(PHONE, False)]
     assert peer.finished and peer.sent == expected
     assert f"{failed} unconfirmed" in capsys.readouterr().out
+
+
+def test_group_directory_example_never_sends_or_loads_members(linked, monkeypatch, capsys):
+    device, peer = linked
+    peer.list_groups = Mock(side_effect=peer.close)
+    peer.groups = [(GROUP, "Montréal", 5, False)]
+    monkeypatch.setattr(sys, "argv", [str(EXAMPLE), str(device.directory), "--list-groups"])
+    runpy.run_path(str(EXAMPLE), run_name="__main__")
+    assert f"Group 'Montréal' (5 members) {GROUP}" in capsys.readouterr().out
+    assert peer.finished and not peer.sent
+
+
+async def test_group_listener_displays_only_selected_group_signals(linked, capsys):
+    device, peer = linked
+    example = runpy.run_path(str(EXAMPLE))
+    other = message(group=True)
+    other.chat_jid = "999@g.us"
+    selected = message(group=True)
+    selected.mentions_self = True
+    selected.quoted_message_id = "original"
+    peer.inbox.extend([other, message(), selected])
+    task = asyncio.create_task(example["listen"](device, group=GROUP))
+    try:
+        await until(lambda: not peer.inbox)
+        options = storage.Session.call_args.kwargs
+        assert options["text_groups"] and options["live_only"] and not options["self_chat"]
+        shown = capsys.readouterr().out
+        assert shown.count("received") == 1
+        assert "Group text (mentioned) (quoted reply)" in shown
+        for private in (GROUP, ACCOUNT, PHONE[1:], "Allô", selected.push_name, "original"):
+            assert private not in shown
+    finally:
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert peer.finished and not peer.sent
 
 
 @pytest.mark.parametrize("show_text", [False, True])

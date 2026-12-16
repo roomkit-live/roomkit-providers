@@ -225,6 +225,100 @@ await kit.detach_source("wa")
   its contact snapshot. Stopping the source also ends any borrowed call. Separate
   processes and device instances still respect the exclusive file lock.
 
+## Group texts
+
+### Find a test group
+
+Use a private terminal and a linked test account. Stop other processes
+using that device directory before running these two commands separately.
+The first prints group names, membership counts when available and full
+group addresses. The second prompts for one of those addresses.
+
+```sh
+DEVICE="$HOME/Library/Application Support/roomkit assistant/whatsapp-personal"
+uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py "$DEVICE" --list-groups
+uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py "$DEVICE" --listen --group
+```
+
+Ask a consenting participant on another account to send a text, mention
+the linked account with WhatsApp's mention picker and reply to a message.
+Look for `(mentioned)` and `(quoted reply)`. The listener only displays
+events for the selected group. It hides message bodies unless you add
+`--show-text` and sends nothing. Press Ctrl+C to stop.
+
+### Read the directory from Python
+
+Use the same `WhatsAppDevice` as the running source. Without an active
+source the device opens a single operation. Each query contacts WhatsApp.
+Listing groups requests no participant lists. Load details only for the
+group the user selects.
+
+```python
+groups = await device.list_groups()
+selected = next(group for group in groups if group.jid == approved_group_jid)
+details = await device.get_group_metadata(selected.jid)
+admins = [member.jid for member in details.participants if member.is_admin]
+```
+
+`WhatsAppGroup` has `jid`, `name`, `size` and `is_community`. A community
+parent is marked separately. Names can change and two groups can have the
+same name. The server can omit the name or size. `WhatsAppGroupMetadata`
+adds `description`, `is_announcement` (only administrators can post) and
+`participants`. Each participant has a `jid`, `is_admin` and `is_super_admin`.
+The list can be partial. Keep hidden-number identifiers ending in `@lid`
+intact. Keep this directory private, including when preparing a model prompt.
+
+### Receive mentions and send a quoted reply
+
+With `groups=True`, the source receives private texts and texts from all
+groups. Filter before sending anything to a model or a room. This example
+assumes the host approved a single group on this account and enabled replies.
+It sends a fixed acknowledgement on a native mention or a reply to a
+recent send. Run it only with a consenting test group.
+
+```python
+from roomkit.models import InboundResult
+from roomkit_providers.whatsapp.personal import WhatsAppPersonalSourceProvider
+
+source = WhatsAppPersonalSourceProvider(device, "wa", groups=True, live_only=True)
+
+async def receive(message):
+    meta = message.metadata
+    if (
+        meta["is_group"]
+        and meta["group_jid"] == approved_group_jid
+        and (meta["mentions_self"] or meta["is_reply_to_assistant"])
+    ):
+        result = await source.reply_text(message, "Thanks for the question.")
+        if not result.success:
+            print("Reply unconfirmed. Check WhatsApp before retrying.")
+    return InboundResult()
+
+await source.start(receive)
+```
+
+Group messages add five fields to `metadata`.
+
+| Field | Meaning |
+| --- | --- |
+| `mentioned_jids` | Distinct user addresses from the outer text's native mentions. |
+| `mentions_self` | A mention matches the linked account's phone JID or LID. Typing a display name alone does not count. |
+| `quoted_message_id` | Same-group message ID, or `None` without a valid quote. |
+| `quoted_sender_jid` | Author of that quote as supplied by the sender, or `None`. |
+| `is_reply_to_assistant` | The author matches the linked account and the ID matches a recent acknowledged text sent by this session in this group. |
+
+These are conversation hints. They grant no permissions. The last flag
+includes manual sends through this source. Messages written on the linked
+account's own phone are still filtered from groups.
+
+The live session keeps the latest 256 acknowledged group send IDs and
+the latest 256 eligible group texts read across all groups in memory.
+Only texts up to 4,096 characters can be quoted. The provider matches the
+chat, original sender and message ID and quotes the original plain text
+without nested mentions. Missing, expired or mismatched references fail
+without sending a plain text fallback. A new session starts with empty
+history. Use `source.send_text(group_jid, body)` for an ordinary group text.
+
 ## Route only your notes to an agent
 
 The source still receives ordinary private messages with `self_chat=True`.

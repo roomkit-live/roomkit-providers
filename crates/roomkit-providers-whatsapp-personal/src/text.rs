@@ -1,10 +1,13 @@
 //! A linked session may opt into text before login. The SDK drains pending
 //! messages during startup, before `wait_for_session_ready` returns.
 mod buttons;
+mod context;
 mod interaction;
 
 pub use buttons::ButtonAction;
 use buttons::{Buttons, Cards};
+pub use context::GroupContext;
+use context::{GroupReplies, Quote, Quotes};
 use interaction::{ActivePoll, Interaction};
 use std::{
     collections::VecDeque,
@@ -34,19 +37,32 @@ fn digits(value: &str) -> bool {
     !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit())
 }
 
+pub(super) fn group_address(value: &str) -> Option<Jid> {
+    let id = value.strip_suffix("@g.us")?;
+    // Legacy groups have a creator and timestamp separated by a hyphen.
+    let valid = digits(id)
+        || id
+            .split_once('-')
+            .is_some_and(|(a, b)| digits(a) && digits(b));
+    valid.then(|| Jid::group(id))
+}
+
+// Protocol participants and mentions must use a user JID, never a bare number.
+pub(super) fn user_address(value: &str) -> Option<Jid> {
+    if !value.ends_with("@lid") && !value.ends_with("@s.whatsapp.net") {
+        return None;
+    }
+    address(value, false)
+}
+
 // Only user and group addresses. Never let a device, status, broadcast list
 // or plaintext newsletter through the general SDK send entry point.
 fn address(value: &str, groups: bool) -> Option<Jid> {
     if let Some(id) = value.strip_suffix("@lid") {
         return digits(id).then(|| Jid::lid(id));
     }
-    if let Some(id) = value.strip_suffix("@g.us") {
-        // Legacy groups have a creator and timestamp separated by a hyphen.
-        let valid = digits(id)
-            || id
-                .split_once('-')
-                .is_some_and(|(a, b)| digits(a) && digits(b));
-        return (groups && valid).then(|| Jid::group(id));
+    if groups && value.ends_with("@g.us") {
+        return group_address(value);
     }
     if value.starts_with('+') {
         return destination(value);
@@ -92,6 +108,8 @@ pub struct IncomingText {
     pub chat_jid: String,
     /// Whether the chat is a group.
     pub is_group: bool,
+    /// Native mentions and quote information for group texts.
+    pub group_context: GroupContext,
     /// True only for a note to self from another device on this account.
     pub is_from_me: bool,
     /// Whether `WhatsApp` delivered the message from its offline queue.
@@ -191,6 +209,11 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         raw_jid: sender.to_string(),
         chat_jid: chat.to_string(),
         is_group,
+        group_context: if is_group {
+            inbox.group_context(msg, &chat)
+        } else {
+            GroupContext::default()
+        },
         is_from_me: src.is_from_me,
         is_offline: info.is_offline,
         message_id: info.id.to_string(),
@@ -207,6 +230,7 @@ pub(super) struct Inbox {
     options: TextOptions,
     incoming: Sender<IncomingText>,
     sent: Mutex<VecDeque<String>>,
+    group_replies: GroupReplies,
     poll: ActivePoll,
     cards: Cards,
 }
@@ -343,6 +367,7 @@ enum Outgoing {
 
 enum Body {
     Text(String),
+    Reply(Quote, String),
     Buttons(Buttons),
 }
 
@@ -416,6 +441,7 @@ async fn send(
     let id = message_id.to_string();
     let (message, options) = match body {
         Body::Text(text) => (Message::text(text), None),
+        Body::Reply(quote, text) => (quote.reply(text), None),
         Body::Buttons(buttons) => {
             let (message, options) = buttons.encode(&id);
             (message, Some(options))
@@ -447,8 +473,12 @@ async fn send(
         {
             return "rejected";
         }
-        if let (Some(inbox), Some(options)) = (inbox, options) {
-            inbox.cards.remember(id.clone(), to.clone(), options);
+        if let Some(inbox) = inbox {
+            if to.server == Server::Group {
+                inbox.group_replies.remember(to, &id);
+            } else if let Some(options) = options {
+                inbox.cards.remember(id.clone(), to.clone(), options);
+            }
         }
         if sent
             .recipient_fanout
@@ -465,6 +495,7 @@ async fn send(
 
 pub(super) struct Endpoint {
     groups: bool,
+    quotes: Quotes,
     self_chat: bool,
     client: Arc<OnceLock<Weak<Client>>>,
     incoming: Receiver<IncomingText>,
@@ -560,6 +591,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
     (
         Endpoint {
             groups: options.groups,
+            quotes: Quotes::default(),
             self_chat: options.self_chat,
             client: Arc::clone(&client),
             incoming,
@@ -574,6 +606,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
                 options,
                 incoming: tx,
                 sent: Mutex::default(),
+                group_replies: GroupReplies::default(),
                 poll: ActivePoll::default(),
                 cards: Cards::default(),
             }),
@@ -607,7 +640,12 @@ impl Endpoint {
 
     pub(super) fn read(&self) -> Result<Option<IncomingText>, Error> {
         match self.incoming.try_recv() {
-            Ok(text) => Ok(Some(text)),
+            Ok(text) => {
+                if text.is_group {
+                    self.quotes.remember(&text);
+                }
+                Ok(Some(text))
+            }
             Err(async_channel::TryRecvError::Empty) => Ok(None),
             Err(async_channel::TryRecvError::Closed) => {
                 Err(Error::Unavailable("WhatsApp inbox interrupted"))
@@ -619,6 +657,27 @@ impl Endpoint {
         let to =
             address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
         let (request, pending) = Request::new(to, body)?;
+        self.enqueue(request, pending)
+    }
+
+    pub(super) fn reply(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        body: String,
+    ) -> Result<PendingText, Error> {
+        let to = group_address(chat)
+            .filter(|_| self.groups)
+            .ok_or(Error::Invalid("Invalid WhatsApp group"))?;
+        if body.trim().is_empty() {
+            return Err(Error::Invalid("Empty WhatsApp message"));
+        }
+        let quote = self
+            .quotes
+            .find(chat, sender, id)
+            .ok_or(Error::Invalid("Unknown WhatsApp quote"))?;
+        let (request, pending) = Request::prepare(Outgoing::Message(to, Body::Reply(quote, body)));
         self.enqueue(request, pending)
     }
 
