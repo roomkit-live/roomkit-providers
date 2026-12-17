@@ -87,7 +87,7 @@ database in a bug report.
 
 ## Incoming audio calls
 
-Use a build with `WhatsAppVoiceBackend.poll_incoming` and `answer`. In RoomKit
+Version 0.1.0a4 adds `WhatsAppVoiceBackend.poll_incoming` and `answer`. In RoomKit
 Assistant, enable **Answer my WhatsApp calls** in the dedicated assistant's
 private chat settings. Only the verified owner can call. The separate
 outgoing call settings apply to the personal account.
@@ -107,7 +107,8 @@ when media connects. A new poll, a disconnect, a different link or a delay
 of 20 seconds invalidates the offer. Only one line can be in use at a time.
 Use `on_call_disconnected` for peer hangup. Call `await line.close()` in
 `finally` and create a new line before resuming polling. The text source stays
-connected. Video, group and offline offers are ignored.
+connected and can use `source.send_text(caller, body)` during the call.
+Video, group and offline offers are ignored.
 
 ## Unlink a device
 
