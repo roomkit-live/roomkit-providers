@@ -290,17 +290,17 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         return await self._download(message, target, private=False)
 
     def _private_target(self, message: InboundMessage) -> tuple[str, str, str] | None:
-        meta = message.metadata
-        chat, sender = meta.get("chat_jid"), meta.get("raw_jid")
+        metadata = message.metadata
+        chat, sender = metadata.get("chat_jid"), metadata.get("raw_jid")
         mid = message.provider_message_id
         if (
             message.channel_id != self.channel_id
-            or meta.get("is_offline") is not False
-            or any(key in meta for key in ("poll_id", "button_message_id", "callback_data"))
-            or meta.get("is_group") is not False
-            or meta.get("is_from_me") is not False
-            or meta.get("group_jid") != ""
-            or "group_media" in meta
+            or metadata.get("is_offline") is not False
+            or any(key in metadata for key in ("poll_id", "button_message_id", "callback_data"))
+            or metadata.get("is_group") is not False
+            or metadata.get("is_from_me") is not False
+            or metadata.get("group_jid") != ""
+            or "group_media" in metadata
             or not isinstance(chat, str)
             or not chat.endswith(("@lid", "@s.whatsapp.net"))
             or not isinstance(sender, str)
