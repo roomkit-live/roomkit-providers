@@ -1,9 +1,11 @@
 //! Authenticated WebSocket using the same TLS roots as the HTTP providers.
-use std::sync::Arc;
+use futures_util::SinkExt;
+use serde_json::Value;
+use std::{sync::Arc, time::Duration};
 use tokio::net::TcpStream;
 use tokio_tungstenite::{
     Connector, MaybeTlsStream, WebSocketStream, connect_async_tls_with_config,
-    tungstenite::{Error, client::IntoClientRequest, http::HeaderValue},
+    tungstenite::{Error, Message, client::IntoClientRequest, http::HeaderValue},
 };
 
 /// HTTP status of a refused WebSocket upgrade, without the request or its headers.
@@ -102,4 +104,17 @@ pub fn websocket_url(
         );
     }
     Ok(url)
+}
+
+/// Send one JSON event within the realtime write timeout.
+///
+/// # Errors
+/// Returns the socket error or the elapsed timeout.
+pub async fn send(socket: &mut Socket, event: &Value) -> super::Result<()> {
+    tokio::time::timeout(
+        Duration::from_secs(15),
+        socket.send(Message::text(event.to_string())),
+    )
+    .await??;
+    Ok(())
 }

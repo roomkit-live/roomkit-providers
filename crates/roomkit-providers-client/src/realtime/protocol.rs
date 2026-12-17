@@ -1,0 +1,58 @@
+//! Provider-specific behavior on a shared realtime connection.
+use super::{Event, Reopening, Result, Socket};
+use roomkit::voice::VoiceSession;
+use serde_json::Value;
+use std::time::Duration;
+use tokio_tungstenite::tungstenite::Message;
+
+pub trait Protocol: Send + 'static {
+    type Action: Send;
+    /// How to go on with the session over another socket, the vendor having
+    /// closed this one with `code` or about to. `None` ends the session.
+    fn reopen(&mut self, _code: Option<u16>) -> Option<Reopening> {
+        None
+    }
+    /// Whether the vendor announced the end of this socket and nothing would be
+    /// cut by leaving it now.
+    fn leaving(&self) -> bool {
+        false
+    }
+    /// What the lost socket will never finish: told before the session goes on
+    /// over another one, or ends.
+    fn cut(&mut self) -> Vec<Event> {
+        Vec::new()
+    }
+    /// Whether an action sent between two sockets is microphone audio, which
+    /// waits for the next one without holding its caller.
+    fn is_audio(_action: &Self::Action) -> bool {
+        false
+    }
+    /// A frame to send for each missing interval of microphone audio.
+    /// The timer starts after setup and resets on every microphone write.
+    fn silence(&self) -> Option<(Duration, Value)> {
+        None
+    }
+    /// Drain remaining events when the connection cannot be recovered.
+    fn failed(&mut self) -> Vec<Event> {
+        self.cut()
+    }
+    /// End a billable session before closing its socket on local hangup.
+    /// The worker bounds this handshake and delivery of any final usage.
+    fn finish(
+        &mut self,
+        _socket: &mut Socket,
+        _session: &VoiceSession,
+    ) -> impl Future<Output = Vec<Event>> + Send {
+        std::future::ready(Vec::new())
+    }
+    /// Optional events from an auxiliary stream. Polled alongside the main socket.
+    fn background(&mut self) -> impl Future<Output = Vec<Event>> + Send {
+        std::future::pending()
+    }
+    fn write(
+        &mut self,
+        socket: &mut Socket,
+        action: Self::Action,
+    ) -> impl Future<Output = Result<()>> + Send;
+    fn receive(&mut self, session: &VoiceSession, message: Message) -> Result<Vec<Event>>;
+}

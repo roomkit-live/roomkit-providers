@@ -1,15 +1,17 @@
 //! Shared WebSocket transport and lifecycle for realtime voice providers.
 mod callbacks;
+mod protocol;
 mod recovery;
 mod sessions;
 mod socket;
 
 pub use callbacks::{Callbacks, Event, IN_CALLBACK, InputPreviewCallback};
+pub use protocol::Protocol;
 pub use recovery::Reopening;
 use roomkit_realtime::RealtimeToolArguments;
 use serde_json::Value;
-pub use sessions::{Connection, Protocol, Sessions, send};
-pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, websocket_url};
+pub use sessions::{Connection, Sessions};
+pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, send, websocket_url};
 type Result<T> = std::result::Result<T, roomkit::ChannelError>;
 fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
