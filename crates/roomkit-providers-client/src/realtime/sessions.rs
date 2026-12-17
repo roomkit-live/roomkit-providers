@@ -347,22 +347,39 @@ impl<A: Send> Worker<A> {
             }
         });
         tokio::pin!(dispatch);
+        let mut pending = VecDeque::new();
         let result = tokio::select! {
             biased;
             _=self.closing.changed()=>Ok(()),
             ()=&mut dispatch=>return Ok(()),
-            result=drive(socket,session,&mut self.commands,&tx, protocol)=>result,
+            result=converse(socket,session,&mut self.commands,&tx, protocol,&mut pending)=>result,
         };
         self.commands.close();
         while self.commands.try_recv().is_ok() {}
-        drop(tx);
         self.stopped.send_replace(true);
+        // The final events may themselves be blocked by a full callback queue.
+        // Give delivery and dispatch one shared deadline after the wire stops.
+        let failed = result.is_err();
+        let drain = async {
+            let flush = async move {
+                if failed {
+                    pending.extend(protocol.failed());
+                    for event in pending {
+                        if tx.send(event).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+                drop(tx);
+            };
+            tokio::join!(dispatch, flush);
+        };
         // External shutdown cancels a blocked application callback. A callback closing
         // its own session can return as soon as the wire stops, before dispatch drains.
         tokio::select! {
             biased;
             _=self.abort.wait_for(|v| *v)=>{},
-            _=tokio::time::timeout(Duration::from_secs(5),dispatch)=>{},
+            _=tokio::time::timeout(Duration::from_secs(5),drain)=>{},
         }
         if *self.closing.borrow() {
             Ok(())
@@ -371,32 +388,6 @@ impl<A: Send> Worker<A> {
         }
     }
 }
-async fn drive<P: Protocol>(
-    socket: &mut Socket,
-    session: &VoiceSession,
-    commands: &mut mpsc::Receiver<Command<P::Action>>,
-    callbacks: &mpsc::Sender<Event>,
-    protocol: &mut P,
-) -> Result<()> {
-    // Apply backpressure before reading another frame. A callback can still
-    // write a tool result or stop the session while its event queue is full.
-    let mut pending = VecDeque::new();
-    let result = converse(socket, session, commands, callbacks, protocol, &mut pending).await;
-    if result.is_err() {
-        // A callback waiting for a command must be free to drain the queue.
-        commands.close();
-        while commands.try_recv().is_ok() {}
-        // The words already heard reach the application before the failure.
-        pending.extend(protocol.failed());
-        for event in pending {
-            if callbacks.send(event).await.is_err() {
-                break;
-            }
-        }
-    }
-    result
-}
-
 async fn converse<P: Protocol>(
     socket: &mut Socket,
     session: &VoiceSession,
