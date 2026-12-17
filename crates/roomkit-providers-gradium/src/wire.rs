@@ -69,6 +69,9 @@ pub(crate) async fn receive(socket: &mut Socket) -> Result<Value, ChannelError> 
                     if reason.contains("api key") || reason.contains("unauthorized") {
                         return Err("Gradium refused the API key".into());
                     }
+                    if reason.contains("embeddings not found") {
+                        return Err("A Gradium voice is unavailable for this model".into());
+                    }
                     return Err(format!(
                         "Gradium refused the speech request (code {})",
                         msg.get("code").and_then(Value::as_i64).unwrap_or(0)

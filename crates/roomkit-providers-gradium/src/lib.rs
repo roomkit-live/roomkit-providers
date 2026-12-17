@@ -9,7 +9,7 @@ mod wire;
 
 pub use config::{GradiumSttConfig, GradiumTtsConfig};
 pub use stt::GradiumSttProvider;
-pub use tts::GradiumTtsProvider;
+pub use tts::{GradiumDialogueEvent, GradiumTtsProvider};
 
 #[cfg(test)]
 mod tests;

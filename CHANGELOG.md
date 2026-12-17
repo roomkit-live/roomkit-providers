@@ -4,6 +4,7 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Gradium now synthesizes two or three speakers together from a script or a stream of lines. Request a WAV, a streaming mix, or speaker tracks and timed words.
 - After a connection drops, Realtime gives pending callbacks up to five seconds to finish, even when the queue is full. A failed reconnect no longer triggers a second cancellation for the same socket.
 - OpenAI Realtime redacts API keys echoed in server errors. OpenAI Realtime and Fish Audio now close the WebSocket cleanly when the server rejects the initial session update.
 - Python Realtime preserves provider errors in order behind queued audio. When a burst exhausts the error reserve, applications receive `notification_overflow` and still receive the final disconnect error.

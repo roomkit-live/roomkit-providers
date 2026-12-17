@@ -448,7 +448,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |
 | [`crates/roomkit-providers-phonon`](crates/roomkit-providers-phonon/README.md) | Local Phonon speech synthesis with automatic sentence delivery and 24 kHz audio in Rust and Python |
-| [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming speech recognition with semantic VAD and interruptible speech synthesis |
+| [`crates/roomkit-providers-gradium`](crates/roomkit-providers-gradium/README.md) | Gradium streaming recognition with semantic VAD, interruptible synthesis and two- or three-speaker dialogue |
 | [`crates/roomkit-providers-local-models`](crates/roomkit-providers-local-models/README.md) | Find and download the local models the speech providers run, from a program or a terminal (`roomkit-local-models`), in the directory RoomKit's Python uses |
 | [`crates/roomkit-providers-sherpa-onnx`](crates/roomkit-providers-sherpa-onnx/README.md) | Configurable local streaming STT with sherpa-onnx transducers and 16 kHz DPDFNet2 noise suppression or VoxLock speaker isolation |
 | `crates/roomkit-providers-sendgrid` | The SendGrid email provider (`SendGrid`): a room's message sent through the v3 Mail Send API, its configuration (`SendGridConfig`), and the wire cases it replays |

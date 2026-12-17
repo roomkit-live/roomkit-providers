@@ -8,11 +8,15 @@ use futures_util::{
 use roomkit::{
     ChannelError,
     model::AudioContent,
-    voice::{AudioChunk, TtsContext, TtsProvider, VoiceFuture},
+    voice::{AudioChunk, DialogueTurn, TtsContext, TtsProvider, VoiceFuture, dialogue_transcript},
 };
 use roomkit_providers_client::realtime::Socket;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use tokio::time::{Instant, sleep_until};
+
+mod dialogue;
+pub use dialogue::GradiumDialogueEvent;
 
 const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -25,6 +29,8 @@ pub struct GradiumTtsProvider {
     config: GradiumTtsConfig,
     url: String,
     rate: u32,
+    turn_gap: Option<u8>,
+    padding_bonus: Option<f64>,
 }
 
 impl GradiumTtsProvider {
@@ -52,7 +58,23 @@ impl GradiumTtsProvider {
                 .filter(|&n| wire::pcm_rate(n))
                 .ok_or("Gradium conversational synthesis requires a supported PCM format")?,
         };
-        Ok(Self { config, url, rate })
+        Ok(Self {
+            config,
+            url,
+            rate,
+            turn_gap: None,
+            padding_bonus: None,
+        })
+    }
+
+    async fn connect(&self, setup: &Value) -> Result<Socket, ChannelError> {
+        let (socket, ready) = wire::open(&self.url, &self.config.api_key, setup).await?;
+        if let Some(rate) = ready.get("sample_rate")
+            && rate.as_u64() != Some(u64::from(self.rate))
+        {
+            return Err("Gradium returned an unexpected PCM sample rate".into());
+        }
+        Ok(socket)
     }
 
     fn render<'a>(&'a self, text: Text<'a>, voice: Option<&'a str>) -> Audio<'a> {
@@ -66,16 +88,8 @@ impl GradiumTtsProvider {
             };
             let setup = json!({"type":"setup", "model_name":c.model_name,
                 "output_format":c.output_format,(voice_key):voice});
-            let (socket, ready) = wire::open(&self.url, &c.api_key, &setup).await?;
-            let rate = ready
-                .get("sample_rate")
-                .and_then(Value::as_u64)
-                .map(u32::try_from)
-                .transpose()?
-                .unwrap_or(self.rate);
-            if rate != self.rate {
-                return Err("Gradium returned an unexpected PCM sample rate".into());
-            }
+            let socket = self.connect(&setup).await?;
+            let rate = self.rate;
             let session = Session {
                 socket,
                 text,
@@ -147,20 +161,14 @@ impl Session<'_> {
     fn audio(&mut self, evt: &Value) -> Result<Option<AudioChunk>, ChannelError> {
         let bytes = match evt["type"].as_str() {
             Some("audio") => {
-                let b64 = evt["audio"]
-                    .as_str()
-                    .ok_or("Gradium audio message has no audio")?;
-                let data = STANDARD.decode(b64)?;
+                let data = pcm(evt)?;
                 if data.is_empty() {
                     return Ok(None);
-                }
-                if !data.len().is_multiple_of(2) {
-                    return Err("Gradium returned an incomplete PCM sample".into());
                 }
                 if self.sent_eos {
                     self.deadline = Instant::now() + DRAIN_TIMEOUT;
                 }
-                Bytes::from(data)
+                data
             }
             Some("end_of_stream") if self.sent_eos => {
                 self.finished = true;
@@ -178,7 +186,52 @@ impl Session<'_> {
     }
 }
 
+fn pcm(evt: &Value) -> Result<Bytes, ChannelError> {
+    let b64 = evt["audio"]
+        .as_str()
+        .ok_or("Gradium audio message has no audio")?;
+    let data = STANDARD.decode(b64)?;
+    if !data.len().is_multiple_of(2) {
+        return Err("Gradium returned an incomplete PCM sample".into());
+    }
+    Ok(Bytes::from(data))
+}
+
 impl TtsProvider for GradiumTtsProvider {
+    fn max_dialogue_speakers(&self) -> usize {
+        3
+    }
+    fn supports_dialogue_streaming(&self) -> bool {
+        true
+    }
+    fn synthesize_dialogue<'a>(
+        &'a self,
+        turns: &'a [DialogueTurn],
+        voices: &'a BTreeMap<String, String>,
+    ) -> VoiceFuture<'a, AudioContent> {
+        Box::pin(async move {
+            roomkit_providers_speech::collect_wav(
+                self.script(turns, voices),
+                &dialogue_transcript(turns),
+            )
+            .await
+        })
+    }
+    fn synthesize_dialogue_stream<'a>(
+        &'a self,
+        turns: &'a [DialogueTurn],
+        voices: &'a BTreeMap<String, String>,
+    ) -> Audio<'a> {
+        self.script(turns, voices)
+    }
+    fn synthesize_dialogue_stream_input<'a>(
+        &'a self,
+        turns: BoxStream<'a, Result<DialogueTurn, ChannelError>>,
+        voices: &'a BTreeMap<String, String>,
+    ) -> Audio<'a> {
+        dialogue::mix(self.dialogue_events(turns, voices, false), self.rate)
+    }
+
     fn name(&self) -> &'static str {
         "GradiumTTS"
     }

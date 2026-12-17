@@ -1,4 +1,5 @@
 //! Script the speech protocol on loopback. No vendor access.
+mod dialogue;
 mod recognition;
 mod synthesis;
 use futures_util::{SinkExt, StreamExt};

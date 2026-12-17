@@ -46,6 +46,41 @@ takes a complete phrase and `synthesize` returns a complete audio clip. Output
 defaults to mono PCM16 at 16 kHz. Set `voice_id` to choose a voice.
 [Gradium streaming TTS guide](https://docs.gradium.ai/guides/recipes/llm-to-tts)
 
+## Dialogue and Radio Orbite
+
+Run the French two-host radio scene with `GRADIUM_API_KEY` in the environment.
+The example writes `radio-orbite.wav` in the current directory.
+
+```sh
+cargo run --locked -p roomkit-providers-gradium --example gradium_dialogue
+```
+
+Use `TtsProvider::synthesize_dialogue` to render a script of `DialogueTurn`
+lines to a mono WAV with duration and transcript. Pass a map from speaker
+names to Gradium voice IDs. Two or three speakers share one
+[Full-Duplex TTS](https://docs.gradium.ai/guides/full-duplex-tts) session.
+The dialogue methods select that model automatically. The configured
+single voice and model still apply to regular synthesis.
+
+For a streaming PCM mix, check `supports_dialogue_streaming()`. Use
+`synthesize_dialogue_stream` with a complete script (speakers in order of
+appearance), or `synthesize_dialogue_stream_input` with a stream of complete
+lines (declare the cast in the voices map, numbered in key order). Each
+method produces one final marker on success. Dropping the stream cancels
+the request. An invalid late line fails the stream even if audio has played.
+
+`dialogue_events(turns, &voices, false)` interleaves the mix with timed words.
+Pass `true` to receive one aligned track per speaker instead. Route each audio
+event by `speaker` and preserve its silence. Word events identify the speaker
+even during listener reactions. The event stream ends at server completion.
+
+The default is 16 kHz. Set `output_format` to `pcm` for 48 kHz. On the
+provider, use `with_turn_gap(6)?` (0 to 250 steps of 80 ms) and
+`with_padding_bonus(-0.75)?` (-2 to 5) to adjust dialogue pauses.
+Set a turn's `style` to a supported lowercase
+[emotion](https://docs.gradium.ai/guides/conversation-tags) or leave it unset.
+The provider passes inline reactions such as `[[oh wow]]` through in the text.
+
 ## Try it with a headset
 
 Export the keys for the speech providers you select. The voice example uses a local LLM by default.
