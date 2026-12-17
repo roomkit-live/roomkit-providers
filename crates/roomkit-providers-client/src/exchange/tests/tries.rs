@@ -9,7 +9,7 @@ use reqwest::header::HeaderMap;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::harness::fake::{Body, Ending, Fake, Reply};
+use crate::harness::fake::{Body, Door, Ending, Fake, Reply};
 use crate::harness::tls::Authority;
 use crate::testing::{client, ending_a_greeting, left, url_on, usual};
 use crate::{Call, Client, Cut, Pace};
@@ -207,11 +207,8 @@ async fn a_transport_failure_says_how_far_its_request_went() {
         length.transport_of(),
         Some(transport(false, Some(length_cut)))
     );
-    // A port bound and not listening, held to the test's end, refuses the
-    // connection; no other test's fake takes it.
-    let unlistened = tokio::net::TcpSocket::new_v4().unwrap();
-    unlistened.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-    let closed = unlistened.local_addr().unwrap();
+    let door = Door::open().await;
+    let closed = door.refusing();
     let refused_url = reqwest::Url::parse(&format!("http://{closed}{PATH}")).unwrap();
     let refused = client.send(call(&refused_url)).await.unwrap_err();
     word(&refused);

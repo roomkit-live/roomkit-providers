@@ -506,7 +506,7 @@ mod tests {
     use roomkit_ai::ProviderError;
     use roomkit_core::model::{ChannelId, EventContent, TextContent};
     use roomkit_providers_client::harness::discord::{self, GatewayFake, Session, event};
-    use roomkit_providers_client::harness::fake::{Fake, Reply};
+    use roomkit_providers_client::harness::fake::{Door, Fake, Reply};
     use roomkit_providers_client::multipart;
     use serde_json::json;
 
@@ -680,11 +680,8 @@ mod tests {
     async fn a_send_that_got_no_answer_warns_in_python_s_words() {
         let lost = "Server disconnected";
         let unmade = "the connection to the provider failed";
-        // A port bound and not listening, held to the test's end: a
-        // connection to it is refused, and no other test's fake takes it.
-        let unlistened = tokio::net::TcpSocket::new_v4().unwrap();
-        unlistened.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-        let nowhere = unlistened.local_addr().unwrap();
+        let door = Door::open().await;
+        let nowhere = door.refusing();
         let cases = [
             (vec![Reply::Refused], true, 1, "Discord send failed", lost),
             (

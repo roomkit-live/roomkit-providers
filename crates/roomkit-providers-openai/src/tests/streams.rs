@@ -134,11 +134,11 @@ async fn entries_with_no_function_are_no_tool_round_streamed() {
 // The timeout bounds the wait between two reads, not the whole answer, as
 // Python's `httpx.Timeout(timeout)` bounds each read. There the events come
 // 50 ms apart under a timeout of 150 ms; here most of the timeout is let
-// pass before each event, at once, so that the answer lasts three times its
+// pass before each of five subsequent events, so the answer lasts three times its
 // timeout and nothing waits on real time.
 #[tokio::test]
 async fn the_timeout_bounds_reads_not_the_stream() {
-    let said = ["We ", "open ", "at ", "nine", "."];
+    let said = ["We", " open", " at", " ni", "ne", "."];
     let mut reads = said.map(|text| format!("data: {}\n\n", chunk(&json!({"content": text}))));
     // The answer's end mark comes with its last event.
     if let Some(last) = reads.last_mut() {
@@ -156,15 +156,17 @@ async fn the_timeout_bounds_reads_not_the_stream() {
     let request = hello();
     let mut stream = provider.generate_structured_stream(&request);
     let mut read = String::new();
-    for _ in said {
-        // The read that waits for the next event begins, and most of its
-        // timeout passes before the event is sent.
+    for (index, _) in said.iter().enumerate() {
         assert!(
             poll_once(&mut std::pin::pin!(next(&mut stream)))
                 .await
                 .is_pending()
         );
-        let_pass(timeout.mul_f64(0.6)).await;
+        // The first delta proves the real socket has connected. Advancing
+        // the clock earlier can expire the much shorter connect timeout.
+        if index > 0 {
+            let_pass(timeout.mul_f64(0.6)).await;
+        }
         steps.notify_one();
         match next(&mut stream).await {
             Some(Ok(StreamEvent::TextDelta(delta))) => read.push_str(&delta.text),

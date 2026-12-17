@@ -1,17 +1,14 @@
 //! How a request that fails reads, and what a request never does: echo the
 //! key, name its URL, follow a redirect, read an answer without bound.
 
-use std::net::SocketAddr;
-
 use roomkit_ai::{AiContext, AiProvider, ProviderError};
 use serde_json::json;
-use tokio::net::TcpSocket;
 
 use super::support::{
     KEY, asked, chunk, elsewhere, events, hello, json_reply, pointed, saying, streamed, text_of,
 };
 use crate::replay::drained;
-use crate::replay::fake::{Body, Ending, Fake, Reply};
+use crate::replay::fake::{Body, Door, Ending, Fake, Reply};
 use crate::{OpenAi, OpenAiConfig};
 use roomkit_providers_client::ANSWER_LIMIT;
 
@@ -153,20 +150,12 @@ async fn the_key_a_request_lends_reaches_no_failure() {
     );
 }
 
-/// A local address whose connections are refused for as long as the socket
-/// lives: bound, never listening. No other socket can bind it meanwhile.
-fn refusing() -> (TcpSocket, SocketAddr) {
-    let socket = TcpSocket::new_v4().unwrap();
-    socket.bind(([127, 0, 0, 1], 0).into()).unwrap();
-    let address = socket.local_addr().unwrap();
-    (socket, address)
-}
-
 // Source: tests/agent/main.rs::an_unreachable_endpoint_fails_the_turn_without_naming_its_url
 // (driven there through a room; here the answer is asked whole)
 #[tokio::test]
 async fn an_unreachable_endpoint_fails_the_request_without_naming_its_url() {
-    let (_refusing, address) = refusing();
+    let door = Door::open().await;
+    let address = door.refusing();
     let config = OpenAiConfig {
         base_url: Some(format!("http://{address}/v1")),
         ..OpenAiConfig::new(KEY, "local-model")
