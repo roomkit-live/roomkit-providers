@@ -2,10 +2,12 @@
 mod decoder;
 mod encoder;
 mod pixels;
+mod recorder;
 mod resizer;
 
 pub use decoder::FfmpegVideoDecoder;
 pub use encoder::{FfmpegVideoEncoder, FfmpegVideoEncoderOptions};
+pub use recorder::FfmpegVideoRecorder;
 pub use resizer::FfmpegVideoResizer;
 
 use ffmpeg_next as av;

@@ -7490,9 +7490,13 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "bytes",
  "ffmpeg-next",
+ "jiff 0.2.46",
  "roomkit",
  "serde_json",
+ "tempfile",
+ "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

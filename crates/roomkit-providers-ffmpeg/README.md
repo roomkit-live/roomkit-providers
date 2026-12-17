@@ -1,8 +1,8 @@
 # `FFmpeg` video stages for RoomKit
 
-Add this crate to applications that need to decode, scale or encode video.
+Add this crate to applications that need to decode, scale, encode or record video.
 It implements the existing RoomKit video traits. It uses the host's `FFmpeg`
-libraries in process. It opens no devices or files and starts no subprocesses.
+libraries in process. Only the recorder writes files. No stage starts a subprocess.
 
 ## Build
 
@@ -62,6 +62,54 @@ bits per second and the veryfast preset. The first raw frame determines
 the actual resolution. A resize or reset opens a new stream on the next
 frame. Call `flush` to drain delayed output before ending a stream.
 `reset` and `close` discard pending output.
+
+## Session recording
+
+Pass a recorder and its configuration to `VideoChannel`. One recorder can
+serve several sessions. Each recording has its own encoder and filename.
+
+```rust
+use std::sync::Arc;
+use roomkit::{VideoChannelOptions, video::{VideoPipelineConfig, VideoRecordingConfig}};
+use roomkit_providers_ffmpeg::{FfmpegVideoDecoder, FfmpegVideoRecorder};
+
+let options = VideoChannelOptions {
+    pipeline: Some(VideoPipelineConfig {
+        decoder: Some(Arc::new(FfmpegVideoDecoder::default())),
+        recorder: Some(Arc::new(FfmpegVideoRecorder::new())),
+        recording_config: Some(VideoRecordingConfig {
+            storage: "./recordings".into(),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }),
+    ..Default::default()
+};
+```
+
+The channel taps the processed video before forwarding. Include a decoder for
+encoded input. The recorder skips compressed packets and fixes the track size
+on the first RGB24, BGR24, YUV420P or NV12 frame. Later frames scale to that
+size. An empty recording creates no file. Leaving the session drains delayed
+packets and writes the trailer. The file contains video only.
+
+When using the `VideoRecorder` trait directly, call `stop` for the final
+path, size, elapsed time and frame count. Rust borrows the handle during
+`stop`. The result is authoritative and the handle remains a snapshot.
+
+Defaults are MP4, 15 fps and `auto`. The recorder tries NVIDIA H.264 encoding
+and falls back to libx264 if NVENC cannot start. Set `codec` explicitly to
+require an encoder, for example `libx264`, `h264_nvenc` or `libx265`. The
+host must provide it. Use a positive whole frame rate. As in the Python
+recorder, frames use consecutive timestamps at that rate. The result's
+`duration_seconds` measures elapsed recording time.
+
+Use a local directory without parent components. Empty storage selects
+`./recordings`. The recorder supports `mp4` (also `mp4v`), `mov`, `mkv`
+and `avi` with a compatible encoder. By default a session stores the file in
+the clear. Set `encryption` to have your cipher process each closed file.
+If encryption fails the recorder discards the plaintext. Set
+`storage_encrypted_at_rest` only when the storage itself provides encryption.
 
 ## Verify
 

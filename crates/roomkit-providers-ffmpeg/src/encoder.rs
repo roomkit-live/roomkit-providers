@@ -130,18 +130,28 @@ impl Stream {
 
     fn drain(&mut self) -> Result<Vec<Bytes>, ChannelError> {
         let mut units = Vec::new();
-        loop {
-            let mut packet = av::Packet::empty();
-            match self.encoder.receive_packet(&mut packet) {
-                Ok(()) => split(packet.data().ok_or("empty encoded packet")?, &mut units)?,
-                Err(
-                    av::Error::Other {
-                        errno: av::error::EAGAIN,
-                    }
-                    | av::Error::Eof,
-                ) => return Ok(units),
-                Err(error) => return Err(error.into()),
-            }
+        drain(&mut self.encoder, |packet| {
+            split(packet.data().ok_or("empty encoded packet")?, &mut units)
+        })?;
+        Ok(units)
+    }
+}
+
+pub(super) fn drain(
+    encoder: &mut av::encoder::Video,
+    mut consume: impl FnMut(av::Packet) -> Result<(), ChannelError>,
+) -> Result<(), ChannelError> {
+    loop {
+        let mut packet = av::Packet::empty();
+        match encoder.receive_packet(&mut packet) {
+            Ok(()) => consume(packet)?,
+            Err(
+                av::Error::Other {
+                    errno: av::error::EAGAIN,
+                }
+                | av::Error::Eof,
+            ) => return Ok(()),
+            Err(error) => return Err(error.into()),
         }
     }
 }
