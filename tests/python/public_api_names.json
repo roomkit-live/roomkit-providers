@@ -257,6 +257,12 @@
     "PhononTTSConfig",
     "PhononTTSProvider"
   ],
+  "roomkit_providers.vision": [
+    "AppleVisionOCR"
+  ],
+  "roomkit_providers.vision.apple": [
+    "AppleVisionOCR"
+  ],
   "roomkit_providers.whatsapp.personal": [
     "Pairing",
     "WhatsAppDevice",

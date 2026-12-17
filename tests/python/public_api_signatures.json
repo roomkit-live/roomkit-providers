@@ -1107,6 +1107,13 @@
     "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.vision.AppleVisionOCR": {
+    "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],
+    "__init__": ["def"],
+    "analyze_frame": ["async def", "frame", "*", "prompt=None", "response_schema=None"],
+    "close": ["async def"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.whatsapp.personal.Pairing": {
     "__init__": ["def", "device", "session"],
     "close": ["def"],
