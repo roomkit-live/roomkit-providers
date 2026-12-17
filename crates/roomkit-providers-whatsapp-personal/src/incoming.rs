@@ -14,7 +14,7 @@ use whatsapp_rust::{
     wacore::types::call::{CallAction, IncomingCall},
 };
 
-use crate::{Error, text::sender_id};
+use crate::{Error, address::sender_id};
 
 const MAX_AGE: Duration = Duration::from_secs(20);
 const CAPACITY: usize = 8;

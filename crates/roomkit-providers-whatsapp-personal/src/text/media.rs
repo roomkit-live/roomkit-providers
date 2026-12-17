@@ -89,16 +89,13 @@ impl Media {
     }
 
     async fn fetch(&self, client: &Arc<Client>, account: &str) -> Option<Vec<u8>> {
-        let ready = || {
-            client.is_session_ready() && client.pn().is_some_and(|jid| jid.user.as_str() == account)
-        };
-        if !ready() {
+        if !crate::ready_for(client, account) {
             return None;
         }
         let size = self.params.file_length()?;
         let limits = DownloadLimits::new(size + 32, size);
         let bytes = client.download(&self.params, limits).await.ok()?;
-        if !ready() || bytes.len() as u64 != size {
+        if !crate::ready_for(client, account) || bytes.len() as u64 != size {
             return None;
         }
         if self.kind == "photo" {
@@ -249,7 +246,9 @@ impl Endpoint {
 mod tests {
     use super::*;
     use crate::text::{
-        TextOptions, incoming, open,
+        TextOptions,
+        inbox::incoming,
+        open,
         tests::{direct, received},
     };
     use whatsapp_rust::{

@@ -228,7 +228,7 @@ impl ActivePoll {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::text::{TextOptions, incoming, open};
+    use crate::text::{TextOptions, inbox::incoming, open};
     use whatsapp_rust::{
         prelude::{InboundMessage, Jid, MessageInfo},
         test_support::CallFixture,

@@ -6,7 +6,7 @@ use whatsapp_rust::{
     prelude::{Client, Jid},
 };
 
-use crate::{Command, Error, Session, Status, text};
+use crate::{Command, Error, Session, Status, address};
 
 /// One entry in the linked account's group directory.
 #[derive(Clone)]
@@ -73,7 +73,7 @@ pub(super) async fn list(client: &Client) -> Result<Vec<Group>, ()> {
         .into_iter()
         .filter_map(|row| {
             let jid = row.id.to_string();
-            (text::group_address(&jid).as_ref() == Some(&row.id)).then_some(Group {
+            (address::group_address(&jid).as_ref() == Some(&row.id)).then_some(Group {
                 jid,
                 name: row.subject,
                 size: row.participant_count,
@@ -98,7 +98,7 @@ fn group_details(row: features::GroupMetadata, jid: &Jid) -> Result<GroupMetadat
         .into_iter()
         .filter_map(|member| {
             let jid = member.jid.to_non_ad().to_string();
-            text::user_address(&jid)?;
+            address::user_address(&jid)?;
             Some(GroupParticipant {
                 jid,
                 is_admin: member.is_admin(),
@@ -143,7 +143,7 @@ impl Session {
     /// # Errors
     /// Returns an error for an invalid group JID or an unavailable line.
     pub fn load_group_metadata(&self, jid: &str) -> Result<(), Error> {
-        let group = text::group_address(jid).ok_or(Error::Invalid("Invalid WhatsApp group"))?;
+        let group = address::group_address(jid).ok_or(Error::Invalid("Invalid WhatsApp group"))?;
         self.send(Command::GroupMetadata(group))
     }
 
@@ -161,7 +161,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{TextOptions, finish};
+    use crate::{TextOptions, finish, text};
     use std::{sync::Arc, time::Duration};
     use tokio::{task::yield_now, time::timeout};
     use tokio_util::sync::CancellationToken;

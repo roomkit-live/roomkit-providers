@@ -3,6 +3,7 @@
 //! Open a [`Session`] to link a device, operate a line once, or run a text
 //! service. Each device holds its own lock until the worker finishes.
 //! Dropping a session requests cancellation, including during setup.
+mod address;
 mod contacts;
 mod groups;
 mod hangup;
@@ -33,6 +34,8 @@ use whatsapp_rust::{
     wacore::types::call::IncomingCall,
     wacore::types::events::ConnectFailureReason,
 };
+
+use address::destination;
 
 pub use groups::{Group, GroupMetadata, GroupParticipant};
 pub use text::{ButtonAction, GroupContext, IncomingText, PendingMedia, PendingText, TextOptions};
@@ -362,7 +365,7 @@ impl Worker {
             () = stop.cancelled() => return Ok(()),
             target = &mut self.command => target.map_err(|_| ())?,
         };
-        if !client.is_session_ready() || client.pn().is_none_or(|pn| pn.user.as_str() != account) {
+        if !ready_for(&client, account) {
             return Err(());
         }
         match command {
@@ -525,12 +528,8 @@ async fn call(
     Ok(())
 }
 
-fn destination(number: &str) -> Option<Jid> {
-    let digits = number.strip_prefix('+')?;
-    ((2..=15).contains(&digits.len())
-        && !digits.starts_with('0')
-        && digits.bytes().all(|b| b.is_ascii_digit()))
-    .then(|| Jid::pn(digits))
+fn ready_for(client: &Client, account: &str) -> bool {
+    client.is_session_ready() && client.pn().is_some_and(|pn| pn.user.as_str() == account)
 }
 
 impl std::fmt::Debug for Session {
@@ -1373,21 +1372,6 @@ mod tests {
         assert!(fresh.pn().is_none());
         release_client(fresh).await.unwrap();
         Ok(())
-    }
-
-    #[test]
-    fn only_international_phone_destinations() {
-        for invalid in [
-            "101",
-            "+123@s.whatsapp.net",
-            "+0100",
-            "+1234567891234567",
-            "+1",
-            "+1 2",
-        ] {
-            assert!(destination(invalid).is_none());
-        }
-        assert_eq!(destination("+12025550123"), Some(Jid::pn("12025550123")));
     }
 
     #[tokio::test]

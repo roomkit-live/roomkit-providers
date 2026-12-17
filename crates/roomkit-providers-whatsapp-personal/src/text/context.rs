@@ -12,7 +12,8 @@ use whatsapp_rust::{
     waproto::whatsapp::Message,
 };
 
-use super::{Inbox, IncomingText, user_address};
+use super::{Inbox, IncomingText};
+use crate::address::user_address;
 
 const WINDOW: usize = 256;
 
@@ -191,7 +192,10 @@ impl Quotes {
 mod tests {
     use super::*;
     use crate::text::{
-        Body, Outgoing, TextOptions, incoming, open,
+        TextOptions,
+        inbox::incoming,
+        open,
+        outbox::{Body, Outgoing},
         tests::{direct, received},
     };
     use whatsapp_rust::{test_support::CallFixture, waproto::whatsapp::ContextInfo};
@@ -271,7 +275,7 @@ mod tests {
 
     #[test]
     fn private_reactions_require_a_live_incoming_message_from_this_session() {
-        use crate::text::Interaction;
+        use crate::text::interaction::Interaction;
         let (endpoint, service) = open(TextOptions::default());
         let receive = |offline, own| {
             let mut text = incoming(
@@ -329,7 +333,7 @@ mod tests {
 
     #[test]
     fn group_reactions_require_the_original_chat_participant_and_id() {
-        use crate::text::Interaction;
+        use crate::text::interaction::Interaction;
 
         for owner in [false, true] {
             let (endpoint, service) = open(TextOptions {

@@ -9,7 +9,7 @@ use whatsapp_rust::{
     prelude::{Client, Event, EventHandler, EventInterest, EventKind, Jid},
 };
 
-use super::destination;
+use crate::address::destination;
 
 #[derive(Default)]
 struct Contacts(Mutex<HashMap<Jid, (String, Option<Jid>)>>);

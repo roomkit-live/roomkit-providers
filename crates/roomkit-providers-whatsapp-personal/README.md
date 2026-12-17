@@ -91,6 +91,26 @@ use this crate through the shared `roomkit-providers` package. The Rust provider
 without Python and shares the main workspace's RTC stack with
 [WebRTC](../roomkit-providers-webrtc/README.md).
 
+## Where to extend messaging
+
+One linked account shares a client across messages, chat activity, media
+downloads and calls. [The text session](src/text.rs) connects these queues
+before login and runs them independently. Keep changes there for queue
+ownership, startup, cancellation and sharing the line.
+
+| When changing | Start in |
+| --- | --- |
+| Phone numbers, linked identifiers or group addresses used across services | [address.rs](src/address.rs) |
+| Which SDK events become messages, echo suppression and targets retained on read | [inbox.rs](src/text/inbox.rs) |
+| Outbound validation, queueing, uploads and message acknowledgements | [outbox.rs](src/text/outbox.rs) |
+| Typing, recording and pause updates | [activity.rs](src/text/activity.rs) |
+| Payload formats and reply rules | [buttons](src/text/buttons.rs), [context](src/text/context.rs), [interaction](src/text/interaction.rs), [media](src/text/media.rs) and [voice](src/text/voice.rs) |
+
+For a new message format, keep its codec and validation together. Connect
+it to the inbox or outbox where needed. Keep its tests with the module and
+use [session tests](src/text/tests.rs) for behavior across queues, such as
+typing while an acknowledgement is pending.
+
 ## Offline tests
 
 From the repository root, use Rust 1.95 or newer, a C compiler and CMake.

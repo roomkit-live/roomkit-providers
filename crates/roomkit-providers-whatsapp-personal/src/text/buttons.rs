@@ -231,7 +231,9 @@ pub(super) fn test_reply(token: &str, quoted: &str) -> wa::Message {
 mod tests {
     use super::*;
     use crate::text::{
-        TextOptions, incoming, open,
+        TextOptions,
+        inbox::incoming,
+        open,
         tests::{direct, received},
     };
     use whatsapp_rust::test_support::CallFixture;
