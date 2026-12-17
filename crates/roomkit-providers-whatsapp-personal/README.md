@@ -59,6 +59,12 @@ identifies live photos and voice notes. After authorizing a request, call
 `PendingMedia` for JPEG or mono 16 kHz PCM16LE bytes. Dropping the handle
 cancels pending work. The session keeps encrypted references in its
 bounded quote history and never follows a sender-provided URL.
+
+Enable `TextOptions::private_media` separately to receive live one-to-one
+photos and voice notes from other users. Check the account and sender
+before calling `session.download_private_media(chat, sender, id, kind)`.
+Private references use a separate bounded window. Self-chat, outgoing
+copies, offline, disappearing and view-once attachments are excluded.
 See the [Python guide](../../guide/whatsapp-personal/python.md#group-attachments)
 for retention limits and a receive-only check.
 

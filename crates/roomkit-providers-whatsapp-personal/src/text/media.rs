@@ -1,4 +1,4 @@
-//! Media stays encrypted until the host explicitly requests a recent group message.
+//! Media stays encrypted until the host explicitly requests a recent attachment.
 use std::{
     io::{Cursor, ErrorKind},
     sync::{Arc, Mutex},
@@ -159,7 +159,7 @@ fn decode_note(bytes: Vec<u8>) -> Option<Vec<u8>> {
 }
 
 impl IncomingText {
-    /// A live group attachment kind (`photo` or `voice`) without its download keys.
+    /// A live attachment kind (`photo` or `voice`) without its download keys.
     pub fn media_kind(&self) -> Option<&'static str> {
         self.media.as_ref().map(|item| item.kind)
     }
@@ -221,13 +221,18 @@ impl PendingMedia {
 impl Endpoint {
     pub(crate) fn download(
         &self,
+        private: bool,
         chat: &str,
         sender: &str,
         id: &str,
         kind: &str,
     ) -> Result<PendingMedia, Error> {
-        let media = self
-            .quotes
+        let recent = if private {
+            &self.private_media
+        } else {
+            &self.quotes
+        };
+        let media = recent
             .find(chat, sender, id)
             .and_then(|quote| quote.media)
             .filter(|media| media.kind == kind)
@@ -267,7 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn no_private_offline_view_once_oversize_or_unverified_attachments() {
+    fn no_implicit_private_offline_view_once_oversize_or_unverified_attachments() {
         let (_, svc) = open(TextOptions {
             groups: true,
             group_media: true,
@@ -296,6 +301,56 @@ mod tests {
         let mut msg = photo();
         msg.image_message.get_or_insert_default().direct_path = Some("https://example.test".into());
         assert!(Media::parse(&msg).is_none());
+    }
+
+    #[test]
+    fn private_media_is_live_opt_in_and_bound_to_its_inbox() {
+        let (endpoint, service) = open(TextOptions {
+            private_media: true,
+            ..TextOptions::default()
+        });
+        let mut info = direct();
+        info.is_offline = true;
+        assert!(incoming(&received(info.clone(), photo()), &service.inbox).is_none());
+        info.is_offline = false;
+        let mut disappearing = Message::default();
+        disappearing
+            .ephemeral_message
+            .get_or_insert_default()
+            .message = photo().into();
+        assert!(incoming(&received(info.clone(), disappearing), &service.inbox).is_none());
+        let mut msg = photo();
+        msg.image_message.get_or_insert_default().caption = None;
+        let text = incoming(&received(info, msg), &service.inbox).unwrap();
+        assert_eq!(text.body, "");
+        assert_eq!(text.media_kind(), Some("photo"));
+        service.inbox.incoming.try_send(text).unwrap();
+        let item = endpoint.read().unwrap().unwrap();
+        let chat = &item.chat_jid;
+        let who = &item.raw_jid;
+        let id = &item.message_id;
+        assert!(endpoint.quotes.find(chat, who, id).is_none());
+        assert!(endpoint.download(false, chat, who, id, "photo").is_err());
+        assert!(
+            endpoint
+                .download(true, chat, "123@lid", id, "photo")
+                .is_err()
+        );
+        assert!(
+            endpoint
+                .download(true, "123@lid", who, id, "photo")
+                .is_err()
+        );
+        assert!(
+            endpoint
+                .download(true, chat, who, "other", "photo")
+                .is_err()
+        );
+        assert!(endpoint.download(true, chat, who, id, "voice").is_err());
+        assert!(service.downloads.is_empty());
+        let pending = endpoint.download(true, chat, who, id, "photo").unwrap();
+        pending.cancel();
+        assert!(service.downloads.try_recv().unwrap().reply.is_closed());
     }
 
     #[tokio::test]
@@ -331,11 +386,22 @@ mod tests {
         let item = endpoint.read().unwrap().unwrap();
         assert!(service.downloads.is_empty());
         let fetch = |chat: &str, who: &str, kind: &str| {
-            endpoint.download(chat, who, &item.message_id, kind)
+            endpoint.download(false, chat, who, &item.message_id, kind)
         };
         assert!(fetch("998@g.us", &item.raw_jid, "photo").is_err());
         assert!(fetch(&item.chat_jid, "123@lid", "photo").is_err());
         assert!(fetch(&item.chat_jid, &item.raw_jid, "voice").is_err());
+        assert!(
+            endpoint
+                .download(
+                    true,
+                    &item.chat_jid,
+                    &item.raw_jid,
+                    &item.message_id,
+                    "photo"
+                )
+                .is_err()
+        );
         let pending = fetch(&item.chat_jid, &item.raw_jid, "photo").unwrap();
         assert!(pending.poll().unwrap().is_none());
         pending.cancel();
@@ -353,6 +419,20 @@ mod tests {
         voice.file_enc_sha256 = Some(vec![5; 32]);
         voice.context_info =
             Some(build_quote_context("ack", own, &Message::text("earlier"))).into();
+        let (_, private) = open(TextOptions {
+            private_media: true,
+            self_chat: true,
+            ..TextOptions::default()
+        });
+        private.register(fixture.client());
+        let direct_note = incoming(&received(direct(), msg.clone()), &private.inbox).unwrap();
+        assert_eq!(direct_note.media_kind(), Some("voice"));
+        assert!(direct_note.body.is_empty() && !direct_note.group_context.is_reply_to_assistant);
+        let mut own = direct();
+        own.source.is_from_me = true;
+        own.source.sender = Jid::pn("15550002222");
+        own.source.chat = own.source.sender.clone();
+        assert!(incoming(&received(own, msg.clone()), &private.inbox).is_none());
         let note = incoming(&received(info, msg.clone()), &service.inbox).unwrap();
         assert_eq!(note.media_kind(), Some("voice"));
         assert!(note.body.is_empty() && note.group_context.is_reply_to_assistant);

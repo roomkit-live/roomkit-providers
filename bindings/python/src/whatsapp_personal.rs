@@ -167,7 +167,7 @@ impl Session {
         clippy::needless_pass_by_value,
         reason = "PyO3 extracts a Python path as an owned PathBuf"
     )]
-    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None, live_only=false, self_chat=false, own_group_messages=false, group_media=false))]
+    #[pyo3(signature = (directory, account=None, *, device_name="RoomKit", text_groups=None, live_only=false, self_chat=false, own_group_messages=false, group_media=false, private_media=false))]
     fn new(
         directory: std::path::PathBuf,
         account: Option<String>,
@@ -177,6 +177,7 @@ impl Session {
         self_chat: bool,
         own_group_messages: bool,
         group_media: bool,
+        private_media: bool,
     ) -> PyResult<Self> {
         let text = text_groups.map(|groups| provider::TextOptions {
             groups,
@@ -184,6 +185,7 @@ impl Session {
             self_chat,
             own_group_messages,
             group_media,
+            private_media,
         });
         provider::Session::open(&directory, account, device_name, text)
             .map(Self)
@@ -229,6 +231,19 @@ impl Session {
     ) -> PyResult<PendingMedia> {
         self.0
             .download_group_media(chat, sender, id, kind)
+            .map(PendingMedia)
+            .map_err(to_python)
+    }
+
+    fn download_private_media(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        kind: &str,
+    ) -> PyResult<PendingMedia> {
+        self.0
+            .download_private_media(chat, sender, id, kind)
             .map(PendingMedia)
             .map_err(to_python)
     }

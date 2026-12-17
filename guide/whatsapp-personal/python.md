@@ -209,7 +209,8 @@ await kit.detach_source("wa")
   idempotency key for a message delivered again.
 - The source emits `InboundMessage` with the original text, WhatsApp message
   ID, sender, chat and a deduplication key. It skips edits, statuses and
-  reactions. Media is off by default. See [group attachments](#group-attachments).
+  reactions. Media is off by default. See [private attachments](#private-attachments)
+  and [group attachments](#group-attachments).
   Known phone numbers use E.164. With no phone number,
   the full `@lid` stays routable.
 - By default the source skips the linked account's own messages.
@@ -380,6 +381,27 @@ The original group, author and message ID must match a recent text read
 on this session. The provider uses the original sender and ownership
 information for messages sent by the phone as well as other participants.
 This operation needs `groups=True` and works independently of self-chat.
+
+### Private attachments
+
+Set `private_media=True` on `WhatsAppPersonalSourceProvider` to receive live
+incoming one-to-one photo and voice note events. This works with groups
+disabled. The option covers all private senders, so check your account,
+sender and media permissions before passing a caption to an agent or
+requesting any bytes. A display name cannot authenticate a sender.
+
+`metadata["private_media"]` is `"photo"` or `"voice"`. The `TextContent`
+body is the caption or an empty string. Call
+`await source.download_private_media(message)` on the original event after
+authorization. The result is a JPEG up to 8 MiB or decoded mono PCM16LE
+at 16 kHz from an Ogg Opus voice note up to 4 MiB and two minutes.
+Apply image size limits before rendering.
+
+Only the current native session holds the last 256 private attachment
+references. It checks the chat, raw sender, message ID and kind. Private
+attachments cannot be quoted, reacted to or fetched with group methods.
+Self-chat, outgoing copies, offline deliveries, disappearing and view-once
+media, ordinary audio files, videos and documents are excluded.
 
 ### Group attachments
 

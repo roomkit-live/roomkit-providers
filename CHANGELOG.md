@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal adds [incoming private photos and voice notes](guide/whatsapp-personal/python.md#private-attachments).
+  Enable `private_media` separately from groups and explicitly request each
+  download after authorizing the sender.
+
 - The Rust `voice_channel --webcam` example now takes photos with RoomKit
   Tools' `camera_capture`. It passes camera errors to the assistant so it
   can explain when another application has the camera open. Linux requires

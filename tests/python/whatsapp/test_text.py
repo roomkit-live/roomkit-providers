@@ -1015,3 +1015,62 @@ async def test_fetch_only_after_explicit_request_on_this_session(linked, kind):
     finally:
         await source.stop()
         await task
+
+
+@pytest.mark.parametrize("kind", ["photo", "voice"])
+async def test_private_media_needs_separate_opt_in_and_live_incoming_message(linked, kind):
+    device, peer = linked
+    source = WhatsAppPersonalSourceProvider(device, "wa", private_media=True)
+    emit = AsyncMock(return_value=InboundResult())
+    item = message(LID)
+    item.media_kind, item.body = kind, ""
+    peer.inbox.append(item)
+    pending = Mock()
+    pending.poll.side_effect = [None, b"verified bytes"]
+    peer.download_private_media = Mock(return_value=pending)
+    task = asyncio.create_task(source.start(emit))
+    try:
+        await until(lambda: emit.await_count == 1)
+        options = storage.Session.call_args.kwargs
+        assert (
+            options["private_media"] and not options["text_groups"] and not options["group_media"]
+        )
+        msg = emit.await_args.args[0]
+        assert msg.metadata["private_media"] == kind and "group_media" not in msg.metadata
+        assert not msg.content.body and "is_reply_to_assistant" not in msg.metadata
+        with pytest.raises(ValueError):
+            await source.download_group_media(msg)
+        for update in (
+            {"is_offline": True},
+            {"is_from_me": True},
+            {"is_group": True},
+            {"group_jid": GROUP},
+            {"chat_jid": GROUP},
+            {"raw_jid": ""},
+            {"group_media": kind},
+            {"private_media": "video"},
+        ):
+            changed = msg.model_copy(update={"metadata": {**msg.metadata, **update}})
+            with pytest.raises(ValueError):
+                await source.download_private_media(changed)
+        with pytest.raises(ValueError):
+            await source.download_private_media(msg.model_copy(update={"channel_id": "other"}))
+        peer.download_private_media.assert_not_called()
+        assert await source.download_private_media(msg) == b"verified bytes"
+        peer.download_private_media.assert_called_once_with(LID, LID, "WA-IN", kind)
+        pending.cancel.assert_called_once()
+    finally:
+        await source.stop()
+        await task
+
+
+async def test_disabled_private_download_never_reaches_session(running):
+    source, peer, emit = running
+    peer.download_private_media = Mock()
+    peer.inbox.append(message(LID))
+    await until(lambda: emit.await_count == 1)
+    msg = emit.await_args.args[0]
+    msg.metadata["private_media"] = "photo"
+    with pytest.raises(ValueError):
+        await source.download_private_media(msg)
+    peer.download_private_media.assert_not_called()

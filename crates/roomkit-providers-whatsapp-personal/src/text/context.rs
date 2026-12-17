@@ -161,7 +161,10 @@ impl Quotes {
             sender: text.raw_jid.clone(),
             from_me: text.is_from_me,
             id: text.message_id.clone(),
-            text: if text.body.is_empty() {
+            text: if !text.is_group {
+                // Private entries only authorize downloads. Never cache captions.
+                String::new()
+            } else if text.body.is_empty() {
                 match text.media_kind() {
                     Some("photo") => "📷".to_owned(),
                     _ => "🎤".to_owned(),

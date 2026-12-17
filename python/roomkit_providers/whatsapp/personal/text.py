@@ -27,9 +27,9 @@ from .device import WhatsAppDevice
 
 def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
     button = message.button_reply
-    group_context = {}
+    context = {}
     if message.is_group:
-        group_context = {
+        context = {
             "mentioned_jids": message.mentioned_jids,
             "mentions_self": message.mentions_self,
             "quoted_message_id": message.quoted_message_id,
@@ -37,7 +37,9 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "is_reply_to_assistant": message.is_reply_to_assistant,
         }
         if message.media_kind:
-            group_context["group_media"] = message.media_kind
+            context["group_media"] = message.media_kind
+    elif kind := getattr(message, "media_kind", None):
+        context["private_media"] = kind
     return InboundMessage(
         channel_id=channel_id,
         sender_id=message.sender_id,
@@ -53,7 +55,7 @@ def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
             "is_from_me": message.is_from_me,
             "is_group": message.is_group,
             "is_offline": message.is_offline,
-            **group_context,
+            **context,
             **({"poll_id": message.poll_id} if message.poll_id else {}),
             **({"button_message_id": button[0], "callback_data": button[1]} if button else {}),
             "push_name": message.push_name,
@@ -123,7 +125,9 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
     texts from other devices on the linked account. Both use `is_from_me=True`.
     Check `is_group` before routing private notes. With `groups=True`, opt in
     to `group_media=True` for live photo captions and voice note events.
-    Explicitly authorize each attachment before calling `download_group_media`.
+    Set `private_media=True` independently for incoming one-to-one attachments.
+    Authorize the sender and request before calling `download_private_media`
+    or `download_group_media`.
     """
 
     def __init__(
@@ -136,6 +140,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self_chat: bool = False,
         own_group_messages: bool = False,
         group_media: bool = False,
+        private_media: bool = False,
     ) -> None:
         super().__init__()
         self.channel_id = channel_id
@@ -145,6 +150,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         self._self_chat = self_chat
         self._own_group_messages = own_group_messages
         self._group_media = groups and group_media
+        self._private_media = private_media
         self._last_typing_route: str | None = None
         self._session: Session | None = None
         self._listener: asyncio.Task[None] | None = None
@@ -169,6 +175,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
                 self_chat=self._self_chat,
                 own_group_messages=self._own_group_messages,
                 group_media=self._group_media,
+                private_media=self._private_media,
             )
             self._listener = asyncio.create_task(self._listen(self._session, emit))
             await self._listener
@@ -277,21 +284,50 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         Authorize the group, participant and request before calling. The linked
         session holds the encrypted reference. No key or URL is in the message.
         """
-        session = self._session
         target = self._group_target(message)
-        kind = message.metadata.get("group_media")
+        if not self._group_media or target is None or "private_media" in message.metadata:
+            raise ValueError("Unavailable WhatsApp group attachment")
+        return await self._download(message, target, private=False)
+
+    async def download_private_media(self, message: InboundMessage) -> bytes:
+        """Fetch an authorized incoming private JPEG or voice note (16 kHz mono PCM16LE)."""
+        meta = message.metadata
+        chat, sender = meta.get("chat_jid"), meta.get("raw_jid")
+        mid = message.provider_message_id
         if (
-            not self._group_media
-            or target is None
+            not self._private_media
+            or message.channel_id != self.channel_id
+            or meta.get("is_group") is not False
+            or meta.get("is_from_me") is not False
+            or meta.get("group_jid") != ""
+            or "group_media" in meta
+            or not isinstance(chat, str)
+            or not chat.endswith(("@lid", "@s.whatsapp.net"))
+            or not isinstance(sender, str)
+            or not sender.endswith(("@lid", "@s.whatsapp.net"))
+            or not mid
+            or not isinstance(message.content, TextContent)
+        ):
+            raise ValueError("Unavailable WhatsApp private attachment")
+        return await self._download(message, (chat, sender, mid), private=True)
+
+    async def _download(
+        self, message: InboundMessage, target: tuple[str, str, str], *, private: bool
+    ) -> bytes:
+        session = self._session
+        kind = message.metadata.get("private_media" if private else "group_media")
+        if (
+            not isinstance(kind, str)
             or kind not in ("photo", "voice")
             or message.metadata.get("is_offline") is not False
             or session is None
             or self.status != SourceStatus.CONNECTED
             or self._should_stop()
         ):
-            raise ValueError("Unavailable WhatsApp group attachment")
+            raise ValueError("Unavailable WhatsApp attachment")
         account = self._device._linked_account()
-        pending = session.download_group_media(*target, kind)
+        download = session.download_private_media if private else session.download_group_media
+        pending = download(*target, kind)
         try:
             async with asyncio.timeout(35):
                 while self._session is session and not self._should_stop():

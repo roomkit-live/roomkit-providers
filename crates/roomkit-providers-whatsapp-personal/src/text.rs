@@ -107,6 +107,8 @@ pub struct TextOptions {
     pub own_group_messages: bool,
     /// Announce live group photos and voice notes for explicit download.
     pub group_media: bool,
+    /// Announce live incoming one-to-one photos and voice notes, excluding self-chat.
+    pub private_media: bool,
 }
 
 /// A received text with its original routing information.
@@ -207,11 +209,12 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
         let (id, choice) = inbox.poll.answer(vote, &client)?;
         (Some(id), choice)
     } else if msg.image_message.is_set() || msg.audio_message.is_set() {
-        if !is_group
-            || !inbox.options.group_media
-            || info.is_offline
-            || envelope.ephemeral_message.is_set()
-        {
+        let enabled = if is_group {
+            inbox.options.group_media
+        } else {
+            inbox.options.private_media && !src.is_from_me
+        };
+        if !enabled || info.is_offline || envelope.ephemeral_message.is_set() {
             return None;
         }
         let (attachment, caption) = media::Media::parse(msg)?;
@@ -532,6 +535,7 @@ async fn send(
 pub(super) struct Endpoint {
     groups: bool,
     quotes: Quotes,
+    private_media: Quotes,
     downloads: Sender<media::Request>,
     self_chat: bool,
     client: Arc<OnceLock<Weak<Client>>>,
@@ -631,6 +635,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
         Endpoint {
             groups: options.groups,
             quotes: Quotes::default(),
+            private_media: Quotes::default(),
             downloads,
             self_chat: options.self_chat,
             client: Arc::clone(&client),
@@ -688,6 +693,8 @@ impl Endpoint {
             Ok(text) => {
                 if text.is_group {
                     self.quotes.remember(&text);
+                } else if text.media.is_some() {
+                    self.private_media.remember(&text);
                 }
                 Ok(Some(text))
             }
@@ -1103,8 +1110,7 @@ mod tests {
             self_chat: true,
             groups: true,
             live_only: true,
-            own_group_messages: false,
-            group_media: false,
+            ..TextOptions::default()
         });
         let mut phone = direct();
         phone.source.is_from_me = true;

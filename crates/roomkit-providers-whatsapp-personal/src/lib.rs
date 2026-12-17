@@ -698,7 +698,21 @@ impl Session {
         id: &str,
         kind: &str,
     ) -> Result<PendingMedia, Error> {
-        self.messaging()?.download(chat, sender, id, kind)
+        self.messaging()?.download(false, chat, sender, id, kind)
+    }
+
+    /// Download a recently read incoming one-to-one attachment after authorizing the sender.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown attachment or unavailable service.
+    pub fn download_private_media(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        kind: &str,
+    ) -> Result<PendingMedia, Error> {
+        self.messaging()?.download(true, chat, sender, id, kind)
     }
 
     /// Submit a message to the running text service.
