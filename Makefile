@@ -184,8 +184,9 @@ AGENT_EXAMPLES := $(basename $(notdir $(wildcard rust-examples/*.rs)))
 # The examples are built first, outside the namespace that runs them.
 examples:
 	$(CARGO) build -p roomkit-providers-elevenlabs --locked -p roomkit-providers-openai -p roomkit-providers-anthropic \
-		-p roomkit-providers-llamacpp -p roomkit-providers-livekit -p roomkit-providers-local-video -p roomkit-providers-examples --examples
+		-p roomkit-providers-llamacpp -p roomkit-providers-livekit -p roomkit-providers-local-video -p roomkit-providers-ffmpeg -p roomkit-providers-examples --examples
 	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-local-video --example webcam -- --check
+	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-ffmpeg --example room_media_recorder -- --check
 	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-livekit --example livekit_conference
 	$(NO_NETWORK) $(CARGO) run --quiet --locked --offline -p roomkit-providers-elevenlabs --example tts_elevenlabs_speaker -- --check
 	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-openai --example local_server

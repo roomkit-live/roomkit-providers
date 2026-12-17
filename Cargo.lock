@@ -7481,6 +7481,8 @@ dependencies = [
  "ffmpeg-next",
  "jiff 0.2.46",
  "roomkit",
+ "roomkit-providers-local-audio",
+ "roomkit-providers-local-video",
  "serde_json",
  "tempfile",
  "tokio",

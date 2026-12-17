@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Rust `room_media_recorder` example captures the microphone and webcam in one room and verifies both streams in the finished MP4.
+
 - Rust's `FfmpegMediaRecorder` records audio, video and shared screens on a common clock and protects the finished room recording on stop or shutdown.
 - Rust's `FfmpegVideoRecorder` writes one MP4 per video session, supports NVENC with automatic CPU fallback and applies the configured recording cipher on close.
 

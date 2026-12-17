@@ -17,9 +17,11 @@ tracing.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
+roomkit-providers-local-audio = { path = "../roomkit-providers-local-audio" }
+roomkit-providers-local-video = { path = "../roomkit-providers-local-video" }
 serde_json.workspace = true
 tempfile = "3"
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "time"] }
 
 [lints]
 workspace = true

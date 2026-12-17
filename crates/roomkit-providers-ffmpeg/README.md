@@ -168,6 +168,46 @@ Choose codecs compatible with the container and host build. For example,
 use `pcm_s16le` for WAV audio. Both stop and shutdown apply the configured
 cipher after closing the file. Encryption failure discards the plaintext.
 
+### Record and replay a microphone and webcam
+
+The Rust example joins one participant on a `VoiceChannel` and a
+`VideoChannel` before starting either device. RoomKit supplies both tracks
+to the room recorder. After capture, the example leaves both sessions,
+stops the recording and decodes audio and video from the resulting MP4.
+It prints each track's duration. This uses the local device backends and
+needs no model, account or network service.
+
+From the repository root, check the same channel and recording path with a
+generated tone and three solid colors. This mode never opens either device
+and discards the test file.
+
+```sh
+cargo run --locked -p roomkit-providers-ffmpeg --example room_media_recorder -- --check
+```
+
+On Linux, try a temporary recording with FUSE, `gocryptfs`, `fusermount`
+and `ffplay` installed. The helper mounts a fresh encrypted directory with
+a one-use key, plays the recording once and removes it when the player
+closes. Press Ctrl+C during capture to finish early or Q in the player to quit.
+
+```sh
+cargo build --release --locked -p roomkit-providers-ffmpeg --example room_media_recorder
+scripts/try-room-recording.sh target/release/examples/room_media_recorder --duration 10
+```
+
+Speak and clap in view of the camera. Check that you hear the clap when
+your hands meet. Similar track durations alone cannot establish lip sync.
+Use `--device 1` for a second camera or set `AUDIO_INPUT_DEVICE` to select
+a microphone by its device name.
+
+To keep a take, run the binary directly and supply an existing directory
+on encrypted storage. **`--encrypted-output` asserts that the volume is
+encrypted.** The MP4 plays directly while the volume is mounted.
+
+```sh
+target/release/examples/room_media_recorder --encrypted-output /mnt/encrypted --device 0 --duration 10
+```
+
 ## Verify
 
 ```sh

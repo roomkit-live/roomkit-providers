@@ -548,6 +548,8 @@ pipeline decode H.264, VP8, VP9 or AV1, resize raw video, encode outbound
 frames as H.264 and record processed sessions to MP4. For a room recording,
 `FfmpegMediaRecorder` combines audio, cameras and shared screens into one
 file. The provider links to the host libraries and runs in process.
+[Record and replay a microphone and webcam](crates/roomkit-providers-ffmpeg/README.md#record-and-replay-a-microphone-and-webcam)
+to check the two tracks together, or run the same example with generated inputs.
 
 ### Local webcam
 
