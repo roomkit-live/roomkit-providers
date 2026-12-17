@@ -4,6 +4,7 @@ mod inference;
 mod overlay;
 #[cfg(test)]
 mod tests;
+mod tracking;
 
 use roomkit::{
     ChannelError,
@@ -91,24 +92,55 @@ struct Hit {
     label: String,
     confidence: f64,
     pixels: [u32; 4],
+    track_id: Option<u64>,
 }
 
 impl Hit {
     fn metadata(&self) -> Metadata {
-        Metadata::from_iter([
+        let mut data = Metadata::from_iter([
             ("label".into(), json!(self.label)),
             ("confidence".into(), json!(self.confidence)),
             ("box".into(), json!(self.pixels)),
-        ])
+        ]);
+        if let Some(id) = self.track_id {
+            data.insert("track_id".into(), json!(id));
+        }
+        data
     }
 }
 
 #[derive(Default)]
 struct View {
+    tracker: tracking::Tracker,
     labels: HashSet<String>,
     hits: Vec<Hit>,
     remaining: u32,
     size: (u32, u32),
+}
+
+impl View {
+    fn report(
+        &mut self,
+        frame: &VideoFrame,
+        ctx: &mut FilterContext,
+        mut hits: Vec<Hit>,
+        tracking: bool,
+    ) -> Result<(), ChannelError> {
+        let size = (frame.width, frame.height);
+        // Only commit the next tracks once the entire observation is accepted.
+        let mut next = self.tracker.clone();
+        let starts = tracking.then(|| next.update(&mut hits, size, frame.sequence));
+        let objects = hits.iter().map(Hit::metadata).collect::<Vec<_>>();
+        ctx.report_objects(frame.sequence, &objects, &self.labels)?;
+        if let Some(events) = starts {
+            ctx.events.extend(events);
+        }
+        self.tracker = next;
+        self.labels.clone_from(&ctx.labels_detected);
+        self.hits = hits;
+        self.size = size;
+        Ok(())
+    }
 }
 
 type Detect =
@@ -122,6 +154,7 @@ struct State {
 /// One local CPU model with an independent sampling schedule and history per camera.
 pub struct OnnxObjectDetectorFilter {
     config: ObjectDetectorConfig,
+    tracking: bool,
     state: Mutex<State>,
 }
 
@@ -129,6 +162,7 @@ impl fmt::Debug for OnnxObjectDetectorFilter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("OnnxObjectDetectorFilter")
             .field("config", &self.config)
+            .field("tracking", &self.tracking)
             .finish_non_exhaustive()
     }
 }
@@ -152,9 +186,20 @@ impl OnnxObjectDetectorFilter {
         Ok(Self::with_engine(config, detect))
     }
 
+    /// Assign a session-local `track_id` to each detection and show it on
+    /// drawn boxes. Emit an additional `object_track` event once per new ID.
+    /// A track survives up to two missed observations. Matching
+    /// uses box motion and category only. IDs are not persistent identities.
+    #[must_use]
+    pub fn with_tracking(mut self) -> Self {
+        self.tracking = true;
+        self
+    }
+
     fn with_engine(config: ObjectDetectorConfig, detect: Detect) -> Self {
         Self {
             config,
+            tracking: false,
             state: Mutex::new(State {
                 detect: Some(detect),
                 views: HashMap::new(),
@@ -193,11 +238,7 @@ impl VideoFilterProvider for OnnxObjectDetectorFilter {
         let size = (frame.width, frame.height);
         if view.remaining == 0 || view.size != size {
             let hits = detect(frame, &self.config)?;
-            let objects = hits.iter().map(Hit::metadata).collect::<Vec<_>>();
-            ctx.report_objects(frame.sequence, &objects, &view.labels)?;
-            view.labels.clone_from(&ctx.labels_detected);
-            view.hits = hits;
-            view.size = size;
+            view.report(frame, ctx, hits, self.tracking)?;
             view.remaining = self.config.every_n_frames - 1;
         } else {
             view.remaining -= 1;

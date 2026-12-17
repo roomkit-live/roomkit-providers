@@ -69,13 +69,15 @@ struct DetectionOptions {
     path: Option<PathBuf>,
     every: Option<u32>,
     threshold: Option<f64>,
+    track: bool,
 }
 
 impl DetectionOptions {
     fn channel_options(&self, kit: &RoomKit) -> Result<VideoChannelOptions, ChannelError> {
         let Some(kind) = self.kind.as_deref() else {
-            if self.path.is_some() || self.every.is_some() || self.threshold.is_some() {
-                return Err("model and sampling options require --detector".into());
+            if self.path.is_some() || self.every.is_some() || self.threshold.is_some() || self.track
+            {
+                return Err("model, sampling and tracking options require --detector".into());
             }
             return Ok(VideoChannelOptions::default());
         };
@@ -92,23 +94,14 @@ impl DetectionOptions {
         config.every_n_frames = self.every.unwrap_or(5);
         config.confidence = self.threshold.unwrap_or(config.confidence);
         let filter = OnnxObjectDetectorFilter::new(config)?;
-        println!("Local detector {kind} ready. Reporting category appearances.");
-        kit.hook(
-            HookTrigger::OnVideoDetection,
-            |event: VideoDetectionEvent, _: RoomContext| {
-                println!(
-                    "Frame {} | {} appeared ({:.0}%)",
-                    event.frame_sequence,
-                    event.labels.join(", "),
-                    event.confidence * 100.0
-                );
-                std::future::ready(HookResult::allow(AllowOptions::default()))
-            },
-            HookOptions {
-                execution: roomkit::HookExecution::Async,
-                ..Default::default()
-            },
-        )?;
+        let filter = if self.track {
+            println!("Local detector {kind} ready. Reporting new tracks.");
+            filter.with_tracking()
+        } else {
+            println!("Local detector {kind} ready. Reporting category appearances.");
+            filter
+        };
+        self.register_hook(kit)?;
         Ok(VideoChannelOptions {
             pipeline: Some(VideoPipelineConfig {
                 filters: vec![Arc::new(filter)],
@@ -116,5 +109,37 @@ impl DetectionOptions {
             }),
             ..Default::default()
         })
+    }
+
+    fn register_hook(&self, kit: &RoomKit) -> Result<(), ChannelError> {
+        let tracking = self.track;
+        kit.hook(
+            HookTrigger::OnVideoDetection,
+            move |event: VideoDetectionEvent, _: RoomContext| {
+                if tracking && event.kind == "object_track" {
+                    if let Some(id) = event.metadata.get("track_id") {
+                        println!(
+                            "Frame {} | #{id} {} appeared ({:.0}%)",
+                            event.frame_sequence,
+                            event.labels.join(", "),
+                            event.confidence * 100.0
+                        );
+                    }
+                } else if !tracking && event.kind == "object" {
+                    println!(
+                        "Frame {} | {} appeared ({:.0}%)",
+                        event.frame_sequence,
+                        event.labels.join(", "),
+                        event.confidence * 100.0
+                    );
+                }
+                std::future::ready(HookResult::allow(AllowOptions::default()))
+            },
+            HookOptions {
+                execution: roomkit::HookExecution::Async,
+                ..Default::default()
+            },
+        )?;
+        Ok(())
     }
 }

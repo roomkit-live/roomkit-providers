@@ -1,6 +1,8 @@
 use super::*;
 use roomkit::video::VideoFrameOptions;
 
+mod tracking;
+
 fn frame(sequence: u64) -> VideoFrame {
     VideoFrame::new(
         vec![255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 0, 0].into(),
@@ -64,6 +66,7 @@ fn sampling_errors_and_resets_are_per_session() {
                 label: "person".into(),
                 confidence: 0.8,
                 pixels: [0, 0, 2, 2],
+                track_id: None,
             }]),
         }),
     );
@@ -80,6 +83,7 @@ fn sampling_errors_and_resets_are_per_session() {
     detector.reset_session("b");
     assert_eq!(detector.filter(&frame(2), &mut a).unwrap().data, drawn.data);
     assert_eq!(a.metadata["detections"][0]["label"], "person");
+    assert!(a.metadata["detections"][0].get("track_id").is_none());
     assert!(detector.filter(&frame(3), &mut a).is_err());
     detector.filter(&frame(4), &mut a).unwrap();
     assert!(a.events.is_empty());

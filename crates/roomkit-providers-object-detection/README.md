@@ -43,6 +43,42 @@ disappear, then bring one back. Expect one cup event on the first appearance
 and one on return. A missed detection on an analyzed frame can also rearm it.
 The demo has no voice or chat model.
 
+## Follow individual objects
+
+```sh
+cargo run --locked --release -p roomkit-providers-local-video --example webcam -- \
+  --detector yolo26 --model yolo26n.onnx --track
+```
+
+The same flag works with RF-DETR Nano. Hold one cup in view, then bring
+in a second cup. Each box gets a number and a color. The terminal prints
+one line per new track. Try `--every 1` for fast motion if the CPU can
+keep up.
+
+In an application, opt in with `OnnxObjectDetectorFilter::new(config)?.with_tracking()`.
+Each entry in `FilterContext.metadata["detections"]` then includes a positive
+integer `track_id`. IDs start at 1 per detector and session, and restart
+after a session reset. They have no meaning across cameras or sessions.
+
+The filter sends both kinds through `HookTrigger::OnVideoDetection`.
+
+| Event kind | First cup appears | Second cup joins | Both stay visible |
+| --- | --- | --- | --- |
+| `object` | One category event | None | None |
+| `object_track` | One new ID | Another new ID | None |
+
+An `object_track` event carries the frame sequence, label, score, pixel
+box in `metadata["box"]` and number in `metadata["track_id"]`. The preview
+prints only these events when tracking is on. Without tracking, category
+events and detection metadata keep their original form.
+
+Tracks match same-category boxes by overlap and estimated motion in
+normalized coordinates. Two consecutive misses are tolerated. A third
+retires the track. Skipped frames and failed inferences do not count.
+A brief miss can rearm the category while the track still exists.
+Fast motion, occlusion and crossings can change or swap IDs. The filter
+does not identify people or store biometric features.
+
 ## Use the filter
 
 ```rust

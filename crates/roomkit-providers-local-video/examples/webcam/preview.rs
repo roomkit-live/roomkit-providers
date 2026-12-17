@@ -32,6 +32,7 @@ impl Options {
                 "--model" => options.detection.path = Some(value()?.into()),
                 "--every" => options.detection.every = Some(value()?.parse()?),
                 "--confidence" => options.detection.threshold = Some(value()?.parse()?),
+                "--track" => options.detection.track = true,
                 "--headless" => options.headless = true,
                 "--check" => options.check = true,
                 "--frames" => {
@@ -43,7 +44,7 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "webcam [--device N] [--width W --height H --fps F] [--headless] [--frames N] [--check]\n       [--detector yolo26|rf-detr --model PATH [--every N] [--confidence P]]"
+                        "webcam [--device N] [--width W --height H --fps F] [--headless] [--frames N] [--check]\n       [--detector yolo26|rf-detr --model PATH [--every N] [--confidence P] [--track]]"
                     );
                     return Ok(None);
                 }

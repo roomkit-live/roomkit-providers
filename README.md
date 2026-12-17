@@ -527,6 +527,7 @@ cargo run --locked -p roomkit-providers-local-video --example webcam
 ```
 
 Detect objects locally with [YOLO26n or RF-DETR Nano](crates/roomkit-providers-object-detection/README.md). The webcam example displays boxes and reports each new category through `OnVideoDetection`.
+Add `--track` to number individual objects, including multiple objects of the same category.
 
 ### Ask the voice agent about the webcam
 

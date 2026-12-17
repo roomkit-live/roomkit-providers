@@ -108,6 +108,7 @@ pub(super) fn decode(
                 label: label.clone(),
                 confidence,
                 pixels: [left, top, right, bottom],
+                track_id: None,
             });
         }
     }
