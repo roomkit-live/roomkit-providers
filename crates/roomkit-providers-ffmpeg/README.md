@@ -1,0 +1,76 @@
+# `FFmpeg` video stages for RoomKit
+
+Add this crate to applications that need to decode, scale or encode video.
+It implements the existing RoomKit video traits. It uses the host's `FFmpeg`
+libraries in process. It opens no devices or files and starts no subprocesses.
+
+## Build
+
+Install pkg-config, Clang and the development packages for libavcodec,
+libavformat, libavutil and libswscale. On Ubuntu, use the following command.
+
+```sh
+sudo apt-get install pkg-config libclang-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+```
+
+Available codecs depend on the host build. The default encoder uses libx264.
+The test suite expects that encoder and all four decoders.
+
+## Inbound video
+
+```rust
+use std::sync::Arc;
+use roomkit::video::{VideoPipeline, VideoPipelineConfig};
+use roomkit_providers_ffmpeg::{FfmpegVideoDecoder, FfmpegVideoResizer};
+
+let config = VideoPipelineConfig {
+    decoder: Some(Arc::new(FfmpegVideoDecoder::default())),
+    resizer: Some(Arc::new(FfmpegVideoResizer::new(640, 480, true)?)),
+    ..Default::default()
+};
+let pipeline = VideoPipeline::new(config);
+# Ok::<(), roomkit::ChannelError>(())
+```
+
+Pass the config to a video channel, or call
+`pipeline.process_inbound(session_id, frame)` for each complete access unit.
+H.264 accepts Annex B or one bare NAL. VP8, VP9 and AV1 take compressed
+frames. A transport must assemble fragmented packets before decoding.
+Each session and codec waits for its own first keyframe. A decode error
+drops the frame and resets that stream. A decoder that needs more input
+also returns no frame. Reset a session when its source changes.
+
+The default decoder produces tightly packed RGB24. Select `rgb24`, `bgr24`,
+`yuv420p` or `nv12` with `FfmpegVideoDecoder::new`. For 4:2:0 formats use
+even dimensions. The resizer preserves the layout, timestamps, sequence
+and metadata. Its default bounding box is 640 × 480. It passes through
+frames that fit. When scaling, the default keeps the aspect ratio and
+rounds dimensions down to even values. Pass `false` for an exact target.
+A failed resize logs a warning and preserves the original frame.
+
+## Outbound video
+
+Use one `FfmpegVideoEncoder` per outbound stream. The encoder accepts all
+four raw layouts and produces H.264 with chroma subsampling at even dimensions.
+An already encoded frame passes through as one buffer. For raw frames,
+`VideoEncoderProvider::encode` returns the NAL units of the picture without
+start codes. Forward them together with one timestamp. For an Annex B
+consumer, prepend a start code to **each** NAL.
+
+`FfmpegVideoEncoderOptions::default()` selects libx264, 30 fps, 2,500,000
+bits per second and the veryfast preset. The first raw frame determines
+the actual resolution. A resize or reset opens a new stream on the next
+frame. Call `flush` to drain delayed output before ending a stream.
+`reset` and `close` discard pending output.
+
+## Verify
+
+```sh
+cargo test --locked -p roomkit-providers-ffmpeg
+```
+
+The tests use generated frames, including a Python H.264 keyframe followed
+by two bare NAL units. They exercise two sessions through a reset, color
+ordering, padded plane strides and the public video pipeline. To regenerate
+the fixture, follow `scripts/video_capture_requirements.txt` at the workspace
+root, then run `make python-video-codecs PYTHON=/path/to/venv/bin/python`.

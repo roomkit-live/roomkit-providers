@@ -36,8 +36,8 @@ jobs:
           fi
           make no-network-test
       - uses: ./.github/actions/setup-slang
-      - name: Install GLib headers for LiveKit WebRTC
-        run: sudo apt-get install -y libglib2.0-dev
+      - name: Install LiveKit WebRTC and FFmpeg headers
+        run: sudo apt-get install -y libglib2.0-dev libavcodec-dev libavformat-dev libswscale-dev
       # sherpa-onnx-sys downloads its libraries beside its build, where the
       # cache keeps the directories and not their files: a restored build
       # looks fresh, its directory looks filled, and nothing is linked.
@@ -169,8 +169,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
-      - name: Install ALSA, GLib and Vulkan build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libglib2.0-dev libvulkan-dev glslc spirv-headers
+      - name: Install ALSA, GLib, FFmpeg and Vulkan build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libglib2.0-dev libavcodec-dev libavformat-dev libswscale-dev libvulkan-dev glslc spirv-headers
       - run: make msrv-toolchain msrv
 
   dependencies:

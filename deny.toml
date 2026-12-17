@@ -30,6 +30,9 @@ ignore = [
 allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 # Any other license is allowed for the one crate that needs it.
 exceptions = [
+    # Rust bindings for the host's FFmpeg libraries in the video provider.
+    { crate = "ffmpeg-next", allow = ["WTFPL"] },
+    { crate = "ffmpeg-sys-next", allow = ["WTFPL"] },
     { crate = "wacore-libsignal", allow = ["BSD-3-Clause"] },
     # Ogg container writer for outgoing WhatsApp voice notes.
     { crate = "ogg", allow = ["BSD-3-Clause"] },

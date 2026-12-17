@@ -1,0 +1,59 @@
+{
+  "av1": "12000a0a0000000337fbe257c802321910008b00814508204000800095ceb3d0cb1a0007688f1df750",
+  "h264": [
+    "000000016742c01fda083684000003000400000300f23c60ca800000000168ce3c800000000165888406bfffff04514000487fc700013218e0002e0d272727272727275d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d75d780",
+    "419a201af063",
+    "419a401aff3d22f0a659265ff9e91792659265ff9e91792659265ff9e91792659265ff9e91792659265ff9e91792659265ff9e91792659265ff9e91792659265fcfe7f3f9fcfe7f3f9fcfe7f3f9fcfe7f3f9fcfe7f3f9fcfe7f3f9fcfe7f3f9fcfe7f3f9fc7f4cbf0b32c99973ae75ceb9d73ae75ceb80"
+  ],
+  "pins": {
+    "annotated-types": "0.8.0",
+    "anyio": "4.15.1",
+    "av": "17.1.0",
+    "certifi": "2026.10.23",
+    "h11": "0.16.0",
+    "httpcore": "1.0.9",
+    "httpcore2": "2.17.1",
+    "httpx": "0.28.1",
+    "httpx2": "2.17.1",
+    "idna": "3.18",
+    "numpy": "2.4.6",
+    "pydantic": "2.13.5",
+    "pydantic-core": "2.46.5",
+    "python": "3.13.3",
+    "pyyaml": "6.0.3",
+    "truststore": "0.10.4",
+    "typing-extensions": "4.16.0",
+    "typing-inspection": "0.4.4"
+  },
+  "pins_file": "scripts/video_capture_requirements.txt",
+  "resized": [
+    {
+      "codec": "raw_rgb24",
+      "height": 18,
+      "size": 1836,
+      "width": 34
+    },
+    {
+      "codec": "raw_bgr24",
+      "height": 18,
+      "size": 1836,
+      "width": 34
+    },
+    {
+      "codec": "raw_yuv420p",
+      "height": 18,
+      "size": 918,
+      "width": 34
+    },
+    {
+      "codec": "raw_nv12",
+      "height": 18,
+      "size": 918,
+      "width": 34
+    }
+  ],
+  "roomkit_commit": "f7a145b08f3397802775b94cd29f14f05a592548",
+  "roomkit_version": "0.125.0.dev0",
+  "vp8": "5005009d012a8000600000470885858885848802020275aa03f80206a0991a7390435d59ce410d7567390435d59ce410d7560000fefd3e02ffdf7c3def87bdf0ff38bffe324ff1927f8c93ffc5f400",
+  "vp9": "824983420007f005f60038241c184a0000307000007c8b1fff9a801bffffe4c507fffff48071cf36ca2e8cbba0"
+}

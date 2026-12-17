@@ -4,6 +4,7 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The new Rust crate `roomkit-providers-ffmpeg` decodes H.264, VP8, VP9 and AV1 per session, scales raw frames and encodes outbound H.264 NAL units in process.
 - The Rust voice example now answers questions about the number of people in view and recent increases with `--webcam-people`. Local YOLO26n detections stay silent until the caller asks.
 - Managed llama.cpp chat opens a fresh connection for each request so a tool result can follow a closing stream immediately.
 - The Rust webcam example can detect, track and blur faces locally with YuNet. Use `--detector yunet --model PATH --track --blur-faces` to see the processed video.

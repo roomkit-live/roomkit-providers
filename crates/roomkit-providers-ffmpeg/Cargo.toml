@@ -1,0 +1,21 @@
+[package]
+name = "roomkit-providers-ffmpeg"
+description = "In-process video decoding, scaling and H.264 encoding for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytes.workspace = true
+ffmpeg-next.workspace = true
+roomkit.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

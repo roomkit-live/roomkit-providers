@@ -541,6 +541,12 @@ Select **WebRTC** to send microphone audio and hear replies on a native browser 
 
 Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
 
+### Video codecs
+
+[FFmpeg video stages](crates/roomkit-providers-ffmpeg/README.md) let a RoomKit
+pipeline decode H.264, VP8, VP9 or AV1, resize raw video and encode outbound
+frames as H.264. The provider links to the host libraries and runs in process.
+
 ### Local webcam
 
 Preview frames from a RoomKit video channel with the [local video backend](crates/roomkit-providers-local-video/README.md).
