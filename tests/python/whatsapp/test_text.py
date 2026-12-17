@@ -349,6 +349,33 @@ async def test_unsupported_or_unconfirmed_buttons_never_resend_as_text(running):
     assert not peer.sent
 
 
+async def test_private_recording_and_voice_note_wait_for_the_right_result(running):
+    source, peer, _ = running
+    peer.send_voice_note = Mock(return_value=peer.pending)
+    peer.send_recording = Mock(return_value=peer.pending)
+    note = b"\x02\x01" * 2400
+    for bad, rate in [(b"", 24000), (b"x", 16000), (note, 44100), (bytes(1920002), 8000)]:
+        assert not (await source.send_voice_note(PHONE, bad, sample_rate=rate)).success
+    assert not (await source.send_voice_note(GROUP, note)).success
+    assert await source.send_recording(GROUP) == "unavailable"
+    peer.send_voice_note.assert_not_called()
+    peer.send_recording.assert_not_called()
+    peer.pending.poll.return_value = ("sent", None)
+    assert await source.send_recording(LID) == "sent"
+    assert await source.send_recording(LID, is_recording=False) == "sent"
+    assert peer.send_recording.call_args_list == [call(LID, True), call(LID, False)]
+    peer.pending.poll.return_value = ("acknowledged", "voice-id")
+    result = await source.send_voice_note(LID, note)
+    assert result.success and result.provider_message_id == "voice-id"
+    peer.send_voice_note.assert_called_once_with(LID, note, 24000)
+    for status in ("upload_failed", "unconfirmed"):
+        peer.pending.poll.return_value = (status, None)
+        result = await source.send_voice_note(PHONE, note, sample_rate=16000)
+        assert not result.success and result.error == "whatsapp_" + status
+    assert peer.send_voice_note.call_count == 3
+    assert not peer.sent
+
+
 async def test_typing_is_best_effort_and_private_actions_require_self_chat(running):
     source, peer, _ = running
     provider = WhatsAppPersonalProvider(source)

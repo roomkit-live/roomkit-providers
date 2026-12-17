@@ -1109,10 +1109,12 @@
     "react_to_private": ["async def", "message", "emoji"],
     "react_to_self": ["async def", "message_id", "emoji"],
     "reply_text": ["async def", "message", "body"],
+    "send_recording": ["async def", "to", "*", "is_recording=True"],
     "send_rich": ["async def", "to", "content"],
     "send_self_poll": ["async def", "question", "choices"],
     "send_text": ["async def", "to", "body"],
     "send_typing": ["async def", "to", "*", "is_typing=True"],
+    "send_voice_note": ["async def", "to", "pcm", "*", "sample_rate=24000"],
     "start": ["async def", "emit"],
     "stop": ["async def"]
   },

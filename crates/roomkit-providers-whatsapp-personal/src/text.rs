@@ -4,6 +4,7 @@ mod buttons;
 mod context;
 mod interaction;
 mod media;
+mod voice;
 
 pub use media::PendingMedia;
 
@@ -408,6 +409,7 @@ enum Body {
     Text(String),
     Reply(Quote, String),
     Buttons(Buttons),
+    Voice(voice::Voice),
 }
 
 impl Request {
@@ -443,7 +445,9 @@ impl Request {
         let deadline = Duration::from_secs(30);
         let operation = async {
             match content {
-                Outgoing::Message(to, body) => send(client, &to, body, deadline, inbox).await,
+                Outgoing::Message(to, body) => {
+                    send(client, account, &to, body, deadline, inbox).await
+                }
                 Outgoing::Interaction(action) => {
                     let Some(inbox) = inbox else {
                         return ("unavailable", None);
@@ -471,6 +475,7 @@ impl Request {
 
 async fn send(
     client: &Client,
+    account: &str,
     to: &Jid,
     body: Body,
     deadline: Duration,
@@ -480,6 +485,17 @@ async fn send(
     let id = message_id.to_string();
     let (message, options) = match body {
         Body::Text(text) => (Message::text(text), None),
+        Body::Voice(note) => {
+            let Ok(Some(message)) =
+                timeout(Duration::from_secs(25), Box::pin(note.upload(client))).await
+            else {
+                return ("upload_failed", None);
+            };
+            if !client.is_session_ready() || client.pn().is_none_or(|pn| pn.user != account) {
+                return ("unavailable", None);
+            }
+            (message, None)
+        }
         Body::Reply(quote, text) => (quote.reply(text), None),
         Body::Buttons(buttons) => {
             let (message, options) = buttons.encode(&id);
@@ -555,9 +571,15 @@ pub(super) struct Service {
     lines: Receiver<(Worker, OwnedSemaphorePermit)>,
 }
 
+enum Activity {
+    Typing,
+    Recording,
+    Paused,
+}
+
 struct Typing {
     to: Jid,
-    active: bool,
+    activity: Activity,
     route: Arc<OnceLock<&'static str>>,
     result: oneshot::Sender<Outcome>,
 }
@@ -586,7 +608,7 @@ impl Typing {
     async fn dispatch(self, client: &Client, account: &str) {
         let Self {
             to,
-            active,
+            activity,
             route,
             mut result,
         } = self;
@@ -604,10 +626,10 @@ impl Typing {
             } else {
                 "group"
             });
-            if active {
-                state.send_composing(&to).await
-            } else {
-                state.send_paused(&to).await
+            match activity {
+                Activity::Typing => state.send_composing(&to).await,
+                Activity::Recording => state.send_recording(&to).await,
+                Activity::Paused => state.send_paused(&to).await,
             }
         };
         tokio::select! {
@@ -719,6 +741,18 @@ impl Endpoint {
         let to =
             address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
         let (request, pending) = Request::new(to, body)?;
+        self.enqueue(request, pending)
+    }
+
+    pub(super) fn voice_note(
+        &self,
+        recipient: &str,
+        pcm: &[u8],
+        rate: u32,
+    ) -> Result<PendingText, Error> {
+        let to = address(recipient, false).ok_or(Error::Invalid("Invalid private recipient"))?;
+        let note = voice::Voice::new(pcm, rate)?;
+        let (request, pending) = Request::prepare(Outgoing::Message(to, Body::Voice(note)));
         self.enqueue(request, pending)
     }
 
@@ -837,12 +871,39 @@ impl Endpoint {
     pub(super) fn send_typing(&self, recipient: &str, active: bool) -> Result<PendingText, Error> {
         let to =
             address(recipient, self.groups).ok_or(Error::Invalid("Invalid WhatsApp recipient"))?;
+        self.activity(
+            to,
+            if active {
+                Activity::Typing
+            } else {
+                Activity::Paused
+            },
+        )
+    }
+
+    pub(super) fn send_recording(
+        &self,
+        recipient: &str,
+        active: bool,
+    ) -> Result<PendingText, Error> {
+        let to = address(recipient, false).ok_or(Error::Invalid("Invalid private recipient"))?;
+        self.activity(
+            to,
+            if active {
+                Activity::Recording
+            } else {
+                Activity::Paused
+            },
+        )
+    }
+
+    fn activity(&self, to: Jid, activity: Activity) -> Result<PendingText, Error> {
         let (result, rx) = oneshot::channel();
         let route = Arc::new(OnceLock::new());
         self.typing
             .try_send(Typing {
                 to,
-                active,
+                activity,
                 route: Arc::clone(&route),
                 result,
             })
@@ -1289,6 +1350,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn private_voice_notes_and_recording_stay_on_the_private_route() -> Result {
+        let fixture = CallFixture::new().await?;
+        let client = fixture.client();
+        let (endpoint, service) = open(TextOptions {
+            groups: true,
+            ..Default::default()
+        });
+        service.register(client);
+        assert!(endpoint.send_recording("123@g.us", true).is_err());
+        assert!(endpoint.voice_note("123@g.us", &[0, 0], 24000).is_err());
+        assert!(endpoint.voice_note("123@lid", &[], 24000).is_err());
+        let cancelled = endpoint.voice_note("123@lid", &[0, 0], 24000).unwrap();
+        cancelled.cancel();
+        assert!(service.requests.try_recv().unwrap().result.is_closed());
+        for active in [true, false] {
+            let pending = endpoint.send_recording("123@lid", active).unwrap();
+            service
+                .typing
+                .try_recv()
+                .unwrap()
+                .dispatch(client, "15550002222")
+                .await;
+            assert_eq!(pending.poll(), Some(("sent", None)));
+            let wire = fixture.outgoing_stanzas()?;
+            let sent = wire
+                .iter()
+                .rfind(|n| n.tag == "chatstate")
+                .unwrap()
+                .as_node_ref();
+            assert_eq!(sent.attrs().jid("to"), Jid::lid("123"));
+            if active {
+                let state = sent.get_optional_child("composing").unwrap();
+                assert_eq!(
+                    state.attrs().optional_string("media").as_deref(),
+                    Some("audio")
+                );
+            } else {
+                assert!(sent.get_optional_child("paused").is_some());
+            }
+        }
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn typing_keeps_phone_numbers_until_the_account_migrates() -> Result {
         let fixture = CallFixture::new().await?;
         let client = fixture.client();
@@ -1478,6 +1584,7 @@ mod tests {
             let observe = client.wait_for_sent_node(NodeFilter::tag("message"));
             let operation = send(
                 client,
+                "15550002222",
                 fixture.peer(),
                 content,
                 Duration::from_secs(5),
@@ -1549,6 +1656,7 @@ mod tests {
         let fixture = CallFixture::new().await?;
         let (status, id) = send(
             fixture.client(),
+            "15550002222",
             fixture.peer(),
             Body::Text("hello".into()),
             Duration::from_millis(500),

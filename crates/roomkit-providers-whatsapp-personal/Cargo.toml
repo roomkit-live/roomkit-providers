@@ -10,6 +10,7 @@ publish.workspace = true
 readme = "README.md"
 
 [dependencies]
+ogg = "0.9"
 opus.workspace = true
 serde_json.workspace = true
 symphonia = { version = "0.5.5", default-features = false, features = ["ogg"] }

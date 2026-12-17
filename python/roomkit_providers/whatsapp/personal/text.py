@@ -93,10 +93,10 @@ def _buttons(content: RichContent) -> list[tuple[str, str, str]]:
 
 
 async def _await_send(
-    pending: PendingText, stopped: Callable[[], bool] | None = None
+    pending: PendingText, stopped: Callable[[], bool] | None = None, *, deadline: float = 35
 ) -> ProviderResult:
     try:
-        async with asyncio.timeout(35):
+        async with asyncio.timeout(deadline):
             while (outcome := pending.poll()) is None:  # noqa: ASYNC110 - native worker
                 if stopped is not None and stopped():
                     return _refuse("whatsapp_unconfirmed")
@@ -250,6 +250,25 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             pending, lambda: self._session is not session or self._should_stop()
         )
 
+    async def send_voice_note(
+        self, to: str, pcm: bytes, *, sample_rate: int = 24000
+    ) -> ProviderResult:
+        """Encode mono PCM16LE as a private WhatsApp voice note, up to two minutes."""
+        if (
+            to.endswith("@g.us")
+            or not isinstance(pcm, bytes)
+            or not isinstance(sample_rate, int)
+            or sample_rate not in (8000, 12000, 16000, 24000, 48000)
+            or not 0 < len(pcm) <= 240 * sample_rate
+            or len(pcm) % 2
+        ):
+            return _refuse("invalid_content")
+        return await self._action(
+            lambda session: session.send_voice_note(to, pcm, sample_rate),
+            self_only=False,
+            deadline=60,
+        )
+
     def _group_target(self, message: InboundMessage) -> tuple[str, str, str] | None:
         metadata = message.metadata
         group = metadata.get("group_jid")
@@ -397,15 +416,26 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
 
     async def send_typing(self, to: str, *, is_typing: bool = True) -> str:
         """Return a local status. Only a completed transport write yields `sent`."""
+        return await self._chat_state(to, is_typing, recording=False)
+
+    async def send_recording(self, to: str, *, is_recording: bool = True) -> str:
+        """Show or clear the voice recording indicator in a private chat."""
+        if to.endswith("@g.us"):
+            return "unavailable"
+        return await self._chat_state(to, is_recording, recording=True)
+
+    async def _chat_state(self, to: str, active: bool, *, recording: bool) -> str:
         self._last_typing_route = None
         session = self._session
         if session is None or self.status != SourceStatus.CONNECTED:
             return "unavailable"
         # A cancelled reply can still clear its indicator before the source closes.
-        if is_typing and self._should_stop():
+        if active and self._should_stop():
             return "stopping"
         try:
-            pending = session.send_typing(to, is_typing)
+            pending = (
+                session.send_recording(to, active) if recording else session.send_typing(to, active)
+            )
             try:
                 async with asyncio.timeout(0.6):
                     while (outcome := pending.poll()) is None:  # noqa: ASYNC110 - native worker
@@ -430,7 +460,11 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         return await self._action(lambda session: session.react_to_self(message_id, emoji))
 
     async def _action(
-        self, submit: Callable[[Session], PendingText], *, self_only: bool = True
+        self,
+        submit: Callable[[Session], PendingText],
+        *,
+        self_only: bool = True,
+        deadline: float = 35,
     ) -> ProviderResult:
         session = self._session
         if (
@@ -449,7 +483,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         except (RuntimeError, OSError):
             return _refuse("whatsapp_unavailable")
         return await _await_send(
-            pending, lambda: self._session is not session or self._should_stop()
+            pending, lambda: self._session is not session or self._should_stop(), deadline=deadline
         )
 
 

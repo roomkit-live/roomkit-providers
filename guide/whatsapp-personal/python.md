@@ -392,6 +392,32 @@ the same session. Offline messages, outgoing copies and button responses
 are excluded. The session tracks the last 256 eligible private texts by
 routing information only. Attachments use their separate window below.
 
+### Send a private voice note
+
+With a connected source, authorize the recipient and supply signed 16-bit
+little-endian mono PCM. Use 8, 12, 16, 24 or 48 kHz and a maximum duration
+of two minutes. The default is 24 kHz. Incoming media permissions are
+independent. The destination must be a private number or user JID.
+
+```python
+await source.send_recording(recipient)
+try:
+    pcm = await synthesize_reply()
+finally:
+    await source.send_recording(recipient, is_recording=False)
+
+if still_authorized(recipient):
+    result = await source.send_voice_note(recipient, pcm, sample_rate=24000)
+```
+
+The native worker encodes Ogg Opus in memory and uploads the encrypted
+media before sending a push-to-talk message with its duration and waveform.
+Both operations use the existing linked session. A recording status is a
+local transport result. A successful voice note result includes the message
+ID acknowledged by WhatsApp. An upload failure (`whatsapp_upload_failed`)
+occurs before submitting the message. Avoid automatic retries when delivery
+is unconfirmed.
+
 ### Private attachments
 
 Set `private_media=True` on `WhatsAppPersonalSourceProvider` to receive live

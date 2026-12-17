@@ -112,7 +112,7 @@ impl Media {
 
 // Produce signed 16-bit little-endian mono PCM. Bound actual decoded samples
 // independently of the sender's duration and the Ogg granule positions.
-fn decode_note(bytes: Vec<u8>) -> Option<Vec<u8>> {
+pub(super) fn decode_note(bytes: Vec<u8>) -> Option<Vec<u8>> {
     let stream = MediaSourceStream::new(
         Box::new(Cursor::new(bytes)),
         MediaSourceStreamOptions::default(),

@@ -9,6 +9,11 @@ User-visible changes in the Python package and Rust workspace.
   description with `describe_webcam`. Set `VISION_INTERVAL_MS` to change
   the sampling interval or `VISION_TRACE_TEXT=1` to log views with `--profile`.
 
+- WhatsApp Personal supports [outgoing private voice notes](guide/whatsapp-personal/python.md#send-a-private-voice-note).
+  Use `send_voice_note` for mono PCM16LE and `send_recording` to show when a
+  reply is being recorded. The linked session handles Ogg Opus encoding,
+  encrypted upload and the server acknowledgement.
+
 - WhatsApp Personal can [react to a live incoming private message](guide/whatsapp-personal/python.md#private-reactions)
   with `react_to_private` and remove the reaction by passing an empty emoji.
 

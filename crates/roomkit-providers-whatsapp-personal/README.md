@@ -65,6 +65,12 @@ original chat, sender and message ID to `session.react_to_private` with
 an emoji or an empty string to remove it. Only recent messages read from
 that session are eligible. Neither self-chat nor groups are required.
 
+For an authorized private recipient, `session.send_recording(to, active)`
+updates the recording indicator. `session.send_voice_note(to, pcm, sample_rate)`
+accepts up to two minutes of mono PCM16LE at 8, 12, 16, 24 or 48 kHz.
+It returns a pending result for the encrypted Ogg Opus upload and message
+acknowledgement. Group addresses are rejected.
+
 Enable `TextOptions::private_media` separately to receive live one-to-one
 photos and voice notes from other users. Check the account and sender
 before calling `session.download_private_media(chat, sender, id, kind)`.

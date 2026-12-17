@@ -260,6 +260,18 @@ impl Session {
             .map(PendingText)
             .map_err(to_python)
     }
+    fn send_voice_note(&self, to: &str, pcm: &[u8], sample_rate: u32) -> PyResult<PendingText> {
+        self.0
+            .send_voice_note(to, pcm, sample_rate)
+            .map(PendingText)
+            .map_err(to_python)
+    }
+    fn send_recording(&self, to: &str, is_recording: bool) -> PyResult<PendingText> {
+        self.0
+            .send_recording(to, is_recording)
+            .map(PendingText)
+            .map_err(to_python)
+    }
     fn reply_text(
         &self,
         chat: &str,

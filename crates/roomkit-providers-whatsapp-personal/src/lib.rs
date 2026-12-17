@@ -723,6 +723,28 @@ impl Session {
         self.messaging()?.submit(to, body)
     }
 
+    /// Encode and send up to 120 seconds of mono PCM16LE as a private voice note.
+    /// Supported sample rates in Hz are 8000, 12000, 16000, 24000 and 48000.
+    ///
+    /// # Errors
+    /// Returns an error for invalid audio, a non-user address or an unavailable session.
+    pub fn send_voice_note(
+        &self,
+        to: &str,
+        pcm: &[u8],
+        sample_rate: u32,
+    ) -> Result<PendingText, Error> {
+        self.messaging()?.voice_note(to, pcm, sample_rate)
+    }
+
+    /// Start or stop the recording indicator for a private chat.
+    ///
+    /// # Errors
+    /// Returns an error for a non-user address or an unavailable session.
+    pub fn send_recording(&self, to: &str, is_recording: bool) -> Result<PendingText, Error> {
+        self.messaging()?.send_recording(to, is_recording)
+    }
+
     /// Reply in place to a recent group text read from this session.
     /// Use the original chat, raw sender JID and message ID from [`IncomingText`].
     ///
