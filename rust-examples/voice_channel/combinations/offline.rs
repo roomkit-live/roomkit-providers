@@ -43,9 +43,13 @@ async fn offline_turn(enable_camera: bool, expected: Option<&str>) -> Result<(),
     let kit = RoomKit::new(RoomKitOptions::default());
     let model = ChannelId::new("assistant")?;
     let room = kit.create_room(CreateRoomOptions::default()).await?.id;
-    let webcam = Webcam::open(enable_camera).await?;
-    let tool = webcam.as_ref().map(Webcam::tool);
-    assistant::register(&kit, model.clone(), tool).await?;
+    let mode = if enable_camera {
+        Mode::Webcam
+    } else {
+        Mode::Chat
+    };
+    let webcam = Webcam::open(&kit, mode, false).await?;
+    assistant::register(&kit, model.clone(), webcam.as_ref()).await?;
     let voice_id = ChannelId::new("voice")?;
     let voice = VoiceChannel::new(voice_id.clone(), options)?;
     kit.register_channel(framework_aware(voice.clone()))?;
@@ -63,7 +67,7 @@ async fn offline_turn(enable_camera: bool, expected: Option<&str>) -> Result<(),
         "no synthesized speech"
     );
     if let Some(camera) = webcam {
-        camera.close().await?;
+        camera.close(&kit).await?;
         check_answer(&kit, &room, &model, expected).await?;
     }
     kit.close().await?;

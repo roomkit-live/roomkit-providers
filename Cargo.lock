@@ -7418,6 +7418,7 @@ dependencies = [
  "roomkit-providers-llamacpp",
  "roomkit-providers-local-audio",
  "roomkit-providers-local-models",
+ "roomkit-providers-local-video",
  "roomkit-providers-meta",
  "roomkit-providers-mlx",
  "roomkit-providers-nemotron",

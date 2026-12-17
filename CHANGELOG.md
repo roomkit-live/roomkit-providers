@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust's `voice_channel --webcam-stream` analyzes the live camera locally
+  every two seconds by default. The assistant can request the latest
+  description with `describe_webcam`. Set `VISION_INTERVAL_MS` to change
+  the sampling interval or `VISION_TRACE_TEXT=1` to log views with `--profile`.
+
 - WhatsApp Personal can [react to a live incoming private message](guide/whatsapp-personal/python.md#private-reactions)
   with `react_to_private` and remove the reaction by passing an empty emoji.
 

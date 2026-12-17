@@ -15,11 +15,15 @@ use std::{env, sync::Arc, time::Instant};
 const DEFAULT_MODEL: &str = "Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M";
 const TOOL: &str = "describe_webcam";
 
+pub(super) fn device() -> Result<u32, ChannelError> {
+    match env::var("WEBCAM_DEVICE") {
+        Err(env::VarError::NotPresent) => Ok(0),
+        value => Ok(value?.parse()?),
+    }
+}
+
 pub(super) async fn connect() -> Result<Webcam, ChannelError> {
-    let device = match env::var("WEBCAM_DEVICE") {
-        Err(env::VarError::NotPresent) => 0,
-        value => value?.parse::<u32>()?,
-    };
+    let device = device()?;
     let snapshot = Arc::new(Snapshot::new(Arc::new(LocalDesktop::new()), device));
     let vision = Arc::new(local_vision()?);
     vision.warmup().await?;
@@ -32,10 +36,10 @@ pub(super) async fn connect() -> Result<Webcam, ChannelError> {
         definition: definition()?,
         language: env::var("STT_LANGUAGE").ok(),
     }));
-    Ok(Webcam { tool, vision })
+    Ok(Webcam::Photo { tool, vision })
 }
 
-fn local_vision() -> Result<LlamaCpp, ChannelError> {
+pub(super) fn local_vision() -> Result<LlamaCpp, ChannelError> {
     let model = match env::var("VISION_MODEL") {
         Err(env::VarError::NotPresent) => DEFAULT_MODEL.into(),
         value => value?,

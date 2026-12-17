@@ -559,6 +559,32 @@ Omit both vision paths to let llama.cpp load
 `Qwen/Qwen3-VL-2B-Instruct-GGUF:Q4_K_M`. The first run may download model
 files. Set `VISION_SERVER_BINARY` to select a compatible llama-server build.
 
+### Keep a webcam live during a voice call
+
+For a continuous feed, run the preceding command with `--webcam-stream`
+in place of `--webcam`. The local video build needs the native camera
+dependencies listed in the [webcam guide](crates/roomkit-providers-local-video/README.md).
+Nokhwa opens the selected camera at startup and keeps it open until Ctrl+C.
+If the camera is busy, voice remains available. Release the camera in the
+other application and restart the stream.
+
+RoomKit samples the feed every two seconds for the local vision model.
+Set `VISION_INTERVAL_MS` to another positive interval in milliseconds.
+If the model is still busy, the next sample is skipped. A failed analysis
+clears the previous description.
+
+The video channel runs in its own room so ordinary voice turns receive no
+automatic scene notes. The assistant is instructed to call `describe_webcam`
+only for visual questions. Each call reads the latest published observation
+without taking another photo. The chat model, even if hosted, gets that text
+and can remember it in the conversation. No video is recorded.
+
+Show a red object, ask a general question, then ask what color the object is.
+Replace it with a blue object and ask again after the next analysis.
+Use `--profile` to see frame numbers, inference times and tool calls.
+Set `VISION_TRACE_TEXT=1` with `--profile` to also print descriptions.
+`VOICE_TRACE_TEXT` controls the voice transcript separately.
+
 ### Local microphone and speaker
 
 Plug in a headset. For Gemini, export `GEMINI_API_KEY` and run the following command. Set `GEMINI_LIVE_VOICE` to choose a voice for the local headset.
