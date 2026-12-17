@@ -4,6 +4,7 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust's `FfmpegMediaRecorder` records audio, video and shared screens on a common clock and protects the finished room recording on stop or shutdown.
 - Rust's `FfmpegVideoRecorder` writes one MP4 per video session, supports NVENC with automatic CPU fallback and applies the configured recording cipher on close.
 
 - The new Rust crate `roomkit-providers-ffmpeg` decodes H.264, VP8, VP9 and AV1 per session, scales raw frames and encodes outbound H.264 NAL units in process.

@@ -7,7 +7,7 @@ mod resizer;
 
 pub use decoder::FfmpegVideoDecoder;
 pub use encoder::{FfmpegVideoEncoder, FfmpegVideoEncoderOptions};
-pub use recorder::FfmpegVideoRecorder;
+pub use recorder::{FfmpegMediaRecorder, FfmpegVideoRecorder};
 pub use resizer::FfmpegVideoResizer;
 
 use ffmpeg_next as av;

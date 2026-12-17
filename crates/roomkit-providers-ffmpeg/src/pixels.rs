@@ -63,19 +63,23 @@ fn allocate(
 }
 
 pub(super) fn unpack(frame: &VideoFrame) -> Result<Video, ChannelError> {
-    let format = pixel(
-        frame
-            .codec
-            .strip_prefix("raw_")
-            .ok_or("expected raw video")?,
-    )?;
-    let planes = layout(format, frame.width, frame.height)?;
+    unpack_bytes(&frame.codec, frame.width, frame.height, &frame.data)
+}
+
+pub(super) fn unpack_bytes(
+    codec: &str,
+    width: u32,
+    height: u32,
+    data: &[u8],
+) -> Result<Video, ChannelError> {
+    let format = pixel(codec.strip_prefix("raw_").ok_or("expected raw video")?)?;
+    let planes = layout(format, width, height)?;
     let expected: usize = planes.iter().map(|p| p.row_bytes * p.rows).sum();
-    if expected != frame.data.len() {
+    if expected != data.len() {
         return Err("video buffer length does not match its pixel format and dimensions".into());
     }
-    let mut output = allocate(format, frame.width, frame.height, &planes)?;
-    let mut data = frame.data.as_ref();
+    let mut output = allocate(format, width, height, &planes)?;
+    let mut data = data;
     for (i, plane) in planes.iter().enumerate() {
         let stride = output.stride(i);
         for row in output.data_mut(i).chunks_exact_mut(stride).take(plane.rows) {

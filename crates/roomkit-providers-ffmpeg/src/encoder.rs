@@ -138,7 +138,7 @@ impl Stream {
 }
 
 pub(super) fn drain(
-    encoder: &mut av::encoder::Video,
+    encoder: &mut av::encoder::Encoder,
     mut consume: impl FnMut(av::Packet) -> Result<(), ChannelError>,
 ) -> Result<(), ChannelError> {
     loop {

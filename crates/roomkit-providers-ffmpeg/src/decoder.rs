@@ -79,7 +79,7 @@ impl FfmpegVideoDecoder {
             Entry::Occupied(entry) => entry.into_mut(),
             Entry::Vacant(entry) => entry.insert(open(&frame.codec)?),
         };
-        let packet = packet(frame)?;
+        let packet = packet(&frame.codec, &frame.data)?;
         decoder.send_packet(&packet)?;
         let mut picture = av::frame::Video::empty();
         match decoder.receive_frame(&mut picture) {
@@ -101,7 +101,7 @@ impl FfmpegVideoDecoder {
     }
 }
 
-fn open(codec: &str) -> Result<av::decoder::Video, ChannelError> {
+pub(super) fn open(codec: &str) -> Result<av::decoder::Video, ChannelError> {
     init()?;
     let id = match codec {
         "h264" => av::codec::Id::H264,
@@ -118,18 +118,16 @@ fn open(codec: &str) -> Result<av::decoder::Video, ChannelError> {
 }
 
 // A transport can deliver one bare H.264 NAL, or a whole Annex B access unit.
-fn packet(frame: &VideoFrame) -> Result<av::Packet, ChannelError> {
+pub(super) fn packet(codec: &str, data: &[u8]) -> Result<av::Packet, ChannelError> {
     const PREFIX: &[u8] = &[0, 0, 0, 1];
-    let data = &frame.data;
     if data.is_empty() || data.len() > i32::MAX as usize - 128 {
         return Err("invalid packet length".into());
     }
-    let prefix =
-        if frame.codec == "h264" && !data.starts_with(PREFIX) && !data.starts_with(&[0, 0, 1]) {
-            PREFIX
-        } else {
-            &[]
-        };
+    let prefix = if codec == "h264" && !data.starts_with(PREFIX) && !data.starts_with(&[0, 0, 1]) {
+        PREFIX
+    } else {
+        &[]
+    };
     let mut packet = av::Packet::new(data.len() + prefix.len());
     let (head, body) = packet
         .data_mut()

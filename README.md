@@ -545,8 +545,9 @@ Use `--serve-mock` to hear a local microphone echo without credentials. Running 
 
 [FFmpeg video stages](crates/roomkit-providers-ffmpeg/README.md) let a RoomKit
 pipeline decode H.264, VP8, VP9 or AV1, resize raw video, encode outbound
-frames as H.264 and record processed sessions to MP4. The provider links to
-the host libraries and runs in process.
+frames as H.264 and record processed sessions to MP4. For a room recording,
+`FfmpegMediaRecorder` combines audio, cameras and shared screens into one
+file. The provider links to the host libraries and runs in process.
 
 ### Local webcam
 

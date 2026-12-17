@@ -1,6 +1,8 @@
 //! Session recording. The video channel owns the start, tap and stop calls.
+mod media;
 mod muxer;
 mod storage;
+pub use media::FfmpegMediaRecorder;
 
 use crate::{init, lock, pixels};
 use muxer::{Muxer, Settings};

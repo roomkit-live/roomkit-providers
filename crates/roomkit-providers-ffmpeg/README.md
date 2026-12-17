@@ -1,16 +1,16 @@
-# `FFmpeg` video stages for RoomKit
+# `FFmpeg` video stages and room recording for RoomKit
 
 Add this crate to applications that need to decode, scale, encode or record video.
-It implements the existing RoomKit video traits. It uses the host's `FFmpeg`
-libraries in process. Only the recorder writes files. No stage starts a subprocess.
+It implements the existing RoomKit video and media recording traits. It uses
+the host's `FFmpeg` libraries in process. Only the recorders write files.
 
 ## Build
 
 Install pkg-config, Clang and the development packages for libavcodec,
-libavformat, libavutil and libswscale. On Ubuntu, use the following command.
+libavformat, libavutil, libswscale and libswresample. On Ubuntu, use the following command.
 
 ```sh
-sudo apt-get install pkg-config libclang-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+sudo apt-get install pkg-config libclang-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev
 ```
 
 Available codecs depend on the host build. The default encoder uses libx264.
@@ -110,6 +110,63 @@ and `avi` with a compatible encoder. By default a session stores the file in
 the clear. Set `encryption` to have your cipher process each closed file.
 If encryption fails the recorder discards the plaintext. Set
 `storage_encrypted_at_rest` only when the storage itself provides encryption.
+
+## Room recording
+
+`FfmpegMediaRecorder` implements RoomKit's `MediaRecorder` (§12.11).
+Like Python's `PyAVMediaRecorder`, it writes the room's audio, cameras and
+screen shares as separate streams in one file. The default is MP4 with AAC
+and H.264. Set `storage_encrypted_at_rest` only for a directory that actually
+provides encryption at rest. Alternatively, supply `config.encryption`.
+
+```rust,no_run
+use roomkit::{ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions,
+    StopRoomRecordingOptions, recorder::{MediaRecordingConfig, RoomRecorderBinding}};
+use roomkit_providers_ffmpeg::FfmpegMediaRecorder;
+use std::sync::Arc;
+
+# async fn record() -> Result<(), ChannelError> {
+let kit = RoomKit::new(RoomKitOptions::default());
+let config = MediaRecordingConfig {
+    storage: "./encrypted-volume".into(),
+    storage_encrypted_at_rest: true,
+    ..Default::default()
+};
+let binding = RoomRecorderBinding::new(Arc::new(FfmpegMediaRecorder::new()), config);
+let room = kit.create_room(CreateRoomOptions {
+    recorders: vec![binding],
+    ..Default::default()
+}).await?;
+// Attach channels or declare external sources with add_room_recording_track.
+let recordings = kit.stop_room_recording(&room.id, StopRoomRecordingOptions::default()).await?;
+# kit.close().await?;
+# Ok(())
+# }
+```
+
+Declare all tracks before sending media. The container header fixes the
+streams. The recorder warns and skips late declarations. For independent
+join times, open one recording per track. An ended track remains in
+`result.tracks` if it wrote packets. Empty tracks are omitted.
+
+Use a common clock in milliseconds for all feeds. The recorder buffers
+input while waiting for missing camera dimensions. It drops microphone
+pre-roll before the last buffered source starts. If a camera never sends
+an image, end its feed to release the buffer. Stopping the recording also
+writes the available tracks. Gaps over 100 ms in audio are filled with
+silence. Without timestamps, progression follows sample and frame counts.
+
+Audio is interleaved mono or stereo PCM at the declared rate, defaulting
+to 16 kHz mono. Supported inputs are `pcm_s8`, `pcm_u8`, `pcm_s16le`,
+`pcm_s32le` and `pcm_f32le`. Cameras and screens accept the four raw pixel
+layouts and the encoded formats listed above. The default video rate is
+30 fps. The recorder learns compressed frame dimensions from the bitstream.
+
+Storage is a local directory, defaulting to `./recordings`. Single-file
+extensions are MP4, MOV, MKV, AVI, `WebM`, WAV, M4A, Ogg, FLAC and MP3.
+Choose codecs compatible with the container and host build. For example,
+use `pcm_s16le` for WAV audio. Both stop and shutdown apply the configured
+cipher after closing the file. Encryption failure discards the plaintext.
 
 ## Verify
 

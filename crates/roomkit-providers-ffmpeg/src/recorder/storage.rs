@@ -1,7 +1,8 @@
-//! Local recording paths and storage of the closed artifact (§12.8.10).
+//! Storage shared by session and room recorders (§12.8.10, §12.11).
 use roomkit::{
     ChannelError,
     video::{VideoRecordingConfig, VideoRecordingResult},
+    voice::pipeline::RecordingEncryption,
 };
 use std::{
     fs,
@@ -21,18 +22,6 @@ pub(super) fn destination(
         value @ ("mp4" | "mkv" | "avi" | "mov") => value,
         _ => return Err("expected a video container extension (mp4, mkv, avi or mov)".into()),
     };
-    let storage = if config.storage.is_empty() {
-        "recordings"
-    } else {
-        &config.storage
-    };
-    if storage.contains("://") {
-        return Err("recording storage must be a directory, not a URL".into());
-    }
-    let directory = Path::new(storage);
-    if directory.components().any(|c| c == Component::ParentDir) {
-        return Err("recording storage must not contain '..'".into());
-    }
     let prefix: String = session
         .chars()
         .take(16)
@@ -45,14 +34,33 @@ pub(super) fn destination(
         })
         .collect();
     let stamp = jiff::Timestamp::now().strftime("%Y%m%dT%H%M%S");
+    let path = resolve(
+        &config.storage,
+        &format!("{prefix}_{stamp}_{id}.{extension}"),
+    )?;
+    Ok((path, extension.to_owned()))
+}
+
+pub(super) fn resolve(storage: &str, filename: &str) -> Result<String, ChannelError> {
+    let storage = if storage.is_empty() {
+        "recordings"
+    } else {
+        storage
+    };
+    if storage.contains("://") {
+        return Err("recording storage must be a directory, not a URL".into());
+    }
+    let directory = Path::new(storage);
+    if directory.components().any(|c| c == Component::ParentDir) {
+        return Err("recording storage must not contain '..'".into());
+    }
     fs::create_dir_all(directory)?;
-    let path = directory
+    Ok(directory
         .canonicalize()?
-        .join(format!("{prefix}_{stamp}_{id}.{extension}"))
+        .join(filename)
         .into_os_string()
         .into_string()
-        .map_err(|_| "non-UTF-8 recording path")?;
-    Ok((path, extension.to_owned()))
+        .map_err(|_| "non-UTF-8 recording path")?)
 }
 
 fn remove_plaintext(path: &str) -> Result<(), ChannelError> {
@@ -67,29 +75,44 @@ pub(super) fn store(
     config: &VideoRecordingConfig,
     result: &mut VideoRecordingResult,
 ) -> Result<(), ChannelError> {
+    let (url, size) = protect(&result.url, config.encryption.as_deref())?;
+    result.url = url;
+    result.size_bytes = size;
     if let Some(cipher) = &config.encryption {
-        let Ok(encrypted) = cipher.encrypt_file(&result.url) else {
-            tracing::error!("video encryption failed, discarding the plaintext");
-            remove_plaintext(&result.url)?;
-            result.url.clear();
-            return Ok(());
-        };
-        if encrypted != result.url {
-            remove_plaintext(&result.url)?;
+        if !result.url.is_empty() {
+            result
+                .metadata
+                .insert("encryption".into(), cipher.name().into());
         }
-        result.url = encrypted;
-        result
-            .metadata
-            .insert("encryption".into(), cipher.name().into());
     } else if config.storage_encrypted_at_rest {
         result
             .metadata
             .insert("encryption".into(), "storage".into());
     }
-    result.size_bytes = match fs::metadata(&result.url) {
+    Ok(())
+}
+
+pub(super) fn protect(
+    path: &str,
+    cipher: Option<&dyn RecordingEncryption>,
+) -> Result<(String, u64), ChannelError> {
+    let url = if let Some(cipher) = cipher {
+        let Ok(encrypted) = cipher.encrypt_file(path) else {
+            tracing::error!("recording encryption failed, discarding the plaintext");
+            remove_plaintext(path)?;
+            return Ok((String::new(), 0));
+        };
+        if encrypted != path {
+            remove_plaintext(path)?;
+        }
+        encrypted
+    } else {
+        path.to_owned()
+    };
+    let size = match fs::metadata(&url) {
         Ok(file) => file.len(),
         Err(e) if e.kind() == ErrorKind::NotFound => 0,
         Err(e) => return Err(e.into()),
     };
-    Ok(())
+    Ok((url, size))
 }
