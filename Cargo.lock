@@ -2688,17 +2688,6 @@ dependencies = [
 
 [[package]]
 name = "fancy-regex"
-version = "0.20.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a2e16b9a584b602f1e0e5e22c30ca0906786088c27500653e432d086def8b53"
-dependencies = [
- "bit-set 0.8.0",
- "regex-automata",
- "regex-syntax",
-]
-
-[[package]]
-name = "fancy-regex"
 version = "0.21.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4c0c707940e9d2a4b631e00c38ca68e562893adadfb411ec81e4dad22e052f2"
@@ -7189,7 +7178,7 @@ dependencies = [
 [[package]]
 name = "roomkit"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a23c5287e9477733bcbd3a32bbc7859152a369dc#a23c5287e9477733bcbd3a32bbc7859152a369dc"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=26c9e2dc7cc021967c6b571be769d7bd1a85d8bc#26c9e2dc7cc021967c6b571be769d7bd1a85d8bc"
 dependencies = [
  "bytes",
  "futures-core",
@@ -7212,10 +7201,10 @@ dependencies = [
 [[package]]
 name = "roomkit-ai"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a23c5287e9477733bcbd3a32bbc7859152a369dc#a23c5287e9477733bcbd3a32bbc7859152a369dc"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=26c9e2dc7cc021967c6b571be769d7bd1a85d8bc#26c9e2dc7cc021967c6b571be769d7bd1a85d8bc"
 dependencies = [
  "base64 0.23.1",
- "fancy-regex 0.20.2",
+ "fancy-regex 0.21.0",
  "futures-core",
  "roomkit",
  "roomkit-core",
@@ -7252,7 +7241,7 @@ dependencies = [
 [[package]]
 name = "roomkit-core"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a23c5287e9477733bcbd3a32bbc7859152a369dc#a23c5287e9477733bcbd3a32bbc7859152a369dc"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=26c9e2dc7cc021967c6b571be769d7bd1a85d8bc#26c9e2dc7cc021967c6b571be769d7bd1a85d8bc"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -7266,7 +7255,7 @@ dependencies = [
 [[package]]
 name = "roomkit-mcp"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a23c5287e9477733bcbd3a32bbc7859152a369dc#a23c5287e9477733bcbd3a32bbc7859152a369dc"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=26c9e2dc7cc021967c6b571be769d7bd1a85d8bc#26c9e2dc7cc021967c6b571be769d7bd1a85d8bc"
 dependencies = [
  "jsonschema",
  "nix 0.31.4",
@@ -8219,7 +8208,7 @@ dependencies = [
 [[package]]
 name = "roomkit-realtime"
 version = "0.3.0"
-source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a23c5287e9477733bcbd3a32bbc7859152a369dc#a23c5287e9477733bcbd3a32bbc7859152a369dc"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=26c9e2dc7cc021967c6b571be769d7bd1a85d8bc#26c9e2dc7cc021967c6b571be769d7bd1a85d8bc"
 dependencies = [
  "bytes",
  "futures-core",
@@ -8236,8 +8225,8 @@ dependencies = [
 
 [[package]]
 name = "roomkit-tools-core"
-version = "0.5.0"
-source = "git+https://github.com/roomkit-live/roomkit-tools?rev=ad391b9e3bc5e54d919dd893a35ffa53def73f82#ad391b9e3bc5e54d919dd893a35ffa53def73f82"
+version = "0.6.0"
+source = "git+https://github.com/roomkit-live/roomkit-tools?rev=7b77d64e488283b08ad725db79b862e681c09548#7b77d64e488283b08ad725db79b862e681c09548"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -8247,8 +8236,8 @@ dependencies = [
 
 [[package]]
 name = "roomkit-tools-desktop"
-version = "0.5.0"
-source = "git+https://github.com/roomkit-live/roomkit-tools?rev=ad391b9e3bc5e54d919dd893a35ffa53def73f82#ad391b9e3bc5e54d919dd893a35ffa53def73f82"
+version = "0.6.0"
+source = "git+https://github.com/roomkit-live/roomkit-tools?rev=7b77d64e488283b08ad725db79b862e681c09548#7b77d64e488283b08ad725db79b862e681c09548"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -8276,8 +8265,8 @@ dependencies = [
 
 [[package]]
 name = "roomkit-tools-image"
-version = "0.5.0"
-source = "git+https://github.com/roomkit-live/roomkit-tools?rev=ad391b9e3bc5e54d919dd893a35ffa53def73f82#ad391b9e3bc5e54d919dd893a35ffa53def73f82"
+version = "0.6.0"
+source = "git+https://github.com/roomkit-live/roomkit-tools?rev=7b77d64e488283b08ad725db79b862e681c09548#7b77d64e488283b08ad725db79b862e681c09548"
 dependencies = [
  "base64 0.23.1",
  "image",

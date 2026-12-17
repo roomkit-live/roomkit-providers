@@ -12,7 +12,7 @@ repository = "https://github.com/roomkit-live/roomkit-providers"
 publish = false
 
 [workspace.dependencies]
-roomkit-tools-desktop = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "ad391b9e3bc5e54d919dd893a35ffa53def73f82", version = "0.5.0" }
+roomkit-tools-desktop = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "7b77d64e488283b08ad725db79b862e681c09548", version = "0.6.0" }
 tokio-util = "0.7"
 livekit = "0.13"
 livekit-token = "0.6.1"
@@ -40,13 +40,13 @@ tiktoken-rs = "0.12.1"
 # its host's: the revision is the one a host pins. It is past the 0.3.0
 # release, whose contract ends a generation in a free word: this one ends
 # it in `FinishReason`, which no release holds yet.
-roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
-roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
-roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
-roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
+roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "26c9e2dc7cc021967c6b571be769d7bd1a85d8bc" }
+roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "26c9e2dc7cc021967c6b571be769d7bd1a85d8bc" }
+roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "26c9e2dc7cc021967c6b571be769d7bd1a85d8bc" }
+roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "26c9e2dc7cc021967c6b571be769d7bd1a85d8bc" }
 # What the examples' agents run on beside a provider (rust-examples): the
 # MCP tools of one of them.
-roomkit-mcp = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
+roomkit-mcp = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "26c9e2dc7cc021967c6b571be769d7bd1a85d8bc" }
 roomkit-providers-http = { version = "0.1.0-alpha.1", path = "crates/roomkit-providers-http" }
 # The identities a server process calls Google Cloud as (Gemini on Vertex
 # AI): its `google-cloud` feature alone, which signs with ring, as rustls
