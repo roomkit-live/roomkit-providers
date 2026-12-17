@@ -1,4 +1,5 @@
 //! The session and capture cases from Python's `test_video_local.py`, without hardware.
+mod detection;
 mod lifecycle;
 
 use roomkit::{

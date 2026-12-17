@@ -526,6 +526,8 @@ The example opens camera 0 and displays the processed RGB frames. Press Escape o
 cargo run --locked -p roomkit-providers-local-video --example webcam
 ```
 
+Detect objects locally with [YOLO26n or RF-DETR Nano](crates/roomkit-providers-object-detection/README.md). The webcam example displays boxes and reports each new category through `OnVideoDetection`.
+
 ### Ask the voice agent about the webcam
 
 Use a chat model that supports tool calls and a separate vision model. This

@@ -4,11 +4,14 @@
 #[path = "webcam/preview.rs"]
 mod preview;
 
-use std::sync::Arc;
+use roomkit_providers_object_detection::{ObjectDetectorConfig, OnnxObjectDetectorFilter};
+use std::{path::PathBuf, sync::Arc};
 
 use roomkit::{
-    AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions, VideoChannel,
-    VideoChannelOptions, model::ChannelId, video::VideoJoinOptions,
+    AttachChannelOptions, ChannelError, CreateRoomOptions, HookOptions, HookTrigger, RoomKit,
+    RoomKitOptions, VideoChannel, VideoChannelOptions,
+    model::{ChannelId, HookResult, RoomContext, hook::AllowOptions},
+    video::{VideoDetectionEvent, VideoJoinOptions, VideoPipelineConfig},
 };
 use roomkit_providers_local_video::LocalVideoBackend;
 use tokio::sync::watch;
@@ -25,7 +28,7 @@ async fn main() -> Result<(), ChannelError> {
     let channel = VideoChannel::new(
         id.clone(),
         Arc::<LocalVideoBackend>::clone(&camera),
-        VideoChannelOptions::default(),
+        options.detection.channel_options(&kit)?,
     );
 
     // Keep just the latest processed frame if the display falls behind.
@@ -58,4 +61,60 @@ async fn main() -> Result<(), ChannelError> {
     kit.close().await?;
     left?;
     result
+}
+
+#[derive(Default)]
+struct DetectionOptions {
+    kind: Option<String>,
+    path: Option<PathBuf>,
+    every: Option<u32>,
+    threshold: Option<f64>,
+}
+
+impl DetectionOptions {
+    fn channel_options(&self, kit: &RoomKit) -> Result<VideoChannelOptions, ChannelError> {
+        let Some(kind) = self.kind.as_deref() else {
+            if self.path.is_some() || self.every.is_some() || self.threshold.is_some() {
+                return Err("model and sampling options require --detector".into());
+            }
+            return Ok(VideoChannelOptions::default());
+        };
+        let path = self
+            .path
+            .as_ref()
+            .ok_or("--detector requires --model PATH")?;
+        let mut config = match kind {
+            "yolo26" => ObjectDetectorConfig::yolo26(path),
+            "rf-detr" => ObjectDetectorConfig::rf_detr_nano(path),
+            _ => return Err("expected --detector yolo26 or rf-detr".into()),
+        };
+        config.draw_boxes = true;
+        config.every_n_frames = self.every.unwrap_or(5);
+        config.confidence = self.threshold.unwrap_or(config.confidence);
+        let filter = OnnxObjectDetectorFilter::new(config)?;
+        println!("Local detector {kind} ready. Reporting category appearances.");
+        kit.hook(
+            HookTrigger::OnVideoDetection,
+            |event: VideoDetectionEvent, _: RoomContext| {
+                println!(
+                    "Frame {} | {} appeared ({:.0}%)",
+                    event.frame_sequence,
+                    event.labels.join(", "),
+                    event.confidence * 100.0
+                );
+                std::future::ready(HookResult::allow(AllowOptions::default()))
+            },
+            HookOptions {
+                execution: roomkit::HookExecution::Async,
+                ..Default::default()
+            },
+        )?;
+        Ok(VideoChannelOptions {
+            pipeline: Some(VideoPipelineConfig {
+                filters: vec![Arc::new(filter)],
+                ..Default::default()
+            }),
+            ..Default::default()
+        })
+    }
 }

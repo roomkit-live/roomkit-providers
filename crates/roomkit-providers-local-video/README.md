@@ -5,6 +5,8 @@
 The camera is an input. The optional preview belongs to the
 [webcam example](examples/webcam.rs).
 
+Add `--detector yolo26 --model PATH` or `--detector rf-detr --model PATH` for [local object detection](../roomkit-providers-object-detection/README.md) with per-session appearance events.
+
 ## Try a camera
 
 On Linux the capture build needs libclang and the Video4Linux headers.

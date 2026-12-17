@@ -12,6 +12,7 @@ use tokio::sync::watch;
 pub(super) struct Options {
     pub(super) camera: LocalVideoOptions,
     pub(super) check: bool,
+    pub(super) detection: super::DetectionOptions,
     headless: bool,
     limit: Option<u32>,
 }
@@ -21,21 +22,20 @@ impl Options {
         let mut args = std::env::args().skip(1);
         let mut options = Self::default();
         while let Some(arg) = args.next() {
-            let mut number = || -> Result<u32, ChannelError> {
-                Ok(args
-                    .next()
-                    .ok_or_else(|| format!("{arg} requires a value"))?
-                    .parse()?)
-            };
+            let mut value = || args.next().ok_or_else(|| format!("{arg} requires a value"));
             match arg.as_str() {
-                "--device" => options.camera.device = number()?,
-                "--width" => options.camera.width = number()?,
-                "--height" => options.camera.height = number()?,
-                "--fps" => options.camera.fps = number()?,
+                "--device" => options.camera.device = value()?.parse()?,
+                "--width" => options.camera.width = value()?.parse()?,
+                "--height" => options.camera.height = value()?.parse()?,
+                "--fps" => options.camera.fps = value()?.parse()?,
+                "--detector" => options.detection.kind = Some(value()?),
+                "--model" => options.detection.path = Some(value()?.into()),
+                "--every" => options.detection.every = Some(value()?.parse()?),
+                "--confidence" => options.detection.threshold = Some(value()?.parse()?),
                 "--headless" => options.headless = true,
                 "--check" => options.check = true,
                 "--frames" => {
-                    let n = number()?;
+                    let n = value()?.parse()?;
                     if n == 0 {
                         return Err("--frames must be positive".into());
                     }
@@ -43,7 +43,7 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "webcam [--device N] [--width W --height H --fps F] [--headless] [--frames N] [--check]"
+                        "webcam [--device N] [--width W --height H --fps F] [--headless] [--frames N] [--check]\n       [--detector yolo26|rf-detr --model PATH [--every N] [--confidence P]]"
                     );
                     return Ok(None);
                 }

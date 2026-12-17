@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Rust [ONNX object detector](crates/roomkit-providers-object-detection/README.md) adds YOLO26n and RF-DETR Nano presets to the webcam preview and emits category appearances through RoomKit.
+
 ## 0.1.0a4 — 2026-12-16
 
 - WhatsApp Personal can [answer incoming audio calls](guide/whatsapp-personal/python.md#incoming-audio-calls)
