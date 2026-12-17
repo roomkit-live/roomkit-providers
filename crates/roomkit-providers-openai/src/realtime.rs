@@ -12,7 +12,7 @@ use roomkit::{
     ChannelError,
     voice::{VoiceFuture, VoiceSession},
 };
-use roomkit_providers_client::realtime::Sessions;
+use roomkit_providers_client::{Secrets, realtime::Sessions};
 use roomkit_realtime::{
     ConnectOptions, InjectImageOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider,
     VoiceInjectionResult, placed_intent,
@@ -76,13 +76,15 @@ impl RealtimeVoiceProvider for OpenAIRealtimeProvider {
         Box::pin(async move {
             let settings = Settings::new(o)?;
             let config = Arc::clone(&self.config);
+            let secrets = Secrets::of([config.api_key.clone()]);
+            let turn = events::Turn::new(secrets.clone());
             self.connections
                 .start(
                     s,
                     settings.detail,
                     Arc::clone(&self.callbacks),
-                    async move { connection::open(&config, &settings.update).await },
-                    events::Turn::default(),
+                    async move { connection::open(&config, &settings.update, &secrets).await },
+                    turn,
                 )
                 .await
         })

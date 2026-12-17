@@ -1,4 +1,4 @@
-use super::{OpenAiRealtimeConfig, Result, events::Turn};
+use super::{OpenAiRealtimeConfig, Result, Secrets, events::Turn};
 use crate::websocket::dial;
 use roomkit::voice::VoiceSession;
 use roomkit_providers_client::realtime::{Event, Protocol, Socket, send, update_session};
@@ -13,6 +13,7 @@ pub(super) enum Action {
 pub(super) async fn open(
     config: &OpenAiRealtimeConfig,
     update: &Value,
+    secrets: &Secrets,
 ) -> Result<(Socket, Option<String>)> {
     let socket = dial(config.url()?.as_str(), &config.api_key).await?;
     update_session(
@@ -20,12 +21,11 @@ pub(super) async fn open(
         update,
         "connection closed before session.updated",
         |error| {
-            error
+            let message = error
                 .get("message")
                 .and_then(Value::as_str)
-                .unwrap_or("session.update rejected")
-                .to_owned()
-                .into()
+                .unwrap_or("session.update rejected");
+            secrets.clean(message, 512).into()
         },
     )
     .await
@@ -39,7 +39,8 @@ impl Protocol for Turn {
             return Ok(Vec::new());
         };
         let value = serde_json::from_str(&raw)?;
-        Ok(super::events::response_error(&value)
+        Ok(self
+            .response_error(&value)
             .into_iter()
             .chain(self.event(&value)?)
             .collect())

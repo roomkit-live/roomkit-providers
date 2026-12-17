@@ -4,7 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
-- Realtime sessions now bound final callback delivery to five seconds after detecting a lost connection, even when the callback queue is full.
+- After a connection drops, Realtime gives pending callbacks up to five seconds to finish, even when the queue is full. A failed reconnect no longer triggers a second cancellation for the same socket.
+- OpenAI Realtime redacts API keys echoed in server errors. OpenAI Realtime and Fish Audio now close the WebSocket cleanly when the server rejects the initial session update.
 - Python Realtime preserves provider errors in order behind queued audio. When a burst exhausts the error reserve, applications receive `notification_overflow` and still receive the final disconnect error.
 
 - The Rust `room_media_recorder` example captures the microphone and webcam in one room and verifies both streams in the finished MP4.

@@ -1,6 +1,4 @@
-//! An event the application reports reaches the OpenAI Realtime model as a
-//! system message (RFC §12.4): its wire has no place for information apart
-//! from an instruction, and the event's marking says what it is.
+//! OpenAI Realtime system events, session updates and provider errors.
 #![cfg(feature = "live")]
 #![expect(
     clippy::unwrap_used,
@@ -14,7 +12,10 @@ use roomkit_providers_client::harness::websocket::{Frame, WebSocketPeer};
 use roomkit_providers_openai::realtime::{OpenAIRealtimeProvider, OpenAiRealtimeConfig};
 use roomkit_realtime::{ConnectOptions, EVENT_INTENT, InjectTextOptions, RealtimeVoiceProvider};
 use serde_json::json;
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
+use tokio::{sync::mpsc, time::timeout};
+
+const KEY: &str = "test-only-private-key";
 
 fn session() -> Arc<VoiceSession> {
     Arc::new(VoiceSession::new(
@@ -32,33 +33,41 @@ fn system(text: &str) -> Frame {
     }}))
 }
 
-#[tokio::test]
-async fn a_reported_event_is_a_system_message_answered_unless_silent() {
+async fn setup(tail: Vec<Frame>) -> (WebSocketPeer, OpenAIRealtimeProvider, ConnectOptions) {
     let pcm = json!({"type":"audio/pcm","rate":24000});
-    let peer = WebSocketPeer::serving(vec![
+    let mut frames = vec![
         Frame::Server(json!({"type":"session.created","session":{"id":"remote"}})),
         Frame::Client(
             json!({"type":"session.update","session":{"type":"realtime","output_modalities":["audio"],"audio":{
                 "input":{"format":pcm,"transcription":{"model":"gpt-4o-transcribe"},"noise_reduction":{"type":"far_field"},"turn_detection":null},"output":{"format":pcm}
             }}}),
         ),
-        Frame::Server(json!({"type":"session.updated","session":{"id":"updated"}})),
-        system("Marc wrote to you."),
-        Frame::Client(json!({"type":"response.create"})),
-        system("Spotify was updated."),
-        Frame::ClientClose(None),
-    ])
-    .await;
-    let mut config = OpenAiRealtimeConfig::new("offline");
+    ];
+    frames.extend(tail);
+    frames.push(Frame::ClientClose(None));
+    let peer = WebSocketPeer::serving(frames).await;
+    let mut config = OpenAiRealtimeConfig::new(KEY);
     peer.url().clone_into(&mut config.base_url);
     let provider = OpenAIRealtimeProvider::new(config).unwrap();
-    assert_eq!(provider.event_role(), "system");
-    let s = session();
     let options = ConnectOptions {
         input_sample_rate: 24000,
         server_vad: false,
         ..Default::default()
     };
+    (peer, provider, options)
+}
+
+#[tokio::test]
+async fn a_reported_event_is_a_system_message_answered_unless_silent() {
+    let (peer, provider, options) = setup(vec![
+        Frame::Server(json!({"type":"session.updated","session":{"id":"updated"}})),
+        system("Marc wrote to you."),
+        Frame::Client(json!({"type":"response.create"})),
+        system("Spotify was updated."),
+    ])
+    .await;
+    assert_eq!(provider.event_role(), "system");
+    let s = session();
     provider.connect(Arc::clone(&s), &options).await.unwrap();
     assert_eq!(
         s.provider_session_id.lock().unwrap().as_deref(),
@@ -73,6 +82,54 @@ async fn a_reported_event_is_a_system_message_answered_unless_silent() {
             silent,
         };
         provider.inject_text(&s, text, &event).await.unwrap();
+    }
+    provider.disconnect(&s).await.unwrap();
+    peer.finish().await.unwrap();
+}
+
+fn rejected() -> Frame {
+    Frame::Server(
+        json!({"type":"error","error":{"code":format!("invalid_{KEY}"),"message":format!("Rejected {KEY}")}}),
+    )
+}
+
+#[tokio::test]
+async fn a_rejected_session_does_not_echo_the_key() {
+    let (peer, provider, options) = setup(vec![rejected()]).await;
+    let failure = provider
+        .connect(session(), &options)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(failure.contains("Rejected") && !failure.contains(KEY));
+    peer.finish().await.unwrap();
+}
+
+#[tokio::test]
+async fn error_and_failed_response_callbacks_do_not_echo_the_key() {
+    let (peer, provider, options) = setup(vec![
+        Frame::Server(json!({"type":"session.updated"})),
+        rejected(),
+        Frame::Server(
+            json!({"type":"response.done","response":{"status":"failed","status_details":{
+                "error":{"type":format!("invalid_{KEY}"),"message":format!("Rejected {KEY}")}
+            }}}),
+        ),
+    ])
+    .await;
+    let (tx, mut rx) = mpsc::unbounded_channel();
+    provider.on_error(Arc::new(move |_, code, message| {
+        tx.send((code, message)).unwrap();
+    }));
+    let s = session();
+    provider.connect(Arc::clone(&s), &options).await.unwrap();
+    for _ in 0..2 {
+        let (code, message) = timeout(Duration::from_secs(3), rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(code.contains("invalid") && !code.contains(KEY));
+        assert!(message.contains("Rejected") && !message.contains(KEY));
     }
     provider.disconnect(&s).await.unwrap();
     peer.finish().await.unwrap();

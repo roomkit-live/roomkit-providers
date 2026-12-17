@@ -300,6 +300,7 @@ async fn handshake_rejection_redacts_key() {
         .unwrap_err()
         .to_string();
     assert!(error.contains("no_free_session") && !error.contains(KEY));
+    peer.finish().await.unwrap();
 }
 
 #[path = "realtime/closure.rs"]

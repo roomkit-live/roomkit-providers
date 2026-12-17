@@ -1,16 +1,31 @@
 //! Translate server events into RoomKit callbacks and track response requests.
-use super::Result;
+use super::{Result, Secrets};
 use crate::live::callbacks::Event;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use roomkit_realtime::TranscriptionRole::{Assistant, User};
 use serde_json::Value;
 
-#[derive(Default)]
 pub(super) struct Turn {
+    secrets: Secrets,
     pub(super) active: bool,
     pub(super) requested: bool,
 }
 impl Turn {
+    pub(super) fn new(secrets: Secrets) -> Self {
+        Self {
+            secrets,
+            active: false,
+            requested: false,
+        }
+    }
+
+    fn error(&self, code: &str, message: &str) -> Event {
+        Event::Error(
+            self.secrets.clean(code, 96),
+            self.secrets.clean(message, 512),
+        )
+    }
+
     pub(super) fn event(&mut self, v: &Value) -> Result<Option<Event>> {
         let field = |key: &str| {
             v.get(key)
@@ -44,42 +59,40 @@ impl Turn {
             }
             "error" => {
                 self.requested = false;
-                Event::Error(
+                self.error(
                     v.pointer("/error/code")
                         .and_then(Value::as_str)
-                        .unwrap_or("error")
-                        .into(),
+                        .unwrap_or("error"),
                     v.pointer("/error/message")
                         .and_then(Value::as_str)
-                        .unwrap_or("OpenAI Realtime error")
-                        .into(),
+                        .unwrap_or("OpenAI Realtime error"),
                 )
             }
             _ => return Ok(None),
         };
         Ok(Some(e))
     }
-}
 
-/// A failed response reports an error before the response-end callback.
-pub(super) fn response_error(v: &Value) -> Option<Event> {
-    if v.get("type")?.as_str()? != "response.done"
-        || v.pointer("/response/status")?.as_str()? != "failed"
-    {
-        return None;
+    /// A failed response reports an error before the response-end callback.
+    pub(super) fn response_error(&self, v: &Value) -> Option<Event> {
+        if v.get("type")?.as_str()? != "response.done"
+            || v.pointer("/response/status")?.as_str()? != "failed"
+        {
+            return None;
+        }
+        let code = v
+            .pointer("/response/status_details/error/code")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                v.pointer("/response/status_details/error/type")
+                    .and_then(Value::as_str)
+            })
+            .unwrap_or("unknown");
+        let message = v
+            .pointer("/response/status_details/error/message")
+            .and_then(Value::as_str)
+            .unwrap_or("Unknown error");
+        Some(self.error(code, message))
     }
-    let code = v
-        .pointer("/response/status_details/error/code")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            v.pointer("/response/status_details/error/type")
-                .and_then(Value::as_str)
-        })
-        .unwrap_or("unknown");
-    let message = v
-        .pointer("/response/status_details/error/message")
-        .and_then(Value::as_str)
-        .unwrap_or("Unknown error");
-    Some(Event::Error(code.into(), message.into()))
 }

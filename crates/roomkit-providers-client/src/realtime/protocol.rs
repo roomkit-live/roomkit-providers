@@ -91,7 +91,13 @@ pub async fn update_session(
         match event.get("type").and_then(Value::as_str) {
             Some("session.created") => created = id(),
             Some("session.updated") => return Ok((socket, id().or(created))),
-            Some("error") => return Err(reject(event.get("error").unwrap_or(&Value::Null))),
+            Some("error") => {
+                let error = reject(event.get("error").unwrap_or(&Value::Null));
+                // The session worker never takes ownership of a rejected socket.
+                let _closed =
+                    tokio::time::timeout(Duration::from_secs(1), socket.close(None)).await;
+                return Err(error);
+            }
             _ => {}
         }
     }
