@@ -31,24 +31,30 @@ fn provider() -> Result<Gemini, roomkit_ai::ProviderError> {
 }
 ```
 
-## Gemini 4 Live voice
+## Gemini Live voice
 
 Enable the `live` Cargo feature to use `live::GeminiLiveProvider` with a
 RoomKit `RealtimeVoiceChannel`. Construct the provider with
 `GeminiLiveProvider::new(GeminiLiveConfig::new(api_key))`. Each voice session
 opens its own authenticated WebSocket to the Gemini Developer API and waits
 for Google to acknowledge setup. The default model is `gemini-4-live`.
+To use [Gemini Live 1](https://aistudio.google.com/docs/models/gemini-live-1#upgrade-bidi)
+on the same `BidiGenerateContent` endpoint, set
+`config.model = "gemini-live-1".into();` before constructing the provider.
+The `models/` prefix is optional. The browser and headset examples accept
+`GEMINI_LIVE_MODEL=gemini-live-1`.
 
 Audio is mono PCM16 little-endian. RoomKit defaults to 16 kHz input and
 24 kHz output. The provider labels each input block with its configured rate.
 Server voice activity detection handles turn boundaries and spoken
 interruptions. The channel receives audio, transcripts, function calls and
-usage. Gemini 4 Live and both Gemini 3.8 Live variants receive a shared still
-and its accompanying question together in one user turn on the active socket.
+usage. Gemini Live 1, Gemini 4 Live and both Gemini 3.8 Live variants receive
+a photo and its accompanying question together in one user turn.
 Other models receive a video frame and then the prompt as realtime text once
 microphone audio has started. A silent photo adds visual context without
-requesting a reply. Silent text is a best-effort instruction while audio is
-streaming.
+requesting a reply. Gemini Live 1 also accepts silent text during microphone
+streaming with `turnComplete: false`. Other models receive a best-effort
+instruction to stay silent once audio starts.
 
 Register `on_input_preview` to display replaceable microphone captions. An empty
 snapshot clears the preview. Gemini 4 Live can send the first input transcript
@@ -59,10 +65,12 @@ It receives only microphone audio. The conversational session supplies the final
 transcript and handles tool calls. If transcription becomes unavailable,
 `on_error` reports `input_captions_unavailable` and the conversation continues.
 
-Google ends each connection after about ten minutes. The provider resumes the
-session over a new one, between two turns when Google announces the end. The
-session is `Connecting` meanwhile: microphone audio is kept for the new
-connection, up to 500 blocks, and other input waits for it. A reply or function
+Google [rotates connections](https://aistudio.google.com/docs/live-api/session-management#maximum-session-duration)
+after about an hour on Gemini Live 1 and Gemini 4 Live, and about ten minutes
+on earlier models. The provider resumes the session over a new socket between
+turns when Google announces the end. While the session is `Connecting`,
+the provider buffers up to 500 blocks of microphone audio. Other input
+waits for the new connection. A reply or function
 call that a lost connection interrupts is ended or cancelled, and its transcripts
 are finalized. If Google refuses to resume, a new session receives the history
 and the transcripts of the call. After five attempts without progress, or a close
@@ -73,12 +81,26 @@ forgets the beginning of a very long call.
 To continue an earlier conversation, pass recent messages in `provider_config.history`
 as an array of objects with a `role` (`user` or `assistant`) and a `text` field.
 After setup, these turns seed the session without starting a spoken response.
+Gemini Live 1 [accepts only user turns](https://aistudio.google.com/docs/live-api/capabilities#incremental-updates)
+on this endpoint. The provider prefixes earlier assistant replies with
+`[Assistant previously said]` and sends them as user context. This also applies
+to silent assistant text and to history replay after a refused resume.
+RoomKit callbacks retain the original speaker and transcript.
 A function call finalizes the available input transcript before tool observers run.
+
+For Gemini Live 1, `on_usage` and `VoiceSession::last_usage` include the
+[usage breakdown](https://aistudio.google.com/api-reference/live#LiveUsageMetadata)
+when Google reports it. The cached share (`cached_content_token_count`) is
+already part of `input_tokens`, and `thoughts_token_count` is part of
+`output_tokens`. The `prompt_tokens_details`, `cache_tokens_details` and
+`response_tokens_details` maps group counts by modality, such as `AUDIO` and `TEXT`.
 
 Set the voice and initial system instructions in the channel options.
 Pass `thinking_level` in the session’s `provider_config` to select `minimal`,
 `low`, `medium` or `high`. System instructions and tool declarations can be
-updated during a call. [Google Live API guide](https://aistudio.google.com/docs/live-api/capabilities)
+updated during a call. On Gemini Live 1 with `low`, `medium` or `high` thinking,
+[declare at least one function at setup](https://aistudio.google.com/docs/live-api/session-management#context-updates)
+if you plan to add or replace tools during the call.
 
 ## What it sends
 

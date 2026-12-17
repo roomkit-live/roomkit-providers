@@ -1,9 +1,10 @@
-//! Gemini 4 Live speech-to-speech sessions on the Gemini Developer API.
+//! Gemini Live speech-to-speech sessions on the Gemini Developer API.
 mod captions;
 mod config;
 mod input;
 mod resumption;
 mod turn;
+mod usage;
 mod wire;
 
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -140,7 +141,7 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                         _ => return None,
                     };
                     let text = message.get("text")?.as_str()?.trim();
-                    (!text.is_empty()).then(|| json!({"role":role,"parts":[{"text":text}]}))
+                    (!text.is_empty()).then(|| self.config.text_turn(role, text))
                 })
                 .collect::<Vec<_>>();
             let config = Arc::clone(&self.config);
@@ -193,9 +194,8 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                     retryable: false,
                 }));
             }
-            // An event's place (RFC §12.4): the system intent, which goes
-            // through `realtimeInput` as any text does, its marking saying
-            // what it is.
+            // An event uses the system intent (RFC §12.4). Its marker tells
+            // Gemini what it is when sent as user text.
             let (role, text) = match placed_intent(self, &options.role) {
                 "model" => ("model", text.to_owned()),
                 "assistant" if options.silent => ("model", text.to_owned()),
@@ -253,11 +253,7 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
     /// The 3.8 models read a `FunctionResponse`'s image parts (RFC §12.4;
     /// verified against the live API, 2026-12-09).
     fn supports_tool_result_images(&self) -> bool {
-        let model = self.config.model.as_str();
-        model
-            .strip_prefix("models/")
-            .unwrap_or(model)
-            .starts_with("gemini-3.8-live")
+        self.config.model_id().starts_with("gemini-3.8-live")
     }
     fn submit_tool_parts<'a>(
         &'a self,

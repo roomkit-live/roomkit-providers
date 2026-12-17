@@ -501,7 +501,7 @@ With `GEMINI_API_KEY` set in the server environment, start a Gemini 4 Live call 
 cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-gemini
 ```
 
-Open <http://127.0.0.1:8787/>, click **Start conversation** and allow microphone access. Speak into the microphone to hear Gemini’s response and see both sides of the transcript. The server defaults to `gemini-4-live` and keeps the API key on the server. Set `GEMINI_LIVE_MODEL` to override the model ID. Rust applications can use `GeminiLiveProvider` from the Gemini crate with the `live` feature. [Gemini crate guide](crates/roomkit-providers-gemini/README.md#gemini-4-live-voice)
+Open <http://127.0.0.1:8787/>, click **Start conversation** and allow microphone access. Speak into the microphone to hear Gemini’s response and see both sides of the transcript. The server defaults to `gemini-4-live` and keeps the API key on the server. To try **Gemini Live 1**, run the same command with `GEMINI_LIVE_MODEL=gemini-live-1`. Rust applications can use `GeminiLiveProvider` from the Gemini crate with the `live` feature. [Gemini crate guide](crates/roomkit-providers-gemini/README.md#gemini-live-voice)
 
 ### GPT-Live in the browser
 

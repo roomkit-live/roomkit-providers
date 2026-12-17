@@ -8,7 +8,7 @@ use std::fmt;
 #[derive(Clone)]
 pub struct GeminiLiveConfig {
     pub(super) api_key: String,
-    /// Model ID, optionally prefixed with `models/`.
+    /// Model ID, such as `gemini-live-1`, optionally prefixed with `models/`.
     pub model: String,
     /// Complete `BidiGenerateContent` WebSocket endpoint.
     pub base_url: String,
@@ -31,8 +31,16 @@ impl GeminiLiveConfig {
         roomkit_providers_client::Secrets::of([self.api_key.clone()]).clean(message, 512)
     }
 
+    pub(super) fn model_id(&self) -> &str {
+        self.model.strip_prefix("models/").unwrap_or(&self.model)
+    }
+
+    pub(super) fn is_live_1(&self) -> bool {
+        self.model_id() == "gemini-live-1"
+    }
+
     pub(super) fn url(&self) -> Result<reqwest::Url> {
-        let model = self.model.strip_prefix("models/").unwrap_or(&self.model);
+        let model = self.model_id();
         if self.api_key.trim().is_empty() || model.trim().is_empty() || model.contains('/') {
             return Err("Gemini Live requires an API key and model ID".into());
         }
@@ -77,12 +85,11 @@ impl GeminiLiveConfig {
             options.tools.as_deref(),
             false,
         )?;
-        let model = self.model.strip_prefix("models/").unwrap_or(&self.model);
-        setup.insert("model".into(), json!(format!("models/{model}")));
+        setup.insert("model".into(), json!(format!("models/{}", self.model_id())));
         setup.insert("generationConfig".into(), generation.into());
         setup.insert("inputAudioTranscription".into(), json!({}));
         setup.insert("outputAudioTranscription".into(), json!({}));
-        // Without them Google ends a call after ten to fifteen minutes.
+        // Resume across socket rotations and compress long conversations.
         setup.insert("sessionResumption".into(), json!({}));
         setup.insert(
             "contextWindowCompression".into(),

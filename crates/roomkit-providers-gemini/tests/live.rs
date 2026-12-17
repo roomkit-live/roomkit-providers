@@ -43,8 +43,19 @@ fn provider(url: String) -> GeminiLiveProvider {
     GeminiLiveProvider::new(config).unwrap()
 }
 
+fn provider_for(url: String, model: &str) -> GeminiLiveProvider {
+    let mut config = GeminiLiveConfig::new("test-key");
+    config.base_url = url;
+    model.clone_into(&mut config.model);
+    GeminiLiveProvider::new(config).unwrap()
+}
+
 fn setup() -> Value {
-    json!({"setup":{"model":"models/gemini-4-live","generationConfig":{"responseModalities":["AUDIO"]},
+    setup_for("models/gemini-4-live")
+}
+
+fn setup_for(model: &str) -> Value {
+    json!({"setup":{"model":model,"generationConfig":{"responseModalities":["AUDIO"]},
         "inputAudioTranscription":{}, "outputAudioTranscription":{},
         "sessionResumption":{}, "contextWindowCompression":{"slidingWindow":{}}}})
 }
@@ -348,6 +359,7 @@ fn only_the_3_8_models_take_a_result_s_images() {
         ("gemini-3.8-live", true),
         ("models/gemini-3.8-live-extended-thinking", true),
         ("gemini-4-live", false),
+        ("gemini-live-1", false),
         ("gemini-2.5-flash-native-audio-preview-12-2025", false),
     ] {
         let mut config = GeminiLiveConfig::new("test-key");
@@ -496,16 +508,27 @@ async fn silent_image_context_and_usage_reach_the_same_session() {
 
 #[path = "live/captions.rs"]
 mod captions;
+#[path = "live/live_1.rs"]
+mod live_1;
 #[path = "live/resumption.rs"]
 mod resumption;
 
 #[tokio::test]
 async fn shares_image_bytes_and_a_question_between_microphone_frames() {
+    share_image("models/gemini-4-live").await;
+}
+
+#[tokio::test]
+async fn live_1_keeps_a_photo_and_its_question_together_during_audio() {
+    share_image("models/gemini-live-1").await;
+}
+
+async fn share_image(model: &str) {
     use roomkit_realtime::InjectImageOptions;
     let audio =
         json!({"realtimeInput":{"audio":{"mimeType":"audio/pcm;rate=16000","data":"AQA="}}});
     let peer = WebSocketPeer::serving(vec![
-        Frame::Client(setup()),
+        Frame::Client(setup_for(model)),
         Frame::Server(json!({"setupComplete":{}})),
         Frame::Client(audio.clone()),
         Frame::Client(json!({"clientContent":{"turns":[{"role":"user","parts":[
@@ -518,7 +541,7 @@ async fn shares_image_bytes_and_a_question_between_microphone_frames() {
         Frame::ClientClose(None),
     ])
     .await;
-    let p = provider(peer.url());
+    let p = provider_for(peer.url(), model);
     let s = session();
     let pcm = Bytes::from_static(&[1, 0]);
     p.connect(Arc::clone(&s), &ConnectOptions::default())

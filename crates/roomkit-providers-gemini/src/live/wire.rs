@@ -176,9 +176,7 @@ impl Protocol for Wire {
                 if let super::input::Input::Text { role, text, .. } = &input {
                     self.resumption.said(role, text);
                 }
-                return input
-                    .write(socket, self.audio_started, &self.config.model)
-                    .await;
+                return input.write(socket, self.audio_started, &self.config).await;
             }
             Action::Audio(value) => {
                 self.audio_started = true;
@@ -267,16 +265,7 @@ impl Protocol for Wire {
             }
         }
         if let Some(meta) = value.get("usageMetadata").and_then(Value::as_object) {
-            let tokens = |field| meta.get(field).and_then(Value::as_u64).unwrap_or_default();
-            let usage = roomkit::model::Metadata::from_iter([
-                ("input_tokens".into(), json!(tokens("promptTokenCount"))),
-                (
-                    "output_tokens".into(),
-                    json!(
-                        tokens("responseTokenCount").saturating_add(tokens("thoughtsTokenCount"))
-                    ),
-                ),
-            ]);
+            let usage = super::usage::report(meta, self.config.is_live_1());
             session.set_last_usage(usage.clone());
             events.push(Event::Usage(usage));
         }

@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Rust [Gemini Live provider](crates/roomkit-providers-gemini/README.md#gemini-live-voice)
+  supports `gemini-live-1` with labeled assistant history, silent text and
+  photos during calls, and a breakdown of cached tokens by modality.
+
 - The Rust ONNX video filter can now track individual objects across frames. Use `--track` in the webcam example to see numbered boxes and receive one `object_track` event per new track.
 
 - The Rust [ONNX object detector](crates/roomkit-providers-object-detection/README.md) adds YOLO26n and RF-DETR Nano presets to the webcam preview and emits category appearances through RoomKit.

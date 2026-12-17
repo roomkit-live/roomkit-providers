@@ -204,6 +204,51 @@ async fn a_refused_handle_starts_again_from_what_was_said() {
     peer.finish().await.unwrap();
 }
 
+#[tokio::test]
+async fn live_1_replays_both_speakers_as_user_context_only_after_a_refused_handle() {
+    let setup = setup_for("models/gemini-live-1");
+    let refused = with(
+        setup.clone(),
+        "sessionResumption",
+        json!({"handle":"expired"}),
+    );
+    let peer = WebSocketPeer::serving_sockets(vec![
+        vec![
+            Frame::Client(setup.clone()),
+            complete(),
+            handle("expired"),
+            content(&json!({"inputTranscription":{"text":"Salut"}})),
+            content(&json!({"outputTranscription":{"text":"Bonjour !"},"turnComplete":true})),
+            closing(1001),
+        ],
+        vec![Frame::Client(refused), closing(1008)],
+        vec![
+            Frame::Client(setup),
+            complete(),
+            Frame::Client(json!({"clientContent":{"turns":[
+                {"role":"user","parts":[{"text":"Salut"}]},
+                {"role":"user","parts":[{"text":"[Assistant previously said] Bonjour !"}]}
+            ],"turnComplete":false}})),
+            content(&json!({"inputTranscription":{"text":"Encore","finished":true}})),
+            Frame::ClientClose(None),
+        ],
+    ])
+    .await;
+    let p = provider_for(peer.url(), "gemini-live-1");
+    let mut events = observe(&p);
+    let s = call(&p).await;
+    for expected in [
+        json!(["user", "Salut"]),
+        json!(["assistant", "Bonjour !"]),
+        json!("response_end"),
+        json!(["user", "Encore"]),
+    ] {
+        assert_eq!(recv(&mut events).await, expected);
+    }
+    p.disconnect(&s).await.unwrap();
+    peer.finish().await.unwrap();
+}
+
 /// A code Google would give again ends the call, its last words told first.
 #[tokio::test]
 async fn a_refused_session_ends_after_its_last_words() {

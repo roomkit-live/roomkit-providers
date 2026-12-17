@@ -1,5 +1,4 @@
-//! What a session needs to go on over another socket. Google ends each
-//! connection after about ten minutes, and resumes the session from a handle.
+//! Resume a Gemini Live session from a handle when Google rotates its socket.
 use super::{GeminiLiveConfig, Result, wire};
 use roomkit_providers_client::realtime::{Reopening, Socket};
 use serde_json::{Value, json};
@@ -57,8 +56,7 @@ impl Resumption {
     }
 
     pub(super) fn said(&mut self, role: &str, text: &str) {
-        self.history
-            .push(json!({"role":role,"parts":[{"text":text}]}));
+        self.history.push(self.config.text_turn(role, text));
     }
 
     /// Keeps the instructions and tools a `contextUpdate` replaced.
