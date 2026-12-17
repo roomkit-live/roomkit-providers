@@ -19,100 +19,10 @@ from roomkit.models import (
 from roomkit.providers.whatsapp import WhatsAppProvider
 from roomkit.sources import BaseSourceProvider, EmitCallback, SourceStatus
 
-from ..._native import _WhatsAppIncomingText as IncomingText
 from ..._native import _WhatsAppPendingText as PendingText
 from ..._native import _WhatsAppSession as Session
+from . import _delivery, _messages, _targets
 from .device import WhatsAppDevice
-
-
-def _inbound(channel_id: str, message: IncomingText) -> InboundMessage:
-    button = message.button_reply
-    context = {}
-    if message.is_group:
-        context = {
-            "mentioned_jids": message.mentioned_jids,
-            "mentions_self": message.mentions_self,
-            "quoted_message_id": message.quoted_message_id,
-            "quoted_sender_jid": message.quoted_sender_jid,
-            "is_reply_to_assistant": message.is_reply_to_assistant,
-        }
-        if message.media_kind:
-            context["group_media"] = message.media_kind
-    elif kind := getattr(message, "media_kind", None):
-        context["private_media"] = kind
-    return InboundMessage(
-        channel_id=channel_id,
-        sender_id=message.sender_id,
-        external_id=message.message_id,
-        provider_message_id=message.message_id,
-        idempotency_key=f"{message.chat_jid}:{message.raw_jid}:{message.message_id}",
-        content=TextContent(body=message.body),
-        metadata={
-            "raw_jid": message.raw_jid,
-            "chat_jid": message.chat_jid,
-            "chat_id": message.chat_jid.partition("@")[0],
-            "group_jid": message.chat_jid if message.is_group else "",
-            "is_from_me": message.is_from_me,
-            "is_group": message.is_group,
-            "is_offline": message.is_offline,
-            **context,
-            **({"poll_id": message.poll_id} if message.poll_id else {}),
-            **({"button_message_id": button[0], "callback_data": button[1]} if button else {}),
-            "push_name": message.push_name,
-            "timestamp": str(message.timestamp),
-        },
-    )
-
-
-def _refuse(reason: str) -> ProviderResult:
-    return ProviderResult(success=False, error=reason, metadata={"retryable": False})
-
-
-def _buttons(content: RichContent) -> list[tuple[str, str, str]]:
-    """Read RoomKit quick replies, Telegram-style links and postbacks."""
-    buttons: list[tuple[str, str, str]] = []
-    for button in content.buttons:
-        label = button.get("text", button.get("label"))
-        if "url" in button:
-            if (
-                button.get("type", "url") != "url"
-                or {"callback_data", "payload", "id"} & button.keys()
-            ):
-                raise ValueError("Ambiguous link button")
-            kind, data = "url", button["url"]
-        elif button.get("type", "postback") == "postback":
-            kind = "reply"
-            data = button.get("callback_data", button.get("payload", button.get("id")))
-        else:
-            raise ValueError("Unsupported button")
-        if not isinstance(label, str) or not isinstance(data, str):
-            raise ValueError("Missing button label or action")
-        buttons.append((label, kind, data))
-    buttons.extend((text, "reply", text) for text in content.quick_replies)
-    return buttons
-
-
-async def _await_send(
-    pending: PendingText, stopped: Callable[[], bool] | None = None, *, deadline: float = 35
-) -> ProviderResult:
-    try:
-        async with asyncio.timeout(deadline):
-            while (outcome := pending.poll()) is None:  # noqa: ASYNC110 - native worker
-                if stopped is not None and stopped():
-                    return _refuse("whatsapp_unconfirmed")
-                await asyncio.sleep(0.02)
-    except TimeoutError:
-        return _refuse("whatsapp_unconfirmed")
-    finally:
-        pending.cancel()
-    status, message_id = outcome
-    if not message_id or status not in ("acknowledged", "acknowledged_partial"):
-        return _refuse(f"whatsapp_{status}")
-    return ProviderResult(
-        success=True,
-        provider_message_id=message_id,
-        metadata={"sent_message_ids": [message_id], "status": status},
-    )
 
 
 class WhatsAppPersonalSourceProvider(BaseSourceProvider):
@@ -213,7 +123,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
                 if self.status != SourceStatus.CONNECTED:
                     self._set_status(SourceStatus.CONNECTED)
                 if message := session.read_text():
-                    await emit(_inbound(self.channel_id, message))
+                    await emit(_messages.inbound(self.channel_id, message))
                     self._record_message()
                     continue
             elif state == "reconnecting":
@@ -236,17 +146,17 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
     async def send_text(self, to: str, body: str) -> ProviderResult:
         """Submit one text and wait for WhatsApp's matching server acknowledgement."""
         if not body.strip():
-            return _refuse("empty_message")
+            return _delivery.refuse("empty_message")
         session = self._session
         if session is None or self.status != SourceStatus.CONNECTED or self._should_stop():
-            return _refuse("whatsapp_disconnected")
+            return _delivery.refuse("whatsapp_disconnected")
         try:
             pending = session.send_text(to, body)
         except ValueError:
-            return _refuse("invalid_recipient")
+            return _delivery.refuse("invalid_recipient")
         except RuntimeError:
-            return _refuse("whatsapp_unavailable")
-        return await _await_send(
+            return _delivery.refuse("whatsapp_unavailable")
+        return await _delivery.await_send(
             pending, lambda: self._session is not session or self._should_stop()
         )
 
@@ -262,40 +172,22 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             or not 0 < len(pcm) <= 240 * sample_rate
             or len(pcm) % 2
         ):
-            return _refuse("invalid_content")
+            return _delivery.refuse("invalid_content")
         return await self._action(
             lambda session: session.send_voice_note(to, pcm, sample_rate),
             self_only=False,
             deadline=60,
         )
 
-    def _group_target(self, message: InboundMessage) -> tuple[str, str, str] | None:
-        metadata = message.metadata
-        group = metadata.get("group_jid")
-        sender = metadata.get("raw_jid")
-        mid = message.provider_message_id
-        if (
-            not self._groups
-            or message.channel_id != self.channel_id
-            or metadata.get("is_group") is not True
-            or (
-                metadata.get("is_from_me") is not False
-                and not (
-                    self._own_group_messages
-                    and metadata.get("is_from_me") is True
-                    and message.sender_id == f"+{self._device.account}"
-                )
-            )
-            or not isinstance(group, str)
-            or not group
-            or group != metadata.get("chat_jid")
-            or not isinstance(sender, str)
-            or not sender
-            or not mid
-            or not isinstance(message.content, TextContent)
-        ):
+    def _group_target(self, message: InboundMessage) -> _targets.Target | None:
+        if not self._groups:
             return None
-        return group, sender, mid
+        return _targets.group(
+            message,
+            self.channel_id,
+            own_group_messages=self._own_group_messages,
+            account=self._device.account,
+        )
 
     async def download_group_media(self, message: InboundMessage) -> bytes:
         """Fetch a recent, live group photo (JPEG) or voice note (16 kHz mono PCM16LE).
@@ -308,46 +200,24 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             raise ValueError("Unavailable WhatsApp group attachment")
         return await self._download(message, target, private=False)
 
-    def _private_target(self, message: InboundMessage) -> tuple[str, str, str] | None:
-        metadata = message.metadata
-        chat, sender = metadata.get("chat_jid"), metadata.get("raw_jid")
-        mid = message.provider_message_id
-        if (
-            message.channel_id != self.channel_id
-            or metadata.get("is_offline") is not False
-            or any(key in metadata for key in ("poll_id", "button_message_id", "callback_data"))
-            or metadata.get("is_group") is not False
-            or metadata.get("is_from_me") is not False
-            or metadata.get("group_jid") != ""
-            or "group_media" in metadata
-            or not isinstance(chat, str)
-            or not chat.endswith(("@lid", "@s.whatsapp.net"))
-            or not isinstance(sender, str)
-            or not sender.endswith(("@lid", "@s.whatsapp.net"))
-            or not mid
-            or not isinstance(message.content, TextContent)
-        ):
-            return None
-        return chat, sender, mid
-
     async def react_to_private(self, message: InboundMessage, emoji: str) -> ProviderResult:
         """React to a recent incoming private message. An empty emoji removes it."""
-        target = self._private_target(message)
+        target = _targets.private(message, self.channel_id)
         if target is None:
-            return _refuse("invalid_quote")
+            return _delivery.refuse("invalid_quote")
         return await self._action(
             lambda session: session.react_to_private(*target, emoji), self_only=False
         )
 
     async def download_private_media(self, message: InboundMessage) -> bytes:
         """Fetch an authorized incoming private JPEG or voice note (16 kHz mono PCM16LE)."""
-        target = self._private_target(message)
+        target = _targets.private(message, self.channel_id)
         if not self._private_media or target is None:
             raise ValueError("Unavailable WhatsApp private attachment")
         return await self._download(message, target, private=True)
 
     async def _download(
-        self, message: InboundMessage, target: tuple[str, str, str], *, private: bool
+        self, message: InboundMessage, target: _targets.Target, *, private: bool
     ) -> bytes:
         session = self._session
         kind = message.metadata.get("private_media" if private else "group_media")
@@ -380,7 +250,7 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         """React to a recent group text. An empty emoji removes the reaction."""
         target = self._group_target(message)
         if target is None:
-            return _refuse("invalid_quote")
+            return _delivery.refuse("invalid_quote")
         return await self._action(
             lambda session: session.react_to_group(*target, emoji), self_only=False
         )
@@ -389,9 +259,9 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         """Quote a recently received group text in its original group."""
         target = self._group_target(message)
         if target is None:
-            return _refuse("invalid_quote")
+            return _delivery.refuse("invalid_quote")
         if not body.strip():
-            return _refuse("empty_message")
+            return _delivery.refuse("empty_message")
         return await self._action(
             lambda session: session.reply_text(*target, body), self_only=False
         )
@@ -402,9 +272,9 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
         if not content.buttons and not content.quick_replies:
             return await self.send_text(to, body)
         try:
-            buttons = _buttons(content)
+            buttons = _messages.buttons(content)
         except ValueError:
-            return _refuse("unsupported_button")
+            return _delivery.refuse("unsupported_button")
         return await self._action(
             lambda session: session.send_buttons(to, body, buttons), self_only=False
         )
@@ -473,16 +343,16 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             or self.status != SourceStatus.CONNECTED
             or self._should_stop()
         ):
-            return _refuse("whatsapp_unavailable")
+            return _delivery.refuse("whatsapp_unavailable")
         try:
             if session.account != self._device._linked_account():
-                return _refuse("whatsapp_unavailable")
+                return _delivery.refuse("whatsapp_unavailable")
             pending = submit(session)
         except ValueError:
-            return _refuse("invalid_content")
+            return _delivery.refuse("invalid_content")
         except (RuntimeError, OSError):
-            return _refuse("whatsapp_unavailable")
-        return await _await_send(
+            return _delivery.refuse("whatsapp_unavailable")
+        return await _delivery.await_send(
             pending, lambda: self._session is not session or self._should_stop(), deadline=deadline
         )
 
@@ -524,4 +394,4 @@ class WhatsAppPersonalProvider(WhatsAppProvider):
             return await self._source.send_rich(to, content)
         if isinstance(content, TextContent):
             return await self._source.send_text(to, content.body)
-        return _refuse("unsupported_content")
+        return _delivery.refuse("unsupported_content")

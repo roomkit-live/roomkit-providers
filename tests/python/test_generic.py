@@ -120,6 +120,9 @@ SHARED_MODULES = {
     # The linked device and its session serve both the text and voice providers.
     "python/roomkit_providers/whatsapp/__init__.py",
     "python/roomkit_providers/whatsapp/personal/__init__.py",
+    "python/roomkit_providers/whatsapp/personal/_delivery.py",
+    "python/roomkit_providers/whatsapp/personal/_messages.py",
+    "python/roomkit_providers/whatsapp/personal/_targets.py",
     "python/roomkit_providers/whatsapp/personal/device.py",
     "python/roomkit_providers/whatsapp/personal/text.py",
     "python/roomkit_providers/whatsapp/personal/voice.py",

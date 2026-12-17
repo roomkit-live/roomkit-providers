@@ -15,6 +15,7 @@ import segno
 from roomkit.models import ProviderResult
 
 from ..._native import _WhatsAppSession as Session
+from . import _delivery
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -177,30 +178,28 @@ class WhatsAppDevice:
         The host can revoke its approval while the device reconnects. Recheck
         immediately before passing the exact approved text to the SDK.
         """
-        from .text import _await_send, _refuse
-
         if not re.fullmatch(r"\+[1-9][0-9]{1,14}", to):
-            return _refuse("invalid_recipient")
+            return _delivery.refuse("invalid_recipient")
         if not body.strip():
-            return _refuse("empty_message")
+            return _delivery.refuse("empty_message")
         if can_send is not None and not can_send():
-            return _refuse("access_ended")
+            return _delivery.refuse("access_ended")
         try:
             session = self.connect()
         except (OSError, ValueError, RuntimeError):
-            return _refuse("whatsapp_unavailable")
+            return _delivery.refuse("whatsapp_unavailable")
         try:
             async with asyncio.timeout(45):
                 while session.state == "connecting":  # noqa: ASYNC110 - native worker
                     await asyncio.sleep(0.05)
             if session.state != "ready" or session.account != self._linked_account():
-                return _refuse("whatsapp_disconnected")
+                return _delivery.refuse("whatsapp_disconnected")
             if can_send is not None and not can_send():
-                return _refuse("access_ended")
+                return _delivery.refuse("access_ended")
             pending = session.send_text_once(to, body)
-            return await _await_send(pending)
+            return await _delivery.await_send(pending)
         except (OSError, ValueError, RuntimeError, TimeoutError):
-            return _refuse("whatsapp_unavailable")
+            return _delivery.refuse("whatsapp_unavailable")
         finally:
             session.close()
             # Once acknowledged, a slow SQLite flush doesn't undo the send.
