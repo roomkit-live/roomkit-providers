@@ -60,6 +60,11 @@ identifies live photos and voice notes. After authorizing a request, call
 cancels pending work. The session keeps encrypted references in its
 bounded quote history and never follows a sender-provided URL.
 
+For a live incoming private message, authorize the sender and pass the
+original chat, sender and message ID to `session.react_to_private` with
+an emoji or an empty string to remove it. Only recent messages read from
+that session are eligible. Neither self-chat nor groups are required.
+
 Enable `TextOptions::private_media` separately to receive live one-to-one
 photos and voice notes from other users. Check the account and sender
 before calling `session.download_private_media(chat, sender, id, kind)`.

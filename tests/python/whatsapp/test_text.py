@@ -1074,3 +1074,33 @@ async def test_disabled_private_download_never_reaches_session(running):
     with pytest.raises(ValueError):
         await source.download_private_media(msg)
     peer.download_private_media.assert_not_called()
+
+
+async def test_private_reactions_bind_to_incoming_chat_and_sender_without_self_chat(running):
+    source, peer, emit = running
+    peer.react_to_private = Mock(return_value=peer.pending)
+    peer.inbox.append(message(LID))
+    await until(lambda: emit.await_count == 1)
+    original = emit.await_args.args[0]
+    for changes in (
+        {"is_from_me": True},
+        {"is_offline": True},
+        {"is_group": True},
+        {"chat_jid": GROUP},
+        {"group_jid": GROUP},
+        {"raw_jid": ""},
+        {"button_message_id": "id"},
+        {"callback_data": "0"},
+        {"poll_id": "poll"},
+    ):
+        altered = original.model_copy(update={"metadata": {**original.metadata, **changes}})
+        assert not (await source.react_to_private(altered, "👀")).success
+    other = original.model_copy(update={"channel_id": "another"})
+    assert not (await source.react_to_private(other, "👀")).success
+    peer.react_to_private.assert_not_called()
+    for emoji in ("👀", ""):
+        assert (await source.react_to_private(original, emoji)).success
+    assert peer.react_to_private.call_args_list == [
+        call(LID, LID, "WA-IN", "👀"),
+        call(LID, LID, "WA-IN", ""),
+    ]

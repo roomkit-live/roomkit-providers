@@ -330,6 +330,11 @@ mod tests {
         let who = &item.raw_jid;
         let id = &item.message_id;
         assert!(endpoint.quotes.find(chat, who, id).is_none());
+        assert!(
+            endpoint
+                .react_to_private(chat, who, id, "👀".into())
+                .is_ok()
+        );
         assert!(endpoint.download(false, chat, who, id, "photo").is_err());
         assert!(
             endpoint

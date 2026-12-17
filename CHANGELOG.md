@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal can [react to a live incoming private message](guide/whatsapp-personal/python.md#private-reactions)
+  with `react_to_private` and remove the reaction by passing an empty emoji.
+
 - WhatsApp Personal adds [incoming private photos and voice notes](guide/whatsapp-personal/python.md#private-attachments).
   Enable `private_media` separately from groups and explicitly request each
   download after authorizing the sender.

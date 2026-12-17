@@ -289,14 +289,14 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             raise ValueError("Unavailable WhatsApp group attachment")
         return await self._download(message, target, private=False)
 
-    async def download_private_media(self, message: InboundMessage) -> bytes:
-        """Fetch an authorized incoming private JPEG or voice note (16 kHz mono PCM16LE)."""
+    def _private_target(self, message: InboundMessage) -> tuple[str, str, str] | None:
         meta = message.metadata
         chat, sender = meta.get("chat_jid"), meta.get("raw_jid")
         mid = message.provider_message_id
         if (
-            not self._private_media
-            or message.channel_id != self.channel_id
+            message.channel_id != self.channel_id
+            or meta.get("is_offline") is not False
+            or any(key in meta for key in ("poll_id", "button_message_id", "callback_data"))
             or meta.get("is_group") is not False
             or meta.get("is_from_me") is not False
             or meta.get("group_jid") != ""
@@ -308,8 +308,24 @@ class WhatsAppPersonalSourceProvider(BaseSourceProvider):
             or not mid
             or not isinstance(message.content, TextContent)
         ):
+            return None
+        return chat, sender, mid
+
+    async def react_to_private(self, message: InboundMessage, emoji: str) -> ProviderResult:
+        """React to a recent incoming private message. An empty emoji removes it."""
+        target = self._private_target(message)
+        if target is None:
+            return _refuse("invalid_quote")
+        return await self._action(
+            lambda session: session.react_to_private(*target, emoji), self_only=False
+        )
+
+    async def download_private_media(self, message: InboundMessage) -> bytes:
+        """Fetch an authorized incoming private JPEG or voice note (16 kHz mono PCM16LE)."""
+        target = self._private_target(message)
+        if not self._private_media or target is None:
             raise ValueError("Unavailable WhatsApp private attachment")
-        return await self._download(message, (chat, sender, mid), private=True)
+        return await self._download(message, target, private=True)
 
     async def _download(
         self, message: InboundMessage, target: tuple[str, str, str], *, private: bool

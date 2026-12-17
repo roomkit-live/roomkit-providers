@@ -806,6 +806,20 @@ impl Session {
         self.messaging()?.react_to_group(chat, sender, id, emoji)
     }
 
+    /// React to a recently read, live inbound private message. An empty emoji removes it.
+    ///
+    /// # Errors
+    /// Returns an error for an unknown message, invalid reaction or unavailable service.
+    pub fn react_to_private(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        emoji: String,
+    ) -> Result<PendingText, Error> {
+        self.messaging()?.react_to_private(chat, sender, id, emoji)
+    }
+
     /// React to a message in the linked account's own chat.
     ///
     /// # Errors

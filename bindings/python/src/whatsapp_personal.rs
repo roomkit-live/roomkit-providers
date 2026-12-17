@@ -318,6 +318,18 @@ impl Session {
             .map(PendingText)
             .map_err(to_python)
     }
+    fn react_to_private(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        emoji: String,
+    ) -> PyResult<PendingText> {
+        self.0
+            .react_to_private(chat, sender, id, emoji)
+            .map(PendingText)
+            .map_err(to_python)
+    }
     fn react_to_self(&self, id: &str, emoji: String) -> PyResult<PendingText> {
         self.0
             .react_to_self(id, emoji)

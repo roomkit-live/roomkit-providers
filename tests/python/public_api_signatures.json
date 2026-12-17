@@ -1106,6 +1106,7 @@
     "last_typing_route": ["property"],
     "name": ["property"],
     "react_to_group": ["async def", "message", "emoji"],
+    "react_to_private": ["async def", "message", "emoji"],
     "react_to_self": ["async def", "message_id", "emoji"],
     "reply_text": ["async def", "message", "body"],
     "send_rich": ["async def", "to", "content"],

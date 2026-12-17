@@ -162,7 +162,7 @@ impl Quotes {
             from_me: text.is_from_me,
             id: text.message_id.clone(),
             text: if !text.is_group {
-                // Private entries only authorize downloads. Never cache captions.
+                // Keep only routing and optional attachment references for private messages.
                 String::new()
             } else if text.body.is_empty() {
                 match text.media_kind() {
@@ -270,6 +270,64 @@ mod tests {
     }
 
     #[test]
+    fn private_reactions_require_a_live_incoming_message_from_this_session() {
+        use crate::text::Interaction;
+        let (endpoint, service) = open(TextOptions::default());
+        let receive = |offline, own| {
+            let mut text = incoming(
+                &received(direct(), Message::text("private")),
+                &service.inbox,
+            )
+            .unwrap();
+            text.is_offline = offline;
+            text.is_from_me = own;
+            service.inbox.incoming.try_send(text).unwrap();
+            endpoint.read().unwrap().unwrap()
+        };
+        for (offline, own) in [(true, false), (false, true)] {
+            let text = receive(offline, own);
+            assert!(
+                endpoint
+                    .react_to_private(&text.chat_jid, &text.raw_jid, "WA1", "👀".into())
+                    .is_err()
+            );
+        }
+        let text = receive(false, false);
+        let chat = text.chat_jid.as_str();
+        let sender = text.raw_jid.as_str();
+        let react = |chat, sender, id, emoji: &str| {
+            endpoint.react_to_private(chat, sender, id, emoji.to_owned())
+        };
+        assert!(react(GROUP, sender, "WA1", "👀").is_err());
+        assert!(react(MEMBER, sender, "WA1", "👀").is_err());
+        assert!(react(chat, MEMBER, "WA1", "👀").is_err());
+        assert!(react(chat, sender, "wrong", "👀").is_err());
+        assert!(react(chat, sender, "WA1", "two words").is_err());
+        assert!(
+            endpoint
+                .react_to_group(chat, sender, "WA1", "👀".into())
+                .is_err()
+        );
+        for expected in ["👀", ""] {
+            let _pending = react(chat, sender, "WA1", expected).unwrap();
+            let request = service.requests.try_recv().unwrap();
+            let Outgoing::Interaction(Interaction::Reaction {
+                target: Some(target),
+                id,
+                emoji,
+            }) = request.content
+            else {
+                panic!("expected a private reaction")
+            };
+            assert_eq!(target.chat.to_string(), chat);
+            assert_eq!(target.sender.to_string(), sender);
+            assert!(!target.from_me);
+            assert_eq!(id.as_str(), "WA1");
+            assert_eq!(emoji, expected);
+        }
+    }
+
+    #[test]
     fn group_reactions_require_the_original_chat_participant_and_id() {
         use crate::text::Interaction;
 
@@ -300,7 +358,7 @@ mod tests {
                 let _pending = react(GROUP, author, "WA1", expected).unwrap();
                 let request = service.requests.try_recv().unwrap();
                 let Outgoing::Interaction(Interaction::Reaction {
-                    group: Some(target),
+                    target: Some(target),
                     id,
                     emoji,
                 }) = request.content

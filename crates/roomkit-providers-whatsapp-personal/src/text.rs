@@ -11,7 +11,7 @@ pub use buttons::ButtonAction;
 use buttons::{Buttons, Cards};
 pub use context::GroupContext;
 use context::{GroupReplies, Quote, Quotes};
-use interaction::{ActivePoll, GroupTarget, Interaction};
+use interaction::{ActivePoll, Interaction, ReactionTarget};
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex, OnceLock, Weak},
@@ -536,6 +536,7 @@ pub(super) struct Endpoint {
     groups: bool,
     quotes: Quotes,
     private_media: Quotes,
+    private_texts: Quotes,
     downloads: Sender<media::Request>,
     self_chat: bool,
     client: Arc<OnceLock<Weak<Client>>>,
@@ -636,6 +637,7 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
             groups: options.groups,
             quotes: Quotes::default(),
             private_media: Quotes::default(),
+            private_texts: Quotes::default(),
             downloads,
             self_chat: options.self_chat,
             client: Arc::clone(&client),
@@ -693,8 +695,16 @@ impl Endpoint {
             Ok(text) => {
                 if text.is_group {
                     self.quotes.remember(&text);
-                } else if text.media.is_some() {
-                    self.private_media.remember(&text);
+                } else if !text.is_from_me
+                    && !text.is_offline
+                    && text.button_reply.is_none()
+                    && text.poll_id.is_none()
+                {
+                    if text.media.is_some() {
+                        self.private_media.remember(&text);
+                    } else {
+                        self.private_texts.remember(&text);
+                    }
                 }
                 Ok(Some(text))
             }
@@ -746,10 +756,39 @@ impl Endpoint {
         emoji: String,
     ) -> Result<PendingText, Error> {
         let (chat, quote) = self.group_quote(chat, sender, id)?;
-        let target = GroupTarget {
+        self.react_to_message(chat, sender, id, emoji, quote.from_me)
+    }
+
+    pub(super) fn react_to_private(
+        &self,
+        chat: &str,
+        sender: &str,
+        id: &str,
+        emoji: String,
+    ) -> Result<PendingText, Error> {
+        // A number and its LID may differ. Only use the pair authenticated by
+        // the SDK and read in this session, never a caller-supplied recipient.
+        if self.private_texts.find(chat, sender, id).is_none()
+            && self.private_media.find(chat, sender, id).is_none()
+        {
+            return Err(Error::Invalid("Unknown private WhatsApp message"));
+        }
+        let chat = user_address(chat).ok_or(Error::Invalid("Invalid private WhatsApp chat"))?;
+        self.react_to_message(chat, sender, id, emoji, false)
+    }
+
+    fn react_to_message(
+        &self,
+        chat: Jid,
+        sender: &str,
+        id: &str,
+        emoji: String,
+        from_me: bool,
+    ) -> Result<PendingText, Error> {
+        let target = ReactionTarget {
             chat,
             sender: user_address(sender).ok_or(Error::Invalid("Invalid WhatsApp participant"))?,
-            from_me: quote.from_me,
+            from_me,
         };
         let action = Interaction::reaction(id, emoji, Some(target))?;
         let (request, pending) = Request::prepare(Outgoing::Interaction(action));
@@ -1669,10 +1708,13 @@ mod tests {
             }
             session.close();
         };
-        timeout(Duration::from_secs(5), async {
-            let (done, ()) = tokio::join!(drive, exercise);
-            done.unwrap();
-        })
+        timeout(
+            Duration::from_secs(5),
+            Box::pin(async {
+                let (done, ()) = tokio::join!(drive, exercise);
+                done.unwrap();
+            }),
+        )
         .await?;
         let sent = fixture.outgoing_stanzas()?;
         assert_eq!(

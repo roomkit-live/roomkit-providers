@@ -382,6 +382,16 @@ on this session. The provider uses the original sender and ownership
 information for messages sent by the phone as well as other participants.
 This operation needs `groups=True` and works independently of self-chat.
 
+### Private reactions
+
+After authorizing a live incoming private message, call
+`await source.react_to_private(message, "👀")` and use the same method with
+`""` to remove the reaction. This works with groups and self-chat disabled.
+The original chat, sender and message ID must match an event read from
+the same session. Offline messages, outgoing copies and button responses
+are excluded. The session tracks the last 256 eligible private texts by
+routing information only. Attachments use their separate window below.
+
 ### Private attachments
 
 Set `private_media=True` on `WhatsAppPersonalSourceProvider` to receive live

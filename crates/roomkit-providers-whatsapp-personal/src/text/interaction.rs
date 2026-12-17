@@ -1,11 +1,11 @@
-//! Self-chat polls and reactions to a note or a verified group message.
+//! Self-chat polls and reactions to self, private or group messages.
 
 use std::sync::{Arc, Mutex};
 
 use whatsapp_rust::{
     MessageId, MessageRef, MessageSecret,
     async_channel::{self, Sender},
-    prelude::{Client, Event, EventHandler, EventInterest, EventKind, Jid},
+    prelude::{Client, Event, EventHandler, EventInterest, EventKind, Jid, Server},
     wacore::poll::{self, PollVoteCiphertext},
     waproto::whatsapp::message::PollUpdateMessage,
 };
@@ -13,7 +13,7 @@ use whatsapp_rust::{
 use super::{Inbox, Outcome};
 use crate::Error;
 
-pub(super) struct GroupTarget {
+pub(super) struct ReactionTarget {
     pub chat: Jid,
     pub sender: Jid,
     pub from_me: bool,
@@ -27,7 +27,7 @@ pub(super) enum Interaction {
     Reaction {
         id: MessageId,
         emoji: String,
-        group: Option<GroupTarget>,
+        target: Option<ReactionTarget>,
     },
 }
 
@@ -50,22 +50,22 @@ impl Interaction {
     pub(super) fn reaction(
         id: &str,
         emoji: String,
-        group: Option<GroupTarget>,
+        target: Option<ReactionTarget>,
     ) -> Result<Self, Error> {
         let id = MessageId::new(id).map_err(|_| Error::Invalid("Invalid WhatsApp message ID"))?;
         if emoji.chars().count() > 16 || emoji.chars().any(char::is_whitespace) {
             return Err(Error::Invalid("Invalid WhatsApp reaction"));
         }
-        Ok(Self::Reaction { id, emoji, group })
+        Ok(Self::Reaction { id, emoji, target })
     }
 
     pub(super) async fn send(self, client: &Client, inbox: &Inbox) -> Outcome {
         let to = if let Self::Reaction {
-            group: Some(target),
+            target: Some(target),
             ..
         } = &self
         {
-            if !inbox.options.groups {
+            if target.chat.server == Server::Group && !inbox.options.groups {
                 return ("unavailable", None);
             }
             target.chat.clone()
@@ -90,8 +90,8 @@ impl Interaction {
             Arc::new(Acks(tx)),
         );
         let id = match self {
-            Self::Reaction { id, emoji, group } => {
-                let (sender, from_me) = group
+            Self::Reaction { id, emoji, target } => {
+                let (sender, from_me) = target
                     .as_ref()
                     .map_or((&to, true), |g| (&g.sender, g.from_me));
                 let Ok(target) = MessageRef::new(&to, id, Some(sender), from_me) else {
@@ -318,6 +318,36 @@ mod tests {
                 timeout(Duration::from_secs(2), operation).await.unwrap(),
                 (expected, Some(id))
             );
+        }
+        fixture.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn private_reaction_uses_peer_chat_with_groups_and_self_chat_off() {
+        use tokio::time::{Duration, timeout};
+        use whatsapp_rust::NodeFilter;
+
+        let fixture = CallFixture::new().await.unwrap();
+        let (_, service) = open(TextOptions::default());
+        let client = fixture.client();
+        service.register(client);
+        for emoji in ["👀", ""] {
+            let target = ReactionTarget {
+                chat: fixture.peer().to_non_ad(),
+                sender: fixture.peer().to_non_ad(),
+                from_me: false,
+            };
+            let action = Interaction::reaction("private", emoji.into(), Some(target)).unwrap();
+            let observe = client.wait_for_sent_node(NodeFilter::tag("message"));
+            let operation = action.send(client, &service.inbox);
+            tokio::select! {
+                sent = timeout(Duration::from_secs(3), observe) => {
+                    let sent = sent.unwrap().unwrap();
+                    let to = sent.as_node_ref().attrs().optional_jid("to").unwrap();
+                    assert_eq!(to.to_non_ad(), fixture.peer().to_non_ad());
+                },
+                _ = operation => panic!("private reaction did not wait for ACK"),
+            }
         }
         fixture.shutdown().await.unwrap();
     }
