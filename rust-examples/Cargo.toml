@@ -20,7 +20,7 @@ transcribe-vulkan = ["transcribe-cpp", "roomkit-providers-transcribe-cpp/vulkan"
 nemotron = ["dep:roomkit-providers-nemotron", "dep:roomkit-providers-local-models"]
 smart-turn = ["dep:roomkit-providers-smart-turn", "dep:roomkit-providers-local-models"]
 sherpa-onnx = ["dep:roomkit-providers-sherpa-onnx", "dep:roomkit-providers-pocket-tts", "dep:roomkit-providers-local-models"]
-local-video = ["dep:roomkit-providers-local-video", "dep:roomkit-tools-desktop", "dep:tokio-util", "roomkit-providers-llamacpp/vision"]
+local-video = ["dep:roomkit-providers-local-video", "dep:roomkit-providers-object-detection", "dep:roomkit-tools-desktop", "dep:tokio-util", "roomkit-providers-llamacpp/vision"]
 local-audio = ["dep:roomkit-providers-local-audio", "dep:roomkit-providers-phonon", "dep:terminal_size", "dep:unicode-width"]
 webrtc-aec = ["local-audio", "roomkit-providers-local-audio/webrtc-aec"]
 webrtc-agc = ["local-audio", "roomkit-providers-local-audio/webrtc-agc"]
@@ -37,6 +37,7 @@ roomkit-providers-phonon = { path = "../crates/roomkit-providers-phonon", option
 roomkit-providers-pocket-tts = { path = "../crates/roomkit-providers-pocket-tts", optional = true }
 roomkit-providers-sherpa-onnx = { path = "../crates/roomkit-providers-sherpa-onnx", optional = true }
 roomkit-providers-local-video = { path = "../crates/roomkit-providers-local-video", optional = true }
+roomkit-providers-object-detection = { path = "../crates/roomkit-providers-object-detection", optional = true }
 roomkit-tools-desktop = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true }
 roomkit-providers-local-audio = { path = "../crates/roomkit-providers-local-audio", optional = true }
@@ -65,6 +66,7 @@ tokio-tungstenite = { workspace = true }
 # example when it serves, and the process the web chat's check reads its
 # page's script with (web_chat.rs, `node --check`).
 [dev-dependencies]
+image.workspace = true
 roomkit-providers-webrtc = { path = "../crates/roomkit-providers-webrtc" }
 reqwest = { workspace = true, features = ["json", "query", "rustls-no-provider"] }
 roomkit-providers-http.workspace = true

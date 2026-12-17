@@ -614,6 +614,34 @@ Use `--profile` to see frame numbers, inference times and tool calls.
 Set `VISION_TRACE_TEXT=1` with `--profile` to also print descriptions.
 `VOICE_TRACE_TEXT` controls the voice transcript separately.
 
+### Ask how many people are in view
+
+Use `--webcam-people` with the [YOLO26n ONNX file](crates/roomkit-providers-object-detection/README.md)
+and a chat model that can call tools. This mode runs the person detector
+locally and needs no vision language model.
+
+```sh
+STT_PROVIDER=transcribe-cpp STT_MODEL=/models/transcribe.gguf STT_BACKEND=vulkan \
+STT_LANGUAGE=fr VOICE_VAD=ten TTS_PROVIDER=phonon AEC=webrtc \
+LLM_PROVIDER=llamacpp LLM_MODEL=/models/assistant.gguf \
+VISION_PEOPLE_MODEL=/models/yolo26n.onnx \
+cargo run --release --locked -p roomkit-providers-examples \
+  --features webrtc-aec,sherpa-onnx,transcribe-vulkan,local-video \
+  --example voice_channel -- --webcam-people --profile
+```
+
+Start alone and ask “How many people can you see?” Have a second person
+step into view. The change appears in the profile without starting a voice
+turn. Ask “Did anyone just appear?” within ten seconds. The assistant can
+call `describe_webcam` for the current count and the last confirmed increase.
+The tool sends no pixels, positions or track IDs to the conversation model.
+
+The filter checks at most four frames per second. Two matching observations
+establish the initial count or confirm an increase. Three confirm a decrease.
+After two seconds without a confirmed observation the count is unavailable.
+An increase means more people were detected in the image. The camera cannot
+establish identity or prove that someone entered a room.
+
 ### Local microphone and speaker
 
 Plug in a headset. For Gemini, export `GEMINI_API_KEY` and run the following command. Set `GEMINI_LIVE_VOICE` to choose a voice for the local headset.

@@ -1,5 +1,6 @@
 //! The live camera has its own room. The voice model can ask for the latest
-//! published observation without receiving an image note on every turn.
+//! observation without receiving an image note on every turn.
+mod people;
 #[cfg(test)]
 mod tests;
 
@@ -29,36 +30,55 @@ fn interval(value: Result<String, env::VarError>) -> Result<u32, ChannelError> {
     }
 }
 
-pub(super) async fn connect(kit: &RoomKit, profiling: bool) -> Result<Webcam, ChannelError> {
-    let interval_ms = interval(env::var("VISION_INTERVAL_MS"))?;
+pub(super) async fn connect(
+    kit: &RoomKit,
+    profiling: bool,
+    people_only: bool,
+) -> Result<Webcam, ChannelError> {
     let device = local::device()?;
     let camera = Arc::new(LocalVideoBackend::new(LocalVideoOptions {
         device,
         ..Default::default()
     })?);
-    let provider = Arc::new(local::local_vision()?);
-    provider.warmup().await?;
-    let (session, tool) = join(
-        kit,
-        Arc::<LocalVideoBackend>::clone(&camera),
-        options(provider, interval_ms, profiling),
-    )
-    .await?;
-    println!(
-        "Webcam {device} | Nokhwa | live video | local analysis every {interval_ms} ms | assistant reads the latest view on request"
-    );
+    let backend = Arc::<LocalVideoBackend>::clone(&camera);
+    let (session, tool) = if people_only {
+        let monitor = people::Monitor::load(profiling)?;
+        println!(
+            "Webcam {device} | Nokhwa | YOLO26n | local person count and recent increases on request"
+        );
+        join(kit, backend, monitor.options(), Some(monitor)).await?
+    } else {
+        let interval_ms = interval(env::var("VISION_INTERVAL_MS"))?;
+        let provider = Arc::new(local::local_vision()?);
+        provider.warmup().await?;
+        println!(
+            "Webcam {device} | Nokhwa | live video | local analysis every {interval_ms} ms | assistant reads the latest view on request"
+        );
+        join(
+            kit,
+            backend,
+            options(provider, interval_ms, profiling),
+            None,
+        )
+        .await?
+    };
     if let Err(error) = camera.start_capture(&session).await {
         println!("Webcam | stream unavailable: {error}. Continuing with voice only.");
         kit.leave(&session).await?;
         return Ok(Webcam::Unavailable);
     }
-    Ok(Webcam::Stream { session, tool })
+    Ok(Webcam::Stream {
+        session,
+        tool,
+        people_only,
+    })
 }
 
 async fn join(
     kit: &RoomKit,
     camera: Arc<dyn VideoBackend>,
     options: VideoChannelOptions,
+    monitor: Option<Arc<people::Monitor>>,
 ) -> Result<(Arc<VideoSession>, ToolEntry), ChannelError> {
     let room = kit.create_room(CreateRoomOptions::default()).await?.id;
     let id = ChannelId::new("webcam")?;
@@ -69,22 +89,44 @@ async fn join(
     kit.register_channel(channel)?;
     kit.attach_channel(&room, &id, AttachChannelOptions::default())
         .await?;
-    let tool = LatestView {
-        definition: AiTool::new(
-            "describe_webcam",
-            "Read the most recent webcam observation. Use only for an explicit visual question.",
-        )?,
-        env: kit.turn_executor().wiring().env,
-        room: room.clone(),
-    };
+    let definition = AiTool::new(
+        "describe_webcam",
+        if monitor.is_some() {
+            "Get the current visible person count and any increase in the last ten seconds. Use for explicit questions about people in view or recent arrivals only."
+        } else {
+            "Read the most recent webcam observation. Use only for an explicit visual question."
+        },
+    )?;
     let session = kit.join(&room, &id, VideoJoinOptions::default()).await?;
+    let source = match monitor {
+        Some(monitor) => Source::People {
+            monitor,
+            session: Arc::clone(&session),
+        },
+        None => Source::Scene {
+            env: kit.turn_executor().wiring().env,
+            room,
+        },
+    };
+    let tool = LatestView { definition, source };
     Ok((session, ToolEntry::Tool(Arc::new(tool))))
 }
 
 struct LatestView {
     definition: AiTool,
-    env: Arc<dyn WiringEnv>,
-    room: RoomId,
+    source: Source,
+}
+
+#[derive(Clone)]
+enum Source {
+    Scene {
+        env: Arc<dyn WiringEnv>,
+        room: RoomId,
+    },
+    People {
+        monitor: Arc<people::Monitor>,
+        session: Arc<VideoSession>,
+    },
 }
 
 impl Tool for LatestView {
@@ -93,8 +135,7 @@ impl Tool for LatestView {
     }
 
     fn handler(&self, name: String, arguments: Metadata) -> ToolFuture {
-        let room = self.room.clone();
-        let env = Arc::clone(&self.env);
+        let source = self.source.clone();
         let expected = self.definition.name.clone();
         Box::pin(async move {
             if name != expected {
@@ -103,6 +144,10 @@ impl Tool for LatestView {
             if !arguments.is_empty() {
                 return Err(ToolError::refused("This tool takes no arguments."));
             }
+            let (env, room) = match source {
+                Source::People { monitor, session } => return monitor.answer(&session),
+                Source::Scene { env, room } => (env, room),
+            };
             // Read the camera room's fenced, hook-approved note. The current
             // turn belongs to the voice room and has no attached video.
             let context = env

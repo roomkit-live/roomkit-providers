@@ -23,6 +23,10 @@ fn stream_is_explicit_and_the_interval_is_positive() {
         ));
     }
     assert!(webcam_mode(&["--webcam".into(), "--webcam-stream".into()]).is_none());
+    assert!(matches!(
+        webcam_mode(&["--webcam-people".into(), "--profile".into()]),
+        Some((Mode::WebcamPeople, true))
+    ));
     assert_eq!(interval(Err(env::VarError::NotPresent)).unwrap(), 2000);
     assert_eq!(interval(Ok("750".into())).unwrap(), 750);
     for value in ["0", "-1", "one"] {
@@ -50,7 +54,7 @@ impl VisionProvider for Vision {
     }
 }
 
-fn frame(sequence: u64, timestamp_ms: f64) -> Result<VideoFrame, ChannelError> {
+pub(super) fn frame(sequence: u64, timestamp_ms: f64) -> Result<VideoFrame, ChannelError> {
     Ok(VideoFrame::new(
         vec![1].into(),
         VideoFrameOptions {
@@ -105,7 +109,10 @@ impl VideoBackend for Camera {
                 room.clone(),
                 participant.clone(),
                 channel.clone(),
-                VideoSessionOptions::default(),
+                VideoSessionOptions {
+                    state: roomkit::video::VideoSessionState::Active,
+                    ..Default::default()
+                },
             )))
         })
     }
@@ -152,11 +159,13 @@ async fn live_views_reach_the_assistant_only_through_the_tool() -> Result<(), Ch
         &kit,
         Arc::<Camera>::clone(&camera),
         options(Arc::new(Vision), 2000, false),
+        None,
     )
     .await?;
     let stream = Webcam::Stream {
         session: Arc::clone(&session),
         tool,
+        people_only: false,
     };
     let Some(ToolEntry::Tool(tool)) = stream.configure(&mut String::new()) else {
         panic!("missing webcam tool")
@@ -178,6 +187,70 @@ async fn live_views_reach_the_assistant_only_through_the_tool() -> Result<(), Ch
     assert!(ask(&kit, tool.as_ref()).await.is_err());
     receive(session, frame(0, 6000.)?);
     assert!(ask(&kit, tool.as_ref()).await.is_ok());
+    stream.close(&kit).await?;
+    assert!(ask(&kit, tool.as_ref()).await.is_err());
+    kit.close().await?;
+    Ok(())
+}
+
+#[tokio::test(start_paused = true)]
+#[ignore = "requires YOLO26_ONNX and BUS_JPEG"]
+async fn people_are_counted_locally_without_automatic_voice_notes() -> Result<(), ChannelError> {
+    let kit = RoomKit::new(RoomKitOptions::default());
+    let voice = kit.create_room(CreateRoomOptions::default()).await?.id;
+    let camera = Arc::new(Camera::default());
+    let monitor = people::Monitor::with_model(env::var("YOLO26_ONNX")?.into(), false)?;
+    let (session, tool) = join(
+        &kit,
+        Arc::<Camera>::clone(&camera),
+        monitor.options(),
+        Some(monitor),
+    )
+    .await?;
+    let stream = Webcam::Stream {
+        session: Arc::clone(&session),
+        tool,
+        people_only: true,
+    };
+    let Some(ToolEntry::Tool(tool)) = stream.configure(&mut String::new()) else {
+        panic!("missing camera tool")
+    };
+    let receive = camera.0.get().ok_or("camera not attached")?;
+    let photo = image::open(env::var("BUS_JPEG")?)?.into_rgb8();
+    let feed = |sequence, data| -> Result<(), ChannelError> {
+        let input = VideoFrame::new(
+            data,
+            VideoFrameOptions {
+                sequence,
+                codec: "raw_rgb24".into(),
+                width: photo.width(),
+                height: photo.height(),
+                ..Default::default()
+            },
+        )?;
+        receive(Arc::clone(&session), input);
+        Ok(())
+    };
+    assert!(ask(&kit, tool.as_ref()).await.is_err());
+    for sequence in 0..4 {
+        tokio::time::advance(std::time::Duration::from_millis(250)).await;
+        let data = if sequence < 2 {
+            vec![0; photo.as_raw().len()]
+        } else {
+            photo.as_raw().clone()
+        };
+        feed(sequence, data.into())?;
+        if sequence == 1 {
+            assert!(ask(&kit, tool.as_ref()).await?.contains("now: 0"));
+        }
+    }
+    assert!(view(&kit, &voice).await?.is_none());
+    assert!(view(&kit, &session.room_id).await?.is_none());
+    let answer = ask(&kit, tool.as_ref()).await?;
+    assert!(answer.contains("rose from 0 to"), "{answer}");
+    assert!(!answer.contains("track_id") && !answer.contains("bus"));
+    tokio::time::advance(std::time::Duration::from_secs(2)).await;
+    assert!(ask(&kit, tool.as_ref()).await.is_err());
     stream.close(&kit).await?;
     assert!(ask(&kit, tool.as_ref()).await.is_err());
     kit.close().await?;

@@ -5,7 +5,7 @@ use roomkit::model::{EventContent, EventType, ToolCallOutcome};
 #[tokio::test]
 #[ignore = "requires local STT and GGUF, the selected TTS and SHERPA_STT_TEST_PCM"]
 async fn offline_french_voice_agent() -> Result<(), ChannelError> {
-    offline_turn(false, None).await
+    offline_turn(Mode::Chat, None).await
 }
 
 #[cfg(feature = "local-video")]
@@ -14,23 +14,32 @@ async fn offline_french_voice_agent() -> Result<(), ChannelError> {
 async fn offline_webcam_voice_agent() -> Result<(), ChannelError> {
     let expected = env::var("WEBCAM_EXPECT")?;
     assert_ne!(expected.trim(), "");
-    offline_turn(true, Some(&expected)).await
+    offline_turn(Mode::Webcam, Some(&expected)).await
 }
 
 #[cfg(feature = "local-video")]
 #[tokio::test]
 #[ignore = "requires local models and a recorded greeting in SHERPA_STT_TEST_PCM"]
 async fn greeting_keeps_the_webcam_closed() -> Result<(), ChannelError> {
-    offline_turn(true, None).await
+    offline_turn(Mode::Webcam, None).await
 }
 
-async fn offline_turn(enable_camera: bool, expected: Option<&str>) -> Result<(), ChannelError> {
+#[cfg(feature = "local-video")]
+#[tokio::test]
+#[ignore = "requires a webcam and local models, a spoken question and WEBCAM_EXPECT, or a greeting without WEBCAM_EXPECT"]
+async fn offline_people_voice_agent() -> Result<(), ChannelError> {
+    let expected = env::var("WEBCAM_EXPECT").ok();
+    assert_ne!(expected.as_deref(), Some(""));
+    offline_turn(Mode::WebcamPeople, expected.as_deref()).await
+}
+
+async fn offline_turn(mode: Mode, expected: Option<&str>) -> Result<(), ChannelError> {
     let pcm = std::fs::read(env::var("SHERPA_STT_TEST_PCM")?)?;
     let speaker = Arc::new(MockRealtimeTransport::new());
     let options = speech::options(Arc::<MockRealtimeTransport>::clone(&speaker), None)?;
     assert!(matches!(
         options.tts.as_ref().unwrap().name(),
-        "PocketTTS" | "SherpaOnnxTTS" | "LlamaCppTTS"
+        "PocketTTS" | "SherpaOnnxTTS" | "LlamaCppTTS" | "PhononTTS"
     ));
     assert!(matches!(
         env::var("STT_PROVIDER")?.as_str(),
@@ -43,11 +52,6 @@ async fn offline_turn(enable_camera: bool, expected: Option<&str>) -> Result<(),
     let kit = RoomKit::new(RoomKitOptions::default());
     let model = ChannelId::new("assistant")?;
     let room = kit.create_room(CreateRoomOptions::default()).await?.id;
-    let mode = if enable_camera {
-        Mode::Webcam
-    } else {
-        Mode::Chat
-    };
     let webcam = Webcam::open(&kit, mode, false).await?;
     assistant::register(&kit, model.clone(), webcam.as_ref()).await?;
     let voice_id = ChannelId::new("voice")?;
