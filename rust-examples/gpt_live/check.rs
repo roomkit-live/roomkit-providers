@@ -177,3 +177,76 @@ async fn gemini_browser_audio_and_upstream_hangup() -> Result<(), ChannelError> 
     site.abort();
     Ok(())
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn fish_browser_audio_and_hangup() -> Result<(), ChannelError> {
+    use roomkit_providers_fish_audio::FishAudioRealtimeConfig;
+    use serde_json::json;
+    use tokio_tungstenite::accept_async;
+
+    let upstream = TcpListener::bind(("127.0.0.1", 0)).await?;
+    let mut config = FishAudioRealtimeConfig::new("offline");
+    config.base_url = format!("ws://{}", upstream.local_addr()?);
+    let remote = tokio::spawn(async move {
+        let mut socket = accept_async(upstream.accept().await?.0).await?;
+        let setup = socket.next().await.ok_or("missing setup")??;
+        let setup: Value = serde_json::from_str(setup.to_text()?)?;
+        assert_eq!(
+            setup.pointer("/session/audio/input/format/rate"),
+            Some(&json!(16000))
+        );
+        assert_eq!(
+            setup.pointer("/session/audio/output/format/rate"),
+            Some(&json!(24000))
+        );
+        mock::send(&mut socket, json!({"type":"session.created"})).await?;
+        mock::send(&mut socket, json!({"type":"session.updated"})).await?;
+        let pcm = socket.next().await.ok_or("missing audio")??;
+        let pcm: Value = serde_json::from_str(pcm.to_text()?)?;
+        assert_eq!(
+            pcm,
+            json!({"type":"input_audio_buffer.append","audio":"AQA="})
+        );
+        mock::send(&mut socket, json!({"type":"response.created"})).await?;
+        mock::send(
+            &mut socket,
+            json!({"type":"response.output_audio.delta","delta":"AgA="}),
+        )
+        .await?;
+        mock::send(
+            &mut socket,
+            json!({"type":"response.done","response":{"status":"completed"}}),
+        )
+        .await?;
+        assert!(matches!(
+            socket.next().await.transpose()?,
+            Some(Message::Close(_))
+        ));
+        Ok::<_, ChannelError>(())
+    });
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+    let address = listener.local_addr()?;
+    let site = tokio::spawn(server::serve(
+        listener,
+        super::call::ProviderConfig::Fish(config),
+        false,
+    ));
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let (mut browser, _) =
+            connect_async(request(address, &format!("http://{address}"))?).await?;
+        started(&mut browser).await?;
+        browser.send(Message::binary(vec![1, 0])).await?;
+        while let Some(frame) = browser.next().await.transpose()? {
+            if let Message::Binary(pcm) = frame {
+                assert_eq!(pcm.as_ref(), &[2, 0]);
+                browser.close(None).await?;
+                return remote.await?;
+            }
+        }
+        Err("browser disconnected before Fish Audio playback".into())
+    })
+    .await??;
+    site.abort();
+    Ok(())
+}

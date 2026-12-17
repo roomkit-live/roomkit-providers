@@ -21,7 +21,8 @@ pub(super) fn with_orders(
 
 #[cfg(feature = "local-audio")]
 pub(super) async fn run(
-    config: roomkit_providers_openai::live::OpenAiLiveConfig,
+    provider: impl roomkit_realtime::RealtimeVoiceProvider + 'static,
+    options: RealtimeVoiceChannelOptions,
 ) -> Result<(), ChannelError> {
     use super::headset;
     use roomkit::{
@@ -29,18 +30,16 @@ pub(super) async fn run(
         model::{ChannelId, ParticipantId},
     };
     use roomkit_providers_local_audio::LocalAudioBackend;
-    use roomkit_providers_openai::live::OpenAILiveProvider;
     use roomkit_realtime::{RealtimeVoiceChannel, StartSessionOptions};
 
     let kit = RoomKit::new(RoomKitOptions::default());
     let voice = ChannelId::new("voice")?;
-    let provider = OpenAILiveProvider::new(config)?;
     let audio = LocalAudioBackend::new(headset::audio_options()?)?;
     let channel = RealtimeVoiceChannel::new(
         voice.clone(),
         Arc::new(provider),
         Arc::new(audio),
-        with_orders(headset::voice_options())?,
+        with_orders(options)?,
     )?;
     kit.register_channel(channel.clone())?;
 

@@ -7420,6 +7420,7 @@ dependencies = [
  "roomkit-providers-anthropic",
  "roomkit-providers-deepgram",
  "roomkit-providers-elevenlabs",
+ "roomkit-providers-fish-audio",
  "roomkit-providers-gemini",
  "roomkit-providers-gradium",
  "roomkit-providers-http",
@@ -7454,6 +7455,24 @@ dependencies = [
  "tracing-subscriber",
  "tungstenite 0.29.0",
  "unicode-width",
+]
+
+[[package]]
+name = "roomkit-providers-fish-audio"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-realtime",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
 ]
 
 [[package]]

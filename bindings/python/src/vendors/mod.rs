@@ -36,6 +36,7 @@ mod cerebras;
 mod deepseek;
 mod elasticemail_email;
 mod facebook_messenger;
+mod fish_audio_realtime;
 mod gemini;
 mod gemini_classifiers;
 mod gemini_image;
@@ -178,3 +179,9 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
     Entry::of::<llamacpp_classifiers::LlamaCpp>(),
     Entry::of::<mlx_classifiers::Mlx>(),
 ];
+
+/// Factories for speech-to-speech sessions.
+pub(crate) static REALTIME_VENDORS: &[super::realtime::RealtimeEntry] =
+    &[super::realtime::RealtimeEntry::of::<
+        fish_audio_realtime::FishAudio,
+    >()];

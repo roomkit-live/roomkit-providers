@@ -72,6 +72,10 @@ impl<A, D> Drop for Opening<A, D> {
     }
 }
 impl<A: Send + 'static, D: Send + Sync + 'static> Sessions<A, D> {
+    /// Inspect a session by id for the synchronous provider status query.
+    pub fn by_id(&self, id: &str) -> Option<Arc<Connection<A, D>>> {
+        lock(&self.0).get(id).cloned()
+    }
     pub fn get(&self, session: &VoiceSession) -> Option<Arc<Connection<A, D>>> {
         lock(&self.0)
             .get(&session.id)

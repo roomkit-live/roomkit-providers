@@ -5607,18 +5607,22 @@ dependencies = [
 name = "roomkit-providers-client"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "bytes",
  "futures-core",
+ "futures-util",
  "jiff 0.2.46",
  "reqwest 0.13.5",
  "roomkit",
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-http",
+ "roomkit-realtime",
  "rustls",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-tungstenite",
  "tracing",
  "unicode-properties",
  "url",
@@ -5656,6 +5660,24 @@ dependencies = [
  "roomkit-providers-http",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "roomkit-providers-fish-audio"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-realtime",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
@@ -5868,6 +5890,7 @@ dependencies = [
  "roomkit-providers-client",
  "roomkit-providers-discord",
  "roomkit-providers-elasticemail",
+ "roomkit-providers-fish-audio",
  "roomkit-providers-gemini",
  "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
@@ -5893,6 +5916,7 @@ dependencies = [
  "roomkit-providers-voicemeup",
  "roomkit-providers-webhook",
  "roomkit-providers-whatsapp-personal",
+ "roomkit-realtime",
  "serde",
  "serde_json",
  "tokio",
@@ -6101,6 +6125,24 @@ dependencies = [
  "tokio-util",
  "url",
  "whatsapp-rust",
+]
+
+[[package]]
+name = "roomkit-realtime"
+version = "0.3.0"
+source = "git+https://github.com/roomkit-live/roomkit-rs?rev=a23c5287e9477733bcbd3a32bbc7859152a369dc#a23c5287e9477733bcbd3a32bbc7859152a369dc"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "futures-util",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

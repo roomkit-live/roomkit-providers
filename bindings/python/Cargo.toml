@@ -35,6 +35,8 @@ roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron",
 # it gives, the failure a call raises. The revision is the providers'.
 roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
 roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
+roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }
+roomkit-providers-fish-audio = { path = "../../crates/roomkit-providers-fish-audio" }
 # The event an email or an SMS provider sends and the result it answers,
 # and the message a webhook brings.
 roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "a23c5287e9477733bcbd3a32bbc7859152a369dc" }

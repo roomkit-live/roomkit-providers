@@ -34,6 +34,7 @@ mod model_library;
 mod provider;
 mod rcs;
 mod rcs_vendor;
+mod realtime;
 mod runtime;
 mod sms;
 mod sms_vendor;
@@ -73,6 +74,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     tokens::install(module)?;
     module.add_class::<classifier::PythonClassifier>()?;
     module.add_class::<stt::SttRecognizer>()?;
+    module.add_class::<realtime::Provider>()?;
+    module.add_class::<realtime::Session>()?;
     module.add_class::<tts::Synthesizer>()?;
     module.add_class::<tts::TtsStream>()?;
     vendor::register(module)?;

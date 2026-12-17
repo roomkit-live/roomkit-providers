@@ -6,6 +6,8 @@ mod socket;
 
 pub use callbacks::{Callbacks, Event, IN_CALLBACK, InputPreviewCallback};
 pub use recovery::Reopening;
+use roomkit_realtime::RealtimeToolArguments;
+use serde_json::Value;
 pub use sessions::{Connection, Protocol, Sessions, send};
 pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, websocket_url};
 type Result<T> = std::result::Result<T, roomkit::ChannelError>;
@@ -13,4 +15,30 @@ fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Read the arguments and completion status of a Realtime function item.
+pub fn function_arguments(item: &Value) -> RealtimeToolArguments {
+    let raw = &item["arguments"];
+    let cut = item["status"] == "incomplete";
+    if roomkit_ai::unreadable_arguments(raw) {
+        let text = raw.as_str().map_or_else(|| raw.to_string(), str::to_owned);
+        return if cut {
+            RealtimeToolArguments::Cut(text)
+        } else {
+            RealtimeToolArguments::Text(text)
+        };
+    }
+    if cut
+        && raw
+            .as_str()
+            .is_none_or(roomkit_core::rules::transcript::is_blank)
+    {
+        return RealtimeToolArguments::Cut(String::new());
+    }
+    RealtimeToolArguments::Object(
+        raw.as_object()
+            .cloned()
+            .unwrap_or_else(|| roomkit_ai::tool_arguments(raw.as_str().unwrap_or_default())),
+    )
 }

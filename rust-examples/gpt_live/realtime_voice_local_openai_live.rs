@@ -11,5 +11,9 @@ mod orders;
 
 #[tokio::main]
 async fn main() -> Result<(), roomkit::ChannelError> {
-    order_conversation::run(hosted::config()?).await
+    order_conversation::run(
+        roomkit_providers_openai::live::OpenAILiveProvider::new(hosted::config()?)?,
+        headset::voice_options(),
+    )
+    .await
 }

@@ -493,6 +493,18 @@ check basic behavior. Use representative conversations to assess accuracy.
 | `scripts/generate_python_outside_text.py` | Writes what RoomKit's Python `fence` and `identifier` make of a table of texts and names, which the contract's tests compare with |
 | `scripts/unicode_notice.py` | The notice of the Unicode License V3, which the scripts that read Python's Unicode data write as their crate's `LICENSE-UNICODE` |
 
+## Try a Fish Audio Realtime voice conversation
+
+Set `FISH_API_KEY` on the server and run the browser example with `realtime-1-mini`.
+
+```sh
+FISH_LANGUAGE=fr-CA cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-fish
+```
+
+Open <http://127.0.0.1:8788/>, wear headphones and select **Start conversation**.
+Select **Hang up** to end the billable session. The [Fish Audio guide](crates/roomkit-providers-fish-audio/README.md)
+covers voice selection, interruptions and headset examples with RoomKit tools in Rust and Python.
+
 ## Try a Gemini Live or GPT-Live voice conversation
 
 With `GEMINI_API_KEY` set in the server environment, start a Gemini 4 Live call from the repository root.

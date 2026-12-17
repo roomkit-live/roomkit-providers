@@ -520,6 +520,43 @@ Use `async with` to release the model or the HTTP client after the last batch.
 The [decision example](../README.md#test-a-classifier) checks all three question
 types independently of speech recognition or a chat model.
 
+## Fish Audio Realtime
+
+Build and install the wheel from this checkout for the hosted `realtime-1-mini`
+provider. With a RoomKit realtime transport available as `transport`, create
+the channel and register it with your room.
+
+```python
+import os
+
+from roomkit import RealtimeVoiceChannel, RoomKit
+from roomkit_providers.realtime.fish_audio import FishAudioRealtimeConfig, FishAudioRealtimeProvider
+
+config = FishAudioRealtimeConfig(api_key=os.environ["FISH_API_KEY"], language="fr-CA")
+channel = RealtimeVoiceChannel(
+    "voice",
+    provider=FishAudioRealtimeProvider(config),
+    transport=transport,
+    voice=os.getenv("FISH_VOICE_ID"),
+    system_prompt="Answer briefly in the caller's language.",
+)
+kit = RoomKit()
+kit.register_channel(channel)
+```
+
+For a complete example with a demo order lookup, set `FISH_API_KEY`, use a
+headset and run the following commands from the repository root.
+
+```sh
+python -m pip install 'roomkit[local-audio]>=0.123'
+FISH_LANGUAGE=fr-CA python examples/fish_realtime.py
+```
+
+The [example](../examples/fish_realtime.py) sends microphone audio to Fish
+and ends the session on Ctrl+C or after two minutes. Connected time includes
+silence. See the [Fish Audio guide](../crates/roomkit-providers-fish-audio/README.md)
+for credentials, audio formats, language options and turn detection.
+
 ## Local speech recognition
 
 Import `TranscribeCppSTTProvider` from `roomkit_providers.stt.transcribe_cpp`

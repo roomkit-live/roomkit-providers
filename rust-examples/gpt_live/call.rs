@@ -4,6 +4,7 @@ use roomkit::{
     model::{ChannelId, RoomId},
     voice::VoiceBackend,
 };
+use roomkit_providers_fish_audio::{FishAudioRealtimeConfig, FishAudioRealtimeProvider};
 use roomkit_providers_gemini::live::{GeminiLiveConfig, GeminiLiveProvider};
 use roomkit_providers_openai::live::{OpenAILiveProvider, OpenAiLiveConfig};
 use roomkit_realtime::{RealtimeVoiceChannel, RealtimeVoiceChannelOptions, RealtimeVoiceProvider};
@@ -13,17 +14,23 @@ use std::sync::Arc;
 pub(super) enum ProviderConfig {
     OpenAI(Box<OpenAiLiveConfig>),
     Gemini(GeminiLiveConfig),
+    Fish(FishAudioRealtimeConfig),
 }
 
 pub(super) async fn room(
     config: ProviderConfig,
     transport: Arc<dyn VoiceBackend>,
-    options: RealtimeVoiceChannelOptions,
+    mut options: RealtimeVoiceChannelOptions,
 ) -> Result<(RoomKit, RealtimeVoiceChannel, RoomId), ChannelError> {
     let kit = RoomKit::new(RoomKitOptions::default());
     let id = ChannelId::new("voice")?;
     let provider: Arc<dyn RealtimeVoiceProvider> = match config {
         ProviderConfig::OpenAI(config) => Arc::new(OpenAILiveProvider::new(*config)?),
+        ProviderConfig::Fish(config) => {
+            options.voice = super::fish::voice();
+            options.system_prompt = std::env::var("SYSTEM_PROMPT").ok();
+            Arc::new(FishAudioRealtimeProvider::new(config)?)
+        }
         ProviderConfig::Gemini(config) => Arc::new(GeminiLiveProvider::new(config)?),
     };
     let channel = RealtimeVoiceChannel::new(id.clone(), provider, transport, options)?;

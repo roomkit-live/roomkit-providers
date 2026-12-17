@@ -1,5 +1,5 @@
-//! Run with no arguments to check two offline audio exchanges, or with
-//! `--serve` (GPT-Live) or `--serve-gemini` (Gemini Live) to talk using a browser.
+//! Run with no arguments to check two offline audio exchanges, or use
+//! `--serve`, `--serve-gemini` or `--serve-fish` for a browser conversation.
 #![expect(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -9,6 +9,8 @@
 mod call;
 #[path = "gpt_live/check.rs"]
 mod check;
+#[path = "gpt_live/fish.rs"]
+mod fish;
 #[cfg(feature = "local-audio")]
 #[path = "gpt_live/headset.rs"]
 mod headset;
@@ -53,6 +55,7 @@ async fn main() -> Result<(), ChannelError> {
                 mode.as_str(),
                 "--serve"
                     | "--serve-gemini"
+                    | "--serve-fish"
                     | "--local-gemini"
                     | "--serve-mock"
                     | "--local"
@@ -65,7 +68,7 @@ async fn main() -> Result<(), ChannelError> {
             mode
         }
         _ => {
-            return Err("usage: gpt_live [--serve | --serve-gemini | --serve-mock | --local | --local-gemini | --local-mock | --local-orders | --local-replay | --local-replay-mock]".into());
+            return Err("usage: gpt_live [--serve | --serve-fish | --serve-gemini | --serve-mock | --local | --local-gemini | --local-mock | --local-orders | --local-replay | --local-replay-mock]".into());
         }
     };
     #[cfg(not(feature = "local-audio"))]
@@ -74,13 +77,19 @@ async fn main() -> Result<(), ChannelError> {
     }
     #[cfg(feature = "local-audio")]
     if mode == "--local-orders" {
-        return order_conversation::run(hosted::config()?).await;
+        return order_conversation::run(
+            roomkit_providers_openai::live::OpenAILiveProvider::new(hosted::config()?)?,
+            headset::voice_options(),
+        )
+        .await;
     }
     let offline = mode.ends_with("-mock");
     let config = if offline {
         let (peer, config) = mock::endpoint().await?;
         tokio::spawn(mock::listen(peer));
         call::ProviderConfig::OpenAI(Box::new(config))
+    } else if mode == "--serve-fish" {
+        call::ProviderConfig::Fish(fish::config()?)
     } else if mode.ends_with("-gemini") {
         call::ProviderConfig::Gemini(call::gemini_config()?)
     } else {
@@ -90,7 +99,9 @@ async fn main() -> Result<(), ChannelError> {
     if mode.starts_with("--local") {
         return local::run(config, mode).await;
     }
-    let listener = TcpListener::bind(("127.0.0.1", 8787)).await?;
+    // Keep a Fish trial available alongside the other voice examples.
+    let port = if mode == "--serve-fish" { 8788 } else { 8787 };
+    let listener = TcpListener::bind(("127.0.0.1", port)).await?;
     println!(
         "Open http://{}/ and allow microphone access. Press Ctrl-C to stop.",
         listener.local_addr()?

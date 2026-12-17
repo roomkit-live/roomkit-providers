@@ -91,6 +91,8 @@ fn asset(mime: &'static str, contents: &'static str) -> impl IntoResponse {
 async fn page(State(site): State<Site>) -> impl IntoResponse {
     let label = if site.offline {
         "Offline microphone echo"
+    } else if matches!(site.config, ProviderConfig::Fish(_)) {
+        "Fish Audio Realtime voice"
     } else if matches!(site.config, ProviderConfig::Gemini(_)) {
         "Gemini Live voice"
     } else {

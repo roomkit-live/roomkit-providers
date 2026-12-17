@@ -1,6 +1,4 @@
 //! The backend may finish before, during, or after submission of its tool outputs.
-use roomkit_realtime::RealtimeToolArguments;
-use serde_json::Value;
 use std::collections::{HashMap, hash_map::Entry};
 
 #[derive(Default)]
@@ -64,30 +62,7 @@ impl Calls {
         self.owners.drain().map(|(id, _)| id).collect()
     }
 }
-pub(super) fn arguments(item: &Value) -> RealtimeToolArguments {
-    let raw = &item["arguments"];
-    let cut = item["status"] == "incomplete";
-    if roomkit_ai::unreadable_arguments(raw) {
-        let text = raw.as_str().map_or_else(|| raw.to_string(), str::to_owned);
-        return if cut {
-            RealtimeToolArguments::Cut(text)
-        } else {
-            RealtimeToolArguments::Text(text)
-        };
-    }
-    if cut
-        && raw
-            .as_str()
-            .is_none_or(roomkit_core::rules::transcript::is_blank)
-    {
-        return RealtimeToolArguments::Cut(String::new());
-    }
-    RealtimeToolArguments::Object(
-        raw.as_object()
-            .cloned()
-            .unwrap_or_else(|| roomkit_ai::tool_arguments(raw.as_str().unwrap_or_default())),
-    )
-}
+pub(super) use roomkit_providers_client::realtime::function_arguments as arguments;
 
 #[cfg(test)]
 mod tests {
@@ -109,6 +84,7 @@ mod tests {
 #[cfg(test)]
 mod completion_tests {
     use super::*;
+    use roomkit_realtime::RealtimeToolArguments;
     use serde_json::json;
     #[test]
     fn independent_responses_resume_only_after_every_send_and_the_terminal_event() {

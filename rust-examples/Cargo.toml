@@ -83,6 +83,7 @@ roomkit-providers-elevenlabs = { path = "../crates/roomkit-providers-elevenlabs"
 roomkit-providers-gradium = { path = "../crates/roomkit-providers-gradium" }
 roomkit-providers-gemini = { path = "../crates/roomkit-providers-gemini", features = ["live"] }
 roomkit-realtime = { workspace = true }
+roomkit-providers-fish-audio = { path = "../crates/roomkit-providers-fish-audio" }
 roomkit-providers-websocket = { path = "../crates/roomkit-providers-websocket" }
 roomkit-providers-openai = { path = "../crates/roomkit-providers-openai", features = ["live"] }
 # The MCP example's (mcp_tools.rs), which starts itself as its MCP server.
@@ -165,6 +166,11 @@ test = true
 [[example]]
 name = "realtime_voice_local_openai_live"
 path = "gpt_live/realtime_voice_local_openai_live.rs"
+required-features = ["local-audio"]
+
+[[example]]
+name = "realtime_voice_local_fish_audio"
+path = "gpt_live/realtime_voice_local_fish_audio.rs"
 required-features = ["local-audio"]
 
 [[example]]

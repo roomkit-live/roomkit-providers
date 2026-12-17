@@ -1,0 +1,254 @@
+"""Connect one native session per RoomKit caller and dispatch on its asyncio loop."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from contextlib import suppress
+from dataclasses import dataclass
+from typing import Any, ClassVar
+
+from roomkit.providers.ai.tool_calls import CutArguments
+from roomkit.voice import VoiceSession, VoiceSessionState
+from roomkit.voice.realtime import RealtimeVoiceProvider, VoiceInjectionResult
+
+from .. import _native, _process
+from ..llm._failure import failing_as_roomkit
+from ._config import Config
+
+
+@dataclass(slots=True)
+class _Call:
+    session: VoiceSession
+    native: _native._RealtimeSession
+    receiver: asyncio.Task[Any] | None = None
+    responding: bool = False
+
+
+class Provider[C: Config](RealtimeVoiceProvider):
+    """Bridge a native realtime provider to RoomKit's session and callback API."""
+
+    _configured_by: ClassVar[type[Config]]
+
+    def __init_subclass__(cls, *, config: type[Config] | None = None) -> None:
+        super().__init_subclass__()
+        if config is not None:
+            cls._configured_by = config
+
+    def __init__(self, config: C) -> None:
+        super().__init__()
+        _process.enter()
+        own = self._configured_by
+        if type(config) is not own:
+            raise TypeError("expected a configuration for this realtime voice provider")
+        self._factory = _native._RealtimeProvider(
+            own._vendor, config.model_dump_json(), getattr(config, own._key, None)
+        )
+        self._name, self._model = self._factory.info()
+        self._calls: dict[str, _Call] = {}
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def model_name(self) -> str:
+        return self._model
+
+    def _current(self, session: VoiceSession) -> _Call | None:
+        _process.enter()
+        call = self._calls.get(session.id)
+        return call if call and call.session is session else None
+
+    def is_responding(self, session_id: str) -> bool:
+        call = self._calls.get(session_id)
+        return call is not None and call.responding
+
+    async def connect(
+        self,
+        session: VoiceSession,
+        *,
+        system_prompt: str | None = None,
+        voice: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        temperature: float | None = None,
+        input_sample_rate: int = 16000,
+        output_sample_rate: int = 24000,
+        server_vad: bool = True,
+        provider_config: dict[str, Any] | None = None,
+    ) -> None:
+        self._refuse_session_id_in_use(session, held=session.id in self._calls)
+        options = json.dumps(
+            dict(
+                system_prompt=system_prompt,
+                voice=voice,
+                tools=tools,
+                temperature=temperature,
+                input_sample_rate=input_sample_rate,
+                output_sample_rate=output_sample_rate,
+                server_vad=server_vad,
+                provider_config=provider_config,
+            ),
+            allow_nan=False,
+        )
+        _process.start()
+        native = self._factory.session(
+            session.id, session.room_id, session.participant_id, session.channel_id
+        )
+        call = self._calls[session.id] = _Call(session, native)
+        try:
+            with failing_as_roomkit():
+                remote_id = await native.connect(options)
+            if self._current(session) is not call:
+                raise RuntimeError("Voice session closed during connection")
+            session.provider_session_id = remote_id
+            session.state = VoiceSessionState.ACTIVE
+            call.receiver = self._session_task(self._receive(call), name=f"realtime:{session.id}")
+        except BaseException:
+            if self._current(session) is call:
+                await self.disconnect(session)
+            raise
+
+    async def _receive(self, call: _Call) -> None:
+        session = call.session
+        try:
+            while self._current(session) is call:
+                notification = await call.native.next()
+                if self._current(session) is not call:
+                    return
+                if notification is None:
+                    break
+                event, pcm = notification
+                kind, *args = json.loads(event)
+                if kind == "error":
+                    code, message, ended = args
+                    if ended:
+                        await self.disconnect(session)
+                    await self._fire(self._error_callbacks, session, code, message, label="error")
+                elif kind == "usage":
+                    usage = args[0]
+                    self._record_usage(
+                        session,
+                        usage.pop("input_tokens", 0),
+                        usage.pop("output_tokens", 0),
+                        details=usage,
+                    )
+                elif kind == "tool":
+                    cid, name, data, cut = args
+                    self._book_tool_call(session, cid)
+                    await self._fire(
+                        self._tool_call_callbacks,
+                        session,
+                        cid,
+                        name,
+                        CutArguments(data) if cut else data,
+                        label="tool_call",
+                    )
+                elif kind == "cancelled":
+                    await self._abandon_open_tool_calls(session, args[0])
+                elif kind == "audio":
+                    await self._fire(self._audio_callbacks, session, bytes(pcm), label="audio")
+                elif kind == "transcription":
+                    await self._fire(self._transcription_callbacks, session, *args, label=kind)
+                else:
+                    callbacks = {
+                        "speech_start": self._speech_start_callbacks,
+                        "speech_end": self._speech_end_callbacks,
+                        "response_start": self._response_start_callbacks,
+                        "response_end": self._response_end_callbacks,
+                    }[kind]
+                    if kind in ("response_start", "response_end"):
+                        call.responding = kind == "response_start"
+                    await self._fire(callbacks, session, label=kind)
+        finally:
+            if self._current(session) is call:
+                await self.disconnect(session)
+                await self._fire(
+                    self._error_callbacks,
+                    session,
+                    "connection_closed",
+                    "Realtime event stream closed",
+                    label="error",
+                )
+
+    async def send_audio(self, session: VoiceSession, audio: bytes) -> None:
+        if call := self._current(session):
+            with failing_as_roomkit():
+                await call.native.audio(audio)
+
+    async def send_activity_end(self, session: VoiceSession) -> None:
+        if call := self._current(session):
+            with failing_as_roomkit():
+                await call.native.activity_end()
+
+    async def inject_text(
+        self, session: VoiceSession, text: str, *, role: str = "user", silent: bool = False
+    ) -> VoiceInjectionResult:
+        if call := self._current(session):
+            with failing_as_roomkit():
+                result = await call.native.text(text, role, silent)
+            return VoiceInjectionResult.model_validate_json(result)
+        return VoiceInjectionResult(status="not_sent", reason="voice_not_connected", retryable=True)
+
+    async def submit_tool_result(self, session: VoiceSession, call_id: str, result: str) -> None:
+        if call := self._current(session):
+            answerable, _ = self._answerable_tool_call(session, call_id)
+            if not answerable:
+                return
+            with failing_as_roomkit():
+                await call.native.result(call_id, result)
+
+    async def interrupt(self, session: VoiceSession) -> None:
+        if call := self._current(session):
+            with failing_as_roomkit():
+                await call.native.interrupt()
+
+    async def reconfigure(
+        self,
+        session: VoiceSession,
+        *,
+        system_prompt: str | None = None,
+        voice: str | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        temperature: float | None = None,
+        provider_config: dict[str, Any] | None = None,
+    ) -> None:
+        call = self._current(session)
+        if call is None:
+            raise RuntimeError("Voice session is not connected")
+        with failing_as_roomkit():
+            await call.native.reconfigure(
+                json.dumps(
+                    dict(
+                        system_prompt=system_prompt,
+                        voice=voice,
+                        tools=tools,
+                        temperature=temperature,
+                        provider_config=provider_config,
+                    ),
+                    allow_nan=False,
+                )
+            )
+
+    async def disconnect(self, session: VoiceSession) -> None:
+        call = self._current(session)
+        if call is None:
+            return
+        del self._calls[session.id]
+        abandoned = self._take_tool_calls(session)
+        session.state = VoiceSessionState.ENDED
+        task = call.receiver
+        if task and task is not asyncio.current_task():
+            task.cancel()
+        try:
+            with failing_as_roomkit():
+                await call.native.disconnect()
+        finally:
+            if task and task is not asyncio.current_task():
+                with suppress(asyncio.CancelledError):
+                    await task
+            await self._abandon_tool_calls(session, list(abandoned))
+
+    async def close(self) -> None:
+        for call in list(self._calls.values()):
+            await self.disconnect(call.session)

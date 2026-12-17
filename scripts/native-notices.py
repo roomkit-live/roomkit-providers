@@ -49,6 +49,7 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
     "roomkit-0.3.0": ("../../LICENSE",),
     "roomkit-ai-0.3.0": ("../../LICENSE",),
     "roomkit-core-0.3.0": ("../../LICENSE",),
+    "roomkit-realtime-0.3.0": ("../../LICENSE",),
     # Block's Buzz crates, taken from their repository: the license is at
     # the root of the workspace they are members of.
     "buzz-core-0.1.0": ("../../LICENSE",),
