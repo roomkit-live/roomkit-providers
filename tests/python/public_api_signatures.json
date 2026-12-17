@@ -1121,6 +1121,7 @@
   "roomkit_providers.whatsapp.personal.WhatsAppVoiceBackend": {
     "__bases__": ["bases", "roomkit.voice.backends.base.VoiceBackend"],
     "__init__": ["def", "device", "*", "can_dial=None"],
+    "answer": ["async def", "*", "caller", "room_id", "channel_id"],
     "cancel_audio": ["async def", "session"],
     "close": ["async def"],
     "dial": ["async def", "*", "to_uri", "room_id", "channel_id", "timeout"],
@@ -1135,6 +1136,7 @@
     "on_audio_received": ["def", "callback"],
     "on_call_disconnected": ["def", "callback"],
     "on_client_disconnected": ["def", "callback"],
+    "poll_incoming": ["def"],
     "send_audio": ["async def", "session", "audio"],
     "set_invite_filter": ["def", "callback"],
     "start": ["async def"],

@@ -381,3 +381,71 @@ async def test_hangup_records_signaling_outcome(line, caplog, delivery):
     unconfirmed = delivery not in {"acknowledged", "sent", "already_ended"}
     assert ("delivery unconfirmed" in caplog.text) is unconfirmed
     assert NUMBER not in caplog.text
+
+
+def incoming(tmp_path):
+    (tmp_path / "account").write_text("15550002222")
+    (tmp_path / "device.db").touch()
+    device = WhatsAppDevice(tmp_path)
+    peer = Peer()
+    peer.state = "answered"
+    device._text = source = Mock(account=device.account)
+    source.read_call.return_value = (123, "9876@lid")
+    source.answer_call.return_value = peer
+    return device, source, peer, WhatsAppVoiceBackend(device)
+
+
+async def test_direct_offer_must_be_accepted_explicitly_on_its_own_link(tmp_path):
+    device, source, peer, line = incoming(tmp_path)
+    caller = line.poll_incoming()
+    assert caller == "9876@lid"
+    source.answer_call.assert_not_called()
+    ended = asyncio.Event()
+    line.on_call_disconnected(lambda session: ended.set())
+    session = await line.answer(caller=caller, room_id="owner", channel_id="phone")
+    source.answer_call.assert_called_once_with(123)
+    assert not peer.numbers and session.participant_id == "whatsapp-caller"
+    assert session.metadata["transport_sample_rate"] == 16000
+    await line.send_audio(session, PCM)
+    await asyncio.wait_for(line.wait_playback(session), 2)
+    assert peer.frames == [PCM]
+    peer.state = "ended"
+    await asyncio.wait_for(ended.wait(), 2)
+    await line.close()
+    source.close.assert_not_called()
+    assert device._text is source and peer.finished
+
+
+@pytest.mark.parametrize("change", ["link", "caller", "expired", "restarted"])
+async def test_cannot_answer_an_offer_after_change(tmp_path, change):
+    device, source, peer, line = incoming(tmp_path)
+    caller = line.poll_incoming()
+    if change == "link":
+        (tmp_path / "account").write_text("15550003333")
+    elif change == "caller":
+        caller = NUMBER
+    elif change == "expired":
+        source.read_call.return_value = None
+        assert line.poll_incoming() is None
+    else:
+        device._text = Mock()
+    with pytest.raises(RuntimeError):
+        await line.answer(caller=caller, room_id="owner", channel_id="phone")
+    source.answer_call.assert_not_called()
+    await line.close()
+    assert not peer.finished
+
+
+async def test_cancel_while_answering_releases_only_the_line(tmp_path):
+    device, source, peer, line = incoming(tmp_path)
+    peer.state = "connecting"
+    task = asyncio.create_task(
+        line.answer(caller=line.poll_incoming(), room_id="owner", channel_id="phone")
+    )
+    await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert peer.finished
+    source.close.assert_not_called()
+    assert device._text is source

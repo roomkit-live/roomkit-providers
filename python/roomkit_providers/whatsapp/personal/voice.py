@@ -1,4 +1,4 @@
-"""One outbound RoomKit line, with a bounded, real-time PCM bridge."""
+"""One RoomKit line, with a bounded, real-time PCM bridge."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ async def _notify(callbacks: dict[object, Callable], *args: Any) -> None:
 
 
 class WhatsAppVoiceBackend(VoiceBackend):
-    """A single-use line for RoomKitTelephonyBackend, opened after owner approval."""
+    """Single-use line for an approved outbound call or a direct inbound audio offer."""
 
     name = "whatsapp-personal"
     capabilities = VoiceCapability.INTERRUPTION
@@ -68,6 +68,7 @@ class WhatsAppVoiceBackend(VoiceBackend):
         self._can_dial = can_dial
         self._device = device
         self._client: Session | None = None
+        self._offer: tuple[Session, int, str] | None = None
         self._session: VoiceSession | None = None
         self._pump: asyncio.Task[None] | None = None
         self._incoming: dict[object, Callable] = {}
@@ -96,7 +97,7 @@ class WhatsAppVoiceBackend(VoiceBackend):
         logger.warning("WhatsApp call failed stage=%s reason=%s", stage, self.failure_reason)
 
     def set_invite_filter(self, callback: Callable) -> None:
-        """The SDK has no incoming call handler on this outbound-only line."""
+        """Incoming calls require explicit poll_incoming and answer on a fresh line."""
 
     def on_call_disconnected(self, callback: Callable) -> Callable[[], None]:
         return _subscribe(self._disconnected, callback)
@@ -122,8 +123,43 @@ class WhatsAppVoiceBackend(VoiceBackend):
     def list_sessions(self, room_id: str) -> list[VoiceSession]:
         return [self._session] if self._session and self._session.room_id == room_id else []
 
-    async def start(self) -> None:
+    def poll_incoming(self) -> str | None:
+        """Listen on the device's running text source. Each poll discards the last offer.
+
+        Authorize the returned E.164 number or WhatsApp LID before calling answer.
+        Ignoring an offer leaves the other linked devices free to answer.
+        """
         if self._closed or self._client:
+            raise RuntimeError("WhatsApp line already used")
+        self._offer = None
+        source = self._device._text
+        if source is not None and (offer := source.read_call()):
+            ticket, sender = offer
+            self._offer = source, ticket, sender
+            return sender
+        return None
+
+    async def answer(self, *, caller: str, room_id: str, channel_id: str) -> VoiceSession:
+        """Accept this line's last live offer without opening another device."""
+        offer, self._offer = self._offer, None
+        if self._closed or self._client or not offer or caller != offer[2]:
+            raise RuntimeError("No matching WhatsApp offer")
+        source, ticket, _ = offer
+        if source is not self._device._text or source.account != self._device._linked_account():
+            raise RuntimeError("WhatsApp source changed")
+        try:
+            client = self._client = source.answer_call(ticket)
+            async with asyncio.timeout(20):
+                await _wait_native(lambda: client.state not in {"connecting", "ready", "dialing"})
+                if client.state != "answered":
+                    raise RuntimeError("WhatsApp call ended before media connected")
+        except BaseException:
+            await self.close()
+            raise
+        return self._connected(client, room_id, channel_id, "whatsapp-caller")
+
+    async def start(self) -> None:
+        if self._closed or self._client or self._offer:
             raise RuntimeError("WhatsApp line already used")
         logger.info("WhatsApp call connecting linked device")
         try:
@@ -183,11 +219,16 @@ class WhatsAppVoiceBackend(VoiceBackend):
                 )
             await self.close()
             raise
+        return self._connected(client, room_id, channel_id, "whatsapp-recipient")
+
+    def _connected(
+        self, client: Session, room_id: str, channel_id: str, participant: str
+    ) -> VoiceSession:
         logger.info("WhatsApp call media connected")
         self._session = VoiceSession(
             id=uuid4().hex,
             room_id=room_id,
-            participant_id="whatsapp-recipient",
+            participant_id=participant,
             channel_id=channel_id,
             state=VoiceSessionState.ACTIVE,
             metadata={"transport_sample_rate": _RATE, "answered_at": time.monotonic()},
@@ -296,6 +337,7 @@ class WhatsAppVoiceBackend(VoiceBackend):
         if self._closed:
             return
         self._closed = True
+        self._offer = None
         if self._client:
             self._client.close()
         if self._session:

@@ -219,6 +219,14 @@ impl Session {
         self.0.line_busy()
     }
 
+    fn read_call(&self) -> PyResult<Option<(u64, String)>> {
+        self.0.read_call().map_err(to_python)
+    }
+
+    fn answer_call(&self, ticket: u64) -> PyResult<Self> {
+        self.0.answer_call(ticket).map(Self).map_err(to_python)
+    }
+
     fn open_line(&self) -> PyResult<Self> {
         self.0.open_line().map(Self).map_err(to_python)
     }

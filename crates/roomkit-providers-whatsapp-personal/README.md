@@ -11,6 +11,13 @@ A text service can lend a line for a call, contact lookup or group query. A one-
 does not subscribe to incoming messages. Treat the QR payload, database, contact
 list and transcripts as private.
 
+Call `Session::read_call` on a running text session to start listening for
+live one-to-one audio calls. It returns a single-use ticket and the caller's
+E.164 number or WhatsApp LID. Authorize this address before passing the ticket
+to `Session::answer_call`. Reading again discards the previous ticket. Offers
+expire after 20 seconds. The returned line reaches `answered` only after the
+media connection opens. Closing the line leaves the text service running.
+
 To switch accounts, finish any borrowed line (`Session::line_busy`) and
 close the text session. Wait for it to finish. Start `Session::unlink`
 with the expected phone number and `local_only = false`. A finished

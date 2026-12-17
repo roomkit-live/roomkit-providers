@@ -3,7 +3,7 @@
 WhatsApp Personal ships in `roomkit-providers`. The
 [Rust provider](../../crates/roomkit-providers-whatsapp-personal/README.md)
 sends and receives [text](#text-in-roomkit) and
-makes individual outgoing WhatsApp audio calls. RoomKit Assistant provides
+supports one-to-one WhatsApp audio calls in both directions. RoomKit Assistant provides
 QR pairing, voice calls and [outgoing private texts](#send-from-roomkit-assistant).
 The [standalone listener](#receive-private-texts) exercises incoming text
 independently of Assistant.
@@ -84,6 +84,30 @@ on Unix. The database has no additional application-level encryption. No QR
 or account secret goes into Assistant preferences. Historical message sync
 is disabled. Protect the directory and never share QR screenshots or the
 database in a bug report.
+
+## Incoming audio calls
+
+Use a build with `WhatsAppVoiceBackend.poll_incoming` and `answer`. In RoomKit
+Assistant, enable **Answer my WhatsApp calls** in the dedicated assistant's
+private chat settings. Only the verified owner can call. The separate
+outgoing call settings apply to the personal account.
+
+In your own application, create a fresh `WhatsAppVoiceBackend(device)` using
+the **same device instance** as the running text source. Poll
+`line.poll_incoming()` about every 100 ms. The first poll starts listening.
+An offer returns a single caller identifier, either an E.164 number with
+`+` or a WhatsApp ID ending in `@lid`. Keep the two address types distinct.
+Verify it against an explicitly approved identity for this device. Never
+infer a number from a LID. Ignoring the offer leaves other devices free to answer.
+
+For an authorized caller, stop polling and call
+`await line.answer(caller=caller, room_id=room_id, channel_id="phone")` directly.
+The line consumes its current offer and returns an active RoomKit voice session
+when media connects. A new poll, a disconnect, a different link or a delay
+of 20 seconds invalidates the offer. Only one line can be in use at a time.
+Use `on_call_disconnected` for peer hangup. Call `await line.close()` in
+`finally` and create a new line before resuming polling. The text source stays
+connected. Video, group and offline offers are ignored.
 
 ## Unlink a device
 

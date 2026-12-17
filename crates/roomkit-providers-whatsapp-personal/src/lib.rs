@@ -1,4 +1,4 @@
-//! Linked `WhatsApp` devices, messaging and outgoing voice calls.
+//! Linked `WhatsApp` devices, messaging and voice calls.
 //!
 //! Open a [`Session`] to link a device, operate a line once, or run a text
 //! service. Each device holds its own lock until the worker finishes.
@@ -6,6 +6,7 @@
 mod contacts;
 mod groups;
 mod hangup;
+mod incoming;
 mod text;
 
 use std::{
@@ -29,6 +30,7 @@ use whatsapp_rust::{
     },
     wacore::iq::usync::IsOnWhatsAppResult,
     wacore::store::DevicePropsOverride,
+    wacore::types::call::IncomingCall,
     wacore::types::events::ConnectFailureReason,
 };
 
@@ -57,8 +59,13 @@ enum Operation {
     Unlink { account: String, local_only: bool },
 }
 
-enum Command {
+enum Target {
     Dial(Jid),
+    Answer(Box<IncomingCall>),
+}
+
+enum Command {
+    Call(Target),
     SendText(text::Request),
     LoadContacts,
     ListGroups,
@@ -384,7 +391,7 @@ impl Worker {
                 self.status.send_replace(Status::GroupMetadata(group));
                 Ok(())
             }
-            Command::Dial(peer) => {
+            Command::Call(peer) => {
                 call(
                     client,
                     peer,
@@ -466,25 +473,30 @@ fn call_failure(error: &CallError) -> &'static str {
 
 async fn call(
     client: Arc<Client>,
-    peer: Jid,
+    peer: Target,
     mic: async_channel::Receiver<Vec<i16>>,
     speaker: async_channel::Sender<Vec<i16>>,
     status: &watch::Sender<Status>,
     stop: &CancellationToken,
 ) -> Result<(), ()> {
     let voip = client.voip();
-    let outgoing = async {
-        let resolved = resolve_peer(&client, &peer).await?;
-        voip.call(&resolved)
-            .audio_opus(mic, speaker)
-            .start()
-            .await
-            .map_err(|error| call_failure(&error))
+    let incoming = matches!(peer, Target::Answer(_));
+    let setup = async {
+        match peer {
+            Target::Dial(peer) => {
+                let resolved = resolve_peer(&client, &peer).await?;
+                voip.call(&resolved).audio_opus(mic, speaker).start().await
+            }
+            Target::Answer(offer) => {
+                Box::pin(voip.accept(&offer).audio_opus(mic, speaker).start()).await
+            }
+        }
+        .map_err(|error| call_failure(&error))
     };
     let handle = tokio::select! {
         biased;
         () = stop.cancelled() => return Ok(()),
-        result = outgoing => result.map_err(|code| {
+        result = setup => result.map_err(|code| {
             status.send_replace(Status::Failed(code));
         })?,
     };
@@ -498,8 +510,11 @@ async fn call(
                 break hangup::terminate(&client, &handle, answered || handle.media_connected()).await;
             }
             () = handle.wait_ended() => break "already_ended",
-            () = sleep(Duration::from_millis(20)), if !answered => {
-                if handle.media_connected() {
+            () = sleep(Duration::from_millis(20)), if !answered || incoming => {
+                if incoming && handle.group_state().is_some() {
+                    break hangup::terminate(&client, &handle, true).await;
+                }
+                if !answered && handle.media_connected() {
                     answered = true;
                     status.send_replace(Status::Answered);
                 }
@@ -657,7 +672,7 @@ impl Session {
         Ok(session)
     }
 
-    /// Whether an outgoing operation is using this text session's line.
+    /// Whether an operation is using this text session's line.
     pub fn line_busy(&self) -> bool {
         self.text.as_ref().is_some_and(text::Endpoint::line_busy)
     }
@@ -674,6 +689,34 @@ impl Session {
         let (session, worker) = Self::channels(true, self.stop.child_token());
         text.lend(worker)?;
         Ok(session)
+    }
+
+    /// Start listening for direct voice offers and read the next ticket and
+    /// caller (E.164 or LID). Reading again discards the previous offer.
+    ///
+    /// # Errors
+    /// Returns an error outside a messaging session.
+    pub fn read_call(&self) -> Result<Option<(u64, String)>, Error> {
+        let text = self.messaging()?;
+        if self.state() != "ready" || self.stop.is_cancelled() {
+            return Ok(None);
+        }
+        Ok(text.offers.read(text.line_busy()))
+    }
+
+    /// Accept just the offer authorized by the caller on this text connection.
+    ///
+    /// # Errors
+    /// Returns an error if the ticket expired or the line is unavailable.
+    pub fn answer_call(&self, ticket: u64) -> Result<Self, Error> {
+        if self.state() != "ready" {
+            return Err(Error::Unavailable("WhatsApp not ready"));
+        }
+        let offer = self.messaging()?.offers.take(ticket)?;
+        let line = self.open_line()?;
+        // use_line verifies the account and connection before handling the command.
+        line.queue(Command::Call(Target::Answer(offer)))?;
+        Ok(line)
     }
 
     /// Take the next received text, if any.
@@ -956,7 +999,7 @@ impl Session {
     /// Returns an error if the number is invalid or the line is unavailable.
     pub fn dial(&self, number: &str) -> Result<(), Error> {
         let peer = destination(number).ok_or(Error::Invalid("Expected E.164"))?;
-        self.send(Command::Dial(peer))
+        self.send(Command::Call(Target::Dial(peer)))
     }
 
     /// Request a snapshot of saved contacts with routable numbers.
@@ -1086,6 +1129,10 @@ impl Session {
         if self.state() != "ready" || self.stop.is_cancelled() {
             return Err(Error::Unavailable("WhatsApp not ready"));
         }
+        self.queue(command)
+    }
+
+    fn queue(&self, command: Command) -> Result<(), Error> {
         self.command
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1185,7 +1232,7 @@ mod tests {
             Duration::from_secs(5),
             call(
                 Arc::clone(fixture.client()),
-                Jid::pn("12025550123"),
+                Target::Dial(Jid::pn("12025550123")),
                 mic,
                 speaker,
                 &status,
@@ -1360,7 +1407,7 @@ mod tests {
             let (result, ()) = tokio::join!(
                 call(
                     Arc::clone(fixture.client()),
-                    peer,
+                    Target::Dial(peer),
                     mic,
                     speaker,
                     &status,
@@ -1394,7 +1441,7 @@ mod tests {
         let (result, offer) = tokio::join!(
             call(
                 Arc::clone(fixture.client()),
-                peer,
+                Target::Dial(peer),
                 mic,
                 speaker,
                 &status,

@@ -75,7 +75,7 @@ fn address(value: &str, groups: bool) -> Option<Jid> {
     destination(&format!("+{phone}"))
 }
 
-fn sender_id(sender: &Jid, alt: Option<&Jid>) -> Option<String> {
+pub(super) fn sender_id(sender: &Jid, alt: Option<&Jid>) -> Option<String> {
     if sender.is_pn() {
         let number = format!("+{}", sender.user);
         destination(&number)?;
@@ -255,6 +255,8 @@ fn incoming(item: &InboundMessage, inbox: &Inbox) -> Option<IncomingText> {
 }
 
 pub(super) struct Inbox {
+    offers: Arc<crate::incoming::Offers>,
+    line_slot: Arc<Semaphore>,
     client: Arc<OnceLock<Weak<Client>>>,
     options: TextOptions,
     incoming: Sender<IncomingText>,
@@ -332,11 +334,18 @@ impl Inbox {
 
 impl EventHandler for Inbox {
     fn interest(&self) -> EventInterest {
-        EventInterest::of(&[EventKind::Messages])
+        EventInterest::of(&[
+            EventKind::Messages,
+            EventKind::IncomingCall,
+            EventKind::CallEndedElsewhere,
+            EventKind::Disconnected,
+        ])
     }
 
     fn handle_event(&self, event: Arc<Event>) {
         let Event::Messages(batch) = event.as_ref() else {
+            self.offers
+                .observe(&event, self.line_slot.available_permits() == 0);
             return;
         };
         for item in batch {
@@ -549,6 +558,7 @@ async fn send(
 }
 
 pub(super) struct Endpoint {
+    pub(super) offers: Arc<crate::incoming::Offers>,
     groups: bool,
     quotes: Quotes,
     private_media: Quotes,
@@ -653,6 +663,8 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
     let (downloads, attachments) = async_channel::bounded(4);
     let (typing, states) = async_channel::bounded(8);
     let (lines, calls) = async_channel::bounded(1);
+    let offers = Arc::new(crate::incoming::Offers::default());
+    let line_slot = Arc::new(Semaphore::new(1));
     let client = Arc::new(OnceLock::new());
     (
         Endpoint {
@@ -666,11 +678,14 @@ pub(super) fn open(options: TextOptions) -> (Endpoint, Service) {
             incoming,
             requests,
             typing,
-            line_slot: Arc::new(Semaphore::new(1)),
+            offers: Arc::clone(&offers),
+            line_slot: Arc::clone(&line_slot),
             lines,
         },
         Service {
             inbox: Arc::new(Inbox {
+                offers,
+                line_slot,
                 client,
                 options,
                 incoming: tx,
@@ -1728,6 +1743,72 @@ mod tests {
         .await?;
         done.unwrap();
         assert_eq!(pending.poll(), Some(("acknowledged", Some(id))));
+        fixture.shutdown().await?;
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn incoming_offer_uses_the_shared_line_and_releases_it_on_setup_failure() -> Result {
+        let fixture = CallFixture::new().await?;
+        let stop = CancellationToken::new();
+        let (mut session, mut worker) = Session::channels(false, stop.clone());
+        let (endpoint, service) = open(TextOptions::default());
+        service.register(fixture.client());
+        let _subscription = fixture
+            .client()
+            .subscribe_handler(Arc::<Inbox>::clone(&service.inbox));
+        session.text = Some(endpoint);
+        worker.text = Some(service);
+        let drive = worker.serve(Arc::clone(fixture.client()), Some("15550002222"), &stop);
+        let exercise = async {
+            while session.state() != "ready" {
+                tokio::task::yield_now().await;
+            }
+            assert_eq!(session.read_call().unwrap(), None);
+            // Use production signaling ingress but omit the encrypted media block.
+            // Even a recognized caller must not open a network media connection here.
+            fixture
+                .inject(
+                    NodeBuilder::new("call")
+                        .attr("from", fixture.peer().clone())
+                        .attr("id", "OFFER")
+                        .attr("t", "1766847151")
+                        .children([NodeBuilder::new("offer")
+                            .attr("call-creator", fixture.peer().clone())
+                            .attr("caller_pn", Jid::pn("12025550123"))
+                            .attr("call-id", "INBOUND")
+                            .children([NodeBuilder::new("audio")
+                                .attr("enc", "opus")
+                                .attr("rate", "16000")
+                                .build()])
+                            .build()])
+                        .build(),
+                )
+                .await
+                .unwrap();
+            let (ticket, caller) = session.read_call().unwrap().unwrap();
+            assert_eq!(caller, fixture.peer().to_non_ad().to_string());
+            assert!(!session.line_busy());
+            let line = session.answer_call(ticket).unwrap();
+            assert!(session.line_busy());
+            assert!(session.answer_call(ticket).is_err());
+            assert!(session.open_line().is_err());
+            while !line.finished() {
+                tokio::task::yield_now().await;
+            }
+            assert_eq!(line.failure(), Some("media_setup"));
+            assert_eq!(session.state(), "ready");
+            assert!(!session.line_busy());
+            session.close();
+        };
+        timeout(
+            Duration::from_secs(4),
+            Box::pin(async {
+                let (result, ()) = tokio::join!(drive, exercise);
+                result.unwrap();
+            }),
+        )
+        .await?;
         fixture.shutdown().await?;
         Ok(())
     }

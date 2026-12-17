@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- WhatsApp Personal can [answer incoming audio calls](guide/whatsapp-personal/python.md#incoming-audio-calls)
+  on a running text connection. Authorize the caller returned by `poll_incoming`
+  before calling `answer`. Other linked devices can still answer ignored calls.
+
 - Rust's `voice_channel --webcam-stream` analyzes the live camera locally
   every two seconds by default. The assistant can request the latest
   description with `describe_webcam`. Set `VISION_INTERVAL_MS` to change
