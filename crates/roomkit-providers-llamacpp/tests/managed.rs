@@ -18,6 +18,7 @@ async fn main() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let fixture: Value = serde_json::from_str(include_str!("fixtures/python.json"))?;
     requests(&fixture, dir.path()).await?;
+    managed_streams_use_fresh_connections(dir.path()).await?;
     external_chat().await?;
     #[cfg(feature = "vision")]
     vision(dir.path())
@@ -105,6 +106,36 @@ async fn requests(fixture: &Value, dir: &Path) -> Result<()> {
     assert!(tokio::net::TcpStream::connect(address).await.is_err());
     provider.start().await?;
     provider.close().await;
+    Ok(())
+}
+
+// The real server can send a complete tool call and immediately close its
+// socket. Keep the mock socket open to make accidental reuse deterministic.
+async fn managed_streams_use_fresh_connections(dir: &Path) -> Result<()> {
+    let peers = dir.join("peers");
+    let mut config = LlamaCppConfig::new("example/model");
+    config.binary = Some(env::current_exe()?);
+    config.extra_args = vec!["--record-peers".into(), peers.display().to_string()];
+    let provider = LlamaCpp::new(config)?;
+    let ask = AiContext {
+        messages: vec![AiMessage::new(AiRole::User, "Look up the record.")],
+        tools: vec![AiTool::new("lookup", "Read a record")?],
+        ..Default::default()
+    };
+    for _ in 0..2 {
+        let events: Vec<_> = provider
+            .generate_structured_stream(&ask)
+            .try_collect()
+            .await?;
+        assert!(events.iter().any(|e| matches!(e, StreamEvent::ToolCall(_))));
+    }
+    provider.close().await;
+    let log = fs::read_to_string(peers)?;
+    let mut sockets = log.lines();
+    let first = sockets.next().ok_or("missing first request")?;
+    let second = sockets.next().ok_or("missing follow-up")?;
+    assert_ne!(first, second, "reused the socket of a completed stream");
+    assert!(sockets.next().is_none());
     Ok(())
 }
 

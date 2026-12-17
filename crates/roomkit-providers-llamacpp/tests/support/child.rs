@@ -2,12 +2,12 @@
 
 use axum::{
     Json, Router,
-    extract::State,
+    extract::{ConnectInfo, State},
     response::IntoResponse,
     routing::{get, post},
 };
 use serde_json::{Value, json};
-use std::{env, error::Error, fs::OpenOptions, io::Write, path::PathBuf};
+use std::{env, error::Error, fs::OpenOptions, io::Write, net::SocketAddr, path::PathBuf};
 
 pub(crate) fn argument(name: &str) -> Option<String> {
     env::args().skip_while(|a| a != name).nth(1)
@@ -38,14 +38,24 @@ pub(crate) async fn serve(port: u16) -> Result<(), Box<dyn Error>> {
         )
         .route("/v1/chat/completions", post(answer))
         .with_state(record);
-    axum::serve(listener, app).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
     Ok(())
 }
 
 async fn answer(
     State(record): State<Option<PathBuf>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     Json(body): Json<Value>,
 ) -> impl IntoResponse {
+    if let Some(file) = argument("--record-peers")
+        .and_then(|path| OpenOptions::new().create(true).append(true).open(path).ok())
+    {
+        let _written = writeln!(&file, "{peer}");
+    }
     if let Some(file) = record.and_then(|p| OpenOptions::new().append(true).open(p).ok()) {
         let _written = writeln!(&file, "{body}");
     }

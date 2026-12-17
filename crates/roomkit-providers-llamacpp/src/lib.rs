@@ -112,7 +112,12 @@ impl LlamaCpp {
                 .map_err(|e| error(format!("cannot allocate a loopback port: {e}")))?
                 .port(),
         };
-        let wire = OpenAi::for_llamacpp(chat_config(&config), port, config.enable_thinking)?;
+        // llama-server can close its HTTP/1.1 socket just after the final
+        // stream chunk. An immediate tool result can otherwise race that
+        // close and be sent on a socket the server has stopped reading.
+        let mut chat = chat_config(&config);
+        chat.default_headers = Some([("Connection".into(), "close".into())].into());
+        let wire = OpenAi::for_llamacpp(chat, port, config.enable_thinking)?;
         Ok(Self {
             wire,
             #[cfg(feature = "replay")]
