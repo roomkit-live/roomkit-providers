@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Rust provider can run [Gemini Live Duplex 1](crates/roomkit-providers-gemini/README.md#gemini-live-duplex-1)
+  with simultaneous microphone and speaker audio, overlapping transcripts and
+  asynchronous tools. Set `GEMINI_LIVE_MODEL=gemini-live-duplex-1` in the browser example.
+
 - The Rust [Gemini Live provider](crates/roomkit-providers-gemini/README.md#gemini-live-voice)
   supports `gemini-live-1` with labeled assistant history, silent text and
   photos during calls, and a breakdown of cached tokens by modality.

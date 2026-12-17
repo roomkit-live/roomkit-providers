@@ -4,15 +4,19 @@ use roomkit_realtime::{ConnectOptions, ReconfigureOptions};
 use serde_json::{Map, Value, json};
 use std::fmt;
 
+const BIDI: &str = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+const INTERACTIONS: &str = "wss://generativelanguage.googleapis.com/v1beta/interactions/live";
+
 /// Server credentials and endpoint for Gemini Live on the Developer API.
 #[derive(Clone)]
 pub struct GeminiLiveConfig {
     pub(super) api_key: String,
     /// Model ID, such as `gemini-live-1`, optionally prefixed with `models/`.
     pub model: String,
-    /// Complete `BidiGenerateContent` WebSocket endpoint.
+    /// Complete WebSocket endpoint. The default follows the selected model.
     pub base_url: String,
-    /// Open a separately metered Gemini Transcribe session for live microphone captions.
+    /// Open a separately metered Gemini Transcribe session for microphone captions.
+    /// Duplex uses its built-in transcripts and never opens this extra socket.
     pub live_captions: bool,
 }
 
@@ -23,7 +27,7 @@ impl GeminiLiveConfig {
             api_key: api_key.into(),
             model: "gemini-4-live".into(),
             live_captions: false,
-            base_url: "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent".into(),
+            base_url: BIDI.into(),
         }
     }
 
@@ -39,12 +43,22 @@ impl GeminiLiveConfig {
         self.model_id() == "gemini-live-1"
     }
 
+    /// Whether this model uses full-duplex audio on Live Interactions.
+    pub fn is_duplex(&self) -> bool {
+        self.model_id() == "gemini-live-duplex-1"
+    }
+
     pub(super) fn url(&self) -> Result<reqwest::Url> {
         let model = self.model_id();
         if self.api_key.trim().is_empty() || model.trim().is_empty() || model.contains('/') {
             return Err("Gemini Live requires an API key and model ID".into());
         }
-        websocket_url(&self.base_url, "Gemini Live")
+        let url = if self.is_duplex() && self.base_url == BIDI {
+            INTERACTIONS
+        } else {
+            &self.base_url
+        };
+        websocket_url(url, "Gemini Live")
     }
 
     pub(super) fn setup(&self, options: &ConnectOptions) -> Result<Value> {
@@ -138,12 +152,15 @@ fn context(
     Ok(body)
 }
 
-fn declaration(tool: &Value) -> Result<Value> {
-    let name = tool
-        .get("name")
+pub(super) fn function_name(tool: &Value) -> Result<&str> {
+    tool.get("name")
         .and_then(Value::as_str)
         .filter(|name| crate::names::accepted(name))
-        .ok_or("invalid Gemini Live function name")?;
+        .ok_or_else(|| "invalid Gemini Live function name".into())
+}
+
+fn declaration(tool: &Value) -> Result<Value> {
+    let name = function_name(tool)?;
     let parameters = roomkit_ai::declared_parameters(tool.get("parameters"));
     Ok(
         json!({"name":name, "description":tool.get("description").and_then(Value::as_str).unwrap_or_default(),
@@ -169,4 +186,20 @@ pub(super) fn update(options: &ReconfigureOptions) -> Result<Option<Value>> {
         true,
     )?;
     Ok((!body.is_empty()).then(|| json!({"contextUpdate":body})))
+}
+
+#[test]
+fn default_endpoint_follows_the_model_and_preserves_custom_endpoints() -> Result<()> {
+    let mut config = GeminiLiveConfig::new("offline");
+    for model in ["gemini-4-live", "gemini-live-1", "models/gemini-live-1"] {
+        model.clone_into(&mut config.model);
+        assert!(!config.is_duplex());
+        assert_eq!(config.url()?.as_str(), BIDI);
+    }
+    config.model = "models/gemini-live-duplex-1".into();
+    assert!(config.is_duplex());
+    assert_eq!(config.url()?.as_str(), INTERACTIONS);
+    config.base_url = "ws://127.0.0.1:9000/live".into();
+    assert_eq!(config.url()?.as_str(), config.base_url);
+    Ok(())
 }

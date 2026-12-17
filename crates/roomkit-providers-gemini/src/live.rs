@@ -1,6 +1,7 @@
 //! Gemini Live speech-to-speech sessions on the Gemini Developer API.
 mod captions;
 mod config;
+mod duplex;
 mod input;
 mod resumption;
 mod turn;
@@ -33,8 +34,13 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// A Gemini Live provider with an independent WebSocket per voice session.
 pub struct GeminiLiveProvider {
     config: Arc<GeminiLiveConfig>,
-    sessions: Sessions<Action, u32>,
+    sessions: Sessions<Action, Settings>,
     callbacks: Arc<Callbacks>,
+}
+
+struct Settings {
+    rate: u32,
+    last_video: Mutex<Option<tokio::time::Instant>>,
 }
 
 impl GeminiLiveProvider {
@@ -120,12 +126,23 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
         &self.config.model
     }
 
+    fn full_duplex(&self) -> bool {
+        self.config.is_duplex()
+    }
+
     fn connect<'a>(
         &'a self,
         session: Arc<VoiceSession>,
         options: &'a ConnectOptions,
     ) -> VoiceFuture<'a> {
         Box::pin(async move {
+            let settings = Settings {
+                rate: options.input_sample_rate,
+                last_video: Mutex::default(),
+            };
+            if self.full_duplex() {
+                return self.connect_duplex(session, options, settings).await;
+            }
             let setup = self.config.setup(options)?;
             let history = options
                 .provider_config
@@ -149,7 +166,7 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
             self.sessions
                 .start(
                     session,
-                    options.input_sample_rate,
+                    settings,
                     Arc::clone(&self.callbacks),
                     async move { wire::open(&config, &setup, &history).await },
                     wire,
@@ -164,10 +181,17 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 if !pcm.len().is_multiple_of(2) {
                     return Err("incomplete PCM16 sample".into());
                 }
-                c.command(Action::Audio(json!({"realtimeInput":{"audio":{
-                    "mimeType":format!("audio/pcm;rate={}",c.settings),"data":STANDARD.encode(pcm)
-                }}})))
-                .await?;
+                let audio = if self.full_duplex() {
+                    if pcm.is_empty() {
+                        return Ok(());
+                    }
+                    duplex::audio(&pcm)
+                } else {
+                    json!({"realtimeInput":{"audio":{
+                        "mimeType":format!("audio/pcm;rate={}",c.settings.rate),"data":STANDARD.encode(pcm)
+                    }}})
+                };
+                c.command(Action::Audio(audio)).await?;
             }
             Ok(())
         })
@@ -191,6 +215,13 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 return Ok(Some(VoiceInjectionResult {
                     status: InjectionStatus::NotSent,
                     reason: Some("voice_empty_text".into()),
+                    retryable: false,
+                }));
+            }
+            if self.full_duplex() {
+                return Ok(Some(VoiceInjectionResult {
+                    status: InjectionStatus::NotSent,
+                    reason: Some("gemini_duplex_text_unsupported".into()),
                     retryable: false,
                 }));
             }
@@ -233,6 +264,10 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 .sessions
                 .get(session)
                 .ok_or("Gemini Live session is not connected")?;
+            if self.full_duplex() {
+                let frame = duplex::video(&c.settings, &image, options)?;
+                return c.command(Action::Send(frame)).await;
+            }
             c.command(Action::Input(Input::Image {
                 blob: json!({"mimeType":options.mime_type, "data":STANDARD.encode(image)}),
                 prompt: options.prompt.clone(),
@@ -283,7 +318,12 @@ impl RealtimeVoiceProvider for GeminiLiveProvider {
                 .sessions
                 .get(&session)
                 .ok_or("Gemini Live session is not connected")?;
-            if let Some(update) = config::update(options)? {
+            let update = if self.full_duplex() {
+                duplex::update(options)?
+            } else {
+                config::update(options)?
+            };
+            if let Some(update) = update {
                 c.command(Action::Send(update)).await?;
             }
             Ok(())

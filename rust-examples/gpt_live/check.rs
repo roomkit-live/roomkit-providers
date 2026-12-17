@@ -250,3 +250,103 @@ async fn fish_browser_audio_and_hangup() -> Result<(), ChannelError> {
     site.abort();
     Ok(())
 }
+
+#[cfg(test)]
+#[tokio::test]
+async fn duplex_browser_and_server_can_each_end_the_call() -> Result<(), ChannelError> {
+    use roomkit_providers_gemini::live::GeminiLiveConfig;
+    use serde_json::json;
+    use tokio_tungstenite::accept_async;
+
+    for server_ends in [false, true] {
+        let upstream = TcpListener::bind(("127.0.0.1", 0)).await?;
+        let mut config = GeminiLiveConfig::new("offline");
+        config.base_url = format!("ws://{}", upstream.local_addr()?);
+        config.model = "gemini-live-duplex-1".into();
+        let (played, playback) = tokio::sync::oneshot::channel();
+        let remote = async move {
+            let mut socket = accept_async(upstream.accept().await?.0).await?;
+            let setup = socket.next().await.ok_or("missing setup")??;
+            let setup: Value = serde_json::from_str(setup.to_text()?)?;
+            assert_eq!(setup["event_type"], "interaction.create");
+            assert_eq!(setup["model"], "gemini-live-duplex-1");
+            mock::send(
+                &mut socket,
+                json!({"event_type":"interaction.created","interaction_id":"int"}),
+            )
+            .await?;
+            loop {
+                let frame = socket.next().await.ok_or("missing microphone")??;
+                let pcm: Value = serde_json::from_str(frame.to_text()?)?;
+                assert_eq!(pcm["event_type"], "input.audio.append");
+                if pcm["data"] == "AQA=" {
+                    break;
+                }
+            }
+            mock::send(
+                &mut socket,
+                json!({"event_type":"output.audio.append","data":"ACA="}),
+            )
+            .await?;
+            playback.await?;
+            if !server_ends {
+                loop {
+                    let frame = socket.next().await.ok_or("missing completion")??;
+                    let event: Value = serde_json::from_str(frame.to_text()?)?;
+                    if event["event_type"] == "interaction.complete" {
+                        break;
+                    }
+                    assert_eq!(event["event_type"], "input.audio.append");
+                }
+            }
+            mock::send(&mut socket, json!({"event_type":"interaction.completed"})).await?;
+            while let Some(message) = socket.next().await.transpose()? {
+                if matches!(message, Message::Close(_)) {
+                    return Ok::<_, ChannelError>(());
+                }
+            }
+            Err("missing upstream close".into())
+        };
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
+        let address = listener.local_addr()?;
+        let site = tokio::spawn(server::serve(
+            listener,
+            super::call::ProviderConfig::Gemini(config),
+            false,
+        ));
+        let client = async move {
+            let (mut browser, _) =
+                connect_async(request(address, &format!("http://{address}"))?).await?;
+            started(&mut browser).await?;
+            browser.send(Message::binary(vec![1, 0])).await?;
+            let mut played = Some(played);
+            while let Some(frame) = browser.next().await.transpose()? {
+                if let Message::Binary(pcm) = frame {
+                    assert_eq!(pcm.as_ref(), &[0, 32]);
+                    played
+                        .take()
+                        .ok_or("duplicate audio")?
+                        .send(())
+                        .map_err(|()| "lost playback")?;
+                    if !server_ends {
+                        browser.close(None).await?;
+                        return Ok::<_, ChannelError>(());
+                    }
+                } else if let Message::Text(text) = frame
+                    && serde_json::from_str::<Value>(&text)?["type"] == "session_ended"
+                {
+                    assert!(server_ends && played.is_none());
+                    return Ok(());
+                }
+            }
+            Err("Duplex browser session ended early".into())
+        };
+        let result = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            tokio::try_join!(remote, Box::pin(client))
+        })
+        .await;
+        site.abort();
+        result??;
+    }
+    Ok(())
+}

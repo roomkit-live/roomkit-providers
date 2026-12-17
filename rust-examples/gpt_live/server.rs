@@ -89,16 +89,23 @@ fn asset(mime: &'static str, contents: &'static str) -> impl IntoResponse {
     ([(header::CONTENT_TYPE, mime)], contents)
 }
 async fn page(State(site): State<Site>) -> impl IntoResponse {
+    let duplex = matches!(&site.config, ProviderConfig::Gemini(config) if config.is_duplex());
     let label = if site.offline {
         "Offline microphone echo"
     } else if matches!(site.config, ProviderConfig::Fish(_)) {
         "Fish Audio Realtime voice"
+    } else if duplex {
+        "Gemini Live Duplex 1"
     } else if matches!(site.config, ProviderConfig::Gemini(_)) {
         "Gemini Live voice"
     } else {
         "GPT-Live voice"
     };
-    axum::response::Html(include_str!("index.html").replace("GPT-Live voice", label))
+    let mut page = include_str!("index.html").replace("GPT-Live voice", label);
+    if duplex {
+        page = page.replace("<body>", "<body data-duplex>");
+    }
+    axum::response::Html(page)
 }
 
 async fn upgrade(

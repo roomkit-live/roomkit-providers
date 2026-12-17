@@ -43,6 +43,9 @@ on the same `BidiGenerateContent` endpoint, set
 `config.model = "gemini-live-1".into();` before constructing the provider.
 The `models/` prefix is optional. The browser and headset examples accept
 `GEMINI_LIVE_MODEL=gemini-live-1`.
+For overlapping speech, see [Gemini Live Duplex 1](#gemini-live-duplex-1).
+
+### BidiGenerateContent sessions
 
 Audio is mono PCM16 little-endian. RoomKit defaults to 16 kHz input and
 24 kHz output. The provider labels each input block with its configured rate.
@@ -101,6 +104,34 @@ Pass `thinking_level` in the session’s `provider_config` to select `minimal`,
 updated during a call. On Gemini Live 1 with `low`, `medium` or `high` thinking,
 [declare at least one function at setup](https://aistudio.google.com/docs/live-api/session-management#context-updates)
 if you plan to add or replace tools during the call.
+
+### Gemini Live Duplex 1
+
+Set `config.model = "gemini-live-duplex-1".into();` or run the browser example
+with `GEMINI_LIVE_MODEL=gemini-live-duplex-1`. The provider selects Google's
+[Live Interactions WebSocket](https://aistudio.google.com/docs/live-api/live-interactions)
+automatically. A custom `base_url` must point to a compatible endpoint.
+
+- Send mono PCM16 at 16 kHz and play it back at 24 kHz. Leave automatic
+  speech detection enabled. Both people can talk at once. The provider
+  tracks each transcript separately and uses the built-in captions even
+  when `live_captions` is enabled. Use headphones or echo cancellation.
+- Set the voice and system instruction before connecting. To have the
+  assistant greet the caller, ask it to do so in the instruction. Supply
+  optional `history` and `thinking_level` (`low`, `medium` or `high`) in
+  `provider_config`. History is silent. During the call, text injection
+  returns `NotSent`. Send a silent JPEG without a prompt at most once per
+  second for live video. Only custom function declarations can be updated.
+- RoomKit forwards asynchronous tool calls while audio continues. After a
+  connection drops, it tries to reconnect to the existing interaction ID.
+  On disconnect, it requests completion and waits briefly for final usage.
+- The [Duplex audio stream](https://aistudio.google.com/docs/live-api/duplex#websocket-keepalive)
+  requires continuous input. The provider sends silence every 100 ms when
+  microphone data stops. Silence counts toward billable time, so disconnect
+  promptly when the conversation ends. Usage callbacks carry Google's
+  [cumulative counters](https://aistudio.google.com/docs/models/gemini-live-duplex-1#duplex-billing)
+  for the interaction. Use the latest snapshot in `VoiceSession::last_usage`
+  to avoid counting the same seconds twice.
 
 ## What it sends
 

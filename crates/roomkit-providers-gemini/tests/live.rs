@@ -508,6 +508,8 @@ async fn silent_image_context_and_usage_reach_the_same_session() {
 
 #[path = "live/captions.rs"]
 mod captions;
+#[path = "live/duplex.rs"]
+mod duplex;
 #[path = "live/live_1.rs"]
 mod live_1;
 #[path = "live/resumption.rs"]

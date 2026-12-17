@@ -34,6 +34,24 @@ pub trait Protocol: Send + 'static {
     fn is_audio(_action: &Self::Action) -> bool {
         false
     }
+    /// A frame to send for each missing interval of microphone audio.
+    /// The timer starts after setup and resets on every microphone write.
+    fn silence(&self) -> Option<(Duration, Value)> {
+        None
+    }
+    /// Drain remaining events when the connection cannot be recovered.
+    fn failed(&mut self) -> Vec<Event> {
+        self.cut()
+    }
+    /// End a billable session before closing its socket on local hangup.
+    /// The worker bounds this handshake and delivery of any final usage.
+    fn finish(
+        &mut self,
+        _socket: &mut Socket,
+        _session: &VoiceSession,
+    ) -> impl Future<Output = Vec<Event>> + Send {
+        std::future::ready(Vec::new())
+    }
     /// Optional events from an auxiliary stream. Polled alongside the main socket.
     fn background(&mut self) -> impl Future<Output = Vec<Event>> + Send {
         std::future::pending()
@@ -288,6 +306,17 @@ impl<A: Send> Worker<A> {
                         // receives an error for an ended session.
                         c.end_once();
                         callbacks.error(&c.session, code, &message);
+                    } else if *self.closing.borrow() {
+                        let finish = IN_CALLBACK.scope((), async {
+                            for event in protocol.finish(&mut socket, &c.session).await {
+                                callbacks.fire(&c.session, event).await;
+                            }
+                        });
+                        let _finished = tokio::time::timeout(
+                            Duration::from_secs(2),
+                            std::panic::AssertUnwindSafe(finish).catch_unwind(),
+                        )
+                        .await;
                     }
                 }
                 let _closed =
@@ -354,8 +383,11 @@ async fn drive<P: Protocol>(
     let mut pending = VecDeque::new();
     let result = converse(socket, session, commands, callbacks, protocol, &mut pending).await;
     if result.is_err() {
+        // A callback waiting for a command must be free to drain the queue.
+        commands.close();
+        while commands.try_recv().is_ok() {}
         // The words already heard reach the application before the failure.
-        pending.extend(protocol.cut());
+        pending.extend(protocol.failed());
         for event in pending {
             if callbacks.send(event).await.is_err() {
                 break;
@@ -374,6 +406,11 @@ async fn converse<P: Protocol>(
     pending: &mut VecDeque<Event>,
 ) -> Result<()> {
     let mut recovery = Recovery::default();
+    let mut silence = protocol.silence().map(|(period, frame)| {
+        let mut timer = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+        timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        (timer, frame)
+    });
     loop {
         let connected = !recovery.under_way();
         // Why the socket is lost, with the vendor's close code.
@@ -381,6 +418,9 @@ async fn converse<P: Protocol>(
             command = commands.recv() => {
                 let Some(command) = command else { return Ok(()); };
                 if connected {
+                    if let Some((timer, _)) = &mut silence && P::is_audio(&command.action) {
+                        timer.reset();
+                    }
                     let result = protocol.write(socket, command.action).await;
                     let failed = result.is_err();
                     let _sent = command.result.send(result);
@@ -390,6 +430,16 @@ async fn converse<P: Protocol>(
                     recovery.defer(command.action, command.result, audio);
                     None
                 }
+            }
+            frame = async {
+                if let Some((timer, frame)) = &mut silence {
+                    timer.tick().await;
+                    frame
+                } else {
+                    std::future::pending().await
+                }
+            }, if connected && silence.is_some() => {
+                send(socket, frame).await.err().map(|error| (None, error))
             }
             slot = callbacks.reserve(), if !pending.is_empty() => {
                 if let Some(event) = pending.pop_front() {
@@ -401,6 +451,9 @@ async fn converse<P: Protocol>(
                 match opened {
                     Ok(next) => {
                         *socket = next;
+                        if let Some((timer, _)) = &mut silence {
+                            timer.reset();
+                        }
                         session.set_state(VoiceSessionState::Active)?;
                         resend(socket, protocol, &mut recovery.deferred)
                             .await

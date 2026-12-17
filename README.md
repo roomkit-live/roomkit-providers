@@ -515,6 +515,14 @@ cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-g
 
 Open <http://127.0.0.1:8787/>, click **Start conversation** and allow microphone access. Speak into the microphone to hear Gemini’s response and see both sides of the transcript. The server defaults to `gemini-4-live` and keeps the API key on the server. To try **Gemini Live 1**, run the same command with `GEMINI_LIVE_MODEL=gemini-live-1`. Rust applications can use `GeminiLiveProvider` from the Gemini crate with the `live` feature. [Gemini crate guide](crates/roomkit-providers-gemini/README.md#gemini-live-voice)
 
+To try [Gemini Live Duplex 1](crates/roomkit-providers-gemini/README.md#gemini-live-duplex-1), restart the server with the following command.
+
+```sh
+GEMINI_LIVE_MODEL=gemini-live-duplex-1 cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-gemini
+```
+
+Reload the page and use a headset. Try asking a follow-up while the assistant is still speaking. Duplex is optimized for English. Click **Hang up** when you finish. The microphone stays open and [Google counts silence as session time](https://aistudio.google.com/docs/live-api/duplex#websocket-keepalive).
+
 ### GPT-Live in the browser
 
 With `OPENAI_API_KEY` set in the server environment, run this command from the repository root.

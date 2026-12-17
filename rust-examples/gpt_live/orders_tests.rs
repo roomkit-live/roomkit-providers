@@ -135,7 +135,7 @@ async fn the_headset_skill_and_tool_complete_a_lookup_on_one_hosted_session() {
         Ok::<(), ChannelError>(())
     };
     tokio::time::timeout(Duration::from_secs(10), async {
-        tokio::try_join!(scripted_peer(listener), caller)
+        tokio::try_join!(scripted_peer(listener), Box::pin(caller))
     })
     .await
     .unwrap()
