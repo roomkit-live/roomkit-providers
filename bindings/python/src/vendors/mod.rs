@@ -27,8 +27,10 @@ use super::sms_vendor::SmsEntries;
 use super::teams_vendor::TeamsEntries;
 use super::telegram_vendor::TelegramEntries;
 use super::vendor::Entries;
+use super::vision::VisionEntry;
 
 mod anthropic;
+mod apple_vision;
 mod azure;
 mod bot_discord;
 mod botapi_telegram;
@@ -187,3 +189,7 @@ pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),
 ];
+
+/// Local vision providers available to the Python video pipeline.
+pub(crate) static VISION_VENDORS: &[VisionEntry] =
+    &[VisionEntry::of::<apple_vision::AppleVision>()];

@@ -8,17 +8,28 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from roomkit.video import VideoFrame
-from roomkit_providers.vision import AppleVisionOCR
+from roomkit_providers import _native, vision
+from roomkit_providers.vision.apple import AppleVisionOCR
 
 
 class AppleVisionTests(unittest.IsolatedAsyncioTestCase):
+    def test_exports_the_registered_provider(self):
+        self.assertIs(vision.AppleVisionOCR, AppleVisionOCR)
+        self.assertIn("apple", _native._vision_vendors)
+        with self.assertRaisesRegex(ValueError, "unknown vision provider"):
+            _native._VisionProvider("unregistered")
+
     async def test_forwards_frames_and_cancellation_to_rust(self):
         block = {"text": "RBC", "rect": [2, 4, 10, 12], "confidence": 0.9}
         binding = AsyncMock()
         binding.analyze.return_value = ("RBC", json.dumps({"blocks": [block], "sequence": 42}))
-        with patch("roomkit_providers.vision.apple._native.AppleVision", return_value=binding):
+        with patch.object(_native, "_VisionProvider", return_value=binding) as factory:
             ocr = AppleVisionOCR()
+        factory.assert_called_once_with("apple")
         frame = VideoFrame(bytes(32 * 32 * 3), width=32, height=32, codec="raw_rgb24", sequence=42)
+        with self.assertRaisesRegex(ValueError, "response schema"):
+            await ocr.analyze_frame(frame, response_schema={})
+        binding.analyze.assert_not_awaited()
         result = await ocr.analyze_frame(frame)
         binding.analyze.assert_awaited_once_with(frame.data, "raw_rgb24", 32, 32, 42)
         self.assertEqual(result.metadata, {"blocks": [block], "sequence": 42})
