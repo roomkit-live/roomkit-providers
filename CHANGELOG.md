@@ -4,6 +4,16 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.1.0 — 2026-12-17
+
+This is the first stable Python release. Install it with
+`python -m pip install --upgrade roomkit-providers`.
+
+- [Gemini Live in Python](guide/python.md#gemini-live-voice) supports
+  `gemini-live-1` and `gemini-live-duplex-1`. Import `GeminiLiveConfig` and
+  `GeminiLiveProvider` from `roomkit_providers.realtime.gemini`. The package
+  includes NumPy for audio level measurements in RoomKit voice channels.
+
 - The Rust provider can run [Gemini Live Duplex 1](crates/roomkit-providers-gemini/README.md#gemini-live-duplex-1)
   with simultaneous microphone and speaker audio, overlapping transcripts and
   asynchronous tools. Set `GEMINI_LIVE_MODEL=gemini-live-duplex-1` in the browser example.

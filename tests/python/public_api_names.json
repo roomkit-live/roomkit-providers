@@ -190,6 +190,10 @@
     "FishAudioRealtimeConfig",
     "FishAudioRealtimeProvider"
   ],
+  "roomkit_providers.realtime.gemini": [
+    "GeminiLiveConfig",
+    "GeminiLiveProvider"
+  ],
   "roomkit_providers.sms": [
     "extract_sms_meta"
   ],

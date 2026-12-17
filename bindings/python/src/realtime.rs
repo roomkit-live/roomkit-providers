@@ -16,8 +16,8 @@ use roomkit::{
     voice::{VoiceFuture, VoiceSession, VoiceSessionOptions, VoiceSessionState},
 };
 use roomkit_realtime::{
-    ConnectOptions, InjectTextOptions, RealtimeToolArguments, RealtimeVoiceProvider,
-    ReconfigureOptions,
+    ConnectOptions, InjectImageOptions, InjectTextOptions, RealtimeToolArguments,
+    RealtimeVoiceProvider, ReconfigureOptions,
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, PoisonError};
@@ -59,6 +59,7 @@ pub(super) struct Provider {
     factory: Kept<Factory>,
     name: String,
     model: String,
+    full_duplex: bool,
 }
 
 #[pymethods]
@@ -77,13 +78,14 @@ impl Provider {
                 factory: Kept::new(factory),
                 name: provider.name().to_owned(),
                 model: provider.model_name().to_owned(),
+                full_duplex: provider.full_duplex(),
             })
         })
     }
 
-    fn info(&self) -> PyResult<(String, String)> {
+    fn info(&self) -> PyResult<(String, String, bool)> {
         fork::ensure_unforked()?;
-        Ok((self.name.clone(), self.model.clone()))
+        Ok((self.name.clone(), self.model.clone(), self.full_duplex))
     }
 
     fn session(
@@ -259,16 +261,42 @@ impl Session {
             Ok(json!(result).to_string())
         })
     }
+    fn image<'py>(
+        &self,
+        py: Python<'py>,
+        data: Vec<u8>,
+        mime_type: String,
+        prompt: String,
+        silent: bool,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let call = self.call()?;
+        let options = InjectImageOptions {
+            mime_type,
+            prompt,
+            silent,
+        };
+        runtime::call(py, &self.name, async move {
+            call.provider
+                .inject_image(&call.voice, data.into(), &options)
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+        })
+    }
     fn result<'py>(
         &self,
         py: Python<'py>,
         id: String,
         output: String,
+        is_error: bool,
     ) -> PyResult<Bound<'py, PyAny>> {
         let call = self.call()?;
         runtime::call(py, &self.name, async move {
-            call.provider
-                .submit_tool_result(&call.voice, &id, &output)
+            let answer = if is_error {
+                call.provider.submit_tool_error(&call.voice, &id, &output)
+            } else {
+                call.provider.submit_tool_result(&call.voice, &id, &output)
+            };
+            answer
                 .await
                 .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
         })
@@ -314,7 +342,13 @@ impl Session {
             call.provider
                 .disconnect(&call.voice)
                 .await
-                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))?;
+            // Python stops the event receiver before disconnecting. A duration-billed
+            // interaction can return its final usage in the hangup acknowledgement.
+            Ok(call
+                .provider
+                .full_duplex()
+                .then(|| json!(call.voice.last_usage()).to_string()))
         })
     }
 }

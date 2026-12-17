@@ -8,7 +8,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from roomkit.providers.ai.tool_calls import CutArguments
+from roomkit.providers.ai import CutArguments
 from roomkit.voice import VoiceSession, VoiceSessionState
 from roomkit.voice.realtime import RealtimeVoiceProvider, VoiceInjectionResult
 
@@ -44,7 +44,7 @@ class Provider[C: Config](RealtimeVoiceProvider):
         self._factory = _native._RealtimeProvider(
             own._vendor, config.model_dump_json(), getattr(config, own._key, None)
         )
-        self._name, self._model = self._factory.info()
+        self._name, self._model, self._full_duplex = self._factory.info()
         self._calls: dict[str, _Call] = {}
 
     @property
@@ -54,6 +54,10 @@ class Provider[C: Config](RealtimeVoiceProvider):
     @property
     def model_name(self) -> str:
         return self._model
+
+    @property
+    def full_duplex(self) -> bool:
+        return self._full_duplex
 
     def _current(self, session: VoiceSession) -> _Call | None:
         _process.enter()
@@ -126,13 +130,7 @@ class Provider[C: Config](RealtimeVoiceProvider):
                         await self.disconnect(session)
                     await self._fire(self._error_callbacks, session, code, message, label="error")
                 elif kind == "usage":
-                    usage = args[0]
-                    self._record_usage(
-                        session,
-                        usage.pop("input_tokens", 0),
-                        usage.pop("output_tokens", 0),
-                        details=usage,
-                    )
+                    self._usage(session, args[0])
                 elif kind == "tool":
                     cid, name, data, cut = args
                     self._book_tool_call(session, cid)
@@ -171,6 +169,20 @@ class Provider[C: Config](RealtimeVoiceProvider):
                     label="error",
                 )
 
+    def _usage(self, session: VoiceSession, usage: dict[str, Any]) -> None:
+        if self.full_duplex:
+            # These counters cover the entire interaction, including earlier updates.
+            if usage and usage != session.last_usage:
+                session._last_usage = usage
+                self._publish_usage(session)
+        else:
+            self._record_usage(
+                session,
+                usage.pop("input_tokens", 0),
+                usage.pop("output_tokens", 0),
+                details=usage,
+            )
+
     async def send_audio(self, session: VoiceSession, audio: bytes) -> None:
         if call := self._current(session):
             with failing_as_roomkit():
@@ -190,15 +202,40 @@ class Provider[C: Config](RealtimeVoiceProvider):
             return VoiceInjectionResult.model_validate_json(result)
         return VoiceInjectionResult(status="not_sent", reason="voice_not_connected", retryable=True)
 
+    async def inject_image(
+        self,
+        session: VoiceSession,
+        image_data: bytes,
+        mime_type: str = "image/png",
+        *,
+        prompt: str = "",
+        silent: bool = False,
+    ) -> None:
+        call = self._current(session)
+        if call is None:
+            raise RuntimeError("Voice session is not connected")
+        with failing_as_roomkit():
+            await call.native.image(image_data, mime_type, prompt, silent)
+
     async def submit_tool_result(self, session: VoiceSession, call_id: str, result: str) -> None:
+        await self._submit(session, call_id, result, is_error=False)
+
+    async def submit_tool_error(self, session: VoiceSession, call_id: str, result: str) -> None:
+        await self._submit(session, call_id, result, is_error=True)
+
+    async def _submit(
+        self, session: VoiceSession, call_id: str, result: str, *, is_error: bool
+    ) -> None:
         if call := self._current(session):
             answerable, _ = self._answerable_tool_call(session, call_id)
             if not answerable:
                 return
             with failing_as_roomkit():
-                await call.native.result(call_id, result)
+                await call.native.result(call_id, result, is_error)
 
     async def interrupt(self, session: VoiceSession) -> None:
+        if self.full_duplex:
+            return
         if call := self._current(session):
             with failing_as_roomkit():
                 await call.native.interrupt()
@@ -242,7 +279,9 @@ class Provider[C: Config](RealtimeVoiceProvider):
             task.cancel()
         try:
             with failing_as_roomkit():
-                await call.native.disconnect()
+                usage = await call.native.disconnect()
+                if usage:
+                    self._usage(session, json.loads(usage))
         finally:
             if task and task is not asyncio.current_task():
                 with suppress(asyncio.CancelledError):

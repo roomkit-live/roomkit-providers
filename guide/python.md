@@ -6,12 +6,13 @@ The package requires CPython 3.12 or newer and `roomkit>=0.123`.
 
 ## Installation
 
-Install the [Python alpha](https://pypi.org/project/roomkit-providers/) with pip.
+Install the [Python package](https://pypi.org/project/roomkit-providers/) with pip.
 The wheels target Linux x86_64 with glibc 2.34 or later and macOS 26 or later
-on Apple Silicon. Installation includes RoomKit and the WhatsApp QR code encoder.
+on Apple Silicon. Installation includes RoomKit, NumPy for audio levels and
+the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.1.0a4
+python -m pip install roomkit-providers==0.1.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -31,6 +32,40 @@ installation supports text messages, contact lookup and individual voice calls.
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
+
+## Gemini Live voice
+
+Use the same provider for both models. Set `GEMINI_API_KEY` on the server.
+The Python default is `gemini-live-1`. To let the assistant talk while the
+caller is speaking, select `gemini-live-duplex-1`.
+
+```python
+import os
+
+from roomkit import RealtimeVoiceChannel
+from roomkit_providers.realtime.gemini import GeminiLiveConfig, GeminiLiveProvider
+
+
+def voice_channel(transport):
+    config = GeminiLiveConfig(
+        api_key=os.environ["GEMINI_API_KEY"],
+        model="gemini-live-duplex-1",
+    )
+    return RealtimeVoiceChannel(
+        "voice", provider=GeminiLiveProvider(config), transport=transport
+    )
+```
+
+Pass your RoomKit audio transport to `voice_channel`. Audio is mono PCM16,
+16 kHz in and 24 kHz out. The provider chooses the Google WebSocket endpoint.
+It needs no additional Google SDK. Live 1 accepts text and photos during a call.
+Duplex accepts silent JPEG frames at up to one frame per second. Provide any
+instructions and history before connecting.
+
+When the conversation ends, call `await channel.end_session(session)`.
+Duplex sends silence while the microphone is inactive and
+[Google counts it as session time](https://aistudio.google.com/docs/live-api/duplex#websocket-keepalive).
+Read the latest cumulative usage from `session.last_usage`.
 
 ## In a RoomKit agent
 

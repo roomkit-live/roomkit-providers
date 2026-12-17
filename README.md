@@ -11,16 +11,20 @@ RoomKit Providers is where the clients of model services live for the
 implementation per service, written once in Rust, for RoomKit's Rust core
 and, behind a Python binding, for RoomKit's Python.
 
-Install the [Python alpha](https://pypi.org/project/roomkit-providers/) on CPython
+Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPython
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.1.0a4
+python -m pip install roomkit-providers==0.1.0
 ```
 
 See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md)
 for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
 for release notes.
+
+For [Gemini Live voice in Python](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#gemini-live-voice),
+import `GeminiLiveConfig` and `GeminiLiveProvider` from `roomkit_providers.realtime.gemini`.
+The Python provider defaults to `gemini-live-1`. Choose `gemini-live-duplex-1` for overlapping speech.
 
 For [decision classifiers](#decision-classifiers), see the Rust and Python
 examples for [System One and the NVIDIA API](crates/roomkit-providers-system-one/README.md)

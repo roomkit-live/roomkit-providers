@@ -5685,6 +5685,7 @@ name = "roomkit-providers-gemini"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.23.1",
+ "bytes",
  "futures-util",
  "reqwest 0.13.5",
  "roomkit",
@@ -5692,9 +5693,11 @@ dependencies = [
  "roomkit-auth",
  "roomkit-core",
  "roomkit-providers-client",
+ "roomkit-realtime",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-tungstenite",
  "unicode-properties",
 ]
 
@@ -5878,7 +5881,7 @@ dependencies = [
 
 [[package]]
 name = "roomkit-providers-python"
-version = "0.1.0-alpha.4"
+version = "0.1.0"
 dependencies = [
  "futures-core",
  "pyo3",

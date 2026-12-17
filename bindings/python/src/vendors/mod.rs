@@ -22,6 +22,7 @@ use super::http_vendor::HttpEntries;
 use super::image_vendor::ImageEntries;
 use super::messenger_vendor::MessengerEntries;
 use super::rcs_vendor::RcsEntries;
+use super::realtime::RealtimeEntry;
 use super::sms_vendor::SmsEntries;
 use super::teams_vendor::TeamsEntries;
 use super::telegram_vendor::TelegramEntries;
@@ -40,6 +41,7 @@ mod fish_audio_realtime;
 mod gemini;
 mod gemini_classifiers;
 mod gemini_image;
+mod gemini_realtime;
 mod jev_classifiers;
 mod kimi;
 mod litellm;
@@ -181,7 +183,7 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
 ];
 
 /// Factories for speech-to-speech sessions.
-pub(crate) static REALTIME_VENDORS: &[super::realtime::RealtimeEntry] =
-    &[super::realtime::RealtimeEntry::of::<
-        fish_audio_realtime::FishAudio,
-    >()];
+pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
+    RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
+    RealtimeEntry::of::<gemini_realtime::Gemini>(),
+];
