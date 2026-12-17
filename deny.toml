@@ -31,6 +31,8 @@ allow = ["MIT", "Apache-2.0", "Unicode-3.0"]
 # Any other license is allowed for the one crate that needs it.
 exceptions = [
     { crate = "wacore-libsignal", allow = ["BSD-3-Clause"] },
+    # Ogg container writer for outgoing WhatsApp voice notes.
+    { crate = "ogg", allow = ["BSD-3-Clause"] },
     { crate = "borrow-or-share", allow = ["MIT-0"] },
     # Flume, used by Nokhwa for camera callbacks.
     { crate = "nanorand", allow = ["Zlib"] },
