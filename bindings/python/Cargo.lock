@@ -5576,6 +5576,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-apple-vision"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "roomkit",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-providers-buzz"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -5889,6 +5899,7 @@ dependencies = [
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-anthropic",
+ "roomkit-providers-apple-vision",
  "roomkit-providers-buzz",
  "roomkit-providers-client",
  "roomkit-providers-discord",

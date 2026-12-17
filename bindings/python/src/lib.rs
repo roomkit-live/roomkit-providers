@@ -62,6 +62,7 @@ mod tokens;
 mod tts;
 mod vendor;
 mod vendors;
+mod vision;
 mod whatsapp_personal;
 
 #[pymodule]
@@ -74,6 +75,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     tokens::install(module)?;
     module.add_class::<classifier::PythonClassifier>()?;
     module.add_class::<stt::SttRecognizer>()?;
+    module.add_class::<vision::AppleVision>()?;
     module.add_class::<realtime::Provider>()?;
     module.add_class::<realtime::Session>()?;
     module.add_class::<tts::Synthesizer>()?;

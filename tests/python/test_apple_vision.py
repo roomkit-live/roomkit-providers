@@ -5,37 +5,36 @@ import json
 import shutil
 import sys
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import AsyncMock, patch
 
 from roomkit.video import VideoFrame
 from roomkit_providers.vision import AppleVisionOCR
 
 
 class AppleVisionTests(unittest.IsolatedAsyncioTestCase):
-    async def test_result_is_scoped_to_input_and_interrupt_discards_worker(self):
-        ocr = AppleVisionOCR()
+    async def test_forwards_frames_and_cancellation_to_rust(self):
         block = {"text": "RBC", "rect": [2, 4, 10, 12], "confidence": 0.9}
-        pipe = asyncio.StreamReader()
-        pipe.feed_data(json.dumps([block]).encode() + b"\n")
-        worker = Mock(stdout=pipe, returncode=None, wait=AsyncMock())
-        worker.stdin.drain = AsyncMock()
+        binding = AsyncMock()
+        binding.analyze.return_value = ("RBC", json.dumps({"blocks": [block], "sequence": 42}))
+        with patch("roomkit_providers.vision.apple._native.AppleVision", return_value=binding):
+            ocr = AppleVisionOCR()
         frame = VideoFrame(bytes(32 * 32 * 3), width=32, height=32, codec="raw_rgb24", sequence=42)
-        with patch("asyncio.create_subprocess_exec", return_value=worker) as start:
-            view = await ocr.analyze_frame(frame)
-            self.assertEqual(view.text, "RBC")
-            self.assertEqual(view.metadata, {"blocks": [block], "sequence": 42})
-            next_frame = asyncio.create_task(ocr.analyze_frame(frame))
-            await asyncio.sleep(0)
-            next_frame.cancel()
-            with self.assertRaises(asyncio.CancelledError):
-                await next_frame
-            start.assert_awaited_once()
-            worker.kill.assert_called_once()
-            await ocr.close()
+        result = await ocr.analyze_frame(frame)
+        binding.analyze.assert_awaited_once_with(frame.data, "raw_rgb24", 32, 32, 42)
+        self.assertEqual(result.metadata, {"blocks": [block], "sequence": 42})
+        binding.analyze.side_effect = asyncio.CancelledError()
+        with self.assertRaises(asyncio.CancelledError):
+            await ocr.analyze_frame(frame)
+        await ocr.close()
+        binding.close.assert_awaited_once()
 
     async def test_reject_malformed_frame_before_startup(self):
         with self.assertRaises(ValueError):
             await AppleVisionOCR().analyze_frame(VideoFrame(b"not pixels"))
+        with self.assertRaises(ValueError):
+            await AppleVisionOCR().analyze_frame(
+                VideoFrame(bytes(8193 * 3), width=8193, height=1, codec="raw_rgb24")
+            )
 
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("xcrun"), "macOS Vision")
     async def test_native_vision_accepts_raw_frames(self):

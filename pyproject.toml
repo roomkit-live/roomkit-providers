@@ -74,7 +74,6 @@ cache-keys = [
     { file = "crates/*/src/**/*" },
     { file = "python/roomkit_providers/**/*.py" },
     { file = "python/roomkit_providers/**/*.pyi" },
-    { file = "python/roomkit_providers/**/*.swift" },
     { file = "python/roomkit_providers/licenses/native_dependencies.txt" },
 ]
 

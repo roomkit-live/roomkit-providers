@@ -5,7 +5,7 @@ import Vision
 struct Block: Encodable {
     let text: String
     let confidence: Float
-    let rect: [Int]
+    let bounds: [Double]
 }
 
 func readExactly(_ count: Int) -> Data? {
@@ -30,12 +30,10 @@ func recognize(_ pixels: Data, width: Int, height: Int) throws -> [Block] {
     request.usesLanguageCorrection = false
     try VNImageRequestHandler(cgImage: image).perform([request])
     return (request.results ?? []).prefix(160).compactMap { observation in
-        guard let word = observation.topCandidates(1).first, word.confidence >= 0.5,
-              !word.string.isEmpty, word.string.utf8.count <= 160 else { return nil }
+        guard let word = observation.topCandidates(1).first else { return nil }
         let box = observation.boundingBox
-        return Block(text: word.string, confidence: word.confidence, rect: [
-            Int(box.minX * CGFloat(width)), Int((1 - box.maxY) * CGFloat(height)),
-            Int(ceil(box.width * CGFloat(width))), Int(ceil(box.height * CGFloat(height)))])
+        return Block(text: word.string, confidence: word.confidence,
+                     bounds: [box.minX, box.minY, box.maxX, box.maxY])
     }
 }
 
