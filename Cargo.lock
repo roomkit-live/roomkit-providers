@@ -7292,7 +7292,7 @@ dependencies = [
 name = "roomkit-providers-buzz"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "buzz-core",
  "buzz-sdk",
  "futures-util",
@@ -7405,7 +7405,7 @@ name = "roomkit-providers-elevenlabs"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "reqwest 0.13.5",
@@ -7423,7 +7423,7 @@ name = "roomkit-providers-examples"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "hound",
@@ -7492,7 +7492,7 @@ dependencies = [
 name = "roomkit-providers-fish-audio"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "roomkit",
@@ -7532,7 +7532,7 @@ dependencies = [
 name = "roomkit-providers-gradium"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "roomkit",
@@ -7599,7 +7599,7 @@ name = "roomkit-providers-llamacpp"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "flate2",
  "futures-util",
  "image",
@@ -7988,7 +7988,7 @@ dependencies = [
 name = "roomkit-providers-speech"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "futures-util",
  "roomkit",
  "tokio",
@@ -8112,7 +8112,7 @@ dependencies = [
 name = "roomkit-providers-uzu"
 version = "0.1.0-alpha.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "objc2",
  "roomkit-ai",
  "roomkit-providers-client",
@@ -8180,7 +8180,7 @@ name = "roomkit-providers-websocket"
 version = "0.1.0-alpha.1"
 dependencies = [
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "futures-util",
  "roomkit",
