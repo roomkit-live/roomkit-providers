@@ -69,6 +69,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/realtime/_config.py",
     "python/roomkit_providers/realtime/_provider.py",
     "bindings/python/src/realtime.rs",
+    "bindings/python/src/realtime/notifications.rs",
     "python/roomkit_providers/tts/__init__.py",
     "python/roomkit_providers/tts/_config.py",
     "python/roomkit_providers/tts/_provider.py",

@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Realtime sessions now bound final callback delivery to five seconds after detecting a lost connection, even when the callback queue is full.
+- Python Realtime preserves provider errors in order behind queued audio. When a burst exhausts the error reserve, applications receive `notification_overflow` and still receive the final disconnect error.
+
 - The Rust `room_media_recorder` example captures the microphone and webcam in one room and verifies both streams in the finished MP4.
 
 - Rust's `FfmpegMediaRecorder` records audio, video and shared screens on a common clock and protects the finished room recording on stop or shutdown.

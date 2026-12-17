@@ -229,6 +229,93 @@ class FishRealtimeTests(IsolatedAsyncioTestCase):
             self.assertEqual((await errors.get())[0], "connection_closed")
             self.assertEqual(session.state, VoiceSessionState.ENDED)
 
+    async def _fill_audio_queue(self, provider, connections):
+        session = VoiceSession("slow", "room", "caller", "voice")
+        entered, resume = asyncio.Event(), asyncio.Event()
+
+        async def hold(_):
+            entered.set()
+            await resume.wait()
+
+        provider.on_speech_start(hold)
+        start = asyncio.create_task(provider.connect(session))
+        ws = await connections.get()
+        await accept(ws)
+        await start
+        await send(ws, "input_audio_buffer.speech_started")
+        await entered.wait()
+        for _ in range(64):
+            await send(ws, "response.output_audio.delta", delta="AQACAA==")
+        return session, ws, resume
+
+    async def _sync_wire(self, provider, session, ws):
+        # The socket must process the preceding frames before we release Python.
+        patch = asyncio.create_task(provider.reconfigure(session, system_prompt="Test"))
+        self.assertEqual(json.loads(await ws.recv())["type"], "session.update")
+        await send(ws, "session.updated")
+        await patch
+
+    async def test_errors_keep_their_place_behind_a_full_audio_queue(self):
+        async with peer() as (provider, connections):
+            delivered = asyncio.Event()
+            events = []
+            provider.on_audio(lambda _, pcm: events.append(pcm))
+            provider.on_error(lambda _, code, message: events.append((code, message)))
+            provider.on_response_start(lambda _: delivered.set())
+            session, ws, resume = await self._fill_audio_queue(provider, connections)
+            for message in ("first", "second"):
+                await send(ws, "error", error={"code": "invalid_request", "message": message})
+            await send(ws, "response.created")
+            await self._sync_wire(provider, session, ws)
+            resume.set()
+            await delivered.wait()
+            self.assertEqual(
+                events,
+                [base64.b64decode("AQACAA==")] * 64
+                + [("invalid_request", "first"), ("invalid_request", "second")],
+            )
+            self.assertEqual(session.state, VoiceSessionState.ACTIVE)
+
+    async def test_error_burst_reports_overflow_and_preserves_remote_close(self):
+        async with peer() as (provider, connections):
+            errors = asyncio.Queue()
+            provider.on_error(lambda _, code, message: errors.put_nowait((code, message)))
+            session, ws, resume = await self._fill_audio_queue(provider, connections)
+            for i in range(16):
+                await send(ws, "error", error={"code": "invalid_request", "message": str(i)})
+            await self._sync_wire(provider, session, ws)
+            await ws.close()
+            resume.set()
+            for i in range(8):
+                self.assertEqual(await errors.get(), ("invalid_request", str(i)))
+            self.assertEqual((await errors.get())[0], "notification_overflow")
+            code, message = await errors.get()
+            self.assertEqual(code, "connection_closed")
+            self.assertIn("upstream closed", message)
+            self.assertEqual(session.state, VoiceSessionState.ENDED)
+
+    async def test_disconnect_while_full_does_not_block_another_caller(self):
+        async with peer() as (provider, connections):
+            errors = asyncio.Queue()
+            provider.on_error(lambda s, code, message: errors.put_nowait((s.id, code)))
+            slow, first, _ = await self._fill_audio_queue(provider, connections)
+            await send(first, "error", error={"code": "invalid_request"})
+            await send(first, "response.created")
+            await self._sync_wire(provider, slow, first)
+            other = VoiceSession("other", "room", "caller", "voice")
+            start = asyncio.create_task(provider.connect(other))
+            second = await connections.get()
+            await accept(second)
+            await start
+            await send(second, "error", error={"code": "before"})
+            self.assertEqual(await errors.get(), ("other", "before"))
+            await provider.disconnect(slow)
+            await first.wait_closed()
+            self.assertEqual(slow.state, VoiceSessionState.ENDED)
+            await send(second, "error", error={"code": "after"})
+            self.assertEqual(await errors.get(), ("other", "after"))
+            self.assertEqual(other.state, VoiceSessionState.ACTIVE)
+
     async def test_simultaneous_callers_can_use_the_same_tool_id(self):
         async with peer() as (provider, connections):
             tools = asyncio.Queue()
