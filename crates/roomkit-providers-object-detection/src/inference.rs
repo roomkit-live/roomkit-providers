@@ -4,14 +4,19 @@ use ort::{session::Session, value::Tensor};
 // Use the same native CPU runtime as the other local audio and video stages.
 use sherpa_onnx_sys as _;
 
-pub(super) fn load(config: &ObjectDetectorConfig) -> Result<Detect, ChannelError> {
+pub(super) fn open(config: &ObjectDetectorConfig) -> Result<Session, ChannelError> {
     let environment = roomkit_providers_ort::environment()?;
-    let mut session = Session::builder(&environment)?
+    let session = Session::builder(&environment)?
         .with_intra_threads(config.num_threads)
         .map_err(|e| e.to_string())?
         .with_inter_threads(1)
         .map_err(|e| e.to_string())?
         .commit_from_file(&config.model_path)?;
+    Ok(session)
+}
+
+pub(super) fn load(config: &ObjectDetectorConfig) -> Result<Detect, ChannelError> {
+    let mut session = open(config)?;
     // A filter failure at capture time is recoverable. Check the export here
     // so a wrong file or class layout fails visibly before the preview starts.
     if !matches!(session.inputs(), [input] if input.name() == "pixel_values") {

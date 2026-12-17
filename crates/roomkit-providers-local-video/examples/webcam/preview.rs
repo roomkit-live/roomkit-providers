@@ -33,6 +33,7 @@ impl Options {
                 "--every" => options.detection.every = Some(value()?.parse()?),
                 "--confidence" => options.detection.threshold = Some(value()?.parse()?),
                 "--track" => options.detection.track = true,
+                "--blur-faces" => options.detection.blur_faces = true,
                 "--headless" => options.headless = true,
                 "--check" => options.check = true,
                 "--frames" => {
@@ -44,7 +45,7 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "webcam [--device N] [--width W --height H --fps F] [--headless] [--frames N] [--check]\n       [--detector yolo26|rf-detr --model PATH [--every N] [--confidence P] [--track]]"
+                        "webcam [--device N] [--width W --height H --fps F] [--headless] [--frames N] [--check]\n       [--detector yolo26|rf-detr|yunet --model PATH [--every N] [--confidence P] [--track] [--blur-faces]]"
                     );
                     return Ok(None);
                 }

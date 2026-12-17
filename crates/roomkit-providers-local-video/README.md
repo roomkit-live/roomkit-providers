@@ -8,6 +8,9 @@ The camera is an input. The optional preview belongs to the
 Add `--detector yolo26 --model PATH` or `--detector rf-detr --model PATH` for [local object detection](../roomkit-providers-object-detection/README.md) with per-session appearance events.
 Add `--track` to follow individual boxes. Show one cup and then a second cup while keeping the first in view. Each gets a number and a line in the terminal. Move the cups slowly to follow their numbers.
 
+For [local face detection](../roomkit-providers-object-detection/README.md#detect-and-blur-faces), use `--detector yunet --model PATH --track`.
+Add `--blur-faces` to blur the processed channel frames, including those sent to media taps. This requires analysis of every frame. An undetected face can remain visible.
+
 ## Try a camera
 
 On Linux the capture build needs libclang and the Video4Linux headers.

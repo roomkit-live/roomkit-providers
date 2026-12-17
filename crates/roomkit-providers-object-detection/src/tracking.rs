@@ -83,11 +83,28 @@ pub(super) struct Tracker {
 }
 
 impl Tracker {
+    /// Include recently missed tracks. Cover the last position and the
+    /// projected motion until the track expires, including after a resize.
+    pub(super) fn regions(&self) -> impl Iterator<Item = [f64; 4]> + '_ {
+        self.tracks.iter().map(|track| {
+            let rect = track.last;
+            let dx = track.velocity.0 * f64::from(track.missed);
+            let dy = track.velocity.1 * f64::from(track.missed);
+            [
+                rect.left + dx.min(0.),
+                rect.top + dy.min(0.),
+                rect.right + dx.max(0.),
+                rect.bottom + dy.max(0.),
+            ]
+        })
+    }
+
     pub(super) fn update(
         &mut self,
         hits: &mut [Hit],
         size: (u32, u32),
         sequence: u64,
+        publish: bool,
     ) -> Vec<FilterEvent> {
         self.match_tracks(hits, size);
         self.tracks.retain(|track| track.missed <= MAX_MISSES);
@@ -102,7 +119,15 @@ impl Tracker {
                 velocity: (0., 0.),
                 missed: 0,
             });
-            events.push(start_event(hit, self.last_id, sequence));
+            if publish {
+                events.push(start_event(hit, self.last_id, sequence));
+            }
+        }
+        // Blur uses motion internally even when the caller did not opt into IDs.
+        if !publish {
+            for hit in hits {
+                hit.track_id = None;
+            }
         }
         events
     }

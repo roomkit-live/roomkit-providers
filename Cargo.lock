@@ -7737,6 +7737,7 @@ dependencies = [
  "roomkit-providers-ort",
  "serde_json",
  "sherpa-onnx-sys",
+ "tracing",
 ]
 
 [[package]]

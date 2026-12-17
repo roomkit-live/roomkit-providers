@@ -136,3 +136,98 @@ async fn verify(
     kit.close().await?;
     Ok(())
 }
+
+#[tokio::test]
+#[ignore = "needs the dynamic YuNet export and the bus photo"]
+async fn yunet_blurs_the_frame_delivered_to_the_media_tap() -> Result<(), ChannelError> {
+    use roomkit_providers_object_detection::YuNetConfig;
+
+    let image = image::open(std::env::var("BUS_JPEG")?)?.into_rgb8();
+    let camera = replay(&image, false);
+    let mut config = YuNetConfig::new(std::env::var("YUNET_ONNX")?);
+    config.blur_faces = true;
+    let detector = OnnxObjectDetectorFilter::yunet(config)?.with_tracking();
+    let kit = RoomKit::new(RoomKitOptions::default());
+    let (send, mut events) = mpsc::unbounded_channel();
+    kit.hook(
+        HookTrigger::OnVideoDetection,
+        move |event: VideoDetectionEvent, _: RoomContext| {
+            if event.kind == "object_track" && event.labels == ["face"] {
+                drop(send.send(event));
+            }
+            std::future::ready(HookResult::allow(AllowOptions::default()))
+        },
+        HookOptions {
+            execution: HookExecution::Async,
+            ..Default::default()
+        },
+    )?;
+    let id = ChannelId::new("camera")?;
+    let channel = VideoChannel::new(
+        id.clone(),
+        Arc::<LocalVideoBackend>::clone(&camera),
+        VideoChannelOptions {
+            pipeline: Some(VideoPipelineConfig {
+                filters: vec![Arc::new(detector)],
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    );
+    let (tap, mut frames) = mpsc::unbounded_channel();
+    channel.add_media_tap(Arc::new(move |_, frame| {
+        if frame.sequence == 0 {
+            drop(tap.send(frame));
+        }
+    }));
+    kit.register_channel(channel)?;
+    let room = kit.create_room(CreateRoomOptions::default()).await?;
+    kit.attach_channel(&room.id, &id, AttachChannelOptions::default())
+        .await?;
+    let session = kit.join(&room.id, &id, VideoJoinOptions::default()).await?;
+    camera.start_capture(&session).await?;
+    let frame = tokio::time::timeout(Duration::from_secs(10), frames.recv())
+        .await?
+        .unwrap();
+    let mut ids = std::collections::HashSet::new();
+    for _ in 0..2 {
+        let event = tokio::time::timeout(Duration::from_secs(10), events.recv())
+            .await?
+            .unwrap();
+        assert_eq!(event.frame_sequence, frame.sequence);
+        assert_eq!(event.session.unwrap().id, session.id);
+        assert!(ids.insert(event.metadata["track_id"].as_u64().unwrap()));
+        let region = serde_json::from_value(event.metadata["box"].clone())?;
+        assert_face_smoothed(&image, &frame.data, region);
+    }
+    kit.leave(&session).await?;
+    kit.close().await?;
+    Ok(())
+}
+
+fn assert_face_smoothed(
+    image: &image::RgbImage,
+    output: &[u8],
+    [left, top, right, bottom]: [u32; 4],
+) {
+    let source = image.as_raw();
+    let stride = image.width() as usize * 3;
+    assert_eq!(output.len(), source.len());
+    assert_eq!(&output[..stride], &source[..stride]);
+    let detail = |pixels: &[u8]| -> u64 {
+        (top..bottom)
+            .map(|y| {
+                let offset = y as usize * stride;
+                let row = &pixels[offset + left as usize * 3..offset + right as usize * 3];
+                row.iter()
+                    .zip(row.iter().skip(3))
+                    .map(|(a, b)| u64::from(a.abs_diff(*b)))
+                    .sum::<u64>()
+            })
+            .sum()
+    };
+    assert!(
+        detail(output) * 2 < detail(source),
+        "face detail should be substantially reduced"
+    );
+}

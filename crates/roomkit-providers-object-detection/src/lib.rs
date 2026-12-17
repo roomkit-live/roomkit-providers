@@ -2,6 +2,9 @@
 mod coco;
 mod inference;
 mod overlay;
+mod privacy;
+mod yunet;
+pub use yunet::YuNetConfig;
 #[cfg(test)]
 mod tests;
 mod tracking;
@@ -125,11 +128,13 @@ impl View {
         ctx: &mut FilterContext,
         mut hits: Vec<Hit>,
         tracking: bool,
+        blur: bool,
     ) -> Result<(), ChannelError> {
         let size = (frame.width, frame.height);
         // Only commit the next tracks once the entire observation is accepted.
         let mut next = self.tracker.clone();
-        let starts = tracking.then(|| next.update(&mut hits, size, frame.sequence));
+        let starts =
+            (tracking || blur).then(|| next.update(&mut hits, size, frame.sequence, tracking));
         let objects = hits.iter().map(Hit::metadata).collect::<Vec<_>>();
         ctx.report_objects(frame.sequence, &objects, &self.labels)?;
         if let Some(events) = starts {
@@ -155,6 +160,7 @@ struct State {
 pub struct OnnxObjectDetectorFilter {
     config: ObjectDetectorConfig,
     tracking: bool,
+    blur_faces: bool,
     state: Mutex<State>,
 }
 
@@ -163,6 +169,7 @@ impl fmt::Debug for OnnxObjectDetectorFilter {
         f.debug_struct("OnnxObjectDetectorFilter")
             .field("config", &self.config)
             .field("tracking", &self.tracking)
+            .field("blur_faces", &self.blur_faces)
             .finish_non_exhaustive()
     }
 }
@@ -200,6 +207,7 @@ impl OnnxObjectDetectorFilter {
         Self {
             config,
             tracking: false,
+            blur_faces: false,
             state: Mutex::new(State {
                 detect: Some(detect),
                 views: HashMap::new(),
@@ -210,14 +218,8 @@ impl OnnxObjectDetectorFilter {
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
-}
 
-impl VideoFilterProvider for OnnxObjectDetectorFilter {
-    fn name(&self) -> &'static str {
-        "onnx_object_detector"
-    }
-
-    fn filter(
+    fn process(
         &self,
         frame: &VideoFrame,
         ctx: &mut FilterContext,
@@ -238,7 +240,7 @@ impl VideoFilterProvider for OnnxObjectDetectorFilter {
         let size = (frame.width, frame.height);
         if view.remaining == 0 || view.size != size {
             let hits = detect(frame, &self.config)?;
-            view.report(frame, ctx, hits, self.tracking)?;
+            view.report(frame, ctx, hits, self.tracking, self.blur_faces)?;
             view.remaining = self.config.every_n_frames - 1;
         } else {
             view.remaining -= 1;
@@ -248,10 +250,36 @@ impl VideoFilterProvider for OnnxObjectDetectorFilter {
                 json!(view.hits.iter().map(Hit::metadata).collect::<Vec<_>>()),
             );
         }
+        let output = if self.blur_faces {
+            privacy::blur(frame, &view.tracker)?
+        } else {
+            frame.clone()
+        };
         if self.config.draw_boxes && !view.hits.is_empty() {
-            return overlay::draw(frame, &view.hits);
+            return overlay::draw(&output, &view.hits);
         }
-        Ok(frame.clone())
+        Ok(output)
+    }
+}
+
+impl VideoFilterProvider for OnnxObjectDetectorFilter {
+    fn name(&self) -> &'static str {
+        "onnx_object_detector"
+    }
+
+    fn filter(
+        &self,
+        frame: &VideoFrame,
+        ctx: &mut FilterContext,
+    ) -> Result<VideoFrame, ChannelError> {
+        match self.process(frame, ctx) {
+            // Returning an error here would make the pipeline forward the input.
+            Err(error) if self.blur_faces => {
+                tracing::warn!(%error, "face blur failed, replacing the frame with black");
+                Ok(privacy::black(frame))
+            }
+            result => result,
+        }
     }
 
     fn reset_session(&self, session_id: &str) {

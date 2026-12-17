@@ -1,6 +1,7 @@
 use super::*;
 use roomkit::video::VideoFrameOptions;
 
+mod faces;
 mod tracking;
 
 fn frame(sequence: u64) -> VideoFrame {

@@ -4,7 +4,9 @@
 #[path = "webcam/preview.rs"]
 mod preview;
 
-use roomkit_providers_object_detection::{ObjectDetectorConfig, OnnxObjectDetectorFilter};
+use roomkit_providers_object_detection::{
+    ObjectDetectorConfig, OnnxObjectDetectorFilter, YuNetConfig,
+};
 use std::{path::PathBuf, sync::Arc};
 
 use roomkit::{
@@ -70,30 +72,53 @@ struct DetectionOptions {
     every: Option<u32>,
     threshold: Option<f64>,
     track: bool,
+    blur_faces: bool,
 }
 
 impl DetectionOptions {
+    fn load(&self, kind: &str) -> Result<OnnxObjectDetectorFilter, ChannelError> {
+        let path = self
+            .path
+            .as_ref()
+            .ok_or("--detector requires --model PATH")?;
+        if kind == "yunet" {
+            let mut config = YuNetConfig::new(path);
+            config.draw_boxes = true;
+            config.blur_faces = self.blur_faces;
+            config.every_n_frames = self.every.unwrap_or(1);
+            config.confidence = self.threshold.unwrap_or(config.confidence);
+            return OnnxObjectDetectorFilter::yunet(config);
+        }
+        if self.blur_faces {
+            return Err("--blur-faces requires --detector yunet".into());
+        }
+        let mut config = match kind {
+            "yolo26" => ObjectDetectorConfig::yolo26(path),
+            "rf-detr" => ObjectDetectorConfig::rf_detr_nano(path),
+            _ => return Err("expected --detector yolo26, rf-detr or yunet".into()),
+        };
+        config.draw_boxes = true;
+        config.every_n_frames = self.every.unwrap_or(5);
+        config.confidence = self.threshold.unwrap_or(config.confidence);
+        OnnxObjectDetectorFilter::new(config)
+    }
+
     fn channel_options(&self, kit: &RoomKit) -> Result<VideoChannelOptions, ChannelError> {
         let Some(kind) = self.kind.as_deref() else {
-            if self.path.is_some() || self.every.is_some() || self.threshold.is_some() || self.track
+            if self.path.is_some()
+                || self.every.is_some()
+                || self.threshold.is_some()
+                || self.track
+                || self.blur_faces
             {
                 return Err("model, sampling and tracking options require --detector".into());
             }
             return Ok(VideoChannelOptions::default());
         };
-        let path = self
-            .path
-            .as_ref()
-            .ok_or("--detector requires --model PATH")?;
-        let mut config = match kind {
-            "yolo26" => ObjectDetectorConfig::yolo26(path),
-            "rf-detr" => ObjectDetectorConfig::rf_detr_nano(path),
-            _ => return Err("expected --detector yolo26 or rf-detr".into()),
-        };
-        config.draw_boxes = true;
-        config.every_n_frames = self.every.unwrap_or(5);
-        config.confidence = self.threshold.unwrap_or(config.confidence);
-        let filter = OnnxObjectDetectorFilter::new(config)?;
+        let filter = self.load(kind)?;
+        if self.blur_faces {
+            println!("Face blur enabled on every frame. Undetected faces may remain visible.");
+        }
         let filter = if self.track {
             println!("Local detector {kind} ready. Reporting new tracks.");
             filter.with_tracking()

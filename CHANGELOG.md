@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Rust webcam example can detect, track and blur faces locally with YuNet. Use `--detector yunet --model PATH --track --blur-faces` to see the processed video.
+
 ## 0.1.0 — 2026-12-17
 
 This is the first stable Python release. Install it with

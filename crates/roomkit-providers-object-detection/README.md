@@ -79,7 +79,52 @@ A brief miss can rearm the category while the track still exists.
 Fast motion, occlusion and crossings can change or swap IDs. The filter
 does not identify people or store biometric features.
 
-## Use the filter
+## Detect and blur faces
+
+Use the [dynamic YuNet model from OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet).
+Download the model and its license once, then run the example offline.
+
+```sh
+base=https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet
+curl -fL "$base/face_detection_yunet_2026may.onnx" -o yunet.onnx
+curl -fL https://raw.githubusercontent.com/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/LICENSE -o yunet.LICENSE
+echo 'ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0  yunet.onnx' | sha256sum -c -
+cargo run --locked --release -p roomkit-providers-local-video --example webcam -- \
+  --detector yunet --model yunet.onnx --track --blur-faces
+```
+
+Omit `--blur-faces` to see the unmodified faces with tracking boxes.
+Omit `--track` to show the boxes without IDs. The `face` label follows the
+same category and track event rules as other objects. No identity or
+face embedding is produced.
+
+```rust
+use roomkit_providers_object_detection::{OnnxObjectDetectorFilter, YuNetConfig};
+
+let mut config = YuNetConfig::new("yunet.onnx");
+config.blur_faces = true;
+let filter = OnnxObjectDetectorFilter::yunet(config)?.with_tracking();
+```
+
+Install this filter in `VideoPipelineConfig.filters` before stages that
+need redacted images. The camera still captures the original. The filter
+changes the RGB pixels delivered downstream, including the channel's media
+taps and recorder. The preview draws its boxes on the processed image.
+In an application, `draw_boxes` and `blur_faces` default to false.
+
+YuNet runs on every frame by default with a score threshold of 0.65.
+It preserves the aspect ratio, scales large inputs down to a maximum side
+of 640 pixels and pads to multiples of 32. Blur rejects `--every` above 1.
+Masks extend beyond the face box and cover up to two missed observations
+using the last position and projected motion. These extra masks do not
+produce detections. If processing fails in blur mode, the filter logs a
+warning and supplies black pixels. An invalid model prevents startup.
+
+**Blur does not guarantee anonymity.** A face the model misses, a rapid
+movement or an occlusion can leave a face visible. Check the processed
+output before sharing or recording it.
+
+## Use the object filter
 
 ```rust
 use roomkit::video::VideoPipelineConfig;
@@ -113,11 +158,12 @@ single-output Ultralytics exports, need a different decoder.
 
 ## Check real weights offline
 
-Set `YOLO26_ONNX` and `RF_DETR_ONNX` to the files above. Set `BUS_JPEG` to a
-local copy of the Ultralytics bus example with pedestrians. Neither test
+Set `YOLO26_ONNX`, `RF_DETR_ONNX` and `YUNET_ONNX` to the files above. Set `BUS_JPEG` to a
+local copy of the Ultralytics bus example with pedestrians. No test
 opens the camera or downloads an asset.
 
 ```sh
 cargo test --locked -p roomkit-providers-object-detection local_exports -- --ignored
 cargo test --locked -p roomkit-providers-local-video camera_replay -- --ignored
+cargo test --locked -p roomkit-providers-local-video yunet_blurs -- --ignored
 ```

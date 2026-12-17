@@ -17,6 +17,7 @@ sherpa-onnx-sys = "=2.0.3"
 image.workspace = true
 roomkit.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 
 [lints]
 workspace = true
