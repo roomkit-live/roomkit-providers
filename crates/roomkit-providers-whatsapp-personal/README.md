@@ -91,6 +91,25 @@ use this crate through the shared `roomkit-providers` package. The Rust provider
 without Python and shares the main workspace's RTC stack with
 [WebRTC](../roomkit-providers-webrtc/README.md).
 
+## Where to extend a session
+
+Keep public methods on `Session` and place each implementation with the
+feature it serves. [lib.rs](src/lib.rs) connects the session to its worker,
+dispatches one-shot commands and controls the lifetime of borrowed lines.
+
+| When changing | Start in |
+| --- | --- |
+| Device lock, QR pairing, restoration, unlinking and SDK shutdown | [device.rs](src/device.rs) |
+| Session state, QR expiry and failure codes | [status.rs](src/status.rs) |
+| Audio frames, dialing, answering and media connection | [calls.rs](src/calls.rs) |
+| Incoming offer tickets and hangup acknowledgements | [incoming.rs](src/incoming.rs) and [hangup.rs](src/hangup.rs) |
+| Contacts and group queries | [contacts.rs](src/contacts.rs) and [groups.rs](src/groups.rs) |
+| Public messaging methods | [text/session.rs](src/text/session.rs) |
+
+Only a restored account can start a messaging service or take a one-shot
+command. A borrowed line uses the existing client and a child cancellation
+token. Closing that line leaves the parent session running.
+
 ## Where to extend messaging
 
 One linked account shares a client across messages, chat activity, media

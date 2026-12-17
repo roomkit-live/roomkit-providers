@@ -161,7 +161,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{TextOptions, finish, text};
+    use crate::{TextOptions, status::finish, text};
     use std::{sync::Arc, time::Duration};
     use tokio::{task::yield_now, time::timeout};
     use tokio_util::sync::CancellationToken;

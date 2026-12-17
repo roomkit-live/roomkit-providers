@@ -11,6 +11,7 @@ mod inbox;
 mod interaction;
 mod media;
 mod outbox;
+mod session;
 mod voice;
 
 use std::{
@@ -231,7 +232,7 @@ impl Service {
                         }
                     }
                 };
-                super::finish(&line.status, result);
+                crate::status::finish(&line.status, result);
             }
         };
         let download = async {

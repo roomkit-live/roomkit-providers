@@ -9,7 +9,7 @@ use whatsapp_rust::{
     prelude::{Client, Event, EventHandler, EventInterest, EventKind, Jid},
 };
 
-use crate::address::destination;
+use crate::{Command, Error, Session, Status, address::destination};
 
 #[derive(Default)]
 struct Contacts(Mutex<HashMap<Jid, (String, Option<Jid>)>>);
@@ -102,6 +102,27 @@ pub(super) async fn snapshot(client: &Client) -> Result<Vec<(String, String)>, (
         return Err(());
     }
     Ok(contacts.numbers(client).await)
+}
+
+impl Session {
+    /// Request a snapshot of saved contacts with routable numbers.
+    ///
+    /// # Errors
+    /// Returns an error if the operation is unavailable.
+    pub fn load_contacts(&self) -> Result<(), Error> {
+        self.send(Command::LoadContacts)
+    }
+
+    /// Return the contact snapshot once the worker has exited.
+    pub fn contacts(&self) -> Option<Vec<(String, String)>> {
+        if let Status::Contacts(rows) = &*self.status.borrow()
+            && self.finished()
+        {
+            Some(rows.clone())
+        } else {
+            None
+        }
+    }
 }
 
 #[cfg(test)]
