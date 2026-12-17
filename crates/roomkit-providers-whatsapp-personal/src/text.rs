@@ -338,6 +338,7 @@ impl EventHandler for Inbox {
             EventKind::Messages,
             EventKind::IncomingCall,
             EventKind::CallEndedElsewhere,
+            EventKind::MissedCall,
             EventKind::Disconnected,
         ])
     }
@@ -1777,6 +1778,9 @@ mod tests {
                             .attr("call-creator", fixture.peer().clone())
                             .attr("caller_pn", Jid::pn("12025550123"))
                             .attr("call-id", "INBOUND")
+                            // Also present on direct audio offers in the SDK's
+                            // offer_audio_only example, without a group snapshot.
+                            .attr("joinable", "1")
                             .children([NodeBuilder::new("audio")
                                 .attr("enc", "opus")
                                 .attr("rate", "16000")
@@ -1787,6 +1791,8 @@ mod tests {
                 .await
                 .unwrap();
             let (ticket, caller) = session.read_call().unwrap().unwrap();
+            assert_eq!(session.read_call_event().unwrap(), Some("listening"));
+            assert_eq!(session.read_call_event().unwrap(), Some("direct_joinable"));
             assert_eq!(caller, fixture.peer().to_non_ad().to_string());
             assert!(!session.line_busy());
             let line = session.answer_call(ticket).unwrap();

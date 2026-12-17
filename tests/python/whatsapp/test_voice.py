@@ -395,6 +395,23 @@ def incoming(tmp_path):
     return device, source, peer, WhatsAppVoiceBackend(device)
 
 
+async def test_incoming_diagnostics_do_not_log_caller_or_provider_errors(tmp_path, caplog):
+    _, source, _, line = incoming(tmp_path)
+    caplog.set_level("INFO")
+    source.read_call_event.side_effect = ["listening", "direct_joinable"]
+    source.read_call.side_effect = [None, (123, "9876@lid")]
+    assert line.poll_incoming() is None
+    caller = line.poll_incoming()
+    assert caller == "9876@lid"
+    source.answer_call.side_effect = RuntimeError(f"private {NUMBER}")
+    with pytest.raises(RuntimeError):
+        await line.answer(caller=caller, room_id="owner", channel_id="phone")
+    assert "event=listening" in caplog.text and "event=direct_joinable" in caplog.text
+    assert "stage=answer reason=answer_failed" in caplog.text
+    assert caller not in caplog.text and NUMBER not in caplog.text
+    source.close.assert_not_called()
+
+
 async def test_direct_offer_must_be_accepted_explicitly_on_its_own_link(tmp_path):
     device, source, peer, line = incoming(tmp_path)
     caller = line.poll_incoming()

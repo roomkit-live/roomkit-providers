@@ -31,10 +31,19 @@ struct Offer {
 struct Queue {
     listening: bool,
     offers: VecDeque<Offer>,
+    events: VecDeque<&'static str>,
     current: Option<Offer>,
 }
 
 impl Queue {
+    // Diagnostics stay bounded and contain no identifiers or signaling data.
+    fn record(&mut self, event: &'static str) {
+        if self.events.len() == CAPACITY {
+            self.events.pop_front();
+        }
+        self.events.push_back(event);
+    }
+
     fn forget(&mut self, id: &str) {
         self.offers.retain(|item| item.call.action.call_id() != id);
         if self
@@ -62,43 +71,61 @@ impl Offers {
         let Event::IncomingCall(call) = event else {
             if let Event::CallEndedElsewhere(ended) = event {
                 queue.forget(&ended.call_id);
+                queue.record("ended_elsewhere");
+            } else if matches!(event, Event::MissedCall(_)) {
+                queue.record("missed");
             } else if matches!(event, Event::Disconnected(_)) {
                 *queue = Queue::default();
             }
             return;
         };
-        if let CallAction::Terminate { call_id, .. } = &call.action {
-            queue.forget(call_id);
-            return;
-        }
         let CallAction::Offer {
             call_id,
             call_creator,
-            is_video: false,
-            joinable: false,
-            group_jid: None,
+            is_video,
+            joinable,
+            group_jid,
             ..
         } = &call.action
         else {
+            if let CallAction::Terminate { call_id, .. } = &call.action {
+                queue.forget(call_id);
+                queue.record("terminated");
+            } else if matches!(call.action, CallAction::OfferNotice { .. }) {
+                queue.record("notice");
+            }
             return;
         };
-        // Use only the authenticated outer sender, never notify or caller_pn.
-        // The SDK also checks this exact ringing generation during accept.
-        if busy
-            || call.offline
-            || call.is_stale_offer()
-            || call.group.is_some()
-            || call.ringing_generation().is_none()
-            || call_id.is_empty()
-            || call.from.to_non_ad() != call_creator.to_non_ad()
-            || call
-                .participant
-                .as_ref()
-                .is_some_and(|peer| peer.to_non_ad() != call.from.to_non_ad())
+        // Direct offers can also be joinable. The SDK routes group offers by
+        // their group snapshot. Also reject a group JID without a snapshot.
+        let ignored = if group_jid.is_some() || call.group.is_some() {
+            Some("group")
+        } else if *is_video {
+            Some("video")
+        } else if busy {
+            Some("busy")
+        } else if call.offline || call.is_stale_offer() {
+            Some("offline_or_stale")
+        } else if call.ringing_generation().is_none() || call_id.is_empty() {
+            Some("not_ringing")
+        } else if call.from.to_non_ad() != call_creator.to_non_ad() {
+            Some("creator_mismatch")
+        } else if call
+            .participant
+            .as_ref()
+            .is_some_and(|peer| peer.to_non_ad() != call.from.to_non_ad())
         {
+            Some("participant_mismatch")
+        } else {
+            None
+        };
+        if let Some(reason) = ignored {
+            queue.record(reason);
             return;
         }
+        // Use only the authenticated outer sender, never notify or caller_pn.
         let Some(sender) = sender_id(&call.from, None) else {
+            queue.record("unsupported_sender");
             return;
         };
         if queue
@@ -112,6 +139,11 @@ impl Offers {
         if queue.offers.len() == CAPACITY {
             queue.offers.pop_front();
         }
+        queue.record(if *joinable {
+            "direct_joinable"
+        } else {
+            "direct"
+        });
         queue.offers.push_back(Offer {
             received: Instant::now(),
             ticket: NEXT_TICKET.fetch_add(1, Ordering::Relaxed),
@@ -120,12 +152,23 @@ impl Offers {
         });
     }
 
+    pub(super) fn read_event(&self) -> Option<&'static str> {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .events
+            .pop_front()
+    }
+
     pub(super) fn read(&self, busy: bool) -> Option<(u64, String)> {
         let mut queue = self
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        queue.listening = true;
+        if !queue.listening {
+            queue.listening = true;
+            queue.record("listening");
+        }
         queue.current = None;
         if busy {
             queue.offers.clear();
@@ -221,7 +264,22 @@ mod tests {
                 match index {
                     0 => *is_video = true,
                     1 => *group_jid = Some(Jid::group("123")),
-                    2 => *joinable = true,
+                    2 => {
+                        *joinable = true;
+                        call.group = Some(Box::new(
+                            whatsapp_rust::wacore::types::group_call::GroupCallUpdate::builder()
+                                .call_id("id".to_string())
+                                .call_creator(call.from.clone())
+                                .transaction_id(1)
+                                .media("audio".to_string())
+                                .connected_limit(32)
+                                .joinable(true)
+                                .av_upgradable(false)
+                                .rekey_requested(false)
+                                .participants(vec![])
+                                .build(),
+                        ));
+                    }
                     3 => call.from = Jid::lid("111"),
                     4 => call.call_ended = true,
                     5 => call.offline = true,
@@ -231,6 +289,19 @@ mod tests {
             offers.observe(&Event::IncomingCall(call.clone()), false);
             assert_eq!(offers.read(false), None);
         }
+        assert_eq!(offers.read_event(), Some("listening"));
+        for reason in [
+            "video",
+            "group",
+            "group",
+            "creator_mismatch",
+            "offline_or_stale",
+            "offline_or_stale",
+            "participant_mismatch",
+        ] {
+            assert_eq!(offers.read_event(), Some(reason));
+        }
+        assert_eq!(offers.read_event(), None);
     }
 
     #[test]

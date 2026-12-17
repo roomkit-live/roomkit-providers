@@ -704,6 +704,14 @@ impl Session {
         Ok(text.offers.read(text.line_busy()))
     }
 
+    /// Read one diagnostic code without consuming an offer or exposing a caller.
+    ///
+    /// # Errors
+    /// Returns an error outside a messaging session.
+    pub fn read_call_event(&self) -> Result<Option<&'static str>, Error> {
+        Ok(self.messaging()?.offers.read_event())
+    }
+
     /// Accept just the offer authorized by the caller on this text connection.
     ///
     /// # Errors

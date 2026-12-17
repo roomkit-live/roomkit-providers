@@ -25,6 +25,7 @@ from ..._native import _WhatsAppSession as Session
 from .device import WhatsAppDevice
 
 logger = logging.getLogger(__name__)
+_incoming_log = logger.getChild("incoming")
 _RATE = 16000
 _FRAME = 960 * 2  # One Opus input frame, 60 ms of mono signed PCM16.
 _PERIOD = 0.060
@@ -133,7 +134,13 @@ class WhatsAppVoiceBackend(VoiceBackend):
             raise RuntimeError("WhatsApp line already used")
         self._offer = None
         source = self._device._text
-        if source is not None and (offer := source.read_call()):
+        if source is None:
+            return None
+        offer = source.read_call()
+        # Only static codes from the native queue. Never log the offer or its sender.
+        if isinstance(event := source.read_call_event(), str):
+            _incoming_log.info("WhatsApp inbound event=%s", event)
+        if offer:
             ticket, sender = offer
             self._offer = source, ticket, sender
             return sender
@@ -153,7 +160,11 @@ class WhatsAppVoiceBackend(VoiceBackend):
                 await _wait_native(lambda: client.state not in {"connecting", "ready", "dialing"})
                 if client.state != "answered":
                     raise RuntimeError("WhatsApp call ended before media connected")
-        except BaseException:
+        except BaseException as exc:
+            if isinstance(exc, Exception):
+                self._failed(
+                    "answer", "answer_timeout" if isinstance(exc, TimeoutError) else "answer_failed"
+                )
             await self.close()
             raise
         return self._connected(client, room_id, channel_id, "whatsapp-caller")

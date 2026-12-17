@@ -223,6 +223,10 @@ impl Session {
         self.0.read_call().map_err(to_python)
     }
 
+    fn read_call_event(&self) -> PyResult<Option<&'static str>> {
+        self.0.read_call_event().map_err(to_python)
+    }
+
     fn answer_call(&self, ticket: u64) -> PyResult<Self> {
         self.0.answer_call(ticket).map(Self).map_err(to_python)
     }
