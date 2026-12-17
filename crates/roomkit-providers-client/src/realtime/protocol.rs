@@ -17,8 +17,8 @@ pub trait Protocol: Send + 'static {
     fn leaving(&self) -> bool {
         false
     }
-    /// What the lost socket will never finish: told before the session goes on
-    /// over another one, or ends.
+    /// Finalize work interrupted by the loss of an active socket. Called once
+    /// before attempting recovery, so the next socket can use the final state.
     fn cut(&mut self) -> Vec<Event> {
         Vec::new()
     }
@@ -32,9 +32,10 @@ pub trait Protocol: Send + 'static {
     fn silence(&self) -> Option<(Duration, Value)> {
         None
     }
-    /// Drain remaining events when the connection cannot be recovered.
+    /// Additional session-level events when recovery is impossible. The lost
+    /// socket has already been handled by [`Self::cut`].
     fn failed(&mut self) -> Vec<Event> {
-        self.cut()
+        Vec::new()
     }
     /// End a billable session before closing its socket on local hangup.
     /// The worker bounds this handshake and delivery of any final usage.

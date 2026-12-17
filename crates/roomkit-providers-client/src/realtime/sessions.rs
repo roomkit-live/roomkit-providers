@@ -1,5 +1,7 @@
 //! Registry and lifetime of a realtime session, including cancelled starts.
 mod exchange;
+#[cfg(test)]
+mod tests;
 mod worker;
 
 use super::{Callbacks, IN_CALLBACK, Protocol, Result, Socket, lock};

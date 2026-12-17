@@ -106,6 +106,8 @@ unicode-properties = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
+# The harness also builds under cfg(test) without the harness feature.
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 futures-util = { workspace = true }
 tokio-tungstenite = { workspace = true }
 # With gzip turned on, as a host's build may turn it on for the same HTTP

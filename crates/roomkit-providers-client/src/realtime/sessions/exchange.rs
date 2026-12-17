@@ -76,7 +76,12 @@ pub(super) async fn converse<P: Protocol>(
                             .err()
                             .map(|error| (None, error))
                     }
-                    Err(error) => Some((None, error)),
+                    Err(error) => {
+                        // The previous socket was cut before this attempt. A failed
+                        // handshake has no new turn or tools to cancel.
+                        recovery.begin(protocol, None, error)?;
+                        None
+                    }
                 }
             }
             events = protocol.background(), if connected && pending.is_empty() => {
@@ -93,7 +98,11 @@ pub(super) async fn converse<P: Protocol>(
                     None => Some((None, closed())),
                     Some(Err(error)) => Some((None, error.into())),
                     Some(Ok(message)) => {
-                        pending.extend(protocol.receive(session, message)?);
+                        let events = protocol.receive(session, message).inspect_err(|_| {
+                            // Protocol errors end the session without a reconnect.
+                            pending.extend(protocol.cut());
+                        })?;
+                        pending.extend(events);
                         if !pending.is_empty() {
                             recovery.succeeded();
                         }
