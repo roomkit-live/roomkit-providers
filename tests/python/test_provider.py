@@ -246,6 +246,8 @@ def run_child(body: str) -> subprocess.CompletedProcess[str]:
     script = textwrap.dedent(preamble) + textwrap.dedent(body)
     return subprocess.run(
         [sys.executable, "-X", "faulthandler", "-I", "-c", script],
+        # RoomKit imports NumPy. Keep OpenBLAS workers out of the bridge's thread count.
+        env=os.environ | {"OPENBLAS_NUM_THREADS": "1"},
         capture_output=True,
         text=True,
         timeout=120,

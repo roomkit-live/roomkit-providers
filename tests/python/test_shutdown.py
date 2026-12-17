@@ -266,6 +266,8 @@ class InterpreterShutdownTests(ChildProcess):
                     print("no runtime needed")
                 """),
             ],
+            # RoomKit imports NumPy. Only the native provider's threads are under test.
+            env=os.environ | {"OPENBLAS_NUM_THREADS": "1"},
             capture_output=True,
             text=True,
             timeout=60,
