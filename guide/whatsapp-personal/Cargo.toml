@@ -14,11 +14,11 @@ name = "offline"
 path = "offline.rs"
 
 [dev-dependencies]
-roomkit = { git = "https://github.com/roomkit-live/roomkit-rs", rev = "26c9e2dc7cc021967c6b571be769d7bd1a85d8bc" }
-roomkit-ai = { git = "https://github.com/roomkit-live/roomkit-rs", rev = "26c9e2dc7cc021967c6b571be769d7bd1a85d8bc" }
-roomkit-tools-roomkit = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "7b77d64e488283b08ad725db79b862e681c09548", features = ["telephony"] }
-roomkit-tools-telephony = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "7b77d64e488283b08ad725db79b862e681c09548" }
-roomkit-tools-core = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "7b77d64e488283b08ad725db79b862e681c09548" }
+roomkit = { git = "https://github.com/roomkit-live/roomkit-rs", rev = "1ceb39eb17c1edc68be8dfaf239b468a73726204" }
+roomkit-ai = { git = "https://github.com/roomkit-live/roomkit-rs", rev = "1ceb39eb17c1edc68be8dfaf239b468a73726204" }
+roomkit-tools-roomkit = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "0810a3ee988ada6aa6e1b8132abbb7bb4a46d4cc", features = ["telephony"] }
+roomkit-tools-telephony = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "0810a3ee988ada6aa6e1b8132abbb7bb4a46d4cc" }
+roomkit-tools-core = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "0810a3ee988ada6aa6e1b8132abbb7bb4a46d4cc" }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"] }
 tokio-util = "0.7"
