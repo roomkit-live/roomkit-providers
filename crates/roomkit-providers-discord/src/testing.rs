@@ -13,6 +13,14 @@ use tokio::sync::{Semaphore, watch};
 /// How long a test waits for what it expects before it fails.
 const PATIENCE: Duration = Duration::from_secs(10);
 
+/// The host's ECONNRESET number differs between Linux and macOS.
+pub(crate) fn reset_code() -> i32 {
+    let reset = (1..=20_000).find(|code| {
+        std::io::Error::from_raw_os_error(*code).kind() == std::io::ErrorKind::ConnectionReset
+    });
+    reset.expect("the system names a connection reset")
+}
+
 /// An answer of `status` whose body is `body`, as JSON, with `headers`.
 pub(crate) fn answer(status: u16, headers: &[(&str, &str)], body: &Value) -> Reply {
     let mut written = vec![("content-type".to_owned(), "application/json".to_owned())];

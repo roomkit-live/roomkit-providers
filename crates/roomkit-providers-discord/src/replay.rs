@@ -50,11 +50,9 @@ fn reset_as_on(fixture: &str, host: &str) -> String {
 /// This host's words of a connection reset, as the bot says them: the
 /// number the system names a reset by.
 fn host_reset() -> String {
-    let reset = (1..=20_000).find(|code| {
-        std::io::Error::from_raw_os_error(*code).kind() == std::io::ErrorKind::ConnectionReset
-    });
-    crate::rest::os_words(reset.expect("the system names a connection reset"))
+    crate::rest::os_words(crate::testing::reset_code())
 }
+
 const INBOUND: &str = include_str!("../tests/fixtures/python_discord_inbound_cases.json");
 
 /// The bot of a case, over a gateway connected to a fake that made known

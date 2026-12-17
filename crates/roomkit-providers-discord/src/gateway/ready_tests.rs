@@ -21,6 +21,10 @@ const INBOUND: &str = include_str!("../../tests/fixtures/python_discord_inbound_
 /// discord.py's `guild_ready_timeout`, by default.
 const GUILD_READY_TIMEOUT: Duration = Duration::from_secs(2);
 
+// Tokio rounds sleep deadlines up to a millisecond. A paused clock can stop
+// between the exact deadline and the tick that wakes the gateway.
+const TIMER_TICK: Duration = Duration::from_millis(1);
+
 /// How long a test waits for what it expects before it fails.
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -50,13 +54,16 @@ fn started(guilds: Option<&[Value]>) -> (GatewayFake, DiscordGateway, DiscordEve
     (fake, gateway, events)
 }
 
-/// Returns once the gateway identified, and read every frame the fake
-/// sent before: a dispatch of no event the gateway reads, of the sequence
-/// `sequence`, then a heartbeat that names it.
-async fn read_up_to(fake: &GatewayFake, sequence: u64) {
+/// Drain the initial frames before moving the simulated clock. The first
+/// heartbeat proves the client read READY. The second proves it received
+/// traffic after sending that heartbeat. Otherwise a scheduled heartbeat
+/// can run before the first acknowledgement and trigger a reconnect.
+async fn read_initial_frames(fake: &GatewayFake) {
     fake.identified().await;
-    let typing = json!({"op": 0, "s": sequence, "t": "TYPING_START", "d": {}});
-    fake.dispatched(typing).await;
+    for sequence in [999, 1000] {
+        let typing = json!({"op": 0, "s": sequence, "t": "TYPING_START", "d": {}});
+        fake.dispatched(typing).await;
+    }
 }
 
 /// The gateway's status once the tasks woken so far ran, the clock
@@ -97,7 +104,7 @@ fn guild_created(sequence: u64, id: &str, data: &Value) -> Value {
 async fn the_gateway_is_ready_once_no_guild_came_for_2_seconds() {
     for guilds in [None, Some(&[][..])] {
         let (fake, gateway, mut events) = started(guilds);
-        read_up_to(&fake, 1000).await;
+        read_initial_frames(&fake).await;
         tokio::time::pause();
         let why = format!("READY announcing {guilds:?}");
         assert_eq!(gateway.status(), GatewayStatus::Connecting, "{why}");
@@ -107,7 +114,7 @@ async fn the_gateway_is_ready_once_no_guild_came_for_2_seconds() {
             GatewayStatus::Connecting,
             "{why}"
         );
-        tokio::time::advance(GUILD_READY_TIMEOUT / 2).await;
+        tokio::time::advance(GUILD_READY_TIMEOUT / 2 + TIMER_TICK).await;
         assert_eq!(
             status_after_turns(&gateway).await,
             GatewayStatus::Connected,
@@ -135,7 +142,7 @@ async fn the_gateway_is_ready_once_no_guild_came_for_2_seconds() {
 #[tokio::test]
 async fn a_guild_that_arrives_meanwhile_is_waited_for() {
     let (fake, gateway, mut events) = started(None);
-    read_up_to(&fake, 1000).await;
+    read_initial_frames(&fake).await;
     let_pass(GUILD_READY_TIMEOUT / 2).await;
     let joined = guild_created(1001, "1300000000000000999", &json!({"name": "Joined"}));
     fake.dispatched(joined).await;
@@ -164,7 +171,7 @@ async fn a_guild_that_arrives_meanwhile_is_waited_for() {
 #[tokio::test]
 async fn a_guild_that_arrives_unavailable_is_not_waited_for() {
     let (fake, gateway, _events) = started(None);
-    read_up_to(&fake, 1000).await;
+    read_initial_frames(&fake).await;
     let_pass(GUILD_READY_TIMEOUT / 2).await;
     let unavailable = json!({"unavailable": true});
     fake.dispatched(guild_created(1001, "1300000000000000999", &unavailable))
@@ -184,9 +191,9 @@ async fn a_guild_that_arrives_unavailable_is_not_waited_for() {
 #[tokio::test]
 async fn a_guild_that_arrives_once_ready_brings_no_ready_line() {
     let (fake, gateway, mut events) = started(None);
-    read_up_to(&fake, 1000).await;
+    read_initial_frames(&fake).await;
     tokio::time::pause();
-    tokio::time::advance(GUILD_READY_TIMEOUT).await;
+    tokio::time::advance(GUILD_READY_TIMEOUT + TIMER_TICK).await;
     assert_eq!(status_after_turns(&gateway).await, GatewayStatus::Connected);
     tokio::time::resume();
     ready_line(&mut events);
@@ -215,7 +222,7 @@ async fn a_guild_that_arrives_once_ready_brings_no_ready_line() {
 async fn a_stop_during_the_wait_gives_no_ready_line() {
     let (fake, gateway, mut events) = started(None);
     fake.hold_acks();
-    read_up_to(&fake, 1000).await;
+    read_initial_frames(&fake).await;
     fake.hold_echoes();
     let stopping = gateway.stop();
     tokio::pin!(stopping);

@@ -709,7 +709,9 @@ mod tests {
                 greeting_lost: false,
             })
         };
-        let reset = Some(104);
+        let code = crate::testing::reset_code();
+        let reset = Some(code);
+        let reset_message = format!("[Errno {code}] Connection reset by peer");
         let own = "the connection to the provider failed";
         let length = Cut::Length {
             received: 10,
@@ -718,7 +720,7 @@ mod tests {
         let worded = [
             (
                 after_head(None, reset),
-                "[Errno 104] Connection reset by peer",
+                reset_message.as_str(),
                 "ClientOSError",
             ),
             (
