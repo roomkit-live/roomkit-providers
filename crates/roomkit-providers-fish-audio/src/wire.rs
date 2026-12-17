@@ -1,11 +1,10 @@
 //! Fish Realtime uses GA event names with server-managed continuations and playback.
 use crate::{Result, State};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use futures_util::StreamExt;
 use roomkit::{model::Metadata, voice::VoiceSession};
 use roomkit_providers_client::{
     Secrets,
-    realtime::{Event, Protocol, Socket, dial, function_arguments, send},
+    realtime::{Event, Protocol, Socket, dial, function_arguments, send, update_session},
 };
 use roomkit_realtime::TranscriptionRole::{Assistant, User};
 use serde_json::{Value, json};
@@ -22,41 +21,23 @@ pub(super) async fn open(
     update: Value,
     secrets: Secrets,
 ) -> Result<(Socket, Option<String>)> {
-    let mut socket = dial(
+    let socket = dial(
         &url,
         "authorization",
         &format!("Bearer {key}"),
         "Fish Audio",
     )
     .await?;
-    send(&mut socket, &update).await?;
-    let mut id = None;
-    while let Some(frame) = socket.next().await.transpose()? {
-        match frame {
-            Message::Close(_) => break,
-            Message::Text(raw) => {
-                let event: Value = serde_json::from_str(&raw)?;
-                let session_id = || {
-                    event
-                        .pointer("/session/id")
-                        .and_then(Value::as_str)
-                        .map(String::from)
-                };
-                match event.get("type").and_then(Value::as_str) {
-                    Some("session.created") => id = session_id(),
-                    Some("session.updated") => return Ok((socket, session_id().or(id))),
-                    Some("error") => {
-                        let (code, message) =
-                            error(event.get("error").unwrap_or(&Value::Null), &secrets);
-                        return Err(format!("Fish Audio {code}: {message}").into());
-                    }
-                    _ => {}
-                }
-            }
-            Message::Binary(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
-        }
-    }
-    Err("Fish Audio closed before session.updated".into())
+    update_session(
+        socket,
+        &update,
+        "Fish Audio closed before session.updated",
+        |value| {
+            let (code, message) = error(value, &secrets);
+            format!("Fish Audio {code}: {message}").into()
+        },
+    )
+    .await
 }
 
 fn error(value: &Value, secrets: &Secrets) -> (String, String) {

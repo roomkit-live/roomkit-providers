@@ -6,7 +6,7 @@ mod sessions;
 mod socket;
 
 pub use callbacks::{Callbacks, Event, IN_CALLBACK, InputPreviewCallback};
-pub use protocol::Protocol;
+pub use protocol::{Protocol, update_session};
 pub use recovery::Reopening;
 use roomkit_realtime::RealtimeToolArguments;
 use serde_json::Value;

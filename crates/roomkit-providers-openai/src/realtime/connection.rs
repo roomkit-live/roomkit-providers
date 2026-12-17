@@ -1,8 +1,7 @@
 use super::{OpenAiRealtimeConfig, Result, events::Turn};
 use crate::websocket::dial;
-use futures_util::StreamExt;
 use roomkit::voice::VoiceSession;
-use roomkit_providers_client::realtime::{Event, Protocol, Socket, send};
+use roomkit_providers_client::realtime::{Event, Protocol, Socket, send, update_session};
 use serde_json::{Value, json};
 use tokio_tungstenite::tungstenite::Message;
 
@@ -15,45 +14,21 @@ pub(super) async fn open(
     config: &OpenAiRealtimeConfig,
     update: &Value,
 ) -> Result<(Socket, Option<String>)> {
-    let mut socket = dial(config.url()?.as_str(), &config.api_key).await?;
-    send(&mut socket, update).await?;
-    let mut id = None;
-    while let Some(message) = socket.next().await.transpose()? {
-        match message {
-            Message::Text(raw) => {
-                let v: Value = serde_json::from_str(&raw)?;
-                match v.get("type").and_then(Value::as_str) {
-                    Some("session.created") => {
-                        id = v
-                            .pointer("/session/id")
-                            .and_then(Value::as_str)
-                            .map(str::to_owned);
-                    }
-                    Some("session.updated") => {
-                        return Ok((
-                            socket,
-                            v.pointer("/session/id")
-                                .and_then(Value::as_str)
-                                .map(str::to_owned)
-                                .or(id),
-                        ));
-                    }
-                    Some("error") => {
-                        return Err(v
-                            .pointer("/error/message")
-                            .and_then(Value::as_str)
-                            .unwrap_or("session.update rejected")
-                            .to_owned()
-                            .into());
-                    }
-                    _ => {}
-                }
-            }
-            Message::Close(_) => break,
-            Message::Binary(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {}
-        }
-    }
-    Err("connection closed before session.updated".into())
+    let socket = dial(config.url()?.as_str(), &config.api_key).await?;
+    update_session(
+        socket,
+        update,
+        "connection closed before session.updated",
+        |error| {
+            error
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("session.update rejected")
+                .to_owned()
+                .into()
+        },
+    )
+    .await
 }
 
 impl Protocol for Turn {

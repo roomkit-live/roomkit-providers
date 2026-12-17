@@ -1,5 +1,6 @@
 //! Provider-specific behavior on a shared realtime connection.
-use super::{Event, Reopening, Result, Socket};
+use super::{Event, Reopening, Result, Socket, send};
+use futures_util::StreamExt;
 use roomkit::voice::VoiceSession;
 use serde_json::Value;
 use std::time::Duration;
@@ -56,4 +57,43 @@ pub trait Protocol: Send + 'static {
         action: Self::Action,
     ) -> impl Future<Output = Result<()>> + Send;
     fn receive(&mut self, session: &VoiceSession, message: Message) -> Result<Vec<Event>>;
+}
+
+/// Send the initial `session.update` and wait for its acknowledgement.
+/// The updated session ID takes precedence over the one announced at creation.
+/// The caller supplies the provider's error formatting and redaction.
+///
+/// # Errors
+/// Returns a transport or decoding error, a rejected update, or an early close.
+pub async fn update_session(
+    mut socket: Socket,
+    update: &Value,
+    closed: &'static str,
+    reject: impl FnOnce(&Value) -> roomkit::ChannelError,
+) -> Result<(Socket, Option<String>)> {
+    send(&mut socket, update).await?;
+    let mut created = None;
+    while let Some(frame) = socket.next().await.transpose()? {
+        let raw = match frame {
+            Message::Text(raw) => raw,
+            Message::Close(_) => break,
+            Message::Binary(_) | Message::Ping(_) | Message::Pong(_) | Message::Frame(_) => {
+                continue;
+            }
+        };
+        let event: Value = serde_json::from_str(&raw)?;
+        let id = || {
+            event
+                .pointer("/session/id")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        match event.get("type").and_then(Value::as_str) {
+            Some("session.created") => created = id(),
+            Some("session.updated") => return Ok((socket, id().or(created))),
+            Some("error") => return Err(reject(event.get("error").unwrap_or(&Value::Null))),
+            _ => {}
+        }
+    }
+    Err(closed.into())
 }

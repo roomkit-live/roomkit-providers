@@ -42,7 +42,7 @@ async fn a_reported_event_is_a_system_message_answered_unless_silent() {
                 "input":{"format":pcm,"transcription":{"model":"gpt-4o-transcribe"},"noise_reduction":{"type":"far_field"},"turn_detection":null},"output":{"format":pcm}
             }}}),
         ),
-        Frame::Server(json!({"type":"session.updated"})),
+        Frame::Server(json!({"type":"session.updated","session":{"id":"updated"}})),
         system("Marc wrote to you."),
         Frame::Client(json!({"type":"response.create"})),
         system("Spotify was updated."),
@@ -60,6 +60,10 @@ async fn a_reported_event_is_a_system_message_answered_unless_silent() {
         ..Default::default()
     };
     provider.connect(Arc::clone(&s), &options).await.unwrap();
+    assert_eq!(
+        s.provider_session_id.lock().unwrap().as_deref(),
+        Some("updated")
+    );
     for (text, silent) in [
         ("Marc wrote to you.", false),
         ("Spotify was updated.", true),

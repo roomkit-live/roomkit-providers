@@ -13,7 +13,6 @@ include = ["/LICENSE", "/README.md", "/src", "/tests"]
 [dependencies]
 base64.workspace = true
 bytes.workspace = true
-futures-util.workspace = true
 roomkit.workspace = true
 roomkit-ai.workspace = true
 roomkit-core.workspace = true

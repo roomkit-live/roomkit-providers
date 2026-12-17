@@ -150,6 +150,7 @@ async fn audio_transcripts_interruption_and_usage() {
     p.connect(Arc::clone(&s), &ConnectOptions::default())
         .await
         .unwrap();
+    assert_eq!(s.provider_session_id.lock().unwrap().as_deref(), Some("s1"));
     assert!(p.send_audio(&s, vec![0].into()).await.is_err());
     p.send_audio(&s, vec![0; 640].into()).await.unwrap();
     for expected in [
