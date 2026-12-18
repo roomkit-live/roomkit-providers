@@ -206,7 +206,8 @@ jobs:
             # An initial or rewritten history may not contain the previous tip.
             range="$HEAD_SHA"
           fi
-          commits=$(git rev-list "$range")
+          # Check both sides of merges, excluding the merge nodes themselves.
+          commits=$(git rev-list --no-merges "$range")
           for commit in $commits; do
             git log -1 --format=%B "$commit" > "$RUNNER_TEMP/message"
             sh scripts/check-commit-message.sh "$RUNNER_TEMP/message" || exit 1
