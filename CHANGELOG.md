@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust gains native text, image and table overlays. The room recorder example can preview and record live subtitles from local speech recognition.
+
 ## 0.2.0 — 2026-12-18
 
 ### Python and Rust

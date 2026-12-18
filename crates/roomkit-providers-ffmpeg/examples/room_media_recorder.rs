@@ -6,6 +6,10 @@
 
 #[path = "room_media_recorder/check.rs"]
 mod check;
+#[path = "room_media_recorder/preview.rs"]
+mod preview;
+#[path = "room_media_recorder/subtitles.rs"]
+mod subtitles;
 
 use roomkit::{
     AttachChannelOptions, ChannelError, CreateRoomOptions, RoomKit, RoomKitOptions,
@@ -22,7 +26,8 @@ use roomkit_providers_local_video::{LocalVideoBackend, LocalVideoOptions};
 use std::{env, path::Path, sync::Arc, time::Duration};
 
 const USAGE: &str =
-    "room_media_recorder --check | --encrypted-output DIR [--device INDEX] [--duration SECONDS]
+    "room_media_recorder --check | --encrypted-output DIR [--device INDEX] [--duration SECONDS] [--subtitles] [--preview]
+For local subtitles set STT_MODEL to a Cohere Transcribe GGUF and optionally STT_LANGUAGE.
 Only use an existing directory on encrypted storage. Default camera 0, duration 10 seconds.";
 
 #[tokio::main]
@@ -47,17 +52,21 @@ async fn main() -> Result<(), ChannelError> {
 
 enum Source {
     Check(Arc<check::Camera>),
-    Live(Arc<LocalVideoBackend>, Duration),
+    Live(Arc<LocalVideoBackend>, Duration, bool, bool),
 }
 
 impl Source {
     fn live(args: &[String]) -> Result<Self, ChannelError> {
         let mut options = LocalVideoOptions::default();
         let mut seconds = 10_u32;
-        for pair in args.chunks(2) {
-            match pair {
-                [flag, value] if flag == "--device" => options.device = value.parse()?,
-                [flag, value] if flag == "--duration" => seconds = value.parse()?,
+        let (mut subtitles, mut preview) = (false, false);
+        let mut args = args.iter();
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--device" => options.device = args.next().ok_or(USAGE)?.parse()?,
+                "--duration" => seconds = args.next().ok_or(USAGE)?.parse()?,
+                "--subtitles" => subtitles = true,
+                "--preview" => preview = true,
                 _ => return Err(USAGE.into()),
             }
         }
@@ -68,13 +77,15 @@ impl Source {
         Ok(Self::Live(
             Arc::new(LocalVideoBackend::new(options)?),
             Duration::from_secs(seconds.into()),
+            subtitles,
+            preview,
         ))
     }
 
     fn backend(&self) -> Arc<dyn VideoBackend> {
         match self {
             Self::Check(camera) => Arc::<check::Camera>::clone(camera),
-            Self::Live(camera, _) => Arc::<LocalVideoBackend>::clone(camera),
+            Self::Live(camera, ..) => Arc::<LocalVideoBackend>::clone(camera),
         }
     }
 
@@ -84,10 +95,16 @@ impl Source {
         voice: &Arc<VoiceSession>,
         input: &VoiceChannelSession,
         video: &Arc<VideoSession>,
+        captions: Option<&roomkit::video::OverlayFilter>,
+        frames: Option<tokio::sync::watch::Receiver<Option<roomkit::video::VideoFrame>>>,
     ) -> Result<(), ChannelError> {
         match self {
-            Self::Check(camera) => camera.send(video, input).await,
-            Self::Live(camera, duration) => {
+            Self::Check(camera) => {
+                camera
+                    .send(video, input, captions.ok_or("missing test overlay")?)
+                    .await
+            }
+            Self::Live(camera, duration, ..) => {
                 camera.start_capture(video).await?;
                 mic.accept_shared(Arc::clone(voice), Arc::new(())).await?;
                 println!(
@@ -96,6 +113,7 @@ impl Source {
                 );
                 let mut state = video.state.subscribe();
                 tokio::select! {
+                    result=preview::show(frames)=>result,
                     () = tokio::time::sleep(*duration) => Ok(()),
                     stopped = tokio::signal::ctrl_c() => Ok(stopped?),
                     _ = state.wait_for(|s| *s == VideoSessionState::Ended) => Err("camera disconnected".into()),
@@ -136,7 +154,7 @@ async fn record(dir: &Path, source: &Source) -> Result<(), ChannelError> {
     let [result] = results.as_slice() else {
         return Err("expected one room recording".into());
     };
-    check::read_back(result)
+    check::read_back(result, matches!(source, Source::Check(_)))
 }
 
 async fn capture(kit: &RoomKit, room: &RoomId, source: &Source) -> Result<(), ChannelError> {
@@ -146,19 +164,27 @@ async fn capture(kit: &RoomKit, room: &RoomId, source: &Source) -> Result<(), Ch
         input_device: env::var("AUDIO_INPUT_DEVICE").ok().map(AudioDevice::Name),
         ..Default::default()
     })?);
-    let voice = VoiceChannel::new(
-        audio_id.clone(),
-        VoiceChannelOptions {
-            backend: Some(Arc::<LocalAudioBackend>::clone(&mic)),
-            ..Default::default()
-        },
-    )?;
+    let mut audio_options = VoiceChannelOptions {
+        backend: Some(Arc::<LocalAudioBackend>::clone(&mic)),
+        ..Default::default()
+    };
+    let mut video_options = VideoChannelOptions::default();
+    let captions = if matches!(source, Source::Check(_) | Source::Live(_, _, true, _)) {
+        Some(subtitles::configure(
+            kit,
+            room,
+            source,
+            &mut audio_options,
+            &mut video_options,
+        )?)
+    } else {
+        None
+    };
+    let voice = VoiceChannel::new(audio_id.clone(), audio_options)?;
     kit.register_channel(framework_aware(voice.clone()))?;
-    kit.register_channel(VideoChannel::new(
-        video_id.clone(),
-        source.backend(),
-        VideoChannelOptions::default(),
-    ))?;
+    let camera = VideoChannel::new(video_id.clone(), source.backend(), video_options);
+    let frames = matches!(source, Source::Live(_, _, _, true)).then(|| preview::subscribe(&camera));
+    kit.register_channel(camera)?;
     for id in [&audio_id, &video_id] {
         kit.attach_channel(room, id, AttachChannelOptions::default())
             .await?;
@@ -167,7 +193,9 @@ async fn capture(kit: &RoomKit, room: &RoomId, source: &Source) -> Result<(), Ch
     let input = voice
         .bound_input(&session)
         .ok_or("missing microphone session")?;
-    let captured = source.capture(&mic, &session, &input, &video).await;
+    let captured = source
+        .capture(&mic, &session, &input, &video, captions.as_deref(), frames)
+        .await;
     let left_camera = kit.leave(&video).await;
     let left_mic = kit.leave(&session).await;
     captured.and(left_camera).and(left_mic)

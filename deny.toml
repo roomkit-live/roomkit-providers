@@ -37,6 +37,8 @@ exceptions = [
     # Ogg container writer for outgoing WhatsApp voice notes.
     { crate = "ogg", allow = ["BSD-3-Clause"] },
     { crate = "borrow-or-share", allow = ["MIT-0"] },
+    # System font lookup in the native video overlay provider (fontdb).
+    { crate = "slotmap", allow = ["Zlib"] },
     # Flume, used by Nokhwa for camera callbacks.
     { crate = "nanorand", allow = ["Zlib"] },
     # Archive codecs used by the sherpa-onnx native-library build script.

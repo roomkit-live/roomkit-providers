@@ -178,8 +178,9 @@ It prints each track's duration. This uses the local device backends and
 needs no model, account or network service.
 
 From the repository root, check the same channel and recording path with a
-generated tone and three solid colors. This mode never opens either device
-and discards the test file.
+generated tone, a scripted recognizer and dark frames. This mode checks for
+visible subtitle pixels after decoding the MP4, never opens either device
+and discards the test file. Install a Latin font such as `DejaVu Sans` first.
 
 ```sh
 cargo run --locked -p roomkit-providers-ffmpeg --example room_media_recorder -- --check
@@ -194,6 +195,25 @@ closes. Press Ctrl+C during capture to finish early or Q in the player to quit.
 cargo build --release --locked -p roomkit-providers-ffmpeg --example room_media_recorder
 scripts/try-room-recording.sh target/release/examples/room_media_recorder --duration 10
 ```
+
+For **live subtitles**, supply a local Cohere Transcribe 2 or Nano GGUF.
+The example runs transcribe.cpp in process and restricts the transcription
+hook to the recorded room. The optional preview and the MP4 both show the
+same filtered frames. The captions are part of the image.
+
+```sh
+cargo build --release --locked -p roomkit-providers-ffmpeg --example room_media_recorder \
+  --features roomkit-providers-transcribe-cpp/vulkan
+STT_MODEL=/path/to/model.gguf STT_LANGUAGE=fr STT_BACKEND=vulkan \
+  scripts/try-room-recording.sh target/release/examples/room_media_recorder \
+  --duration 30 --subtitles --preview
+```
+
+Omit the Vulkan feature and select `STT_BACKEND=cpu` for CPU inference.
+Speak in short phrases. After half a second of silence the detector
+submits the phrase for recognition. Only subsequent frames show the new
+text, so pause before ending the recording. Esc closes the preview and
+finishes capture. Omit `--preview` on a headless host.
 
 Speak and clap in view of the camera. Check that you hear the clap when
 your hands meet. Similar track durations alone cannot establish lip sync.

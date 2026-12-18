@@ -544,6 +544,12 @@ Select **WebRTC** to send microphone audio and hear replies on a native browser 
 
 Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
 
+### Video overlays
+
+[Native overlays](crates/roomkit-providers-overlay/README.md) draw text,
+images, tables and room-scoped live subtitles on RGB24 frames. The local
+recording example can preview and save the same subtitled frames.
+
 ### Video codecs
 
 [FFmpeg video stages](crates/roomkit-providers-ffmpeg/README.md) let a RoomKit

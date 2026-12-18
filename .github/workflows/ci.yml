@@ -37,7 +37,7 @@ jobs:
           make no-network-test
       - uses: ./.github/actions/setup-slang
       - name: Install LiveKit WebRTC and FFmpeg headers
-        run: sudo apt-get install -y libglib2.0-dev libavcodec-dev libavformat-dev libswscale-dev libswresample-dev
+        run: sudo apt-get install -y fonts-dejavu-core libglib2.0-dev libavcodec-dev libavformat-dev libswscale-dev libswresample-dev
       # sherpa-onnx-sys downloads its libraries beside its build, where the
       # cache keeps the directories and not their files: a restored build
       # looks fresh, its directory looks filled, and nothing is linked.

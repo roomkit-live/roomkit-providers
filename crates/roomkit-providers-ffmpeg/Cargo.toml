@@ -17,6 +17,9 @@ tracing.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
+minifb.workspace = true
+roomkit-providers-overlay = { path = "../roomkit-providers-overlay" }
+roomkit-providers-transcribe-cpp = { path = "../roomkit-providers-transcribe-cpp" }
 roomkit-providers-local-audio = { path = "../roomkit-providers-local-audio" }
 roomkit-providers-local-video = { path = "../roomkit-providers-local-video" }
 serde_json.workspace = true
