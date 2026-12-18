@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+# A source tree with no extension would shadow the wheel in the demo environment.
+for providers in "$root/.venv/chert-native" "$root/python"; do
+    if [ -f "$providers/roomkit_providers/_native.abi3.so" ]; then
+        export PYTHONPATH="$providers${PYTHONPATH:+:$PYTHONPATH}"
+        break
+    fi
+done
+export HF_HUB_OFFLINE=1
+script=agent
+if [ "${1:-}" = "--messages" ]; then
+    shift
+    script=messages
+fi
+exec "${ROOMKIT_PYTHON:-$root/.venv/chert/bin/python}" "$root/examples/chert/$script.py" "$@"

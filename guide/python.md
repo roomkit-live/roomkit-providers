@@ -26,6 +26,10 @@ The build uses the Rust toolchain in `rust-toolchain.toml`, a C compiler,
 CMake and [uv](https://docs.astral.sh/uv/), which runs maturin. Each platform's
 wheel uses the stable ABI and works on CPython 3.12 and later.
 
+For [iMessage with Chert](chert/python.md), try an offline reply, then choose
+the Shared inbox or a Dedicated webhook for your line. The examples require
+the RoomKit checkout with `IMessageChannel`.
+
 For [WhatsApp Personal](whatsapp-personal/python.md), import
 `WhatsAppDevice` from `roomkit_providers.whatsapp.personal`. The same
 installation supports text messages, contact lookup and individual voice calls.

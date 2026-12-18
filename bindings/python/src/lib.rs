@@ -16,6 +16,7 @@ use pyo3::prelude::*;
 
 mod buzz;
 mod buzz_vendor;
+mod chert;
 mod classifier;
 mod discord;
 mod discord_vendor;
@@ -85,6 +86,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     email_vendor::register(module)?;
     sms_vendor::register(module)?;
     rcs_vendor::register(module)?;
+    module.add_class::<chert::Sender>()?;
+    module.add_class::<chert::Events>()?;
     messenger_vendor::register(module)?;
     telegram_vendor::register(module)?;
     teams_vendor::register(module)?;

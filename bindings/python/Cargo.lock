@@ -5615,6 +5615,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-chert"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "reqwest 0.13.5",
+ "ring",
+ "roomkit",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
+]
+
+[[package]]
 name = "roomkit-providers-client"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -5924,6 +5938,7 @@ dependencies = [
  "roomkit-providers-anthropic",
  "roomkit-providers-apple-vision",
  "roomkit-providers-buzz",
+ "roomkit-providers-chert",
  "roomkit-providers-client",
  "roomkit-providers-discord",
  "roomkit-providers-elasticemail",

@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [Chert iMessage](guide/chert/python.md) supports one-to-one text in Rust
+  and Python with Shared inbox polling, signed Dedicated webhooks, event
+  streaming and message status checks. Python integration requires a RoomKit
+  checkout with `IMessageChannel`.
 - Rust adds `CensorVideoFilter` and `WatermarkFilter`. The webcam example accepts `--censor LABEL` and `--watermark TEXT`.
 - [Mistral 5 Nano and Flash](guide/python.md#mistral-5) join the offline catalogue
   with their versioned aliases, prices, vision support and reasoning floor.

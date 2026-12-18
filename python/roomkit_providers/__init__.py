@@ -9,6 +9,7 @@ and each module holds the provider's class and its configuration:
     roomkit_providers.stt        the speech recognizers
     roomkit_providers.tts        the speech synthesizers
     roomkit_providers.realtime   speech-to-speech conversations
+    roomkit_providers.imessage   one-to-one iMessage conversations
     roomkit_providers.whatsapp   linked devices, text and voice
 """
 

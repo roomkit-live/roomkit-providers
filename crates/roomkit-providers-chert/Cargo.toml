@@ -1,0 +1,31 @@
+[package]
+name = "roomkit-providers-chert"
+description = "Chert one-to-one iMessage delivery for RoomKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+include = ["/build.rs", "/LICENSE", "/README.md", "/src"]
+
+[features]
+replay = ["roomkit-providers-client/replay"]
+
+[dependencies]
+roomkit = { workspace = true }
+roomkit-core = { workspace = true }
+thiserror = { workspace = true }
+roomkit-providers-client = { workspace = true }
+reqwest = { workspace = true, features = ["rustls-no-provider"] }
+ring = { version = "0.17", default-features = false }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+roomkit-providers-client = { workspace = true, features = ["harness"] }
+tokio = { workspace = true, features = ["macros", "rt", "net", "io-util", "time"] }
+
+[lints]
+workspace = true

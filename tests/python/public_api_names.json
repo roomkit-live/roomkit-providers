@@ -90,6 +90,9 @@
     "XAIImage",
     "XAIImageConfig"
   ],
+  "roomkit_providers.imessage.chert": [
+    "chert_provider"
+  ],
   "roomkit_providers.llm.anthropic": [
     "Anthropic",
     "AnthropicConfig"

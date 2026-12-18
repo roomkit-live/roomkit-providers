@@ -252,6 +252,9 @@
     "__init__": ["def", "*", "api_key", "base_url='https://api.x.ai/v1'", "model='grok-imagine-image-2.0'", "quality=None", "resolution=None", "timeout=120.0", "connect_timeout=5.0"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.imessage.chert.chert_provider": {
+    "__call__": ["def", "config"]
+  },
   "roomkit_providers.llm.anthropic.Anthropic": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
     "__init__": ["def", "config"],

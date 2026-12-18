@@ -138,6 +138,9 @@ well, and is the provider of RoomKit's `RCSChannel`; in Rust, `TwilioRcs`
 and `TelnyxRcs` are each the core's `RcsProvider`, the provider of its
 `rcs_channel`, in the Twilio and Telnyx crates.
 
+The [iMessage guide](guide/chert/python.md) covers RoomKit chat routing,
+Chert Shared and Dedicated text, and the offline AI demo.
+
 The Messenger provider (RFC Appendix A.5) is in Rust and in Python:
 `FacebookMessenger` and `MessengerConfig` from
 `roomkit_providers.messenger.facebook`, in place of RoomKit's
