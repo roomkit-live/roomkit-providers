@@ -1,5 +1,5 @@
 //! Another socket in place of the one a session lost, and what waits for it.
-use super::{Protocol, Result, Socket};
+use super::{COMMAND_CAPACITY, Protocol, Result, Socket};
 use std::{collections::VecDeque, pin::Pin, time::Duration};
 use tokio::sync::oneshot;
 
@@ -20,13 +20,15 @@ pub(super) struct Deferred<A>(pub(super) A, pub(super) Option<oneshot::Sender<Re
 pub(super) struct Recovery<A> {
     reopening: Option<Reopening>,
     attempts: u32,
-    pub(super) deferred: VecDeque<Deferred<A>>,
+    audio_blocks: usize,
+    deferred: VecDeque<Deferred<A>>,
 }
 impl<A> Default for Recovery<A> {
     fn default() -> Self {
         Self {
             reopening: None,
             attempts: 0,
+            audio_blocks: 0,
             deferred: VecDeque::new(),
         }
     }
@@ -79,20 +81,87 @@ impl<A> Recovery<A> {
         opened
     }
 
+    /// Remove a single action for replay. If the socket fails again the
+    /// remaining actions still count towards their respective limits.
+    pub(super) fn pop_front(&mut self) -> Option<Deferred<A>> {
+        let next = self.deferred.pop_front()?;
+        if next.1.is_none() {
+            self.audio_blocks -= 1;
+        }
+        Some(next)
+    }
+
     /// Keeps `action` for the next socket. Audio answers its caller now, so
     /// that the microphone goes on, and past its limit loses its oldest block.
     pub(super) fn defer(&mut self, action: A, caller: oneshot::Sender<Result<()>>, audio: bool) {
         if !audio {
+            if self.deferred.len() - self.audio_blocks >= COMMAND_CAPACITY {
+                let _sent = caller.send(Err("realtime reconnect command queue full".into()));
+                return;
+            }
             self.deferred.push_back(Deferred(action, Some(caller)));
             return;
         }
-        let block = |deferred: &Deferred<A>| deferred.1.is_none();
-        if self.deferred.iter().filter(|d| block(d)).count() == KEPT_AUDIO
-            && let Some(oldest) = self.deferred.iter().position(block)
+        if self.audio_blocks == KEPT_AUDIO
+            && let Some(oldest) = self.deferred.iter().position(|d| d.1.is_none())
         {
             self.deferred.remove(oldest);
+            self.audio_blocks -= 1;
         }
+        self.audio_blocks += 1;
         let _sent = caller.send(Ok(()));
         self.deferred.push_back(Deferred(action, None));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reconnect_bounds_commands_and_audio_independently_across_partial_replay() {
+        let mut recovery = Recovery::default();
+        let mut enqueue = |action, audio| {
+            let (send, recv) = oneshot::channel();
+            recovery.defer(action, send, audio);
+            recv
+        };
+        let mut callers = vec![enqueue(0, false)];
+        for block in 1..=KEPT_AUDIO + 1 {
+            enqueue(block, true).try_recv().unwrap().unwrap();
+            if block < COMMAND_CAPACITY {
+                callers.push(enqueue(block, false));
+            }
+        }
+        let error = enqueue(999, false).try_recv().unwrap().unwrap_err();
+        assert!(error.to_string().contains("queue full"));
+        for caller in &mut callers {
+            assert!(matches!(
+                caller.try_recv(),
+                Err(oneshot::error::TryRecvError::Empty)
+            ));
+        }
+        // The oldest audio block was evicted, keeping the two commands around it.
+        for action in [0, 1] {
+            let Deferred(value, reply) = recovery.pop_front().unwrap();
+            assert_eq!(value, action);
+            reply.unwrap().send(Ok(())).unwrap();
+            callers[action].try_recv().unwrap().unwrap();
+        }
+        let (send, mut recv) = oneshot::channel();
+        recovery.defer(999, send, false);
+        for block in 2..=KEPT_AUDIO + 1 {
+            assert!(matches!(recovery.pop_front(), Some(Deferred(n, None)) if n == block));
+            if block < COMMAND_CAPACITY {
+                assert!(matches!(recovery.pop_front(), Some(Deferred(n, Some(_))) if n == block));
+            }
+        }
+        let Deferred(999, Some(reply)) = recovery.pop_front().unwrap() else {
+            panic!("command accepted after a partial replay must be last");
+        };
+        reply.send(Ok(())).unwrap();
+        recv.try_recv().unwrap().unwrap();
+        assert!(recovery.pop_front().is_none());
+        assert_eq!(recovery.audio_blocks, 0);
     }
 }

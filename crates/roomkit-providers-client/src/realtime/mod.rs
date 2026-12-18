@@ -12,6 +12,9 @@ use roomkit_realtime::RealtimeToolArguments;
 use serde_json::Value;
 pub use sessions::{Connection, Sessions};
 pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, send, websocket_url};
+// Limit both the live command channel and the commands awaiting a new socket.
+const COMMAND_CAPACITY: usize = 64;
+
 type Result<T> = std::result::Result<T, roomkit::ChannelError>;
 fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex

@@ -118,7 +118,7 @@ struct Worker<A> {
 }
 impl<A, D> Connection<A, D> {
     fn new(session: Arc<VoiceSession>, settings: D) -> (Arc<Self>, Worker<A>) {
-        let (commands, rx) = mpsc::channel(64);
+        let (commands, rx) = mpsc::channel(super::COMMAND_CAPACITY);
         let (close, closing) = watch::channel(false);
         let (abort, aborting) = watch::channel(false);
         let (stopped, wire_stopped) = watch::channel(false);

@@ -38,6 +38,19 @@ provider.
 | `harness` (feature `harness`) | Test support: `fake`, a local fake of an endpoint or of a proxy, over plain HTTP or over TLS; `tls`, an authority a test makes for itself and the certificates it signs; `Fixture`, `Case`, `Replays`, `replayed_or_named`, the replay of recorded cases; `named`, the cases a provider answers otherwise than Python; `self_test`, the replay held to what it compares; `shape`, a fixture held to its shape, every member of its cases read; `exit`, the exit of a test that has no client. With it, `Client::pointed_at`, which sends a provider's requests to a fake, directly, `Client::set_pace`, which replaces the clock and the wait between two tries, and `Client::set_stream_limit`, which lowers the bound of a stream: a provider has none of the three |
 | crate root (feature `replay`) | `Client::replaying`, `ReplayWaits` and `replayed_at`: the seam a replay outside a provider crate's tests drives a provider through |
 
+## Realtime sessions
+
+The shared WebSocket worker delivers callbacks in order. It pauses reads
+when all 128 callback slots are occupied and another event is waiting.
+Outgoing commands still work. If no slot opens for 20 seconds, the worker
+ends the exchange with `connection_closed` and gives pending callbacks up
+to five more seconds to drain. A long tool call alone has no such deadline.
+
+When a provider can reconnect, the worker retains up to 500 microphone
+blocks and 64 other commands. Additional audio replaces the oldest audio.
+Additional commands fail immediately with `realtime reconnect command queue full`.
+The retained input is replayed in order.
+
 ## What the client does
 
 - **TLS** is the configuration of `roomkit-providers-http`: ring and

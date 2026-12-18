@@ -72,8 +72,9 @@ Google [rotates connections](https://aistudio.google.com/docs/live-api/session-m
 after about an hour on Gemini Live 1 and Gemini 4 Live, and about ten minutes
 on earlier models. The provider resumes the session over a new socket between
 turns when Google announces the end. While the session is `Connecting`,
-the provider buffers up to 500 blocks of microphone audio. Other input
-waits for the new connection. A reply or function
+the provider retains the latest 500 microphone blocks and up to 64 other
+commands, replayed in order. Further non-audio commands return an error
+until a slot frees up. A reply or function
 call that a lost connection interrupts is ended or cancelled, and its transcripts
 are finalized. If Google refuses to resume, a new session receives the history
 and the transcripts of the call. After five attempts without progress, or a close
