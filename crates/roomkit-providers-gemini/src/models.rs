@@ -78,7 +78,11 @@ pub(crate) fn listed(page: &Value) -> Option<Vec<ModelInfo>> {
         let mut read = ModelInfo::new(name);
         let shown = model.get("displayName").and_then(Value::as_str);
         read.display_name = shown.map(str::to_owned);
-        read.context_window = model.get("inputTokenLimit").and_then(Value::as_u64);
+        read.context_window = catalogue::context_length(&model["inputTokenLimit"]);
+        read.supports_vision = catalogue::accepts_images(&model["inputModalities"]);
+        if model["thinking"].as_bool() == Some(true) {
+            read.capabilities.push("thinking".into());
+        }
         live.push(read);
     }
     Some(live)
@@ -87,6 +91,21 @@ pub(crate) fn listed(page: &Value) -> Option<Vec<ModelInfo>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn future_models_keep_declared_modalities_and_thinking_after_filtering() {
+        let page = serde_json::json!({"models":[
+            {"name":"models/next", "supportedGenerationMethods":["generateContent"],
+             "inputTokenLimit":65536, "inputModalities":["TEXT","IMAGE"], "thinking":true},
+            {"name":"models/embedding", "supportedGenerationMethods":["embedContent"]}
+        ]});
+        let found = listed(&page).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id, "next");
+        assert_eq!(found[0].context_window, Some(65536));
+        assert_eq!(found[0].supports_vision, Some(true));
+        assert_eq!(found[0].capabilities, ["thinking"]);
+    }
 
     #[test]
     fn the_catalogue_reads_whole_and_names_what_the_provider_reads() {

@@ -6,6 +6,9 @@
 //! What a tag means is the provider's own: the catalogue of each vendor
 //! names its own tags, and each provider decides what it does of one.
 
+mod live;
+pub use live::{accepts_images, context_length, model_card};
+
 use roomkit_ai::ModelInfo;
 use serde_json::Value;
 

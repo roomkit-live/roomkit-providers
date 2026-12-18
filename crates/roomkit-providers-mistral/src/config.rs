@@ -27,8 +27,8 @@ pub struct MistralConfig {
     /// The base URL of a server that speaks Mistral's API; `None` asks
     /// Mistral's own endpoint.
     pub server_url: Option<String>,
-    /// The reasoning effort of a model that takes one (`high`, `none`),
-    /// which a request's outranks; `None` leaves the model's.
+    /// A turn can override this effort. Mistral 5 Nano and Flash accept
+    /// `low`, `high` and `max`. Leave unset to use the model default.
     pub reasoning_effort: Option<String>,
 }
 

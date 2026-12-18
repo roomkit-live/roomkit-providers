@@ -281,9 +281,8 @@ impl Anthropic {
         }
     }
 
-    /// The models the endpoint lists, each by its id and its name, as
-    /// Python's `list_models` reads the one page it asks: as the JSON it
-    /// is, whatever the answer says it is.
+    /// Read the account's model cards from a single page of JSON,
+    /// regardless of the response's declared content type.
     async fn live_models(&self) -> Result<Vec<ModelInfo>, Failure> {
         let headers = self.keyed_headers()?;
         let call = Call {
@@ -357,10 +356,7 @@ impl AiProvider for Anthropic {
         self.own_endpoint && models::tagged(entry, models::DEFERRED_TOOLS)
     }
 
-    /// The models the endpoint lists, `GET /v1/models`, as Python's
-    /// `list_models`: the page gives each model's id and name, what the
-    /// catalogue knows of a model is filled from it, and a model it does
-    /// not know passes through. Asked with the configuration's key.
+    /// Fill gaps in the account's `GET /v1/models` metadata by exact ID.
     async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError> {
         let live = self.live_models().await;
         let live = live.map_err(|failure| self.exit.leave(&failure))?;

@@ -9,6 +9,9 @@ use roomkit_ai::AiContext;
 /// vendor's runs further.
 pub const EFFORTS: [&str; 5] = ["minimal", "low", "medium", "high", "xhigh"];
 
+/// The extended reasoning scale for vendors that also support `max`.
+pub const EFFORTS_WITH_MAX: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
+
 /// Whether the model reasons on a turn, as the turn states it: its
 /// `thinking_budget` first (0 or a negative one off, above 0 on), then
 /// `enable_thinking`, and a `reasoning_effort` of `none` states off. What

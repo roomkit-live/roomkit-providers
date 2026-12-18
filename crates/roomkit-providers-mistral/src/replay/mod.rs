@@ -54,23 +54,52 @@ const ONLY_PYTHON: &[Entry] = &[(
 
 /// The cases the provider answers otherwise by a rule of its own. What it
 /// does instead.
-const BY_ITS_OWN_RULE: &[Entry] = &[(
-    "empty_key",
-    "A key goes in its header as it is written, an empty one too, as the request's key of \
+const BY_ITS_OWN_RULE: &[Entry] = &[
+    (
+        "models_listed",
+        "Keep the published name, context length and function calling support. Python reads only IDs before catalogue backfill.",
+        &["the models"],
+        Instead {
+            requests: 1,
+            does: Does::Lists(
+                r#"[
+                {"id":"mistral-large-latest","display_name":"Mistral Large",
+                 "context_window":131072,"supports_vision":true,"capabilities":["tools"],
+                 "pricing":{"input_per_million":0.5,"output_per_million":1.5,
+                            "cache_read_per_million":0.05,"verified":"2026-08-05"}},
+                {"id":"ministral-8b-2410","capabilities":["tools"]},
+                {"id":"ft:open-mistral-7b:acme","capabilities":["tools"]}
+            ]"#,
+            ),
+        },
+    ),
+    (
+        "models_listed_behind_a_server_url",
+        "A compatible server can advertise function calling for its own model.",
+        &["the models"],
+        Instead {
+            requests: 1,
+            does: Does::Lists(r#"[{"id":"local-model","capabilities":["tools"]}]"#),
+        },
+    ),
+    (
+        "empty_key",
+        "A key goes in its header as it is written, an empty one too, as the request's key of \
      Anthropic's provider goes (KEY_AS_WRITTEN): the provider sends `Bearer `, which a server, \
      the fake among them, reads as `Bearer`, white space around a header's value being no \
      part of it. Python's HTTP client refuses that value on a wire (`Illegal header value`): \
      it sends nothing, and fails as a lost connection, worth a retry.",
-    &[r#"request 0: authorization is Some("Bearer")"#],
-    Instead {
-        requests: 1,
-        does: Does::Answers(
-            "Hello there.",
-            FinishReason::Stop,
-            r#"{"input_tokens":12,"output_tokens":5}"#,
-        ),
-    },
-)];
+        &[r#"request 0: authorization is Some("Bearer")"#],
+        Instead {
+            requests: 1,
+            does: Does::Answers(
+                "Hello there.",
+                FinishReason::Stop,
+                r#"{"input_tokens":12,"output_tokens":5}"#,
+            ),
+        },
+    ),
+];
 
 const NAMED: Named = Named {
     questioned_otherwise: &[],
@@ -108,7 +137,7 @@ async fn every_text_stream_case_replays_as_python_or_is_named() {
 
 #[tokio::test]
 async fn every_listing_case_replays_as_python_or_is_named() {
-    assert_eq!(replayed_or_named_for("list_models").await, (3, 1));
+    assert_eq!(replayed_or_named_for("list_models").await, (1, 3));
 }
 
 /// What the data file of the named cases says of itself.

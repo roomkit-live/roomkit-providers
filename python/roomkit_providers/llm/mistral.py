@@ -32,9 +32,10 @@ class MistralConfig(
             own outranks.
         server_url: The base URL of a server that speaks Mistral's API;
             ``None`` asks Mistral's own endpoint.
-        reasoning_effort: The reasoning effort of a model that takes one
-            (``high``, ``none``), which a request's outranks; ``None`` leaves
-            the model's.
+        reasoning_effort: The request can override this setting. Mistral 5
+            Nano and Flash accept ``low``, ``high`` and ``max``. On those models,
+            ``none``, ``minimal`` and ``medium`` select ``low``. The ``xhigh`` level
+            selects ``high``. Leave unset to use the model default.
 
     ``repr`` never shows the key, nor more of ``server_url`` than its
     scheme, its host and its port.

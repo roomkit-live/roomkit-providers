@@ -41,6 +41,25 @@ pub(crate) fn installed(page: &Value) -> Option<Vec<String>> {
     Some(names)
 }
 
+/// The model architecture identifies the context field, even in a file
+/// that also describes a vision encoder. This is the model's capacity,
+/// independent of the server's current inference settings.
+pub(crate) fn described(name: &str, shown: &Value) -> ModelInfo {
+    let mut card = ModelInfo::new(name);
+    card.capabilities = capabilities(shown);
+    if card.capabilities.iter().any(|tag| tag == "vision") {
+        card.supports_vision = Some(true);
+    }
+    let info = &shown["model_info"];
+    if let Some(arch) = info["general.architecture"]
+        .as_str()
+        .filter(|a| !a.is_empty())
+    {
+        card.context_window = catalogue::context_length(&info[format!("{arch}.context_length")]);
+    }
+    card
+}
+
 /// The capabilities `/api/show` answers of a model, as the SDK reads its
 /// answer (`ShowResponse`): none for one it does not read, without its
 /// `model_info` or with capabilities that are no list of texts.

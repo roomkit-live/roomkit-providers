@@ -380,8 +380,7 @@ impl OpenAi {
         responses::whole(events).await?.ok_or_else(unended)
     }
 
-    /// The models the endpoint lists, each by its id alone, as Python's
-    /// `list_models` reads the page.
+    /// Read the IDs and optional metadata published by this endpoint.
     async fn live_models(&self) -> Result<Vec<ModelInfo>, Failure> {
         let (page, json) = self.client.send(self.asking_the_models()).await?;
         let no_page =
@@ -466,11 +465,9 @@ impl AiProvider for OpenAi {
         self.asked().supports_response_schema_with_tools()
     }
 
-    /// Every model the endpoint lists, `GET /models`, as Python's
-    /// `list_models`: the page carries ids alone, so what the catalogue
-    /// knows of a model is filled from it, and the models it does not know
-    /// (embeddings, audio, a local server's own) pass through, the speech
-    /// models tagged.
+    /// Ask the endpoint for its models with `GET /models`.
+    /// Backfill missing fields by exact ID while retaining new models and
+    /// each vendor's existing filters.
     async fn list_models(&self) -> Result<Vec<ModelInfo>, ProviderError> {
         // A vendor that publishes no listing: its catalogue is what an
         // account reaches, and nothing is asked.

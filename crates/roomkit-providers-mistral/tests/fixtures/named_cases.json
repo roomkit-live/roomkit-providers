@@ -20,6 +20,90 @@
       }
     },
     {
+      "name": "models_listed",
+      "list": "by_its_own_rule",
+      "reason": "Keep the published name, context length and function calling support. Python reads only IDs before catalogue backfill.",
+      "differs": [
+        "the models"
+      ],
+      "requests": 1,
+      "does": {
+        "kind": "lists",
+        "models": [
+          {
+            "id": "mistral-large-latest",
+            "display_name": "Mistral Large",
+            "context_window": 131072,
+            "supports_vision": true,
+            "deprecated": false,
+            "capabilities": [
+              "tools"
+            ],
+            "pricing": {
+              "input_per_million": 0.5,
+              "output_per_million": 1.5,
+              "cache_read_per_million": 0.05,
+              "cache_write_per_million": null,
+              "image_input_per_million": null,
+              "image_output_per_million": null,
+              "long_context_threshold_tokens": null,
+              "long_context_input_multiplier": 1.0,
+              "long_context_output_multiplier": 1.0,
+              "currency": "USD",
+              "verified": "2026-08-05"
+            }
+          },
+          {
+            "id": "ministral-8b-2410",
+            "display_name": null,
+            "context_window": null,
+            "supports_vision": null,
+            "deprecated": false,
+            "capabilities": [
+              "tools"
+            ],
+            "pricing": null
+          },
+          {
+            "id": "ft:open-mistral-7b:acme",
+            "display_name": null,
+            "context_window": null,
+            "supports_vision": null,
+            "deprecated": false,
+            "capabilities": [
+              "tools"
+            ],
+            "pricing": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "models_listed_behind_a_server_url",
+      "list": "by_its_own_rule",
+      "reason": "A compatible server can advertise function calling for its own model.",
+      "differs": [
+        "the models"
+      ],
+      "requests": 1,
+      "does": {
+        "kind": "lists",
+        "models": [
+          {
+            "id": "local-model",
+            "display_name": null,
+            "context_window": null,
+            "supports_vision": null,
+            "deprecated": false,
+            "capabilities": [
+              "tools"
+            ],
+            "pricing": null
+          }
+        ]
+      }
+    },
+    {
       "name": "empty_key",
       "list": "by_its_own_rule",
       "reason": "A key goes in its header as it is written, an empty one too, as the request's key of Anthropic's provider goes (KEY_AS_WRITTEN): the provider sends `Bearer `, which a server, the fake among them, reads as `Bearer`, white space around a header's value being no part of it. Python's HTTP client refuses that value on a wire (`Illegal header value`): it sends nothing, and fails as a lost connection, worth a retry.",

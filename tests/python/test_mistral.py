@@ -60,8 +60,8 @@ class MistralReplayTests(unittest.IsolatedAsyncioTestCase):
                 ("generate", "named"): 1,
                 ("generate_structured_stream", "as Python"): 29,
                 ("generate_stream", "as Python"): 3,
-                ("list_models", "as Python"): 3,
-                ("list_models", "named"): 1,
+                ("list_models", "as Python"): 1,
+                ("list_models", "named"): 3,
             },
         )
 

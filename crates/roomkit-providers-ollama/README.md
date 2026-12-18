@@ -65,9 +65,9 @@ fn provider() -> Result<Ollama, roomkit_ai::ProviderError> {
 - Text and thinking as they come; the calls whole, each given an id unique
   in its answer, handed on after the text; the end in the contract's words,
   `load` and `unload` as none; the counts the end reports.
-- The listing: `/api/tags`, then `/api/show` for each model, one after the
-  other; a model the server shows nothing the SDK reads of has no
-  capabilities.
+- The listing uses `/api/tags`, then `/api/show` for each installed model.
+  The same response supplies capabilities, vision support and the model
+  architecture's context length. Failed lookups retain the installed ID.
 
 ## Not covered
 

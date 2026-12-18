@@ -169,7 +169,7 @@ impl Mistral {
         Ok((self, waits))
     }
 
-    /// The page of the listing, read as Python reads it.
+    /// The account's model cards, including any capability metadata.
     async fn live_models(&self) -> Result<Vec<ModelInfo>, Failure> {
         let call = Call {
             url: &self.models,

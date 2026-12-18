@@ -103,7 +103,7 @@ async fn every_text_stream_case_replays_as_python_or_is_named() {
 /// failure Python's `list_models` raises as its SDK's or as a raw exception.
 #[tokio::test]
 async fn every_listing_case_replays_as_python_or_is_named() {
-    assert_eq!(replayed_or_named_for("list_models").await, (9, 9));
+    assert_eq!(replayed_or_named_for("list_models").await, (8, 10));
 }
 
 // The seam a replay outside this crate drives a provider through does what

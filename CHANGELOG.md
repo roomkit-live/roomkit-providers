@@ -4,6 +4,12 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [Mistral 5 Nano and Flash](guide/python.md#mistral-5) join the offline catalogue
+  with their versioned aliases, prices, vision support and reasoning floor.
+- Chat model discovery retains more server metadata for newly released and
+  locally hosted models, including context limits and vision support where
+  reported. Existing account filters and offline catalogues still apply.
+
 - Rust gains native text, image and table overlays. The room recorder example can preview and record live subtitles from local speech recognition.
 - [Muse Realtime Voice](crates/roomkit-providers-meta/README.md#muse-realtime-voice)
   supports 24 kHz speech-to-speech calls in Rust and Python, with transcripts,

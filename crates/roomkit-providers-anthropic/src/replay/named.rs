@@ -480,6 +480,20 @@ const fn overflowed(says: &'static str) -> Instead {
 /// answers: the reason, and what the provider does instead.
 const BY_ITS_OWN_RULE: &[Entry] = &[
     (
+        "list_models_with_what_the_endpoint_says_of_a_model",
+        "Preserve max_input_tokens and image_input.supported on a model outside the pinned catalogue.",
+        &["the models"],
+        Instead {
+            requests: 1,
+            does: Does::Lists(
+                r#"[
+                {"id":"claude-next-1","display_name":"Claude Next 1",
+                 "context_window":2000000,"supports_vision":true}
+            ]"#,
+            ),
+        },
+    ),
+    (
         "status_502_with_a_page",
         NO_ECHO,
         OTHER_WORDS,

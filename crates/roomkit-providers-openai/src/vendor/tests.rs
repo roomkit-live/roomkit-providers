@@ -3,10 +3,10 @@
 use roomkit_ai::{AiContext, AiMessage, AiRole, AiTool};
 use serde_json::{Value, json};
 
-use super::sampling::{KIMI_LEVELS, SCALE};
+use super::sampling::KIMI_LEVELS;
 use super::*;
 use crate::{OpenAi, OpenAiConfig};
-use roomkit_providers_client::reasoning::nearest_level;
+use roomkit_providers_client::reasoning::{EFFORTS_WITH_MAX, nearest_level};
 
 /// Whether `vendor`'s provider at `base_url` refuses, before any request, a
 /// tool whose name holds a dot, which the rule of each vendor that has one
@@ -58,7 +58,7 @@ fn a_vendor_s_rule_holds_on_its_own_endpoint_written_out_alone() {
 // Python: tests/test_providers/test_reasoning_settings.py, nearest_level
 #[test]
 fn an_effort_goes_as_the_nearest_level_the_model_takes() {
-    let kimi = |effort| nearest_level(Some(effort), &KIMI_LEVELS, &SCALE);
+    let kimi = |effort| nearest_level(Some(effort), &KIMI_LEVELS, &EFFORTS_WITH_MAX);
     assert_eq!(
         [
             kimi("medium"),

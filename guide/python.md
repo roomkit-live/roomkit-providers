@@ -33,6 +33,61 @@ installation supports text messages, contact lookup and individual voice calls.
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
 
+## Chat model discovery
+
+Use `await provider.list_models()` to populate a model picker for the current
+account. It keeps the server's model order and fills missing details from
+the local catalogue by exact ID. A positive live context limit or an explicit
+`supports_vision=False` takes precedence. Unknown models stay usable by ID.
+Missing metadata means unknown. An empty capabilities list makes no promise
+about tool support.
+
+`ProviderClass.available_models()` and `provider.catalog_entry()` work offline.
+A successful lookup never changes the catalogue shared by other accounts.
+A failed request still raises an error. Providers without a listing API
+continue to use their own catalogue.
+
+- Mistral and Anthropic report input limits and image support. Mistral also
+  reports tool support when available.
+- OpenAI-compatible servers can supply a name, context length and input
+  modalities. OpenRouter also advertises supported request parameters.
+- Gemini keeps its generation filter and uses input limits and thinking
+  support. Ollama reads the model architecture's context length and vision
+  support from the existing `/api/show` response. The running server may
+  allocate a smaller context.
+
+## Mistral 5
+
+Use `mistral-5-nano` or `mistral-5-flash`. The versioned IDs
+`mistral-5-0-nano` and `mistral-5-0-flash` select the same catalogue
+entries. The request preserves the exact ID you supplied.
+
+```python
+import os
+
+from roomkit_providers.llm.mistral import Mistral, MistralConfig
+
+
+async def list_mistral_models():
+    provider = Mistral(MistralConfig(
+        api_key=os.environ["MISTRAL_API_KEY"],
+        model="mistral-5-nano",
+        reasoning_effort="low",
+    ))
+    try:
+        return await provider.list_models()
+    finally:
+        await provider.close()
+```
+
+Both [preview models](https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview)
+accept images and support tools and structured outputs. The published
+[Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+and [Flash](https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview)
+model cards specify `low`, `high` and `max` reasoning effort.
+RoomKit maps `none`, `minimal` and `medium` to `low`, and `xhigh` to `high`
+on these models. Omit the effort to use the model default.
+
 ## Apple Vision OCR
 
 On macOS, install the Xcode command line tools for `xcrun swift`. Apple Vision

@@ -45,15 +45,19 @@ fn data(page: &Value) -> &[Value] {
 /// it reads images as its `architecture.input_modalities` say, unknown where
 /// they say nothing. `None` for an entry without an id.
 fn routed(item: &Value) -> Option<ModelInfo> {
-    let mut model = ModelInfo::new(item.get("id")?.as_str()?);
-    let modalities = item
-        .get("architecture")
-        .and_then(|architecture| architecture.get("input_modalities"))
-        .and_then(Value::as_array)
-        .filter(|modalities| !modalities.is_empty());
-    model.display_name = item.get("name").and_then(Value::as_str).map(str::to_owned);
-    model.context_window = item.get("context_length").and_then(Value::as_u64);
-    model.supports_vision = modalities.map(|modalities| modalities.iter().any(|m| m == "image"));
+    let id = item.get("id")?.as_str()?;
+    let mut model = roomkit_providers_client::catalogue::model_card(id, item);
+    if let Some(parameters) = item["supported_parameters"].as_array() {
+        for (parameter, tag) in [
+            ("tools", "tools"),
+            ("structured_outputs", "structured_outputs"),
+            ("reasoning", "thinking"),
+        ] {
+            if parameters.iter().any(|value| value == parameter) {
+                model.capabilities.push(tag.into());
+            }
+        }
+    }
     Some(model)
 }
 
