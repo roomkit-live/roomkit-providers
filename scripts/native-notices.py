@@ -46,10 +46,10 @@ CRATE_FILES: dict[str, tuple[str, ...]] = {
     "realfft-3.5.0": ("README.md",),
     # RoomKit's Rust core, taken from its repository: the license is at the
     # root of the workspace its crates are members of.
-    "roomkit-0.3.0": ("../../LICENSE",),
-    "roomkit-ai-0.3.0": ("../../LICENSE",),
-    "roomkit-core-0.3.0": ("../../LICENSE",),
-    "roomkit-realtime-0.3.0": ("../../LICENSE",),
+    "roomkit-0.4.0": ("../../LICENSE",),
+    "roomkit-ai-0.4.0": ("../../LICENSE",),
+    "roomkit-core-0.4.0": ("../../LICENSE",),
+    "roomkit-realtime-0.4.0": ("../../LICENSE",),
     # Block's Buzz crates, taken from their repository: the license is at
     # the root of the workspace they are members of.
     "buzz-core-0.1.0": ("../../LICENSE",),
