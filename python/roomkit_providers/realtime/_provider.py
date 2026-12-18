@@ -8,11 +8,9 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from roomkit.providers.ai import CutArguments
-from roomkit.providers.ai.base import ModelInfo
-from roomkit.voice import VoiceSession, VoiceSessionState
+from roomkit.providers.ai import CutArguments, ModelInfo
+from roomkit.voice import VoiceInfo, VoiceSession, VoiceSessionState
 from roomkit.voice.realtime import RealtimeVoiceProvider, VoiceInjectionResult
-from roomkit.voice.voices import VoiceInfo
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
