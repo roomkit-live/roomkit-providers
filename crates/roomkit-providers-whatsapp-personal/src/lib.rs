@@ -1,4 +1,4 @@
-//! Linked `WhatsApp` devices, messaging and voice calls.
+//! Linked `WhatsApp` devices, messaging and direct audio/video calls.
 //!
 //! Open a [`Session`] to link a device, operate a line once, or run a text
 //! service. Each device holds its own lock until the worker finishes.
@@ -12,9 +12,10 @@ mod hangup;
 mod incoming;
 mod status;
 mod text;
+mod video;
 
 use std::{
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     thread,
     time::Duration,
 };
@@ -29,6 +30,7 @@ use whatsapp_rust::{
 pub use groups::{Group, GroupMetadata, GroupParticipant};
 use status::Status;
 pub use text::{ButtonAction, GroupContext, IncomingText, PendingMedia, PendingText, TextOptions};
+pub use video::VideoFrame;
 
 /// Errors returned before an operation is accepted. Later failures are
 /// reported by [`Session::failure`] or [`PendingText::poll`].
@@ -46,7 +48,7 @@ pub enum Error {
 }
 
 enum Command {
-    Call(calls::Target),
+    Call(calls::Target, Option<video::Ports>),
     SendText(text::Request),
     LoadContacts,
     ListGroups,
@@ -59,6 +61,7 @@ pub struct Session {
     command: Mutex<Option<oneshot::Sender<Command>>>,
     mic: async_channel::Sender<Vec<i16>>,
     speaker: async_channel::Receiver<Vec<i16>>,
+    video: OnceLock<video::Video>,
     stop: CancellationToken,
     worker: Option<thread::JoinHandle<()>>,
     text: Option<text::Endpoint>,
@@ -102,6 +105,7 @@ impl Session {
             command: Mutex::new(allow_command.then_some(target)),
             mic,
             speaker,
+            video: OnceLock::new(),
             stop,
             worker: None,
             text: None,
@@ -248,15 +252,16 @@ impl Worker {
                 self.status.send_replace(Status::GroupMetadata(group));
                 Ok(())
             }
-            Command::Call(peer) => {
-                calls::call(
+            Command::Call(peer, video) => {
+                Box::pin(calls::call(
                     client,
                     peer,
                     self.mic.clone(),
                     self.speaker.clone(),
+                    video,
                     &self.status,
                     stop,
-                )
+                ))
                 .await
             }
         }

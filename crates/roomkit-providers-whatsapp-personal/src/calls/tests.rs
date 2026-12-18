@@ -57,6 +57,7 @@ async fn missing_mapping_looks_up_only_the_approved_number_before_an_offer() -> 
             Target::Dial(Jid::pn("12025550123")),
             mic,
             speaker,
+            None,
             &status,
             &CancellationToken::new(),
         ),
@@ -127,6 +128,7 @@ async fn outgoing_offer_is_not_pickup_and_cancellation_terminates() -> Result {
                 Target::Dial(peer),
                 mic,
                 speaker,
+                None,
                 &status,
                 &stop
             ),
@@ -161,6 +163,7 @@ async fn cancelled_pending_send_never_retries() -> Result {
             Target::Dial(peer),
             mic,
             speaker,
+            None,
             &status,
             &stop
         ),

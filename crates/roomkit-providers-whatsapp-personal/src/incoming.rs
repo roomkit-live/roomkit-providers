@@ -1,4 +1,4 @@
-//! Only a polling text session can hand a live, direct audio offer to a line.
+//! Only a polling text session can hand a live, direct offer to a line.
 //! Keep signaling and media material inside the SDK process.
 use std::{
     collections::VecDeque,
@@ -24,12 +24,14 @@ struct Offer {
     received: Instant,
     ticket: u64,
     sender: String,
+    video: bool,
     call: Box<IncomingCall>,
 }
 
 #[derive(Default)]
 struct Queue {
     listening: bool,
+    allow_video: bool,
     offers: VecDeque<Offer>,
     events: VecDeque<&'static str>,
     current: Option<Offer>,
@@ -100,7 +102,7 @@ impl Offers {
         // their group snapshot. Also reject a group JID without a snapshot.
         let ignored = if group_jid.is_some() || call.group.is_some() {
             Some("group")
-        } else if *is_video {
+        } else if *is_video && !queue.allow_video {
             Some("video")
         } else if busy {
             Some("busy")
@@ -148,6 +150,7 @@ impl Offers {
             received: Instant::now(),
             ticket: NEXT_TICKET.fetch_add(1, Ordering::Relaxed),
             sender,
+            video: *is_video,
             call: call.clone(),
         });
     }
@@ -161,6 +164,11 @@ impl Offers {
     }
 
     pub(super) fn read(&self, busy: bool) -> Option<(u64, String)> {
+        self.poll(busy, false)
+            .map(|(ticket, sender, _)| (ticket, sender))
+    }
+
+    pub(super) fn poll(&self, busy: bool, allow_video: bool) -> Option<(u64, String, bool)> {
         let mut queue = self
             .0
             .lock()
@@ -169,6 +177,10 @@ impl Offers {
             queue.listening = true;
             queue.record("listening");
         }
+        queue.allow_video = allow_video;
+        if !allow_video {
+            queue.offers.retain(|offer| !offer.video);
+        }
         queue.current = None;
         if busy {
             queue.offers.clear();
@@ -176,7 +188,7 @@ impl Offers {
         }
         while let Some(offer) = queue.offers.pop_front() {
             if offer.received.elapsed() < MAX_AGE {
-                let result = (offer.ticket, offer.sender.clone());
+                let result = (offer.ticket, offer.sender.clone(), offer.video);
                 queue.current = Some(offer);
                 return Some(result);
             }
@@ -184,14 +196,14 @@ impl Offers {
         None
     }
 
-    pub(super) fn take(&self, ticket: u64) -> Result<Box<IncomingCall>, Error> {
+    pub(super) fn take(&self, ticket: u64, video: bool) -> Result<Box<IncomingCall>, Error> {
         let mut queue = self
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let offer = queue
             .current
-            .take_if(|offer| offer.ticket == ticket)
+            .take_if(|offer| offer.ticket == ticket && offer.video == video)
             .filter(|offer| offer.received.elapsed() < MAX_AGE)
             .ok_or(Error::Unavailable("WhatsApp offer expired"))?;
         queue.offers.clear();
@@ -241,11 +253,30 @@ mod tests {
         other.read(false);
         other.observe(&event, false);
         other.read(false);
-        assert!(other.take(ticket).is_err());
-        assert!(offers.take(ticket + 1).is_err());
-        assert_eq!(offers.take(ticket)?.ringing_generation(), Some(1));
-        assert!(offers.take(ticket).is_err());
+        assert!(other.take(ticket, false).is_err());
+        assert!(offers.take(ticket + 1, false).is_err());
+        assert!(offers.take(ticket, true).is_err());
+        assert_eq!(offers.take(ticket, false)?.ringing_generation(), Some(1));
+        assert!(offers.take(ticket, false).is_err());
         Ok(())
+    }
+
+    #[test]
+    fn changing_to_voice_only_removes_pending_video_and_never_accepts_groups() {
+        let offers = Offers::default();
+        let mut camera = direct();
+        if let CallAction::Offer { is_video, .. } = &mut camera.action {
+            *is_video = true;
+        }
+        assert!(offers.poll(false, true).is_none());
+        offers.observe(&Event::IncomingCall(camera.clone()), false);
+        assert!(offers.read(false).is_none());
+        assert!(offers.poll(false, true).is_none());
+        if let CallAction::Offer { group_jid, .. } = &mut camera.action {
+            *group_jid = Some(Jid::group("123"));
+        }
+        offers.observe(&Event::IncomingCall(camera), false);
+        assert!(offers.poll(false, true).is_none());
     }
 
     #[test]
@@ -330,7 +361,7 @@ mod tests {
             {
                 offer.received -= MAX_AGE;
             }
-            assert!(offers.take(ticket).is_err());
+            assert!(offers.take(ticket, false).is_err());
         }
         Ok(())
     }

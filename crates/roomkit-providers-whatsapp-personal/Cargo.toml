@@ -1,6 +1,6 @@
 [package]
 name = "roomkit-providers-whatsapp-personal"
-description = "Linked WhatsApp devices, text messaging and voice calls"
+description = "Linked WhatsApp devices, messaging and direct audio/video calls"
 version.workspace = true
 edition.workspace = true
 rust-version = "1.95"

@@ -1,4 +1,4 @@
-"""Linked-device WhatsApp text and voice. Opening settings never connects to WhatsApp."""
+"""Linked-device WhatsApp messaging and direct audio/video calls."""
 
 from .device import (
     Pairing,
@@ -8,6 +8,7 @@ from .device import (
     WhatsAppGroupParticipant,
 )
 from .text import WhatsAppPersonalProvider, WhatsAppPersonalSourceProvider
+from .video import WhatsAppVideoBackend
 from .voice import WhatsAppVoiceBackend
 
 __all__ = [
@@ -18,5 +19,6 @@ __all__ = [
     "WhatsAppGroupParticipant",
     "WhatsAppPersonalProvider",
     "WhatsAppPersonalSourceProvider",
+    "WhatsAppVideoBackend",
     "WhatsAppVoiceBackend",
 ]

@@ -1,7 +1,7 @@
 # WhatsApp Personal
 
 This experimental Rust provider links a device by QR code, loads saved contacts,
-makes one-to-one voice calls and exchanges text messages. It uses the unofficial
+makes one-to-one audio and video calls and exchanges text messages. It uses the unofficial
 [whatsapp-rust client](https://github.com/oxidezap/whatsapp-rust). Use a test
 account and contact only consenting recipients. WhatsApp may suspend the account.
 
@@ -17,6 +17,24 @@ E.164 number or WhatsApp LID. Authorize this address before passing the ticket
 to `Session::answer_call`. Reading again discards the previous ticket. Offers
 expire after 20 seconds. The returned line reaches `answered` only after the
 media connection opens. Closing the line leaves the text service running.
+
+## Direct video
+
+Poll `Session::read_av_call` to receive both audio and video offers. Authorize
+the caller and the offered media. The third field selects the answer method.
+Use `answer_video_call(ticket)` for video and `answer_call(ticket)` for audio.
+The ticket is valid only for that media type. `Session::dial_video` starts an
+outgoing video call to an approved E.164 number. A voice-only poll discards
+pending video offers. Group calls and upgrades from audio are unsupported.
+
+On an answered video line, use `read` and `write` for PCM as usual.
+`read_video` and `write_video` carry complete H.264 Annex B access units,
+wrapping 90 kHz timestamps and RTP rotation in quarter turns. The provider
+converts rotation to WhatsApp's opposite signaling direction. The encoder
+supplies SPS and PPS with IDR frames. After a full outbound queue, send a
+fresh IDR to resume delivery. Check `take_video_keyframe_request` for local
+encoder requests and use `request_video_keyframe` to refresh the remote
+picture. See the [Python echo example](../../examples/whatsapp_video_echo.py).
 
 To switch accounts, finish any borrowed line (`Session::line_busy`) and
 close the text session. Wait for it to finish. Start `Session::unlink`
@@ -102,6 +120,7 @@ dispatches one-shot commands and controls the lifetime of borrowed lines.
 | Device lock, QR pairing, restoration, unlinking and SDK shutdown | [device.rs](src/device.rs) |
 | Session state, QR expiry and failure codes | [status.rs](src/status.rs) |
 | Audio frames, dialing, answering and media connection | [calls.rs](src/calls.rs) |
+| H.264 frames, rotation and keyframe requests | [video.rs](src/video.rs) |
 | Incoming offer tickets and hangup acknowledgements | [incoming.rs](src/incoming.rs) and [hangup.rs](src/hangup.rs) |
 | Contacts and group queries | [contacts.rs](src/contacts.rs) and [groups.rs](src/groups.rs) |
 | Public messaging methods | [text/session.rs](src/text/session.rs) |

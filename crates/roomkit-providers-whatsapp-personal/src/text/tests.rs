@@ -124,6 +124,15 @@ async fn mismatched_account_blocks_both_messages_and_activity() -> Result {
 
 #[tokio::test]
 async fn incoming_offer_uses_the_shared_line_and_releases_it_on_setup_failure() -> Result {
+    incoming(false).await
+}
+
+#[tokio::test]
+async fn direct_video_requires_a_matching_ticket_and_releases_the_shared_line() -> Result {
+    incoming(true).await
+}
+
+async fn incoming(video: bool) -> Result {
     let fixture = CallFixture::new().await?;
     let stop = CancellationToken::new();
     let (mut session, mut worker) = Session::channels(false, stop.clone());
@@ -139,7 +148,23 @@ async fn incoming_offer_uses_the_shared_line_and_releases_it_on_setup_failure() 
         while session.state() != "ready" {
             tokio::task::yield_now().await;
         }
-        assert_eq!(session.read_call().unwrap(), None);
+        let mut media = vec![
+            NodeBuilder::new("audio")
+                .attr("enc", "opus")
+                .attr("rate", "16000")
+                .build(),
+        ];
+        if video {
+            assert_eq!(session.read_av_call().unwrap(), None);
+            media.push(
+                NodeBuilder::new("video")
+                    .attr("dec", "H264")
+                    .attr("enc", "h.264")
+                    .build(),
+            );
+        } else {
+            assert_eq!(session.read_call().unwrap(), None);
+        }
         // Use production signaling ingress but omit the encrypted media block.
         // Even a recognized caller must not open a network media connection here.
         fixture
@@ -155,21 +180,31 @@ async fn incoming_offer_uses_the_shared_line_and_releases_it_on_setup_failure() 
                         // Also present on direct audio offers in the SDK's
                         // offer_audio_only example, without a group snapshot.
                         .attr("joinable", "1")
-                        .children([NodeBuilder::new("audio")
-                            .attr("enc", "opus")
-                            .attr("rate", "16000")
-                            .build()])
+                        .children(media)
                         .build()])
                     .build(),
             )
             .await
             .unwrap();
-        let (ticket, caller) = session.read_call().unwrap().unwrap();
+        let (ticket, caller) = if video {
+            let (ticket, caller, is_video) = session.read_av_call().unwrap().unwrap();
+            assert!(is_video);
+            assert!(session.answer_call(ticket).is_err());
+            (ticket, caller)
+        } else {
+            session.read_call().unwrap().unwrap()
+        };
         assert_eq!(session.read_call_event().unwrap(), Some("listening"));
         assert_eq!(session.read_call_event().unwrap(), Some("direct_joinable"));
         assert_eq!(caller, fixture.peer().to_non_ad().to_string());
         assert!(!session.line_busy());
-        let line = session.answer_call(ticket).unwrap();
+        let line = if video {
+            session.answer_video_call(ticket).unwrap()
+        } else {
+            session.answer_call(ticket).unwrap()
+        };
+        assert_eq!(line.video.get().is_some(), video);
+        assert!(session.answer_video_call(ticket).is_err());
         assert!(session.line_busy());
         assert!(session.answer_call(ticket).is_err());
         assert!(session.open_line().is_err());
@@ -195,6 +230,36 @@ async fn incoming_offer_uses_the_shared_line_and_releases_it_on_setup_failure() 
 
 #[tokio::test]
 async fn shared_call_can_end_without_closing_the_text_session() -> Result {
+    shared_call(false).await
+}
+
+#[tokio::test]
+async fn outgoing_video_advertises_h264_alongside_audio() -> Result {
+    shared_call(true).await
+}
+
+async fn check_offer(line: &Session, fixture: &CallFixture, video: bool) {
+    if video {
+        line.dial_video("+12025550123").unwrap();
+    } else {
+        line.dial("+12025550123").unwrap();
+    }
+    let pending = fixture.next_offer().await.unwrap();
+    let node = pending.stanza().as_node_ref();
+    let offer = node.get_optional_child("offer").unwrap();
+    assert!(offer.get_optional_child("audio").is_some());
+    let camera = offer.get_optional_child("video");
+    assert_eq!(camera.is_some(), video);
+    if let Some(camera) = camera {
+        assert_eq!(
+            camera.attrs().optional_string("dec").as_deref(),
+            Some("H264")
+        );
+    }
+    pending.complete().unwrap();
+}
+
+async fn shared_call(video: bool) -> Result {
     let fixture = CallFixture::new().await?;
     fixture.cache_peer_phone("12025550123").await;
     let stop = CancellationToken::new();
@@ -215,8 +280,7 @@ async fn shared_call_can_end_without_closing_the_text_session() -> Result {
         while line.state() == "connecting" {
             tokio::task::yield_now().await;
         }
-        line.dial("+12025550123").unwrap();
-        fixture.next_offer().await.unwrap().complete().unwrap();
+        check_offer(&line, &fixture, video).await;
         while line.state() == "ready" {
             tokio::task::yield_now().await;
         }

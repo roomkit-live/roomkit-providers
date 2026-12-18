@@ -78,9 +78,10 @@ lockfile and the Python binding's lockfile select 0.21.4.
 
 The original SDK required exactly 0.21.1 for `rtc-datachannel`, `rtc-dtls`,
 `rtc-sctp` and `rtc-shared`. That prevented Cargo from resolving the provider
-with newer WebRTC patch versions. Until [upstream PR #2406](https://github.com/oxidezap/whatsapp-rust/pull/2406)
-lands, the workspace uses [its commit](https://github.com/sboily/whatsapp-rust/commit/f2b60798f08d5d3a20746e91acb07d75e73c0b15).
-It keeps the SDK's 0.21.1 minimum and accepts patch updates below 0.22.
+with newer WebRTC patch versions. [Upstream PR #2406](https://github.com/oxidezap/whatsapp-rust/pull/2406)
+keeps the SDK's 0.21.1 minimum and accepts patch updates below 0.22.
+The workspace pins [the change from PR #2430](https://github.com/oxidezap/whatsapp-rust/pull/2430)
+so a direct video relay can preserve portrait and landscape orientation without re-encoding.
 The original experiment above remains a record of the earlier SDK.
 
 After updating the SDK, verify the combined build and the Python package.

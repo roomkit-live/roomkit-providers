@@ -37,7 +37,8 @@ The `roomkit-providers` package includes [WhatsApp Personal](https://github.com/
 Import `WhatsAppDevice` from `roomkit_providers.whatsapp.personal` to link a
 test device by QR code or [unlink it](guide/whatsapp-personal/python.md#unlink-a-device)
 to switch accounts. The [Rust provider](crates/roomkit-providers-whatsapp-personal/README.md)
-supports outgoing and [incoming audio calls](guide/whatsapp-personal/python.md#incoming-audio-calls)
+supports [audio calls](guide/whatsapp-personal/python.md#incoming-audio-calls),
+[direct video calls](guide/whatsapp-personal/python.md#direct-video-calls)
 and [two-way text](guide/whatsapp-personal/python.md#text-in-roomkit).
 RoomKit Assistant supports calls and [approved private sends](guide/whatsapp-personal/python.md#send-from-roomkit-assistant).
 The client is experimental and unofficial.

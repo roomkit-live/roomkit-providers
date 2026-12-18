@@ -3,7 +3,8 @@
 WhatsApp Personal ships in `roomkit-providers`. The
 [Rust provider](../../crates/roomkit-providers-whatsapp-personal/README.md)
 sends and receives [text](#text-in-roomkit) and
-supports one-to-one WhatsApp audio calls in both directions. RoomKit Assistant provides
+supports one-to-one audio and [video calls](#direct-video-calls) in both directions.
+RoomKit Assistant provides
 QR pairing, voice calls and [outgoing private texts](#send-from-roomkit-assistant).
 The [standalone listener](#receive-private-texts) exercises incoming text
 independently of Assistant.
@@ -108,7 +109,84 @@ of 20 seconds invalidates the offer. Only one line can be in use at a time.
 Use `on_call_disconnected` for peer hangup. Call `await line.close()` in
 `finally` and create a new line before resuming polling. The text source stays
 connected and can use `source.send_text(caller, body)` during the call.
-Video, group and offline offers are ignored.
+The voice backend ignores video, group and offline offers.
+
+## Direct video calls
+
+`WhatsAppVideoBackend` opts in to direct video offers on the same linked
+device. It also takes voice calls. Both directions use the same audio
+contract as `WhatsAppVoiceBackend`. A video call has a second RoomKit session
+under the call's ID, available through `line.video`. Disconnecting either
+session ends the call. Group calls and mid-call upgrades are unsupported.
+
+### Try the video echo
+
+Use two test accounts. From the repository root, link the receiving account
+in a new private directory. A local QR image opens for scanning with
+**WhatsApp → Linked devices → Link a device**. Keep that window private.
+Skip the first command if using an existing linked directory and stop other
+processes using that directory first.
+
+```sh
+uv run --no-project --python 3.12 --with . python examples/whatsapp_video_echo.py "$HOME/.roomkit-wa-video" --pair
+uv run --no-project --python 3.12 --with . python examples/whatsapp_video_echo.py "$HOME/.roomkit-wa-video"
+```
+
+Call the linked account from the second phone using WhatsApp video. In the
+private terminal, verify the caller and type `ANSWER` within 19 seconds.
+Alternatively pass `--caller` with an approved E.164 number or exact `@lid`.
+The example returns the caller's own encoded pictures through an
+`AudioVideoChannel`. It sends silence and opens no local camera or microphone.
+Check the remote tile in portrait, rotate to landscape and back, then hang up.
+The echoed picture should stay upright. The terminal reports changes in RTP
+rotation and counts received pictures, IDRs and local send drops. Those counts
+alone cannot confirm what the phone displayed. The program exits after one call.
+
+### Use the backend
+
+In an application, keep the text source running on the same `device`.
+Create a fresh line per call and register the RoomKit channel before answering.
+The example below assumes the host has selected `approved_caller` and
+created the room identified by `room_id`.
+
+```python
+import asyncio
+
+from roomkit import AudioVideoChannel
+from roomkit_providers.whatsapp.personal import WhatsAppVideoBackend
+
+line = WhatsAppVideoBackend(device)
+channel = AudioVideoChannel("phone", backend=line)
+kit.register_channel(channel)
+await kit.attach_channel(room_id, "phone")
+
+while True:
+    caller = line.poll_incoming()
+    if caller == approved_caller and line.incoming_video:
+        break
+    await asyncio.sleep(0.1)
+call = await line.answer(caller=caller, room_id=room_id, channel_id="phone")
+await kit.join(room_id, "phone", session=call)
+camera = line.video.get_session(call.id)
+```
+
+For outgoing video, call `await line.start()` and then
+`await line.dial(to_uri=number, room_id=room_id, channel_id="phone", timeout=30, video=True)`.
+Omitting `video=True` places an audio call. Always `await line.close()` in a
+`finally` block. The [full example](../../examples/whatsapp_video_echo.py)
+shows the listener, media and shutdown sequence.
+
+Use synchronous video taps and move expensive work off the event loop.
+Frames carry H.264 Annex B data, `timestamp_ms` from a wrapping 90 kHz clock,
+and `metadata["orientation"]` in counterclockwise quarter turns. The sync
+sender copies these rotation bits to every RTP fragment. When re-encoding
+pixels that have already been rotated upright, set orientation to zero. Decode the
+picture to get its actual pixel dimensions. For a live stream, call
+`line.video.send_video_sync(camera, frame)` or pass a paced iterator of
+H.264 chunks to `await line.video.send_video(camera, chunks)`. Send a complete
+picture per chunk with repeated SPS/PPS on IDRs. The queues are bounded.
+Use `line.video.on_keyframe_requested(callback)` to refresh your encoder
+after loss and `line.video.request_keyframe(camera)` to refresh the peer.
 
 ## Unlink a device
 
@@ -652,16 +730,16 @@ Stopping the source ends this interaction.
 ## Integration boundary
 
 - The module `roomkit_providers.whatsapp.personal` in `roomkit-providers` exposes
-  `WhatsAppDevice`, `Pairing`, `WhatsAppVoiceBackend`,
+  `WhatsAppDevice`, `Pairing`, `WhatsAppVoiceBackend`, `WhatsAppVideoBackend`,
   `WhatsAppPersonalSourceProvider` and `WhatsAppPersonalProvider`.
   The PyO3 extension adapts Python arguments, results and exceptions.
   The Rust provider owns the Tokio worker, SDK, SQLite session, call handle
-  and bounded PCM channels. An exclusive file lock prevents simultaneous use of a device.
+  and bounded PCM and H.264 channels. An exclusive file lock prevents simultaneous use of a device.
 - Assistant owns the directory of contacts, selected agent, owner consent and
   reports. Its `telephony_call` tool accepts an optional `service` of
   `whatsapp` or `sip`. The host authorizes the service and destination together.
   WhatsApp calls cannot specify a JID, transfer a call or send keypad tones. There is no
-  inbound call handler, PSTN route, SIP fallback or automatic redial.
+  PSTN route, SIP fallback or automatic redial.
 - Call requests go directly to `telephony_call`. When contact search is
   enabled, opening a name search loads a WhatsApp contact snapshot into
   local memory once per conversation. This can connect to WhatsApp before

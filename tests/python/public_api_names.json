@@ -275,6 +275,7 @@
     "WhatsAppGroupParticipant",
     "WhatsAppPersonalProvider",
     "WhatsAppPersonalSourceProvider",
+    "WhatsAppVideoBackend",
     "WhatsAppVoiceBackend"
   ],
   "roomkit_providers.whatsapp.personal.device": [
@@ -287,6 +288,9 @@
   "roomkit_providers.whatsapp.personal.text": [
     "WhatsAppPersonalProvider",
     "WhatsAppPersonalSourceProvider"
+  ],
+  "roomkit_providers.whatsapp.personal.video": [
+    "WhatsAppVideoBackend"
   ],
   "roomkit_providers.whatsapp.personal.voice": [
     "WhatsAppVoiceBackend"

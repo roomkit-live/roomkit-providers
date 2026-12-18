@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [WhatsApp Personal video](guide/whatsapp-personal/python.md#direct-video-calls)
+  adds incoming and outgoing one-to-one calls with H.264 and Opus. Python's
+  `WhatsAppVideoBackend` shares one RoomKit call between audio and video.
+  The existing voice backend continues to ignore video offers.
 - Rust adds `CensorVideoFilter` and `WatermarkFilter`. The webcam example accepts `--censor LABEL` and `--watermark TEXT`.
 - [Mistral 5 Nano and Flash](guide/python.md#mistral-5) join the offline catalogue
   with their versioned aliases, prices, vision support and reasoning floor.

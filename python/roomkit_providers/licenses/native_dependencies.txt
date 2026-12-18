@@ -117650,7 +117650,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
---- wacore-0.8.0/LICENSE (MIT) ---
+--- wacore-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -117674,7 +117674,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- wacore-0.8.0/libsignal/src/curve/LICENSE (MIT) ---
+--- wacore-0.9.0/libsignal/src/curve/LICENSE (MIT) ---
 
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
@@ -117706,7 +117706,7 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
---- wacore-0.8.0/noise/tests/fixtures/NOTICE-pq-python-reference.md (MIT) ---
+--- wacore-0.9.0/noise/tests/fixtures/NOTICE-pq-python-reference.md (MIT) ---
 
 # Pinned Python reference evidence for PQ Noise fixtures
 
@@ -117788,7 +117788,7 @@ Python client transcript order for fictitious keys offline. They do not
 prove Android standalone XXkem-FS order, and no live target was contacted
 for this evidence.
 
---- wacore-appstate-0.8.0/LICENSE (MIT) ---
+--- wacore-appstate-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -117812,7 +117812,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- wacore-binary-0.8.0/LICENSE (MIT) ---
+--- wacore-binary-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -117836,7 +117836,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- wacore-derive-0.8.0/LICENSE (MIT) ---
+--- wacore-derive-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -117860,7 +117860,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- wacore-libsignal-0.8.0/LICENSE (MIT AND BSD-3-Clause) ---
+--- wacore-libsignal-0.9.0/LICENSE (MIT AND BSD-3-Clause) ---
 
 MIT License
 
@@ -117884,7 +117884,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- wacore-libsignal-0.8.0/src/curve/LICENSE (MIT AND BSD-3-Clause) ---
+--- wacore-libsignal-0.9.0/src/curve/LICENSE (MIT AND BSD-3-Clause) ---
 
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
@@ -117916,7 +117916,7 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
---- wacore-noise-0.8.0/LICENSE (MIT) ---
+--- wacore-noise-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -117940,7 +117940,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- wacore-noise-0.8.0/tests/fixtures/NOTICE-pq-python-reference.md (MIT) ---
+--- wacore-noise-0.9.0/tests/fixtures/NOTICE-pq-python-reference.md (MIT) ---
 
 # Pinned Python reference evidence for PQ Noise fixtures
 
@@ -118075,7 +118075,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
---- waproto-0.8.0/NOTICE (MIT AND Apache-2.0) ---
+--- waproto-0.9.0/NOTICE (MIT AND Apache-2.0) ---
 
 src/protobuf/owned_view.rs adapts the OwnedView ownership mechanism from
 buffa 0.9.2, https://github.com/anthropics/buffa, licensed under Apache-2.0.
@@ -121437,7 +121437,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
---- whatsapp-rust-0.8.0/LICENSE (MIT) ---
+--- whatsapp-rust-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -121461,7 +121461,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- whatsapp-rust-0.8.0/wacore/libsignal/src/curve/LICENSE (MIT) ---
+--- whatsapp-rust-0.9.0/wacore/libsignal/src/curve/LICENSE (MIT) ---
 
 Copyright (c) 2016-2021 isis agora lovecruft. All rights reserved.
 Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
@@ -121493,7 +121493,7 @@ LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
 NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
---- whatsapp-rust-0.8.0/wacore/noise/tests/fixtures/NOTICE-pq-python-reference.md (MIT) ---
+--- whatsapp-rust-0.9.0/wacore/noise/tests/fixtures/NOTICE-pq-python-reference.md (MIT) ---
 
 # Pinned Python reference evidence for PQ Noise fixtures
 
@@ -121575,13 +121575,13 @@ Python client transcript order for fictitious keys offline. They do not
 prove Android standalone XXkem-FS order, and no live target was contacted
 for this evidence.
 
---- whatsapp-rust-0.8.0/waproto/NOTICE (MIT) ---
+--- whatsapp-rust-0.9.0/waproto/NOTICE (MIT) ---
 
 src/protobuf/owned_view.rs adapts the OwnedView ownership mechanism from
 buffa 0.9.2, https://github.com/anthropics/buffa, licensed under Apache-2.0.
 The original license is reproduced in licenses/BUFFA-APACHE-2.0.
 
---- whatsapp-rust-sqlite-storage-0.8.0/LICENSE (MIT) ---
+--- whatsapp-rust-sqlite-storage-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -121605,7 +121605,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- whatsapp-rust-tokio-transport-0.8.0/LICENSE (MIT) ---
+--- whatsapp-rust-tokio-transport-0.9.0/LICENSE (MIT) ---
 
 MIT License
 
@@ -121629,7 +121629,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
---- whatsapp-rust-ureq-http-client-0.8.0/LICENSE (MIT) ---
+--- whatsapp-rust-ureq-http-client-0.9.0/LICENSE (MIT) ---
 
 MIT License
 

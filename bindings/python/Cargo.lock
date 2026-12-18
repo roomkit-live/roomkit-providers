@@ -8216,8 +8216,8 @@ dependencies = [
 
 [[package]]
 name = "wacore"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm",
@@ -8262,8 +8262,8 @@ dependencies = [
 
 [[package]]
 name = "wacore-appstate"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "hex",
  "hkdf",
@@ -8282,8 +8282,8 @@ dependencies = [
 
 [[package]]
 name = "wacore-binary"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "bytes",
  "compact_str 0.10.0",
@@ -8301,8 +8301,8 @@ dependencies = [
 
 [[package]]
 name = "wacore-derive"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -8312,8 +8312,8 @@ dependencies = [
 
 [[package]]
 name = "wacore-libsignal"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm",
@@ -8343,13 +8343,14 @@ dependencies = [
 
 [[package]]
 name = "wacore-noise"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "bytes",
  "hkdf",
  "libcrux-ml-kem",
  "log",
+ "ml-kem",
  "rand 0.10.4",
  "sha2 0.11.3",
  "thiserror 2.0.21",
@@ -8380,8 +8381,8 @@ dependencies = [
 
 [[package]]
 name = "waproto"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "bytes",
  "hashbrown 0.17.1",
@@ -8544,8 +8545,8 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "whatsapp-rust"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "async-channel",
  "async-lock",
@@ -8589,8 +8590,8 @@ dependencies = [
 
 [[package]]
 name = "whatsapp-rust-sqlite-storage"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "async-trait",
  "bytes",
@@ -8610,8 +8611,8 @@ dependencies = [
 
 [[package]]
 name = "whatsapp-rust-tokio-transport"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "async-channel",
  "async-trait",
@@ -8630,8 +8631,8 @@ dependencies = [
 
 [[package]]
 name = "whatsapp-rust-ureq-http-client"
-version = "0.8.0"
-source = "git+https://github.com/sboily/whatsapp-rust?rev=f2b60798f08d5d3a20746e91acb07d75e73c0b15#f2b60798f08d5d3a20746e91acb07d75e73c0b15"
+version = "0.9.0"
+source = "git+https://github.com/sboily/whatsapp-rust?rev=337c266449d6d490b08125cd000c2686a829231f#337c266449d6d490b08125cd000c2686a829231f"
 dependencies = [
  "async-trait",
  "rustls",

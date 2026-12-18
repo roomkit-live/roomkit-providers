@@ -10,6 +10,7 @@ use roomkit_providers_whatsapp_personal as provider;
 type Group = (String, Option<String>, Option<u32>, bool);
 type Participant = (String, bool, bool);
 type GroupMetadata = (Group, Option<String>, bool, Vec<Participant>);
+type VideoFrame<'py> = (Bound<'py, PyBytes>, bool, u8, u32);
 
 fn group_row(group: provider::Group) -> Group {
     (group.jid, group.name, group.size, group.is_community)
@@ -223,12 +224,23 @@ impl Session {
         self.0.read_call().map_err(to_python)
     }
 
+    fn read_av_call(&self) -> PyResult<Option<(u64, String, bool)>> {
+        self.0.read_av_call().map_err(to_python)
+    }
+
     fn read_call_event(&self) -> PyResult<Option<&'static str>> {
         self.0.read_call_event().map_err(to_python)
     }
 
     fn answer_call(&self, ticket: u64) -> PyResult<Self> {
         self.0.answer_call(ticket).map(Self).map_err(to_python)
+    }
+
+    fn answer_video_call(&self, ticket: u64) -> PyResult<Self> {
+        self.0
+            .answer_video_call(ticket)
+            .map(Self)
+            .map_err(to_python)
     }
 
     fn open_line(&self) -> PyResult<Self> {
@@ -397,6 +409,9 @@ impl Session {
     fn dial(&self, number: &str) -> PyResult<()> {
         self.0.dial(number).map_err(to_python)
     }
+    fn dial_video(&self, number: &str) -> PyResult<()> {
+        self.0.dial_video(number).map_err(to_python)
+    }
     fn load_contacts(&self) -> PyResult<()> {
         self.0.load_contacts().map_err(to_python)
     }
@@ -433,6 +448,27 @@ impl Session {
     }
     fn read<'py>(&self, py: Python<'py>) -> Option<Bound<'py, PyBytes>> {
         self.0.read().map(|bytes| PyBytes::new(py, &bytes))
+    }
+    fn read_video<'py>(&self, py: Python<'py>) -> Option<VideoFrame<'py>> {
+        self.0.read_video().map(|frame| {
+            (
+                PyBytes::new(py, &frame.data),
+                frame.keyframe,
+                frame.orientation,
+                frame.timestamp,
+            )
+        })
+    }
+    fn write_video(&self, data: &[u8], timestamp: u32, orientation: u8) -> PyResult<bool> {
+        self.0
+            .write_video(data, timestamp, orientation)
+            .map_err(to_python)
+    }
+    fn request_video_keyframe(&self) {
+        self.0.request_video_keyframe();
+    }
+    fn take_video_keyframe_request(&self) -> bool {
+        self.0.take_video_keyframe_request()
     }
     fn close(&self) {
         self.0.close();

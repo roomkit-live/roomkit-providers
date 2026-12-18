@@ -8,7 +8,7 @@ import logging
 import re
 import time
 from collections.abc import AsyncIterator, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from roomkit.voice import (
@@ -23,6 +23,9 @@ from roomkit.voice import (
 
 from ..._native import _WhatsAppSession as Session
 from .device import WhatsAppDevice
+
+if TYPE_CHECKING:
+    from .video import _CallVideo
 
 logger = logging.getLogger(__name__)
 _incoming_log = logger.getChild("incoming")
@@ -69,7 +72,9 @@ class WhatsAppVoiceBackend(VoiceBackend):
         self._can_dial = can_dial
         self._device = device
         self._client: Session | None = None
-        self._offer: tuple[Session, int, str] | None = None
+        self._offer: tuple[Session, int, str, bool] | None = None
+        self._video: _CallVideo | None = None
+        self._ready: dict[object, Callable] = {}
         self._session: VoiceSession | None = None
         self._pump: asyncio.Task[None] | None = None
         self._incoming: dict[object, Callable] = {}
@@ -105,6 +110,9 @@ class WhatsAppVoiceBackend(VoiceBackend):
 
     on_client_disconnected = on_call_disconnected
 
+    def on_session_ready(self, callback: Callable) -> Callable[[], None]:
+        return _subscribe(self._ready, callback)
+
     def on_audio_received(self, callback: Callable) -> Callable[[], None]:
         return _subscribe(self._incoming, callback)
 
@@ -136,13 +144,17 @@ class WhatsAppVoiceBackend(VoiceBackend):
         source = self._device._text
         if source is None:
             return None
-        offer = source.read_call()
+        if self._video is not None:
+            offer = source.read_av_call()
+        else:
+            audio = source.read_call()
+            offer = (*audio, False) if audio else None
         # Only static codes from the native queue. Never log the offer or its sender.
         if isinstance(event := source.read_call_event(), str):
             _incoming_log.info("WhatsApp inbound event=%s", event)
         if offer:
-            ticket, sender = offer
-            self._offer = source, ticket, sender
+            ticket, sender, video = offer
+            self._offer = source, ticket, sender, video
             return sender
         return None
 
@@ -151,11 +163,13 @@ class WhatsAppVoiceBackend(VoiceBackend):
         offer, self._offer = self._offer, None
         if self._closed or self._client or not offer or caller != offer[2]:
             raise RuntimeError("No matching WhatsApp offer")
-        source, ticket, _ = offer
+        source, ticket, _, video = offer
         if source is not self._device._text or source.account != self._device._linked_account():
             raise RuntimeError("WhatsApp source changed")
         try:
-            client = self._client = source.answer_call(ticket)
+            client = self._client = (
+                source.answer_video_call(ticket) if video else source.answer_call(ticket)
+            )
             async with asyncio.timeout(20):
                 await _wait_native(lambda: client.state not in {"connecting", "ready", "dialing"})
                 if client.state != "answered":
@@ -167,7 +181,7 @@ class WhatsAppVoiceBackend(VoiceBackend):
                 )
             await self.close()
             raise
-        return self._connected(client, room_id, channel_id, "whatsapp-caller")
+        return self._connected(client, room_id, channel_id, "whatsapp-caller", video)
 
     async def start(self) -> None:
         if self._closed or self._client or self._offer:
@@ -196,7 +210,10 @@ class WhatsAppVoiceBackend(VoiceBackend):
         room_id: str,
         channel_id: str,
         timeout: float,  # noqa: ASYNC109 - RoomKitTelephonyBackend.dial contract
+        video: bool = False,
     ) -> VoiceSession:
+        if video and self._video is None:
+            raise ValueError("Video calls require WhatsAppVideoBackend")
         client = self._client
         if self._closed or not client or self._session:
             raise RuntimeError("WhatsApp line unavailable")
@@ -206,7 +223,10 @@ class WhatsAppVoiceBackend(VoiceBackend):
             # A slow device reconnect can outlive the originating conversation.
             if self._can_dial is not None and not self._can_dial():
                 raise RuntimeError("Phone access has ended")
-            client.dial(to_uri)
+            if video:
+                client.dial_video(to_uri)
+            else:
+                client.dial(to_uri)
             logger.info("WhatsApp call setup started")
             async with asyncio.timeout(timeout):
                 await _wait_native(lambda: client.state != "ready")
@@ -230,10 +250,10 @@ class WhatsAppVoiceBackend(VoiceBackend):
                 )
             await self.close()
             raise
-        return self._connected(client, room_id, channel_id, "whatsapp-recipient")
+        return self._connected(client, room_id, channel_id, "whatsapp-recipient", video)
 
     def _connected(
-        self, client: Session, room_id: str, channel_id: str, participant: str
+        self, client: Session, room_id: str, channel_id: str, participant: str, video: bool
     ) -> VoiceSession:
         logger.info("WhatsApp call media connected")
         self._session = VoiceSession(
@@ -244,6 +264,14 @@ class WhatsAppVoiceBackend(VoiceBackend):
             state=VoiceSessionState.ACTIVE,
             metadata={"transport_sample_rate": _RATE, "answered_at": time.monotonic()},
         )
+        if video and self._video is not None:
+            self._session.metadata["has_video"] = True
+            self._video.start_call(self._session, client)
+        for callback in tuple(self._ready.values()):
+            try:
+                callback(self._session)
+            except Exception:
+                logger.exception("WhatsApp session ready callback failed")
         self._pump = asyncio.create_task(self._media(client, self._session))
         return self._session
 
@@ -275,6 +303,8 @@ class WhatsAppVoiceBackend(VoiceBackend):
                             await _notify(self._played, session, AudioFrame(pcm, _RATE))
                 if not self.is_playing(session):
                     self._drained.set()
+                if self._video is not None:
+                    self._video.poll()
                 await asyncio.sleep(0.01)
         finally:
             if client.state in {"failed", "locked", "replaced", "unlinked"}:
@@ -283,6 +313,8 @@ class WhatsAppVoiceBackend(VoiceBackend):
             if self._session is session:
                 self._session = None
                 session.state = VoiceSessionState.ENDED
+                if self._video is not None:
+                    self._video.end_call(session.id)
                 client.close()
                 await _notify(self._disconnected, session)
 
@@ -353,6 +385,8 @@ class WhatsAppVoiceBackend(VoiceBackend):
             self._client.close()
         if self._session:
             self._session.state = VoiceSessionState.ENDED
+            if self._video is not None:
+                self._video.end_call(self._session.id)
             self._session = None
         self._out.clear()
         if self._pump and self._pump is not asyncio.current_task():

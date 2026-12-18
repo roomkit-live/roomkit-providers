@@ -1,4 +1,4 @@
-//! Direct audio calls, from an approved number or incoming ticket to hangup.
+//! Direct calls, from an approved number or incoming ticket to hangup.
 use std::{sync::Arc, time::Duration};
 use tokio::{sync::watch, time::sleep};
 use tokio_util::sync::CancellationToken;
@@ -8,7 +8,7 @@ use whatsapp_rust::{
     wacore::{iq::usync::IsOnWhatsAppResult, types::call::IncomingCall},
 };
 
-use crate::{Command, Error, Session, Status, address::destination, hangup};
+use crate::{Command, Error, Session, Status, address::destination, hangup, video};
 
 const FRAME_BYTES: usize = 960 * 2;
 
@@ -24,7 +24,19 @@ impl Session {
     /// Returns an error if the number is invalid or the line is unavailable.
     pub fn dial(&self, number: &str) -> Result<(), Error> {
         let peer = destination(number).ok_or(Error::Invalid("Expected E.164"))?;
-        self.send(Command::Call(Target::Dial(peer)))
+        self.send(Command::Call(Target::Dial(peer), None))
+    }
+
+    /// Place one direct video call with Opus audio and H.264 video.
+    ///
+    /// # Errors
+    /// Returns an error if the number is invalid or the line is unavailable.
+    pub fn dial_video(&self, number: &str) -> Result<(), Error> {
+        let peer = destination(number).ok_or(Error::Invalid("Expected E.164"))?;
+        let (video, ports) = video::channels();
+        self.send(Command::Call(Target::Dial(peer), Some(ports)))?;
+        self.video.get_or_init(|| video);
+        Ok(())
     }
 
     /// Start listening for direct voice offers and read the next ticket and
@@ -40,6 +52,16 @@ impl Session {
         Ok(text.offers.read(text.line_busy()))
     }
 
+    /// Opt in to direct audio and video offers. The last item is true for video.
+    /// Each poll replaces any previously authorized ticket.
+    ///
+    /// # Errors
+    /// Returns an error outside a messaging session.
+    pub fn read_av_call(&self) -> Result<Option<(u64, String, bool)>, Error> {
+        let text = self.messaging()?;
+        Ok(text.offers.poll(text.line_busy(), true))
+    }
+
     /// Read one diagnostic code without consuming an offer or exposing a caller.
     ///
     /// # Errors
@@ -53,13 +75,30 @@ impl Session {
     /// # Errors
     /// Returns an error if the ticket expired or the line is unavailable.
     pub fn answer_call(&self, ticket: u64) -> Result<Self, Error> {
+        self.answer(ticket, false)
+    }
+
+    /// Answer an explicitly authorized video offer on its original text connection.
+    ///
+    /// # Errors
+    /// Returns an error for an audio ticket, an expired offer or an unavailable line.
+    pub fn answer_video_call(&self, ticket: u64) -> Result<Self, Error> {
+        self.answer(ticket, true)
+    }
+
+    fn answer(&self, ticket: u64, video: bool) -> Result<Self, Error> {
         if self.state() != "ready" {
             return Err(Error::Unavailable("WhatsApp not ready"));
         }
-        let offer = self.messaging()?.offers.take(ticket)?;
+        let offer = self.messaging()?.offers.take(ticket, video)?;
         let line = self.open_line()?;
+        let ports = video.then(|| {
+            let (media, ports) = video::channels();
+            line.video.get_or_init(|| media);
+            ports
+        });
         // use_line verifies the account and connection before handling the command.
-        line.queue(Command::Call(Target::Answer(offer)))?;
+        line.queue(Command::Call(Target::Answer(offer), ports))?;
         Ok(line)
     }
 
@@ -168,19 +207,29 @@ pub(super) async fn call(
     peer: Target,
     mic: async_channel::Receiver<Vec<i16>>,
     speaker: async_channel::Sender<Vec<i16>>,
+    video: Option<video::Ports>,
     status: &watch::Sender<Status>,
     stop: &CancellationToken,
 ) -> Result<(), ()> {
     let voip = client.voip();
     let incoming = matches!(peer, Target::Answer(_));
+    let controls = video.as_ref().map(|ports| Arc::clone(&ports.controls));
     let setup = async {
         match peer {
             Target::Dial(peer) => {
                 let resolved = resolve_peer(&client, &peer).await?;
-                voip.call(&resolved).audio_opus(mic, speaker).start().await
+                let mut builder = voip.call(&resolved).audio_opus(mic, speaker);
+                if let Some(ports) = video {
+                    builder = builder.video(ports.source, ports.sink);
+                }
+                builder.start().await
             }
             Target::Answer(offer) => {
-                Box::pin(voip.accept(&offer).audio_opus(mic, speaker).start()).await
+                let mut builder = voip.accept(&offer).audio_opus(mic, speaker);
+                if let Some(ports) = video {
+                    builder = builder.video(ports.source, ports.sink);
+                }
+                Box::pin(builder.start()).await
             }
         }
         .map_err(|error| call_failure(&error))
@@ -196,14 +245,17 @@ pub(super) async fn call(
     // Sending an offer is not pickup. A single device rejecting an offer
     // doesn't imply that all the recipient's devices rejected the call.
     let mut answered = false;
+    let video_controls = video::drive(&handle, controls.as_deref());
+    tokio::pin!(video_controls);
     let termination = loop {
         tokio::select! {
             () = stop.cancelled() => {
                 break hangup::terminate(&client, &handle, answered || handle.media_connected()).await;
             }
             () = handle.wait_ended() => break "already_ended",
-            () = sleep(Duration::from_millis(20)), if !answered || incoming => {
-                if incoming && handle.group_state().is_some() {
+            never = &mut video_controls => match never {},
+            () = sleep(Duration::from_millis(20)), if !answered || incoming || controls.is_some() => {
+                if (incoming || controls.is_some()) && handle.group_state().is_some() {
                     break hangup::terminate(&client, &handle, true).await;
                 }
                 if !answered && handle.media_connected() {
