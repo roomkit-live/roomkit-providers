@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use roomkit::ConversationStore;
 use uuid::Uuid;
 
 use super::*;
@@ -68,4 +69,20 @@ async fn a_captured_pool_cannot_lend_a_reopened_stores_connection() {
         .batch_execute(&format!("DROP SCHEMA {schema} CASCADE"))
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn later_pool_open_does_not_replace_the_generation_a_clone_installed() {
+    let dsn = "postgresql://postgres:fixture@127.0.0.1/postgres?sslmode=disable";
+    // No warm connections. Simulate the two completions deterministically.
+    let (first, tls) = pool::open(Some(dsn), 0, 1).await.unwrap();
+    let (late, other_tls) = pool::open(Some(dsn), 0, 2).await.unwrap();
+    let store = PostgresStore::new(PostgresStoreOptions::default());
+    store
+        .clone()
+        .install_pool(PoolGeneration::owned(first, tls));
+    store.install_pool(PoolGeneration::owned(late, other_tls));
+    assert_eq!(store.initialized_pool().unwrap().pool.status().max_size, 1);
+    store.close().await;
+    assert!(store.initialized_pool().is_err());
 }
