@@ -13,11 +13,14 @@ use roomkit_ai::{
     AiContext, ChatDialect, ChatDialectOptions, ProviderError, ProviderErrorOptions, chat_messages,
     chat_tool_declarations, schema_for_generate,
 };
-use roomkit_providers_client::reasoning::thinking_switch;
+use roomkit_providers_client::catalogue;
+use roomkit_providers_client::reasoning::{
+    EFFORTS_WITH_MAX, floored_effort, nearest_level, thinking_switch,
+};
 use serde_json::{Map, Value, json};
 
 use crate::config::MistralConfig;
-use crate::names;
+use crate::{models, names};
 
 /// A request asked of the provider configured with `config`: whether it
 /// asks Mistral's own endpoint, whose tool names it knows.
@@ -82,11 +85,15 @@ impl Asked<'_> {
     }
 }
 
-/// The reasoning effort a turn sends (Python's `_resolve_reasoning_effort`,
-/// RFC §6.7): the turn's effort over the configured one; a turn that states
-/// reasoning off sends `none`, one that states it on the effort or `high`;
-/// `None` leaves the model's default, a Magistral model reasoning always.
+/// The turn overrides the configured effort. A request to stop thinking
+/// selects the model's floor, or `none` for models without a floor.
 fn reasoning_effort<'a>(request: &'a AiContext, config: &'a MistralConfig) -> Option<&'a str> {
+    let entry = catalogue::entry(models::models(), &config.model);
+    if let Some(floor) = catalogue::reasoning_floor(entry) {
+        let effort = floored_effort(request, config.reasoning_effort.as_deref(), Some(floor));
+        return nearest_level(effort, &["low", "high", "max"], &EFFORTS_WITH_MAX)
+            .or_else(|| (thinking_switch(request, None) == Some(true)).then_some("high"));
+    }
     let effort = request.reasoning_effort.as_deref();
     let effort = effort.or(config.reasoning_effort.as_deref());
     match thinking_switch(request, None) {
@@ -206,6 +213,47 @@ mod tests {
             thinking_budget,
             ..AiContext::default()
         }
+    }
+
+    #[test]
+    fn only_the_named_models_have_a_reasoning_floor() {
+        let mut config = MistralConfig::new("key");
+        for name in [
+            "mistral-5-nano",
+            "mistral-5-0-flash",
+            "mistral-5-flash",
+            "mistral-5-0-nano",
+        ] {
+            config.model = name.into();
+            assert_eq!(reasoning_effort(&asked(None, None), &config), None);
+            assert_eq!(
+                reasoning_effort(&asked(None, Some(0)), &config),
+                Some("low")
+            );
+            for (effort, expected) in [
+                ("none", "low"),
+                ("minimal", "low"),
+                ("low", "low"),
+                ("medium", "low"),
+                ("high", "high"),
+                ("xhigh", "high"),
+                ("max", "max"),
+            ] {
+                assert_eq!(
+                    reasoning_effort(&asked(Some(effort), None), &config),
+                    Some(expected)
+                );
+            }
+        }
+        config.model = "mistral-5-custom".into();
+        assert_eq!(
+            reasoning_effort(&asked(Some("medium"), None), &config),
+            Some("medium")
+        );
+        assert_eq!(
+            reasoning_effort(&asked(None, Some(0)), &config),
+            Some("none")
+        );
     }
 
     // Python: providers/mistral/ai.py _resolve_reasoning_effort

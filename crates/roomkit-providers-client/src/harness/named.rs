@@ -39,6 +39,8 @@ pub enum Does {
     /// failure: it says this text, stops for this reason, a word of the
     /// contract, and counts this usage.
     Answers(&'static str, FinishReason, &'static str),
+    /// The exact live models, including metadata the reference client discarded.
+    Lists(&'static str),
     /// Nothing is asked: the contract, stricter than Python's on what a
     /// request holds, does not read the case's request, and says why.
     Unread(Says),
@@ -169,6 +171,9 @@ impl Instead {
                     | Outcome::Delivery(Err(error), _),
                 ),
             ) => failed(error, self.does),
+            (Does::Lists(expected), None, Some(Outcome::Models(Ok(models)))) => {
+                models == &listed_models(expected)
+            }
             (Does::Delivers(success, error), None, Some(Outcome::Delivery(Ok(result), _))) => {
                 result.get("success") == Some(&Value::Bool(success))
                     && result.get("error").and_then(Value::as_str) == error
@@ -316,6 +321,11 @@ fn says_as_data(says: Says) -> Value {
     }
 }
 
+/// Expand omitted optional fields with the same defaults as the public API.
+fn listed_models(json: &str) -> Vec<roomkit_ai::ModelInfo> {
+    serde_json::from_str(json).unwrap()
+}
+
 /// What the provider does of a named case, as the data file writes it.
 fn does_as_data(does: Does) -> Value {
     match does {
@@ -327,6 +337,7 @@ fn does_as_data(does: Does) -> Value {
             "context_overflow": context_overflow,
             "says": says_as_data(says),
         }),
+        Does::Lists(models) => serde_json::json!({"kind":"lists", "models":listed_models(models)}),
         Does::Answers(text, finish_reason, usage) => serde_json::json!({
             "kind": "answers",
             "text": text,

@@ -161,10 +161,10 @@ reason, the usage, the model that answered and the category of a refusal.
 ## The model listing
 
 `list_models` asks `GET <base URL>/v1/models?limit=1000`, one page, with the
-headers, the timeouts and the tries of any request. The page gives each
-model's id and name: what the crate's catalogue knows of a model (its
-context window, whether it takes images, its price) is filled from it, and
-a model the catalogue does not know passes through. The page is read as the
+headers, the timeouts and the tries of any request. The provider reads the
+model ID, display name, input limit, image support, thinking and structured
+output support when present. The catalogue fills missing descriptive fields
+and pricing for known IDs. Newly released models retain their live metadata. The page is read as the
 JSON it is, whatever the answer says it is, as Python's SDK reads it. A body
 that is no page of models with their ids is a failure, never an empty
 listing.

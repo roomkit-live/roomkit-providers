@@ -57,15 +57,31 @@ pub(crate) fn sees_images(model: &str) -> bool {
     stated.unwrap_or_else(|| model.starts_with(VISION_PREFIX))
 }
 
-/// The models the `page` a `GET /v1/models` answered lists, each read by
-/// its id and the name its endpoint gives it, as Python's `list_models`
-/// reads the page; `None` for a body that is no such page, which is no
-/// listing rather than an empty one.
+/// Keep the endpoint's stated input capacity and modality support.
+/// Retain the existing page validation and account order.
 pub(crate) fn listed(page: &Value) -> Option<Vec<ModelInfo>> {
     catalogue::listed(page, |id, model| {
-        let mut read = ModelInfo::new(id);
-        let name = model.get("display_name").and_then(Value::as_str);
-        read.display_name = name.map(str::to_owned);
+        let mut read = catalogue::model_card(id, model);
+        read.context_window =
+            catalogue::context_length(&model["max_input_tokens"]).or(read.context_window);
+        let caps = &model["capabilities"];
+        read.supports_vision = caps
+            .pointer("/image_input/supported")
+            .and_then(Value::as_bool)
+            .or(read.supports_vision);
+        for (key, tag) in [
+            ("thinking", "thinking"),
+            ("structured_outputs", "structured_outputs"),
+        ] {
+            if caps
+                .get(key)
+                .and_then(|field| field.get("supported"))
+                .and_then(Value::as_bool)
+                == Some(true)
+            {
+                read.capabilities.push(tag.into());
+            }
+        }
         read
     })
 }
@@ -110,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn a_listing_reads_ids_and_names_and_nothing_else() {
+    fn a_listing_reads_known_fields_and_leaves_missing_values_unknown() {
         let page = json!({"data": [
             {"id": "claude-next-1", "display_name": "Claude Next 1", "max_input_tokens": 9},
             {"id": "local-model"},
@@ -120,7 +136,7 @@ mod tests {
         assert_eq!(listed[0].display_name.as_deref(), Some("Claude Next 1"));
         assert_eq!(
             (listed[0].context_window, listed[1].display_name.as_deref()),
-            (None, None)
+            (Some(9), None)
         );
         for no_page in [
             json!({}),

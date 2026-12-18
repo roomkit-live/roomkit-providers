@@ -205,18 +205,16 @@ impl Ollama {
         let names = models::installed(&page).ok_or_else(failure::no_listing)?;
         let mut live = Vec::with_capacity(names.len());
         for name in names {
-            let mut model = ModelInfo::new(name.as_str());
-            model.capabilities = self.capabilities(&name).await;
-            live.push(model);
+            live.push(self.describe(&name).await);
         }
         Ok(live)
     }
 
-    /// What `/api/show` answers of the capabilities of the model `name`:
-    /// none for a failure, as Python reads any.
-    async fn capabilities(&self, name: &str) -> Vec<String> {
+    /// Use the existing show request. A failed lookup still leaves the
+    /// installed ID available for the catalogue merge.
+    async fn describe(&self, name: &str) -> ModelInfo {
         let Ok(body) = serde_json::to_vec(&json!({"model": name})) else {
-            return Vec::new();
+            return ModelInfo::new(name);
         };
         let call = Call {
             url: &self.show,
@@ -225,10 +223,12 @@ impl Ollama {
             token: None,
         };
         let Ok((shown, _)) = self.client.send(call).await else {
-            return Vec::new();
+            return ModelInfo::new(name);
         };
-        serde_json::from_slice(past_mark(&shown))
-            .map_or_else(|_| Vec::new(), |shown| models::capabilities(&shown))
+        serde_json::from_slice(past_mark(&shown)).map_or_else(
+            |_| ModelInfo::new(name),
+            |shown| models::described(name, &shown),
+        )
     }
 }
 

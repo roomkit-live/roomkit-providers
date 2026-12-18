@@ -8,14 +8,14 @@ use serde_json::{Value, json};
 
 use super::{Sampling, Vendor};
 use crate::models::reasoning_floor;
-use roomkit_providers_client::reasoning::{floored_effort, nearest_level, thinking_switch};
+use roomkit_providers_client::reasoning::{
+    EFFORTS_WITH_MAX, floored_effort, nearest_level, thinking_switch,
+};
 
 /// The least effort every Muse chat model takes: Meta's service cannot turn
 /// reasoning off, and answers `none` with a 400.
 const META_FLOOR: &str = "minimal";
 
-/// The efforts on the scale a vendor's levels are read on, least to most.
-pub(super) const SCALE: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
 /// The efforts MiniMax-M3.1-Flash takes (MiniMax's API reference).
 const MINIMAX_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 /// The efforts K3 takes (Kimi's API reference).
@@ -100,7 +100,7 @@ fn levelled(
     if entry.is_none() {
         return effort.map(str::to_owned);
     }
-    nearest_level(effort, levels, &SCALE).map(str::to_owned)
+    nearest_level(effort, levels, &EFFORTS_WITH_MAX).map(str::to_owned)
 }
 
 /// MiniMax's: M3, whose floor is `none`, stops reasoning through its own

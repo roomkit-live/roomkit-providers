@@ -859,6 +859,29 @@
       }
     },
     {
+      "name": "list_models_with_what_the_endpoint_says_of_a_model",
+      "list": "by_its_own_rule",
+      "reason": "Preserve max_input_tokens and image_input.supported on a model outside the pinned catalogue.",
+      "differs": [
+        "the models"
+      ],
+      "requests": 1,
+      "does": {
+        "kind": "lists",
+        "models": [
+          {
+            "id": "claude-next-1",
+            "display_name": "Claude Next 1",
+            "context_window": 2000000,
+            "supports_vision": true,
+            "deprecated": false,
+            "capabilities": [],
+            "pricing": null
+          }
+        ]
+      }
+    },
+    {
       "name": "status_502_with_a_page",
       "list": "by_its_own_rule",
       "reason": "A body that is no JSON is not echoed into the failure: the message is the status's reason. Python's message is the body.",

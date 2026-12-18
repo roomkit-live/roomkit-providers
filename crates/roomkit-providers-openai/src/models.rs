@@ -97,12 +97,11 @@ pub(crate) fn entry(model: &str) -> Option<&'static ModelInfo> {
     catalogue::entry(models(), model)
 }
 
-/// The models the `page` a `GET /models` answered lists, each read by its
-/// id alone, as Python's `list_models` reads it; `None` for a body that is
-/// no such page, which is no listing rather than an empty one.
+/// OpenAI lists IDs. Compatible servers may also publish names, supported
+/// modalities or a deployment-specific limit such as `max_model_len` in vLLM.
 pub(crate) fn listed(page: &[u8]) -> Option<Vec<ModelInfo>> {
     let page: Value = serde_json::from_slice(crate::failure::past_mark(page)).ok()?;
-    catalogue::listed(&page, |id, _| ModelInfo::new(id))
+    catalogue::listed(&page, catalogue::model_card)
 }
 
 /// How the names of the models that take images start, for a model the

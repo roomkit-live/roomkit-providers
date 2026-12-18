@@ -344,7 +344,8 @@ impl PolarGrid {
             serde_json::from_slice(past_mark(&page)).map_err(|error| Failure::malformed(&error))?;
         let page = Listing::deserialize(&page).map_err(|error| failure::unread(&error))?;
         let live = page.data.into_iter().map(|model| {
-            let mut read = ModelInfo::new(model.id.as_str());
+            let mut read =
+                roomkit_providers_client::catalogue::model_card(&model.id, &model.metadata);
             let known = catalogue::entry(&model.id);
             read.capabilities = known
                 .map(|known| known.capabilities.clone())
@@ -391,6 +392,8 @@ struct Listing {
 #[derive(Deserialize)]
 struct Listed {
     id: String,
+    #[serde(flatten)]
+    metadata: Value,
     #[expect(dead_code, reason = "read for the SDK's check: a model is dated")]
     created: i64,
     #[expect(dead_code, reason = "read for the SDK's check: a model has an owner")]
@@ -483,6 +486,25 @@ mod tests {
     use roomkit_providers_client::harness::fake::{Fake, Reply};
 
     use super::*;
+
+    #[tokio::test]
+    async fn listed_models_keep_edge_limits_and_ignore_untrusted_policy_tags() {
+        let body = r#"{"data":[{"id":"future","created":1,"owned_by":"local","root":"future",
+            "max_model_len":8192,"supports_vision":false,"capabilities":["responses_only"]}]}"#;
+        let fake = Fake::serving(vec![Reply::json(200, body)]).await;
+        let mut provider = PolarGrid::new(PolarGridConfig {
+            region: Some("Toronto".to_owned()),
+            ..PolarGridConfig::new("placeholder-not-a-key")
+        })
+        .unwrap();
+        provider.point_at(fake.address);
+        let models = provider.list_models().await.unwrap();
+        assert_eq!(models.len(), 1);
+        assert_eq!(models[0].id, "future");
+        assert_eq!(models[0].context_window, Some(8192));
+        assert_eq!(models[0].supports_vision, Some(false));
+        assert_eq!(models[0].capabilities, Vec::<String>::new());
+    }
 
     async fn connected(region: Option<&str>, router: Vec<Reply>) -> PolarGridRegion {
         let fake = Fake::serving(router).await;

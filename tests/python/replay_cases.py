@@ -892,6 +892,12 @@ def _is_done(
         }
         no_key = bool(replayed.seen) and replays.key_header not in replayed.seen[0].headers
         return case["call"] == "generate" and no_key and _fails(replayed.error, nothing)
+    if kind == "lists":
+        return (
+            case["call"] == "list_models"
+            and replayed.error is None
+            and replayed.given == does["models"]
+        )
     if kind != "answers" or replayed.error is not None:
         return False
     return _answers(does, case["call"], replayed.given)

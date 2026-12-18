@@ -29,6 +29,19 @@ fn provider() -> Result<Mistral, roomkit_ai::ProviderError> {
 }
 ```
 
+## Model discovery
+
+`available_models()` combines the generated RoomKit catalogue with
+[the Mistral 5 supplement](catalog/mistral-5.json). The generated snapshot
+wins on exact ID collisions. Nano and Flash support the short IDs
+`mistral-5-nano` and `mistral-5-flash` and the versioned IDs
+`mistral-5-0-nano` and `mistral-5-0-flash`.
+
+`list_models()` returns the endpoint's IDs, including fine-tunes. It uses
+reported names, context lengths, vision and tool support, then fills gaps
+from the exact local entry. Only the offline catalogue supplies prices and
+reasoning floors.
+
 ## What it sends
 
 - Every generation is asked as a stream, `/v1/chat/completions`, a whole
@@ -41,10 +54,10 @@ fn provider() -> Result<Mistral, roomkit_ai::ProviderError> {
   assistant message with `prefix: false` and each of its calls with its
   `type` and its `index`. The conversation is RoomKit's chat rendering,
   each tool message naming its tool.
-- A turn's reasoning goes as `reasoning_effort`: the turn's effort over the
-  configured one; `none` for a turn that states off, the effort or `high`
-  for one that states on; nothing where nothing is stated, the model
-  deciding.
+- A turn's reasoning effort overrides the configuration. Mistral 5 Nano
+  and Flash take `low`, `high` and `max`. RoomKit maps `none`, `minimal`
+  and `medium` to `low`, and `xhigh` to `high` on these models. An unset
+  effort leaves the model default intact.
 - A response schema goes strict, as `response_format`; one asked beside
   tools is refused before any request. On Mistral's own endpoint, a tool
   name Mistral refuses (a colon, say) fails before any request; behind
@@ -70,7 +83,8 @@ fn provider() -> Result<Mistral, roomkit_ai::ProviderError> {
 The SDK's Azure and Google Cloud clients, embeddings and OCR stay RoomKit's
 Python's for now.
 
-Two cases are named. A listing that fails raises the SDK's own error in
+The listing replays also check the extra metadata returned for hosted
+and custom models. Two other cases are named. A listing that fails raises the SDK's own error in
 Python, which no provider reproduces; this one fails with a
 `ProviderError`. An empty key goes in its header as it is written, as
 Anthropic's provider sends a request's key; Python's HTTP client refuses

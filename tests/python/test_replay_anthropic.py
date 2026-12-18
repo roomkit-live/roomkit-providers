@@ -53,8 +53,8 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
                 ("generate_structured_stream", "named"): 22,
                 ("generate_stream", "as Python"): 5,
                 ("generate_stream", "named"): 1,
-                ("list_models", "as Python"): 9,
-                ("list_models", "named"): 9,
+                ("list_models", "as Python"): 8,
+                ("list_models", "named"): 10,
             },
         )
 
@@ -75,7 +75,7 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
     def test_every_named_case_is_a_case_of_the_fixture(self) -> None:
         names = {case["name"] for case in ANTHROPIC.fixture()["cases"]}
         self.assertEqual(set(ANTHROPIC.named()) - names, set())
-        self.assertEqual(len(ANTHROPIC.named()), 68)
+        self.assertEqual(len(ANTHROPIC.named()), 69)
 
 
 class ReplayRefusesTests(unittest.IsolatedAsyncioTestCase):
