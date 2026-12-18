@@ -34,13 +34,13 @@ roomkit-providers-phonon = { path = "../../crates/roomkit-providers-phonon" }
 roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron", optional = true }
 # RoomKit's core: the request a provider is given, the answer and the events
 # it gives, the failure a call raises. The revision is the providers'.
-roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "f697f190546037699159dca6cc8e08142b231428" }
-roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "f697f190546037699159dca6cc8e08142b231428" }
-roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "f697f190546037699159dca6cc8e08142b231428" }
+roomkit = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "40709e948b9a52b22b3b159143def6a6d2c7c524" }
+roomkit-ai = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "40709e948b9a52b22b3b159143def6a6d2c7c524" }
+roomkit-realtime = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "40709e948b9a52b22b3b159143def6a6d2c7c524" }
 roomkit-providers-fish-audio = { path = "../../crates/roomkit-providers-fish-audio" }
 # The event an email or an SMS provider sends and the result it answers,
 # and the message a webhook brings.
-roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "f697f190546037699159dca6cc8e08142b231428" }
+roomkit-core = { version = "0.3.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "40709e948b9a52b22b3b159143def6a6d2c7c524" }
 # The JSON form those values cross to Python in: the request read, the
 # answer and the events written.
 roomkit-providers-python-forms = { version = "0.1.0-alpha.1", path = "../python-forms" }
