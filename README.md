@@ -15,12 +15,15 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.1.0
+python -m pip install roomkit-providers==0.2.0
 ```
 
 See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md)
 for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
 for release notes.
+
+On macOS, [Apple Vision OCR](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#apple-vision-ocr)
+reads text and its location from selected video frames on the device.
 
 For [Gemini Live voice in Python](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#gemini-live-voice),
 import `GeminiLiveConfig` and `GeminiLiveProvider` from `roomkit_providers.realtime.gemini`.

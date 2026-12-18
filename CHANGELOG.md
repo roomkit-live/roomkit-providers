@@ -4,20 +4,42 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
-- Gradium now synthesizes two or three speakers together from a script or a stream of lines. Request a WAV, a streaming mix, or speaker tracks and timed words.
-- After a connection drops, Realtime gives pending callbacks up to five seconds to finish, even when the queue is full. A failed reconnect no longer triggers a second cancellation for the same socket.
-- OpenAI Realtime redacts API keys echoed in server errors. OpenAI Realtime and Fish Audio now close the WebSocket cleanly when the server rejects the initial session update.
-- Python Realtime preserves provider errors in order behind queued audio. When a burst exhausts the error reserve, applications receive `notification_overflow` and still receive the final disconnect error.
+## 0.2.0 — 2026-12-18
 
-- The Rust `room_media_recorder` example captures the microphone and webcam in one room and verifies both streams in the finished MP4.
+### Python and Rust
 
-- Rust's `FfmpegMediaRecorder` records audio, video and shared screens on a common clock and protects the finished room recording on stop or shutdown.
-- Rust's `FfmpegVideoRecorder` writes one MP4 per video session, supports NVENC with automatic CPU fallback and applies the configured recording cipher on close.
+- [Apple Vision OCR](guide/python.md#apple-vision-ocr) reads selected RGB frames
+  locally on macOS. It returns the text, confidence scores and pixel coordinates
+  for each block. The Python adapter shares the Rust session and requires the
+  Xcode command line tools.
+- Realtime sessions stop reading when the callback queue fills. If another
+  event waits 20 seconds for a slot, the session reports `connection_closed`.
+  Pending callbacks have up to five seconds to drain on disconnect. A failed
+  reconnect no longer cancels the same tool twice.
+- Gemini Live retains the latest 500 microphone blocks and up to 64 other
+  commands during reconnection. Excess commands return an explicit error.
+- OpenAI Realtime redacts API keys echoed in server errors. OpenAI Realtime
+  and Fish Audio close rejected WebSocket sessions cleanly.
+- Python Realtime delivers provider errors in order behind queued audio.
+  A burst that exhausts the error reserve produces `notification_overflow`
+  while preserving the final disconnect error.
+- Managed llama.cpp chat opens a fresh connection for each request so a tool
+  result can follow a closing stream immediately.
 
-- The new Rust crate `roomkit-providers-ffmpeg` decodes H.264, VP8, VP9 and AV1 per session, scales raw frames and encodes outbound H.264 NAL units in process.
-- The Rust voice example now answers questions about the number of people in view and recent increases with `--webcam-people`. Local YOLO26n detections stay silent until the caller asks.
-- Managed llama.cpp chat opens a fresh connection for each request so a tool result can follow a closing stream immediately.
-- The Rust webcam example can detect, track and blur faces locally with YuNet. Use `--detector yunet --model PATH --track --blur-faces` to see the processed video.
+### Rust workspace
+
+- Gradium synthesizes two or three speakers from a script or streamed lines.
+  Request a WAV, a streaming mix, or speaker tracks and timed words.
+- `roomkit-providers-ffmpeg` decodes H.264, VP8, VP9 and AV1, scales raw frames
+  and encodes H.264 in process. `FfmpegVideoRecorder` writes an MP4 per video
+  session with optional NVENC, CPU fallback and recording encryption.
+- `FfmpegMediaRecorder` records audio, video and shared screens on a common
+  clock. The `room_media_recorder` example verifies both streams in the MP4.
+- The webcam example supports local face tracking and blurring with YuNet.
+  The voice example answers questions about how many people are in view
+  with `--webcam-people`.
+- Concurrent PostgreSQL initializations on cloned stores preserve the first
+  installed connection pool and its query cancellation settings.
 
 ## 0.1.0 — 2026-12-17
 

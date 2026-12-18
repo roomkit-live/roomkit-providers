@@ -12,7 +12,7 @@ on Apple Silicon. Installation includes RoomKit, NumPy for audio levels and
 the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.1.0
+python -m pip install roomkit-providers==0.2.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -32,6 +32,31 @@ installation supports text messages, contact lookup and individual voice calls.
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
+
+## Apple Vision OCR
+
+On macOS, install the Xcode command line tools for `xcrun swift`. Apple Vision
+recognizes text locally. Pass a RoomKit `VideoFrame` with codec `raw_rgb24`
+and three packed bytes per pixel. Reuse one provider across selected frames.
+
+```python
+from roomkit_providers.vision.apple import AppleVisionOCR
+
+
+async def read_frames(frames):
+    ocr = AppleVisionOCR()
+    try:
+        await ocr.warmup()
+        async for frame in frames:
+            result = await ocr.analyze_frame(frame)
+            print(result.text, result.metadata["blocks"])
+    finally:
+        await ocr.close()
+```
+
+Each block includes `text`, `confidence` and `rect` as
+`[x, y, width, height]` in pixels from the top-left corner.
+`result.metadata["sequence"]` identifies the input frame.
 
 ## Gemini Live voice
 
@@ -557,7 +582,7 @@ types independently of speech recognition or a chat model.
 
 ## Fish Audio Realtime
 
-Build and install the wheel from this checkout for the hosted `realtime-1-mini`
+The Python package includes the hosted Fish Audio `realtime-1-mini`
 provider. With a RoomKit realtime transport available as `transport`, create
 the channel and register it with your room.
 
