@@ -5775,6 +5775,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-meta"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "hound",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-core",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "roomkit-providers-openai",
+ "roomkit-realtime",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "url",
+]
+
+[[package]]
 name = "roomkit-providers-mistral"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -5909,6 +5932,7 @@ dependencies = [
  "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
  "roomkit-providers-messenger",
+ "roomkit-providers-meta",
  "roomkit-providers-mistral",
  "roomkit-providers-mlx",
  "roomkit-providers-mlx-audio",

@@ -9,8 +9,10 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from roomkit.providers.ai import CutArguments
+from roomkit.providers.ai.base import ModelInfo
 from roomkit.voice import VoiceSession, VoiceSessionState
 from roomkit.voice.realtime import RealtimeVoiceProvider, VoiceInjectionResult
+from roomkit.voice.voices import VoiceInfo
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
@@ -45,6 +47,7 @@ class Provider[C: Config](RealtimeVoiceProvider):
             own._vendor, config.model_dump_json(), getattr(config, own._key, None)
         )
         self._name, self._model, self._full_duplex = self._factory.info()
+        self._integrator, self._tools, self._reconfigure = self._factory.capabilities()
         self._calls: dict[str, _Call] = {}
 
     @property
@@ -58,6 +61,28 @@ class Provider[C: Config](RealtimeVoiceProvider):
     @property
     def full_duplex(self) -> bool:
         return self._full_duplex
+
+    @property
+    def supports_integrator_delegation(self) -> bool:
+        return self._integrator
+
+    @property
+    def supports_tools(self) -> bool:
+        return self._tools
+
+    @property
+    def supports_mid_session_reconfigure(self) -> bool:
+        return self._reconfigure
+
+    @classmethod
+    def available_voices(cls) -> list[VoiceInfo]:
+        catalog = _native._RealtimeProvider.catalog(cls._configured_by._vendor, True)
+        return [VoiceInfo.model_validate(row) for row in json.loads(catalog)]
+
+    @classmethod
+    def available_models(cls) -> list[ModelInfo]:
+        catalog = _native._RealtimeProvider.catalog(cls._configured_by._vendor, False)
+        return [ModelInfo.model_validate(row) for row in json.loads(catalog)]
 
     def _current(self, session: VoiceSession) -> _Call | None:
         _process.enter()
@@ -131,6 +156,8 @@ class Provider[C: Config](RealtimeVoiceProvider):
                     await self._fire(self._error_callbacks, session, code, message, label="error")
                 elif kind == "usage":
                     self._usage(session, args[0])
+                elif kind == "delegation":
+                    await self._fire(self._delegation_callbacks, session, *args, label=kind)
                 elif kind == "tool":
                     cid, name, data, cut = args
                     self._book_tool_call(session, cid)
@@ -216,6 +243,15 @@ class Provider[C: Config](RealtimeVoiceProvider):
             raise RuntimeError("Voice session is not connected")
         with failing_as_roomkit():
             await call.native.image(image_data, mime_type, prompt, silent)
+
+    async def submit_delegation_output(
+        self, session: VoiceSession, delegation_id: str, text: str, *, spoken: bool
+    ) -> None:
+        if not self.supports_integrator_delegation:
+            raise NotImplementedError(f"{self.name} does not accept delegation outputs")
+        if call := self._current(session):
+            with failing_as_roomkit():
+                await call.native.delegation_output(delegation_id, text, spoken)
 
     async def submit_tool_result(self, session: VoiceSession, call_id: str, result: str) -> None:
         await self._submit(session, call_id, result, is_error=False)

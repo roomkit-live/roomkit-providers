@@ -13,6 +13,7 @@ struct Config {
 }
 
 impl RealtimeVendor for FishAudio {
+    type Provider = FishAudioRealtimeProvider;
     const NAME: &'static str = "fish_audio";
 
     fn configure(json: &str, key: Option<String>) -> Result<Factory, String> {

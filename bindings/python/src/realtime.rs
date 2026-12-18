@@ -30,12 +30,14 @@ type Backend = Arc<dyn RealtimeVoiceProvider>;
 pub(crate) type Factory = Box<dyn Fn() -> Result<Backend, ChannelError> + Send + Sync>;
 
 pub(crate) trait RealtimeVendor {
+    type Provider: RealtimeVoiceProvider;
     const NAME: &'static str;
     fn configure(json: &str, key: Option<String>) -> Result<Factory, String>;
 }
 
 pub(crate) struct RealtimeEntry {
     name: &'static str,
+    catalog: fn(bool) -> String,
     configure: fn(&str, Option<String>) -> Result<Factory, String>,
 }
 
@@ -44,6 +46,13 @@ impl RealtimeEntry {
         Self {
             name: V::NAME,
             configure: V::configure,
+            catalog: |voices| {
+                if voices {
+                    json!(V::Provider::available_voices()).to_string()
+                } else {
+                    json!(V::Provider::available_models()).to_string()
+                }
+            },
         }
     }
 }
@@ -62,6 +71,7 @@ pub(super) struct Provider {
     name: String,
     model: String,
     full_duplex: bool,
+    capabilities: (bool, bool, bool),
 }
 
 #[pymethods]
@@ -81,6 +91,11 @@ impl Provider {
                 name: provider.name().to_owned(),
                 model: provider.model_name().to_owned(),
                 full_duplex: provider.full_duplex(),
+                capabilities: (
+                    provider.supports_integrator_delegation(),
+                    provider.supports_tools(),
+                    provider.supports_mid_session_reconfigure(),
+                ),
             })
         })
     }
@@ -88,6 +103,21 @@ impl Provider {
     fn info(&self) -> PyResult<(String, String, bool)> {
         fork::ensure_unforked()?;
         Ok((self.name.clone(), self.model.clone(), self.full_duplex))
+    }
+
+    #[staticmethod]
+    fn catalog(vendor: &str, voices: bool) -> PyResult<String> {
+        fork::ensure_unforked()?;
+        let entry = crate::vendors::REALTIME_VENDORS
+            .iter()
+            .find(|entry| entry.name == vendor)
+            .ok_or_else(|| invalid("unknown realtime voice provider"))?;
+        Ok((entry.catalog)(voices))
+    }
+
+    fn capabilities(&self) -> PyResult<(bool, bool, bool)> {
+        fork::ensure_unforked()?;
+        Ok(self.capabilities)
     }
 
     fn session(
@@ -222,6 +252,22 @@ impl Session {
                 .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
         })
     }
+    fn delegation_output<'py>(
+        &self,
+        py: Python<'py>,
+        id: String,
+        text: String,
+        spoken: bool,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let call = self.call()?;
+        runtime::call(py, &self.name, async move {
+            call.provider
+                .submit_delegation_output(&call.voice, &id, &text, spoken)
+                .await
+                .map_err(|e| Failure::refused(&e.to_string(), call.provider.name()))
+        })
+    }
+
     fn result<'py>(
         &self,
         py: Python<'py>,

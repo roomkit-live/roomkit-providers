@@ -51,6 +51,7 @@ mod llamacpp;
 mod llamacpp_classifiers;
 mod meta;
 mod meta_image;
+mod meta_realtime;
 mod minimax;
 mod mistral;
 mod mlx_audio_stt;
@@ -188,6 +189,7 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
 pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),
+    RealtimeEntry::of::<meta_realtime::Meta>(),
 ];
 
 /// Local vision providers available to the Python video pipeline.

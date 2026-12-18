@@ -37,6 +37,9 @@ fn ready(mode: &str) -> &'static str {
         "--local-mock" | "--local-replay-mock" => {
             "Offline microphone echo ready. Speak into the microphone. Press Ctrl-C to hang up."
         }
+        "--local-meta" => {
+            "Muse Realtime Voice is ready. Speak into the microphone. Press Ctrl-C to hang up."
+        }
         "--local-gemini" => {
             "Gemini Live is ready. Speak into the microphone. Press Ctrl-C to hang up."
         }

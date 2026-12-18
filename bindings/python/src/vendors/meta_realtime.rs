@@ -1,0 +1,20 @@
+//! Meta Model API speech-to-speech factory. Keep the credential out of JSON.
+use crate::realtime::{Factory, RealtimeVendor};
+use roomkit_providers_meta::{MetaRealtimeConfig, MetaRealtimeProvider};
+use std::sync::Arc;
+
+pub(super) struct Meta;
+
+impl RealtimeVendor for Meta {
+    type Provider = MetaRealtimeProvider;
+    const NAME: &'static str = "meta";
+
+    fn configure(json: &str, key: Option<String>) -> Result<Factory, String> {
+        let mut config: MetaRealtimeConfig =
+            serde_json::from_str(json).map_err(|_| "invalid Muse Realtime Voice configuration")?;
+        config.api_key = key.unwrap_or_default();
+        Ok(Box::new(move || {
+            Ok(Arc::new(MetaRealtimeProvider::new(config.clone())?))
+        }))
+    }
+}

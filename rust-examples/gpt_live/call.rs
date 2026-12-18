@@ -6,6 +6,7 @@ use roomkit::{
 };
 use roomkit_providers_fish_audio::{FishAudioRealtimeConfig, FishAudioRealtimeProvider};
 use roomkit_providers_gemini::live::{GeminiLiveConfig, GeminiLiveProvider};
+use roomkit_providers_meta::{MetaRealtimeConfig, MetaRealtimeProvider};
 use roomkit_providers_openai::live::{OpenAILiveProvider, OpenAiLiveConfig};
 use roomkit_realtime::{RealtimeVoiceChannel, RealtimeVoiceChannelOptions, RealtimeVoiceProvider};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use std::sync::Arc;
 pub(super) enum ProviderConfig {
     OpenAI(Box<OpenAiLiveConfig>),
     Gemini(GeminiLiveConfig),
+    Meta(MetaRealtimeConfig),
     Fish(FishAudioRealtimeConfig),
 }
 
@@ -26,6 +28,15 @@ pub(super) async fn room(
     let id = ChannelId::new("voice")?;
     let provider: Arc<dyn RealtimeVoiceProvider> = match config {
         ProviderConfig::OpenAI(config) => Arc::new(OpenAILiveProvider::new(*config)?),
+        ProviderConfig::Meta(config) => {
+            options.input_sample_rate = 24_000;
+            options.output_sample_rate = 24_000;
+            options.voice = std::env::var("META_REALTIME_VOICE").ok();
+            options.system_prompt = std::env::var("SYSTEM_PROMPT")
+                .ok()
+                .or(options.system_prompt);
+            Arc::new(MetaRealtimeProvider::new(config)?)
+        }
         ProviderConfig::Fish(config) => {
             options.voice = super::fish::voice();
             options.system_prompt = std::env::var("SYSTEM_PROMPT").ok();

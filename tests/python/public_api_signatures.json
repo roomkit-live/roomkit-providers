@@ -824,6 +824,8 @@
   "roomkit_providers.realtime.fish_audio.FishAudioRealtimeProvider": {
     "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
     "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "available_voices": ["classmethod"],
     "close": ["async def"],
     "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
     "disconnect": ["async def", "session"],
@@ -837,8 +839,12 @@
     "reconfigure": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "provider_config=None"],
     "send_activity_end": ["async def", "session"],
     "send_audio": ["async def", "session", "audio"],
+    "submit_delegation_output": ["async def", "session", "delegation_id", "text", "*", "spoken"],
     "submit_tool_error": ["async def", "session", "call_id", "result"],
-    "submit_tool_result": ["async def", "session", "call_id", "result"]
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "supports_integrator_delegation": ["property"],
+    "supports_mid_session_reconfigure": ["property"],
+    "supports_tools": ["property"]
   },
   "roomkit_providers.realtime.gemini.GeminiLiveConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
@@ -848,6 +854,8 @@
   "roomkit_providers.realtime.gemini.GeminiLiveProvider": {
     "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
     "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "available_voices": ["classmethod"],
     "close": ["async def"],
     "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
     "disconnect": ["async def", "session"],
@@ -861,8 +869,42 @@
     "reconfigure": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "provider_config=None"],
     "send_activity_end": ["async def", "session"],
     "send_audio": ["async def", "session", "audio"],
+    "submit_delegation_output": ["async def", "session", "delegation_id", "text", "*", "spoken"],
     "submit_tool_error": ["async def", "session", "call_id", "result"],
-    "submit_tool_result": ["async def", "session", "call_id", "result"]
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "supports_integrator_delegation": ["property"],
+    "supports_mid_session_reconfigure": ["property"],
+    "supports_tools": ["property"]
+  },
+  "roomkit_providers.realtime.meta.MetaRealtimeConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='muse-realtime-voice-1.0'", "base_url='wss://api.meta.ai/v1/voice/realtime'", "endpointing_delay_ms=600", "max_output_tokens=None", "delegation='DISABLED'", "delegation_instructions=None", "responses_model='muse-ember-1.1'", "web_search=False"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.realtime.meta.MetaRealtimeProvider": {
+    "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
+    "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
+    "disconnect": ["async def", "session"],
+    "full_duplex": ["property"],
+    "inject_image": ["async def", "session", "image_data", "mime_type='image/png'", "*", "prompt=''", "silent=False"],
+    "inject_text": ["async def", "session", "text", "*", "role='user'", "silent=False"],
+    "interrupt": ["async def", "session"],
+    "is_responding": ["def", "session_id"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "reconfigure": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "provider_config=None"],
+    "send_activity_end": ["async def", "session"],
+    "send_audio": ["async def", "session", "audio"],
+    "submit_delegation_output": ["async def", "session", "delegation_id", "text", "*", "spoken"],
+    "submit_tool_error": ["async def", "session", "call_id", "result"],
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "supports_integrator_delegation": ["property"],
+    "supports_mid_session_reconfigure": ["property"],
+    "supports_tools": ["property"]
   },
   "roomkit_providers.sms.extract_sms_meta": {
     "__call__": ["def", "provider", "payload"]

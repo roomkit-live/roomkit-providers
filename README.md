@@ -445,7 +445,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
 | [`crates/roomkit-providers-nemotron`](crates/roomkit-providers-nemotron/README.md) | Local Nemotron 3 streaming speaker activity and Parakeet per-speaker STT on CPU |
 | [`crates/roomkit-providers-livekit`](crates/roomkit-providers-livekit/README.md) | LiveKit conference rooms, participant access, moderation, subscriptions and interruptible bot audio. |
-| [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization and WAV transcription |
+| [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization, WAV transcription and Muse Realtime Voice |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
@@ -511,6 +511,19 @@ FISH_LANGUAGE=fr-CA cargo run --locked -p roomkit-providers-examples --example g
 Open <http://127.0.0.1:8788/>, wear headphones and select **Start conversation**.
 Select **Hang up** to end the billable session. The [Fish Audio guide](crates/roomkit-providers-fish-audio/README.md)
 covers voice selection, interruptions and headset examples with RoomKit tools in Rust and Python.
+
+## Try Muse Realtime Voice
+
+Set `META_API_KEY` in the server environment, then run the following command
+and open <http://127.0.0.1:8787/>. Select **Hang up** to stop billing.
+
+```sh
+META_REALTIME_VOICE=cedar cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-meta
+```
+
+The [Meta guide](crates/roomkit-providers-meta/README.md#muse-realtime-voice)
+covers 24 kHz audio and turn detection. The [Python example](examples/meta_realtime.py)
+demonstrates both RoomKit and hosted reasoning with an application tool.
 
 ## Try a Gemini Live or GPT-Live voice conversation
 

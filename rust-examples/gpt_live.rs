@@ -1,5 +1,5 @@
 //! Run with no arguments to check two offline audio exchanges, or use
-//! `--serve`, `--serve-gemini` or `--serve-fish` for a browser conversation.
+//! `--serve`, `--serve-meta`, `--serve-gemini` or `--serve-fish` for a browser conversation.
 #![expect(
     clippy::print_stdout,
     clippy::print_stderr,
@@ -54,6 +54,8 @@ async fn main() -> Result<(), ChannelError> {
             if matches!(
                 mode.as_str(),
                 "--serve"
+                    | "--serve-meta"
+                    | "--local-meta"
                     | "--serve-gemini"
                     | "--serve-fish"
                     | "--local-gemini"
@@ -68,7 +70,7 @@ async fn main() -> Result<(), ChannelError> {
             mode
         }
         _ => {
-            return Err("usage: gpt_live [--serve | --serve-fish | --serve-gemini | --serve-mock | --local | --local-gemini | --local-mock | --local-orders | --local-replay | --local-replay-mock]".into());
+            return Err("usage: gpt_live [--serve | --serve-meta | --local-meta | --serve-fish | --serve-gemini | --serve-mock | --local | --local-gemini | --local-mock | --local-orders | --local-replay | --local-replay-mock]".into());
         }
     };
     #[cfg(not(feature = "local-audio"))]
@@ -90,6 +92,10 @@ async fn main() -> Result<(), ChannelError> {
         call::ProviderConfig::OpenAI(Box::new(config))
     } else if mode == "--serve-fish" {
         call::ProviderConfig::Fish(fish::config()?)
+    } else if mode.ends_with("-meta") {
+        let key =
+            env::var("META_API_KEY").map_err(|_| "set META_API_KEY in the server environment")?;
+        call::ProviderConfig::Meta(roomkit_providers_meta::MetaRealtimeConfig::new(key))
     } else if mode.ends_with("-gemini") {
         call::ProviderConfig::Gemini(call::gemini_config()?)
     } else {

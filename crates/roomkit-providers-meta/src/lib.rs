@@ -1,5 +1,7 @@
-//! Meta Muse providers for conversation, images and speech recognition.
-//! Chat and images share the OpenAI-compatible transport. Speech uses Meta's ASR API.
+//! Meta Muse providers for conversation, images, speech recognition and realtime voice.
+//! Voice Transcribe and Realtime Voice use separate WebSocket protocols.
+pub mod realtime;
+pub use realtime::{MetaDelegation, MetaRealtimeConfig, MetaRealtimeProvider};
 pub use roomkit_providers_openai::{Meta, MetaConfig, MetaImage, MetaImageConfig};
 
 mod audio;

@@ -142,6 +142,11 @@ pub(super) fn subscribe(p: &dyn RealtimeVoiceProvider) -> Arc<Notifications> {
         role,
         done
     ]));
+    callback!(on_delegation, |id, target| json!([
+        "delegation",
+        id,
+        target
+    ]));
     callback!(on_usage, |usage| json!(["usage", usage]));
     callback!(on_tool_call_cancelled, |ids| json!(["cancelled", ids]));
     callback!(on_tool_call, |id, name, args| match args {

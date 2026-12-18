@@ -94,6 +94,8 @@ async fn page(State(site): State<Site>) -> impl IntoResponse {
         "Offline microphone echo"
     } else if matches!(site.config, ProviderConfig::Fish(_)) {
         "Fish Audio Realtime voice"
+    } else if matches!(site.config, ProviderConfig::Meta(_)) {
+        "Muse Realtime Voice"
     } else if duplex {
         "Gemini Live Duplex 1"
     } else if matches!(site.config, ProviderConfig::Gemini(_)) {
@@ -141,12 +143,21 @@ async fn conversation(
     )
     .await?;
     let handle = Arc::new(WebSocketConnection::new(socket, headers));
+    // capture.js sends 16 kHz, voice.js plays 24 kHz. Let RoomKit resample
+    // microphone frames for providers like Muse that require 24 kHz input.
+    let mut start = StartSessionOptions::default();
+    start
+        .metadata
+        .insert("transport_sample_rate".into(), 16_000.into());
+    start
+        .metadata
+        .insert("transport_output_sample_rate".into(), 24_000.into());
     let result = channel
         .start_session(
             room,
             ParticipantId::new("listener")?,
             Arc::clone(&handle),
-            StartSessionOptions::default(),
+            start,
         )
         .await;
     if let Ok(session) = &result {

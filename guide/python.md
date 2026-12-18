@@ -58,6 +58,51 @@ Each block includes `text`, `confidence` and `rect` as
 `[x, y, width, height]` in pixels from the top-left corner.
 `result.metadata["sequence"]` identifies the input frame.
 
+## Muse Realtime Voice
+
+Set `META_API_KEY` in the server environment. This example takes a RoomKit
+transport and uses the French voice `cedar`. The model expects 24 kHz mono
+PCM16 in both directions. Close the session promptly because connected time
+is billable even during pauses.
+
+```python
+import os
+from roomkit import RealtimeVoiceChannel
+from roomkit_providers.realtime.meta import MetaRealtimeConfig, MetaRealtimeProvider
+
+
+def voice_channel(transport):
+    config = MetaRealtimeConfig(api_key=os.environ["META_API_KEY"])
+    return RealtimeVoiceChannel(
+        "voice",
+        provider=MetaRealtimeProvider(config),
+        transport=transport,
+        input_sample_rate=24000,
+        output_sample_rate=24000,
+        voice="cedar",
+    )
+```
+
+Run the [microphone demo](../examples/meta_realtime.py) from the repository root
+and ask when the Montreal shop closes. Both modes use the same local tool.
+
+```sh
+uv run --with 'roomkit[local-audio,webrtc-aec]' python examples/meta_realtime.py
+uv run --with 'roomkit[local-audio,webrtc-aec]' python examples/meta_realtime.py --hosted
+```
+
+The first command uses `delegation="CLIENT"` with a RoomKit
+`AIProviderReasoningBackend`. Substitute any RoomKit AI provider there.
+The second uses `delegation="RESPONSES"` for hosted reasoning. Both examples
+need access to Muse Ember and end after two minutes or on Ctrl+C. See
+[the Meta provider guide](../crates/roomkit-providers-meta/README.md#reasoning-and-tools)
+for session settings and tool behavior.
+
+WebRTC AEC3 uses the speaker output to cancel echo while keeping the microphone
+open for interruptions. If Muse still hears itself, add `--half-duplex` to mute
+the microphone during playback. The demo also uses this mode when the optional
+echo canceller is unavailable.
+
 ## Gemini Live voice
 
 Use the same provider for both models. Set `GEMINI_API_KEY` on the server.

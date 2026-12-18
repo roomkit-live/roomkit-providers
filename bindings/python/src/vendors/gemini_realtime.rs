@@ -12,6 +12,7 @@ struct Config {
 }
 
 impl RealtimeVendor for Gemini {
+    type Provider = GeminiLiveProvider;
     const NAME: &'static str = "gemini";
 
     fn configure(json: &str, key: Option<String>) -> Result<Factory, String> {

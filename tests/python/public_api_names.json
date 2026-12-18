@@ -194,6 +194,10 @@
     "GeminiLiveConfig",
     "GeminiLiveProvider"
   ],
+  "roomkit_providers.realtime.meta": [
+    "MetaRealtimeConfig",
+    "MetaRealtimeProvider"
+  ],
   "roomkit_providers.sms": [
     "extract_sms_meta"
   ],
