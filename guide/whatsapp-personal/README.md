@@ -26,7 +26,7 @@ runs can use `--locked --offline`. The tests need no credentials, QR code,
 microphone or real recipient.
 
 In [offline.rs](offline.rs), a RoomKit room uses a scripted model and the
-[roomkit-tools adapters](https://github.com/roomkit-live/roomkit-tools/blob/4f0c09cdc379764fba8ac8daa007af9bbbb01cd6/adapters/roomkit/src/telephony.rs).
+[roomkit-tools adapters](https://github.com/roomkit-live/roomkit-tools/blob/12dfebb7efa81f451e04f7756df70b08a05afefd/adapters/roomkit/src/telephony.rs).
 The SDK's [in-memory test server](https://github.com/oxidezap/whatsapp-rust/blob/7b0ba6296c61fd781ca1eba48f04b955132fd44c/src/test_support/call.rs#L78-L105)
 gives the WhatsApp client two synthetic devices and a preloaded mapping
 between a phone number and a WhatsApp identifier.
@@ -136,15 +136,15 @@ on a real handset.
 A native Rust application could share an `Arc<Client>` for messaging and
 calls on the same account. Implement `roomkit::voice::VoiceBackend` following
 the [WebRTC backend](../../crates/roomkit-providers-webrtc/src/lib.rs).
-The host would implement [TelephonyBackend](https://github.com/roomkit-live/roomkit-tools/blob/4f0c09cdc379764fba8ac8daa007af9bbbb01cd6/crates/roomkit-tools-telephony/src/lib.rs)
+The host would implement [TelephonyBackend](https://github.com/roomkit-live/roomkit-tools/blob/12dfebb7efa81f451e04f7756df70b08a05afefd/crates/roomkit-tools-telephony/src/lib.rs)
 and own the contacts, approval, call registry, agent mission and report.
 
 The [text binding](python.md#text-in-roomkit)
 preserves the split between the Python [neonize source](https://github.com/roomkit-live/roomkit/blob/1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f/src/roomkit/sources/neonize.py)
 and [outbound provider](https://github.com/roomkit-live/roomkit/blob/1e5dfe1194a4d86854fd40febfc3ab7cd8ac7d4f/src/roomkit/providers/whatsapp/personal.py).
-The Rust core already covers [direct and group routing](https://github.com/roomkit-live/roomkit-rs/blob/2a58f6009bebea143b45ccd1486875e5cee7b1ef/crates/roomkit/tests/routing.rs#L1181-L1210)
+The Rust core already covers [direct and group routing](https://github.com/roomkit-live/roomkit-rs/blob/94387b80aa5d3118400e2b6ce460ac549dc89955/crates/roomkit/tests/routing.rs#L1181-L1210)
 for `WHATSAPP_PERSONAL`. A native Rust port would need a `WhatsAppProvider` trait,
-a [TransportProvider](https://github.com/roomkit-live/roomkit-rs/blob/2a58f6009bebea143b45ccd1486875e5cee7b1ef/crates/roomkit/src/transport/provider.rs)
+a [TransportProvider](https://github.com/roomkit-live/roomkit-rs/blob/94387b80aa5d3118400e2b6ce460ac549dc89955/crates/roomkit/src/transport/provider.rs)
 constructor, a channel factory and a `SourceProvider` using `EmitCallback::emit`.
 Preserve message IDs, filter echoes, keep `@lid` for unknown numbers and
 use `group_jid` for group replies. Replay the Python text, media, voice
