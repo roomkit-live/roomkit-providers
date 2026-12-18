@@ -11,6 +11,21 @@ Add `--track` to follow individual boxes. Show one cup and then a second cup whi
 For [local face detection](../roomkit-providers-object-detection/README.md#detect-and-blur-faces), use `--detector yunet --model PATH --track`.
 Add `--blur-faces` to blur the processed channel frames, including those sent to media taps. This requires analysis of every frame. An undetected face can remain visible.
 
+## Mask a detected category
+
+```sh
+cargo run --release -p roomkit-providers-local-video --example webcam -- \
+  --detector yolo26 --model /path/to/yolo26n.onnx \
+  --censor person --watermark 'TEST {timestamp} #{frame}'
+```
+
+Enter the frame to see the entire preview turn black. The watermark stays
+visible. Leave the frame to restore the image once the label clears.
+With `--censor` the detector defaults to every frame. Sampling less frequently
+can delay masking, and missed detections can leave people visible.
+Use `--watermark TEXT` alone to skip detection. Both options use the
+[overlay provider](../roomkit-providers-overlay/README.md#mask-frames-and-add-a-watermark).
+
 ## Try a camera
 
 On Linux the capture build needs libclang and the Video4Linux headers.

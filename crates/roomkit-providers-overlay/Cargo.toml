@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 swash.workspace = true
 fontdb.workspace = true
+jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 image = { workspace = true, features = ["png"] }
 roomkit.workspace = true
 serde_json.workspace = true

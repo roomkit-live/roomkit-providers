@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust adds `CensorVideoFilter` and `WatermarkFilter`. The webcam example accepts `--censor LABEL` and `--watermark TEXT`.
+
 - Rust gains native text, image and table overlays. The room recorder example can preview and record live subtitles from local speech recognition.
 - [Muse Realtime Voice](crates/roomkit-providers-meta/README.md#muse-realtime-voice)
   supports 24 kHz speech-to-speech calls in Rust and Python, with transcripts,

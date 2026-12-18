@@ -133,5 +133,5 @@ impl Patch {
     reason = "A weighted average of two bytes is in the byte range"
 )]
 fn blend(dst: u8, src: u8, alpha: f64) -> u8 {
-    (f64::from(src) * alpha + f64::from(dst) * (1.0 - alpha)) as u8
+    (f64::from(dst) + (f64::from(src) - f64::from(dst)) * alpha) as u8
 }

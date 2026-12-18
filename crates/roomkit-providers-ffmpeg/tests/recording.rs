@@ -47,6 +47,18 @@ fn frame(width: u32, height: u32) -> VideoFrame {
 }
 
 fn check_mp4(path: &Path, width: u32, height: u32, count: usize) -> Result<(), ChannelError> {
+    check_mp4_pixels(path, width, height, count, |image| {
+        assert!(image.data(2)[0] > 170, "expected red chroma");
+    })
+}
+
+fn check_mp4_pixels(
+    path: &Path,
+    width: u32,
+    height: u32,
+    count: usize,
+    check: impl Fn(&av::frame::Video),
+) -> Result<(), ChannelError> {
     let mut input = av::format::input(path)?;
     assert_eq!(input.nb_streams(), 1);
     let stream = input.stream(0).unwrap();
@@ -66,7 +78,7 @@ fn check_mp4(path: &Path, width: u32, height: u32, count: usize) -> Result<(), C
         let mut image = av::frame::Video::empty();
         while decoder.receive_frame(&mut image).is_ok() {
             times.push(image.pts().unwrap());
-            assert!(image.data(2)[0] > 170, "expected red chroma");
+            check(&image);
         }
     };
     for (_, packet) in input.packets() {

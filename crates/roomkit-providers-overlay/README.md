@@ -4,6 +4,50 @@ The Rust provider supplies three native renderers for the RoomKit RGB24
 filter. Text and table rendering require a system font with Latin glyphs
 such as `DejaVu Sans`. PNG and JPEG data are decoded in memory.
 
+## Mask frames and add a watermark
+
+Place the detector first. The censor replaces the entire frame with black
+RGB24 pixels when a blocked label appears. Adding the watermark last keeps it
+visible on masked frames. The filters preserve the frame sequence, time and
+metadata. Media taps and the video recorder receive the processed frames.
+
+```rust
+use roomkit::{ChannelError, video::{VideoFilterProvider, VideoPipelineConfig}};
+use roomkit_providers_overlay::{
+    CensorVideoFilter, CensorVideoFilterOptions, WatermarkFilter, WatermarkFilterOptions,
+};
+use std::sync::Arc;
+
+fn pipeline(detector: Arc<dyn VideoFilterProvider>) -> Result<VideoPipelineConfig, ChannelError> {
+    let censor = CensorVideoFilter::new(["person".into()].into(), CensorVideoFilterOptions {
+        grace_frames: 3,
+        ..Default::default()
+    });
+    let mark = WatermarkFilter::new(WatermarkFilterOptions {
+        text: "CAMERA {timestamp} #{frame}".into(),
+        ..Default::default()
+    })?;
+    Ok(VideoPipelineConfig {
+        filters: vec![detector, Arc::new(censor), Arc::new(mark)],
+        ..Default::default()
+    })
+}
+```
+
+Labels in `FilterContext` match case-insensitively. With `grace_frames: 3`,
+each camera stays black for three further frames after the label clears.
+The default is zero. Resetting a session clears its counter. An upstream
+detector or a vision result must supply the labels. Frames before detection
+and missed detections can remain visible. This filter alone cannot guarantee
+privacy.
+
+The watermark also works on its own. It draws on `raw_rgb24` frames and
+passes other codecs through unchanged. The default is white `RECORDING` on
+black at `top-right`. Other positions are `top-left`, `bottom-left`,
+`bottom-right` and `center`. Set `color` and `bg_color` in RGB order or use
+`bg_color: None` for transparency. The template substitutes local clock time
+(HH:MM:SS) for `{timestamp}` and the frame sequence number for `{frame}`.
+
 ## Live subtitles
 
 Use a dedicated filter per room. Setting `room_id` selects transcription

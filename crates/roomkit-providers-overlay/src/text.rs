@@ -11,6 +11,13 @@ use swash::{
     scale::{Render, ScaleContext, Source, image::Image},
 };
 
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub(super) enum Kind {
+    Plain,
+    Rich,
+    Watermark,
+}
+
 fn color(
     layer: &Overlay,
     key: &str,
@@ -233,7 +240,7 @@ impl Layout<'_> {
 pub(super) fn render(
     font: &Typeface,
     layer: &Overlay,
-    rich: bool,
+    kind: Kind,
     frame: (u32, u32),
 ) -> Result<Option<Patch>, ChannelError> {
     let OverlayContent::Text(content) = &layer.content else {
@@ -245,6 +252,7 @@ pub(super) fn render(
     if content.len() > 65536 {
         return Err("oversized text overlay".into());
     }
+    let rich = kind == Kind::Rich;
     let height = if rich {
         size(layer, "font_size", 16)? as f32
     } else {
@@ -265,6 +273,7 @@ pub(super) fn render(
     if !(0.0..=1024.0).contains(&ppem) || ppem == 0.0 {
         return Err("invalid overlay font metrics".into());
     }
+    let background_alpha = if kind == Kind::Watermark { 255 } else { 200 };
     let layout = Layout {
         font,
         map: font.charmap(),
@@ -272,7 +281,7 @@ pub(super) fn render(
         ppem,
         height,
         ink: color(layer, "color", [255; 3], 255)?,
-        background: color(layer, "bg_color", [0; 3], 200)?,
+        background: color(layer, "bg_color", [0; 3], background_alpha)?,
         padding: size(layer, "padding", if rich { 12 } else { 8 })?,
         thickness: size(layer, "thickness", 1)?.clamp(1, 16),
     };
@@ -295,6 +304,11 @@ pub(super) fn render(
     };
     Ok(Some(Patch {
         pixels,
-        padding: layout.padding,
+        // Watermark text starts ten pixels from the edge, with four inside the box.
+        padding: if kind == Kind::Watermark {
+            6
+        } else {
+            layout.padding
+        },
     }))
 }

@@ -7713,6 +7713,7 @@ dependencies = [
  "nokhwa",
  "roomkit",
  "roomkit-providers-object-detection",
+ "roomkit-providers-overlay",
  "serde_json",
  "tokio",
  "tracing",
@@ -7892,6 +7893,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "fontdb",
  "image",
+ "jiff 0.2.46",
  "roomkit",
  "serde_json",
  "swash",

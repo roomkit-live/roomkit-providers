@@ -13,9 +13,12 @@ use roomkit::{
     AttachChannelOptions, ChannelError, CreateRoomOptions, HookOptions, HookTrigger, RoomKit,
     RoomKitOptions, VideoChannel, VideoChannelOptions,
     model::{ChannelId, HookResult, RoomContext, hook::AllowOptions},
-    video::{VideoDetectionEvent, VideoJoinOptions, VideoPipelineConfig},
+    video::{VideoDetectionEvent, VideoFilterProvider, VideoJoinOptions, VideoPipelineConfig},
 };
 use roomkit_providers_local_video::LocalVideoBackend;
+use roomkit_providers_overlay::{
+    CensorVideoFilter, CensorVideoFilterOptions, WatermarkFilter, WatermarkFilterOptions,
+};
 use tokio::sync::watch;
 
 #[tokio::main]
@@ -73,6 +76,8 @@ struct DetectionOptions {
     threshold: Option<f64>,
     track: bool,
     blur_faces: bool,
+    censor: Option<String>,
+    watermark: Option<String>,
 }
 
 impl DetectionOptions {
@@ -98,22 +103,27 @@ impl DetectionOptions {
             _ => return Err("expected --detector yolo26, rf-detr or yunet".into()),
         };
         config.draw_boxes = true;
-        config.every_n_frames = self.every.unwrap_or(5);
+        config.every_n_frames = self
+            .every
+            .unwrap_or(if self.censor.is_some() { 1 } else { 5 });
         config.confidence = self.threshold.unwrap_or(config.confidence);
         OnnxObjectDetectorFilter::new(config)
     }
 
-    fn channel_options(&self, kit: &RoomKit) -> Result<VideoChannelOptions, ChannelError> {
+    fn detector(&self, kit: &RoomKit) -> Result<Option<OnnxObjectDetectorFilter>, ChannelError> {
         let Some(kind) = self.kind.as_deref() else {
             if self.path.is_some()
                 || self.every.is_some()
                 || self.threshold.is_some()
                 || self.track
                 || self.blur_faces
+                || self.censor.is_some()
             {
-                return Err("model, sampling and tracking options require --detector".into());
+                return Err(
+                    "model, sampling, tracking and masking options require --detector".into(),
+                );
             }
-            return Ok(VideoChannelOptions::default());
+            return Ok(None);
         };
         let filter = self.load(kind)?;
         if self.blur_faces {
@@ -127,9 +137,36 @@ impl DetectionOptions {
             filter
         };
         self.register_hook(kit)?;
+        Ok(Some(filter))
+    }
+
+    fn channel_options(&self, kit: &RoomKit) -> Result<VideoChannelOptions, ChannelError> {
+        let mut filters: Vec<Arc<dyn VideoFilterProvider>> = Vec::new();
+        if let Some(detector) = self.detector(kit)? {
+            filters.push(Arc::new(detector));
+        }
+        if let Some(label) = &self.censor {
+            if label.trim().is_empty() {
+                return Err("--censor requires a nonempty label".into());
+            }
+            println!("Masking frames labeled '{label}'. Missed detections may remain visible.");
+            filters.push(Arc::new(CensorVideoFilter::new(
+                [label.trim().to_owned()].into(),
+                CensorVideoFilterOptions::default(),
+            )));
+        }
+        if let Some(text) = &self.watermark {
+            filters.push(Arc::new(WatermarkFilter::new(WatermarkFilterOptions {
+                text: text.clone(),
+                ..Default::default()
+            })?));
+        }
+        if filters.is_empty() {
+            return Ok(VideoChannelOptions::default());
+        }
         Ok(VideoChannelOptions {
             pipeline: Some(VideoPipelineConfig {
-                filters: vec![Arc::new(filter)],
+                filters,
                 ..Default::default()
             }),
             ..Default::default()

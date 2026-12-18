@@ -1,9 +1,14 @@
 #![doc = include_str!("../README.md")]
 
 mod canvas;
+mod censor;
 mod picture;
 mod text;
 mod typeface;
+mod watermark;
+
+pub use censor::{CensorVideoFilter, CensorVideoFilterOptions};
+pub use watermark::{WatermarkFilter, WatermarkFilterOptions};
 
 use canvas::{Cache, Patch};
 use roomkit::{
@@ -45,7 +50,7 @@ impl TextOverlayRenderer {
         })
     }
     fn patch(&self, layer: &Overlay, frame: (u32, u32)) -> Result<Option<Patch>, ChannelError> {
-        text::render(&self.font, layer, false, frame)
+        text::render(&self.font, layer, text::Kind::Plain, frame)
     }
 }
 
@@ -61,7 +66,7 @@ impl RichOverlayRenderer {
         })
     }
     fn patch(&self, layer: &Overlay, frame: (u32, u32)) -> Result<Option<Patch>, ChannelError> {
-        text::render(&self.font, layer, true, frame)
+        text::render(&self.font, layer, text::Kind::Rich, frame)
     }
 }
 

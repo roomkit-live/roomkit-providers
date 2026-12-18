@@ -20,6 +20,7 @@ uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
 roomkit-providers-object-detection = { path = "../roomkit-providers-object-detection" }
+roomkit-providers-overlay = { path = "../roomkit-providers-overlay" }
 serde_json.workspace = true
 minifb.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal"] }
