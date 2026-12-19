@@ -11,11 +11,10 @@ RoomKit's own ``KimiAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.kimi import KimiConfig as RoomKitKimiConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,7 @@ from ._provider import Provider
 __all__ = ["Kimi", "KimiConfig"]
 
 
-class KimiConfig(Config, vendor="kimi", stands_for=RoomKitKimiConfig):
+class KimiConfig(Config, vendor="kimi", stands_for="roomkit.providers.kimi.KimiConfig"):
     """What a Kimi provider is configured with: RoomKit's ``KimiConfig``,
     an ``OpenAIConfig`` with Kimi's defaults.
 
@@ -135,7 +134,15 @@ class KimiConfig(Config, vendor="kimi", stands_for=RoomKitKimiConfig):
         return self
 
 
-class Kimi(Provider[KimiConfig | RoomKitKimiConfig], config=KimiConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.kimi import KimiConfig as RoomKitKimiConfig
+
+    _Accepted = KimiConfig | RoomKitKimiConfig
+else:
+    _Accepted = KimiConfig
+
+
+class Kimi(Provider[_Accepted], config=KimiConfig):
     """A Kimi model, as a RoomKit provider: a round's reasoning goes back in
     ``reasoning_content``, on Kimi's own API or wherever its weights are
     served.

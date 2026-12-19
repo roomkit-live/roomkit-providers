@@ -11,11 +11,10 @@ RoomKit's own ``MetaAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.meta import MetaConfig as RoomKitMetaConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,7 @@ from ._provider import Provider
 __all__ = ["Meta", "MetaConfig"]
 
 
-class MetaConfig(Config, vendor="meta", stands_for=RoomKitMetaConfig):
+class MetaConfig(Config, vendor="meta", stands_for="roomkit.providers.meta.MetaConfig"):
     """What a Meta provider is configured with: RoomKit's ``MetaConfig``,
     an ``OpenAIConfig`` with Meta's defaults.
 
@@ -139,7 +138,15 @@ class MetaConfig(Config, vendor="meta", stands_for=RoomKitMetaConfig):
         return self
 
 
-class Meta(Provider[MetaConfig | RoomKitMetaConfig], config=MetaConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.meta import MetaConfig as RoomKitMetaConfig
+
+    _Accepted = MetaConfig | RoomKitMetaConfig
+else:
+    _Accepted = MetaConfig
+
+
+class Meta(Provider[_Accepted], config=MetaConfig):
     """A Muse model of Meta, as a RoomKit provider: its effort rides every
     request, tool turns included, a turn that states off sent ``minimal``,
     the floor of every Muse chat model; its listing keeps the chat models.

@@ -149,7 +149,9 @@ class StandInConfig(BaseModel):
     decided: bool = False
 
 
-class ScriptedConfig(Config, vendor="scripted", stands_for=StandInConfig, decided=("decided",)):
+class ScriptedConfig(
+    Config, vendor="scripted", stands_for=f"{__name__}.StandInConfig", decided=("decided",)
+):
     """The configuration of the scripted provider, as a provider's module
     writes one: its members, and what its class statement says."""
 

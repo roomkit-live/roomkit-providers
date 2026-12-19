@@ -13,8 +13,9 @@ RoomKit's function of the same name.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.twilio import TwilioRCSConfig as RoomKitTwilioRCSConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_reader
@@ -25,7 +26,7 @@ __all__ = ["TwilioRCS", "TwilioRCSConfig", "parse_twilio_rcs_webhook"]
 class TwilioRCSConfig(
     Config,
     vendor="twilio",
-    stands_for=RoomKitTwilioRCSConfig,
+    stands_for="roomkit.providers.twilio.TwilioRCSConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
     key="auth_token",
@@ -56,8 +57,16 @@ class TwilioRCSConfig(
     api_base_url: str = "https://api.twilio.com"
 
 
+if TYPE_CHECKING:
+    from roomkit.providers.twilio import TwilioRCSConfig as RoomKitTwilioRCSConfig
+
+    _Accepted = TwilioRCSConfig | RoomKitTwilioRCSConfig
+else:
+    _Accepted = TwilioRCSConfig
+
+
 class TwilioRCS(
-    Provider[TwilioRCSConfig | RoomKitTwilioRCSConfig],
+    Provider[_Accepted],
     config=TwilioRCSConfig,
     verify=("url=None",),
 ):

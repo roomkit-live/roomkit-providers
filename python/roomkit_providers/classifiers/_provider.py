@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar, Self
 
+import roomkit.classifiers as classifiers
 from pydantic import BaseModel, SecretStr
 from roomkit.classifiers import (
     Answers,
@@ -66,7 +67,7 @@ class _Bridge:
             adapter = getattr(self._config, "sdk", None)
             if adapter is None:
                 raise TypeError("this classifier manages its own client")
-            self._borrowed = adapter(
+            self._borrowed = getattr(classifiers, adapter)(
                 client=client, model=config.model_dump().get("model"), timeout=timeout
             )
             return
@@ -165,7 +166,7 @@ class ManagedServer(_Bridge):
 
     def __init__(self, config: BaseModel, *, timeout: float = 30.0) -> None:
         if not (isinstance(config, Config) and config._vendor == self._config._vendor) and not (
-            self._config._stands_for and isinstance(config, self._config._stands_for)
+            self._config._accepts_sdk(config, subclasses=True)
         ):
             raise TypeError("expected the managed server configuration")
         self._build(config, None, timeout)

@@ -2,8 +2,6 @@
 
 from typing import ClassVar
 
-from roomkit.classifiers import SystemOneClassifier as RoomKitSystemOneClassifier
-
 from ._config import Config
 from ._provider import Endpoint, Provider
 
@@ -11,7 +9,7 @@ __all__ = ["SystemOneClassifier"]
 
 
 class _SystemOneConfig(Config, vendor="system_one"):
-    sdk: ClassVar[type] = RoomKitSystemOneClassifier
+    sdk: ClassVar[str] = "SystemOneClassifier"
     base_url: str | None = None
     model: str | None = None
 

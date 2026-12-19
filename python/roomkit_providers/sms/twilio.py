@@ -14,8 +14,9 @@ names.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.twilio import TwilioConfig as RoomKitTwilioConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_meta_reader, webhook_reader
@@ -26,7 +27,7 @@ __all__ = ["TwilioConfig", "TwilioSMS", "extract_twilio_meta", "parse_twilio_web
 class TwilioConfig(
     Config,
     vendor="twilio",
-    stands_for=RoomKitTwilioConfig,
+    stands_for="roomkit.providers.twilio.TwilioConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
     key="auth_token",
@@ -60,9 +61,15 @@ class TwilioConfig(
     api_base_url: str = "https://api.twilio.com"
 
 
-class TwilioSMS(
-    Provider[TwilioConfig | RoomKitTwilioConfig], config=TwilioConfig, verify=("url=None",)
-):
+if TYPE_CHECKING:
+    from roomkit.providers.twilio import TwilioConfig as RoomKitTwilioConfig
+
+    _Accepted = TwilioConfig | RoomKitTwilioConfig
+else:
+    _Accepted = TwilioConfig
+
+
+class TwilioSMS(Provider[_Accepted], config=TwilioConfig, verify=("url=None",)):
     """Twilio, as a RoomKit SMS provider: a text, and up to ten pictures, sent
     from the channel's sender else the configuration's, or through its
     messaging service; a refusal and a request that got no answer are a

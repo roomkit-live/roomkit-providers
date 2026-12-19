@@ -11,11 +11,10 @@ RoomKit's own ``XAIAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.xai import XAIConfig as RoomKitXAIConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,7 @@ from ._provider import Provider
 __all__ = ["XAI", "XAIConfig"]
 
 
-class XAIConfig(Config, vendor="xai", stands_for=RoomKitXAIConfig):
+class XAIConfig(Config, vendor="xai", stands_for="roomkit.providers.xai.XAIConfig"):
     """What a xAI provider is configured with: RoomKit's ``XAIConfig``,
     an ``OpenAIConfig`` with xAI's defaults.
 
@@ -124,7 +123,15 @@ class XAIConfig(Config, vendor="xai", stands_for=RoomKitXAIConfig):
         return self
 
 
-class XAI(Provider[XAIConfig | RoomKitXAIConfig], config=XAIConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.xai import XAIConfig as RoomKitXAIConfig
+
+    _Accepted = XAIConfig | RoomKitXAIConfig
+else:
+    _Accepted = XAIConfig
+
+
+class XAI(Provider[_Accepted], config=XAIConfig):
     """A Grok model, as a RoomKit provider: its effort goes on a turn with
     tools as on any other, withheld from a model the catalogue says does
     not reason, and reasoning it reports beside the completion counts as

@@ -14,8 +14,9 @@ names.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.telnyx import TelnyxConfig as RoomKitTelnyxConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_meta_reader, webhook_reader
@@ -26,7 +27,7 @@ __all__ = ["TelnyxConfig", "TelnyxSMS", "extract_telnyx_meta", "parse_telnyx_web
 class TelnyxConfig(
     Config,
     vendor="telnyx",
-    stands_for=RoomKitTelnyxConfig,
+    stands_for="roomkit.providers.telnyx.TelnyxConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
 ):
@@ -56,8 +57,16 @@ class TelnyxConfig(
     api_base_url: str = "https://api.telnyx.com"
 
 
+if TYPE_CHECKING:
+    from roomkit.providers.telnyx import TelnyxConfig as RoomKitTelnyxConfig
+
+    _Accepted = TelnyxConfig | RoomKitTelnyxConfig
+else:
+    _Accepted = TelnyxConfig
+
+
 class TelnyxSMS(
-    Provider[TelnyxConfig | RoomKitTelnyxConfig],
+    Provider[_Accepted],
     config=TelnyxConfig,
     keys=("public_key=None",),
     verify=("*", "tolerance_seconds=300"),

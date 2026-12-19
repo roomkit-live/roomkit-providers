@@ -16,8 +16,9 @@ takes RoomKit's own ``GeminiVertexProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.gemini import GeminiVertexConfig as RoomKitGeminiVertexConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -28,7 +29,7 @@ __all__ = ["GeminiVertex", "GeminiVertexConfig"]
 class GeminiVertexConfig(
     Config,
     vendor="vertex",
-    stands_for=RoomKitGeminiVertexConfig,
+    stands_for="roomkit.providers.gemini.GeminiVertexConfig",
     rewritten=("labels",),
     key="service_account_json",
 ):
@@ -76,9 +77,15 @@ class GeminiVertexConfig(
     labels: dict[str, str] | None = None
 
 
-class GeminiVertex(
-    Provider[GeminiVertexConfig | RoomKitGeminiVertexConfig], config=GeminiVertexConfig
-):
+if TYPE_CHECKING:
+    from roomkit.providers.gemini import GeminiVertexConfig as RoomKitGeminiVertexConfig
+
+    _Accepted = GeminiVertexConfig | RoomKitGeminiVertexConfig
+else:
+    _Accepted = GeminiVertexConfig
+
+
+class GeminiVertex(Provider[_Accepted], config=GeminiVertexConfig):
     """A Gemini model on Vertex AI, as a RoomKit provider: the Developer
     API's generation, stream, thinking and catalogue, asked of the host of
     the configuration's location, as a service account, with the billing

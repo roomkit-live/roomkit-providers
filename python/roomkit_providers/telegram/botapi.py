@@ -15,8 +15,9 @@ functions of the same names.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.telegram import TelegramConfig as RoomKitTelegramConfig
 
 from ._config import Config
 from ._provider import (
@@ -46,7 +47,7 @@ __all__ = [
 class TelegramConfig(
     Config,
     vendor="botapi",
-    stands_for=RoomKitTelegramConfig,
+    stands_for="roomkit.providers.telegram.TelegramConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
     key="bot_token",
@@ -80,7 +81,15 @@ class TelegramConfig(
     api_base_url: str = "https://api.telegram.org"
 
 
-class TelegramBot(Provider[TelegramConfig | RoomKitTelegramConfig], config=TelegramConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.telegram import TelegramConfig as RoomKitTelegramConfig
+
+    _Accepted = TelegramConfig | RoomKitTelegramConfig
+else:
+    _Accepted = TelegramConfig
+
+
+class TelegramBot(Provider[_Accepted], config=TelegramConfig):
     """Telegram's Bot API, as a RoomKit Telegram provider: a text's Markdown
     rendered as Telegram shows it and split under its limit, a long code
     block sent as a document, a rich message's buttons as an inline

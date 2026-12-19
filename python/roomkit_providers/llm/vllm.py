@@ -11,10 +11,9 @@ provider RoomKit's own ``create_vllm_provider`` builds.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import SecretStr
-from roomkit.providers.vllm import VLLMConfig as RoomKitVLLMConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -22,7 +21,7 @@ from ._provider import Provider
 __all__ = ["VLLM", "VLLMConfig"]
 
 
-class VLLMConfig(Config, vendor="vllm", stands_for=RoomKitVLLMConfig):
+class VLLMConfig(Config, vendor="vllm", stands_for="roomkit.providers.vllm.VLLMConfig"):
     """What a vLLM provider is configured with: RoomKit's ``VLLMConfig``, no
     ``OpenAIConfig``: a key that defaults to ``none``, headers in place of
     default headers, vLLM's sampling members and its chat template's
@@ -86,7 +85,15 @@ class VLLMConfig(Config, vendor="vllm", stands_for=RoomKitVLLMConfig):
     supports_response_schema_with_tools: bool | None = None
 
 
-class VLLM(Provider[VLLMConfig | RoomKitVLLMConfig], config=VLLMConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.vllm import VLLMConfig as RoomKitVLLMConfig
+
+    _Accepted = VLLMConfig | RoomKitVLLMConfig
+else:
+    _Accepted = VLLMConfig
+
+
+class VLLM(Provider[_Accepted], config=VLLMConfig):
     """A model a vLLM server loaded, as a RoomKit provider: a reasoning
     setting rides the chat template's ``chat_template_kwargs``, the turn's
     over the configuration's, on a turn with tools as on any other; vLLM's

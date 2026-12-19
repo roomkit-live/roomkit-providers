@@ -10,10 +10,9 @@ RoomKit's own ``OllamaAIProvider``.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr, field_validator
-from roomkit.providers.ollama import OllamaConfig as RoomKitOllamaConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -21,7 +20,9 @@ from ._provider import Provider
 __all__ = ["Ollama", "OllamaConfig"]
 
 
-class OllamaConfig(Config, vendor="ollama", stands_for=RoomKitOllamaConfig, urls=("host",)):
+class OllamaConfig(
+    Config, vendor="ollama", stands_for="roomkit.providers.ollama.OllamaConfig", urls=("host",)
+):
     """What an Ollama provider is configured with: RoomKit's ``OllamaConfig``.
 
     Attributes:
@@ -80,7 +81,15 @@ class OllamaConfig(Config, vendor="ollama", stands_for=RoomKitOllamaConfig, urls
         return value
 
 
-class Ollama(Provider[OllamaConfig | RoomKitOllamaConfig], config=OllamaConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.ollama import OllamaConfig as RoomKitOllamaConfig
+
+    _Accepted = OllamaConfig | RoomKitOllamaConfig
+else:
+    _Accepted = OllamaConfig
+
+
+class Ollama(Provider[_Accepted], config=OllamaConfig):
     """An Ollama model, as a RoomKit provider: a whole answer asked whole, a
     stream read as JSON lines, a turn's reasoning as Ollama's ``think``, a
     tool's schema sent whole, an image as base64, a path read from the disk.

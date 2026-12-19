@@ -387,6 +387,34 @@ def imports(path: Path) -> set[str]:
     return found
 
 
+def _sdk_type_import(node: ast.stmt) -> bool:
+    """Type check both configs. At runtime only alias the local class."""
+    match node:
+        case ast.If(
+            test=ast.Name(id="TYPE_CHECKING"),
+            body=[
+                ast.ImportFrom(
+                    level=0, module=str(module), names=[ast.alias(name=name, asname=alias)]
+                ),
+                ast.Assign(
+                    targets=[ast.Name(id="_Accepted")],
+                    value=ast.BinOp(
+                        left=ast.Name(id=own), op=ast.BitOr(), right=ast.Name(id=legacy)
+                    ),
+                ),
+            ],
+            orelse=[ast.Assign(targets=[ast.Name(id="_Accepted")], value=ast.Name(id=local))],
+        ):
+            return (
+                module.startswith("roomkit.")
+                and name.endswith("Config")
+                and legacy == alias == "RoomKit" + name
+                and own == local
+            )
+        case _:
+            return False
+
+
 def _is_docstring(node: ast.AST) -> bool:
     value = getattr(node, "value", None)
     return isinstance(node, ast.Expr) and isinstance(getattr(value, "value", None), str)
@@ -732,6 +760,7 @@ class GenericTests(unittest.TestCase):
                     if not (
                         isinstance(node, ast.Import | ast.ImportFrom | ast.ClassDef)
                         or _is_docstring(node)
+                        or _sdk_type_import(node)
                         or _assigns(node, "__all__")
                         or (makers and reads_a_webhook(node, vendor_of(tree), makers))
                     )

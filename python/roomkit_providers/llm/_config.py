@@ -10,6 +10,7 @@ can leave one out.
 from __future__ import annotations
 
 import json
+import sys
 from collections.abc import Iterator, Mapping
 from typing import Any, ClassVar, get_args
 from urllib.parse import urlsplit
@@ -66,7 +67,7 @@ class Config(BaseModel):
         class VendorConfig(
             Config,
             vendor="vendor",
-            stands_for=RoomKitVendorConfig,
+            stands_for="roomkit.providers.vendor.VendorConfig",
             decided=("a_switch",),
             rewritten=("an_endpoint",),
             urls=("an_endpoint",),
@@ -74,7 +75,7 @@ class Config(BaseModel):
         ):
 
     ``vendor`` is the name the native module holds the provider under;
-    ``stands_for``, RoomKit's configuration of the same provider, which the
+    ``stands_for``, the public path of the SDK configuration which the
     provider takes in place of this one; ``decided``, the switches the
     vendor decides from the model on its own endpoint; ``rewritten``, the
     members the provider reads its own way, which take what its reading
@@ -111,7 +112,7 @@ class Config(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
 
     _vendor: ClassVar[str]
-    _stands_for: ClassVar[type[BaseModel] | None] = None
+    _stands_for: ClassVar[str | None] = None
     _decided: ClassVar[frozenset[str]] = frozenset()
     _rewritten: ClassVar[frozenset[str]] = frozenset()
     _urls: ClassVar[frozenset[str]] = frozenset({"base_url"})
@@ -133,7 +134,7 @@ class Config(BaseModel):
         *,
         vendor: str | None = None,
         kind: str | None = None,
-        stands_for: type[BaseModel] | None = None,
+        stands_for: str | None = None,
         decided: tuple[str, ...] = (),
         rewritten: tuple[str, ...] = (),
         urls: tuple[str, ...] = (),
@@ -150,7 +151,7 @@ class Config(BaseModel):
         *,
         vendor: str | None = None,
         kind: str | None = None,
-        stands_for: type[BaseModel] | None = None,
+        stands_for: str | None = None,
         decided: tuple[str, ...] = (),
         rewritten: tuple[str, ...] = (),
         urls: tuple[str, ...] = (),
@@ -190,6 +191,22 @@ class Config(BaseModel):
         cls._vendor, cls._stands_for, cls._decided = vendor, stands_for, frozenset(decided)
         cls._rewritten, cls._urls = frozenset(rewritten), frozenset({"base_url", *urls})
         cls._key = key
+
+    @classmethod
+    def _accepts_sdk(cls, value: object, *, subclasses: bool = False) -> bool:
+        """Recognize an existing SDK instance without loading any vendor for native use."""
+        if not cls._stands_for:
+            return False
+        path, _, name = cls._stands_for.rpartition(".")
+        # A genuine instance already has its package loaded. Check the public
+        # export by identity, including when the SDK re-exports it lazily.
+        package = sys.modules.get(path)
+        if package is None:
+            return False
+        expected = getattr(package, name, None)
+        if not isinstance(expected, type):
+            return False
+        return isinstance(value, expected) if subclasses else type(value) is expected
 
     def model_post_init(self, context: Any, /) -> None:
         """Refuse a base URL that does not read, then decide the switches
@@ -289,7 +306,7 @@ class Veiled:
     def taken(self) -> bool:
         """Whether the configuration is the provider's own, or RoomKit's of
         the same provider: one derived from either is another provider's."""
-        return type(self._held) in (self._own, self._own._stands_for)
+        return type(self._held) is self._own or self._own._accepts_sdk(self._held)
 
     def held(self) -> Any:
         return self._held

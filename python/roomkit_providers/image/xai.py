@@ -11,8 +11,9 @@ own ``XAIImageProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.xai import XAIImageConfig as RoomKitXAIImageConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -20,7 +21,7 @@ from ._provider import Provider
 __all__ = ["XAIImage", "XAIImageConfig"]
 
 
-class XAIImageConfig(Config, vendor="xai", stands_for=RoomKitXAIImageConfig):
+class XAIImageConfig(Config, vendor="xai", stands_for="roomkit.providers.xai.XAIImageConfig"):
     """What an xAI image provider is configured with: RoomKit's
     ``XAIImageConfig``.
 
@@ -47,7 +48,15 @@ class XAIImageConfig(Config, vendor="xai", stands_for=RoomKitXAIImageConfig):
     connect_timeout: float = 5.0
 
 
-class XAIImage(Provider[XAIImageConfig | RoomKitXAIImageConfig], config=XAIImageConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.xai import XAIImageConfig as RoomKitXAIImageConfig
+
+    _Accepted = XAIImageConfig | RoomKitXAIImageConfig
+else:
+    _Accepted = XAIImageConfig
+
+
+class XAIImage(Provider[_Accepted], config=XAIImageConfig):
     """xAI's Grok Imagine models, as a RoomKit image provider: one request
     draws the ``n`` images asked; a size is sent as an aspect ratio and a
     resolution tier, refused when xAI offers neither; reference images make

@@ -11,10 +11,9 @@ own ``MetaImageProvider``.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr, field_validator
-from roomkit.providers.meta import MetaImageConfig as RoomKitMetaImageConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -22,7 +21,7 @@ from ._provider import Provider
 __all__ = ["MetaImage", "MetaImageConfig"]
 
 
-class MetaImageConfig(Config, vendor="meta", stands_for=RoomKitMetaImageConfig):
+class MetaImageConfig(Config, vendor="meta", stands_for="roomkit.providers.meta.MetaImageConfig"):
     """What a Meta image provider is configured with: RoomKit's
     ``MetaImageConfig``.
 
@@ -67,7 +66,15 @@ class MetaImageConfig(Config, vendor="meta", stands_for=RoomKitMetaImageConfig):
         return value
 
 
-class MetaImage(Provider[MetaImageConfig | RoomKitMetaImageConfig], config=MetaImageConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.meta import MetaImageConfig as RoomKitMetaImageConfig
+
+    _Accepted = MetaImageConfig | RoomKitMetaImageConfig
+else:
+    _Accepted = MetaImageConfig
+
+
+class MetaImage(Provider[_Accepted], config=MetaImageConfig):
     """Meta's Muse Image, as a RoomKit image provider: one request draws the
     ``n`` images asked; the tools the generator may use are off unless the
     configuration or a call's ``search_types`` asks them; a size sets the

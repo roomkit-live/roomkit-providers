@@ -11,11 +11,10 @@ RoomKit's own ``CerebrasAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.cerebras import CerebrasConfig as RoomKitCerebrasConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,9 @@ from ._provider import Provider
 __all__ = ["Cerebras", "CerebrasConfig"]
 
 
-class CerebrasConfig(Config, vendor="cerebras", stands_for=RoomKitCerebrasConfig):
+class CerebrasConfig(
+    Config, vendor="cerebras", stands_for="roomkit.providers.cerebras.CerebrasConfig"
+):
     """What a Cerebras provider is configured with: RoomKit's ``CerebrasConfig``,
     an ``OpenAIConfig`` with Cerebras's defaults.
 
@@ -143,7 +144,15 @@ class CerebrasConfig(Config, vendor="cerebras", stands_for=RoomKitCerebrasConfig
         return self
 
 
-class Cerebras(Provider[CerebrasConfig | RoomKitCerebrasConfig], config=CerebrasConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.cerebras import CerebrasConfig as RoomKitCerebrasConfig
+
+    _Accepted = CerebrasConfig | RoomKitCerebrasConfig
+else:
+    _Accepted = CerebrasConfig
+
+
+class Cerebras(Provider[_Accepted], config=CerebrasConfig):
     """A Cerebras model, as a RoomKit provider: a round's reasoning goes back
     in ``reasoning``, its effort floored by the model's catalogue entry on
     a turn with tools too, and an array the model wrote as the JSON text

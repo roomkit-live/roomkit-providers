@@ -10,8 +10,9 @@ RoomKit's own ``PolarGridAIProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import Field, SecretStr
-from roomkit.providers.polargrid import PolarGridConfig as RoomKitPolarGridConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -20,7 +21,10 @@ __all__ = ["PolarGrid", "PolarGridConfig"]
 
 
 class PolarGridConfig(
-    Config, vendor="polargrid", stands_for=RoomKitPolarGridConfig, rewritten=("region",)
+    Config,
+    vendor="polargrid",
+    stands_for="roomkit.providers.polargrid.PolarGridConfig",
+    rewritten=("region",),
 ):
     """What a PolarGrid provider is configured with: RoomKit's
     ``PolarGridConfig``.
@@ -61,7 +65,15 @@ class PolarGridConfig(
     debug: bool = False
 
 
-class PolarGrid(Provider[PolarGridConfig | RoomKitPolarGridConfig], config=PolarGridConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.polargrid import PolarGridConfig as RoomKitPolarGridConfig
+
+    _Accepted = PolarGridConfig | RoomKitPolarGridConfig
+else:
+    _Accepted = PolarGridConfig
+
+
+class PolarGrid(Provider[_Accepted], config=PolarGridConfig):
     """A model of a PolarGrid edge, as a RoomKit provider: the edge pinned or
     picked by the autorouter, a turn's thinking switch as
     ``enable_thinking``, read back from ``<think>`` tags, an answer bounded

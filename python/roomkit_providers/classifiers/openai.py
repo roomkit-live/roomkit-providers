@@ -2,8 +2,6 @@
 
 from typing import ClassVar
 
-from roomkit.classifiers import OpenAIClassifier as RoomKitOpenAIClassifier
-
 from ._config import Config
 from ._provider import Multimodal, Provider
 
@@ -11,7 +9,7 @@ __all__ = ["OpenAIClassifier"]
 
 
 class _OpenAIConfig(Config, vendor="openai"):
-    sdk: ClassVar[type] = RoomKitOpenAIClassifier
+    sdk: ClassVar[str] = "OpenAIClassifier"
     model: str | None = "gpt-6-luna"
 
 

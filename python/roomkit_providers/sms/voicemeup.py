@@ -14,8 +14,9 @@ RoomKit's function of the same name.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.voicemeup import VoiceMeUpConfig as RoomKitVoiceMeUpConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_meta_reader
@@ -26,7 +27,7 @@ __all__ = ["VoiceMeUpConfig", "VoiceMeUpSMS", "extract_voicemeup_meta"]
 class VoiceMeUpConfig(
     Config,
     vendor="voicemeup",
-    stands_for=RoomKitVoiceMeUpConfig,
+    stands_for="roomkit.providers.voicemeup.VoiceMeUpConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
     key="auth_token",
@@ -60,9 +61,15 @@ class VoiceMeUpConfig(
     api_base_url: str | None = None
 
 
-class VoiceMeUpSMS(
-    Provider[VoiceMeUpConfig | RoomKitVoiceMeUpConfig], config=VoiceMeUpConfig, mms="VoiceMeUp"
-):
+if TYPE_CHECKING:
+    from roomkit.providers.voicemeup import VoiceMeUpConfig as RoomKitVoiceMeUpConfig
+
+    _Accepted = VoiceMeUpConfig | RoomKitVoiceMeUpConfig
+else:
+    _Accepted = VoiceMeUpConfig
+
+
+class VoiceMeUpSMS(Provider[_Accepted], config=VoiceMeUpConfig, mms="VoiceMeUp"):
     """VoiceMeUp, as a RoomKit SMS provider: a text, cut in parts of 1000
     characters, or a picture with its caption, sent from the channel's sender
     else the configuration's; a refusal and a request that got no answer are

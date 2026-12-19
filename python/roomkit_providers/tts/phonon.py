@@ -1,7 +1,8 @@
 """Gradium Phonon from a local checkpoint or a RoomKit Assistant download."""
 
+from typing import TYPE_CHECKING
+
 from pydantic import Field
-from roomkit.voice.tts import PhononTTSConfig as RoomKitPhononTTSConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -9,7 +10,7 @@ from ._provider import Provider
 __all__ = ["PhononTTSConfig", "PhononTTSProvider"]
 
 
-class PhononTTSConfig(Config, vendor="phonon", stands_for=RoomKitPhononTTSConfig):
+class PhononTTSConfig(Config, vendor="phonon", stands_for="roomkit.voice.tts.PhononTTSConfig"):
     """Choose local weights, text normalization and optional voice files.
 
     A model is a local directory or a cached Gradium name such as phonon-40m-fr.
@@ -27,5 +28,13 @@ class PhononTTSConfig(Config, vendor="phonon", stands_for=RoomKitPhononTTSConfig
     duration_delta: float | None = Field(default=None, allow_inf_nan=False)
 
 
-class PhononTTSProvider(Provider[PhononTTSConfig | RoomKitPhononTTSConfig], config=PhononTTSConfig):
+if TYPE_CHECKING:
+    from roomkit.voice.tts import PhononTTSConfig as RoomKitPhononTTSConfig
+
+    _Accepted = PhononTTSConfig | RoomKitPhononTTSConfig
+else:
+    _Accepted = PhononTTSConfig
+
+
+class PhononTTSProvider(Provider[_Accepted], config=PhononTTSConfig):
     """Run Phonon locally in Rust with this package's or RoomKit's configuration."""

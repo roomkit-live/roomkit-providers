@@ -10,8 +10,9 @@ RoomKit's own ``MistralAIProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.mistral import MistralConfig as RoomKitMistralConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -20,7 +21,10 @@ __all__ = ["Mistral", "MistralConfig"]
 
 
 class MistralConfig(
-    Config, vendor="mistral", stands_for=RoomKitMistralConfig, urls=("server_url",)
+    Config,
+    vendor="mistral",
+    stands_for="roomkit.providers.mistral.MistralConfig",
+    urls=("server_url",),
 ):
     """What a Mistral provider is configured with: RoomKit's ``MistralConfig``.
 
@@ -48,7 +52,15 @@ class MistralConfig(
     reasoning_effort: str | None = None
 
 
-class Mistral(Provider[MistralConfig | RoomKitMistralConfig], config=MistralConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.mistral import MistralConfig as RoomKitMistralConfig
+
+    _Accepted = MistralConfig | RoomKitMistralConfig
+else:
+    _Accepted = MistralConfig
+
+
+class Mistral(Provider[_Accepted], config=MistralConfig):
     """A Mistral model, as a RoomKit provider: every generation asked as a
     stream, a turn's reasoning as Mistral's ``reasoning_effort``, read back
     from ``<think>`` tags or from typed parts of reasoning, a tool's name

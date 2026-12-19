@@ -13,8 +13,9 @@ RoomKit's function of the same name.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.telnyx import TelnyxRCSConfig as RoomKitTelnyxRCSConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_reader
@@ -25,7 +26,7 @@ __all__ = ["TelnyxRCS", "TelnyxRCSConfig", "parse_telnyx_rcs_webhook"]
 class TelnyxRCSConfig(
     Config,
     vendor="telnyx",
-    stands_for=RoomKitTelnyxRCSConfig,
+    stands_for="roomkit.providers.telnyx.TelnyxRCSConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
 ):
@@ -55,8 +56,16 @@ class TelnyxRCSConfig(
     api_base_url: str = "https://api.telnyx.com"
 
 
+if TYPE_CHECKING:
+    from roomkit.providers.telnyx import TelnyxRCSConfig as RoomKitTelnyxRCSConfig
+
+    _Accepted = TelnyxRCSConfig | RoomKitTelnyxRCSConfig
+else:
+    _Accepted = TelnyxRCSConfig
+
+
 class TelnyxRCS(
-    Provider[TelnyxRCSConfig | RoomKitTelnyxRCSConfig],
+    Provider[_Accepted],
     config=TelnyxRCSConfig,
     keys=("public_key=None",),
     verify=("*", "tolerance_seconds=300"),

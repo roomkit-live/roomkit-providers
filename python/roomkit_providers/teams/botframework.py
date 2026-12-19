@@ -18,8 +18,9 @@ same names do.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.teams import TeamsConfig as RoomKitTeamsConfig
 
 from ._config import Config
 from ._provider import (
@@ -43,7 +44,7 @@ __all__ = [
 class TeamsConfig(
     Config,
     vendor="botframework",
-    stands_for=RoomKitTeamsConfig,
+    stands_for="roomkit.providers.teams.TeamsConfig",
     key="app_password",
 ):
     """What a Bot Framework Teams provider is configured with: RoomKit's
@@ -74,8 +75,16 @@ class TeamsConfig(
     certificate_public: str | None = None
 
 
+if TYPE_CHECKING:
+    from roomkit.providers.teams import TeamsConfig as RoomKitTeamsConfig
+
+    _Accepted = TeamsConfig | RoomKitTeamsConfig
+else:
+    _Accepted = TeamsConfig
+
+
 class BotFrameworkTeams(
-    Provider[TeamsConfig | RoomKitTeamsConfig],
+    Provider[_Accepted],
     config=TeamsConfig,
 ):
     """The Bot Framework, as a RoomKit Teams provider: RoomKit's

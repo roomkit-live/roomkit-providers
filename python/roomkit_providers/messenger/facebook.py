@@ -13,8 +13,9 @@ reads a webhook as RoomKit's function of the same name.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.messenger import MessengerConfig as RoomKitMessengerConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_reader
@@ -25,7 +26,7 @@ __all__ = ["FacebookMessenger", "MessengerConfig", "parse_messenger_webhook"]
 class MessengerConfig(
     Config,
     vendor="facebook",
-    stands_for=RoomKitMessengerConfig,
+    stands_for="roomkit.providers.messenger.MessengerConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
     key="page_access_token",
@@ -55,8 +56,16 @@ class MessengerConfig(
     api_base_url: str = "https://graph.facebook.com"
 
 
+if TYPE_CHECKING:
+    from roomkit.providers.messenger import MessengerConfig as RoomKitMessengerConfig
+
+    _Accepted = MessengerConfig | RoomKitMessengerConfig
+else:
+    _Accepted = MessengerConfig
+
+
 class FacebookMessenger(
-    Provider[MessengerConfig | RoomKitMessengerConfig],
+    Provider[_Accepted],
     config=MessengerConfig,
 ):
     """Facebook, as a RoomKit Messenger provider: a content's body sent to

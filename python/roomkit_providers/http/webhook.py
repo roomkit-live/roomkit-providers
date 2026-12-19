@@ -17,8 +17,9 @@ application's endpoint as RoomKit's function of the same name.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import Field, SecretStr
-from roomkit.providers.http import HTTPProviderConfig as RoomKitHTTPProviderConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_reader
@@ -29,7 +30,7 @@ __all__ = ["HTTPProviderConfig", "WebhookHTTP", "parse_http_webhook"]
 class HTTPProviderConfig(
     Config,
     vendor="webhook",
-    stands_for=RoomKitHTTPProviderConfig,
+    stands_for="roomkit.providers.http.HTTPProviderConfig",
     rewritten=("webhook_url",),
     urls=("webhook_url",),
     key="secret",
@@ -61,8 +62,16 @@ class HTTPProviderConfig(
     headers: dict[str, str] = Field(default_factory=dict)
 
 
+if TYPE_CHECKING:
+    from roomkit.providers.http import HTTPProviderConfig as RoomKitHTTPProviderConfig
+
+    _Accepted = HTTPProviderConfig | RoomKitHTTPProviderConfig
+else:
+    _Accepted = HTTPProviderConfig
+
+
 class WebhookHTTP(
-    Provider[HTTPProviderConfig | RoomKitHTTPProviderConfig],
+    Provider[_Accepted],
     config=HTTPProviderConfig,
 ):
     """RoomKit's generic webhook, as a RoomKit HTTP provider: each message

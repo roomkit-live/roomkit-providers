@@ -11,11 +11,10 @@ RoomKit's own ``OpenRouterAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.openrouter import OpenRouterConfig as RoomKitOpenRouterConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,9 @@ from ._provider import Provider
 __all__ = ["OpenRouter", "OpenRouterConfig"]
 
 
-class OpenRouterConfig(Config, vendor="openrouter", stands_for=RoomKitOpenRouterConfig):
+class OpenRouterConfig(
+    Config, vendor="openrouter", stands_for="roomkit.providers.openrouter.OpenRouterConfig"
+):
     """What a OpenRouter provider is configured with: RoomKit's ``OpenRouterConfig``,
     an ``OpenAIConfig`` with OpenRouter's defaults.
 
@@ -131,7 +132,15 @@ class OpenRouterConfig(Config, vendor="openrouter", stands_for=RoomKitOpenRouter
         return self
 
 
-class OpenRouter(Provider[OpenRouterConfig | RoomKitOpenRouterConfig], config=OpenRouterConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.openrouter import OpenRouterConfig as RoomKitOpenRouterConfig
+
+    _Accepted = OpenRouterConfig | RoomKitOpenRouterConfig
+else:
+    _Accepted = OpenRouterConfig
+
+
+class OpenRouter(Provider[_Accepted], config=OpenRouterConfig):
     """A model OpenRouter routes to, as a RoomKit provider: a reasoning setting
     goes as OpenRouter's ``reasoning`` object, a constrained answer is routed
     only where every parameter is honoured, and its listing is the routed

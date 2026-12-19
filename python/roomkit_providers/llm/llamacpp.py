@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import Field, field_validator
-from roomkit.providers.llamacpp import LlamaCppConfig as RoomKitLlamaCppConfig
 
 from ._config import Config
 from ._provider import ManagedServer, Provider
@@ -11,7 +12,12 @@ from ._provider import ManagedServer, Provider
 __all__ = ["LlamaCpp", "LlamaCppConfig"]
 
 
-class LlamaCppConfig(Config, vendor="llamacpp", stands_for=RoomKitLlamaCppConfig):
+class LlamaCppConfig(
+    Config,
+    vendor="llamacpp",
+    stands_for="roomkit.providers.llamacpp.LlamaCppConfig",
+    rewritten=("variant",),
+):
     """Select a GGUF file or a Hugging Face reference and configure its local server."""
 
     model: str
@@ -34,13 +40,14 @@ class LlamaCppConfig(Config, vendor="llamacpp", stands_for=RoomKitLlamaCppConfig
             raise ValueError("model must name a GGUF file or a Hugging Face repository")
         return value
 
-    @field_validator("variant")
-    @classmethod
-    def _variant(cls, value: str | None) -> str | None:
-        return RoomKitLlamaCppConfig(model="local", variant=value).variant
+
+if TYPE_CHECKING:
+    from roomkit.providers.llamacpp import LlamaCppConfig as RoomKitLlamaCppConfig
+
+    _Accepted = LlamaCppConfig | RoomKitLlamaCppConfig
+else:
+    _Accepted = LlamaCppConfig
 
 
-class LlamaCpp(
-    ManagedServer, Provider[LlamaCppConfig | RoomKitLlamaCppConfig], config=LlamaCppConfig
-):
+class LlamaCpp(ManagedServer, Provider[_Accepted], config=LlamaCppConfig):
     """Run a GGUF model locally and release its process on close."""

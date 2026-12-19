@@ -17,8 +17,9 @@ readers of an event are RoomKit's functions of the same names.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr, field_validator
-from roomkit.providers.buzz import BuzzConfig as RoomKitBuzzConfig
 
 from ._config import Config
 from ._provider import Provider, Source, event_reader, parser_reader, reaction_reader
@@ -36,7 +37,7 @@ __all__ = [
 class BuzzConfig(
     Config,
     vendor="relay",
-    stands_for=RoomKitBuzzConfig,
+    stands_for="roomkit.providers.buzz.BuzzConfig",
     key="private_key",
 ):
     """What a Buzz relay source and its provider are configured with:
@@ -97,7 +98,15 @@ class BuzzConfig(
         return normalized
 
 
-class BuzzRelay(Source[BuzzConfig | RoomKitBuzzConfig], config=BuzzConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.buzz import BuzzConfig as RoomKitBuzzConfig
+
+    _Accepted = BuzzConfig | RoomKitBuzzConfig
+else:
+    _Accepted = BuzzConfig
+
+
+class BuzzRelay(Source[_Accepted], config=BuzzConfig):
     """A Buzz relay, as a RoomKit source: RoomKit's ``BuzzRelaySource``.
     Started by the kit (``attach_source``), it connects as the agent
     (NIP-42), joins the channel and announces itself where configured, and

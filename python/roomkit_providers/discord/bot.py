@@ -17,8 +17,9 @@ the same names.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.discord import DiscordConfig as RoomKitDiscordConfig
 
 from ._config import Config
 from ._provider import Gateway, Provider, message_reader, parser_reader
@@ -32,7 +33,9 @@ __all__ = [
 ]
 
 
-class DiscordConfig(Config, vendor="bot", stands_for=RoomKitDiscordConfig, key="bot_token"):
+class DiscordConfig(
+    Config, vendor="bot", stands_for="roomkit.providers.discord.DiscordConfig", key="bot_token"
+):
     """What a Discord bot and its gateway are configured with: RoomKit's
     ``DiscordConfig``.
 
@@ -53,7 +56,15 @@ class DiscordConfig(Config, vendor="bot", stands_for=RoomKitDiscordConfig, key="
     ignore_bots: bool = True
 
 
-class DiscordGateway(Gateway[DiscordConfig | RoomKitDiscordConfig], config=DiscordConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.discord import DiscordConfig as RoomKitDiscordConfig
+
+    _Accepted = DiscordConfig | RoomKitDiscordConfig
+else:
+    _Accepted = DiscordConfig
+
+
+class DiscordGateway(Gateway[_Accepted], config=DiscordConfig):
     """Discord's gateway, as a RoomKit source: RoomKit's
     ``DiscordGatewaySource``. Started by the kit (``attach_source``), it
     connects as the bot, emits each message it reads, read as RoomKit's

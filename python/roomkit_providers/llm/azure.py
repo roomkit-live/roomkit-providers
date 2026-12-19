@@ -15,10 +15,9 @@ RoomKit's own ``AzureAIProvider``.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import SecretStr
-from roomkit.providers.azure import AzureAIConfig as RoomKitAzureAIConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -29,7 +28,7 @@ __all__ = ["AzureAI", "AzureAIConfig"]
 class AzureAIConfig(
     Config,
     vendor="azure",
-    stands_for=RoomKitAzureAIConfig,
+    stands_for="roomkit.providers.azure.AzureAIConfig",
     rewritten=("azure_endpoint",),
     urls=("azure_endpoint",),
 ):
@@ -89,7 +88,15 @@ class AzureAIConfig(
     supports_reasoning_effort_with_tools: bool | None = None
 
 
-class AzureAI(Provider[AzureAIConfig | RoomKitAzureAIConfig], config=AzureAIConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.azure import AzureAIConfig as RoomKitAzureAIConfig
+
+    _Accepted = AzureAIConfig | RoomKitAzureAIConfig
+else:
+    _Accepted = AzureAIConfig
+
+
+class AzureAI(Provider[_Accepted], config=AzureAIConfig):
     """An Azure resource's deployment, as a RoomKit provider: OpenAI's wire at
     the deployment's path, the API version in the query and the key in
     ``api-key``; a reasoning setting on a turn with tools only where the

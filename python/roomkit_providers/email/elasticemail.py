@@ -12,8 +12,9 @@ RoomKit's own ``ElasticEmailProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.elasticemail import ElasticEmailConfig as RoomKitElasticEmailConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -24,7 +25,7 @@ __all__ = ["ElasticEmail", "ElasticEmailConfig"]
 class ElasticEmailConfig(
     Config,
     vendor="elasticemail",
-    stands_for=RoomKitElasticEmailConfig,
+    stands_for="roomkit.providers.elasticemail.ElasticEmailConfig",
     rewritten=("base_url",),
 ):
     """What an Elastic Email provider is configured with: RoomKit's
@@ -52,9 +53,15 @@ class ElasticEmailConfig(
     connect_timeout: float = 5.0
 
 
-class ElasticEmail(
-    Provider[ElasticEmailConfig | RoomKitElasticEmailConfig], config=ElasticEmailConfig
-):
+if TYPE_CHECKING:
+    from roomkit.providers.elasticemail import ElasticEmailConfig as RoomKitElasticEmailConfig
+
+    _Accepted = ElasticEmailConfig | RoomKitElasticEmailConfig
+else:
+    _Accepted = ElasticEmailConfig
+
+
+class ElasticEmail(Provider[_Accepted], config=ElasticEmailConfig):
     """Elastic Email, as a RoomKit email provider: a text is sent as the
     form's text body, a rich text as its HTML body, from the channel's
     sender else the configuration's; a refusal and a request that got no

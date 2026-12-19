@@ -33,7 +33,7 @@ class Provider[C](TTSProvider):
         own = self._configured_by
         if config is None:
             options = own()
-        elif type(config) in (own, own._stands_for):
+        elif type(config) is own or own._accepts_sdk(config):
             options = own.model_validate(config, from_attributes=True)
         else:
             raise TypeError("expected a configuration for this speech provider")

@@ -11,11 +11,10 @@ RoomKit's own ``DeepSeekAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.deepseek import DeepSeekConfig as RoomKitDeepSeekConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,9 @@ from ._provider import Provider
 __all__ = ["DeepSeek", "DeepSeekConfig"]
 
 
-class DeepSeekConfig(Config, vendor="deepseek", stands_for=RoomKitDeepSeekConfig):
+class DeepSeekConfig(
+    Config, vendor="deepseek", stands_for="roomkit.providers.deepseek.DeepSeekConfig"
+):
     """What a DeepSeek provider is configured with: RoomKit's ``DeepSeekConfig``,
     an ``OpenAIConfig`` with DeepSeek's defaults.
 
@@ -139,7 +140,15 @@ class DeepSeekConfig(Config, vendor="deepseek", stands_for=RoomKitDeepSeekConfig
         return self
 
 
-class DeepSeek(Provider[DeepSeekConfig | RoomKitDeepSeekConfig], config=DeepSeekConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.deepseek import DeepSeekConfig as RoomKitDeepSeekConfig
+
+    _Accepted = DeepSeekConfig | RoomKitDeepSeekConfig
+else:
+    _Accepted = DeepSeekConfig
+
+
+class DeepSeek(Provider[_Accepted], config=DeepSeekConfig):
     """A DeepSeek model, as a RoomKit provider: a round's reasoning goes back in
     ``reasoning_content``, a reasoning setting in DeepSeek's ``thinking``
     object, and its cache hits are read as DeepSeek reports them.

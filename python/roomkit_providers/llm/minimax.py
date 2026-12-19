@@ -11,11 +11,10 @@ RoomKit's own ``MiniMaxAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.minimax import MiniMaxConfig as RoomKitMiniMaxConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,7 @@ from ._provider import Provider
 __all__ = ["MiniMax", "MiniMaxConfig"]
 
 
-class MiniMaxConfig(Config, vendor="minimax", stands_for=RoomKitMiniMaxConfig):
+class MiniMaxConfig(Config, vendor="minimax", stands_for="roomkit.providers.minimax.MiniMaxConfig"):
     """What a MiniMax provider is configured with: RoomKit's ``MiniMaxConfig``,
     an ``OpenAIConfig`` with MiniMax's defaults.
 
@@ -135,7 +134,15 @@ class MiniMaxConfig(Config, vendor="minimax", stands_for=RoomKitMiniMaxConfig):
         return self
 
 
-class MiniMax(Provider[MiniMaxConfig | RoomKitMiniMaxConfig], config=MiniMaxConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.minimax import MiniMaxConfig as RoomKitMiniMaxConfig
+
+    _Accepted = MiniMaxConfig | RoomKitMiniMaxConfig
+else:
+    _Accepted = MiniMaxConfig
+
+
+class MiniMax(Provider[_Accepted], config=MiniMaxConfig):
     """A MiniMax model, as a RoomKit provider: a round's reasoning goes back in
     ``reasoning_content``, and a turn that states off sends what each model
     takes for it.

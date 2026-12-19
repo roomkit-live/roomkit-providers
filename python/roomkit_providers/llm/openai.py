@@ -12,11 +12,10 @@ RoomKit's own OpenAI provider.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.openai import OpenAIConfig as RoomKitOpenAIConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -27,7 +26,7 @@ __all__ = ["OpenAI", "OpenAIConfig"]
 class OpenAIConfig(
     Config,
     vendor="openai",
-    stands_for=RoomKitOpenAIConfig,
+    stands_for="roomkit.providers.openai.OpenAIConfig",
     # The switches a model decides on OpenAI's own endpoint, unless stated.
     decided=("use_max_completion_tokens", "supports_custom_temperature"),
 ):
@@ -139,7 +138,15 @@ class OpenAIConfig(
         return self
 
 
-class OpenAI(Provider[OpenAIConfig | RoomKitOpenAIConfig], config=OpenAIConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.openai import OpenAIConfig as RoomKitOpenAIConfig
+
+    _Accepted = OpenAIConfig | RoomKitOpenAIConfig
+else:
+    _Accepted = OpenAIConfig
+
+
+class OpenAI(Provider[_Accepted], config=OpenAIConfig):
     """OpenAI's Chat Completions and Responses, and the servers that speak
     them behind a base URL, as a RoomKit provider.
 

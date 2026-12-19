@@ -11,8 +11,9 @@ RoomKit's own ``OpenRouterImageProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.openrouter import OpenRouterImageConfig as RoomKitOpenRouterImageConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -21,7 +22,10 @@ __all__ = ["OpenRouterImage", "OpenRouterImageConfig"]
 
 
 class OpenRouterImageConfig(
-    Config, vendor="openrouter", stands_for=RoomKitOpenRouterImageConfig, urls=("site_url",)
+    Config,
+    vendor="openrouter",
+    stands_for="roomkit.providers.openrouter.OpenRouterImageConfig",
+    urls=("site_url",),
 ):
     """What an OpenRouter image provider is configured with: RoomKit's
     ``OpenRouterImageConfig``.
@@ -58,9 +62,15 @@ class OpenRouterImageConfig(
     app_name: str | None = None
 
 
-class OpenRouterImage(
-    Provider[OpenRouterImageConfig | RoomKitOpenRouterImageConfig], config=OpenRouterImageConfig
-):
+if TYPE_CHECKING:
+    from roomkit.providers.openrouter import OpenRouterImageConfig as RoomKitOpenRouterImageConfig
+
+    _Accepted = OpenRouterImageConfig | RoomKitOpenRouterImageConfig
+else:
+    _Accepted = OpenRouterImageConfig
+
+
+class OpenRouterImage(Provider[_Accepted], config=OpenRouterImageConfig):
     """OpenRouter's image models, as a RoomKit image provider: ``n`` images
     are ``n`` requests made at once, at most ten, the first failure stopping
     the others; reference images ride the same request.

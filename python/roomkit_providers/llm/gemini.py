@@ -10,8 +10,9 @@ RoomKit's own ``GeminiAIProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.gemini import GeminiConfig as RoomKitGeminiConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -19,7 +20,7 @@ from ._provider import Provider
 __all__ = ["Gemini", "GeminiConfig"]
 
 
-class GeminiConfig(Config, vendor="gemini", stands_for=RoomKitGeminiConfig):
+class GeminiConfig(Config, vendor="gemini", stands_for="roomkit.providers.gemini.GeminiConfig"):
     """What a Gemini provider is configured with: RoomKit's ``GeminiConfig``.
 
     Attributes:
@@ -46,7 +47,15 @@ class GeminiConfig(Config, vendor="gemini", stands_for=RoomKitGeminiConfig):
     connect_timeout: float = 5.0
 
 
-class Gemini(Provider[GeminiConfig | RoomKitGeminiConfig], config=GeminiConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.gemini import GeminiConfig as RoomKitGeminiConfig
+
+    _Accepted = GeminiConfig | RoomKitGeminiConfig
+else:
+    _Accepted = GeminiConfig
+
+
+class Gemini(Provider[_Accepted], config=GeminiConfig):
     """A Gemini model, as a RoomKit provider: every generation asked as a
     stream, a turn's reasoning as Gemini's thinking config, a round's calls
     sent back with their thought signatures, a tool's schema as Gemini

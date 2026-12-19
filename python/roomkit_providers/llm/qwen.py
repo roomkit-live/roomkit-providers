@@ -11,11 +11,10 @@ RoomKit's own ``QwenAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.qwen import QwenConfig as RoomKitQwenConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,7 @@ from ._provider import Provider
 __all__ = ["Qwen", "QwenConfig"]
 
 
-class QwenConfig(Config, vendor="qwen", stands_for=RoomKitQwenConfig):
+class QwenConfig(Config, vendor="qwen", stands_for="roomkit.providers.qwen.QwenConfig"):
     """What a Qwen provider is configured with: RoomKit's ``QwenConfig``,
     an ``OpenAIConfig`` with Qwen's defaults.
 
@@ -129,7 +128,15 @@ class QwenConfig(Config, vendor="qwen", stands_for=RoomKitQwenConfig):
         return self
 
 
-class Qwen(Provider[QwenConfig | RoomKitQwenConfig], config=QwenConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.qwen import QwenConfig as RoomKitQwenConfig
+
+    _Accepted = QwenConfig | RoomKitQwenConfig
+else:
+    _Accepted = QwenConfig
+
+
+class Qwen(Provider[_Accepted], config=QwenConfig):
     """A Qwen model on Alibaba Model Studio, as a RoomKit provider: a thinking
     setting goes as Qwen's ``enable_thinking`` and ``thinking_budget``, and
     its listing is its catalogue, Model Studio publishing none.

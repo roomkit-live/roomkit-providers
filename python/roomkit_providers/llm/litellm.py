@@ -11,11 +11,10 @@ RoomKit's own ``LiteLLMAIProvider``.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import Any, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
-from roomkit.providers.litellm import LiteLLMConfig as RoomKitLiteLLMConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -23,7 +22,7 @@ from ._provider import Provider
 __all__ = ["LiteLLM", "LiteLLMConfig"]
 
 
-class LiteLLMConfig(Config, vendor="litellm", stands_for=RoomKitLiteLLMConfig):
+class LiteLLMConfig(Config, vendor="litellm", stands_for="roomkit.providers.litellm.LiteLLMConfig"):
     """What a LiteLLM provider is configured with: RoomKit's ``LiteLLMConfig``,
     an ``OpenAIConfig`` with LiteLLM's defaults.
 
@@ -116,7 +115,15 @@ class LiteLLMConfig(Config, vendor="litellm", stands_for=RoomKitLiteLLMConfig):
         return self
 
 
-class LiteLLM(Provider[LiteLLMConfig | RoomKitLiteLLMConfig], config=LiteLLMConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.litellm import LiteLLMConfig as RoomKitLiteLLMConfig
+
+    _Accepted = LiteLLMConfig | RoomKitLiteLLMConfig
+else:
+    _Accepted = LiteLLMConfig
+
+
+class LiteLLM(Provider[_Accepted], config=LiteLLMConfig):
     """A model a LiteLLM proxy routes to, as a RoomKit provider: a reasoning
     setting goes as LiteLLM translates it for every upstream, on a turn with
     tools only where the configuration says the proxy takes it, and its

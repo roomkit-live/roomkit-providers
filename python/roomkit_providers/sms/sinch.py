@@ -13,10 +13,9 @@ read a webhook as RoomKit's functions of the same names.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import SecretStr
-from roomkit.providers.sinch import SinchConfig as RoomKitSinchConfig
 
 from ._config import Config
 from ._provider import Provider, webhook_meta_reader, webhook_reader
@@ -27,7 +26,7 @@ __all__ = ["SinchConfig", "SinchSMS", "extract_sinch_meta", "parse_sinch_webhook
 class SinchConfig(
     Config,
     vendor="sinch",
-    stands_for=RoomKitSinchConfig,
+    stands_for="roomkit.providers.sinch.SinchConfig",
     rewritten=("api_base_url",),
     urls=("api_base_url",),
     key="api_token",
@@ -62,7 +61,15 @@ class SinchConfig(
     api_base_url: str | None = None
 
 
-class SinchSMS(Provider[SinchConfig | RoomKitSinchConfig], config=SinchConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.sinch import SinchConfig as RoomKitSinchConfig
+
+    _Accepted = SinchConfig | RoomKitSinchConfig
+else:
+    _Accepted = SinchConfig
+
+
+class SinchSMS(Provider[_Accepted], config=SinchConfig):
     """Sinch, as a RoomKit SMS provider: a text, or pictures with their
     caption as an MMS, sent from the channel's sender else the
     configuration's; a refusal and a request that got no answer are a

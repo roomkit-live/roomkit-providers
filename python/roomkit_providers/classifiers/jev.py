@@ -2,8 +2,6 @@
 
 from typing import ClassVar
 
-from roomkit.classifiers import JevClassifier as RoomKitJevClassifier
-
 from ._config import Config
 from ._provider import Provider
 
@@ -11,7 +9,7 @@ __all__ = ["JevClassifier"]
 
 
 class _JevConfig(Config, vendor="jev"):
-    sdk: ClassVar[type] = RoomKitJevClassifier
+    sdk: ClassVar[str] = "JevClassifier"
     model: str | None = None
 
 

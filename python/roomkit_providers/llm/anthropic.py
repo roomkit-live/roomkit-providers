@@ -10,8 +10,9 @@ RoomKit's own Anthropic provider.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr, field_validator
-from roomkit.providers.anthropic import AnthropicConfig as RoomKitAnthropicConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -22,7 +23,7 @@ __all__ = ["Anthropic", "AnthropicConfig"]
 class AnthropicConfig(
     Config,
     vendor="anthropic",
-    stands_for=RoomKitAnthropicConfig,
+    stands_for="roomkit.providers.anthropic.AnthropicConfig",
     # The switches a modern model decides on Anthropic's own endpoint,
     # unless stated.
     decided=("use_adaptive_thinking", "supports_custom_temperature"),
@@ -83,7 +84,15 @@ class AnthropicConfig(
         return trimmed or value.strip()
 
 
-class Anthropic(Provider[AnthropicConfig | RoomKitAnthropicConfig], config=AnthropicConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.anthropic import AnthropicConfig as RoomKitAnthropicConfig
+
+    _Accepted = AnthropicConfig | RoomKitAnthropicConfig
+else:
+    _Accepted = AnthropicConfig
+
+
+class Anthropic(Provider[_Accepted], config=AnthropicConfig):
     """Anthropic's Messages API, and the servers that speak it behind a base
     URL, as a RoomKit provider.
 

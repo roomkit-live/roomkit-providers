@@ -11,8 +11,9 @@ own ``SendGridProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.sendgrid import SendGridConfig as RoomKitSendGridConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -21,7 +22,10 @@ __all__ = ["SendGrid", "SendGridConfig"]
 
 
 class SendGridConfig(
-    Config, vendor="sendgrid", stands_for=RoomKitSendGridConfig, rewritten=("base_url",)
+    Config,
+    vendor="sendgrid",
+    stands_for="roomkit.providers.sendgrid.SendGridConfig",
+    rewritten=("base_url",),
 ):
     """What a SendGrid provider is configured with: RoomKit's
     ``SendGridConfig``.
@@ -47,7 +51,15 @@ class SendGridConfig(
     connect_timeout: float = 5.0
 
 
-class SendGrid(Provider[SendGridConfig | RoomKitSendGridConfig], config=SendGridConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.sendgrid import SendGridConfig as RoomKitSendGridConfig
+
+    _Accepted = SendGridConfig | RoomKitSendGridConfig
+else:
+    _Accepted = SendGridConfig
+
+
+class SendGrid(Provider[_Accepted], config=SendGridConfig):
     """SendGrid, as a RoomKit email provider: a text is sent as plain text,
     a rich text as HTML, from the channel's sender else the configuration's;
     a refusal and a request that got no answer are a failed result in

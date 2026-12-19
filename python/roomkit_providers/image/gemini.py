@@ -10,8 +10,9 @@ RoomKit's own ``GeminiImageProvider``.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import SecretStr
-from roomkit.providers.gemini import GeminiImageConfig as RoomKitGeminiImageConfig
 
 from ._config import Config
 from ._provider import Provider
@@ -19,7 +20,9 @@ from ._provider import Provider
 __all__ = ["GeminiImage", "GeminiImageConfig"]
 
 
-class GeminiImageConfig(Config, vendor="gemini", stands_for=RoomKitGeminiImageConfig):
+class GeminiImageConfig(
+    Config, vendor="gemini", stands_for="roomkit.providers.gemini.GeminiImageConfig"
+):
     """What a Gemini image provider is configured with: RoomKit's
     ``GeminiImageConfig``.
 
@@ -45,7 +48,15 @@ class GeminiImageConfig(Config, vendor="gemini", stands_for=RoomKitGeminiImageCo
     connect_timeout: float = 5.0
 
 
-class GeminiImage(Provider[GeminiImageConfig | RoomKitGeminiImageConfig], config=GeminiImageConfig):
+if TYPE_CHECKING:
+    from roomkit.providers.gemini import GeminiImageConfig as RoomKitGeminiImageConfig
+
+    _Accepted = GeminiImageConfig | RoomKitGeminiImageConfig
+else:
+    _Accepted = GeminiImageConfig
+
+
+class GeminiImage(Provider[_Accepted], config=GeminiImageConfig):
     """Gemini's image models, as a RoomKit image provider: one interaction
     per image, ``n`` made at once and each settled alone, a size asked as
     Gemini's ratio and tier, an interaction cut at the decode limit
