@@ -15,6 +15,10 @@ User-visible changes in the Python package and Rust workspace.
   track to a live HTTP audio/L16 receiver from Rust or Python. The sender uses
   a bounded queue and leaves the call independent of the receiver.
 
+- [Amazon Nova 2.5 Sonic](crates/roomkit-providers-bedrock/README.md) joins
+  RoomKit's Rust and Python speech-to-speech providers with bidirectional
+  audio, transcripts, interruptions and function calls on Bedrock Runtime.
+
 - [Vercel AI Gateway and Amazon Bedrock Runtime](guide/python.md#amazon-ergo-on-vercel-and-bedrock)
   join the Rust and Python chat providers with Amazon Ergo 1.0 profiles,
   streaming, tool calls and renewable bearer tokens.

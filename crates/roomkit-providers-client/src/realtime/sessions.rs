@@ -4,7 +4,7 @@ mod exchange;
 mod tests;
 mod worker;
 
-use super::{Callbacks, IN_CALLBACK, Protocol, Result, Socket, lock};
+use super::{Callbacks, IN_CALLBACK, Protocol, Result, Transport, lock};
 use roomkit::voice::{VoiceSession, VoiceSessionState};
 use std::{
     collections::HashMap,
@@ -50,13 +50,13 @@ impl<A: Send + 'static, D: Send + Sync + 'static> Sessions<A, D> {
             .cloned()
     }
 
-    pub async fn start(
+    pub async fn start<S: Transport>(
         &self,
         session: Arc<VoiceSession>,
         settings: D,
         callbacks: Arc<Callbacks>,
-        open: impl Future<Output = Result<(Socket, Option<String>)>> + Send + 'static,
-        protocol: impl Protocol<Action = A>,
+        open: impl Future<Output = Result<(S, Option<String>)>> + Send + 'static,
+        protocol: impl Protocol<S, Action = A>,
     ) -> Result<()> {
         let (c, worker) = Connection::new(session, settings, Arc::downgrade(&self.0));
         {

@@ -27,6 +27,7 @@ transcribe-vulkan = ["roomkit-providers-transcribe-cpp/vulkan"]
 testing = []
 
 [dependencies]
+roomkit-providers-bedrock = { path = "../../crates/roomkit-providers-bedrock" }
 roomkit-providers-apple-vision = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-apple-vision" }
 roomkit-providers-audio-telemetry = { path = "../../crates/roomkit-providers-audio-telemetry" }
 roomkit-providers-mlx-audio = { path = "../../crates/roomkit-providers-mlx-audio" }

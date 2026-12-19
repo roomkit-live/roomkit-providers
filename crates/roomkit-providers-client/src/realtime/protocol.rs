@@ -1,16 +1,16 @@
 //! Provider-specific behavior on a shared realtime connection.
-use super::{Event, Reopening, Result, Socket, send};
+use super::{Event, Reopening, Result, Socket, Transport, send};
 use futures_util::StreamExt;
 use roomkit::voice::VoiceSession;
 use serde_json::Value;
 use std::time::Duration;
 use tokio_tungstenite::tungstenite::Message;
 
-pub trait Protocol: Send + 'static {
+pub trait Protocol<S: Transport = Socket>: Send + 'static {
     type Action: Send;
     /// How to go on with the session over another socket, the vendor having
     /// closed this one with `code` or about to. `None` ends the session.
-    fn reopen(&mut self, _code: Option<u16>) -> Option<Reopening> {
+    fn reopen(&mut self, _code: Option<u16>) -> Option<Reopening<S>> {
         None
     }
     /// Whether the vendor announced the end of this socket and nothing would be
@@ -42,7 +42,7 @@ pub trait Protocol: Send + 'static {
     /// The worker bounds this handshake and delivery of any final usage.
     fn finish(
         &mut self,
-        _socket: &mut Socket,
+        _socket: &mut S,
         _session: &VoiceSession,
     ) -> impl Future<Output = Vec<Event>> + Send {
         std::future::ready(Vec::new())
@@ -53,10 +53,10 @@ pub trait Protocol: Send + 'static {
     }
     fn write(
         &mut self,
-        socket: &mut Socket,
+        socket: &mut S,
         action: Self::Action,
     ) -> impl Future<Output = Result<()>> + Send;
-    fn receive(&mut self, session: &VoiceSession, message: Message) -> Result<Vec<Event>>;
+    fn receive(&mut self, session: &VoiceSession, message: S::Frame) -> Result<Vec<Event>>;
 }
 
 /// Send the initial `session.update` and wait for its acknowledgement.

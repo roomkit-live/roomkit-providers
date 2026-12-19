@@ -6,12 +6,13 @@ use crate::{
     errors::{Failure, guarded},
     fork::{self, Kept},
     runtime,
-    vendor::key_of,
+    sms_vendor::{Keys, keys_of},
 };
 use notifications::{Notifications, subscribe};
 use pyo3::{
     exceptions::{PyRuntimeError, PyValueError},
     prelude::*,
+    types::PyDict,
 };
 use roomkit::{
     ChannelError,
@@ -32,13 +33,13 @@ pub(crate) type Factory = Box<dyn Fn() -> Result<Backend, ChannelError> + Send +
 pub(crate) trait RealtimeVendor {
     type Provider: RealtimeVoiceProvider;
     const NAME: &'static str;
-    fn configure(json: &str, key: Option<String>) -> Result<Factory, String>;
+    fn configure(json: &str, keys: Keys) -> Result<Factory, String>;
 }
 
 pub(crate) struct RealtimeEntry {
     name: &'static str,
     catalog: fn(bool) -> String,
-    configure: fn(&str, Option<String>) -> Result<Factory, String>,
+    configure: fn(&str, Keys) -> Result<Factory, String>,
 }
 
 impl RealtimeEntry {
@@ -77,14 +78,14 @@ pub(super) struct Provider {
 #[pymethods]
 impl Provider {
     #[new]
-    fn new(vendor: &str, config: &str, key: &Bound<'_, PyAny>) -> PyResult<Self> {
+    fn new(vendor: &str, config: &str, secrets: &Bound<'_, PyDict>) -> PyResult<Self> {
         fork::ensure_unforked()?;
-        guarded(key.py(), LABEL, || {
+        guarded(secrets.py(), LABEL, || {
             let entry = crate::vendors::REALTIME_VENDORS
                 .iter()
                 .find(|entry| entry.name == vendor)
                 .ok_or_else(|| invalid("unknown realtime voice provider"))?;
-            let factory = (entry.configure)(config, key_of(key)?).map_err(invalid)?;
+            let factory = (entry.configure)(config, keys_of(secrets)?).map_err(invalid)?;
             let provider = factory().map_err(invalid)?;
             Ok(Self {
                 factory: Kept::new(factory),

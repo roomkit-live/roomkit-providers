@@ -13,6 +13,7 @@ from roomkit.voice import VoiceInfo, VoiceSession, VoiceSessionState
 from roomkit.voice.realtime import RealtimeVoiceProvider, VoiceInjectionResult
 
 from .. import _native, _process
+from ..llm._config import secret_members
 from ..llm._failure import failing_as_roomkit
 from ._config import Config
 
@@ -41,9 +42,8 @@ class Provider[C: Config](RealtimeVoiceProvider):
         own = self._configured_by
         if type(config) is not own:
             raise TypeError("expected a configuration for this realtime voice provider")
-        self._factory = _native._RealtimeProvider(
-            own._vendor, config.model_dump_json(), getattr(config, own._key, None)
-        )
+        secrets = {name: getattr(config, name) for name in secret_members(own)}
+        self._factory = _native._RealtimeProvider(own._vendor, config.model_dump_json(), secrets)
         self._name, self._model, self._full_duplex = self._factory.info()
         self._integrator, self._tools, self._reconfigure = self._factory.capabilities()
         self._calls: dict[str, _Call] = {}

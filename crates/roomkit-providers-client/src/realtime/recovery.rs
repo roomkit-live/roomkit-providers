@@ -1,10 +1,10 @@
 //! Another socket in place of the one a session lost, and what waits for it.
-use super::{COMMAND_CAPACITY, Protocol, Result, Socket};
+use super::{COMMAND_CAPACITY, Protocol, Result, Socket, Transport};
 use std::{collections::VecDeque, pin::Pin, time::Duration};
 use tokio::sync::oneshot;
 
 /// The next socket of a session, its setup acknowledged by the vendor.
-pub type Reopening = Pin<Box<dyn Future<Output = Result<Socket>> + Send>>;
+pub type Reopening<S = Socket> = Pin<Box<dyn Future<Output = Result<S>> + Send>>;
 
 /// Sockets opened in a row without the conversation moving on, after which the
 /// session ends.
@@ -17,13 +17,13 @@ const KEPT_AUDIO: usize = 500;
 /// An action sent between two sockets, with its caller when it still waits.
 pub(super) struct Deferred<A>(pub(super) A, pub(super) Option<oneshot::Sender<Result<()>>>);
 
-pub(super) struct Recovery<A> {
-    reopening: Option<Reopening>,
+pub(super) struct Recovery<A, S = Socket> {
+    reopening: Option<Reopening<S>>,
     attempts: u32,
     audio_blocks: usize,
     deferred: VecDeque<Deferred<A>>,
 }
-impl<A> Default for Recovery<A> {
+impl<A, S> Default for Recovery<A, S> {
     fn default() -> Self {
         Self {
             reopening: None,
@@ -33,7 +33,7 @@ impl<A> Default for Recovery<A> {
         }
     }
 }
-impl<A> Recovery<A> {
+impl<A, S: Transport> Recovery<A, S> {
     pub(super) fn under_way(&self) -> bool {
         self.reopening.is_some()
     }
@@ -49,7 +49,7 @@ impl<A> Recovery<A> {
     /// Returns `cause` when the session cannot go on.
     pub(super) fn begin(
         &mut self,
-        protocol: &mut impl Protocol<Action = A>,
+        protocol: &mut impl Protocol<S, Action = A>,
         code: Option<u16>,
         cause: roomkit::ChannelError,
     ) -> Result<()> {
@@ -72,7 +72,7 @@ impl<A> Recovery<A> {
     }
 
     /// The next socket; never, while the session has one.
-    pub(super) async fn opened(&mut self) -> Result<Socket> {
+    pub(super) async fn opened(&mut self) -> Result<S> {
         let Some(reopening) = &mut self.reopening else {
             return std::future::pending().await;
         };
@@ -120,7 +120,7 @@ mod tests {
 
     #[test]
     fn reconnect_bounds_commands_and_audio_independently_across_partial_replay() {
-        let mut recovery = Recovery::default();
+        let mut recovery: Recovery<_> = Recovery::default();
         let mut enqueue = |action, audio| {
             let (send, recv) = oneshot::channel();
             recovery.defer(action, send, audio);

@@ -66,6 +66,8 @@ UPSTREAM = "bindings/python/licenses/upstream"
 UPSTREAM_FILES: dict[str, tuple[str, ...]] = {
     # From the source revisions recorded in the published crates.
     "asn1-rs-impl-0.2.0": (f"{UPSTREAM}/asn1-rs-a20e5f7-LICENSE-MIT.txt",),
+    "base64-simd-0.8.0": (f"{UPSTREAM}/simd-d74c030-LICENSE.txt",),
+    "vsimd-0.8.0": (f"{UPSTREAM}/simd-d74c030-LICENSE.txt",),
     "core-models-0.0.7": (f"{UPSTREAM}/libcrux-2433086-LICENSE.txt",),
     "crabgrind-0.4.0": (f"{UPSTREAM}/crabgrind-b9ad158-LICENSE.txt",),
     "diesel_attribute_parser-0.1.0": (f"{UPSTREAM}/diesel-f01af46-LICENSE-MIT.txt",),

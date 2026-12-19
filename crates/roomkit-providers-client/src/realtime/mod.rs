@@ -1,9 +1,10 @@
-//! Shared WebSocket transport and lifecycle for realtime voice providers.
+//! Shared bidirectional transport and lifecycle for realtime voice providers.
 mod callbacks;
 mod protocol;
 mod recovery;
 mod sessions;
 mod socket;
+mod transport;
 
 pub use callbacks::{Callbacks, Event, IN_CALLBACK, InputPreviewCallback};
 pub use protocol::{Protocol, update_session};
@@ -12,6 +13,7 @@ use roomkit_realtime::RealtimeToolArguments;
 use serde_json::Value;
 pub use sessions::{Connection, Sessions};
 pub use socket::{Socket, UpgradeRefusal, dial, dial_with_header, send, websocket_url};
+pub use transport::{Incoming, Transport};
 // Limit both the live command channel and the commands awaiting a new socket.
 const COMMAND_CAPACITY: usize = 64;
 

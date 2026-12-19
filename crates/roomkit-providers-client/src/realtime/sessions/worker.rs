@@ -1,15 +1,15 @@
 //! Open the session, dispatch its callbacks and coordinate shutdown.
 use super::{Connection, Lifetime, Worker, exchange::converse};
-use crate::realtime::{Callbacks, Event, IN_CALLBACK, Protocol, Result, Socket};
+use crate::realtime::{Callbacks, Event, IN_CALLBACK, Protocol, Result, Transport};
 use futures_util::FutureExt;
 use std::{collections::VecDeque, sync::Arc, time::Duration};
 use tokio::sync::{mpsc, oneshot};
 
 impl<A: Send> Worker<A> {
-    pub(super) async fn run<D, P: Protocol<Action = A>>(
+    pub(super) async fn run<D, S: Transport, P: Protocol<S, Action = A>>(
         mut self,
         c: Arc<Connection<A, D>>,
-        open: impl Future<Output = Result<(Socket, Option<String>)>>,
+        open: impl Future<Output = Result<(S, Option<String>)>>,
         mut protocol: P,
         callbacks: Arc<Callbacks>,
         ready: oneshot::Sender<Result<()>>,
@@ -64,15 +64,15 @@ impl<A: Send> Worker<A> {
                 .await;
             }
         }
-        let _closed = tokio::time::timeout(Duration::from_secs(1), socket.close(None)).await;
+        let _closed = tokio::time::timeout(Duration::from_secs(1), socket.shutdown()).await;
     }
 
-    async fn exchange<D>(
+    async fn exchange<D, S: Transport>(
         &mut self,
-        socket: &mut Socket,
+        socket: &mut S,
         connection: &Connection<A, D>,
         callbacks: &Callbacks,
-        protocol: &mut impl Protocol<Action = A>,
+        protocol: &mut impl Protocol<S, Action = A>,
     ) -> Result<()> {
         let session = &connection.session;
         let (tx, mut rx) = mpsc::channel(128);

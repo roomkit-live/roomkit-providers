@@ -197,6 +197,10 @@
     "TwilioRCSConfig",
     "parse_twilio_rcs_webhook"
   ],
+  "roomkit_providers.realtime.bedrock": [
+    "NovaSonicConfig",
+    "NovaSonicProvider"
+  ],
   "roomkit_providers.realtime.fish_audio": [
     "FishAudioRealtimeConfig",
     "FishAudioRealtimeProvider"

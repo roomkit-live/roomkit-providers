@@ -1,16 +1,13 @@
 //! Keep socket reads, ordered commands and reconnects in a single loop.
 use super::Command;
 use crate::realtime::{
-    Event, Protocol, Result, Socket,
+    Event, Incoming, Protocol, Result, Transport,
     recovery::{Deferred, Recovery},
-    send,
 };
-use futures_util::{SinkExt, StreamExt};
 use roomkit::voice::{VoiceSession, VoiceSessionState};
 use std::{collections::VecDeque, time::Duration};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, Interval, timeout_at};
-use tokio_tungstenite::tungstenite::Message;
 
 // When delivery stalls, even a remote close frame can be stuck behind
 // unread audio. Limit the wait for a free slot, not the duration of a tool.
@@ -18,8 +15,8 @@ const CALLBACK_STALL: Duration = Duration::from_secs(20);
 
 // Apply backpressure before reading another frame. A callback can still write
 // a tool result or stop the session while the event queue is full.
-pub(super) async fn converse<P: Protocol>(
-    socket: &mut Socket,
+pub(super) async fn converse<S: Transport, P: Protocol<S>>(
+    socket: &mut S,
     session: &VoiceSession,
     commands: &mut mpsc::Receiver<Command<P::Action>>,
     callbacks: &mpsc::Sender<Event>,
@@ -51,7 +48,7 @@ pub(super) async fn converse<P: Protocol>(
                     std::future::pending().await
                 }
             }, if connected && silence.is_some() => {
-                send(socket, frame).await.err().map(|error| (None, error))
+                socket.send_json(frame).await.err().map(|error| (None, error))
             }
             slot = async {
                 // Commands and keepalives must not restart the deadline.
@@ -95,16 +92,15 @@ pub(super) async fn converse<P: Protocol>(
                 pending.extend(events);
                 None
             }
-            message = socket.next(), if connected && pending.is_empty() => {
+            message = socket.read(), if connected && pending.is_empty() => {
                 let closed = || "upstream closed the realtime session".into();
                 match message {
-                    Some(Ok(Message::Close(frame))) => {
-                        let _flushed = socket.flush().await;
-                        Some((frame.map(|frame| frame.code.into()), closed()))
+                    Ok(Incoming::Closed(code)) => {
+                        socket.acknowledge_close().await;
+                        Some((code, closed()))
                     }
-                    None => Some((None, closed())),
-                    Some(Err(error)) => Some((None, error.into())),
-                    Some(Ok(message)) => {
+                    Err(error) => Some((None, error)),
+                    Ok(Incoming::Frame(message)) => {
                         let events = protocol.receive(session, message).inspect_err(|_| {
                             // Protocol errors end the session without a reconnect.
                             pending.extend(protocol.cut());
@@ -123,8 +119,7 @@ pub(super) async fn converse<P: Protocol>(
             recovery.begin(protocol, code, cause)?;
             session.set_state(VoiceSessionState::Connecting)?;
             if connected {
-                let _closed =
-                    tokio::time::timeout(Duration::from_secs(1), socket.close(None)).await;
+                let _closed = tokio::time::timeout(Duration::from_secs(1), socket.shutdown()).await;
             }
         }
     }
@@ -132,10 +127,10 @@ pub(super) async fn converse<P: Protocol>(
 
 /// A live command resets the microphone timer. During recovery its reply
 /// travels with the command until the replacement socket is ready.
-async fn command_on_socket<P: Protocol>(
-    socket: &mut Socket,
+async fn command_on_socket<S: Transport, P: Protocol<S>>(
+    socket: &mut S,
     protocol: &mut P,
-    recovery: &mut Recovery<P::Action>,
+    recovery: &mut Recovery<P::Action, S>,
     timer: Option<&mut Interval>,
     command: Command<P::Action>,
 ) -> Result<()> {
@@ -157,8 +152,8 @@ async fn command_on_socket<P: Protocol>(
     .await
 }
 
-async fn write_action<P: Protocol>(
-    socket: &mut Socket,
+async fn write_action<S: Transport, P: Protocol<S>>(
+    socket: &mut S,
     protocol: &mut P,
     Deferred(action, caller): Deferred<P::Action>,
 ) -> Result<()> {
@@ -168,16 +163,16 @@ async fn write_action<P: Protocol>(
         let _sent = caller.send(result);
     }
     if failed {
-        return Err("realtime WebSocket write failed".into());
+        return Err("realtime transport write failed".into());
     }
     Ok(())
 }
 
 /// Writes what waited for the socket, in the order it came.
-async fn resend<P: Protocol>(
-    socket: &mut Socket,
+async fn resend<S: Transport, P: Protocol<S>>(
+    socket: &mut S,
     protocol: &mut P,
-    recovery: &mut Recovery<P::Action>,
+    recovery: &mut Recovery<P::Action, S>,
 ) -> Result<()> {
     while let Some(action) = recovery.pop_front() {
         write_action(socket, protocol, action).await?;
