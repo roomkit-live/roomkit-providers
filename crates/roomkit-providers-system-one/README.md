@@ -7,7 +7,7 @@ NVIDIA checkpoint on an Apple silicon Mac without a server, follow the
 
 ## Test a server
 
-Run the [decisions example](../../rust-examples/decisions.rs) from the
+Run the [decisions example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/models/decisions.rs) from the
 repository root. Without `--live` it uses a scripted loopback server.
 With `--live` it sends two appointment requests and checks the probability
 of cancellation, the requested action and urgency on a 0–2 scale.
@@ -21,7 +21,7 @@ CLASSIFIER=nemotron \
 CLASSIFIER_BASE_URL=https://integrate.api.nvidia.com \
 CLASSIFIER_MODEL=nvidia/nemotron-3.5-decision-8b \
 CLASSIFIER_API_KEY="${NVIDIA_API_KEY:?Set NVIDIA_API_KEY first}" \
-  cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions -- --live
 ```
 
 For a server already running on your machine, supply its root URL without
@@ -30,7 +30,7 @@ For a server already running on your machine, supply its root URL without
 ```sh
 CLASSIFIER=system_one CLASSIFIER_BASE_URL=http://127.0.0.1:8000 \
 CLASSIFIER_MODEL=nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16 \
-  cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions -- --live
 ```
 
 The `nemotron` selector defaults to the full

@@ -25,6 +25,6 @@ is `jev-latest`. Override it with `TYPESAFE_DEFAULT_MODEL` or the classifier's
 `model` option. The default deadline is three seconds for the whole call.
 An application can share a `JevClient` between classifiers.
 
-The [local voice agent](../../rust-examples/voice_local_agent/main.rs) uses
+The [local voice agent](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_local_agent/main.rs) uses
 Jev with `CLASSIFIER=jev`. The [TypeSafe API guide](https://docs.typesafe.ai/introduction/quickstart)
 describes the questions and answers.

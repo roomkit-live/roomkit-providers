@@ -3,12 +3,8 @@ all-features = true
 
 [advisories]
 yanked = "deny"
-# chrono, unmaintained with no safe version (RUSTSEC-2026-0543), comes
-# through rmcp, the MCP SDK behind roomkit-mcp, which one example's agent
-# takes its tools from (rust-examples), and through buzz-core, Block's
-# crate the Buzz provider verifies the relay's events with, which reads its
-# timestamps with it. Ignored until both leave it, as RoomKit's Rust core
-# ignores it.
+# chrono (RUSTSEC-2026-0543) comes through buzz-core for timestamps.
+# Revisit the exception when that dependency moves off chrono.
 #
 # instant, unmaintained (RUSTSEC-2024-0384), comes through nostr 0.44, the
 # version Block's Buzz crates are written on: nostr reads the time through
@@ -91,8 +87,7 @@ exceptions = [
     { crate = "untrusted", allow = ["ISC"] },
     # Constant-time comparisons, behind rustls.
     { crate = "subtle", allow = ["BSD-3-Clause"] },
-    # The router of axum, the WebSocket server of the server examples
-    # (rust-examples): no provider depends on it.
+    # The router used by local Axum servers in tests.
     { crate = "matchit", allow = ["BSD-3-Clause"] },
     # The public web PKI roots a server is checked against where the system
     # keeps no authority of its own: certificate data.

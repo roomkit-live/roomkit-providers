@@ -16,6 +16,6 @@ The backend registers 48 kHz mono PCM16 input and output on the session. The rea
 
 Provide `WebRtcConfig` for each offer. Set its UDP bind address for the media network and supply STUN/TURN servers through `ice_servers`, including short-lived TURN credentials when needed. Set `relay_only` to require relayed candidates. The browser also needs its own ICE configuration and microphone permission on HTTPS or localhost. Authenticate offers and candidates at the host and keep raw SDP, candidates and TURN credentials out of logs. The configuration's debug output omits ICE servers.
 
-For a local call, run `cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-mock`, open the displayed URL, select **WebRTC** and start the conversation. The example uses a loopback-only endpoint and echoes the microphone through the existing mock model.
+For a local call, run `cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve-mock`, open the displayed URL, select **WebRTC** and start the conversation. The example uses a loopback-only endpoint and echoes the microphone through the existing mock model.
 
 The transport uses [webrtc-rs](https://github.com/webrtc-rs/webrtc) and [libopus](https://opus-codec.org/). Distributions that include the native codec must include its [license notice](LICENSE-OPUS).

@@ -10,7 +10,7 @@ Install the macOS arm64 wheel into your RoomKit environment. From a checkout wit
 
 ```sh
 python -m pip install dist/roomkit_providers-*-macosx_*_arm64.whl
-python examples/uzu_chat.py --model trymirai/Qwen4-35B-A3B-M "Why is the sky blue?"
+python ../roomkit-examples/python/models/providers/uzu_chat.py --model trymirai/Qwen4-35B-A3B-M "Why is the sky blue?"
 ```
 
 The Qwen4 checkpoint is about 32 GB. Omit `--model` to use the smaller default, `trymirai/Qwen3.5-0.8B-M`. To use Qwen4 in a channel, pass its catalogue ID to `UzuConfig`.

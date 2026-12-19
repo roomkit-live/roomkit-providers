@@ -36,16 +36,16 @@ Set `config.stream_input = true` and pass the model’s text stream to
 Text to Dialogue WebSocket. The multilingual, Flash and Turbo v2 families
 use the Text to Speech WebSocket. Each response has one connection. Dropping
 the audio stream closes it. Check `supports_streaming_input()` when choosing
-a model at runtime. The [local voice agent](../../rust-examples/voice_local_agent/main.rs)
+a model at runtime. The [local voice agent](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_local_agent/main.rs)
 shows the microphone-to-speaker path.
 
 ## Speaker example
 
 Export `ELEVENLABS_API_KEY`, install FFmpeg's `ffplay`, and run the
-[speaker example](examples/tts_elevenlabs_speaker/main.rs) from the repository root.
+[speaker example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/tts_elevenlabs_speaker/main.rs) from the repository root.
 
 ```sh
-cargo run --locked -p roomkit-providers-elevenlabs --example tts_elevenlabs_speaker -- "Hello, this is RoomKit."
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example tts_elevenlabs_speaker -- "Hello, this is RoomKit."
 ```
 
 Set `ELEVENLABS_MODEL_ID` or `ELEVENLABS_VOICE_ID` to compare models or
@@ -54,5 +54,5 @@ Pass `--check` to exercise the stream on a local server without a key or
 speaker. To save the raw samples, redirect standard output:
 
 ```sh
-cargo run --locked -p roomkit-providers-elevenlabs --example tts_elevenlabs_speaker -- --stdout "Hello" > speech.pcm
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example tts_elevenlabs_speaker -- --stdout "Hello" > speech.pcm
 ```

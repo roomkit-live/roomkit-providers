@@ -11,6 +11,11 @@ RoomKit Providers is where the clients of model services live for the
 implementation per service, written once in Rust, for RoomKit's Rust core
 and, behind a Python binding, for RoomKit's Python.
 
+**[Python and Rust examples](https://github.com/roomkit-live/roomkit-examples)** · [Browse Providers examples](examples/README.md)
+
+For commands below, clone `roomkit-examples` alongside this checkout and run
+them from the root of `roomkit-providers`. The catalogue also works on its own.
+
 Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPython
 3.12 or later. One package includes the providers and their shared native extension.
 
@@ -387,12 +392,12 @@ exposes RoomKit's `LLMClassifier` and `MockClassifier` directly from
 
 ### Test a classifier
 
-Run the [decision example](rust-examples/decisions.rs) from the repository
+Run the [decision example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/models/decisions.rs) from the repository
 root. By default it uses a scripted System One server on loopback, even
 when API keys are set. It needs no microphone, reply model or GPU.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example decisions
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions
 ```
 
 To test a model, configure the selected provider as listed above and
@@ -401,11 +406,11 @@ Hosted requests may incur charges.
 
 ```sh
 # After the MLX setup above, both sample messages stay on the Mac.
-CLASSIFIER=mlx cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+CLASSIFIER=mlx cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions -- --live
 
-CLASSIFIER=gemini cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+CLASSIFIER=gemini cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions -- --live
 CLASSIFIER=nemotron CLASSIFIER_BASE_URL=http://127.0.0.1:8000 \
-  cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions -- --live
 ```
 
 To try Nemotron without a GPU, get a preview-enabled key from
@@ -419,7 +424,7 @@ CLASSIFIER=nemotron \
 CLASSIFIER_BASE_URL=https://integrate.api.nvidia.com \
 CLASSIFIER_MODEL=nvidia/nemotron-3.5-decision-8b \
 CLASSIFIER_API_KEY="${NVIDIA_API_KEY:?Set NVIDIA_API_KEY first}" \
-  cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions -- --live
 ```
 
 The first message asks for an urgent cancellation. Expect `cancel`, a
@@ -469,10 +474,10 @@ check basic behavior. Use representative conversations to assess accuracy.
 | `bindings/python-forms` | The JSON forms of RoomKit's Python models, read into and written from the types of RoomKit's Rust core: what crosses to Python, and what a recorded case holds. The conversion and nothing else |
 | `python/roomkit_providers` | The Python package, by kind then by vendor: `roomkit_providers.llm` holds what every provider of a language model shares, a RoomKit `AIProvider` over a provider of the contract and what every configuration does, `roomkit_providers.llm.openai` holds `OpenAI` and `OpenAIConfig`, `roomkit_providers.llm.anthropic` holds `Anthropic` and `AnthropicConfig`, `roomkit_providers.llm.gemini` holds `Gemini` and `GeminiConfig`, `roomkit_providers.llm.mistral` holds `Mistral` and `MistralConfig`, `roomkit_providers.llm.ollama` holds `Ollama` and `OllamaConfig`, `roomkit_providers.llm.polargrid` holds `PolarGrid` and `PolarGridConfig`, `roomkit_providers.llm.vertex` holds `GeminiVertex` and `GeminiVertexConfig`, `roomkit_providers.llm.deepseek`, `.kimi`, `.minimax`, `.xai`, `.cerebras`, `.qwen`, `.meta`, `.openrouter`, `.litellm`, `.azure` and `.vllm` hold `DeepSeek`, `Kimi`, `MiniMax`, `XAI`, `Cerebras`, `Qwen`, `Meta`, `OpenRouter`, `LiteLLM`, `AzureAI`, `VLLM` and their configurations, a class statement each; `roomkit_providers.image` holds what every image provider shares, a RoomKit `ImageProvider` over an image provider of the contract, and `roomkit_providers.image.openai` and `.gemini` hold `OpenAIImage`, `GeminiImage` and their configurations; `roomkit_providers.email` holds what every email provider shares, a RoomKit `EmailProvider` over an email provider of the contract, and `roomkit_providers.email.sendgrid` and `.elasticemail` hold `SendGrid`, `ElasticEmail` and their configurations; `roomkit_providers.sms` holds what every SMS provider shares, a RoomKit `SMSProvider` over an SMS provider of the contract, the makers of a webhook's readers and `extract_sms_meta`, and `roomkit_providers.sms.twilio`, `.sinch`, `.telnyx` and `.voicemeup` hold `TwilioSMS`, `SinchSMS`, `TelnyxSMS`, `VoiceMeUpSMS`, their configurations and their webhook's readers; `roomkit_providers.rcs` holds what every RCS provider shares, a RoomKit `RCSProvider` over an RCS provider of the contract and the maker of a webhook's reader, and `roomkit_providers.rcs.twilio` and `.telnyx` hold `TwilioRCS`, `TelnyxRCS`, their configurations and their webhook's readers; `roomkit_providers.messenger` holds what every Messenger provider shares, a RoomKit `MessengerProvider` over a Messenger provider of the contract and the maker of a webhook's reader, and `roomkit_providers.messenger.facebook` holds `FacebookMessenger`, `MessengerConfig` and `parse_messenger_webhook`; `roomkit_providers.telegram` holds what every Telegram provider shares, a RoomKit `TelegramProvider` over a Telegram provider of the contract with the platform's API, the API alone (`Api`), the makers of its readers and their dataclasses, and `roomkit_providers.telegram.botapi` holds `TelegramBot`, `TelegramBotAPI`, `TelegramConfig` and the readers; `roomkit_providers.teams.botframework` holds `BotFrameworkTeams`, `TeamsConfig` and the readers of an activity; `roomkit_providers.http` holds what every HTTP webhook provider shares, a RoomKit `HTTPProvider` over an HTTP provider of the contract that builds what it posts as RoomKit's does (`build_payload`, `build_headers`) and the maker of a webhook's reader, and `roomkit_providers.http.webhook` holds `WebhookHTTP`, `HTTPProviderConfig` and `parse_http_webhook` |
 | `tests/python` | The Python tests: what every provider shares, against a scripted provider of no vendor; the criterion that adding a provider changes none of it; the replay of each provider's recorded wire cases through its class; a RoomKit agent over each; cancellation, event loops and threads, the interpreter's exit; and the snapshot of the public API |
-| `examples/local_server.py` | A Python program that asks a stand-in server on a local port, whole and streamed |
-| `examples/roomkit_agent.py` | A RoomKit agent over the provider: it answers a message, calls a tool and streams its answer, against a stand-in server on a local port |
-| `examples/anthropic_agent.py` | The same agent over `Anthropic`: the model reasons, calls a tool, and the round goes back with its signed reasoning |
-| `rust-examples` | Fourteen RoomKit agents on these providers, in Rust, each a program that checks what it shows against a local fake of its provider's wire: a first agent on `OpenAi` and on `Anthropic`, a response schema, a fallback model, a streamed answer, tools and their search, history and intent, skills, MCP tools, and an agent served over WebSocket with its page. `shared/` holds what they share: the fake of the OpenAI wire, the server and its WebSocket channel. They come from RoomKit's Rust core, which holds no provider |
+| [`local_server.py`](https://github.com/roomkit-live/roomkit-examples/blob/main/python/models/providers/local_server.py) | A Python program that asks a stand-in server on a local port, whole and streamed |
+| [`roomkit_agent.py`](https://github.com/roomkit-live/roomkit-examples/blob/main/python/agents/providers/roomkit_agent.py) | A RoomKit agent over the provider: it answers a message, calls a tool and streams its answer, against a stand-in server on a local port |
+| [`anthropic_agent.py`](https://github.com/roomkit-live/roomkit-examples/blob/main/python/agents/providers/anthropic_agent.py) | The same agent over `Anthropic`: the model reasons, calls a tool, and the round goes back with its signed reasoning |
+| [Rust examples](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/README.md) | 38 programs covering agents, model servers, voice, video and storage. The shared helpers include local test servers and a WebSocket channel. |
 | `benchmarks/crossing.py` | What a turn costs through a provider of the package (`--provider openai` or `anthropic`), and through RoomKit's own Python provider where its SDK is installed |
 | `benchmarks/footprint.py`, `benchmarks/fork_children.py` | The threads and the connections a busy provider holds, and how often a child forked under load hangs |
 | `guide/python.md` | The Python guide |
@@ -506,7 +511,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 Set `FISH_API_KEY` on the server and run the browser example with `realtime-1-mini`.
 
 ```sh
-FISH_LANGUAGE=fr-CA cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-fish
+FISH_LANGUAGE=fr-CA cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve-fish
 ```
 
 Open <http://127.0.0.1:8788/>, wear headphones and select **Start conversation**.
@@ -519,11 +524,11 @@ Set `META_API_KEY` in the server environment, then run the following command
 and open <http://127.0.0.1:8787/>. Select **Hang up** to stop billing.
 
 ```sh
-META_REALTIME_VOICE=cedar cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-meta
+META_REALTIME_VOICE=cedar cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve-meta
 ```
 
 The [Meta guide](crates/roomkit-providers-meta/README.md#muse-realtime-voice)
-covers 24 kHz audio and turn detection. The [Python example](examples/meta_realtime.py)
+covers 24 kHz audio and turn detection. The [Python example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/realtime/providers/meta_realtime.py)
 demonstrates both RoomKit and hosted reasoning with an application tool.
 
 ## Try a Gemini Live or GPT-Live voice conversation
@@ -531,7 +536,7 @@ demonstrates both RoomKit and hosted reasoning with an application tool.
 With `GEMINI_API_KEY` set in the server environment, start a Gemini 4 Live call from the repository root.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-gemini
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve-gemini
 ```
 
 Open <http://127.0.0.1:8787/>, click **Start conversation** and allow microphone access. Speak into the microphone to hear Gemini’s response and see both sides of the transcript. The server defaults to `gemini-4-live` and keeps the API key on the server. To try **Gemini Live 1**, run the same command with `GEMINI_LIVE_MODEL=gemini-live-1`. Rust applications can use `GeminiLiveProvider` from the Gemini crate with the `live` feature. [Gemini crate guide](crates/roomkit-providers-gemini/README.md#gemini-live-voice)
@@ -539,7 +544,7 @@ Open <http://127.0.0.1:8787/>, click **Start conversation** and allow microphone
 To try [Gemini Live Duplex 1](crates/roomkit-providers-gemini/README.md#gemini-live-duplex-1), restart the server with the following command.
 
 ```sh
-GEMINI_LIVE_MODEL=gemini-live-duplex-1 cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-gemini
+GEMINI_LIVE_MODEL=gemini-live-duplex-1 cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve-gemini
 ```
 
 Reload the page and use a headset. Try asking a follow-up while the assistant is still speaking. Duplex is optimized for English. Click **Hang up** when you finish. The microphone stays open and [Google counts silence as session time](https://aistudio.google.com/docs/live-api/duplex#websocket-keepalive).
@@ -549,7 +554,7 @@ Reload the page and use a headset. Try asking a follow-up while the assistant is
 With `OPENAI_API_KEY` set in the server environment, run this command from the repository root.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve
 ```
 
 Open <http://127.0.0.1:8787/> with a headset, click **Start conversation** and allow microphone access. Ask a question, listen to the response, then ask a follow-up in the same call. **Hang up** releases the microphone and ends the session. The Rust server uses `gpt-live-1.1` with hosted reasoning on `gpt-5.6-terra`. Set `OPENAI_LIVE_MODEL` or `OPENAI_REASONING_MODEL` to select models available to your account. The API key stays on the server.
@@ -585,7 +590,7 @@ Preview frames from a RoomKit video channel with the [local video backend](crate
 The example opens camera 0 and displays the processed RGB frames. Press Escape or Ctrl+C to quit.
 
 ```sh
-cargo run --locked -p roomkit-providers-local-video --example webcam
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webcam --example webcam
 ```
 
 Detect objects locally with [YOLO26n or RF-DETR Nano](crates/roomkit-providers-object-detection/README.md). The webcam example displays boxes and reports each new category through `OnVideoDetection`.
@@ -602,8 +607,7 @@ with the chat GGUF, the vision GGUF and its matching projector.
 STT_PROVIDER=sherpa-onnx STT_LANGUAGE=fr VOICE_VAD=ten TTS_PROVIDER=pocket \
 LLM_PROVIDER=llamacpp LLM_MODEL=/models/assistant.gguf \
 VISION_MODEL=/models/vision.gguf VISION_MMPROJ=/models/mmproj.gguf \
-cargo run --locked -p roomkit-providers-examples \
-  --features webrtc-aec,sherpa-onnx,local-video --example voice_channel -- --webcam --profile
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec,sherpa-onnx,local-video --example voice_channel -- --webcam --profile
 ```
 
 Ask what the camera sees, change the scene, then ask again. The console
@@ -663,7 +667,7 @@ STT_PROVIDER=transcribe-cpp STT_MODEL=/models/transcribe.gguf STT_BACKEND=vulkan
 STT_LANGUAGE=fr VOICE_VAD=ten TTS_PROVIDER=phonon AEC=webrtc \
 LLM_PROVIDER=llamacpp LLM_MODEL=/models/assistant.gguf \
 VISION_PEOPLE_MODEL=/models/yolo26n.onnx \
-cargo run --release --locked -p roomkit-providers-examples \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release \
   --features webrtc-aec,sherpa-onnx,transcribe-vulkan,local-video \
   --example voice_channel -- --webcam-people --profile
 ```
@@ -685,23 +689,23 @@ establish identity or prove that someone entered a room.
 Plug in a headset. For Gemini, export `GEMINI_API_KEY` and run the following command. Set `GEMINI_LIVE_VOICE` to choose a voice for the local headset.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local-gemini
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live --features local-audio -- --local-gemini
 ```
 
 For GPT-Live, export `OPENAI_API_KEY` in the same shell. On Debian or Ubuntu, the native build requires `libasound2-dev` and `pkg-config`.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live --features local-audio -- --local
 ```
 
 Speak when the call is ready. Ask a follow-up after the first reply. Ctrl-C closes the session and releases both devices. Use `--local-mock` for microphone echo without an account. Use `--local-replay` or `--local-replay-mock` to speak three seconds before the session opens and replay that phrase from a microphone mark. The example opens the system default input and output. To select a device, set `AUDIO_INPUT_DEVICE` or `AUDIO_OUTPUT_DEVICE` to its exact CPAL name or ID. With headphones, the microphone stays open during playback so you can interrupt. Set `MUTE_MIC=1` when using speakers to mute capture while audio plays.
 
-For a small RoomKit application, start with the [order conversation](rust-examples/gpt_live/order_conversation.rs).
+For a small RoomKit application, start with the [order conversation](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/gpt_live/order_conversation.rs).
 It registers a skill and a tool on a realtime voice channel, attaches the channel to a room,
 and starts a microphone session. Run it with your headset and `OPENAI_API_KEY` set.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example realtime_voice_local_openai_live --features local-audio
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio --example realtime_voice_local_openai_live --features local-audio
 ```
 
 Ask “Where is my order?” in your language. When asked for its number, say **1042**.
@@ -712,18 +716,18 @@ in your language. Order **0073** is processing. An unknown four-digit number ret
 For open-microphone playback on speakers, try the same conversation with acoustic echo cancellation:
 
 ```sh
-AEC=webrtc MUTE_MIC=0 cargo run --release --locked -p roomkit-providers-examples --features webrtc-aec --example realtime_voice_local_openai_live
+AEC=webrtc MUTE_MIC=0 cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features webrtc-aec --example realtime_voice_local_openai_live
 ```
 
 Ask about 1042, then interrupt the answer to ask about 0073. Set `AEC=0`
 to compare on the same device. Device timestamps supply the delay unless
 `AEC_DELAY_MS` sets a fixed delay of 1–500 milliseconds.
 
-To open a call with a spoken phrase, try the [wake word example](rust-examples/wake_word/main.rs).
+To open a call with a spoken phrase, try the [wake word example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/wake_word/main.rs).
 A local French recognizer waits for the phrase, and GPT-Live hears nothing before it:
 
 ```sh
-cargo run --release --locked -p roomkit-providers-examples --features webrtc-aec,sherpa-onnx --example wake_word -- "salut marcel"
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features webrtc-aec,sherpa-onnx --example wake_word -- "salut marcel"
 ```
 
 Say “Salut Marcel, quelle est la capitale du Canada ?” in one breath. The call stays open for
@@ -736,25 +740,25 @@ recognizer (57 MB), whose weights are for [noncommercial use](crates/roomkit-pro
 For a photo conversation on OpenAI Realtime, use a headset and a local PNG or JPEG:
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features local-audio --example realtime_voice_openai_image -- ./photo.jpg
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio --example realtime_voice_openai_image -- ./photo.jpg
 ```
 
 Set `OPENAI_API_KEY` as for the order example. The model describes the photo,
 then you can ask a spoken follow-up in the same session. `IMAGE_PROMPT` changes
 the question and `OPENAI_REALTIME_MODEL` selects the model.
 
-The [order-status skill](rust-examples/gpt_live/skills/order-status/SKILL.md) guides the
-conversation. The [Rust handler](rust-examples/gpt_live/orders.rs) supplies the status.
+The [order-status skill](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/gpt_live/skills/order-status/SKILL.md) guides the
+conversation. The [Rust handler](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/gpt_live/orders.rs) supplies the status.
 To run a standalone copy, place the skill at `skills/order-status/SKILL.md` beside the binary.
 
 ## Standalone speech examples
 
 ### Talk to a local LFM3 model with Deepgram and ElevenLabs
 
-The [minimal voice channel example](rust-examples/voice_channel/main.rs) puts a headset and one AI channel in a room. Export `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`, then run:
+The [minimal voice channel example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_channel/main.rs) puts a headset and one AI channel in a room. Export `DEEPGRAM_API_KEY` and `ELEVENLABS_API_KEY`, then run:
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_channel
 ```
 
 The example loads [LiquidAI LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) locally through llama.cpp before it opens the microphone. The first run downloads the server and Q4_K_M weights if needed. Set `LLM_MODEL` to a local GGUF path or a Hugging Face reference to use another model. Set `LLM_SERVER_BINARY` to a compatible llama-server executable when the local conversation model needs a newer build. For an existing llama.cpp chat server, set `LLM_BASE_URL` to its API base including `/v1` and `LLM_MODEL` to its served alias. The background model keeps its own runtime configuration. Set `LLM_PROVIDER=anthropic` and export `ANTHROPIC_API_KEY` to use Claude Haiku instead. Set `LLM_PROVIDER=meta` with `META_API_KEY` for Muse Ember. Recognition and synthesis remain independently selectable.
@@ -790,7 +794,7 @@ or [Pocket TTS](crates/roomkit-providers-pocket-tts/README.md). Set `LLM_MODEL` 
 
 ```sh
 STT_PROVIDER=sherpa-onnx STT_LANGUAGE=fr TTS_PROVIDER=pocket VOICE_VAD=energy \
-  cargo run --locked -p roomkit-providers-examples --features webrtc-aec,sherpa-onnx --example voice_channel -- --profile
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec,sherpa-onnx --example voice_channel -- --profile
 ```
 
 Replace `TTS_PROVIDER=pocket` with `TTS_PROVIDER=sherpa-onnx` to use Kokoro.
@@ -864,7 +868,7 @@ and its coordinates to the [Open-Meteo Weather API](https://open-meteo.com/en/do
 non-commercial endpoint used by this example needs no API key.
 
 The example sets `VoiceChannelOptions::tts_filter` to the shared
-[`SpokenMarkdown` filter](rust-examples/shared/spoken_markdown.rs). It removes
+[`SpokenMarkdown` filter](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/shared/spoken_markdown.rs). It removes
 emphasis markers and divider lines, joins verse lines, and gives paragraphs and
 list items a spoken pause. For llama.cpp, the example also removes inline `<think>` blocks and stray closing tags as text streams in. The room keeps the original model text. For French Pocket, select
 `TTS_VOICE=estelle` (default) or `TTS_VOICE=fabien`. For Kokoro, select
@@ -885,7 +889,7 @@ Unset `VOICE_VAD` to use the recognizer's continuous turn detection.
 To profile an interrupted greeting, start a fresh process with `--profile`. Speak over the greeting, then ask the same short question twice more in that session. Each line uses milliseconds on the same monotonic clock. At startup, Deepgram reports its model and endpoint settings.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel -- --profile
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_channel -- --profile
 ```
 
 - `handshake_ms` measures the Deepgram WebSocket opening after the first mic block. Compare its completion timestamp with caller speech; it can overlap the greeting. The connection normally serves multiple turns.
@@ -897,25 +901,25 @@ cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example
 To hear a proactive reminder, run the same example with `--reminder` and ask for a short poem.
 When the first reply reaches the speaker, the application calls `kit.deliver()` with
 `WaitForIdle`. After playback and a one-second buffer, the assistant tells you your tea is ready
-in the language of the conversation. The idle wait is capped at two minutes. The terminal shows the caller’s transcript, the assistant’s response, interruptions and speaker playback. Keep talking after the reminder or press Ctrl+C to quit. The [delivery call](rust-examples/voice_channel/reminder.rs)
+in the language of the conversation. The idle wait is capped at two minutes. The terminal shows the caller’s transcript, the assistant’s response, interruptions and speaker playback. Keep talking after the reminder or press Ctrl+C to quit. The [delivery call](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_channel/reminder.rs)
 sets the voice channel as the transport and addresses the assistant.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel -- --reminder
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_channel -- --reminder
 ```
 
-The [local voice agent](rust-examples/voice_local_agent/main.rs) uses Deepgram Nova-3
+The [local voice agent](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_local_agent/main.rs) uses Deepgram Nova-3
 to transcribe live microphone audio, Claude Haiku 5.5 to answer in a RoomKit room, and
-Eleven v4 Turbo to speak it. The microphone and speaker attach to the room through [`VoiceChannel`](rust-examples/voice_local_agent/voice.rs). It groups stable transcript segments at the recognizer’s speech boundary and interrupts playback when the caller speaks. The terminal displays each sentence as the channel
+Eleven v4 Turbo to speak it. The microphone and speaker attach to the room through [`VoiceChannel`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_local_agent/voice.rs). It groups stable transcript segments at the recognizer’s speech boundary and interrupts playback when the caller speaks. The terminal displays each sentence as the channel
 forwards it to ElevenLabs. Short fragments can wait for the next sentence
 or the end of the reply. Audio plays
 while Claude is still writing, over one WebSocket per reply. The room keeps
 the conversation history until you exit.
 
-To try RoomKit's speaking policy offline, run the [three-turn demo](rust-examples/voice_local_agent/speaking_demo.rs).
+To try RoomKit's speaking policy offline, run the [three-turn demo](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_local_agent/speaking_demo.rs).
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features local-audio --example voice_local_agent -- --demo-speaking
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio --example voice_local_agent -- --demo-speaking
 ```
 
 The demo supplies three final transcripts and scripts the classifier's answers.
@@ -928,13 +932,13 @@ Export `DEEPGRAM_API_KEY`, `ANTHROPIC_API_KEY` and `ELEVENLABS_API_KEY`.
 On Debian or Ubuntu the native audio build needs `pkg-config` and `libasound2-dev`. Run from the repository root:
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_local_agent
 ```
 
 To let Jev decide when Claude speaks, also export `TYPESAFE_API_KEY` and run:
 
 ```sh
-CLASSIFIER=jev cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent
+CLASSIFIER=jev cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_local_agent
 ```
 
 Try “Claude, just listen for now”, then “The meeting is in the library”,
@@ -947,7 +951,7 @@ in the same request as the speaking decision. The terminal prints the decision
 time and, for spoken turns, the selected model.
 
 ```sh
-ANTHROPIC_COMPLEX_MODEL=claude-sonnet-5-5 cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent
+ANTHROPIC_COMPLEX_MODEL=claude-sonnet-5-5 cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_local_agent
 ```
 
 Try “Claude, what is the capital of France?” and then “Claude, compare the
@@ -958,7 +962,7 @@ synthesis. If a speaking turn has no complexity judgment, it uses the
 simple model. A failed judgment while the agent is listening keeps it silent.
 
 To choose a provider independently for each route, copy
-[`routing.local.json`](rust-examples/voice_local_agent/routing.local.json) and set
+[`routing.local.json`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_local_agent/routing.local.json) and set
 the GGUF path for your local llama.cpp model. This configuration sends greetings
 and factual questions to the local model and requests for advice or explanations
 to Sonnet. Both routes accept `llamacpp`, `anthropic` or `openai`.
@@ -970,7 +974,7 @@ decision, including turns answered locally. You can set the optional local
 
 ```sh
 export MODEL_ROUTING_CONFIG=/path/to/routing.local.json
-cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_local_agent -- --text
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_local_agent -- --text
 ```
 
 Type one turn per line and press Ctrl+D to exit. Try “What's the capital of
@@ -1053,7 +1057,7 @@ boundary to arrive before the stream closes.
 With `ELEVENLABS_API_KEY` exported and FFmpeg's `ffplay` on the path, speak a sentence on the default output device:
 
 ```sh
-cargo run -p roomkit-providers-elevenlabs --example tts_elevenlabs_speaker -- "Hello, this is RoomKit."
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example tts_elevenlabs_speaker -- "Hello, this is RoomKit."
 ```
 
 The example uses Eleven v4 Turbo for low-latency playback. Set `ELEVENLABS_MODEL_ID` to try another model or `ELEVENLABS_VOICE_ID` to select a voice. Use `--stdout` to write raw 16 kHz mono PCM16. [ElevenLabs provider and example](crates/roomkit-providers-elevenlabs/README.md)
@@ -1064,10 +1068,10 @@ Speak into your default microphone to see the partial and final transcripts. Set
 `DEEPGRAM_API_KEY` in your environment and choose a language with `STT_LANGUAGE`.
 
 ```sh
-STT_LANGUAGE=fr cargo run -p roomkit-providers-deepgram --features microphone --example stt_deepgram_mic
+STT_LANGUAGE=fr cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features microphone --example stt_deepgram_mic
 ```
 
-Press Ctrl+C to finish the phrase. The [example](crates/roomkit-providers-deepgram/examples/stt_deepgram_mic/main.rs) uses RoomKit’s `SttProvider` interface.
+Press Ctrl+C to finish the phrase. The [example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/stt_deepgram_mic/main.rs) uses RoomKit’s `SttProvider` interface.
 
 ## Development
 

@@ -32,7 +32,7 @@ Pass the pipeline to `VoiceChannelOptions`. Add a VAD to the same config for loc
 The microphone example uses the catalog cache by default. Set `DENOISE_MODEL` to use the catalog file at another path.
 
 ```sh
-DENOISE=dpdfnet VOICE_VAD=energy cargo run --locked -p roomkit-providers-examples \
+DENOISE=dpdfnet VOICE_VAD=energy cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked \
   --example voice_channel --features webrtc-aec,sherpa-onnx -- --profile
 ```
 
@@ -71,7 +71,7 @@ The microphone example accepts a built-in preset or a trusted model definition o
 ```sh
 cargo run --release --locked -p roomkit-providers-local-models -- download nemotron-3.5-asr-streaming-0.6b-560ms-int8
 STT_PROVIDER=sherpa-onnx SHERPA_STT_MODEL=nemotron STT_LANGUAGE=fr \
-  cargo run --locked -p roomkit-providers-examples --example voice_channel \
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio --example voice_channel \
   --features webrtc-aec,sherpa-onnx -- --profile
 ```
 
@@ -79,7 +79,7 @@ The example defaults to the Kroko French preset when `STT_PROVIDER=sherpa-onnx` 
 
 ## Use another streaming transducer
 
-Set `SHERPA_STT_MODEL=/path/to/model.json` and use the same binary. The [Nemotron definition](../../rust-examples/voice_channel/models/nemotron.json) and [Kroko definition](models/kroko-fr.json) are complete examples. Specify the encoder, decoder, joiner and tokens from a trusted, compatible sherpa-onnx export. Each entry contains its path and expected SHA-256. Relative weights resolve next to the definition. For presets, the example uses the RoomKit model cache. `SHERPA_STT_MODEL_DIR` overrides the weights directory in either case.
+Set `SHERPA_STT_MODEL=/path/to/model.json` and use the same binary. The [Nemotron definition](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_channel/models/nemotron.json) and [Kroko definition](models/kroko-fr.json) are complete examples. Specify the encoder, decoder, joiner and tokens from a trusted, compatible sherpa-onnx export. Each entry contains its path and expected SHA-256. Relative weights resolve next to the definition. For presets, the example uses the RoomKit model cache. `SHERPA_STT_MODEL_DIR` overrides the weights directory in either case.
 
 Check a new definition in a separate process before loading it in a service. The native runtime can terminate its host when valid ONNX files are assigned incompatible roles, even if their checksums match. This command loads the weights and decodes silence using only the local recognizer:
 
@@ -123,7 +123,7 @@ let wake = listener.listen().await?;
 // Pass wake.session_metadata() to the session: it replays the phrase and the request.
 ```
 
-Prefer a phrase of two words or more. One with fewer than five sounds is refused, because it occurs by chance in ordinary speech. Raise `max_distance` to accept looser pronunciations, at the cost of more false wakes. The [wake word example](../../rust-examples/wake_word/main.rs) opens a GPT-Live call this way, and can play music on Spotify through an MCP server.
+Prefer a phrase of two words or more. One with fewer than five sounds is refused, because it occurs by chance in ordinary speech. Raise `max_distance` to accept looser pronunciations, at the cost of more false wakes. The [wake word example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/wake_word/main.rs) opens a GPT-Live call this way, and can play music on Spotify through an MCP server.
 
 ## Voice activity detection
 
@@ -162,8 +162,7 @@ From the repository root, install the archive once (Python 3.12 or later):
 
 ```sh
 python3 scripts/install_local_tts.py kokoro
-TTS_PROVIDER=sherpa-onnx cargo run --locked -p roomkit-providers-examples \
-  --features webrtc-aec,sherpa-onnx --example voice_channel -- --sample-local-tts siwis.wav
+TTS_PROVIDER=sherpa-onnx cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec,sherpa-onnx --example voice_channel -- --sample-local-tts siwis.wav
 ```
 
 The same binary accepts `--profile` for a microphone conversation. Set `TTS_MODEL_DIR` to a compatible trusted Kokoro export and `TTS_VOICE` to its speaker index. The phonemizer in this example reads French. `synthesize_stream_input` buffers a clause or short phrase for the native engine. Dropping the stream stops output immediately and native generation stops at its next callback. Use `--sample-local-tts` as a standalone check before using custom graphs in a service.

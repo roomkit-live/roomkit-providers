@@ -32,7 +32,7 @@ and session-group keys stay in the parent process.
 Run the example with a local file, optionally followed by a server executable:
 
 ```sh
-cargo run -p roomkit-providers-llamacpp --example managed_gguf -- /models/local.gguf
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example managed_gguf -- /models/local.gguf
 ```
 
 ## Chat on an HTTP server
@@ -71,7 +71,7 @@ Select the TTS independently of the conversation model in the voice example:
 
 ```sh
 TTS_PROVIDER=llamacpp TTS_BASE_URL=http://localhost:8081/v1 TTS_MODEL=drama3 \
-  cargo run -p roomkit-providers-examples --features local-audio \
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio \
   --example voice_channel -- --sample-local-tts sample.wav
 ```
 

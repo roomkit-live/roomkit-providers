@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bindings/python-forms", "rust-examples"]
+members = ["crates/*", "bindings/python-forms"]
 
 [workspace.package]
 version = "0.1.0-alpha.1"
@@ -46,9 +46,6 @@ roomkit = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs
 roomkit-ai = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
 roomkit-realtime = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
 roomkit-core = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
-# What the examples' agents run on beside a provider (rust-examples): the
-# MCP tools of one of them.
-roomkit-mcp = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
 roomkit-providers-http = { version = "0.1.0-alpha.1", path = "crates/roomkit-providers-http" }
 # The identities a server process calls Google Cloud as (Gemini on Vertex
 # AI): its `google-cloud` feature alone, which signs with ring, as rustls
@@ -56,17 +53,11 @@ roomkit-providers-http = { version = "0.1.0-alpha.1", path = "crates/roomkit-pro
 roomkit-auth = { version = "0.1.0", git = "https://github.com/roomkit-live/roomkit-auth", rev = "b275cb19aa8da0df181e7556df02c4745b69c236", default-features = false, features = ["google-cloud"] }
 # The general category of a character, which Google's label rules read.
 unicode-properties = { version = "0.1.5", default-features = false, features = ["general-category"] }
-# The SQLite store, which the server examples run on (rust-examples).
-roomkit-providers-sqlite = { version = "0.1.0-alpha.1", path = "crates/roomkit-providers-sqlite" }
 roomkit-providers-client = { version = "0.1.0-alpha.1", path = "crates/roomkit-providers-client" }
 roomkit-providers-python-forms = { version = "0.1.0-alpha.1", path = "bindings/python-forms" }
-# The WebSocket server of the server examples, and the client their checks
-# connect with (rust-examples).
 axum = { version = "0.8", default-features = false, features = ["http1", "query", "tokio", "ws"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 ffmpeg-next = { version = "9.1", default-features = false, features = ["format", "software-scaling", "software-resampling"] }
-# Match Axum's WebSocket error type, independently of the client version.
-tungstenite = { version = "0.29", default-features = false }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect"] }
 futures-core = { version = "0.3", default-features = false }
 # An HTTP date a server's `retry-after` names.

@@ -3,7 +3,7 @@
 [LocalVideoBackend](src/backend.rs) captures a webcam in the Rust process with
 [Nokhwa](https://docs.rs/nokhwa/). It implements RoomKit's `VideoBackend`.
 The camera is an input. The optional preview belongs to the
-[webcam example](examples/webcam.rs).
+[webcam example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/media/webcam.rs).
 
 Add `--detector yolo26 --model PATH` or `--detector rf-detr --model PATH` for [local object detection](../roomkit-providers-object-detection/README.md) with per-session appearance events.
 Add `--track` to follow individual boxes. Show one cup and then a second cup while keeping the first in view. Each gets a number and a line in the terminal. Move the cups slowly to follow their numbers.
@@ -14,7 +14,7 @@ Add `--blur-faces` to blur the processed channel frames, including those sent to
 ## Mask a detected category
 
 ```sh
-cargo run --release -p roomkit-providers-local-video --example webcam -- \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features webcam --example webcam -- \
   --detector yolo26 --model /path/to/yolo26n.onnx \
   --censor person --watermark 'TEST {timestamp} #{frame}'
 ```
@@ -33,7 +33,7 @@ The preview uses X11 or XWayland. Grant your application camera access on
 the host. From the repository root run
 
 ```sh
-cargo run --locked -p roomkit-providers-local-video --example webcam
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webcam --example webcam
 ```
 
 Press Escape, close the window or press Ctrl+C to leave. The example opens
@@ -42,7 +42,7 @@ The window displays the latest frame from the channel's media tap.
 Use a different camera and request a particular mode with
 
 ```sh
-cargo run --locked -p roomkit-providers-local-video --example webcam -- --device 1 --width 1280 --height 720 --fps 30
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webcam --example webcam -- --device 1 --width 1280 --height 720 --fps 30
 ```
 
 To check a real camera without a display, add `--headless --frames 60`.

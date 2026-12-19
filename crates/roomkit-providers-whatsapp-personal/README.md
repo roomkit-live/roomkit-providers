@@ -34,7 +34,7 @@ converts rotation to WhatsApp's opposite signaling direction. The encoder
 supplies SPS and PPS with IDR frames. After a full outbound queue, send a
 fresh IDR to resume delivery. Check `take_video_keyframe_request` for local
 encoder requests and use `request_video_keyframe` to refresh the remote
-picture. See the [Python echo example](../../examples/whatsapp_video_echo.py).
+picture. See the [Python echo example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/messaging/whatsapp/whatsapp_video_echo.py).
 
 To switch accounts, finish any borrowed line (`Session::line_busy`) and
 close the text session. Wait for it to finish. Start `Session::unlink`

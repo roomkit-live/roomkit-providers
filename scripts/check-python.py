@@ -31,6 +31,9 @@ import artifact_files
 import roomkit_env
 import wheel_paths
 
+CATALOGUE = Path(
+    os.environ.get("ROOMKIT_EXAMPLES_DIR", Path(__file__).resolve().parents[2] / "roomkit-examples")
+).resolve()
 PACKAGE = "roomkit_providers"
 NOTICES = f"{PACKAGE}/licenses/native_dependencies.txt"
 # The build tool: MATURIN names another command for it, a local installation
@@ -42,7 +45,11 @@ MATURIN = tuple(
 # that lost its way to its local fake fails there, and reaches no service.
 NO_NETWORK = "scripts/no-network.sh"
 # The examples an installation runs, each checking what it shows.
-EXAMPLES = [("local_server.py",), ("roomkit_agent.py",), ("anthropic_agent.py",)]
+EXAMPLES = [
+    ("models/providers/local_server.py",),
+    ("agents/providers/roomkit_agent.py",),
+    ("agents/providers/anthropic_agent.py",),
+]
 # What builds the scripted provider into a wheel, beside the features
 # pyproject.toml names, which a command's own replace.
 TESTING = "pyo3/extension-module,testing"
@@ -202,7 +209,7 @@ def run_tests(python: Path, root: Path, work: Path) -> None:
 
 def run_examples(python: Path, root: Path, work: Path) -> None:
     for script, *arguments in EXAMPLES:
-        example = (str(python), "-I", str(root / "examples" / script), *arguments)
+        example = (str(python), "-I", str(CATALOGUE / "python" / script), *arguments)
         run(str(root / NO_NETWORK), *example, cwd=work)
 
 

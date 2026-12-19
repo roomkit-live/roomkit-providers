@@ -1,3 +1,5 @@
+ROOMKIT_EXAMPLES_DIR ?= ../roomkit-examples
+export ROOMKIT_EXAMPLES_DIR := $(abspath $(ROOMKIT_EXAMPLES_DIR))
 CARGO ?= cargo
 MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' Cargo.toml).0
 # The crates moved from RoomKit's Rust core keep the Rust release it
@@ -26,7 +28,7 @@ NO_NETWORK := scripts/no-network.sh
 # installation in place of one (MATURIN=.venv/bin/maturin).
 MATURIN ?= uv tool run --from 'maturin>=1.15,<2' maturin
 RUFF ?= uv tool run --from 'ruff>=0.14,<1' ruff
-PYTHON_SOURCES := python tests/python examples benchmarks scripts/check-python.py \
+PYTHON_SOURCES := python tests/python benchmarks scripts/check-python.py \
 	scripts/native-notices.py scripts/artifact_files.py scripts/api-snapshot.py \
 	scripts/roomkit_env.py scripts/wheel_paths.py scripts/check-postgres-consumer.py
 
@@ -92,7 +94,7 @@ test:
 redis-test:
 	@test -n "$$REDIS_URL" || { echo "redis-test: REDIS_URL is not set" >&2; exit 1; }
 	$(CARGO) test --locked --no-fail-fast -p roomkit-providers-redis
-	$(CARGO) run --locked -p roomkit-providers-redis --example two_processes
+	CARGO="$(CARGO)" python3 "$(ROOMKIT_EXAMPLES_DIR)/scripts/check_integrations.py" providers --sdk "$(CURDIR)" --database two_processes
 
 # The Postgres store (roomkit-providers-postgres) on a Postgres server: the
 # check that an application's own workspace resolves the patched driver the
@@ -107,7 +109,7 @@ postgres-test:
 	@test -n "$$POSTGRES_DSN" || { echo "postgres-test: POSTGRES_DSN is not set" >&2; exit 1; }
 	python3 scripts/check-postgres-consumer.py
 	$(CARGO) test --locked --no-fail-fast -p roomkit-providers-postgres -- --test-threads=4
-	$(CARGO) run --locked -p roomkit-providers-postgres --example room_on_postgres
+	CARGO="$(CARGO)" python3 "$(ROOMKIT_EXAMPLES_DIR)/scripts/check_integrations.py" providers --sdk "$(CURDIR)" --database room_on_postgres
 
 # The SQLite store's cross-read fixture: a SQLite file the Python
 # implementation's SQLiteStore writes, which
@@ -163,9 +165,8 @@ postgres-fixture:
 	sha256sum $(POSTGRES_CRATE)/tests/fixtures/python-rows.json | cut -c1-64 > $(POSTGRES_CRATE)/tests/fixtures/FIXTURE_SHA256 && \
 	echo "postgres fixture written by roomkit $$commit"
 
-# Runs each example, which checks what it shows and fails otherwise. An
-# example talks to local servers it starts itself: nothing leaves the
-# machine.
+# The catalogue builds the scripted examples against this checkout, then
+# runs them through scripts/no-network.sh with local test servers.
 #
 # behind_a_proxy is the proof that a provider reads its proxies and its
 # certificate authorities from the environment of its process: it runs
@@ -175,31 +176,8 @@ postgres-fixture:
 # endpoint was handed to the proxy, and that the host NO_PROXY names was
 # reached directly. The crates forbid unsafe code, so no test sets a
 # variable of its own process: a child is given its environment instead.
-# The examples of RoomKit agents on these providers (rust-examples): every
-# file of the directory, so an example missing from its manifest fails the
-# gate. Each runs against a local fake of its provider's wire and checks
-# what it shows.
-AGENT_EXAMPLES := $(basename $(notdir $(wildcard rust-examples/*.rs)))
-
-# The examples are built first, outside the namespace that runs them.
 examples:
-	$(CARGO) build -p roomkit-providers-elevenlabs --locked -p roomkit-providers-openai -p roomkit-providers-anthropic \
-		-p roomkit-providers-llamacpp -p roomkit-providers-livekit -p roomkit-providers-local-video -p roomkit-providers-ffmpeg -p roomkit-providers-examples --examples
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-local-video --example webcam -- --check
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-ffmpeg --example room_media_recorder -- --check
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-livekit --example livekit_conference
-	$(NO_NETWORK) $(CARGO) run --quiet --locked --offline -p roomkit-providers-elevenlabs --example tts_elevenlabs_speaker -- --check
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-openai --example local_server
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-openai --example behind_a_proxy
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-anthropic --example local_messages
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-opentelemetry --example one_trace
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-sqlite --example room_on_sqlite
-	$(NO_NETWORK) $(CARGO) run --locked --offline -p roomkit-providers-llamacpp --example managed_gguf
-	@for example in $(AGENT_EXAMPLES); do \
-		echo "== $$example"; \
-		$(NO_NETWORK) $(CARGO) run --quiet --locked --offline \
-			-p roomkit-providers-examples --example "$$example" || exit 1; \
-	done
+	CARGO="$(CARGO)" python3 "$(ROOMKIT_EXAMPLES_DIR)/scripts/check_integrations.py" providers --sdk "$(CURDIR)" --media
 
 doc:
 	RUSTDOCFLAGS="-D warnings" $(CARGO) doc --workspace --no-deps --all-features --locked

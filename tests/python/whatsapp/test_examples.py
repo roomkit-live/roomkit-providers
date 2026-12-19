@@ -1,6 +1,7 @@
 """Exercise the WhatsApp example against a scripted device and captured console."""
 
 import asyncio
+import os
 import runpy
 import sys
 from pathlib import Path
@@ -10,7 +11,11 @@ import pytest
 from roomkit_providers.whatsapp.personal import device as storage
 from text_peer import ACCOUNT, GROUP, LID, PHONE, message, until
 
-EXAMPLE = Path(__file__).parents[3] / "examples" / "whatsapp_personal.py"
+EXAMPLE = (
+    Path(os.environ.get("ROOMKIT_EXAMPLES_DIR", Path(__file__).parents[4] / "roomkit-examples"))
+    / "python/messaging/whatsapp"
+    / "whatsapp_personal.py"
+)
 
 
 @pytest.mark.parametrize("self_chat", [False, True])

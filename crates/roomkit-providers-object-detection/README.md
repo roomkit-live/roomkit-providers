@@ -21,7 +21,7 @@ From the repository root, download the chosen model. For YOLO26n use
 ```sh
 curl -fL https://huggingface.co/onnx-community/yolo26n-ONNX/resolve/a8dc7e14743e1cea8ccd493bd99b4c2827de1acf/onnx/model.onnx -o yolo26n.onnx
 echo 'cda08d9440217e243e075ee839f40383c59b3f973e493f9f6c7452922a69436e  yolo26n.onnx' | sha256sum -c -
-cargo run --locked --release -p roomkit-providers-local-video --example webcam -- \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features webcam --example webcam -- \
   --detector yolo26 --model yolo26n.onnx
 ```
 
@@ -30,7 +30,7 @@ For RF-DETR Nano use
 ```sh
 curl -fL https://huggingface.co/onnx-community/rfdetr_nano-ONNX/resolve/eae21cee0687a91bcf9fa071605c48d7705d2d91/onnx/model.onnx -o rfdetr_nano.onnx
 echo '9cbac6b11ce34a03034e4d5a24cfac5f18632fd6761d1311dd640232088d7fee  rfdetr_nano.onnx' | sha256sum -c -
-cargo run --locked --release -p roomkit-providers-local-video --example webcam -- \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features webcam --example webcam -- \
   --detector rf-detr --model rfdetr_nano.onnx
 ```
 
@@ -46,7 +46,7 @@ The demo has no voice or chat model.
 ## Follow individual objects
 
 ```sh
-cargo run --locked --release -p roomkit-providers-local-video --example webcam -- \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features webcam --example webcam -- \
   --detector yolo26 --model yolo26n.onnx --track
 ```
 
@@ -89,7 +89,7 @@ base=https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51
 curl -fL "$base/face_detection_yunet_2026may.onnx" -o yunet.onnx
 curl -fL https://raw.githubusercontent.com/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/LICENSE -o yunet.LICENSE
 echo 'ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0  yunet.onnx' | sha256sum -c -
-cargo run --locked --release -p roomkit-providers-local-video --example webcam -- \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features webcam --example webcam -- \
   --detector yunet --model yunet.onnx --track --blur-faces
 ```
 

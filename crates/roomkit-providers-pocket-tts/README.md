@@ -30,8 +30,7 @@ From the repository root, install the verified export once (Python 3.12 or later
 
 ```sh
 python3 scripts/install_local_tts.py pocket
-TTS_PROVIDER=pocket TTS_VOICE=estelle cargo run --locked -p roomkit-providers-examples \
-  --features webrtc-aec,sherpa-onnx --example voice_channel -- --sample-local-tts estelle.wav
+TTS_PROVIDER=pocket TTS_VOICE=estelle cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec,sherpa-onnx --example voice_channel -- --sample-local-tts estelle.wav
 ```
 
 Use `--profile` in place of the sample option to talk. For an offline conversation, select `STT_PROVIDER=sherpa-onnx` with installed recognition weights, and point `LLM_MODEL` at a local GGUF. `TTS_MODEL_DIR` selects another trusted, compatible Pocket export. Exercise a new export with `--sample-local-tts` before loading it in a service. Incompatible ONNX graphs can terminate the native runtime. [Recognition model setup](../roomkit-providers-sherpa-onnx/README.md#french-speech-recognition)

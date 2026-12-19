@@ -38,9 +38,9 @@ another backend is written on the same public names.
 
 ## Example
 
-`examples/one_trace.rs` runs a room's message through the kit and prints the
+[`one_trace.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/infrastructure/one_trace.rs) runs a room's message through the kit and prints the
 spans it exported to memory, one trace:
 
 ```sh
-cargo run -p roomkit-providers-opentelemetry --example one_trace
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example one_trace
 ```

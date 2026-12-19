@@ -34,8 +34,3 @@ microphone = ["dep:roomkit-providers-local-audio", "tokio/signal", "tokio/sync"]
 [dependencies.roomkit-providers-local-audio]
 path = "../roomkit-providers-local-audio"
 optional = true
-
-[[example]]
-name = "stt_deepgram_mic"
-path = "examples/stt_deepgram_mic/main.rs"
-required-features = ["microphone"]

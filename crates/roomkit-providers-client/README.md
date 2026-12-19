@@ -745,8 +745,7 @@ The fake also stands for what a host's network puts before an endpoint:
 A provider reads its environment when it is built, and a test cannot set a
 variable of its own process, since the crates forbid unsafe code: a test of
 the environment runs a child in the environment it gives it
-(`tests/environment.rs`, and `roomkit-providers-openai/examples/
-behind_a_proxy.rs`, which `make examples` runs). `scripts/no-network.sh`,
+(`tests/environment.rs`, and [`behind_a_proxy.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/models/behind_a_proxy.rs), which `make examples` runs). `scripts/no-network.sh`,
 which runs the tests, drops the proxy and certificate variables of the
 machine, so that no other test depends on them.
 

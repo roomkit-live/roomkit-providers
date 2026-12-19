@@ -128,8 +128,8 @@ Skip the first command if using an existing linked directory and stop other
 processes using that directory first.
 
 ```sh
-uv run --no-project --python 3.12 --with . python examples/whatsapp_video_echo.py "$HOME/.roomkit-wa-video" --pair
-uv run --no-project --python 3.12 --with . python examples/whatsapp_video_echo.py "$HOME/.roomkit-wa-video"
+uv run --no-project --python 3.12 --with . python ../roomkit-examples/python/messaging/whatsapp/whatsapp_video_echo.py "$HOME/.roomkit-wa-video" --pair
+uv run --no-project --python 3.12 --with . python ../roomkit-examples/python/messaging/whatsapp/whatsapp_video_echo.py "$HOME/.roomkit-wa-video"
 ```
 
 Call the linked account from the second phone using WhatsApp video. In the
@@ -173,7 +173,7 @@ camera = line.video.get_session(call.id)
 For outgoing video, call `await line.start()` and then
 `await line.dial(to_uri=number, room_id=room_id, channel_id="phone", timeout=30, video=True)`.
 Omitting `video=True` places an audio call. Always `await line.close()` in a
-`finally` block. The [full example](../../examples/whatsapp_video_echo.py)
+`finally` block. The [full example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/messaging/whatsapp/whatsapp_video_echo.py)
 shows the listener, media and shutdown sequence.
 
 Use synchronous video taps and move expensive work off the event loop.
@@ -234,7 +234,7 @@ source. Link a dedicated test device and close any other process using its
 directory. On macOS, run the `--listen` example from the `roomkit-providers` root.
 
 ```sh
-uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
+uv run --no-project --python 3.12 --with . python ../roomkit-examples/python/messaging/whatsapp/whatsapp_personal.py \
   "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" --listen --self-chat
 ```
 
@@ -259,12 +259,12 @@ directory before starting this separate process. From the `roomkit-providers` ro
 on macOS, run the following command for an Assistant link.
 
 ```sh
-uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
+uv run --no-project --python 3.12 --with . python ../roomkit-examples/python/messaging/whatsapp/whatsapp_personal.py \
   "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" --self-chat
 ```
 
 On Linux the default directory is `~/.local/share/roomkit-assistant/whatsapp-personal`.
-With `--self-chat`, the [example](../../examples/whatsapp_personal.py) uses the
+With `--self-chat`, the [example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/messaging/whatsapp/whatsapp_personal.py) uses the
 linked account as the recipient. Enter a message and type `SEND` to connect
 and send once. Any other answer cancels before connecting. After the server
 acknowledges the send, write a new note on your phone to test reception.
@@ -360,8 +360,8 @@ group addresses. The second prompts for one of those addresses.
 
 ```sh
 DEVICE="$HOME/Library/Application Support/roomkit assistant/whatsapp-personal"
-uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py "$DEVICE" --list-groups
-uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py "$DEVICE" --listen --group
+uv run --no-project --python 3.12 --with . python ../roomkit-examples/python/messaging/whatsapp/whatsapp_personal.py "$DEVICE" --list-groups
+uv run --no-project --python 3.12 --with . python ../roomkit-examples/python/messaging/whatsapp/whatsapp_personal.py "$DEVICE" --listen --group
 ```
 
 Ask a consenting participant on another account to send a text, mention
@@ -647,7 +647,7 @@ Assistant to release the device, run the example and type `SEND` for one
 test card. Tap a city within two minutes. An ACK alone cannot verify display.
 
 ```sh
-uv run --no-project --python 3.12 --with . python examples/whatsapp_personal.py \
+uv run --no-project --python 3.12 --with . python ../roomkit-examples/python/messaging/whatsapp/whatsapp_personal.py \
   "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" \
   --self-chat --buttons
 ```
@@ -687,7 +687,7 @@ the provider checkout. Watch for the indicator for 12 seconds.
 
 ```sh
 uv run --no-project --python 3.12 --refresh-package roomkit-providers --with . \
-  python examples/whatsapp_personal.py \
+  python ../roomkit-examples/python/messaging/whatsapp/whatsapp_personal.py \
   "$HOME/Library/Application Support/roomkit assistant/whatsapp-personal" \
   --self-chat --typing-test
 ```

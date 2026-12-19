@@ -145,7 +145,7 @@ Check the model in the Rust example without opening a microphone. Set
 ```sh
 export STT_PROVIDER=transcribe-cpp STT_MODEL=models/cohere-transcribe-2.0-nano-Q8_0.gguf
 export STT_BACKEND=vulkan STT_LANGUAGE=en STT_TRANSCRIPT_MODE=clean
-cargo run --locked -p roomkit-providers-examples --features local-audio,transcribe-vulkan --example voice_channel -- --check-stt-model
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio,transcribe-vulkan --example voice_channel -- --check-stt-model
 ```
 
 Use the same settings for the [headset example](../../README.md#talk-to-a-local-lfm3-model-with-deepgram-and-elevenlabs).
@@ -158,7 +158,7 @@ Vulkan SDK installed.
 $env:STT_PROVIDER = "transcribe-cpp"
 $env:STT_MODEL = "models\cohere-transcribe-2.0-nano-Q8_0.gguf"
 $env:STT_BACKEND = "vulkan"
-cargo run --locked -p roomkit-providers-examples --features local-audio,transcribe-vulkan --example voice_channel -- --check-stt-model
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio,transcribe-vulkan --example voice_channel -- --check-stt-model
 ```
 
 To check real speech and previews without a microphone, set `STT_MODEL`

@@ -52,12 +52,12 @@ See [Deepgram’s turn detection settings](https://developers.deepgram.com/docs/
 ## Microphone example
 
 Export `DEEPGRAM_API_KEY` and run the
-[microphone example](examples/stt_deepgram_mic/main.rs) from the repository root.
+[microphone example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/stt_deepgram_mic/main.rs) from the repository root.
 On Debian or Ubuntu, building the `microphone` feature requires `pkg-config`
 and `libasound2-dev`.
 
 ```sh
-STT_LANGUAGE=fr cargo run --locked -p roomkit-providers-deepgram --features microphone --example stt_deepgram_mic
+STT_LANGUAGE=fr cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features microphone --example stt_deepgram_mic
 ```
 
 The example defaults to French and prints each partial and final transcript.

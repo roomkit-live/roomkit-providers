@@ -22,8 +22,8 @@ Run either example from the workspace root. For the browser, open
 so you can interrupt the model without speaker feedback.
 
 ```sh
-META_REALTIME_VOICE=cedar cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-meta
-META_REALTIME_VOICE=cedar cargo run --locked -p roomkit-providers-examples --features local-audio --example gpt_live -- --local-meta
+META_REALTIME_VOICE=cedar cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve-meta
+META_REALTIME_VOICE=cedar cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio --example gpt_live -- --local-meta
 ```
 
 Both examples use voice only. Set `SYSTEM_PROMPT` to guide the conversation.
@@ -84,16 +84,16 @@ hours example in both modes.
 Run these from the workspace root. The image example writes PNG bytes to stdout. An optional reference PNG turns generation into an edit.
 
 ```sh
-cargo run -q -p roomkit-providers-meta --example muse_image -- "Draw a blue circle" > circle.png
-cargo run -q -p roomkit-providers-meta --example muse_image -- "Make it orange" circle.png > orange.png
-cargo run -q -p roomkit-providers-meta --example muse_chat -- "What color is the circle?" orange.png
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked -q --example muse_image -- "Draw a blue circle" > circle.png
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked -q --example muse_image -- "Make it orange" circle.png > orange.png
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked -q --example muse_chat -- "What color is the circle?" orange.png
 ```
 
 For a microphone conversation, export `META_API_KEY` for recognition and chat and `ELEVENLABS_API_KEY` for the default speech synthesis.
 
 ```sh
 STT_PROVIDER=meta LLM_PROVIDER=meta VOICE_VAD=provider TTS_PROVIDER=elevenlabs \
-  cargo run --locked -p roomkit-providers-examples --features webrtc-aec --example voice_channel -- --profile
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_channel -- --profile
 ```
 
 The conversation defaults to Muse Ember with minimal reasoning effort. Optionally set `VOICE_REASONING_PROVIDER=meta` for a separate Muse Spark specialist with medium effort, an 8,192-token output limit shared by reasoning and the answer, and the weather tool. `LLM_MODEL` and `VOICE_REASONING_MODEL` select their models independently.
@@ -109,8 +109,7 @@ WebSocket. Finished clips use the WAV upload endpoint.
 Export `META_API_KEY`, then run the headset example from the repository root.
 
 ```sh
-LANGUAGE_BIAS=French cargo run --locked -p roomkit-providers-examples \
-  --features local-audio --example voice_channel -- --diarization
+LANGUAGE_BIAS=French cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio --example voice_channel -- --diarization
 ```
 
 Take turns speaking into the same microphone. The example prints the room's

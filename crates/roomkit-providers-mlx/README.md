@@ -42,7 +42,7 @@ point `CLASSIFIER_MODEL` directly at the downloaded snapshot directory.
 ## Check all three decisions
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example decisions -- --live
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example decisions -- --live
 ```
 
 With `CLASSIFIER=mlx`, `--live` runs the local model. Without the flag the

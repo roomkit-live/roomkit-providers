@@ -64,14 +64,14 @@ async fn ask() -> Result<String, roomkit_ai::ProviderError> {
 }
 ```
 
-`examples/local_server.rs` asks once whole and once streamed, against a
+[`local_server.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/models/local_server.rs) asks once whole and once streamed, against a
 stand-in server it starts on a local port, and checks what it read:
 
 ```sh
-cargo run -p roomkit-providers-openai --example local_server
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example local_server
 ```
 
-`examples/behind_a_proxy.rs` asks three servers from behind a proxy, with
+[`behind_a_proxy.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/models/behind_a_proxy.rs) asks three servers from behind a proxy, with
 nothing of the proxy in the configuration: the provider reads
 `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` and `SSL_CERT_FILE` from its
 environment. The proxy, the servers and the authority that signs the
@@ -79,7 +79,7 @@ certificate of one of them are stand-ins on local ports, and the example
 checks which way each request went:
 
 ```sh
-cargo run -p roomkit-providers-openai --example behind_a_proxy
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example behind_a_proxy
 ```
 
 ## GPT-Live reply timing and caller audio
@@ -490,7 +490,7 @@ catalogue, with no request.
 
   `roomkit-providers-client`'s README says how each variable is read, where
   that differs from Python's client, and what was not verified: nothing
-  here was run on macOS or on Windows. `examples/behind_a_proxy.rs` shows a
+  here was run on macOS or on Windows. [`behind_a_proxy.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/models/behind_a_proxy.rs) shows a
   host behind a proxy, with nothing of the proxy in its configuration.
 - **Idle connections.** A request takes again a connection no request used
   for 5 seconds or less, as with Python's client, and 100 of them are kept

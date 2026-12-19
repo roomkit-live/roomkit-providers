@@ -1,6 +1,7 @@
 """An A/V call with a scripted phone, the real RoomKit channel and local codecs."""
 
 import asyncio
+import os
 from collections import deque
 from dataclasses import replace
 from unittest.mock import Mock, call
@@ -263,7 +264,10 @@ async def test_echo_example_only_answers_approved_video(linked, monkeypatch, cap
     import runpy
     from pathlib import Path
 
-    examples = Path(__file__).parents[3] / "examples"
+    examples = (
+        Path(os.environ.get("ROOMKIT_EXAMPLES_DIR", Path(__file__).parents[4] / "roomkit-examples"))
+        / "python/messaging/whatsapp"
+    )
     monkeypatch.syspath_prepend(str(examples))
     echo = runpy.run_path(str(examples / "whatsapp_video_echo.py"))["echo"]
     device, source = linked

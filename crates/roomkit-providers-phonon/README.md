@@ -50,8 +50,7 @@ Run from the root of this repository. Choose a new filename on each run.
 
 ```sh
 TTS_PROVIDER=phonon TTS_VOICE=Noémie \
-  cargo run --locked --release -p roomkit-providers-examples \
-  --features local-audio --example voice_channel -- --sample-local-tts noemie.wav
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features local-audio --example voice_channel -- --sample-local-tts noemie.wav
 ```
 
 Omit `TTS_VOICE` to use the model default. For English, try

@@ -4,6 +4,15 @@ Start with the [project overview](README.md). Keep public behavior, examples
 and documentation consistent with the implementation, and keep what exists
 distinct from what is planned.
 
+## Running examples from a checkout
+
+Clone [roomkit-examples](https://github.com/roomkit-live/roomkit-examples) alongside this repository.
+For a different location, set `ROOMKIT_EXAMPLES_DIR` to the absolute path of
+that checkout. The Python installation tests run the examples against each
+built artifact. With Python 3.11+ and Rust 1.94+, `make examples` builds the
+scripted Rust examples against the local crates in a temporary package.
+The [example index](examples/README.md) lists the available programs.
+
 ## Development environment
 
 Rustup selects the toolchain pinned in `rust-toolchain.toml`; the workspace defaults to Rust 1.94. The WhatsApp Personal SDK requires Rust 1.95. The Python binding requires 1.95 on Linux and 1.98 on Apple Silicon for Uzu. On Linux, [LiveKit WebRTC](crates/roomkit-providers-livekit/README.md#check-admission-offline) requires pkg-config and GLib development headers. Checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
@@ -78,7 +87,7 @@ especially boundaries, failures, cancellation and cleanup.
   fake of the wire it speaks.
 - An example runs with no service and no key: it starts the servers it
   talks to on local ports, checks what it shows and fails otherwise. `make
-  all` runs each example (`make examples`).
+  all` runs the scripted scenarios through `make examples`.
 - A provider reads the proxies and the certificate authorities of its
   environment when it is built, and the crates forbid unsafe code, so no
   test sets a variable of its own process. A test of what a provider reads
@@ -474,11 +483,9 @@ In Rust, in this order:
 - **Its `replay` feature**, which forwards to the client's, for the replay
   the Python tests run through the binding; a line of `make named-cases`
   for its `tests/fixtures/named_cases.json`.
-- **An example** against a local server it starts itself, named for what it
-  shows and for no other crate's example (two examples of one name collide
-  when the workspace is built), with its lines in the `Makefile`: the
-  crate in the build of `make examples`, the example's run, and a target
-  for each script, named in `.PHONY`.
+- **An example** against a local server it starts itself. Register the example
+  in [the Providers manifest](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/Cargo.toml) and add its name
+  to [the scripted checks](https://github.com/roomkit-live/roomkit-examples/blob/main/scripts/check_integrations.py).
 - **Both lock files**: `Cargo.lock`, which cargo rewrites for the new
   crate, and `bindings/python/Cargo.lock` once the binding depends on it.
 - What the provider needs that another has or would need is not copied: it

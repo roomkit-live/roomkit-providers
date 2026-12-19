@@ -183,7 +183,7 @@ visible subtitle pixels after decoding the MP4, never opens either device
 and discards the test file. Install a Latin font such as `DejaVu Sans` first.
 
 ```sh
-cargo run --locked -p roomkit-providers-ffmpeg --example room_media_recorder -- --check
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features recorder --example room_media_recorder -- --check
 ```
 
 On Linux, try a temporary recording with FUSE, `gocryptfs`, `fusermount`
@@ -192,8 +192,8 @@ a one-use key, plays the recording once and removes it when the player
 closes. Press Ctrl+C during capture to finish early or Q in the player to quit.
 
 ```sh
-cargo build --release --locked -p roomkit-providers-ffmpeg --example room_media_recorder
-scripts/try-room-recording.sh target/release/examples/room_media_recorder --duration 10
+cargo build --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features recorder --example room_media_recorder
+scripts/try-room-recording.sh ../roomkit-examples/rust/providers/target/release/examples/room_media_recorder --duration 10
 ```
 
 For **live subtitles**, supply a local Cohere Transcribe 2 or Nano GGUF.
@@ -202,10 +202,10 @@ hook to the recorded room. The optional preview and the MP4 both show the
 same filtered frames. The captions are part of the image.
 
 ```sh
-cargo build --release --locked -p roomkit-providers-ffmpeg --example room_media_recorder \
+cargo build --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --release --features recorder --example room_media_recorder \
   --features roomkit-providers-transcribe-cpp/vulkan
 STT_MODEL=/path/to/model.gguf STT_LANGUAGE=fr STT_BACKEND=vulkan \
-  scripts/try-room-recording.sh target/release/examples/room_media_recorder \
+  scripts/try-room-recording.sh ../roomkit-examples/rust/providers/target/release/examples/room_media_recorder \
   --duration 30 --subtitles --preview
 ```
 
@@ -225,7 +225,7 @@ on encrypted storage. **`--encrypted-output` asserts that the volume is
 encrypted.** The MP4 plays directly while the volume is mounted.
 
 ```sh
-target/release/examples/room_media_recorder --encrypted-output /mnt/encrypted --device 0 --duration 10
+../roomkit-examples/rust/providers/target/release/examples/room_media_recorder --encrypted-output /mnt/encrypted --device 0 --duration 10
 ```
 
 ## Verify

@@ -70,9 +70,9 @@ revision that uses a released driver containing the fix.
 
 ## Example
 
-`examples/room_on_postgres.rs` keeps a room's message in Postgres and reads
+[`room_on_postgres.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/infrastructure/room_on_postgres.rs) keeps a room's message in Postgres and reads
 it back from a second kit on the same database:
 
 ```sh
-POSTGRES_DSN=postgresql://... cargo run -p roomkit-providers-postgres --example room_on_postgres
+POSTGRES_DSN=postgresql://... cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features postgres --example room_on_postgres
 ```

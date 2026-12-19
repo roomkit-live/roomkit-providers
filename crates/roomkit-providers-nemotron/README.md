@@ -31,7 +31,7 @@ With the French Kroko STT and TEN-VAD models installed, run:
 
 ```sh
 VOICE_DIARIZATION=nemotron STT_LANGUAGE=fr NEMOTRON_DIAR_MODEL=/path/to/nemotron3_diar_v3.onnx \
-  cargo run -p roomkit-providers-examples --features local-audio,sherpa-onnx,nemotron \
+  cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio,sherpa-onnx,nemotron \
   --example voice_channel -- --diarization
 ```
 
@@ -49,7 +49,7 @@ ParakeetMultitalkerStt uses the community Multitalker TDT model and Nemotron to 
 hf download altunenes/parakeet-rs --revision 7f997807e4dcfae115c260a4a537a1d3bfb2e738 \
   --include 'multitalker-tdt-0.6b-v3/*' 'nemotron-3-diarization/nemotron3_diar_v3.onnx' \
   --local-dir "${ROOMKIT_MODELS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/roomkit/models}"
-cargo run -p roomkit-providers-examples --features local-audio,nemotron \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio,nemotron \
   --example voice_channel -- --diarization --multitalker INPUT.wav
 ```
 
@@ -58,8 +58,7 @@ Each line gives the speaker, the time range in seconds and the decoded words. Sp
 To use the same model in a live voice channel, run:
 
 ```sh
-VOICE_DIARIZATION=parakeet cargo run -p roomkit-providers-examples \
-  --features local-audio,sherpa-onnx,nemotron --example voice_channel -- --diarization
+VOICE_DIARIZATION=parakeet cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio,sherpa-onnx,nemotron --example voice_channel -- --diarization
 ```
 
 Append a WAV path to replay it through the same VAD and room routing as the microphone.

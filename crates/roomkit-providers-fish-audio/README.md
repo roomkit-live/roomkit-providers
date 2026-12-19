@@ -13,7 +13,7 @@ bills connected time including silence. Hang up when finished.
 Run the browser example from the repository root.
 
 ```sh
-FISH_LANGUAGE=fr-CA cargo run --locked -p roomkit-providers-examples --example gpt_live -- --serve-fish
+FISH_LANGUAGE=fr-CA cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live -- --serve-fish
 ```
 
 Open <http://127.0.0.1:8788/>, put on headphones and select **Start conversation**.
@@ -24,13 +24,13 @@ close the session.
 To try a tool call, use the Rust headset example with the local audio devices.
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --features local-audio --example realtime_voice_local_fish_audio
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features local-audio --example realtime_voice_local_fish_audio
 ```
 
 Ask about order 1042 or 0073. RoomKit looks up the order in a demo table.
 Press Ctrl+C to hang up. Both Rust examples accept `FISH_LANGUAGE`,
 `FISH_VOICE_ID` and `SYSTEM_PROMPT`. The
-[Python headset example](../../examples/fish_realtime.py) also demonstrates a tool call.
+[Python headset example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/realtime/providers/fish_realtime.py) also demonstrates a tool call.
 
 ## Add a provider
 
@@ -44,7 +44,7 @@ let provider = Arc::new(FishAudioRealtimeProvider::new(config)?);
 ```
 
 Pass `provider` as the second argument to `RealtimeVoiceChannel::new`.
-See the [Rust example](../../rust-examples/gpt_live/order_conversation.rs)
+See the [Rust example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/gpt_live/order_conversation.rs)
 for channel registration and teardown. In Python, use the
 [package built from this checkout](../../guide/python.md#fish-audio-realtime).
 

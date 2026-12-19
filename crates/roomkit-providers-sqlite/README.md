@@ -36,9 +36,9 @@ was opened this way, backups and copies kept by the disk itself are not erased.
 
 ## Example
 
-`examples/room_on_sqlite.rs` keeps a room's message in a SQLite file and
+[`room_on_sqlite.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/infrastructure/room_on_sqlite.rs) keeps a room's message in a SQLite file and
 reads it back from a second kit on the same file:
 
 ```sh
-cargo run -p roomkit-providers-sqlite --example room_on_sqlite
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example room_on_sqlite
 ```

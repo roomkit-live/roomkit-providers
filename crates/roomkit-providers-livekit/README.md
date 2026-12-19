@@ -29,7 +29,7 @@ let channel = ConferenceChannel::new(
 kit.register_channel(framework_aware(channel.clone()))?;
 ```
 
-Attach the channel to a room and call `ensure_participant` before `channel.mint_access`. The [complete example](examples/livekit_conference/main.rs) also enables interruption and sends a spoken host message with `kit.post`.
+Attach the channel to a room and call `ensure_participant` before `channel.mint_access`. The [complete example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/media/livekit_conference/main.rs) also enables interruption and sends a spoken host message with `kit.post`.
 
 - Access lasts 15 minutes by default. Participant grants control the microphone, camera, screen, screen audio, subscription, visibility and moderation. A bot can change media permissions without rejoining. Changing moderator access requires a new token and session.
 - The server must permit remote unmute before you set `remote_unmute`. Set `sip_gateway` only for deployments with SIP routing. RoomKit can trust a `sip.phoneNumber` attribute only when LiveKit identifies the participant as SIP.
@@ -42,7 +42,7 @@ Attach the channel to a room and call `ensure_participant` before `channel.mint_
 The native LiveKit SDK needs a C++ toolchain and obtains its WebRTC build on first compilation. Linux builds also need pkg-config and GLib development headers (on Ubuntu, install `pkg-config` and `libglib2.0-dev`). This example starts a loopback RoomService, signs tokens with disposable credentials and checks the listener's permissions.
 
 ```sh
-cargo run --locked -p roomkit-providers-livekit --example livekit_conference
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features conference --example livekit_conference
 ```
 
 ## Check audio on a test server
@@ -54,7 +54,7 @@ The example uses local [Sherpa-ONNX speech models](../roomkit-providers-sherpa-o
 Supply two distinct short French utterances, one per mono 16 kHz PCM16 WAV, each under 20 seconds.
 
 ```sh
-cargo run --locked -p roomkit-providers-livekit --example livekit_conference -- \
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features conference --example livekit_conference -- \
     --live alice.wav bob.wav
 ```
 

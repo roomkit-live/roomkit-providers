@@ -52,7 +52,7 @@ Run the French two-host radio scene with `GRADIUM_API_KEY` in the environment.
 The example writes `radio-orbite.wav` in the current directory.
 
 ```sh
-cargo run --locked -p roomkit-providers-gradium --example gradium_dialogue
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gradium_dialogue
 ```
 
 Use `TtsProvider::synthesize_dialogue` to render a script of `DialogueTurn`
@@ -85,14 +85,13 @@ The provider passes inline reactions such as `[[oh wow]]` through in the text.
 
 Export the keys for the speech providers you select. The voice example uses a local LLM by default.
 Set `STT_PROVIDER` and `TTS_PROVIDER` separately in the
-[voice channel example](../../rust-examples/voice_channel/main.rs).
+[voice channel example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/voice_channel/main.rs).
 `GRADIUM_REGION` defaults to `us` and also accepts `eu`. `GRADIUM_VOICE_ID`
 selects the voice, and `GRADIUM_VAD_THRESHOLD` and `GRADIUM_VAD_STEPS`
 override the recognition defaults.
 
 ```sh
-STT_PROVIDER=gradium TTS_PROVIDER=gradium cargo run --locked \
-  -p roomkit-providers-examples --features webrtc-aec --example voice_channel -- --profile
+STT_PROVIDER=gradium TTS_PROVIDER=gradium cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --features webrtc-aec --example voice_channel -- --profile
 ```
 
 The profile timestamps the STT turn decision, its flush acknowledgement, the

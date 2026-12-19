@@ -4,6 +4,10 @@
 The model, messaging and voice providers share one native Rust extension.
 The package requires CPython 3.12 or newer and `roomkit>=0.123`.
 
+For the example commands, clone [roomkit-examples](https://github.com/roomkit-live/roomkit-examples)
+alongside this checkout. The [provider index](../examples/README.md) also
+links each Python program to its source in the catalogue.
+
 ## Installation
 
 Install the [Python package](https://pypi.org/project/roomkit-providers/) with pip.
@@ -138,12 +142,12 @@ def voice_channel(transport):
     )
 ```
 
-Run the [microphone demo](../examples/meta_realtime.py) from the repository root
+Run the [microphone demo](https://github.com/roomkit-live/roomkit-examples/blob/main/python/realtime/providers/meta_realtime.py) from the repository root
 and ask when the Montreal shop closes. Both modes use the same local tool.
 
 ```sh
-uv run --with 'roomkit[local-audio,webrtc-aec]' python examples/meta_realtime.py
-uv run --with 'roomkit[local-audio,webrtc-aec]' python examples/meta_realtime.py --hosted
+uv run --with 'roomkit[local-audio,webrtc-aec]' python ../roomkit-examples/python/realtime/providers/meta_realtime.py
+uv run --with 'roomkit[local-audio,webrtc-aec]' python ../roomkit-examples/python/realtime/providers/meta_realtime.py --hosted
 ```
 
 The first command uses `delegation="CLIENT"` with a RoomKit
@@ -207,11 +211,11 @@ kit = RoomKit()
 kit.register_channel(AIChannel("assistant", provider=OpenAI(config)))
 ```
 
-`examples/roomkit_agent.py` is a whole agent: it answers a message, calls a
+[`roomkit_agent.py`](https://github.com/roomkit-live/roomkit-examples/blob/main/python/agents/providers/roomkit_agent.py) is a whole agent: it answers a message, calls a
 tool on the way and streams its answer, against a stand-in server it starts
-on a local port. `examples/local_server.py` asks the provider alone, as
+on a local port. [`local_server.py`](https://github.com/roomkit-live/roomkit-examples/blob/main/python/models/providers/local_server.py) asks the provider alone, as
 RoomKit asks one: a context in, RoomKit's models out.
-`examples/anthropic_agent.py` is the same agent over `Anthropic`: the model
+[`anthropic_agent.py`](https://github.com/roomkit-live/roomkit-examples/blob/main/python/agents/providers/anthropic_agent.py) is the same agent over `Anthropic`: the model
 reasons, calls a tool, and the round goes back with its signed reasoning.
 
 ## One import per provider
@@ -709,10 +713,10 @@ headset and run the following commands from the repository root.
 
 ```sh
 python -m pip install 'roomkit[local-audio]>=0.123'
-FISH_LANGUAGE=fr-CA python examples/fish_realtime.py
+FISH_LANGUAGE=fr-CA python ../roomkit-examples/python/realtime/providers/fish_realtime.py
 ```
 
-The [example](../examples/fish_realtime.py) sends microphone audio to Fish
+The [example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/realtime/providers/fish_realtime.py) sends microphone audio to Fish
 and ends the session on Ctrl+C or after two minutes. Connected time includes
 silence. See the [Fish Audio guide](../crates/roomkit-providers-fish-audio/README.md)
 for credentials, audio formats, language options and turn detection.

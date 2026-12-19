@@ -14,7 +14,7 @@ advertises native AEC and handles capture and reference itself.
 From the repository root, run the offline echo with a headset:
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local-mock
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live --features local-audio -- --local-mock
 ```
 
 Use `--local` with `OPENAI_API_KEY` set to talk to OpenAI. Ctrl-C ends the call.
@@ -24,7 +24,7 @@ Use `--local` with `OPENAI_API_KEY` set to talk to OpenAI. Ctrl-C ends the call.
 Run the local GPT-Live example with a headset and `OPENAI_API_KEY` set:
 
 ```sh
-cargo run --locked -p roomkit-providers-examples --example gpt_live --features local-audio -- --local-replay
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example gpt_live --features local-audio -- --local-replay
 ```
 
 Speak when prompted. The microphone records three seconds before the session opens.

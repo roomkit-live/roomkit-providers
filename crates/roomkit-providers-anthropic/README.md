@@ -34,11 +34,11 @@ async fn ask() -> Result<String, roomkit_ai::ProviderError> {
 }
 ```
 
-`examples/local_messages.rs` asks once whole and once streamed, against a
+[`local_messages.rs`](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/models/local_messages.rs) asks once whole and once streamed, against a
 stand-in server it starts on a local port, and checks what it read:
 
 ```sh
-cargo run -p roomkit-providers-anthropic --example local_messages
+cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example local_messages
 ```
 
 The crate is the wire of Anthropic's API and nothing else: its

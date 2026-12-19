@@ -78,7 +78,7 @@ With a RoomKit version that includes the adapter, replay a mono 16 kHz WAV
 at its original speed to see the provisional and final text.
 
 ```sh
-python examples/mlx_audio_stt.py sample.wav --model-dir models/nano \
+python ../roomkit-examples/python/voice/providers/mlx_audio_stt.py sample.wav --model-dir models/nano \
   --python-executable "$PWD/.venv-mlx/bin/python" --language fr
 ```
 
