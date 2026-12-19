@@ -203,7 +203,15 @@ class Config(BaseModel):
         package = sys.modules.get(path)
         if package is None:
             return False
-        expected = getattr(package, name, None)
+        expected = vars(package).get(name)
+        if expected is None:
+            # Looking up an unrelated object must not trigger a lazy SDK import.
+            candidates = type(value).__mro__ if subclasses else (type(value),)
+            if not any(
+                t.__module__.startswith(path + ".") and t.__name__ == name for t in candidates
+            ):
+                return False
+            expected = getattr(package, name, None)
         if not isinstance(expected, type):
             return False
         return isinstance(value, expected) if subclasses else type(value) is expected

@@ -47,9 +47,17 @@ for module in pkgutil.walk_packages(roomkit_providers.__path__, "roomkit_provide
 
 from roomkit_providers.llm.openai import OpenAI, OpenAIConfig
 from roomkit_providers.llm.llamacpp import LlamaCppConfig
-from roomkit_providers.tts.phonon import PhononTTSConfig
+from roomkit_providers.tts.phonon import PhononTTSConfig, PhononTTSProvider
 
-OpenAI(OpenAIConfig(api_key="local", model="local"))
+config = OpenAIConfig(api_key="local", model="local")
+OpenAI(config)
+sys.modules["roomkit.voice.tts.phonon"] = None
+try:
+    PhononTTSProvider(config)
+except TypeError:
+    pass
+else:
+    raise AssertionError("the TTS provider accepted a chat configuration")
 PhononTTSConfig(language="fr")
 LlamaCppConfig(model="local", variant="linux-x64-cpu")
 try:
