@@ -398,9 +398,7 @@ def _sdk_type_import(node: ast.stmt) -> bool:
                 ),
                 ast.Assign(
                     targets=[ast.Name(id="_Accepted")],
-                    value=ast.BinOp(
-                        left=ast.Name(id=own), op=ast.BitOr(), right=ast.Name(id=legacy)
-                    ),
+                    value=ast.BinOp(left=ast.Name(id=own), op=ast.BitOr(), right=ast.Name(id=sdk)),
                 ),
             ],
             orelse=[ast.Assign(targets=[ast.Name(id="_Accepted")], value=ast.Name(id=local))],
@@ -408,7 +406,7 @@ def _sdk_type_import(node: ast.stmt) -> bool:
             return (
                 module.startswith("roomkit.")
                 and name.endswith("Config")
-                and legacy == alias == "RoomKit" + name
+                and sdk == alias == "RoomKit" + name
                 and own == local
             )
         case _:
@@ -929,7 +927,8 @@ from ._provider import Provider
 __all__ = ["Sample", "SampleConfig"]
 
 
-class SampleConfig(Config, vendor="sample", stands_for=RoomKitSampleConfig, decided=()):
+class SampleConfig(Config, vendor="sample", decided=(),
+                   stands_for="roomkit.providers.sample.SampleConfig"):
     """A configuration."""
 
     api_key: SecretStr

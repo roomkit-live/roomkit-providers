@@ -208,7 +208,9 @@ class Config(BaseModel):
             # Looking up an unrelated object must not trigger a lazy SDK import.
             candidates = type(value).__mro__ if subclasses else (type(value),)
             if not any(
-                t.__module__.startswith(path + ".") and t.__name__ == name for t in candidates
+                vars(module).get(name) in candidates
+                for key, module in tuple(sys.modules.items())
+                if key.startswith(path + ".") and module is not None
             ):
                 return False
             expected = getattr(package, name, None)
@@ -248,6 +250,12 @@ class Config(BaseModel):
             if getattr(self, name) != read[name]:
                 setattr(self, name, read[name])
         return self
+
+    @classmethod
+    def _check_fields(cls, **values: str) -> None:
+        """Validate a selection of fields while preserving Pydantic error locations."""
+        _process.enter()
+        cls._form(json.dumps(values))
 
     @classmethod
     def _form(cls, asked: str) -> str:

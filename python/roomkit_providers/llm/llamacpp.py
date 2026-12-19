@@ -16,7 +16,6 @@ class LlamaCppConfig(
     Config,
     vendor="llamacpp",
     stands_for="roomkit.providers.llamacpp.LlamaCppConfig",
-    rewritten=("variant",),
 ):
     """Select a GGUF file or a Hugging Face reference and configure its local server."""
 
@@ -38,6 +37,13 @@ class LlamaCppConfig(
     def _model(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("model must name a GGUF file or a Hugging Face repository")
+        return value
+
+    @field_validator("variant")
+    @classmethod
+    def _variant(cls, value: str | None) -> str | None:
+        if value is not None:
+            cls._check_fields(model="local", variant=value)
         return value
 
 

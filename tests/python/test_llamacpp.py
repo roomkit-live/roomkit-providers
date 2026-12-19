@@ -92,6 +92,18 @@ class ManagedTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 await provider.close()
 
+    def test_only_the_variant_is_validated_by_the_native_reader(self) -> None:
+        from pydantic import ValidationError
+
+        with self.assertRaises(ValidationError) as error:
+            LlamaCppConfig(model="local", variant="invalid")
+        self.assertEqual(error.exception.errors()[0]["loc"], ("variant",))
+        for field, number in [("context_size", 2**32), ("timeout", 1e-12)]:
+            values = {"model": "local", field: number}
+            self.assertEqual(
+                LlamaCppConfig(**values).model_dump(), ReferenceConfig(**values).model_dump()
+            )
+
     def test_configuration_matches_the_reference(self) -> None:
         self.assertEqual(
             LlamaCppConfig(model="local").model_dump(), ReferenceConfig(model="local").model_dump()
