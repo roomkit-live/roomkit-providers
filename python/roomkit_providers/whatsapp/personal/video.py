@@ -6,9 +6,14 @@ import logging
 import time
 from collections.abc import AsyncIterator, Callable
 
-from roomkit.video.backends.av import AudioVideoBackend, CallVideoBackend
-from roomkit.video.base import VideoChunk, VideoSession, VideoSessionState
-from roomkit.video.video_frame import VideoFrame
+from roomkit.video import (
+    AudioVideoBackend,
+    CallVideoBackend,
+    VideoChunk,
+    VideoFrame,
+    VideoSession,
+    VideoSessionState,
+)
 from roomkit.voice import VoiceSession
 
 from ..._native import _WhatsAppSession as Session
