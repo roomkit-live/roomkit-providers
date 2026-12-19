@@ -339,7 +339,7 @@ async def _carry(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, por
 
 
 async def _read_request(reader: asyncio.StreamReader) -> Seen | None:
-    """One request: its head, then the body its ``content-length`` declares."""
+    """Read a fixed-length request or a streaming upload without trailers."""
     try:
         head = (await reader.readuntil(b"\r\n\r\n")).decode("latin-1")
     except (asyncio.IncompleteReadError, ConnectionError):
@@ -351,7 +351,17 @@ async def _read_request(reader: asyncio.StreamReader) -> Seen | None:
         name, _, value = line.partition(":")
         lines.append((name.lower(), value.strip()))
     headers = dict(lines)
-    body = await reader.readexactly(int(headers.get("content-length", "0")))
+    if headers.get("transfer-encoding", "").lower() == "chunked":
+        chunks = []
+        while size := int(await reader.readline(), 16):
+            chunks.append(await reader.readexactly(size))
+            if await reader.readline() != b"\r\n":
+                raise ValueError("missing chunk terminator")
+        if await reader.readline() != b"\r\n":
+            raise ValueError("unexpected upload trailers")
+        body = b"".join(chunks)
+    else:
+        body = await reader.readexactly(int(headers.get("content-length", "0")))
     return Seen(method, target, headers, lines, body)
 
 

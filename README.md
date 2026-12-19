@@ -27,6 +27,8 @@ See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/ma
 for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
 for release notes.
 
+For [audio telemetry](crates/roomkit-providers-audio-telemetry/README.md), send an authorized PCM track from any backend to an HTTP audio/L16 receiver in Rust or Python.
+
 On macOS, [Apple Vision OCR](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#apple-vision-ocr)
 reads text and its location from selected video frames on the device.
 

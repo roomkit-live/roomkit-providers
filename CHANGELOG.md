@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [AudioTelemetry](crates/roomkit-providers-audio-telemetry/README.md) sends a selected PCM
+  track to a live HTTP audio/L16 receiver from Rust or Python. The sender uses
+  a bounded queue and leaves the call independent of the receiver.
+
 - `OpenAILiveProvider::negotiate_webrtc` accepts direct caller offers for
   [GPT-Live 1.2 camera input](crates/roomkit-providers-openai/README.md#direct-gpt-live-camera-input).
 

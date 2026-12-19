@@ -37,6 +37,59 @@ installation supports text messages, contact lookup and individual voice calls.
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
 
+## Audio telemetry
+
+Build from source for the unreleased `AudioTelemetry` provider. It accepts
+decoded frames from any backend. To observe both sides of a voice channel,
+register taps once on the channel, then enable individual sessions explicitly.
+
+```python
+from roomkit_providers.audio_telemetry import AudioTelemetry
+
+endpoint = "http://127.0.0.1:8000/v1/ingest"
+tracks = {}
+
+def inbound(session, frame):
+    pair = tracks.get(session.id)
+    if pair and pair[0] is session:
+        pair[1].push_frame(frame)
+
+def outbound(session, data, rate):
+    pair = tracks.get(session.id)
+    if pair and pair[0] is session:
+        pair[2].push_pcm(data, rate)
+
+channel.add_media_tap(inbound)
+channel.add_outbound_media_tap(outbound)
+
+# After authorization, with the actual rates delivered by these taps.
+tracks[session.id] = (
+    session,
+    AudioTelemetry(endpoint, "demo", "inbound", 16000),
+    AudioTelemetry(endpoint, "demo", "reply", 24000),
+)
+```
+
+When capture ends, remove the entry first. Await both closes outside the
+callback and handle any `ProviderError` separately from the call.
+
+```python
+import asyncio
+
+_, incoming, reply = tracks.pop(session.id)
+await asyncio.gather(incoming.close(), reply.close())
+```
+
+A channel tap sees processed incoming audio and synthesized outgoing audio.
+For a conference or custom pipeline, call `push_frame(frame)` directly at the
+chosen stage. For raw mono little-endian PCM16, call `push_pcm(data, rate)`.
+A false return means that telemetry track stopped. The call can continue.
+Use a separate track per source and direction, and a new offset after a gap.
+
+The receiver gets the audio. Use opaque labels, an authorized destination
+and HTTPS outside a trusted local setup. See the [wire format and limits](../crates/roomkit-providers-audio-telemetry/README.md#wire-and-lifecycle)
+for stereo mixing, sample rates, backpressure and shutdown.
+
 ## Chat model discovery
 
 Use `await provider.list_models()` to populate a model picker for the current

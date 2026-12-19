@@ -28,6 +28,7 @@ testing = []
 
 [dependencies]
 roomkit-providers-apple-vision = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-apple-vision" }
+roomkit-providers-audio-telemetry = { path = "../../crates/roomkit-providers-audio-telemetry" }
 roomkit-providers-mlx-audio = { path = "../../crates/roomkit-providers-mlx-audio" }
 roomkit-providers-transcribe-cpp = { path = "../../crates/roomkit-providers-transcribe-cpp" }
 roomkit-providers-phonon = { path = "../../crates/roomkit-providers-phonon" }

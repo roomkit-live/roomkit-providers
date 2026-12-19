@@ -1,0 +1,25 @@
+[package]
+name = "roomkit-providers-audio-telemetry"
+description = "Send a RoomKit audio track to an HTTP audio/L16 monitor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+roomkit.workspace = true
+roomkit-providers-http.workspace = true
+futures-util.workspace = true
+reqwest = { workspace = true, features = ["rustls-no-provider", "stream"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+
+[dev-dependencies]
+axum.workspace = true
+tokio = { workspace = true, features = ["net", "rt-multi-thread"] }
+
+[lints]
+workspace = true

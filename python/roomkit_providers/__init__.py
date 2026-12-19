@@ -4,6 +4,7 @@ A provider here is a RoomKit provider: it is given to RoomKit as RoomKit's
 own is. The providers are filed by kind, then by vendor, one module each,
 and each module holds the provider's class and its configuration:
 
+    roomkit_providers.audio_telemetry   passive audio monitoring
     roomkit_providers.llm        the providers of language models
     roomkit_providers.image      the image providers
     roomkit_providers.stt        the speech recognizers
