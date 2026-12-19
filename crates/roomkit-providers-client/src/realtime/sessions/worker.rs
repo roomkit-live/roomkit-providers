@@ -1,13 +1,8 @@
 //! Open the session, dispatch its callbacks and coordinate shutdown.
-use super::{Connection, Connections, Lifetime, Worker, exchange::converse};
-use crate::realtime::{Callbacks, Event, IN_CALLBACK, Protocol, Result, Socket, lock};
+use super::{Connection, Lifetime, Worker, exchange::converse};
+use crate::realtime::{Callbacks, Event, IN_CALLBACK, Protocol, Result, Socket};
 use futures_util::FutureExt;
-use roomkit::voice::{VoiceSession, VoiceSessionState};
-use std::{
-    collections::VecDeque,
-    sync::{Arc, Weak},
-    time::Duration,
-};
+use std::{collections::VecDeque, sync::Arc, time::Duration};
 use tokio::sync::{mpsc, oneshot};
 
 impl<A: Send> Worker<A> {
@@ -17,12 +12,10 @@ impl<A: Send> Worker<A> {
         open: impl Future<Output = Result<(Socket, Option<String>)>>,
         mut protocol: P,
         callbacks: Arc<Callbacks>,
-        map: Weak<Connections<A, D>>,
         ready: oneshot::Sender<Result<()>>,
     ) {
         let _lifetime = Lifetime {
             connection: Arc::clone(&c),
-            map,
             stopped: self.stopped.clone(),
             done: self.done.clone(),
         };
@@ -40,11 +33,10 @@ impl<A: Send> Worker<A> {
                 return;
             }
         };
-        *lock(&c.session.provider_session_id) = Some(id.unwrap_or_else(|| c.session.id.clone()));
-        if let Err(error) = c.session.set_state(VoiceSessionState::Active) {
-            let _sent = ready.send(Err(error.into()));
+        if let Err(error) = c.activate(id) {
+            let _sent = ready.send(Err(error));
         } else if ready.send(Ok(())).is_ok() {
-            let exchange = self.exchange(&mut socket, &c.session, &callbacks, &mut protocol);
+            let exchange = self.exchange(&mut socket, &c, &callbacks, &mut protocol);
             let failure = match std::panic::AssertUnwindSafe(exchange).catch_unwind().await {
                 Ok(Ok(())) => None,
                 Ok(Err(error)) => Some(("connection_closed", error.to_string())),
@@ -54,10 +46,11 @@ impl<A: Send> Worker<A> {
                 )),
             };
             if let Some((code, message)) = failure {
-                // RoomKit tears down playback and outstanding tool calls when it
-                // receives an error for an ended session.
-                c.end_once();
-                callbacks.error(&c.session, code, &message);
+                // An unwinding callback can bypass the normal drain.
+                c.detach();
+                if c.end_once() {
+                    callbacks.error(&c.session, code, &message);
+                }
             } else if *self.closing.borrow() {
                 let finish = IN_CALLBACK.scope((), async {
                     for event in protocol.finish(&mut socket, &c.session).await {
@@ -74,13 +67,14 @@ impl<A: Send> Worker<A> {
         let _closed = tokio::time::timeout(Duration::from_secs(1), socket.close(None)).await;
     }
 
-    async fn exchange(
+    async fn exchange<D>(
         &mut self,
         socket: &mut Socket,
-        session: &Arc<VoiceSession>,
+        connection: &Connection<A, D>,
         callbacks: &Callbacks,
         protocol: &mut impl Protocol<Action = A>,
     ) -> Result<()> {
+        let session = &connection.session;
         let (tx, mut rx) = mpsc::channel(128);
         let closing = self.closing.clone();
         let dispatch = IN_CALLBACK.scope((), async move {
@@ -101,6 +95,7 @@ impl<A: Send> Worker<A> {
             () = &mut dispatch => return Ok(()),
             result = converse(socket, session, &mut self.commands, &tx, protocol, &mut pending) => result,
         };
+        connection.detach();
         self.commands.close();
         while self.commands.try_recv().is_ok() {}
         self.stopped.send_replace(true);

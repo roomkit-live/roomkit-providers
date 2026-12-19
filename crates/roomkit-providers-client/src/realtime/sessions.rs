@@ -34,6 +34,7 @@ impl<A, D> Drop for Opening<A, D> {
     fn drop(&mut self) {
         if let Some(c) = &self.0 {
             c.request_close();
+            c.detach();
         }
     }
 }
@@ -57,7 +58,7 @@ impl<A: Send + 'static, D: Send + Sync + 'static> Sessions<A, D> {
         open: impl Future<Output = Result<(Socket, Option<String>)>> + Send + 'static,
         protocol: impl Protocol<Action = A>,
     ) -> Result<()> {
-        let (c, worker) = Connection::new(session, settings);
+        let (c, worker) = Connection::new(session, settings, Arc::downgrade(&self.0));
         {
             let mut map = lock(&self.0);
             if map
@@ -69,14 +70,7 @@ impl<A: Send + 'static, D: Send + Sync + 'static> Sessions<A, D> {
             map.insert(c.session.id.clone(), Arc::clone(&c));
         }
         let (started, ready) = oneshot::channel();
-        tokio::spawn(worker.run(
-            Arc::clone(&c),
-            open,
-            protocol,
-            callbacks,
-            Arc::downgrade(&self.0),
-            started,
-        ));
+        tokio::spawn(worker.run(Arc::clone(&c), open, protocol, callbacks, started));
         let mut guard = Opening(Some(Arc::clone(&c)));
         if let Err(error) = ready.await? {
             c.stop().await;
@@ -98,6 +92,7 @@ impl<A: Send + 'static, D: Send + Sync + 'static> Sessions<A, D> {
 pub struct Connection<A, D> {
     session: Arc<VoiceSession>,
     pub settings: D,
+    map: Weak<Connections<A, D>>,
     ended: Mutex<bool>,
     commands: mpsc::Sender<Command<A>>,
     close: watch::Sender<bool>,
@@ -117,7 +112,11 @@ struct Worker<A> {
     done: watch::Sender<bool>,
 }
 impl<A, D> Connection<A, D> {
-    fn new(session: Arc<VoiceSession>, settings: D) -> (Arc<Self>, Worker<A>) {
+    fn new(
+        session: Arc<VoiceSession>,
+        settings: D,
+        map: Weak<Connections<A, D>>,
+    ) -> (Arc<Self>, Worker<A>) {
         let (commands, rx) = mpsc::channel(super::COMMAND_CAPACITY);
         let (close, closing) = watch::channel(false);
         let (abort, aborting) = watch::channel(false);
@@ -128,6 +127,7 @@ impl<A, D> Connection<A, D> {
                 ended: Mutex::new(false),
                 session,
                 settings,
+                map,
                 commands,
                 close,
                 abort,
@@ -151,12 +151,61 @@ impl<A, D> Connection<A, D> {
             .map_err(|_| "realtime connection closed")?;
         rx.await?
     }
-    fn end_once(&self) {
-        let mut ended = lock(&self.ended);
-        if !*ended {
-            let _ended = self.session.set_state(VoiceSessionState::Ended);
-            *ended = true;
+    // A handshake can finish on another worker after the caller has
+    // dropped its connect future. Publish only for the current connection.
+    fn activate(&self, id: Option<String>) -> Result<()> {
+        let map = self
+            .map
+            .upgrade()
+            .ok_or("provider dropped during startup")?;
+        let current = lock(&map);
+        if *self.close.borrow()
+            || !current
+                .get(&self.session.id)
+                .is_some_and(|c| std::ptr::eq(c.as_ref(), self))
+        {
+            return Err("connection closed during startup".into());
         }
+        *lock(&self.session.provider_session_id) =
+            Some(id.unwrap_or_else(|| self.session.id.clone()));
+        self.session.set_state(VoiceSessionState::Active)?;
+        Ok(())
+    }
+    // The wire stops before callbacks drain. A replacement may occupy the
+    // id in that interval, including a new connection of the same session.
+    fn detach(&self) {
+        if let Some(map) = self.map.upgrade() {
+            let mut current = lock(&map);
+            if current
+                .get(&self.session.id)
+                .is_some_and(|c| std::ptr::eq(c.as_ref(), self))
+            {
+                current.remove(&self.session.id);
+            }
+        }
+    }
+    fn end_once(&self) -> bool {
+        let mut ended = lock(&self.ended);
+        if std::mem::replace(&mut *ended, true) {
+            return false;
+        }
+        let map = self.map.upgrade();
+        let current = map.as_ref().map(|m| lock(m));
+        if current
+            .as_ref()
+            .and_then(|m| m.get(&self.session.id))
+            .is_some_and(|c| {
+                !std::ptr::eq(c.as_ref(), self) && Arc::ptr_eq(&c.session, &self.session)
+            })
+        {
+            return false;
+        }
+        // The replacement may already have disconnected during the drain.
+        if self.session.state() == VoiceSessionState::Ended {
+            return false;
+        }
+        let _ended = self.session.set_state(VoiceSessionState::Ended);
+        true
     }
     fn request_close(&self) {
         self.abort.send_replace(true);
@@ -168,6 +217,7 @@ impl<A, D> Connection<A, D> {
             self.abort.send_replace(true);
         }
         self.close.send_replace(true);
+        self.detach();
         let mut done = if reentrant {
             self.stopped.clone()
         } else {
@@ -183,23 +233,13 @@ impl<A, D> Connection<A, D> {
 // Callback futures belong to applications and may unwind or be cancelled.
 struct Lifetime<A, D> {
     connection: Arc<Connection<A, D>>,
-    map: Weak<Connections<A, D>>,
     stopped: watch::Sender<bool>,
     done: watch::Sender<bool>,
 }
 impl<A, D> Drop for Lifetime<A, D> {
     fn drop(&mut self) {
-        let c = &self.connection;
-        c.end_once();
-        if let Some(map) = self.map.upgrade() {
-            let mut current = lock(&map);
-            if current
-                .get(&c.session.id)
-                .is_some_and(|x| Arc::ptr_eq(x, c))
-            {
-                current.remove(&c.session.id);
-            }
-        }
+        self.connection.detach();
+        self.connection.end_once();
         self.stopped.send_replace(true);
         self.done.send_replace(true);
     }

@@ -41,8 +41,8 @@ async fn direct_caller_video_uses_one_post_and_no_websocket() {
         ..Default::default()
     };
     let result = live.negotiate_webrtc(&offer, &opts).await.unwrap();
-    assert_eq!(result.session_id, "s");
-    assert_eq!(result.sdp, sdp);
+    assert_eq!(result.session_id(), "s");
+    assert_eq!(result.sdp(), sdp);
     assert!(!format!("{result:?}{offer:?}").contains("rtpmap"));
     let requests = fake.seen();
     assert_eq!(requests.len(), 1);
@@ -113,5 +113,5 @@ async fn refused_signaling_is_never_retried_and_keeps_server_errors_private() {
         .negotiate_webrtc(&offer, &ConnectOptions::default())
         .await
         .unwrap();
-    assert_eq!(result.sdp, sdp);
+    assert_eq!(result.sdp(), sdp);
 }

@@ -181,3 +181,152 @@ async fn blocked_dispatch_cannot_hide_a_close_forever_even_with_command_traffic(
     peer.finish().await.unwrap();
     sessions.close().await;
 }
+
+#[tokio::test]
+async fn terminal_loss_releases_the_id_before_a_subscriber_renegotiates() {
+    let peer = WebSocketPeer::serving(vec![remote_close()]).await;
+    let url = peer.url();
+    let open = async move { Ok((dial_with_header(&url, None, "test").await?, None)) };
+    let session = test_session();
+    let sessions = Arc::new(Sessions::default());
+    let registry = Arc::downgrade(&sessions);
+    let callbacks = Arc::new(Callbacks::default());
+    let (tx, mut observed) = mpsc::unbounded_channel();
+    callbacks
+        .error
+        .lock()
+        .unwrap()
+        .push(Arc::new(move |s, _, _| {
+            s.renegotiate();
+            tx.send(registry.upgrade().unwrap().by_id(&s.id).is_none())
+                .unwrap();
+        }));
+    sessions
+        .start(
+            Arc::clone(&session),
+            (),
+            callbacks,
+            open,
+            Probe { retry: false },
+        )
+        .await
+        .unwrap();
+    let released = timeout(Duration::from_secs(3), observed.recv())
+        .await
+        .unwrap();
+    peer.finish().await.unwrap();
+    assert_eq!(released, Some(true));
+    assert_eq!(
+        session.state(),
+        roomkit::voice::VoiceSessionState::Connecting
+    );
+}
+
+#[tokio::test]
+async fn reconnect_during_tool_cancellation_spares_the_replacement() {
+    reconnect_while_draining(false).await;
+}
+
+#[tokio::test]
+async fn closing_the_replacement_does_not_revive_the_old_loss() {
+    reconnect_while_draining(true).await;
+}
+
+async fn reconnect_while_draining(close_first: bool) {
+    let peer =
+        WebSocketPeer::serving_sockets(vec![vec![remote_close()], vec![Frame::ClientClose(None)]])
+            .await;
+    let open = || {
+        let url = peer.url();
+        async move { Ok((dial_with_header(&url, None, "test").await?, None)) }
+    };
+    let session = test_session();
+    let sessions = Sessions::default();
+    let callbacks = Arc::new(Callbacks::default());
+    let (tx, mut events) = mpsc::unbounded_channel();
+    let release = Arc::new(tokio::sync::Notify::new());
+    let gate = Arc::clone(&release);
+    let cancelled = tx.clone();
+    callbacks
+        .tool_call_cancelled
+        .lock()
+        .unwrap()
+        .push(Arc::new(move |_, _| {
+            cancelled.send("cancelled").unwrap();
+            let gate = Arc::clone(&gate);
+            Box::pin(async move {
+                gate.notified().await;
+                Ok(())
+            })
+        }));
+    callbacks
+        .error
+        .lock()
+        .unwrap()
+        .push(Arc::new(move |_, _, _| {
+            tx.send("lost").unwrap();
+        }));
+    sessions
+        .start(
+            Arc::clone(&session),
+            (),
+            callbacks,
+            open(),
+            Probe { retry: false },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap(),
+        Some("cancelled")
+    );
+    sessions
+        .start(
+            Arc::clone(&session),
+            (),
+            Arc::default(),
+            open(),
+            Probe { retry: false },
+        )
+        .await
+        .unwrap();
+    if close_first {
+        sessions.close().await;
+    }
+    release.notify_one();
+    // The old worker owns the last senders until all callbacks have finished.
+    assert_eq!(
+        timeout(Duration::from_secs(2), events.recv())
+            .await
+            .unwrap(),
+        None
+    );
+    if close_first {
+        assert_eq!(session.state(), roomkit::voice::VoiceSessionState::Ended);
+    } else {
+        assert_eq!(session.state(), roomkit::voice::VoiceSessionState::Active);
+        sessions.get(&session).unwrap().command(()).await.unwrap();
+        sessions.close().await;
+    }
+    peer.finish().await.unwrap();
+}
+
+#[test]
+fn an_abandoned_handshake_cannot_publish_over_another_connection() {
+    let session = test_session();
+    let sessions = Sessions::<(), ()>::default();
+    let open = || super::Connection::new(Arc::clone(&session), (), Arc::downgrade(&sessions.0)).0;
+    let old = open();
+    let current = open();
+    super::lock(&sessions.0).insert(session.id.clone(), Arc::clone(&current));
+    current.activate(Some("new".into())).unwrap();
+    assert!(old.activate(Some("old".into())).is_err());
+    assert_eq!(
+        super::lock(&session.provider_session_id).as_deref(),
+        Some("new")
+    );
+    assert!(!old.end_once());
+    assert_eq!(session.state(), roomkit::voice::VoiceSessionState::Active);
+}

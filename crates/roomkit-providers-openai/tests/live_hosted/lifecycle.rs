@@ -233,3 +233,48 @@ async fn two_callbacks_can_both_close_the_provider_without_joining_each_other() 
     server.await.unwrap();
     provider.close().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_terminal_callback_does_not_block_a_reconnect_on_another_worker() {
+    let (listener, provider) = setup(Duration::from_secs(1), Duration::from_secs(1)).await;
+    let provider = Arc::new(provider);
+    let weak = Arc::downgrade(&provider);
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    provider.on_error(Arc::new(move |s, _, _| {
+        let provider = weak.upgrade().unwrap();
+        s.renegotiate();
+        let (ready, result) = std::sync::mpsc::channel();
+        tokio::task::block_in_place(|| {
+            tokio::spawn(async move {
+                let _sent = ready.send(provider.connect(s, &options()).await);
+            });
+            tx.send(result.recv_timeout(Duration::from_secs(2)))
+                .unwrap();
+        });
+    }));
+    let server = tokio::spawn(async move {
+        let (mut socket, _) = accept(&listener).await;
+        started(&mut socket, "first").await;
+        send(
+            &mut socket,
+            json!({"type":"session.closed","reason":"time_limit"}),
+        )
+        .await;
+        assert!(socket.next().await.unwrap().unwrap().is_close());
+        socket.flush().await.unwrap();
+        let (mut socket, _) = accept(&listener).await;
+        started(&mut socket, "second").await;
+        close(&mut socket).await;
+    });
+    let s = session();
+    provider.connect(Arc::clone(&s), &options()).await.unwrap();
+    timeout(Duration::from_secs(4), rx.recv())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(s.state(), VoiceSessionState::Active);
+    provider.disconnect(&s).await.unwrap();
+    server.await.unwrap();
+}

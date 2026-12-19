@@ -78,19 +78,22 @@ impl OpenAILiveProvider {
     pub fn is_responding(&self, session_id: &str) -> bool {
         lock(&self.connections)
             .get(session_id)
-            .is_some_and(|c| c.responding.load(Ordering::Acquire))
+            .is_some_and(|c| c.active() && c.responding.load(Ordering::Acquire))
     }
     fn connection(&self, s: &VoiceSession) -> Option<Arc<Connection>> {
         lock(&self.connections)
             .get(&s.id)
-            .filter(|c| std::ptr::eq(c.session.as_ref(), s))
+            .filter(|c| !*c.close.borrow() && std::ptr::eq(c.session.as_ref(), s))
             .cloned()
     }
     async fn register(&self, connection: &Arc<Connection>) {
         loop {
             let old = {
                 let mut map = lock(&self.connections);
-                if let Some(old) = map.get(&connection.session.id) {
+                if let Some(old) = map
+                    .get(&connection.session.id)
+                    .filter(|c| !*c.close.borrow())
+                {
                     Arc::clone(old)
                 } else {
                     map.insert(connection.session.id.clone(), Arc::clone(connection));
@@ -115,7 +118,8 @@ impl OpenAILiveProvider {
         let format = audio::Format::new(o)?;
         let start = self.config.start(o, format)?;
         let c = Arc::new(Connection::new(
-            Arc::clone(&s),
+            s,
+            Arc::downgrade(&self.connections),
             format,
             o.clone(),
             self.config
@@ -127,20 +131,10 @@ impl OpenAILiveProvider {
         self.register(&c).await;
         let callbacks = Arc::clone(&self.callbacks);
         let config = Arc::clone(&self.config);
-        let map = Arc::downgrade(&self.connections);
         let (started, ready) = oneshot::channel();
         let running = Arc::clone(&c);
         tokio::spawn(async move {
             running.serve(&config, start, callbacks, started).await;
-            if let Some(map) = map.upgrade() {
-                let mut map = lock(&map);
-                if map
-                    .get(&s.id)
-                    .is_some_and(|current| Arc::ptr_eq(current, &running))
-                {
-                    map.remove(&s.id);
-                }
-            }
         });
         let mut guard = Opening(Some(c));
         let result = ready.await?;
@@ -158,6 +152,7 @@ impl Drop for Opening {
     fn drop(&mut self) {
         if let Some(c) = &self.0 {
             c.request_close();
+            c.detach();
         }
     }
 }

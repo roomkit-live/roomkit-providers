@@ -60,7 +60,7 @@ impl OpenAILiveProvider {
         }
         let answer = offer.accept(reply.session.id, reply.transport.sdp)?;
         if offer.video() {
-            require_h264(&answer.sdp)?;
+            require_h264(answer.sdp())?;
         }
         Ok(answer)
     }

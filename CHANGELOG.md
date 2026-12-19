@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust realtime providers release a lost connection before notifying subscribers.
+  A subscriber that reconnects immediately keeps the session transport.
+- The Rust GPT-Live adapter reads validated WebRTC answers through the SDK accessors.
+
 - [AudioTelemetry](crates/roomkit-providers-audio-telemetry/README.md) sends a selected PCM
   track to a live HTTP audio/L16 receiver from Rust or Python. The sender uses
   a bounded queue and leaves the call independent of the receiver.

@@ -1,6 +1,6 @@
 use super::socket::{Socket, handshake, normal_close};
 use super::{
-    Result,
+    Connections, Result,
     audio::Format,
     callbacks::{Callbacks, Event, IN_CALLBACK},
     calls::Calls,
@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use std::{
     future::pending,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, Weak,
         atomic::{AtomicBool, Ordering},
     },
     time::Duration,
@@ -32,6 +32,7 @@ const IO_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub(super) struct Connection {
     pub(super) session: Arc<VoiceSession>,
+    map: Weak<Connections>,
     pub(super) format: Format,
     pub(super) backend_model: String,
     pub(super) options: AsyncMutex<ConnectOptions>,
@@ -49,12 +50,14 @@ pub(super) struct Connection {
 impl Connection {
     pub(super) fn new(
         session: Arc<VoiceSession>,
+        map: Weak<Connections>,
         format: Format,
         options: ConnectOptions,
         model: String,
     ) -> Self {
         Self {
             session,
+            map,
             format,
             backend_model: model,
             options: AsyncMutex::new(options),
@@ -133,15 +136,60 @@ impl Connection {
             self.end_once();
         }
     }
-    /// A callback that replaces its own connection can start again before the
-    /// old worker drains. Only one transition may end the old generation.
+    // A handshake can finish on another worker after the caller has
+    // dropped its connect future. Publish only for the current connection.
+    fn activate(&self, id: Option<String>) -> Result<()> {
+        let map = self
+            .map
+            .upgrade()
+            .ok_or("provider dropped during startup")?;
+        let current = lock(&map);
+        if *self.close.borrow()
+            || !current
+                .get(&self.session.id)
+                .is_some_and(|c| std::ptr::eq(c.as_ref(), self))
+        {
+            return Err("connection closed during startup".into());
+        }
+        *lock(&self.session.provider_session_id) =
+            Some(id.unwrap_or_else(|| self.session.id.clone()));
+        self.session.set_state(VoiceSessionState::Active)?;
+        Ok(())
+    }
+    // The wire stops before callbacks drain. A replacement may occupy the
+    // id in that interval, including a new connection of the same session.
+    pub(super) fn detach(&self) {
+        if let Some(map) = self.map.upgrade() {
+            let mut current = lock(&map);
+            if current
+                .get(&self.session.id)
+                .is_some_and(|c| std::ptr::eq(c.as_ref(), self))
+            {
+                current.remove(&self.session.id);
+            }
+        }
+    }
     pub(super) fn end_once(&self) -> bool {
         let mut ended = lock(&self.ended);
-        if *ended {
+        if std::mem::replace(&mut *ended, true) {
+            return false;
+        }
+        let map = self.map.upgrade();
+        let current = map.as_ref().map(|m| lock(m));
+        if current
+            .as_ref()
+            .and_then(|m| m.get(&self.session.id))
+            .is_some_and(|c| {
+                !std::ptr::eq(c.as_ref(), self) && Arc::ptr_eq(&c.session, &self.session)
+            })
+        {
+            return false;
+        }
+        // The replacement may already have disconnected during the drain.
+        if self.session.state() == VoiceSessionState::Ended {
             return false;
         }
         let _ended = self.session.set_state(VoiceSessionState::Ended);
-        *ended = true;
         true
     }
     pub(super) async fn serve(
@@ -185,6 +233,11 @@ impl Connection {
                 None
             }
         };
+        // Keep an orderly close joinable by concurrent callers until the
+        // worker finishes. A new connect can already replace a closing entry.
+        if terminal.is_some() {
+            self.detach();
+        }
         events.ending();
         self.ready.store(false, Ordering::Release);
         drop(self.writer.lock().await.take());
@@ -203,6 +256,7 @@ impl Connection {
         self.finished.send_replace(true);
         let _joined = worker.await;
         self.end_once();
+        self.detach();
         self.delivered.send_replace(true);
     }
     async fn open(
@@ -211,9 +265,7 @@ impl Connection {
         start: Value,
     ) -> Result<SplitStream<Socket>> {
         let (socket, id) = handshake(config, start).await?;
-        *lock(&self.session.provider_session_id) =
-            Some(id.unwrap_or_else(|| self.session.id.clone()));
-        self.session.set_state(VoiceSessionState::Active)?;
+        self.activate(id)?;
         let (writer, stream) = socket.split();
         *self.writer.lock().await = Some(writer);
         Ok(stream)

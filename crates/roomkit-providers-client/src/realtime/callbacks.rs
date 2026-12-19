@@ -86,9 +86,7 @@ impl Callbacks {
     }
     pub fn error(&self, session: &Arc<VoiceSession>, code: &str, message: &str) {
         let callbacks = lock(&self.error).clone();
-        for callback in callbacks {
-            callback(Arc::clone(session), code.into(), message.into());
-        }
+        roomkit_realtime::notify_realtime_error(callbacks, session, code, message);
     }
 }
 
