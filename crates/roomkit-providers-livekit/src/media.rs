@@ -242,7 +242,7 @@ mod tests {
         v.fill(240);
         let frame = video_frame(&buffer, 0.0, 0).ok_or("bad frame")?;
         assert_eq!(frame.data.len(), 45);
-        for pixel in frame.data.chunks_exact(3) {
+        for pixel in frame.data.as_chunks::<3>().0 {
             assert!(matches!(pixel, [250..=255, 0..=4, 0..=4]), "{pixel:?}");
         }
         Ok(())
