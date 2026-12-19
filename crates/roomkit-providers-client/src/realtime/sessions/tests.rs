@@ -1,8 +1,8 @@
 //! A protocol that exposes every cut, even if a provider normally drains a set.
-use super::{Callbacks, Protocol, Result, Sessions, Socket};
+use super::{Callbacks, Protocol, Result, Sessions};
 use crate::{
     harness::websocket::{Close, Frame, WebSocketPeer},
-    realtime::{Event, Reopening, dial_with_header},
+    realtime::{Event, Reopening, Socket, dial_with_header},
 };
 use roomkit::{
     model::{ChannelId, ParticipantId, RoomId},

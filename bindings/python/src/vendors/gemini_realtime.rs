@@ -1,5 +1,8 @@
 //! Build a Gemini Live provider for each voice session.
-use crate::realtime::{Factory, RealtimeVendor};
+use crate::{
+    realtime::{Factory, RealtimeVendor},
+    sms_vendor::Keys,
+};
 use roomkit_providers_gemini::live::{GeminiLiveConfig, GeminiLiveProvider};
 use std::sync::Arc;
 
@@ -15,10 +18,11 @@ impl RealtimeVendor for Gemini {
     type Provider = GeminiLiveProvider;
     const NAME: &'static str = "gemini";
 
-    fn configure(json: &str, key: Option<String>) -> Result<Factory, String> {
+    fn configure(json: &str, mut keys: Keys) -> Result<Factory, String> {
         let options: Config =
             serde_json::from_str(json).map_err(|_| "invalid Gemini Live configuration")?;
-        let mut config = GeminiLiveConfig::new(key.unwrap_or_default());
+        let mut config =
+            GeminiLiveConfig::new(keys.remove("api_key").flatten().unwrap_or_default());
         config.model = options.model;
         if let Some(url) = options.base_url {
             config.base_url = url;

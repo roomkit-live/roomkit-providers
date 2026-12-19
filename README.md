@@ -32,6 +32,10 @@ For [audio telemetry](crates/roomkit-providers-audio-telemetry/README.md), send 
 On macOS, [Apple Vision OCR](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#apple-vision-ocr)
 reads text and its location from selected video frames on the device.
 
+For [Amazon Nova 2.5 Sonic](guide/python.md#amazon-nova-25-sonic), import
+`NovaSonicConfig` and `NovaSonicProvider` from `roomkit_providers.realtime.bedrock`.
+The bidirectional voice stream uses AWS credentials and supports French voices.
+
 For [Gemini Live voice in Python](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#gemini-live-voice),
 import `GeminiLiveConfig` and `GeminiLiveProvider` from `roomkit_providers.realtime.gemini`.
 The Python provider defaults to `gemini-live-1`. Choose `gemini-live-duplex-1` for overlapping speech.
@@ -460,6 +464,7 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-jev`](crates/roomkit-providers-jev/README.md) | TypeSafe Jev decision model for typed RoomKit classification |
 | [`crates/roomkit-providers-nemotron`](crates/roomkit-providers-nemotron/README.md) | Local Nemotron 3 streaming speaker activity and Parakeet per-speaker STT on CPU |
 | [`crates/roomkit-providers-livekit`](crates/roomkit-providers-livekit/README.md) | LiveKit conference rooms, participant access, moderation, subscriptions and interruptible bot audio. |
+| [`crates/roomkit-providers-bedrock`](crates/roomkit-providers-bedrock/README.md) | Amazon Nova 2.5 Sonic speech-to-speech conversations on Bedrock Runtime |
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Meta Muse chat and vision, image generation and editing, streaming speaker diarization, WAV transcription and Muse Realtime Voice |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |

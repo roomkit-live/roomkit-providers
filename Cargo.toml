@@ -12,6 +12,13 @@ repository = "https://github.com/roomkit-live/roomkit-providers"
 publish = false
 
 [workspace.dependencies]
+aws-sdk-bedrockruntime = { version = "1.135.0", default-features = false, features = ["rt-tokio", "default-https-client"] }
+# The in-memory Bedrock test peer reads and writes the signed SDK stream.
+aws-smithy-eventstream = "0.60.21"
+aws-smithy-runtime-api = "1.12.3"
+aws-smithy-types = "1.5.0"
+http-body = "1"
+http-body-util = "0.1"
 roomkit-tools-desktop = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "676e586c7fe11fc3039adb3af065d98fa02d9fc5", version = "0.6.0" }
 tokio-util = "0.7"
 livekit = "0.13"

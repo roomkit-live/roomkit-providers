@@ -33,6 +33,7 @@ mod anthropic;
 mod apple_vision;
 mod azure;
 mod bedrock;
+mod bedrock_realtime;
 mod bot_discord;
 mod botapi_telegram;
 mod botframework_teams;
@@ -191,6 +192,7 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
 
 /// Factories for speech-to-speech sessions.
 pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
+    RealtimeEntry::of::<bedrock_realtime::Bedrock>(),
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),
     RealtimeEntry::of::<meta_realtime::Meta>(),

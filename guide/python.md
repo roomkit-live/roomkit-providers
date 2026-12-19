@@ -237,6 +237,45 @@ Each block includes `text`, `confidence` and `rect` as
 `[x, y, width, height]` in pixels from the top-left corner.
 `result.metadata["sequence"]` identifies the input frame.
 
+## Amazon Nova 2.5 Sonic
+
+Use `NovaSonicProvider` with a RoomKit realtime transport. This example uses
+the French voice `ambre` and mono PCM16, with 16 kHz input and 24 kHz output.
+The application supplies the server's AWS credentials, including
+`AWS_SESSION_TOKEN` for temporary credentials. The IAM principal needs
+[`bedrock:InvokeModel`](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeModelWithBidirectionalStream.html)
+for `amazon.nova-2-5-sonic`. The [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-reference.html)
+used for Ergo chat cannot authorize this operation.
+
+```python
+import os
+from roomkit import RealtimeVoiceChannel
+from roomkit_providers.realtime.bedrock import NovaSonicConfig, NovaSonicProvider
+
+
+def voice_channel(transport):
+    config = NovaSonicConfig(
+        access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+        secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+        session_token=os.getenv("AWS_SESSION_TOKEN"),
+        region="us-east-1",
+    )
+    return RealtimeVoiceChannel(
+        "voice",
+        provider=NovaSonicProvider(config),
+        transport=transport,
+        voice="ambre",
+        system_prompt="Réponds en français.",
+        input_sample_rate=16000,
+        output_sample_rate=24000,
+    )
+```
+
+The provider sends silence during microphone pauses and keeps listening for
+interruptions. End the session when the caller hangs up. A single Bedrock
+stream lasts up to eight minutes. See the [Sonic guide](../crates/roomkit-providers-bedrock/README.md)
+for voices, function tools and session limits.
+
 ## Muse Realtime Voice
 
 Set `META_API_KEY` in the server environment. This example takes a RoomKit
