@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- `OpenAILiveProvider::negotiate_webrtc` accepts direct caller offers for
+  [GPT-Live 1.2 camera input](crates/roomkit-providers-openai/README.md#direct-gpt-live-camera-input).
+
 - [Gemini Helium](crates/roomkit-providers-gemini/README.md) joins the Gemini
   catalogue with pricing, a 1M-token context window and all five reasoning levels.
 - [GPT-Live 1.2 audio](crates/roomkit-providers-openai/README.md#gpt-live-reply-timing-and-caller-audio)

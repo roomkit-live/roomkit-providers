@@ -95,6 +95,42 @@ audio-capable Responses model, set
 `HostedReasoning` before connecting. Audio sharing with the backend is off
 by default. Client delegation continues to use the RoomKit transcript.
 
+## Direct GPT-Live camera input
+
+Enable `live` and set `config.model` to `gpt-live-1.2`. The server authenticates
+the caller, authorizes video and keeps the API key. After the browser
+finishes gathering ICE candidates, hand the provider its SDP once.
+
+```rust
+#[cfg(feature = "live")]
+async fn camera_session(key: String, sdp: String)
+    -> Result<roomkit_realtime::WebRtcAnswer, roomkit::ChannelError>
+{
+    use roomkit_providers_openai::live::{HostedReasoning, OpenAILiveProvider, OpenAiLiveConfig};
+    use roomkit_realtime::{ConnectOptions, WebRtcOffer, WebRtcOfferOptions};
+
+    let offer = WebRtcOffer::new(sdp, WebRtcOfferOptions { video: true })?;
+    let mut config = OpenAiLiveConfig::hosted(key, HostedReasoning::new("gpt-6.3-astra"));
+    config.model = "gpt-live-1.2".into();
+    let provider = OpenAILiveProvider::new(config)?;
+    provider.negotiate_webrtc(&offer, &ConnectOptions::default()).await
+}
+```
+
+Return only `answer.session_id` and `answer.sdp` to that caller with
+`Cache-Control: private, no-store`. The default options require an audio
+and data offer without video. For camera access, the caller offers an
+additional send-only H.264 track and attaches a source on user action
+after `session.started`. Detach and release it when sharing stops.
+
+The [peer](https://developers.openai.com/api/docs/guides/voice-webrtc)
+owns the media, event channel, client delegations and hangup. Use hosted
+reasoning for a peer with no delegation handler. Direct signaling does
+not create a room session, run its hooks, invoke room tools or record.
+The example server in this repository uses a separate managed audio
+connection. See [the camera example](https://github.com/roomkit-live/roomkit-examples/blob/main/python/realtime/openai_live_webrtc.html)
+for the browser side.
+
 ## Streams
 
 `generate_structured_stream` gives the events of one generation as they
