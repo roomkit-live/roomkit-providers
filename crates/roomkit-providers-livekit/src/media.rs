@@ -5,7 +5,7 @@ use livekit::{
     prelude::{RemoteTrack, RemoteTrackPublication},
     webrtc::{
         audio_stream::native::NativeAudioStream,
-        video_frame::{I420Buffer, VideoBuffer},
+        video_frame::{I420Buffer, VideoBuffer, VideoFormatType},
         video_stream::native::NativeVideoStream,
     },
 };
@@ -185,22 +185,30 @@ fn timestamp_ms(micros: i64) -> f64 {
 }
 
 fn video_frame(buffer: &I420Buffer, time: f64, sequence: u64) -> Option<VideoFrame> {
-    let (y, u, v) = buffer.data();
-    let (sy, su, sv) = buffer.strides();
     let (width, height) = (buffer.width(), buffer.height());
-    let chroma = width.div_ceil(2);
-    let mut pixels = Vec::new();
-    for (plane, stride, cols) in [(y, sy, width), (u, su, chroma), (v, sv, chroma)] {
-        for row in plane.chunks(stride as usize) {
-            pixels.extend_from_slice(row.get(..cols as usize)?);
-        }
+    // libyuv's ABGR is stored as R, G, B, A. Convert with the source
+    // strides, then strip alpha in place for RoomKit vision providers.
+    let stride = width.checked_mul(4)?;
+    let size = usize::try_from(stride.checked_mul(height)?).ok()?;
+    let mut pixels = vec![0; size];
+    let source: &dyn VideoBuffer = buffer;
+    source.to_argb(
+        VideoFormatType::ABGR,
+        &mut pixels,
+        stride,
+        i32::try_from(width).ok()?,
+        i32::try_from(height).ok()?,
+    );
+    for i in 0..size / 4 {
+        pixels.copy_within(4 * i..4 * i + 3, 3 * i);
     }
+    pixels.truncate(size / 4 * 3);
     VideoFrame::new(
         pixels.into(),
         VideoFrameOptions {
             width,
             height,
-            codec: "raw_yuv420p".into(),
+            codec: "raw_rgb24".into(),
             keyframe: true,
             timestamp_ms: Some(time),
             sequence,
@@ -220,7 +228,23 @@ mod tests {
         let frame = video_frame(&buffer, timestamp_ms(-123_450), 7).ok_or("bad frame")?;
         assert_eq!(frame.sequence, 7);
         assert_eq!(frame.timestamp_ms, Some(-123.45));
-        assert_eq!(frame.data.len(), 24);
+        assert_eq!(frame.codec, "raw_rgb24");
+        assert_eq!(frame.data.len(), 48);
+        Ok(())
+    }
+
+    #[test]
+    fn video_converts_odd_sized_i420_to_red_rgb_pixels() -> Result<(), &'static str> {
+        let mut buffer = I420Buffer::new(5, 3);
+        let (y, u, v) = buffer.data_mut();
+        y.fill(81);
+        u.fill(90);
+        v.fill(240);
+        let frame = video_frame(&buffer, 0.0, 0).ok_or("bad frame")?;
+        assert_eq!(frame.data.len(), 45);
+        for pixel in frame.data.chunks_exact(3) {
+            assert!(matches!(pixel, [250..=255, 0..=4, 0..=4]), "{pixel:?}");
+        }
         Ok(())
     }
 }

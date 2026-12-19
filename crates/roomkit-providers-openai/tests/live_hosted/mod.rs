@@ -281,6 +281,13 @@ fn hosted_identity_timing_and_catalogs() {
     assert!(models.iter().all(|m| m.supports_vision == Some(false)));
     let voices = OpenAILiveProvider::available_voices();
     assert_eq!(voices.len(), 33);
+    for (id, gender) in [("tanyang", "male"), ("bailin", "female")] {
+        assert!(
+            voices
+                .iter()
+                .any(|v| v.id == id && v.gender.as_deref() == Some(gender))
+        );
+    }
     for id in [
         "tanyang", "bailin", "senda", "lino", "yaz", "orkun", "sandeul", "aabha", "yomna", "nader",
     ] {

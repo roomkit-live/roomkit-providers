@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Python providers use their own configuration classes without importing the SDK's vendor configurations. Applications can still pass the matching SDK instance. Classifiers only load SDK adapters for explicitly supplied clients.
+- LiveKit supplies packed RGB24 frames to vision providers. The GPT-Live catalogue reports Tanyang as male and Bailin as female.
+
 - Rust uses RoomKit 0.5.0. The optional [console provider](crates/roomkit-providers-console/README.md)
   adds interactive Markdown chat and a room-scoped voice dashboard.
 

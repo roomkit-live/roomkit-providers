@@ -35,7 +35,7 @@ Attach the channel to a room and call `ensure_participant` before `channel.mint_
 - The server must permit remote unmute before you set `remote_unmute`. Set `sip_gateway` only for deployments with SIP routing. RoomKit can trust a `sip.phoneNumber` attribute only when LiveKit identifies the participant as SIP.
 - Input defaults to 48 kHz mono. Playback uses the first nonempty PCM16 chunk's format for the session and queues 300 ms by default. An interruption clears the bot's queue. The receiving client can still play packets already in flight.
 - The backend reports active speakers, connection quality, mute changes and unexpected bot departures. The channel can rejoin after a disconnect. A room transfer, unverifiable token refresh or overflow of the 512 pending notifications ends the session. The reason includes the number and types of undelivered notifications. Speaker and quality updates can be skipped under load. Closing the bot leaves guests in the room. Delete the room explicitly or opt into `close_room_on_detach` when the application owns it.
-- Subscribed video arrives as I420. Bot video publishing and end-to-end encryption are unsupported.
+- Subscribed video arrives as packed RGB24 for the vision pipeline. Bot video publishing and end-to-end encryption are unsupported.
 
 ## Check admission offline
 
