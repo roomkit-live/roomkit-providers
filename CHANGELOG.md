@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Rust uses RoomKit 0.5.0. The optional [console provider](crates/roomkit-providers-console/README.md)
+  adds interactive Markdown chat and a room-scoped voice dashboard.
+
 - Rust realtime providers release a lost connection before notifying subscribers.
   A subscriber that reconnects immediately keeps the session transport.
 - The Rust GPT-Live adapter reads validated WebRTC answers through the SDK accessors.

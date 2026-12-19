@@ -570,6 +570,13 @@ Select **WebRTC** to send microphone audio and hear replies on a native browser 
 
 Use `--serve-mock` to hear a local microphone echo without credentials. Running the example with no arguments checks two audio exchanges and hangup against a local GPT-Live stand-in.
 
+### Terminal consoles
+
+[Console](crates/roomkit-providers-console/README.md) provides a pinned
+CLI prompt with streamed replies, Markdown and queued input. Its voice
+dashboard follows one room's speech activity, transcripts and tool calls
+without opening another microphone.
+
 ### Video overlays
 
 [Native overlays](crates/roomkit-providers-overlay/README.md) draw text,
