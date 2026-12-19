@@ -28,21 +28,21 @@ testing = []
 
 [dependencies]
 roomkit-providers-apple-vision = { version = "0.1.0-alpha.1", path = "../../crates/roomkit-providers-apple-vision" }
+roomkit-providers-audio-telemetry = { path = "../../crates/roomkit-providers-audio-telemetry" }
 roomkit-providers-mlx-audio = { path = "../../crates/roomkit-providers-mlx-audio" }
 roomkit-providers-transcribe-cpp = { path = "../../crates/roomkit-providers-transcribe-cpp" }
 roomkit-providers-phonon = { path = "../../crates/roomkit-providers-phonon" }
 roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron", optional = true }
 # RoomKit's core: the request a provider is given, the answer and the events
 # it gives, the failure a call raises. The revision is the providers'.
-roomkit = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "94387b80aa5d3118400e2b6ce460ac549dc89955" }
-roomkit-ai = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "94387b80aa5d3118400e2b6ce460ac549dc89955" }
-roomkit-realtime = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "94387b80aa5d3118400e2b6ce460ac549dc89955" }
-roomkit-providers-audio-telemetry = { path = "../../crates/roomkit-providers-audio-telemetry" }
+roomkit = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
+roomkit-ai = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
+roomkit-realtime = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
 roomkit-providers-meta = { path = "../../crates/roomkit-providers-meta" }
 roomkit-providers-fish-audio = { path = "../../crates/roomkit-providers-fish-audio" }
 # The event an email or an SMS provider sends and the result it answers,
 # and the message a webhook brings.
-roomkit-core = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "94387b80aa5d3118400e2b6ce460ac549dc89955" }
+roomkit-core = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "6f77088f617f64fc3dab6cc78619f8a12904fcd9" }
 # The JSON form those values cross to Python in: the request read, the
 # answer and the events written.
 roomkit-providers-python-forms = { version = "0.1.0-alpha.1", path = "../python-forms" }

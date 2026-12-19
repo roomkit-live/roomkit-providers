@@ -350,3 +350,4 @@ async fn g711_and_backend_errors_use_the_active_connection() {
     provider.close().await.unwrap();
     serve.await.unwrap();
 }
+mod webrtc;

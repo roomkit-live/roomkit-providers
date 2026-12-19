@@ -10,6 +10,7 @@ mod events;
 mod policy;
 mod reconfigure;
 mod socket;
+mod webrtc;
 
 use bytes::Bytes;
 use callbacks::Callbacks;

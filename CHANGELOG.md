@@ -8,6 +8,9 @@ User-visible changes in the Python package and Rust workspace.
   track to a live HTTP audio/L16 receiver from Rust or Python. The sender uses
   a bounded queue and leaves the call independent of the receiver.
 
+- `OpenAILiveProvider::negotiate_webrtc` accepts direct caller offers for
+  [GPT-Live 1.2 camera input](crates/roomkit-providers-openai/README.md#direct-gpt-live-camera-input).
+
 - [Gemini Helium](crates/roomkit-providers-gemini/README.md) joins the Gemini
   catalogue with pricing, a 1M-token context window and all five reasoning levels.
 - [GPT-Live 1.2 audio](crates/roomkit-providers-openai/README.md#gpt-live-reply-timing-and-caller-audio)

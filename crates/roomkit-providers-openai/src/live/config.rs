@@ -189,17 +189,24 @@ pub(super) fn speech_eagerness(options: &ConnectOptions) -> Result<Option<&str>>
 
 impl OpenAiLiveConfig<LiveReasoning> {
     pub(super) fn start(&self, o: &ConnectOptions, format: Format) -> Result<Value> {
+        let session = self.session(o, Some(format))?;
+        Ok(json!({"type":"session.start","session":session}))
+    }
+    pub(super) fn session(&self, o: &ConnectOptions, format: Option<Format>) -> Result<Metadata> {
         let tools = o.tools.as_deref().unwrap_or_default();
         self.check_tools(tools)?;
-        let mut audio = Metadata::from_iter([("format".into(), format.wire())]);
+        let mut audio = Metadata::new();
+        if let Some(format) = format {
+            audio.insert("format".into(), format.wire());
+        }
         if let Some(voice) = nonempty(o.voice.as_deref()) {
             audio.insert("output".into(), json!({"voice":voice}));
         }
-        let mut session = Metadata::from_iter([
-            ("model".into(), json!(self.model)),
-            ("audio".into(), json!(audio)),
-            ("delegation".into(), self.delegation.wire(tools)),
-        ]);
+        let mut session = Metadata::from_iter([("model".into(), json!(self.model))]);
+        if !audio.is_empty() {
+            session.insert("audio".into(), Value::Object(audio));
+        }
+        session.insert("delegation".into(), self.delegation.wire(tools));
         if let Some(level) = speech_eagerness(o)? {
             session.insert("speech_eagerness".into(), json!(level));
         }
@@ -232,7 +239,7 @@ impl OpenAiLiveConfig<LiveReasoning> {
                 session.insert("input".into(), json!(messages));
             }
         }
-        Ok(json!({"type":"session.start","session":session}))
+        Ok(session)
     }
     /// The delegation section of a session opened with these options.
     pub(super) fn policy(&self, o: &ConnectOptions) -> Option<String> {

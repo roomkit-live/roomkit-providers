@@ -122,7 +122,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/buzz/_failure.py",
     "python/roomkit_providers/buzz/_provider.py",
     "python/roomkit_providers/buzz/_url_refusal.py",
-    # The linked device and its session serve both the text and voice providers.
+    # The linked device and its session serve text, voice and video.
     "python/roomkit_providers/whatsapp/__init__.py",
     "python/roomkit_providers/whatsapp/personal/__init__.py",
     "python/roomkit_providers/whatsapp/personal/_delivery.py",
@@ -130,6 +130,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/whatsapp/personal/_targets.py",
     "python/roomkit_providers/whatsapp/personal/device.py",
     "python/roomkit_providers/whatsapp/personal/text.py",
+    "python/roomkit_providers/whatsapp/personal/video.py",
     "python/roomkit_providers/whatsapp/personal/voice.py",
     "bindings/python/src/buzz.rs",
     "bindings/python/src/buzz_vendor.rs",
