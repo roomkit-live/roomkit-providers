@@ -1235,6 +1235,25 @@
     "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
     "warmup": ["async def"]
   },
+  "roomkit_providers.tts.zonos.ZonosTTSConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "base_url='http://127.0.0.1:1919'", "access_token=None", "session_id=None", "language='en-US'", "voice=None", "speaker_mode=None", "speaking_rate_bucket=None", "silence_prefill_frames=None", "seed=None"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.tts.zonos.ZonosTTSProvider": {
+    "__bases__": ["bases", "roomkit.voice.tts.base.TTSProvider"],
+    "__init__": ["def", "config=None"],
+    "close": ["async def"],
+    "default_voice": ["property"],
+    "list_voices": ["async def", "*", "language=None", "gender=None", "query=None"],
+    "name": ["property"],
+    "supports_sentence_synthesis": ["property"],
+    "supports_streaming_input": ["property"],
+    "synthesize": ["async def", "text", "*", "voice=None"],
+    "synthesize_stream": ["async gen def", "text", "*", "voice=None", "context=None"],
+    "synthesize_stream_input": ["async gen def", "text_stream", "*", "voice=None", "context=None"],
+    "warmup": ["async def"]
+  },
   "roomkit_providers.vision.AppleVisionOCR": {
     "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],
     "__init__": ["def"],

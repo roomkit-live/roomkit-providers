@@ -6307,6 +6307,7 @@ dependencies = [
  "roomkit-providers-voicemeup",
  "roomkit-providers-webhook",
  "roomkit-providers-whatsapp-personal",
+ "roomkit-providers-zonos",
  "roomkit-realtime",
  "serde",
  "serde_json",
@@ -6516,6 +6517,20 @@ dependencies = [
  "tokio-util",
  "url",
  "whatsapp-rust",
+]
+
+[[package]]
+name = "roomkit-providers-zonos"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "futures-util",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

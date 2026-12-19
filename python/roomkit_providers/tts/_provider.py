@@ -12,6 +12,7 @@ from roomkit.models import AudioContent
 from roomkit.voice import AudioChunk, TTSContext, TTSProvider, VoiceInfo
 
 from .. import _native, _process
+from ..llm._config import secret_members
 from ..llm._failure import failing_as_roomkit
 from ._config import Config
 
@@ -38,7 +39,8 @@ class Provider[C](TTSProvider):
         else:
             raise TypeError("expected a configuration for this speech provider")
         _process.start()
-        self._native = _native._Synthesizer(own._vendor, options.model_dump_json())
+        secrets = {name: getattr(options, name) for name in secret_members(own)}
+        self._native = _native._Synthesizer(own._vendor, options.model_dump_json(), secrets)
         self._name, self._voice, self._streaming, self._sentences = self._native.info()
 
     @property

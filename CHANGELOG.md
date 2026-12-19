@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [ZONOS3 Mini](crates/roomkit-providers-zonos/README.md) adds live voice discovery,
+  streaming speech and WAV clips to Rust and Python through a local v2 server.
+
 - Python providers use their own configuration classes without importing the SDK's vendor configurations. Applications can still pass the matching SDK instance. Classifiers only load SDK adapters for explicitly supplied clients.
 - LiveKit supplies packed RGB24 frames to vision providers. The GPT-Live catalogue reports Tanyang as male and Bailin as female.
 

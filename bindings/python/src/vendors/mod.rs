@@ -85,6 +85,7 @@ mod voicemeup_sms;
 mod webhook_http;
 mod xai;
 mod xai_image;
+mod zonos_tts;
 
 /// The engines this build embeds on demand, by the feature that adds each.
 pub(crate) static ENGINES: &[&str] = &[
@@ -178,8 +179,10 @@ pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
 ];
 
 /// Speech synthesizers registered by the Python binding.
-pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] =
-    &[super::tts::TtsEntry::of::<phonon_tts::Phonon>()];
+pub(crate) static TTS_VENDORS: &[super::tts::TtsEntry] = &[
+    super::tts::TtsEntry::of::<phonon_tts::Phonon>(),
+    super::tts::TtsEntry::of::<zonos_tts::Zonos>(),
+];
 
 pub(crate) static CLASSIFIERS: &[Entry] = &[
     Entry::of::<gemini_classifiers::Gemini>(),

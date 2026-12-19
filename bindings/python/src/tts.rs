@@ -4,10 +4,12 @@ use crate::{
     errors::Failure,
     fork::{self, Kept},
     runtime,
+    sms_vendor::{Keys, keys_of},
 };
 use pyo3::{
     exceptions::{PyRuntimeError, PyValueError},
     prelude::*,
+    types::PyDict,
 };
 use roomkit::{
     ChannelError,
@@ -18,11 +20,11 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 
 type Provider = Arc<dyn TtsProvider>;
-type Builder = fn(&str) -> Result<Provider, String>;
+type Builder = fn(&str, Keys) -> Result<Provider, String>;
 
 pub(crate) trait TtsVendor {
     const NAME: &'static str;
-    fn build(config: &str) -> Result<Provider, String>;
+    fn build(config: &str, keys: Keys) -> Result<Provider, String>;
 }
 
 pub(crate) struct TtsEntry {
@@ -54,7 +56,7 @@ impl Synthesizer {
 #[pymethods]
 impl Synthesizer {
     #[new]
-    fn new(vendor: &str, config: &str) -> PyResult<Self> {
+    fn new(vendor: &str, config: &str, secrets: &Bound<'_, PyDict>) -> PyResult<Self> {
         fork::ensure_unforked()?;
         let entry = crate::vendors::TTS_VENDORS
             .iter()
@@ -62,7 +64,7 @@ impl Synthesizer {
             .ok_or_else(|| PyValueError::new_err("unknown speech synthesizer"))?;
         fork::mark_started();
         Ok(Self(Kept::new(
-            (entry.build)(config).map_err(PyValueError::new_err)?,
+            (entry.build)(config, keys_of(secrets)?).map_err(PyValueError::new_err)?,
         )))
     }
 

@@ -909,6 +909,16 @@ can pass a `PhononTTSConfig` from `roomkit.voice.tts` directly. For a catalog
 voice such as Noémie, cache the voice in Assistant first or supply a local
 `catalog` with the corresponding voice file.
 
+The [ZONOS3 Mini provider](../crates/roomkit-providers-zonos/README.md#python)
+uses the server that runs Voice Studio. Call `await tts.list_voices()` to
+discover speaker IDs and pass one to `await tts.synthesize(text, voice=voice.id)`.
+
+```python
+from roomkit_providers.tts.zonos import ZonosTTSConfig, ZonosTTSProvider
+
+tts = ZonosTTSProvider(ZonosTTSConfig(language="fr-FR", speaker_mode="embedding"))
+```
+
 ## Image providers
 
 `roomkit_providers.image` holds the image providers (RFC §25), one module per

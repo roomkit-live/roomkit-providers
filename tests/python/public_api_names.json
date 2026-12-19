@@ -276,6 +276,10 @@
     "PhononTTSConfig",
     "PhononTTSProvider"
   ],
+  "roomkit_providers.tts.zonos": [
+    "ZonosTTSConfig",
+    "ZonosTTSProvider"
+  ],
   "roomkit_providers.vision": [
     "AppleVisionOCR"
   ],

@@ -8426,6 +8426,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-zonos"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "axum",
+ "futures-util",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "roomkit-realtime"
 version = "0.5.0"
 source = "git+https://github.com/roomkit-live/roomkit-rs?rev=e6929bc12d29820952a20231c41bccacc52295b8#e6929bc12d29820952a20231c41bccacc52295b8"
