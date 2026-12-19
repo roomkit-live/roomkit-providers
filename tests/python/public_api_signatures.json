@@ -1,4 +1,10 @@
 {
+  "roomkit_providers.audio_telemetry.AudioTelemetry": {
+    "__init__": ["def", "endpoint", "source", "track", "sample_rate", "offset_ms=0"],
+    "close": ["async def"],
+    "push_frame": ["def", "frame"],
+    "push_pcm": ["def", "data", "sample_rate"]
+  },
   "roomkit_providers.buzz.relay.Buzz": {
     "__bases__": ["bases", "roomkit.providers.buzz.base.BuzzRelayProvider"],
     "__init__": ["def", "source"],

@@ -37,6 +37,7 @@ roomkit-providers-nemotron = { path = "../../crates/roomkit-providers-nemotron",
 roomkit = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "94387b80aa5d3118400e2b6ce460ac549dc89955" }
 roomkit-ai = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "94387b80aa5d3118400e2b6ce460ac549dc89955" }
 roomkit-realtime = { version = "0.4.0", git = "https://github.com/roomkit-live/roomkit-rs", rev = "94387b80aa5d3118400e2b6ce460ac549dc89955" }
+roomkit-providers-audio-telemetry = { path = "../../crates/roomkit-providers-audio-telemetry" }
 roomkit-providers-meta = { path = "../../crates/roomkit-providers-meta" }
 roomkit-providers-fish-audio = { path = "../../crates/roomkit-providers-fish-audio" }
 # The event an email or an SMS provider sends and the result it answers,

@@ -14,6 +14,7 @@
 
 use pyo3::prelude::*;
 
+mod audio_telemetry;
 mod buzz;
 mod buzz_vendor;
 mod classifier;
@@ -68,6 +69,7 @@ mod whatsapp_personal;
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     runtime::install(module)?;
+    module.add_class::<audio_telemetry::Track>()?;
     module.add("_engines", vendors::ENGINES.to_vec())?;
     module.add_class::<provider::PythonProvider>()?;
     module.add_class::<model_library::Download>()?;

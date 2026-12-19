@@ -5587,6 +5587,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-audio-telemetry"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "futures-util",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-providers-http",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "roomkit-providers-buzz"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -5923,6 +5936,7 @@ dependencies = [
  "roomkit-core",
  "roomkit-providers-anthropic",
  "roomkit-providers-apple-vision",
+ "roomkit-providers-audio-telemetry",
  "roomkit-providers-buzz",
  "roomkit-providers-client",
  "roomkit-providers-discord",

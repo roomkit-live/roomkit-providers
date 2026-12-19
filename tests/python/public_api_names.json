@@ -1,4 +1,7 @@
 {
+  "roomkit_providers.audio_telemetry": [
+    "AudioTelemetry"
+  ],
   "roomkit_providers.buzz.relay": [
     "Buzz",
     "BuzzConfig",
