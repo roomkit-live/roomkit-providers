@@ -94,16 +94,17 @@ impl Asked<'_> {
         let bound = request.max_tokens.filter(|bound| *bound != 0);
         let bound = bound.unwrap_or(self.config.max_tokens);
         generation.insert("maxOutputTokens".to_owned(), bound.into());
-        let configured = self.config.thinking_level.as_deref();
-        if let Some(thinking) = thinking::config(request, configured, capabilities) {
-            generation.insert("thinkingConfig".to_owned(), thinking);
-        }
         if let Some(schema) = &request.response_schema {
             generation.insert("responseMimeType".to_owned(), "application/json".into());
             generation.insert(
                 "responseJsonSchema".to_owned(),
                 Value::Object(schema.clone()),
             );
+        }
+        // Match the SDK field order when a turn asks for both a schema and reasoning.
+        let configured = self.config.thinking_level.as_deref();
+        if let Some(thinking) = thinking::config(request, configured, capabilities) {
+            generation.insert("thinkingConfig".to_owned(), thinking);
         }
         Ok(Value::Object(generation))
     }

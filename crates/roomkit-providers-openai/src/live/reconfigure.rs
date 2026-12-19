@@ -1,4 +1,8 @@
-use super::{OpenAILiveProvider, Result, append, config::format_tools, policy::joined};
+use super::{
+    OpenAILiveProvider, Result, append,
+    config::{format_tools, speech_eagerness},
+    policy::joined,
+};
 use roomkit::voice::VoiceSession;
 use roomkit_realtime::{ConnectOptions, ReconfigureOptions};
 use serde_json::json;
@@ -39,7 +43,10 @@ impl OpenAILiveProvider {
                 .cloned()
                 .unwrap_or_else(|| json!("pcm"))
         };
-        if next.voice != saved.voice || codec(&next) != codec(&saved) {
+        // Validate before closing a working session, even when its voice also changes.
+        let timing_changed = speech_eagerness(&next)?.unwrap_or("medium")
+            != speech_eagerness(&saved)?.unwrap_or("medium");
+        if next.voice != saved.voice || codec(&next) != codec(&saved) || timing_changed {
             super::audio::Format::new(&next)?;
             drop(saved);
             c.stop().await;

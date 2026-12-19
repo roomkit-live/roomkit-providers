@@ -12,10 +12,12 @@ use serde_json::Value;
 
 const CATALOGUE: &str = include_str!("../catalog/models.json");
 
-/// A model that takes a thinking level (Gemini 3).
+/// A model that takes a thinking level.
 pub(crate) const TAKES_LEVELS: &str = "thinking_level";
 /// A model that takes `minimal` among its levels.
 pub(crate) const TAKES_MINIMAL: &str = "thinking_level_minimal";
+/// A model that takes `xhigh` among its levels.
+pub(crate) const TAKES_XHIGH: &str = "thinking_level_xhigh";
 /// A model that cannot stop reasoning, which answers 400 to a budget of 0.
 pub(crate) const CANNOT_STOP: &str = "thinking_required";
 
@@ -112,6 +114,9 @@ mod tests {
         let whole = read().unwrap();
         assert_eq!(whole.len(), models().len());
         assert!(whole.len() >= 15);
+        assert!(tagged(entry("gemini-helium"), TAKES_XHIGH));
+        assert!(tagged(entry("gemini-helium"), TAKES_MINIMAL));
+        assert!(!tagged(entry("gemini-3.8-flash"), TAKES_XHIGH));
         assert!(tagged(entry("gemini-3.8-flash"), TAKES_LEVELS));
         assert!(tagged(entry("gemini-3.6-flash"), TAKES_MINIMAL));
         assert!(tagged(entry("gemini-3.1-pro-preview"), CANNOT_STOP));

@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_gemini_catalogue.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_version": "0.126.0.dev0",
+ "roomkit_commit": "3bb389e81ad83468a9f4963c1033d65442f5ec1c",
  "roomkit_dirty": false,
  "pins_file": "scripts/gemini_capture_requirements.txt",
  "pins": {
@@ -39,6 +39,34 @@
   "websockets": "16.1.1"
  },
  "models": [
+  {
+   "id": "gemini-helium",
+   "display_name": "Gemini Helium",
+   "context_window": 1048576,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [
+    "thinking",
+    "audio",
+    "video",
+    "thinking_level",
+    "thinking_level_minimal",
+    "thinking_level_xhigh"
+   ],
+   "pricing": {
+    "input_per_million": 1.5,
+    "output_per_million": 7.5,
+    "cache_read_per_million": 0.075,
+    "cache_write_per_million": null,
+    "image_input_per_million": null,
+    "image_output_per_million": null,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-19"
+   }
+  },
   {
    "id": "gemini-4-neon",
    "display_name": "Gemini 4 Neon",

@@ -20,7 +20,8 @@ The OpenAI model provider of RoomKit Providers.
 - With the optional `live` feature, `live::OpenAILiveProvider` implements
   `RealtimeVoiceProvider` over WebSocket. For OpenAI-hosted reasoning, use
   `OpenAiLiveConfig::hosted(api_key, HostedReasoning::new(model))`. The live
-  model defaults to `gpt-live-1.1`. Usage reports session seconds and token
+  model defaults to `gpt-live-1.1`. Set `config.model = "gpt-live-1.2".into()`
+  for GPT-Live 1.2 audio. Usage reports session seconds and token
   usage for the hosted backend model. With `OpenAiLiveConfig::integrator(api_key)`,
   set `RealtimeVoiceChannelOptions::reasoning_backend` to
   `Some(Arc::new(backend))`, where the backend implements `ReasoningBackend`.
@@ -80,6 +81,19 @@ checks which way each request went:
 ```sh
 cargo run -p roomkit-providers-openai --example behind_a_proxy
 ```
+
+## GPT-Live reply timing and caller audio
+
+Pass `"speech_eagerness"` in `ConnectOptions::provider_config`. Use `"low"`
+for longer pauses, `"medium"` for the server default or `"high"` for earlier
+replies. Changing the effective value reconnects the provider. The local
+`turn_gap` still controls how RoomKit groups transcript fragments.
+
+To share up to 15 seconds of the latest caller turn with a hosted
+audio-capable Responses model, set
+`backend.extra.insert("include_input_audio".into(), true.into())` on
+`HostedReasoning` before connecting. Audio sharing with the backend is off
+by default. Client delegation continues to use the RoomKit transcript.
 
 ## Streams
 

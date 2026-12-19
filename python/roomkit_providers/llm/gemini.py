@@ -28,9 +28,9 @@ class GeminiConfig(Config, vendor="gemini", stands_for=RoomKitGeminiConfig):
             RoomKit's.
         max_tokens: The most tokens an answer may hold, which a request's
             own outranks.
-        thinking_level: The thinking level of a Gemini 3 model (``minimal``,
-            ``low``, ``medium``, ``high``), which a request's effort
-            outranks; ``None`` leaves the model's.
+        thinking_level: A request's effort overrides this setting. Gemini
+            Helium accepts ``minimal``, ``low``, ``medium``, ``high`` (default)
+            and ``xhigh``.
         timeout: The time, in seconds, the first read of an answer, and each
             one after it, may take.
         connect_timeout: The time, in seconds, a connection may take.

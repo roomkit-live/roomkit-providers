@@ -1,10 +1,65 @@
 use super::{OpenAILiveProvider, OpenAiLiveConfig, options, server::*, session};
-use roomkit_providers_openai::live::LiveDelegationPolicy;
+use roomkit_providers_openai::live::{HostedReasoning, LiveDelegationPolicy};
 use roomkit_realtime::{
-    InjectTextOptions, InjectionStatus, RealtimeVoiceProvider, ReconfigureOptions,
+    ConnectOptions, InjectTextOptions, InjectionStatus, RealtimeVoiceProvider, ReconfigureOptions,
 };
 use serde_json::json;
 use std::{sync::Arc, time::Duration};
+
+#[tokio::test]
+async fn live_12_eagerness_restarts_only_for_a_valid_change() {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .unwrap();
+    let mut backend = HostedReasoning::new("gpt-6.3-astra");
+    backend
+        .extra
+        .insert("include_input_audio".into(), json!(true));
+    let mut config = OpenAiLiveConfig::hosted("offline", backend);
+    config.model = "gpt-live-1.2".into();
+    config.base_url = format!("ws://{}", listener.local_addr().unwrap());
+    let provider = OpenAILiveProvider::new(config).unwrap();
+    let server = tokio::spawn(async move {
+        for level in ["low", "high"] {
+            let (mut socket, start) = accept(&listener).await;
+            let session = &start["session"];
+            assert_eq!(session["model"], "gpt-live-1.2");
+            assert_eq!(session["speech_eagerness"], level);
+            assert_eq!(session["audio"]["output"]["voice"], "senda");
+            assert_eq!(
+                session["delegation"]["responses"]["include_input_audio"],
+                true
+            );
+            started(&mut socket, level).await;
+            close(&mut socket).await;
+        }
+    });
+    let session = session();
+    let settings = |level| Some(serde_json::from_value(json!({"speech_eagerness":level})).unwrap());
+    let start = ConnectOptions {
+        voice: Some("senda".into()),
+        provider_config: settings("low"),
+        ..options()
+    };
+    provider
+        .connect(Arc::clone(&session), &start)
+        .await
+        .unwrap();
+    for level in ["low", "invalid", "high"] {
+        let update = ReconfigureOptions {
+            provider_config: settings(level),
+            ..Default::default()
+        };
+        let result = provider.reconfigure(Arc::clone(&session), &update).await;
+        if level == "invalid" {
+            assert!(result.unwrap_err().to_string().contains("speech_eagerness"));
+        } else {
+            result.unwrap();
+        }
+    }
+    provider.close().await.unwrap();
+    server.await.unwrap();
+}
 
 #[tokio::test]
 async fn appends_and_tool_updates_keep_the_connection_and_voice_changes_reseed_it() {

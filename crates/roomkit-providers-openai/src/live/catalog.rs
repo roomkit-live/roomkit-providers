@@ -44,6 +44,16 @@ const VOICES: &[VoiceRow] = &[
     ("harema", "Harema", "ja", Some("female"), None),
     ("shida", "Shida", "ja", Some("male"), None),
     ("noeul", "Noeul", "ko", Some("female"), None),
+    ("tanyang", "Tanyang", "zh-CN", Some("female"), None),
+    ("bailin", "Bailin", "zh-CN", Some("male"), None),
+    ("senda", "Senda", "es-ES", Some("female"), None),
+    ("lino", "Lino", "es-ES", Some("male"), None),
+    ("yaz", "Yaz", "tr", Some("female"), None),
+    ("orkun", "Orkun", "tr", Some("male"), None),
+    ("sandeul", "Sandeul", "ko", Some("male"), None),
+    ("aabha", "Aabha", "en-IN", Some("female"), None),
+    ("yomna", "Yomna", "ar-EG", Some("female"), None),
+    ("nader", "Nader", "ar-EG", Some("male"), None),
 ];
 impl OpenAILiveProvider {
     /// Offline catalog of GPT-Live voices.
@@ -62,6 +72,7 @@ impl OpenAILiveProvider {
     /// Offline catalog of full-duplex speech models.
     pub fn available_models() -> Vec<ModelInfo> {
         [
+            ("gpt-live-1.2", "GPT-Live 1.2"),
             ("gpt-live-1.1", "GPT-Live 1.1"),
             ("gpt-live-1", "GPT-Live 1"),
         ]

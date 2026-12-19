@@ -48,7 +48,7 @@ from google import genai
 from google.genai import _api_client as sdk
 from roomkit.providers.ai import AIContext, tool_calls
 from roomkit.providers.gemini import GeminiAIProvider, GeminiConfig
-from roomkit.providers.gemini.models import CANNOT_STOP, TAKES_LEVELS, TAKES_MINIMAL
+from roomkit.providers.gemini.models import CANNOT_STOP, TAKES_LEVELS, TAKES_MINIMAL, TAKES_XHIGH
 from wire_capture import (
     KEY,
     Case,
@@ -75,7 +75,7 @@ PINS_FILE = "scripts/gemini_capture_requirements.txt"
 FIXTURE = REPOSITORY / "crates/roomkit-providers-gemini/tests/fixtures/python_gemini_cases.json"
 
 # The tags of a model's catalogue entry the provider reads.
-READ_TAGS = (TAKES_LEVELS, TAKES_MINIMAL, CANNOT_STOP)
+READ_TAGS = (TAKES_LEVELS, TAKES_MINIMAL, TAKES_XHIGH, CANNOT_STOP)
 
 # The headers of a request the fixture keeps.
 KEPT_HEADERS = ("x-goog-api-key", "content-type", "accept")

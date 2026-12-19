@@ -26,9 +26,8 @@ pub struct GeminiConfig {
     pub model: String,
     /// The token bound of an answer, which a request's own outranks.
     pub max_tokens: u32,
-    /// The thinking level of a Gemini 3 model (`minimal`, `low`, `medium`,
-    /// `high`), which a request's effort outranks; `None` leaves the
-    /// model's.
+    /// The request's effort overrides this level. Gemini Helium accepts
+    /// `minimal`, `low`, `medium`, `high` (default) and `xhigh`.
     pub thinking_level: Option<String>,
     /// The longest wait for the first read of an answer and between two.
     pub timeout: Duration,

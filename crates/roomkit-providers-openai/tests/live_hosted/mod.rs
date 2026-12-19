@@ -276,11 +276,16 @@ fn hosted_identity_timing_and_catalogs() {
     let models = OpenAILiveProvider::available_models();
     assert_eq!(
         models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
-        ["gpt-live-1.1", "gpt-live-1"]
+        ["gpt-live-1.2", "gpt-live-1.1", "gpt-live-1"]
     );
     assert!(models.iter().all(|m| m.supports_vision == Some(false)));
     let voices = OpenAILiveProvider::available_voices();
-    assert_eq!(voices.len(), 23);
+    assert_eq!(voices.len(), 33);
+    for id in [
+        "tanyang", "bailin", "senda", "lino", "yaz", "orkun", "sandeul", "aabha", "yomna", "nader",
+    ] {
+        assert!(voices.iter().any(|v| v.id == id), "{id}");
+    }
     assert!(
         voices
             .iter()

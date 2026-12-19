@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [Gemini Helium](crates/roomkit-providers-gemini/README.md) joins the Gemini
+  catalogue with pricing, a 1M-token context window and all five reasoning levels.
+- [GPT-Live 1.2 audio](crates/roomkit-providers-openai/README.md#gpt-live-reply-timing-and-caller-audio)
+  adds ten voices and configurable reply timing to the Rust OpenAI provider.
+
 - [WhatsApp Personal video](guide/whatsapp-personal/python.md#direct-video-calls)
   adds incoming and outgoing one-to-one calls with H.264 and Opus. Python's
   `WhatsAppVideoBackend` shares one RoomKit call between audio and video.

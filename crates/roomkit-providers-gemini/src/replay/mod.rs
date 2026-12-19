@@ -74,14 +74,14 @@ async fn replayed_or_named_for(call: &str) -> (usize, usize) {
 
 #[tokio::test]
 async fn every_generate_case_replays_as_python_or_is_named() {
-    assert_eq!(replayed_or_named_for("generate").await, (110, 0));
+    assert_eq!(replayed_or_named_for("generate").await, (117, 0));
 }
 
 #[tokio::test]
 async fn every_structured_stream_case_replays_as_python_or_is_named() {
     assert_eq!(
         replayed_or_named_for("generate_structured_stream").await,
-        (6, 0)
+        (7, 0)
     );
 }
 
@@ -100,6 +100,7 @@ fn the_catalogue_says_what_the_cases_rest_on() {
     let read = [
         crate::models::TAKES_LEVELS,
         crate::models::TAKES_MINIMAL,
+        crate::models::TAKES_XHIGH,
         crate::models::CANNOT_STOP,
     ];
     let mut cases = 0;
@@ -116,7 +117,7 @@ fn the_catalogue_says_what_the_cases_rest_on() {
         assert_eq!(tags, facts.tags, "{}", case.name);
         cases += 1;
     }
-    assert!(cases >= 122, "{cases} cases");
+    assert!(cases >= 130, "{cases} cases");
 }
 
 /// What the data file of the named cases says of itself.

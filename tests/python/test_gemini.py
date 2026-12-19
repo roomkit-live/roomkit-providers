@@ -51,8 +51,8 @@ class GeminiReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             counts,
             {
-                ("generate", "as Python"): 110,
-                ("generate_structured_stream", "as Python"): 6,
+                ("generate", "as Python"): 117,
+                ("generate_structured_stream", "as Python"): 7,
                 ("generate_stream", "as Python"): 1,
                 ("list_models", "as Python"): 4,
                 ("list_models", "named"): 1,

@@ -843,5 +843,43 @@ case(
     failed(401, "API key not valid.", "UNAUTHENTICATED"),
 )
 
+# -- Gemini Helium ----------------------------------------------------------------
+
+HELIUM = {**GEMINI, "model": "gemini-helium"}
+for _effort in ("minimal", "low", "medium", "high", "xhigh", "none"):
+    case(
+        f"reasoning_effort_{_effort}_on_gemini-helium",
+        "thinking",
+        GENERATE,
+        HELIUM,
+        asked(reasoning_effort=_effort),
+        streamed(piece(text("Hello."), finish="STOP", counted=usage(), model="gemini-helium")),
+    )
+
+case(
+    "helium_streams_a_signed_call",
+    "thinking tools calls stream",
+    STREAM,
+    {**HELIUM, "thinking_level": "medium"},
+    {**TOOLS, "reasoning_effort": "xhigh"},
+    streamed(
+        piece(thought("Check the order."), model="gemini-helium"),
+        piece(
+            call("lookup_order", {"number": "A-1"}, SIGNATURE),
+            finish="STOP",
+            counted=usage(thoughtsTokenCount=4),
+            model="gemini-helium",
+        ),
+    ),
+)
+case(
+    "helium_schema_after_signed_calls",
+    "thinking tools round response_schema",
+    GENERATE,
+    {**HELIUM, "thinking_level": "minimal"},
+    {**TOOLS, "messages": round_of((SIGNATURE, None)), "response_schema": CITY},
+    streamed(piece(text(PARIS), finish="STOP", counted=usage(), model="gemini-helium")),
+)
+
 # Unused names a later table reads.
 _ = Turn

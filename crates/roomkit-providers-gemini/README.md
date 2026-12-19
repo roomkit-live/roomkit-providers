@@ -25,11 +25,17 @@ use roomkit_providers_gemini::{Gemini, GeminiConfig};
 
 fn provider() -> Result<Gemini, roomkit_ai::ProviderError> {
     Gemini::new(GeminiConfig {
+        model: "gemini-helium".to_owned(),
         thinking_level: Some("low".to_owned()),
         ..GeminiConfig::new("placeholder-not-a-key")
     })
 }
 ```
+
+Gemini Helium accepts `minimal`, `low`, `medium`, `high` (default), and `xhigh`.
+Choose `minimal` for latency-sensitive routing. A turn's `reasoning_effort`
+overrides the configured level. Set `thinking_budget` to zero to request
+reasoning off. The default model remains `gemini-3.8-flash`.
 
 ## Gemini Live voice
 

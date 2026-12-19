@@ -9,12 +9,7 @@ use roomkit_ai::AiContext;
 use roomkit_providers_client::reasoning::{EFFORTS, nearest_level, thinking_switch};
 use serde_json::{Value, json};
 
-use crate::models::{CANNOT_STOP, TAKES_LEVELS, TAKES_MINIMAL};
-
-/// The levels of a Gemini 3 model.
-const LEVELS: [&str; 3] = ["low", "medium", "high"];
-/// The levels of a Gemini 3 model that takes `minimal`.
-const LEVELS_MINIMAL: [&str; 4] = ["minimal", "low", "medium", "high"];
+use crate::models::{CANNOT_STOP, TAKES_LEVELS, TAKES_MINIMAL, TAKES_XHIGH};
 
 /// The thinking config of `request` for a model whose catalogue entry
 /// declares `capabilities`, with the configuration's `configured` level;
@@ -56,12 +51,14 @@ pub(crate) fn config(
 /// usual three where a level is configured for a model it does not carry.
 fn levels(configured: Option<&str>, capabilities: &[String]) -> &'static [&'static str] {
     let tagged = |tag: &str| capabilities.iter().any(|capability| capability == tag);
-    if tagged(TAKES_MINIMAL) {
-        &LEVELS_MINIMAL
-    } else if tagged(TAKES_LEVELS) || configured.is_some() {
-        &LEVELS
-    } else {
-        &[]
+    if !tagged(TAKES_LEVELS) && configured.is_none() {
+        return &[];
+    }
+    match (tagged(TAKES_MINIMAL), tagged(TAKES_XHIGH)) {
+        (true, true) => &EFFORTS,
+        (false, true) => &["low", "medium", "high", "xhigh"],
+        (true, false) => &["minimal", "low", "medium", "high"],
+        (false, false) => &["low", "medium", "high"],
     }
 }
 

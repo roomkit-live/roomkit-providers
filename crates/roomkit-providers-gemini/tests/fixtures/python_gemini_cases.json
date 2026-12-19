@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_gemini_cases.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_version": "0.126.0.dev0",
+ "roomkit_commit": "3bb389e81ad83468a9f4963c1033d65442f5ec1c",
  "roomkit_dirty": false,
  "google.genai_version": "3.2.0",
  "pydantic_version": "2.13.5",
@@ -15044,6 +15044,1120 @@
    "compare": {
     "exactly": [],
     "message": "sdk"
+   }
+  },
+  {
+   "name": "reasoning_effort_minimal_on_gemini-helium",
+   "kinds": [
+    "thinking"
+   ],
+   "call": "generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello",
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": "minimal",
+    "tools": [],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Hello"
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "thinkingConfig": {
+         "include_thoughts": true,
+         "thinking_level": "MINIMAL"
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello.\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "Hello.",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "gemini-helium"
+     },
+     "tool_calls": []
+    }
+   }
+  },
+  {
+   "name": "reasoning_effort_low_on_gemini-helium",
+   "kinds": [
+    "thinking"
+   ],
+   "call": "generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello",
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": "low",
+    "tools": [],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Hello"
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "thinkingConfig": {
+         "include_thoughts": true,
+         "thinking_level": "LOW"
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello.\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "Hello.",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "gemini-helium"
+     },
+     "tool_calls": []
+    }
+   }
+  },
+  {
+   "name": "reasoning_effort_medium_on_gemini-helium",
+   "kinds": [
+    "thinking"
+   ],
+   "call": "generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello",
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": "medium",
+    "tools": [],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Hello"
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "thinkingConfig": {
+         "include_thoughts": true,
+         "thinking_level": "MEDIUM"
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello.\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "Hello.",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "gemini-helium"
+     },
+     "tool_calls": []
+    }
+   }
+  },
+  {
+   "name": "reasoning_effort_high_on_gemini-helium",
+   "kinds": [
+    "thinking"
+   ],
+   "call": "generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello",
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": "high",
+    "tools": [],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Hello"
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "thinkingConfig": {
+         "include_thoughts": true,
+         "thinking_level": "HIGH"
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello.\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "Hello.",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "gemini-helium"
+     },
+     "tool_calls": []
+    }
+   }
+  },
+  {
+   "name": "reasoning_effort_xhigh_on_gemini-helium",
+   "kinds": [
+    "thinking"
+   ],
+   "call": "generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello",
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": "xhigh",
+    "tools": [],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Hello"
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "thinkingConfig": {
+         "include_thoughts": true,
+         "thinking_level": "XHIGH"
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello.\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "Hello.",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "gemini-helium"
+     },
+     "tool_calls": []
+    }
+   }
+  },
+  {
+   "name": "reasoning_effort_none_on_gemini-helium",
+   "kinds": [
+    "thinking"
+   ],
+   "call": "generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello",
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": "none",
+    "tools": [],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Hello"
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "thinkingConfig": {
+         "include_thoughts": false,
+         "thinking_budget": 0
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Hello.\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "Hello.",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "gemini-helium"
+     },
+     "tool_calls": []
+    }
+   }
+  },
+  {
+   "name": "helium_streams_a_signed_call",
+   "kinds": [
+    "calls",
+    "stream",
+    "thinking",
+    "tools"
+   ],
+   "call": "generate_structured_stream",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium",
+    "thinking_level": "medium"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Hello",
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": "xhigh",
+    "tools": [
+     {
+      "name": "lookup_order",
+      "description": "Find an order by its number",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "number": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "number"
+       ]
+      },
+      "tags": [],
+      "defer_loading": false,
+      "changes_state": false
+     },
+     {
+      "name": "clock",
+      "description": "Tell the time",
+      "parameters": {},
+      "tags": [],
+      "defer_loading": false,
+      "changes_state": false
+     }
+    ],
+    "response_schema": null,
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Hello"
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "tools": [
+        {
+         "functionDeclarations": [
+          {
+           "description": "Find an order by its number",
+           "name": "lookup_order",
+           "parameters": {
+            "properties": {
+             "number": {
+              "type": "STRING"
+             }
+            },
+            "required": [
+             "number"
+            ],
+            "type": "OBJECT"
+           }
+          },
+          {
+           "description": "Tell the time",
+           "name": "clock",
+           "parameters": {
+            "properties": {},
+            "type": "OBJECT"
+           }
+          }
+         ]
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "thinkingConfig": {
+         "include_thoughts": true,
+         "thinking_level": "XHIGH"
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"Check the order.\",\"thought\":true}]},\"index\":0}],\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n",
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"functionCall\":{\"name\":\"lookup_order\",\"args\":{\"number\":\"A-1\"}},\"thoughtSignature\":\"c2lnbmF0dXJlLTE=\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"thoughtsTokenCount\":4,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "events": [
+     {
+      "type": "thinking_delta",
+      "thinking": "Check the order.",
+      "signature": null,
+      "block": null,
+      "redacted": null
+     },
+     {
+      "type": "usage",
+      "usage": {
+       "input_tokens": 12
+      }
+     },
+     {
+      "type": "tool_call",
+      "id": "call_lookup_order_000000000001",
+      "name": "lookup_order",
+      "arguments": {
+       "number": "A-1"
+      },
+      "metadata": {
+       "thought_signature": "c2lnbmF0dXJlLTE="
+      },
+      "served": null,
+      "partial": false,
+      "garbled": false,
+      "intent": null
+     },
+     {
+      "type": "done",
+      "finish_reason": "stop",
+      "usage": {
+       "input_tokens": 12,
+       "output_tokens": 9,
+       "reasoning_tokens": 4
+      },
+      "metadata": {
+       "model": "gemini-helium"
+      }
+     }
+    ]
+   },
+   "minted_call_ids": [
+    "call_lookup_order_000000000001"
+   ]
+  },
+  {
+   "name": "helium_schema_after_signed_calls",
+   "kinds": [
+    "response_schema",
+    "round",
+    "thinking",
+    "tools"
+   ],
+   "call": "generate",
+   "config": {
+    "api_key": "placeholder-not-a-key",
+    "model": "gemini-helium",
+    "thinking_level": "minimal"
+   },
+   "catalogue": {
+    "model": "gemini-helium",
+    "known": true,
+    "tags": [
+     "thinking_level",
+     "thinking_level_minimal",
+     "thinking_level_xhigh"
+    ]
+   },
+   "supports_vision": true,
+   "request": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "Where is order A-1?",
+      "metadata": {}
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "Let me look."
+       },
+       {
+        "type": "tool_call",
+        "id": "call_1",
+        "name": "lookup_order",
+        "arguments": {
+         "number": "A-1"
+        },
+        "metadata": {
+         "thought_signature": "c2lnbmF0dXJlLTE="
+        }
+       },
+       {
+        "type": "tool_call",
+        "id": "call_2",
+        "name": "clock",
+        "arguments": {},
+        "metadata": {}
+       }
+      ],
+      "metadata": {}
+     },
+     {
+      "role": "tool",
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_call_id": "call_1",
+        "name": "lookup_order",
+        "result": "Shipped.",
+        "is_error": false,
+        "structured_content": null,
+        "outcome": null,
+        "references": []
+       },
+       {
+        "type": "tool_result",
+        "tool_call_id": "call_2",
+        "name": "clock",
+        "result": "12:00",
+        "is_error": true,
+        "structured_content": null,
+        "outcome": null,
+        "references": []
+       }
+      ],
+      "metadata": {}
+     }
+    ],
+    "system_prompt": null,
+    "temperature": 0.7,
+    "max_tokens": null,
+    "thinking_budget": null,
+    "enable_thinking": null,
+    "reasoning_effort": null,
+    "tools": [
+     {
+      "name": "lookup_order",
+      "description": "Find an order by its number",
+      "parameters": {
+       "type": "object",
+       "properties": {
+        "number": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "number"
+       ]
+      },
+      "tags": [],
+      "defer_loading": false,
+      "changes_state": false
+     },
+     {
+      "name": "clock",
+      "description": "Tell the time",
+      "parameters": {},
+      "tags": [],
+      "defer_loading": false,
+      "changes_state": false
+     }
+    ],
+    "response_schema": {
+     "type": "object",
+     "properties": {
+      "city": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "city"
+     ],
+     "additionalProperties": false
+    },
+    "metadata": {}
+   },
+   "exchanges": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse",
+      "headers": {
+       "x-goog-api-key": "<config key>",
+       "content-type": "application/json",
+       "accept": "*/*"
+      },
+      "timeouts": {
+       "connect": 5.0,
+       "read": 60.0,
+       "write": 60.0,
+       "pool": 60.0
+      },
+      "body": {
+       "contents": [
+        {
+         "parts": [
+          {
+           "text": "Where is order A-1?"
+          }
+         ],
+         "role": "user"
+        },
+        {
+         "parts": [
+          {
+           "text": "Let me look."
+          },
+          {
+           "functionCall": {
+            "args": {
+             "number": "A-1"
+            },
+            "name": "lookup_order"
+           },
+           "thoughtSignature": "c2lnbmF0dXJlLTE="
+          },
+          {
+           "functionCall": {
+            "args": {},
+            "name": "clock"
+           },
+           "thoughtSignature": "c2lnbmF0dXJlLTE="
+          }
+         ],
+         "role": "model"
+        },
+        {
+         "parts": [
+          {
+           "functionResponse": {
+            "name": "lookup_order",
+            "response": {
+             "result": "Shipped."
+            }
+           }
+          },
+          {
+           "functionResponse": {
+            "name": "clock",
+            "response": {
+             "error": "12:00"
+            }
+           }
+          }
+         ],
+         "role": "user"
+        }
+       ],
+       "tools": [
+        {
+         "functionDeclarations": [
+          {
+           "description": "Find an order by its number",
+           "name": "lookup_order",
+           "parameters": {
+            "properties": {
+             "number": {
+              "type": "STRING"
+             }
+            },
+            "required": [
+             "number"
+            ],
+            "type": "OBJECT"
+           }
+          },
+          {
+           "description": "Tell the time",
+           "name": "clock",
+           "parameters": {
+            "properties": {},
+            "type": "OBJECT"
+           }
+          }
+         ]
+        }
+       ],
+       "generationConfig": {
+        "temperature": 0.7,
+        "maxOutputTokens": 1024,
+        "responseMimeType": "application/json",
+        "responseJsonSchema": {
+         "type": "object",
+         "properties": {
+          "city": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "city"
+         ],
+         "additionalProperties": false
+        },
+        "thinkingConfig": {
+         "include_thoughts": true,
+         "thinking_level": "MINIMAL"
+        }
+       }
+      }
+     },
+     "response": {
+      "status": 200,
+      "headers": {
+       "content-type": "text/event-stream"
+      },
+      "chunks": [
+       "data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"{\\\"city\\\": \\\"Paris\\\"}\"}]},\"finishReason\":\"STOP\",\"index\":0}],\"usageMetadata\":{\"promptTokenCount\":12,\"candidatesTokenCount\":5,\"totalTokenCount\":17},\"modelVersion\":\"gemini-helium\",\"responseId\":\"response-1\"}\r\n\r\n"
+      ],
+      "then": "the stream ends"
+     }
+    }
+   ],
+   "expected": {
+    "response": {
+     "content": "{\"city\": \"Paris\"}",
+     "thinking": null,
+     "thinking_signature": null,
+     "thinking_parts": null,
+     "finish_reason": "stop",
+     "usage": {
+      "input_tokens": 12,
+      "output_tokens": 5
+     },
+     "metadata": {
+      "model": "gemini-helium"
+     },
+     "tool_calls": []
+    }
    }
   }
  ]

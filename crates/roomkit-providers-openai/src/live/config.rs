@@ -21,7 +21,9 @@ pub struct HostedReasoning {
     pub service_tier: Option<String>,
     /// Whether calls may run in parallel.
     pub parallel_tool_calls: Option<bool>,
-    /// Additional Responses options, applied last.
+    /// Additional Responses options, applied last. Set `include_input_audio` to
+    /// `true` to share up to 15 seconds of caller audio per delegation with an
+    /// audio-capable Responses model.
     pub extra: Metadata,
 }
 impl HostedReasoning {
@@ -170,6 +172,21 @@ impl<R> OpenAiLiveConfig<R> {
         }
     }
 }
+/// The server sets reply timing once, at session start.
+pub(super) fn speech_eagerness(options: &ConnectOptions) -> Result<Option<&str>> {
+    match options
+        .provider_config
+        .as_ref()
+        .and_then(|pc| pc.get("speech_eagerness"))
+    {
+        None => Ok(None),
+        Some(value) => match value.as_str() {
+            Some(level @ ("low" | "medium" | "high")) => Ok(Some(level)),
+            _ => Err("speech_eagerness must be low, medium or high".into()),
+        },
+    }
+}
+
 impl OpenAiLiveConfig<LiveReasoning> {
     pub(super) fn start(&self, o: &ConnectOptions, format: Format) -> Result<Value> {
         let tools = o.tools.as_deref().unwrap_or_default();
@@ -183,6 +200,17 @@ impl OpenAiLiveConfig<LiveReasoning> {
             ("audio".into(), json!(audio)),
             ("delegation".into(), self.delegation.wire(tools)),
         ]);
+        if let Some(level) = speech_eagerness(o)? {
+            session.insert("speech_eagerness".into(), json!(level));
+        }
+        if self
+            .delegation
+            .hosted()
+            .and_then(|backend| backend.extra.get("include_input_audio"))
+            .is_some_and(|v| !v.is_boolean())
+        {
+            return Err("include_input_audio must be a boolean".into());
+        }
         let instructions = joined(o.system_prompt.as_deref(), self.policy(o));
         if !instructions.is_empty() {
             session.insert("instructions".into(), json!(instructions));
@@ -330,6 +358,50 @@ mod tests {
         );
         assert_eq!(items[127]["content"][0]["type"], "output_text");
     }
+    #[test]
+    fn validates_live_options_before_connecting() {
+        let config = OpenAiLiveConfig::integrator("key").into_mode();
+        for bad in [
+            Value::Null,
+            json!(true),
+            json!(1),
+            json!("fast"),
+            json!(["low"]),
+        ] {
+            let options = ConnectOptions {
+                provider_config: Some(Metadata::from_iter([("speech_eagerness".into(), bad)])),
+                ..Default::default()
+            };
+            assert!(
+                config
+                    .start(&options, Format::new(&options).unwrap())
+                    .is_err()
+            );
+        }
+        let options = ConnectOptions {
+            provider_config: Some(Metadata::from_iter([(
+                "speech_eagerness".into(),
+                json!("medium"),
+            )])),
+            ..Default::default()
+        };
+        let session = config
+            .start(&options, Format::new(&options).unwrap())
+            .unwrap();
+        assert_eq!(session["session"]["speech_eagerness"], "medium");
+        assert_eq!(session["session"]["delegation"], json!({"type":"client"}));
+        let mut backend = HostedReasoning::new("r");
+        backend
+            .extra
+            .insert("include_input_audio".into(), json!("false"));
+        let config = OpenAiLiveConfig::hosted("key", backend).into_mode();
+        assert!(
+            config
+                .start(&options, Format::new(&options).unwrap())
+                .is_err()
+        );
+    }
+
     #[test]
     fn validates_tool_names_on_the_vendor_endpoint_before_connecting() {
         let mut config = OpenAiLiveConfig::hosted("key", HostedReasoning::new("r")).into_mode();
