@@ -32,6 +32,7 @@ use super::vision::VisionEntry;
 mod anthropic;
 mod apple_vision;
 mod azure;
+mod bedrock;
 mod bot_discord;
 mod botapi_telegram;
 mod botframework_teams;
@@ -76,6 +77,7 @@ mod transcribe_cpp_stt;
 mod twilio_rcs;
 mod twilio_sms;
 mod uzu;
+mod vercel;
 mod vertex;
 mod vllm;
 mod voicemeup_sms;
@@ -108,6 +110,8 @@ pub(crate) static VENDORS: &[Entries] = &[
     Entries::of::<qwen::Qwen>(),
     Entries::of::<meta::Meta>(),
     Entries::of::<openrouter::OpenRouter>(),
+    Entries::of::<vercel::Vercel>(),
+    Entries::of::<bedrock::Bedrock>(),
     Entries::of::<litellm::LiteLlm>(),
     Entries::of::<azure::AzureAi>(),
     Entries::of::<vllm::Vllm>(),

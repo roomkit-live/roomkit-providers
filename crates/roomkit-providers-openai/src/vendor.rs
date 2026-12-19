@@ -76,6 +76,10 @@ pub(crate) enum Vendor {
     Qwen { enable_thinking: Option<bool> },
     /// Python's `MetaAIProvider`.
     Meta,
+    /// Vercel AI Gateway.
+    Vercel,
+    /// Amazon Bedrock Runtime.
+    Bedrock,
     /// Python's `OpenRouterAIProvider`.
     OpenRouter,
     /// Python's `LiteLLMAIProvider`, in front of a LiteLLM proxy.
@@ -104,6 +108,8 @@ impl Vendor {
             | Self::Xai
             | Self::Qwen { .. }
             | Self::Meta
+            | Self::Bedrock
+            | Self::Vercel
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure
@@ -130,6 +136,8 @@ impl Vendor {
             Self::OpenRouter => "OpenRouterAIProvider",
             Self::LiteLlm => "LiteLLMAIProvider",
             Self::Azure => "AzureAIProvider",
+            Self::Bedrock => "bedrock",
+            Self::Vercel => "vercel",
             Self::Vllm => "vllm",
         }
     }
@@ -149,6 +157,8 @@ impl Vendor {
             Self::OpenRouter => "openrouter",
             Self::LiteLlm => "litellm",
             Self::Azure => "azure",
+            Self::Bedrock => "bedrock",
+            Self::Vercel => "vercel",
             Self::Vllm => "vllm",
         }
     }
@@ -170,6 +180,8 @@ impl Vendor {
             | Self::Xai
             | Self::Cerebras { .. }
             | Self::Meta
+            | Self::Bedrock
+            | Self::Vercel
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure
@@ -182,7 +194,7 @@ impl Vendor {
     pub(crate) fn base_urls(self) -> &'static [&'static str] {
         match self {
             Self::OpenAi => &[OPENAI_BASE_URL],
-            Self::LlamaCpp { .. } | Self::Azure | Self::Vllm => &[],
+            Self::LlamaCpp { .. } | Self::Azure | Self::Vllm | Self::Bedrock => &[],
             Self::DeepSeek { .. } => &DEEPSEEK_BASE_URLS,
             Self::MiniMax => &[MINIMAX_BASE_URL],
             Self::Kimi => &[KIMI_BASE_URL],
@@ -190,6 +202,7 @@ impl Vendor {
             Self::Cerebras { .. } => &[CEREBRAS_BASE_URL],
             Self::Qwen { .. } => &[QWEN_BASE_URL],
             Self::Meta => &[META_BASE_URL],
+            Self::Vercel => &[crate::gateways::VERCEL_URL],
             Self::OpenRouter => &[OPENROUTER_BASE_URL],
             Self::LiteLlm => &[LITELLM_BASE_URL],
         }
@@ -215,6 +228,8 @@ impl Vendor {
             | Self::Cerebras { .. }
             | Self::Qwen { .. }
             | Self::Meta
+            | Self::Bedrock
+            | Self::Vercel
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure
@@ -239,6 +254,8 @@ impl Vendor {
             | Self::Cerebras { .. }
             | Self::Qwen { .. }
             | Self::Meta
+            | Self::Bedrock
+            | Self::Vercel
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure
@@ -262,7 +279,7 @@ impl Vendor {
     /// Whether the vendor has no listing to ask, its catalogue being what an
     /// account reaches (Python's `QwenAIProvider.list_models`).
     pub(crate) fn lists_its_catalogue(self) -> bool {
-        matches!(self, Self::Qwen { .. })
+        matches!(self, Self::Qwen { .. } | Self::Bedrock)
     }
 
     /// Whether a model the listing gives is one the vendor's provider
@@ -338,6 +355,8 @@ impl Vendor {
             | Self::Xai
             | Self::Qwen { .. }
             | Self::Meta
+            | Self::Bedrock
+            | Self::Vercel
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure

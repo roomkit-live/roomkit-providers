@@ -113,6 +113,73 @@ continue to use their own catalogue.
   support from the existing `/api/show` response. The running server may
   allocate a smaller context.
 
+## Amazon Ergo on Vercel and Bedrock
+
+Choose one route per request. Both providers implement RoomKit's `AIProvider`
+with Chat Completions, including streaming, tool calls and structured output.
+The application supplies its credentials. A Vercel AI Gateway key is sufficient
+for the Vercel route. Direct access requires a Bedrock API key and a source
+region enabled for the chosen inference profile.
+
+```python
+import asyncio
+import os
+
+from roomkit.providers.ai import AIContext, AIMessage
+from roomkit_providers.llm.bedrock import Bedrock, BedrockConfig
+from roomkit_providers.llm.vercel import Vercel, VercelConfig
+
+
+async def ask(*, direct: bool = False):
+    if direct:
+        provider = Bedrock(BedrockConfig(
+            api_key=os.environ["AWS_BEARER_TOKEN_BEDROCK"],
+            region="us-west-2",
+            model="global.amazon.ergo-1.0",
+        ))
+    else:
+        provider = Vercel(VercelConfig(
+            api_key=os.environ["AI_GATEWAY_API_KEY"],
+            model="amazon/ergo-1.0",
+            only=["bedrock"],
+        ))
+
+    try:
+        turn = AIContext(messages=[AIMessage(role="user", content="Explain a solar eclipse.")])
+        async for text in provider.generate_stream(turn):
+            print(text, end="", flush=True)
+    finally:
+        await provider.close()
+
+
+asyncio.run(ask())  # Use ask(direct=True) for Bedrock Runtime.
+```
+
+On [Vercel AI Gateway](https://vercel.com/docs/ai-gateway/models-and-providers/provider-options),
+`only=["bedrock"]` prevents failover to other providers. Use `order=["bedrock"]`
+alone to prefer Bedrock and allow alternatives. Other gateway settings go
+under `extra_body={"providerOptions": {"gateway": {...}}}`. Set each routing
+option in just one place. `list_models()` queries the gateway's language
+model catalogue independently of those routing preferences.
+
+On [Bedrock Runtime](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html),
+`region` selects the API endpoint. The inference profile determines where
+processing may occur. `global.amazon.ergo-1.0` allows worldwide routing and
+`us.amazon.ergo-1.0` limits inference to US regions. The Runtime endpoint has
+no OpenAI-compatible model list, so `list_models()` returns the two bundled
+profiles offline. Other compatible models can be supplied by ID. This
+catalogue does not check your account's permissions.
+
+[Ergo](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html)
+uses part of the completion budget for reasoning. Both providers default to
+8192 completion tokens for Ergo and omit temperature. Set `max_tokens` to
+override the budget or `None` to omit it. Ergo always reasons, so a request
+to disable reasoning sends its lowest accepted effort, `low`.
+
+An async `token_source` can supply fresh bearer tokens for either provider
+in place of `api_key`. Direct Bedrock access uses bearer authentication.
+AWS access key pairs and SigV4 signing are outside this adapter's scope.
+
 ## Mistral 5
 
 Use `mistral-5-nano` or `mistral-5-flash`. The versioned IDs
@@ -281,6 +348,8 @@ provider's class, named for the vendor, and its configuration:
 | --- | --- | --- |
 | `roomkit_providers.llm.openai` | `OpenAI` | `OpenAIConfig` |
 | `roomkit_providers.llm.anthropic` | `Anthropic` | `AnthropicConfig` |
+| `roomkit_providers.llm.vercel` | `Vercel` | `VercelConfig` |
+| `roomkit_providers.llm.bedrock` | `Bedrock` | `BedrockConfig` |
 
 `OpenAI` serves OpenAI's Chat Completions and Responses, and the servers
 that speak them behind a base URL; `Anthropic`, Anthropic's Messages API and the servers
@@ -459,11 +528,11 @@ token's place, and no failure repeats a token. An `Authorization` among
 `default_headers` replaces the token, and the source is then not asked. The
 source is neither serialized nor shown.
 
-The configurations of the other vendors on OpenAI's wire (`XAIConfig`,
-`DeepSeekConfig` and the others) take these members too, as RoomKit's do.
-Their providers speak Chat Completions with their key: `api="responses"` and
-a `token_source` are refused, with a `ValueError`, when the provider is
-built.
+[Vercel and Bedrock](#amazon-ergo-on-vercel-and-bedrock) support a
+`token_source` with Chat Completions. Other configurations such as
+`XAIConfig` and `DeepSeekConfig` accept the same members as RoomKit's.
+Those providers require their key for Chat Completions and reject
+`api="responses"` and `token_source` with a `ValueError` at construction.
 
 What a configuration does not hide:
 

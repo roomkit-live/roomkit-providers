@@ -33,6 +33,8 @@ const fn written(vendor: Vendor) -> &'static str {
         Vendor::Cerebras { .. } => include_str!("../catalog/cerebras.json"),
         Vendor::Qwen { .. } => include_str!("../catalog/qwen.json"),
         Vendor::Meta => include_str!("../catalog/meta.json"),
+        Vendor::Vercel => include_str!("../catalog/vercel.json"),
+        Vendor::Bedrock => include_str!("../catalog/bedrock.json"),
         Vendor::OpenRouter => include_str!("../catalog/openrouter.json"),
     }
 }
@@ -53,6 +55,8 @@ static XAI: Catalogue = LazyLock::new(|| read(Vendor::Xai).unwrap_or_default());
 static CEREBRAS: Catalogue = LazyLock::new(|| read(CEREBRAS_VENDOR).unwrap_or_default());
 static QWEN: Catalogue = LazyLock::new(|| read(QWEN_VENDOR).unwrap_or_default());
 static META: Catalogue = LazyLock::new(|| read(Vendor::Meta).unwrap_or_default());
+static BEDROCK: Catalogue = LazyLock::new(|| read(Vendor::Bedrock).unwrap_or_default());
+static VERCEL: Catalogue = LazyLock::new(|| read(Vendor::Vercel).unwrap_or_default());
 static OPENROUTER: Catalogue = LazyLock::new(|| read(Vendor::OpenRouter).unwrap_or_default());
 
 /// DeepSeek, whatever its configuration states: its catalogue is one.
@@ -83,6 +87,8 @@ pub(crate) fn of(vendor: Vendor) -> &'static [ModelInfo] {
         Vendor::Cerebras { .. } => &CEREBRAS,
         Vendor::Qwen { .. } => &QWEN,
         Vendor::Meta => &META,
+        Vendor::Vercel => &VERCEL,
+        Vendor::Bedrock => &BEDROCK,
         Vendor::OpenRouter => &OPENROUTER,
     }
 }

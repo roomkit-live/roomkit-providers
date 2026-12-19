@@ -32,6 +32,8 @@ The OpenAI model provider of RoomKit Providers.
   `Some(LiveDelegationPolicy::default())` to tell it, after the system prompt,
   what the backend can do and when to delegate. Its fields add the
   application's own cases;
+- [`Vercel` and `Bedrock`](#vercel-ai-gateway-and-bedrock-runtime) for Chat
+  Completions, including Amazon Ergo 1.0 with a renewable or fixed bearer token.
 - `DeepSeek`, `Kimi`, `MiniMax`, `Xai`, `Cerebras`, `Qwen`, `Meta`,
   `OpenRouter` and `LiteLlm`, the providers of nine vendors that speak Chat
   Completions with rules of their own, each with its configuration (see
@@ -219,6 +221,40 @@ RoomKit's Python implementation has its own Responses API
 (`OpenAIConfig.api`); the wire cases do not cover either. The Python package
 of this repository runs this one, `api` and `tool_namespace` read from the
 JSON form of its configuration.
+
+## Vercel AI Gateway and Bedrock Runtime
+
+Choose either provider for an `AiProvider` consumer. Both use the shared
+Chat Completions client. The host supplies a gateway key or a Bedrock API
+key. Set `config.chat.token_source` for renewable bearer tokens.
+
+```rust
+use roomkit_ai::ProviderError;
+use roomkit_providers_openai::{Bedrock, BedrockConfig, Vercel, VercelConfig};
+
+fn gateway(key: String) -> Result<Vercel, ProviderError> {
+    let mut config = VercelConfig::new(key, "amazon/ergo-1.0");
+    config.only = Some(vec!["bedrock".into()]);
+    Vercel::new(config)
+}
+
+fn direct(key: String) -> Result<Bedrock, ProviderError> {
+    Bedrock::new(BedrockConfig::new(key, "us-west-2", "global.amazon.ergo-1.0"))
+}
+```
+
+`VercelConfig.only` restricts inference to the listed providers.
+`VercelConfig.order` indicates preference. A conflicting entry under
+`chat.extra_body` → `providerOptions.gateway` fails at construction.
+Vercel lists language models from `/v1/models`. Bedrock Runtime lists its
+bundled inference profiles offline. Its region selects the source endpoint,
+while the profile controls inference geography. The global profile permits
+worldwide routing. Use `us.amazon.ergo-1.0` for US inference.
+
+Both providers default to 8192 completion tokens for Ergo, including
+reasoning. Override the limit with `config.chat.max_tokens`. See the
+[Python guide](../../guide/python.md#amazon-ergo-on-vercel-and-bedrock)
+for authentication, routing and model IDs.
 
 ## Nine vendors on the same wire
 

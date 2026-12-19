@@ -4,7 +4,8 @@
 //! `OpenRouterAIProvider.list_models`), and a LiteLLM proxy's deployments,
 //! from `/model/info`, folded by public name with the proxy's prices
 //! (Python's `LiteLLMAIProvider.list_models`). A page whose `data` is no
-//! list lists nothing, as Python's does.
+//! list lists nothing on those two providers. Vercel lists all modalities
+//! together and advertises the capabilities of a language model as tags.
 
 use roomkit_ai::{Date, ModelInfo, ModelPricing, SPEECH_CAPABILITY, TRANSCRIPTION_CAPABILITY};
 use serde_json::Value;
@@ -23,15 +24,41 @@ impl Vendor {
     /// `None` for a page that does not read; a LiteLLM price dated by `now`,
     /// the seconds since 1970 by the provider's clock.
     pub(crate) fn listed(self, page: &[u8], now: f64) -> Option<Vec<ModelInfo>> {
-        if !matches!(self, Self::OpenRouter | Self::LiteLlm) {
+        if !matches!(self, Self::OpenRouter | Self::LiteLlm | Self::Vercel) {
             return models::listed(page);
         }
         let page: Value = serde_json::from_slice(crate::failure::past_mark(page)).ok()?;
+        if self == Self::Vercel {
+            // The gateway also lists embedding, image, audio and video models.
+            let models = page.get("data")?.as_array()?.iter();
+            return models
+                .filter(|item| item.get("type").is_none_or(|kind| kind == "language"))
+                .map(vercel_model)
+                .collect();
+        }
         if self == Self::OpenRouter {
             return data(&page).iter().map(routed).collect();
         }
         Some(deployments(data(&page), day_of(now)))
     }
+}
+
+/// Use only documented capability tags. A missing tag makes no promise.
+fn vercel_model(item: &Value) -> Option<ModelInfo> {
+    let id = item.get("id")?.as_str()?;
+    let mut model = roomkit_providers_client::catalogue::model_card(id, item);
+    if let Some(tags) = item.get("tags").and_then(Value::as_array) {
+        let has = |tag: &str| tags.iter().any(|value| value == tag);
+        if has("vision") {
+            model.supports_vision.get_or_insert(true);
+        }
+        for (tag, capability) in [("tool-use", "tools"), ("reasoning", "thinking")] {
+            if has(tag) {
+                model.capabilities.push(capability.into());
+            }
+        }
+    }
+    Some(model)
 }
 
 /// The `data` of a listing page; nothing where it holds no list.

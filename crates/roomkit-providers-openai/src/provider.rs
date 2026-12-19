@@ -238,6 +238,8 @@ impl OpenAi {
             | Vendor::Cerebras { .. }
             | Vendor::Qwen { .. }
             | Vendor::Meta
+            | Vendor::Bedrock
+            | Vendor::Vercel
             | Vendor::OpenRouter
             | Vendor::LiteLlm
             | Vendor::Azure

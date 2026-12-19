@@ -17,6 +17,9 @@
 //!   or behind a base URL; [`OpenAi`] sends no reasoning back unless its
 //!   configuration names the field.
 //!
+//! - [`Vercel`] and [`Bedrock`] use Chat Completions through Vercel AI Gateway
+//!   and Amazon Bedrock Runtime, including Amazon Ergo inference profiles.
+//!
 //! - [`AzureAi`] and [`AzureAiConfig`]: an Azure resource's deployments,
 //!   Python's `AzureAIProvider`: `OpenAI`'s wire at the deployment's path,
 //!   the API version in the query and the key in Azure's `api-key` header,
@@ -54,6 +57,7 @@ mod dialect;
 mod endpoint;
 mod failure;
 mod folding;
+mod gateways;
 mod images;
 mod kimi;
 mod litellm;
@@ -86,6 +90,7 @@ pub use cerebras::{Cerebras, CerebrasConfig, CerebrasReasoningFormat};
 pub use config::{OpenAiApi, OpenAiConfig};
 pub use decisions::{OpenAiClassifier, OpenAiClassifierOptions, OpenAiDecisionClient};
 pub use deepseek::{DeepSeek, DeepSeekConfig};
+pub use gateways::{Bedrock, BedrockConfig, Vercel, VercelConfig};
 pub use images::{
     MetaImage, MetaImageConfig, OpenAiImage, OpenAiImageConfig, OpenRouterImage,
     OpenRouterImageConfig, XaiImage, XaiImageConfig,

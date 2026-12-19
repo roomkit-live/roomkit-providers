@@ -192,6 +192,15 @@ impl Asked<'_> {
             };
         }
         let configured = self.config.reasoning_effort.as_deref();
+        if matches!(self.vendor, Vendor::Bedrock | Vendor::Vercel)
+            && !request.tools.is_empty()
+            && !self
+                .config
+                .supports_reasoning_effort_with_tools
+                .unwrap_or_else(|| tagged(self.vendor_entry, TOOLS_REASONING_EFFORT))
+        {
+            return Sampling::default();
+        }
         if self.vendor == Vendor::Vllm {
             let mut sampling = Sampling::default();
             let extra_body = self.config.extra_body.as_ref();

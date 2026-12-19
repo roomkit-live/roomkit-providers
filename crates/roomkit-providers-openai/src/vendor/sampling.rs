@@ -37,6 +37,15 @@ impl Vendor {
             // `OpenAI`'s, LiteLLM's, Azure's and vLLM's read the configuration,
             // which the request applies.
             Self::OpenAi | Self::LiteLlm | Self::Azure | Self::Vllm => Sampling::default(),
+            Self::Bedrock | Self::Vercel => Sampling {
+                effort: levelled(
+                    entry,
+                    request,
+                    configured,
+                    &["low", "medium", "high", "xhigh", "max"],
+                ),
+                extra: Metadata::new(),
+            },
             Self::OpenRouter => openrouter(request, configured),
             Self::LlamaCpp { enable_thinking } => local_template(request, enable_thinking),
             Self::DeepSeek { enable_thinking } => deepseek(request, configured, enable_thinking),

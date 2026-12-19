@@ -1,0 +1,31 @@
+{
+  "source": "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0.html",
+  "models": [
+    {
+      "id": "global.amazon.ergo-1.0",
+      "display_name": "Amazon Ergo 1.0 (Global)",
+      "context_window": 1048576,
+      "supports_vision": false,
+      "capabilities": [
+        "tools",
+        "structured_outputs",
+        "thinking",
+        "reasoning_floor_low",
+        "tools_reasoning_effort"
+      ]
+    },
+    {
+      "id": "us.amazon.ergo-1.0",
+      "display_name": "Amazon Ergo 1.0 (US)",
+      "context_window": 1048576,
+      "supports_vision": false,
+      "capabilities": [
+        "tools",
+        "structured_outputs",
+        "thinking",
+        "reasoning_floor_low",
+        "tools_reasoning_effort"
+      ]
+    }
+  ]
+}

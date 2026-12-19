@@ -1,0 +1,18 @@
+{
+  "source": "https://vercel.com/ai-gateway/models/amazon/ergo-1.0",
+  "models": [
+    {
+      "id": "amazon/ergo-1.0",
+      "display_name": "Amazon Ergo 1.0",
+      "context_window": 1048576,
+      "supports_vision": false,
+      "capabilities": [
+        "tools",
+        "structured_outputs",
+        "thinking",
+        "reasoning_floor_low",
+        "tools_reasoning_effort"
+      ]
+    }
+  ]
+}

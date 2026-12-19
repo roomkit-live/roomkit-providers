@@ -15,6 +15,10 @@ User-visible changes in the Python package and Rust workspace.
   track to a live HTTP audio/L16 receiver from Rust or Python. The sender uses
   a bounded queue and leaves the call independent of the receiver.
 
+- [Vercel AI Gateway and Amazon Bedrock Runtime](guide/python.md#amazon-ergo-on-vercel-and-bedrock)
+  join the Rust and Python chat providers with Amazon Ergo 1.0 profiles,
+  streaming, tool calls and renewable bearer tokens.
+
 - `OpenAILiveProvider::negotiate_webrtc` accepts direct caller offers for
   [GPT-Live 1.2 camera input](crates/roomkit-providers-openai/README.md#direct-gpt-live-camera-input).
 

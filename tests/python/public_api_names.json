@@ -101,6 +101,10 @@
     "AzureAI",
     "AzureAIConfig"
   ],
+  "roomkit_providers.llm.bedrock": [
+    "Bedrock",
+    "BedrockConfig"
+  ],
   "roomkit_providers.llm.cerebras": [
     "Cerebras",
     "CerebrasConfig"
@@ -161,6 +165,10 @@
     "ManagedModel",
     "Uzu",
     "UzuConfig"
+  ],
+  "roomkit_providers.llm.vercel": [
+    "Vercel",
+    "VercelConfig"
   ],
   "roomkit_providers.llm.vertex": [
     "GeminiVertex",
