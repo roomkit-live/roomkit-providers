@@ -80,6 +80,8 @@ class MessengerAuditTests(unittest.TestCase):
             "message": {"text": "hi"},
             "extra": {"sequence": sequence + 1},
         }
+        first["timestamp"] = sequence
+        first["recipient"] = {"id": sequence + 2}
         payload = {
             "entry": [
                 {"messaging": [first, {"read": {"watermark": 1}}]},
@@ -87,6 +89,8 @@ class MessengerAuditTests(unittest.TestCase):
             ]
         }
         messages = facebook.parse_messenger_webhook(payload, "fb")
+        self.assertEqual(messages[0].metadata["timestamp"], sequence)
+        self.assertEqual(messages[0].metadata["recipient_id"], sequence + 2)
         self.assertEqual([m.raw_payload for m in messages], [first, second])
         second["extra"]["sequence"] = 0
         self.assertEqual(messages[1].raw_payload["extra"]["sequence"], sequence + 1)

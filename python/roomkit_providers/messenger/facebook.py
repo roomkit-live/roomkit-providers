@@ -13,11 +13,9 @@ reads a webhook as RoomKit's function of the same name.
 
 from __future__ import annotations
 
-from copy import deepcopy
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from pydantic import SecretStr
-from roomkit.models import InboundMessage
 
 from ._config import Config
 from ._provider import Provider, webhook_reader
@@ -83,24 +81,4 @@ class FacebookMessenger(
     """
 
 
-_read = webhook_reader("facebook")
-
-
-def parse_messenger_webhook(payload: dict[str, Any], channel_id: str) -> list[InboundMessage]:
-    """Read text messages in order after verifying the raw request signature.
-
-    Each message keeps its own event in ``raw_payload``, including unknown fields.
-    """
-    messages = _read(payload, channel_id)
-    # Native JSON numbers can round opaque identifiers outside the 64-bit range.
-    # Use the validated batch order because mid is optional and can repeat.
-    events = (
-        event
-        for entry in payload.get("entry", [])
-        for event in entry.get("messaging", [])
-        if isinstance(event.get("message"), dict) and "text" in event["message"]
-    )
-    return [
-        message.model_copy(update={"raw_payload": deepcopy(event)})
-        for message, event in zip(messages, events, strict=True)
-    ]
+parse_messenger_webhook = webhook_reader("facebook", "entry", "messaging")

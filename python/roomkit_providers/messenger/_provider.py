@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from contextlib import suppress
+from copy import deepcopy
 from typing import Any, ClassVar, Self
 
 from pydantic import BaseModel
@@ -132,9 +133,12 @@ class Provider[C: BaseModel](RoomKitMessengerProvider):
             await self._native.close()
 
 
-def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], list[InboundMessage]]:
+def webhook_reader(
+    vendor: str, *batch_path: str
+) -> Callable[[dict[str, Any], str], list[InboundMessage]]:
     """The vendor's ``parse_messenger_webhook(payload, channel_id)``: the
-    messages a webhook brings, received on ``channel_id``."""
+    messages a webhook brings, received on ``channel_id``. Batched readers
+    name the entries and events fields for the audit copy."""
 
     def parse(payload: dict[str, Any], channel_id: str) -> list[InboundMessage]:
         """The messages a Messenger webhook of the vendor brings, received on
@@ -143,6 +147,24 @@ def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], list[InboundM
         forged payload reads as well as the vendor's."""
         _process.start()
         read = _native.messenger_webhook(vendor, json.dumps(payload), channel_id)
-        return [InboundMessage.model_validate(message) for message in json.loads(read)]
+        messages = json.loads(read)
+        if batch_path:
+            entries, events = batch_path
+            # Preserve integers outside the native JSON range. The native
+            # reader validated the batch and emits text messages in order.
+            # Message IDs are optional and can repeat.
+            originals = (
+                event
+                for entry in payload.get(entries, [])
+                for event in entry.get(events, [])
+                if isinstance(event.get("message"), dict) and "text" in event["message"]
+            )
+            for message, original in zip(messages, originals, strict=True):
+                message["raw_payload"] = deepcopy(original)
+                message["metadata"]["timestamp"] = deepcopy(original.get("timestamp", 0))
+                message["metadata"]["recipient_id"] = deepcopy(
+                    original.get("recipient", {}).get("id", "")
+                )
+        return [InboundMessage.model_validate(message) for message in messages]
 
     return parse
