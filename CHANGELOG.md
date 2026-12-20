@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Python Teams webhook reader keeps the original activity in
+  `raw_payload`, including large integers in attachments.
 - [Meta Muse](crates/roomkit-providers-meta/README.md) adds Ember 1.1 pricing and
   drops retired Spark Contributor IDs from discovery. The hosted chat and image
   defaults remain Spark 1.3 and Image 1.0.

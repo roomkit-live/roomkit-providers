@@ -14,7 +14,7 @@ from fake_endpoint import Fake, Whole
 from roomkit.providers.teams import InMemoryConversationReferenceStore
 from roomkit.providers.teams import TeamsConfig as RoomKitTeamsConfig
 from roomkit_providers import _native
-from roomkit_providers.teams.botframework import BotFrameworkTeams, TeamsConfig
+from roomkit_providers.teams.botframework import BotFrameworkTeams, TeamsConfig, parse_teams_webhook
 from sms_replay import secrets_of
 
 SERVICE_URL = "https://smba.trafficmanager.net/amer/"
@@ -35,6 +35,17 @@ JSON = {"content-type": "application/json"}
 
 def configured(**members: Any) -> TeamsConfig:
     return TeamsConfig(app_id="app-1", app_password="placeholder-not-a-secret", **members)
+
+
+class OriginalActivityTests(unittest.TestCase):
+    def test_keeps_uninterpreted_fields_without_rounding_or_aliasing(self) -> None:
+        size = 123456789012345678901
+        attachment = {"size": size}
+        activity = {**ACTIVITY, "attachments": [attachment]}
+        (message,) = parse_teams_webhook(activity, "teams")
+        self.assertEqual(message.raw_payload, activity)
+        attachment["size"] = 0
+        self.assertEqual(message.raw_payload, {**ACTIVITY, "attachments": [{"size": size}]})
 
 
 class RecordingStore(InMemoryConversationReferenceStore):

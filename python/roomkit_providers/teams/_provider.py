@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from contextlib import suppress
+from copy import deepcopy
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
@@ -255,7 +256,12 @@ def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], list[InboundM
         Check the request's token first: the endpoint is public."""
         _process.start()
         read = _native.teams_webhook(vendor, json.dumps(payload), channel_id)
-        return [InboundMessage.model_validate(message) for message in json.loads(read)]
+        messages = json.loads(read)
+        for message in messages:
+            # An activity maps to one envelope. Its audit copy must keep
+            # attachment fields that exceed the native JSON integer range.
+            message["raw_payload"] = deepcopy(payload)
+        return [InboundMessage.model_validate(message) for message in messages]
 
     return parse
 
