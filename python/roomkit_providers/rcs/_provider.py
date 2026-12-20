@@ -209,8 +209,12 @@ def webhook_reader(vendor: str, *keywords: str) -> Callable[..., InboundMessage]
         given = bound(declared, args, kwargs)
         payload, channel_id = given.pop("payload"), given.pop("channel_id")
         _process.start()
-        read = _native.rcs_webhook(vendor, json.dumps(payload), channel_id, json.dumps(given))
-        return InboundMessage.model_validate_json(read)
+        encoded = json.dumps(payload)
+        read = _native.rcs_webhook(vendor, encoded, channel_id, json.dumps(given))
+        message = InboundMessage.model_validate_json(read)
+        # The native JSON representation may round integers outside the
+        # 64-bit range. Preserve the exact request as a separate audit copy.
+        return message.model_copy(update={"raw_payload": json.loads(encoded)})
 
     parse.__signature__ = declared  # type: ignore[attr-defined]
     return parse

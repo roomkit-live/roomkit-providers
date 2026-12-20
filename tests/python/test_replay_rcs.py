@@ -183,5 +183,39 @@ class EitherConfigurationTests(unittest.IsolatedAsyncioTestCase):
         await provider.close()
 
 
+class RawPayloadTests(unittest.TestCase):
+    def test_audit_fields_keep_integer_precision_and_do_not_alias_the_input(self) -> None:
+        sequence = 123456789012345678901
+        for vendor, parse, payload in (
+            (
+                "twilio",
+                twilio.parse_twilio_rcs_webhook,
+                {"From": "+1555", "Body": "hi", "MessageSid": "SM1"},
+            ),
+            (
+                "telnyx",
+                telnyx.parse_telnyx_rcs_webhook,
+                {
+                    "data": {
+                        "event_type": "message.received",
+                        "payload": {
+                            "id": "m1",
+                            "direction": "inbound",
+                            "from": {"phone_number": "+1555"},
+                            "text": "hi",
+                        },
+                    }
+                },
+            ),
+        ):
+            with self.subTest(vendor=vendor):
+                extra = {"sequence": sequence}
+                given = {**payload, "extra": extra}
+                message = parse(given, "rcs")
+                self.assertEqual(message.raw_payload, given)
+                extra["sequence"] = 0
+                self.assertEqual(message.raw_payload["extra"]["sequence"], sequence)
+
+
 if __name__ == "__main__":
     unittest.main()
