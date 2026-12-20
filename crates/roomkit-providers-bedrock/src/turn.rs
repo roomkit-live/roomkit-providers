@@ -34,6 +34,7 @@ pub(super) struct Turn {
     prompt: Prompt,
     responding: Arc<AtomicBool>,
     speaking: bool,
+    explicit_speech: bool,
     muted: bool,
     blocks: BTreeMap<String, Block>,
     pending: BTreeSet<String>,
@@ -46,6 +47,7 @@ impl Turn {
             prompt,
             responding,
             speaking: false,
+            explicit_speech: false,
             muted: false,
             blocks: BTreeMap::new(),
             pending: BTreeSet::new(),
@@ -91,7 +93,11 @@ impl Turn {
         }
         let role = match data["role"].as_str() {
             Some("USER") => {
-                self.speech(events, true);
+                // One completion can span many turns, including a barge-in.
+                self.muted = false;
+                if !self.explicit_speech {
+                    self.speech(events, true);
+                }
                 User
             }
             Some("ASSISTANT") if !self.muted => Assistant,
@@ -111,8 +117,12 @@ impl Turn {
                 if !text.is_empty() {
                     events.push(Event::Transcript(role, text, true));
                 }
-                if user && data["stopReason"] != "PARTIAL_TURN" {
+                if user && !self.explicit_speech && data["stopReason"] != "PARTIAL_TURN" {
                     self.speech(events, false);
+                } else if !user && data["stopReason"] == "END_TURN" {
+                    // The final spoken transcript follows the audio. Sonic 2.5
+                    // can defer completionEnd until the entire prompt closes.
+                    self.response(events, false);
                 }
             }
             Some(Block::Tool(event)) if data["stopReason"] == "TOOL_USE" => {
@@ -146,6 +156,10 @@ impl Turn {
         } else {
             match kind.as_str() {
                 "completionStart" => self.muted = false,
+                "userSpeechStart" | "userSpeechEnd" => {
+                    self.explicit_speech = true;
+                    self.speech(&mut events, kind == "userSpeechStart");
+                }
                 "contentStart" => self.begin(data, &mut events)?,
                 "textOutput" => {
                     if let Some(Block::Text(_, text)) =
@@ -174,7 +188,9 @@ impl Turn {
                         return Err("incomplete Sonic PCM16 sample".into());
                     }
                     if !audio.is_empty() {
-                        self.speech(&mut events, false);
+                        if !self.explicit_speech {
+                            self.speech(&mut events, false);
+                        }
                         self.response(&mut events, true);
                         events.push(Event::Audio(audio.into()));
                     }

@@ -74,6 +74,8 @@ pub(crate) async fn open(
         .chain(stream::unfold(rx, |mut rx| async move {
             rx.recv().await.map(|frame| (frame, rx))
         }))
+        // The SDK polls again after signing the empty terminal frame.
+        .fuse()
         .map(|frame| {
             Ok(Input::Chunk(
                 BidirectionalInputPayloadPart::builder()

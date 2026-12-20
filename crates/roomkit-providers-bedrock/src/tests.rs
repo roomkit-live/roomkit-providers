@@ -222,6 +222,10 @@ async fn exchange() {
             prompt["promptName"]
         );
         assert!(next(&mut input).await["sessionEnd"].is_object());
+        // Consume the SDK's signed empty frame and then the HTTP body EOF.
+        let trailer = read_message_from(input.next().await.unwrap().unwrap()).unwrap();
+        assert!(trailer.payload().is_empty());
+        assert!(input.next().await.is_none());
         drop(send);
     };
     let (result, ()) = tokio::join!(p.disconnect(&s), close);
@@ -323,6 +327,72 @@ fn transcripts_distinguish_predicted_and_spoken_text() {
     assert!(
         matches!(usage.as_slice(),[Event::Usage(m)] if m["total_tokens"]==14 && m["input_tokens"]==5)
     );
+}
+
+#[test]
+fn each_spoken_turn_ends_before_the_completion_closes() {
+    let mut turn = turn();
+    let s = session();
+    let mut send = |event: Value| turn.receive(&s, json!({"event":event})).unwrap();
+    send(json!({"completionStart":{}}));
+    for _ in 0..2 {
+        let mut events = Vec::new();
+        for event in [
+            json!({"userSpeechStart":{}}),
+            json!({"userSpeechEnd":{}}),
+            json!({"contentStart":{"contentId":"u","type":"TEXT","role":"USER"}}),
+            json!({"textOutput":{"contentId":"u","content":"Deux plus trois ?"}}),
+            json!({"contentEnd":{"contentId":"u","stopReason":"PARTIAL_TURN"}}),
+            json!({"audioOutput":{"content":"AAE="}}),
+            json!({"contentEnd":{"contentId":"a","type":"AUDIO","stopReason":"END_TURN"}}),
+            json!({"contentStart":{"contentId":"t","type":"TEXT","role":"ASSISTANT"}}),
+            json!({"textOutput":{"contentId":"t","content":"Cinq."}}),
+            json!({"contentEnd":{"contentId":"t","stopReason":"END_TURN"}}),
+        ] {
+            events.extend(send(event));
+        }
+        assert!(matches!(
+            events.as_slice(),
+            [
+                Event::Boundary(User, true),
+                Event::Boundary(User, false),
+                Event::Transcript(User, _, true),
+                Event::Boundary(Assistant, true),
+                Event::Audio(_),
+                Event::Transcript(Assistant, _, true),
+                Event::Boundary(Assistant, false)
+            ]
+        ));
+    }
+    assert!(send(json!({"completionEnd":{"stopReason":"END_TURN"}})).is_empty());
+}
+
+#[test]
+fn barge_in_allows_another_response_in_the_same_completion() {
+    let mut turn = turn();
+    let s = session();
+    let mut send = |event: Value| turn.receive(&s, json!({"event":event})).unwrap();
+    let audio = json!({"audioOutput":{"content":"AAE="}});
+    send(audio.clone());
+    assert!(matches!(
+        send(json!({"userSpeechStart":{}})).as_slice(),
+        [Event::Boundary(User, true)]
+    ));
+    let cut = send(json!({"contentEnd":{"stopReason":"INTERRUPTED"}}));
+    assert!(matches!(
+        cut.as_slice(),
+        [Event::Boundary(Assistant, false)]
+    ));
+    assert!(send(audio.clone()).is_empty());
+    assert!(matches!(
+        send(json!({"userSpeechEnd":{}})).as_slice(),
+        [Event::Boundary(User, false)]
+    ));
+    assert!(send(json!({"contentStart":{"role":"USER","type":"TEXT","contentId":"u"}})).is_empty());
+    assert!(matches!(
+        send(audio).as_slice(),
+        [Event::Boundary(Assistant, true), Event::Audio(_)]
+    ));
 }
 
 #[test]
