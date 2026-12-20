@@ -56,6 +56,18 @@ class EverySendReplaysAsPython(unittest.IsolatedAsyncioTestCase):
 
 
 class EveryWebhookIsReadAsPython(unittest.TestCase):
+    def test_opaque_fields_keep_exact_numbers_and_do_not_alias_the_request(self) -> None:
+        for number in (10**28 + 1, 10**310 + 1):
+            with self.subTest(digits=len(str(number))):
+                fields = {"ids": [number]}
+                body = {"sender_id": "u", "metadata": fields, "other": number}
+                message = webhook.parse_http_webhook(body, "http")
+                fields["ids"].clear()
+                self.assertEqual(message.metadata, {"ids": [number]})
+                self.assertEqual(message.raw_payload["other"], number)
+                message.metadata["ids"].clear()
+                self.assertEqual(message.raw_payload["metadata"], {"ids": [number]})
+
     def test_webhooks(self) -> None:
         counts, wrong = every_case(WEBHOOK, "inbound", received, WEBHOOK.webhooks)
         self.assertEqual(wrong, [])

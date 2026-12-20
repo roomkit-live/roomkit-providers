@@ -24,6 +24,7 @@ import hmac
 import json
 from collections.abc import Callable
 from contextlib import suppress
+from copy import deepcopy
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
@@ -209,7 +210,16 @@ def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], InboundMessag
         the application's: check who posts to it before reading what is
         posted."""
         _process.start()
-        read = _native.http_webhook(vendor, json.dumps(payload), channel_id)
-        return InboundMessage.model_validate_json(read)
+        # Only the routing fields need a native JSON round trip. Preserve
+        # opaque identifiers beyond the native JSON number range (RFC §5.2).
+        envelope = {k: payload[k] for k in ("sender_id", "body", "external_id") if k in payload}
+        metadata = payload.get("metadata", {})
+        if not isinstance(metadata, dict):
+            raise ValueError("the webhook's metadata is no object")
+        read = _native.http_webhook(vendor, json.dumps(envelope), channel_id)
+        message = InboundMessage.model_validate_json(read)
+        return message.model_copy(
+            update={"metadata": deepcopy(metadata), "raw_payload": deepcopy(payload)}
+        )
 
     return parse
