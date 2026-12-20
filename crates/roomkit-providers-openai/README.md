@@ -903,30 +903,20 @@ whole body, and a page in place of JSON, which Python reads as no image.
 
 ### Meta's images
 
-`MetaImage` is Meta's image provider, RoomKit's Python `MetaImageProvider`,
-configured with `MetaImageConfig` (the key, Meta's endpoint, the model,
-`muse-image-1.0` unless given, the tools the generator may use, a reasoning
-strength, a moderation and a format, each one of the values Python's
-configuration takes). Its catalogue, `catalog/meta_images.json`, is Python's,
-with Muse Image's capabilities.
+Use `MetaImageConfig::new(key)` with `MetaImage`. The default is
+`muse-image-1.0`. Set `model` to `muse-image-2.0` for exact dimensions.
+This repository maintains the [catalogue](catalog/meta_images.json).
 
-- A generation is `POST /v1/images/generations`, an edit `POST
-  /v1/images/edits`, both JSON, the key as a bearer. One request draws the
-  `n` images asked, inline (`response_format: b64_json`).
-- Meta's own fields ride every request. `tool_enablement` names the tools
-  the generator may use, off unless the configuration or the call's
-  `search_types` asks them: Meta turns them all on for a request that says
-  nothing. `reasoning_strength` is the configuration's, or the call's
-  `thinking_level` (`minimal` asks `low`); the moderation and the format are
-  the call's over the configuration's.
-- A generation is written as Python's SDK writes it, the members the SDK
-  takes in its order, then Meta's as its extra body; an edit as Python
-  builds it, its references as `images`, each `{"image_url": ...}`.
-- A size sets the ratio, `auto` included. The catalogue's capabilities
-  refuse what Muse Image does not take before any request: another control,
-  a thinking level or a format it does not offer, more than ten images or
-  sixteen references. A model the catalogue does not know takes no control.
-  A mask and a progress callback are refused.
+- Generation and editing use one JSON request with inline results. References
+  can be image URLs, data URIs or `meta-file://file-abc123` for Files API uploads.
+- Image 2.0 accepts one to ten results, up to ten references, `auto` or exact
+  dimensions from 1:4 to 4:1, and PNG, JPEG or WebP. Rounding each side up
+  to a multiple of 16 is only for checking the pixel budget. A request
+  outside 262,144 to 4,608,000 pixels is rejected locally.
+- Image 1.0 uses aspect ratios, accepts up to sixteen references and supports
+  reasoning, search, shell and moderation. Tools default to off.
+- Both models accept a pseudonymous `safety_identifier` up to 64 characters.
+  Neither supports masking or progress callbacks.
 - An image's type is read off its bytes, Meta declaring none, WebP when they
   show nothing. The usage rides the first image: the input's text and image
   shares where Meta splits them, the output as the image's.

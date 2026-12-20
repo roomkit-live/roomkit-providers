@@ -204,7 +204,7 @@
   },
   "roomkit_providers.image.meta.MetaImageConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "base_url='https://api.meta.ai/v1'", "model='muse-image-1.0'", "tools=[]", "reasoning_strength=None", "moderation=None", "output_format=None", "timeout=120.0", "connect_timeout=5.0"],
+    "__init__": ["def", "*", "api_key", "base_url='https://api.meta.ai/v1'", "model='muse-image-1.0'", "tools=[]", "reasoning_strength=None", "moderation=None", "output_format=None", "safety_identifier=None", "timeout=120.0", "connect_timeout=5.0"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.image.openai.OpenAIImage": {
@@ -560,6 +560,31 @@
     "__init__": ["def", "*", "api_key", "model='mistral-large-latest'", "max_tokens=1024", "server_url=None", "reasoning_effort=None"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.llm.muse_inference.MuseInference": {
+    "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
+    "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "catalog_entry": ["def"],
+    "close": ["async def"],
+    "context_window": ["property"],
+    "generate": ["async def", "context"],
+    "generate_stream": ["async gen def", "context"],
+    "generate_structured_stream": ["async gen def", "context"],
+    "list_models": ["async def"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "supports_deferred_tools": ["property"],
+    "supports_response_schema": ["property"],
+    "supports_response_schema_with_tools": ["property"],
+    "supports_streaming": ["property"],
+    "supports_structured_streaming": ["property"],
+    "supports_vision": ["property"]
+  },
+  "roomkit_providers.llm.muse_inference.MuseInferenceConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "model='glimmer_1_5'", "base_url='http://127.0.0.1:8000/v1'", "vision=False", "reasoning_effort='low'", "max_tokens=4096", "timeout_s=120"],
+    "model_post_init": ["def", "context", "/"]
+  },
   "roomkit_providers.llm.ollama.Ollama": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
     "__init__": ["def", "config"],
@@ -818,6 +843,33 @@
     "__init__": ["def", "*", "api_key=None", "base_url='https://api.x.ai/v1'", "model='grok-4.7'", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=True", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
     "model_post_init": ["def", "context", "/"]
   },
+  "roomkit_providers.media.VideoGenerationProvider": {
+    "create": ["async def", "request"],
+    "download": ["async def", "id"],
+    "get": ["async def", "id"]
+  },
+  "roomkit_providers.media.VideoJob": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "id", "status", "progress=None", "seconds=None", "size=None", "error=None"]
+  },
+  "roomkit_providers.media.VideoRequest": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "prompt", "duration=None", "ratio=None", "reference_images=<factory>", "reference_videos=<factory>", "reference_audios=<factory>", "previous_video=None", "safety_identifier=None"]
+  },
+  "roomkit_providers.media.meta.MetaMedia": {
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "create": ["async def", "request"],
+    "download": ["async def", "id"],
+    "get": ["async def", "id"],
+    "stream": ["async gen def", "prompt", "media", "*", "model=None"],
+    "wait": ["async def", "id", "*", "interval=15", "timeout_s=1800"]
+  },
+  "roomkit_providers.media.meta.MetaMediaConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "model='muse-ember-1.1'", "api_key", "base_url='https://api.meta.ai/v1'", "timeout_s=120"],
+    "model_post_init": ["def", "context", "/"]
+  },
   "roomkit_providers.messenger.facebook.FacebookMessenger": {
     "__bases__": ["bases", "roomkit.providers.messenger.base.MessengerProvider"],
     "__init__": ["def", "config"],
@@ -964,7 +1016,7 @@
   },
   "roomkit_providers.realtime.meta.MetaRealtimeConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "model='muse-realtime-voice-1.0'", "base_url='wss://api.meta.ai/v1/voice/realtime'", "endpointing_delay_ms=600", "max_output_tokens=None", "delegation='DISABLED'", "delegation_instructions=None", "responses_model='muse-ember-1.1'", "web_search=False"],
+    "__init__": ["def", "*", "api_key", "model='muse-realtime-voice-1.0'", "base_url='wss://api.meta.ai/v1/voice/realtime'", "endpointing_delay_ms=600", "max_output_tokens=None", "delegation='DISABLED'", "delegation_instructions=None", "responses_model='muse-ember-1.1'", "responses_instructions=None", "preseeded_history=<factory>", "web_search=False"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.realtime.meta.MetaRealtimeProvider": {
@@ -1073,6 +1125,27 @@
   },
   "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
     "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.stt.meta.MetaSttConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='muse-voice-transcribe-1.0'", "mode='ENDPOINTING'", "keywords=<factory>", "language_bias=<factory>", "base_url='https://api.meta.ai/v1'", "realtime_url='wss://api.meta.ai/v1/asr/realtime'", "timeout_s=60", "handshake_timeout_s=10"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.stt.meta.MetaSttProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
   },
   "roomkit_providers.stt.mlx_audio.MLXAudioSTTProvider": {
     "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],

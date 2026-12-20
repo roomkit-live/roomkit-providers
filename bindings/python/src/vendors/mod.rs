@@ -53,11 +53,14 @@ mod llamacpp;
 mod llamacpp_classifiers;
 mod meta;
 mod meta_image;
+mod meta_media;
 mod meta_realtime;
+mod meta_stt;
 mod minimax;
 mod mistral;
 mod mlx_audio_stt;
 mod mlx_classifiers;
+mod muse_inference;
 mod ollama;
 mod openai;
 mod openai_classifiers;
@@ -111,6 +114,7 @@ pub(crate) static VENDORS: &[Entries] = &[
     Entries::of::<cerebras::Cerebras>(),
     Entries::of::<qwen::Qwen>(),
     Entries::of::<meta::Meta>(),
+    Entries::of::<muse_inference::MuseInference>(),
     Entries::of::<openrouter::OpenRouter>(),
     Entries::of::<vercel::Vercel>(),
     Entries::of::<bedrock::Bedrock>(),
@@ -172,7 +176,11 @@ pub(crate) static BUZZ_VENDORS: &[BuzzEntries] =
     &[BuzzEntries::of::<relay_buzz::BuzzRelayVendor>()];
 
 /// Speech recognizers registered by the Python binding.
+pub(crate) static MEDIA_VENDORS: &[super::media::Entry] =
+    &[super::media::Entry::of::<meta_media::Meta>()];
+
 pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
+    super::stt::SttEntry::of::<meta_stt::Meta>(),
     super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),
     super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),
     super::stt::SttEntry::of::<transcribe_cpp_stt::TranscribeCpp>(),

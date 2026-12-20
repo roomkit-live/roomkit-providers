@@ -40,7 +40,7 @@ CONFIG = {"api_key": KEY}
 TOOLS = {**CONFIG, "tools": ["web_search", "shell"]}
 DEFAULTS = {**CONFIG, "reasoning_strength": "high", "moderation": "low", "output_format": "png"}
 # A model the catalogue does not know: its capabilities are unknown.
-UNKNOWN = {**CONFIG, "model": "muse-image-2.0"}
+UNKNOWN = {**CONFIG, "model": "muse-image-unknown"}
 ELSEWHERE = {**CONFIG, "base_url": "https://gateway.example/meta/v1/"}
 
 USAGE = {

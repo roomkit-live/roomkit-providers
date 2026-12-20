@@ -2,11 +2,9 @@
 //! Image, a generation (`POST /v1/images/generations`) or an edit (`POST
 //! /v1/images/edits`), both JSON, on the shared client.
 //!
-//! One request draws the `n` images asked, inline. Meta's own fields ride
-//! every request: the tools the generator may use, off unless asked, since
-//! Meta turns them all on for a request that says nothing; the reasoning
-//! strength; the moderation. A size sets the ratio, not the pixels. A paid
-//! generation is never tried again on its own.
+//! Image 1.0 takes a ratio, tool settings and reasoning controls. Image 2.0
+//! takes exact pixel dimensions and no tool settings. Both use a single
+//! billable attempt and request inline results.
 
 mod config;
 
@@ -66,9 +64,9 @@ const SDK_ORDER: [&str; 19] = [
     "user",
 ];
 
-/// The catalogue of Meta's image models, Python's
-/// (`catalog/meta_images.json`, written by
-/// `scripts/generate_openai_catalogue.py`).
+const IMAGE_2: &str = "muse-image-2.0";
+
+/// Meta's image catalogue, maintained alongside the wire implementation.
 static CATALOGUE: LazyLock<Vec<ImageCatalogEntry>> = LazyLock::new(|| {
     let written: Value =
         serde_json::from_str(include_str!("../../../catalog/meta_images.json")).unwrap_or_default();
@@ -306,9 +304,28 @@ fn body_of(
         "enable_image_search": uses("image_search"),
         "enable_shell": uses("shell"),
     });
-    body.insert("tool_enablement".to_owned(), enabled);
+    if config.model == IMAGE_2 {
+        if !tools.is_empty() || config.reasoning_strength.is_some() || config.moderation.is_some() {
+            return Err(ImageRequestError::new(
+                "Muse Image 2.0 does not accept tools, reasoning_strength or moderation",
+            ));
+        }
+    } else {
+        body.insert("tool_enablement".to_owned(), enabled);
+    }
+    if let Some(id) = &config.safety_identifier {
+        if id.trim().is_empty() || id.chars().count() > 64 {
+            return Err(ImageRequestError::new(
+                "safety_identifier must contain 1 to 64 characters",
+            ));
+        }
+        body.insert("safety_identifier".into(), id.as_str().into());
+    }
     if let Some(size) = size {
-        body.insert("size".to_owned(), size_of(size)?.into());
+        body.insert(
+            "size".to_owned(),
+            size_of(size, config.model == IMAGE_2)?.into(),
+        );
     }
     let reasoning = match options.thinking_level {
         Some(level) => Some(reasoning_of(level)?),
@@ -349,11 +366,21 @@ fn reasoning_of(level: ImageThinkingLevel) -> Result<String, ImageRequestError> 
 
 /// `size` as Meta reads it (Python's `_size`): `auto`, or two positive
 /// sides, which set the ratio.
-fn size_of(size: &str) -> Result<String, ImageRequestError> {
+fn size_of(size: &str, exact: bool) -> Result<String, ImageRequestError> {
     if size.trim().eq_ignore_ascii_case("auto") {
         return Ok("auto".to_owned());
     }
     let (width, height) = parse_size(size)?;
+    if exact {
+        // Round only for validation. Meta returns the original dimensions.
+        let (w, h) = (u64::from(width), u64::from(height));
+        let pixels = w.div_ceil(16) * h.div_ceil(16);
+        if w > 4 * h || h > 4 * w || !(1024..=18000).contains(&pixels) {
+            return Err(ImageRequestError::new(
+                "Muse Image 2.0 requires a ratio from 1:4 to 4:1 and 262144 to 4608000 pixels with sides rounded up to 16",
+            ));
+        }
+    }
     Ok(format!("{width}x{height}"))
 }
 
@@ -389,6 +416,18 @@ fn generation_of(body: &Map<String, Value>) -> Map<String, Value> {
 /// fetch; inline bytes decoded, which proves them, and written again as a
 /// canonical data URI (Python's `_reference`).
 fn reference_of(part: &AiImagePart, at: usize) -> Result<Value, ImageRequestError> {
+    if let Some(id) = part.url.strip_prefix("meta-file://") {
+        if id.is_empty()
+            || !id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+        {
+            return Err(ImageRequestError::new(format!(
+                "invalid Meta file identifier at reference {at}"
+            )));
+        }
+        return Ok(json!({"file_id": id}));
+    }
     if !part.url.starts_with("data:") {
         return Ok(json!({ "image_url": part.url }));
     }

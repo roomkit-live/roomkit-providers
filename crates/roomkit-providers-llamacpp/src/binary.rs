@@ -30,10 +30,19 @@ impl Release {
     }
 }
 
-pub(crate) fn release() -> Result<&'static Release, ProviderError> {
+pub(crate) fn release(model: &str) -> Result<&'static Release, ProviderError> {
     static RELEASE: LazyLock<Result<Release, serde_json::Error>> =
         LazyLock::new(|| serde_json::from_str(include_str!("builds.json")));
-    RELEASE
+    // b12359 rejects Glimmer 1.5's inkling2 pre-tokenizer. SHA-256 digests
+    // from https://github.com/ggml-org/llama.cpp/releases/tag/b13489.
+    static GLIMMER: LazyLock<Result<Release, serde_json::Error>> =
+        LazyLock::new(|| serde_json::from_str(include_str!("glimmer_builds.json")));
+    let selected = if roomkit_providers_openai::is_glimmer_15(model) {
+        &GLIMMER
+    } else {
+        &RELEASE
+    };
+    selected
         .as_ref()
         .map_err(|_| error("invalid bundled llama.cpp release manifest"))
 }
@@ -72,7 +81,7 @@ pub(crate) async fn resolve(config: &LlamaCppConfig) -> Result<Binary, ProviderE
             libraries: BTreeSet::new(),
         });
     }
-    let release = release()?;
+    let release = release(&config.model)?;
     let variant = if let Some(chosen) = &config.variant {
         chosen.clone()
     } else {
@@ -204,6 +213,26 @@ pub(crate) fn io_error(e: io::Error) -> ProviderError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn glimmer_uses_a_build_with_the_inkling2_tokenizer() {
+        use roomkit_ai::AiProvider;
+        let glimmer = release("meta-models/Muse-Glimmer-1.5-30B-GGUF:Q4_K").unwrap();
+        assert_eq!(glimmer.build, "b13489");
+        assert!(glimmer.assets("macos-arm64").is_ok());
+        assert_ne!(release("other.gguf").unwrap().build, glimmer.build);
+        let config = LlamaCppConfig::new("Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf");
+        assert!(
+            !crate::LlamaCpp::new(config.clone())
+                .unwrap()
+                .supports_vision()
+        );
+        let projected = LlamaCppConfig {
+            extra_args: vec!["--mmproj".into(), "vision.gguf".into()],
+            ..config
+        };
+        assert!(crate::LlamaCpp::new(projected).unwrap().supports_vision());
+    }
 
     #[test]
     fn chooses_the_driver_major_and_finds_both_build_and_runtime_libraries() {

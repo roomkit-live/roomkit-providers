@@ -4,7 +4,7 @@ mod delegation;
 mod wire;
 
 use bytes::Bytes;
-pub use config::{MetaDelegation, MetaRealtimeConfig};
+pub use config::{MetaDelegation, MetaHistoryRole, MetaHistoryTurn, MetaRealtimeConfig};
 use roomkit::{
     ChannelError,
     voice::{VoiceFuture, VoiceInfo, VoiceSession},

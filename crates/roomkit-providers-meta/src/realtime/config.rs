@@ -18,6 +18,36 @@ pub enum MetaDelegation {
     Responses,
 }
 
+/// Roles accepted in a Muse session's initial history.
+#[derive(Clone, Copy, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MetaHistoryRole {
+    /// Earlier user message.
+    User,
+    /// Earlier assistant reply.
+    Assistant,
+    /// Application instructions.
+    Developer,
+}
+
+/// One prior text turn. It is context only and cannot trigger a tool.
+#[derive(Clone, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MetaHistoryTurn {
+    /// Author.
+    pub role: MetaHistoryRole,
+    /// Message body.
+    pub text: String,
+}
+
+impl std::fmt::Debug for MetaHistoryTurn {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MetaHistoryTurn")
+            .field("role", &self.role)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Connection settings for Muse Realtime Voice. Supply voice and instructions on the channel.
 #[derive(Clone, serde::Deserialize)]
 pub struct MetaRealtimeConfig {
@@ -38,6 +68,11 @@ pub struct MetaRealtimeConfig {
     pub delegation_instructions: Option<String>,
     /// Reasoning model used by the hosted delegation mode.
     pub responses_model: String,
+    /// Instructions for the hosted reasoning backend only.
+    pub responses_instructions: Option<String>,
+    /// Ordered context sent once when the session opens.
+    #[serde(default)]
+    pub preseeded_history: Vec<MetaHistoryTurn>,
     /// Allow Meta's separately billed web search in hosted mode.
     pub web_search: bool,
 }
@@ -64,6 +99,8 @@ impl MetaRealtimeConfig {
             delegation_instructions: None,
             responses_model: "muse-ember-1.1".into(),
             web_search: false,
+            responses_instructions: None,
+            preseeded_history: Vec::new(),
         }
     }
 
@@ -77,6 +114,16 @@ impl MetaRealtimeConfig {
         }
         if !matches!(self.endpointing_delay_ms, 200 | 400 | 600 | 800 | 1000) {
             return Err("endpointing_delay_ms must be 200, 400, 600, 800 or 1000".into());
+        }
+        if self.responses_instructions.is_some() && self.delegation != MetaDelegation::Responses {
+            return Err("responses_instructions requires RESPONSES delegation".into());
+        }
+        if self
+            .preseeded_history
+            .iter()
+            .any(|turn| turn.text.trim().is_empty())
+        {
+            return Err("preseeded_history requires nonempty text".into());
         }
         if self.web_search && self.delegation != MetaDelegation::Responses {
             return Err("web_search requires RESPONSES delegation".into());
@@ -128,6 +175,9 @@ impl MetaRealtimeConfig {
         if let Some(limit) = self.max_output_tokens {
             session["max_output_tokens"] = json!(limit);
         }
+        if !self.preseeded_history.is_empty() {
+            session["preseeded_history"] = json!(self.preseeded_history);
+        }
         if let Some(instructions) = &self.delegation_instructions {
             session["delegation_instructions"] = json!(instructions);
         }
@@ -147,6 +197,9 @@ impl MetaRealtimeConfig {
                     "type": "RESPONSES",
                     "responses": {"model": self.responses_model, "tools": functions}
                 });
+                if let Some(instructions) = &self.responses_instructions {
+                    session["delegation"]["responses"]["instructions"] = json!(instructions);
+                }
             }
         }
         Ok(json!({

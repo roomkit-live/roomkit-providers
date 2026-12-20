@@ -82,6 +82,9 @@ SHARED_MODULES = {
     "python/roomkit_providers/classifiers/_config.py",
     "python/roomkit_providers/classifiers/_provider.py",
     "bindings/python/src/classifier.rs",
+    "python/roomkit_providers/media/__init__.py",
+    "python/roomkit_providers/media/_config.py",
+    "python/roomkit_providers/media/_provider.py",
     "python/roomkit_providers/stt/__init__.py",
     "python/roomkit_providers/stt/_config.py",
     "python/roomkit_providers/stt/_provider.py",
@@ -158,6 +161,7 @@ SHARED_MODULES = {
     "bindings/python/src/sms.rs",
     "bindings/python/src/sms_vendor.rs",
     "bindings/python/src/stream.rs",
+    "bindings/python/src/media.rs",
     "bindings/python/src/stt.rs",
     "bindings/python/src/tts.rs",
     "bindings/python/src/testing.rs",
@@ -211,7 +215,7 @@ READ_BY_ROOMKIT_S_COPY = "python/roomkit_providers/buzz/_url_refusal.py: __name_
 
 # The two classes a vendor's own derive from, each by the shared module that
 # defines it, and the keywords each takes in a class statement.
-STT_PROVIDERS = {"WorkerProvider", "EmbeddedProvider"}
+STT_PROVIDERS = {"WorkerProvider", "EmbeddedProvider", "StreamingProvider"}
 SHARED_CLASSES = {
     "Config": "_config",
     "Provider": "_provider",
@@ -903,7 +907,7 @@ class GenericTests(unittest.TestCase):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
                 kinds = "Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord|Buzz|Stt|Tts"
-                kinds += "|Classifier|Realtime|Vision"
+                kinds += "|Classifier|Realtime|Vision|Media"
                 self.assertRegex(text, rf"impl ({kinds})?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)

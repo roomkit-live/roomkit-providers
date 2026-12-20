@@ -2,15 +2,16 @@
 """Write the model catalogues of RoomKit's Python, for the OpenAI crate.
 
 One file for OpenAI and one for each vendor the crate serves on the same
-wire: DeepSeek, Kimi, MiniMax, xAI, Cerebras, Qwen and Meta. A provider reads from its vendor's file
+wire: DeepSeek, Kimi, MiniMax, xAI, Cerebras and Qwen. A provider reads from its vendor's file
 what the vendor's own endpoint takes of each model: for OpenAI, whether Chat
 Completions serves it, whether it takes function tools there and what
 reasoning effort a turn with tools carries; for every vendor, the least
 effort a model takes and whether it reads images. A file is each model of
 the vendor's ``MODELS`` dumped with ``model_dump(mode="json")``, read by the
 contract's ``ModelInfo``; ``images.json`` holds OpenAI's image models and
-``openrouter_images.json`` OpenRouter's, ``xai_images.json`` xAI's and
-``meta_images.json`` Meta's, read by the contract's ``ImageCatalogEntry``.
+``openrouter_images.json`` OpenRouter's and ``xai_images.json`` xAI's.
+The contract's ``ImageCatalogEntry`` reads each image model.
+The Meta catalogues are maintained directly in this repository.
 
 Run it in the environment its ``PINS_FILE`` pins,
 ``scripts/openai_capture_requirements.txt``
@@ -27,8 +28,6 @@ from capture_pins import pins_header, roomkit_source
 from roomkit.providers.cerebras.models import MODELS as CEREBRAS
 from roomkit.providers.deepseek.models import MODELS as DEEPSEEK
 from roomkit.providers.kimi.models import MODELS as KIMI
-from roomkit.providers.meta.image_models import MODELS as META_IMAGES
-from roomkit.providers.meta.models import MODELS as META
 from roomkit.providers.minimax.models import MODELS as MINIMAX
 from roomkit.providers.openai.image_models import MODELS as OPENAI_IMAGES
 from roomkit.providers.openai.models import MODELS as OPENAI
@@ -53,7 +52,6 @@ FILES = {
     "xai.json": XAI,
     "cerebras.json": CEREBRAS,
     "qwen.json": QWEN,
-    "meta.json": META,
     "openrouter.json": OPENROUTER,
     # OpenAI's image models, disjoint from its conversational ones (RFC
     # §25.6): each an ImageModelInfo, its image capabilities with it.
@@ -62,8 +60,6 @@ FILES = {
     "openrouter_images.json": OPENROUTER_IMAGES,
     # xAI's image models: which of them edit is their edit tag.
     "xai_images.json": XAI_IMAGES,
-    # Meta's image models, each with its image capabilities.
-    "meta_images.json": META_IMAGES,
 }
 
 

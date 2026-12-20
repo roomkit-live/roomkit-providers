@@ -186,6 +186,10 @@ impl LlamaCpp {
 fn chat_config(config: &LlamaCppConfig) -> OpenAiConfig {
     // The reference local server client uses this sentinel on unauthenticated endpoints.
     let mut http = OpenAiConfig::new("none", &config.model);
+    http.vision = !roomkit_providers_openai::is_glimmer_15(&config.model)
+        || config.extra_args.iter().any(|arg| {
+            matches!(arg.as_str(), "--mmproj" | "--mmproj-url") || arg.starts_with("--mmproj=")
+        });
     http.max_tokens = Some(config.max_tokens);
     http.timeout = config.timeout;
     http
@@ -210,7 +214,7 @@ impl AiProvider for LlamaCpp {
         self.wire.model_name()
     }
     fn supports_vision(&self) -> bool {
-        true
+        self.wire.supports_vision()
     }
     fn supports_streaming(&self) -> bool {
         true

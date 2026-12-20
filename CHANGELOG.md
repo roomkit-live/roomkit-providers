@@ -4,6 +4,16 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- [Meta Muse](crates/roomkit-providers-meta/README.md) adds Ember 1.1 pricing and
+  drops retired Spark Contributor IDs from discovery. The hosted chat and image
+  defaults remain Spark 1.3 and Image 1.0.
+- Rust and Python support local Glimmer 1.5 through Muse Inference and a compatible
+  llama.cpp build. Muse Image 2.0 accepts exact sizes and Files API references.
+- `MetaMedia` submits and resumes Video 2.0 renders, downloads MP4s, and streams
+  multimedia answers and SAM 3.1 segmentation records. Realtime voice accepts
+  prior turns and hosted reasoning instructions. Python exposes the native
+  streaming and batch `MetaSttProvider`.
+
 - Telegram's Python readers preserve original webhook and edited message data,
   including large integers in file metadata and formatting entities.
 

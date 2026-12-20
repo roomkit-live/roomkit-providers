@@ -1,7 +1,4 @@
-//! The model catalogues: Python's, one for `OpenAI` and one for each vendor
-//! served on the same wire (`catalog/`, written by
-//! `scripts/generate_openai_catalogue.py`), and what the provider reads of
-//! a model's entry on its vendor's own endpoint.
+//! Embedded vendor catalogues. Meta, Vercel and Bedrock are maintained here.
 
 use std::sync::LazyLock;
 
@@ -24,7 +21,11 @@ pub(crate) const TOOLS_REASONING_EFFORT: &str = "tools_reasoning_effort";
 /// The embedded catalogue of each vendor, as the script wrote it.
 const fn written(vendor: Vendor) -> &'static str {
     match vendor {
-        Vendor::LlamaCpp { .. } | Vendor::LiteLlm | Vendor::Azure | Vendor::Vllm => "[]",
+        Vendor::MuseInference
+        | Vendor::LlamaCpp { .. }
+        | Vendor::LiteLlm
+        | Vendor::Azure
+        | Vendor::Vllm => "[]",
         Vendor::OpenAi => include_str!("../catalog/models.json"),
         Vendor::DeepSeek { .. } => include_str!("../catalog/deepseek.json"),
         Vendor::Kimi => include_str!("../catalog/kimi.json"),
@@ -78,7 +79,11 @@ const QWEN_VENDOR: Vendor = Vendor::Qwen {
 /// The curated catalogue of `vendor`, in Python's order.
 pub(crate) fn of(vendor: Vendor) -> &'static [ModelInfo] {
     match vendor {
-        Vendor::LlamaCpp { .. } | Vendor::LiteLlm | Vendor::Azure | Vendor::Vllm => &[],
+        Vendor::MuseInference
+        | Vendor::LlamaCpp { .. }
+        | Vendor::LiteLlm
+        | Vendor::Azure
+        | Vendor::Vllm => &[],
         Vendor::OpenAi => &OPENAI,
         Vendor::DeepSeek { .. } => &DEEPSEEK,
         Vendor::Kimi => &KIMI,
@@ -135,6 +140,20 @@ pub(crate) fn sees_images_by_its_name(model: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hosted_muse_catalogue_tracks_active_models() {
+        let models = of(Vendor::Meta);
+        let ember = catalogue::entry(models, "muse-ember-1.1").unwrap();
+        assert_eq!(ember.context_window, Some(1_048_576));
+        let price = ember.pricing.as_ref().unwrap();
+        assert_eq!(price.input_per_million, 0.07);
+        assert_eq!(price.long_context_threshold_tokens, None);
+        assert!(models.iter().all(|m| !m.id.ends_with("-contributor")));
+        for id in ["muse-spark-1.2-contributor", "muse-spark-1.3-contributor"] {
+            assert!(!Vendor::Meta.keeps_listed(id));
+        }
+    }
 
     #[test]
     fn the_catalogue_reads_whole_and_names_what_the_provider_reads() {

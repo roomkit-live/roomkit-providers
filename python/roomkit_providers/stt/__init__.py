@@ -1,1 +1,1 @@
-"""Local speech recognizers for RoomKit."""
+"""Speech recognizers for RoomKit."""

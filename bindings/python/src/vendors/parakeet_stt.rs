@@ -20,7 +20,7 @@ impl SttVendor for Parakeet {
 }
 
 #[cfg(feature = "parakeet")]
-fn build(config: &str) -> Result<Arc<dyn SttProvider>, String> {
+fn build(config: &str, _key: Option<String>) -> Result<Arc<dyn SttProvider>, String> {
     #[derive(serde::Deserialize)]
     struct Config {
         model_dir: std::path::PathBuf,

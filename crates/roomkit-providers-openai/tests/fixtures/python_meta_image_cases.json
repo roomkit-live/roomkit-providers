@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_meta_image_cases.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "3b1f66b82b27f2d88b26007d3b45c0da0ac77546",
+ "roomkit_version": "0.126.0.dev0",
+ "roomkit_commit": "54c51bc99efae31ddc8ace004b6065820cd264a7",
  "roomkit_dirty": false,
  "openai_version": "3.60.0",
  "pydantic_version": "2.14.4",
@@ -875,7 +875,7 @@
    "call": "image_generate",
    "config": {
     "api_key": "placeholder-not-a-key",
-    "model": "muse-image-2.0"
+    "model": "muse-image-unknown"
    },
    "request": {
     "prompt": "an origami fox",
@@ -911,7 +911,7 @@
    "call": "image_generate",
    "config": {
     "api_key": "placeholder-not-a-key",
-    "model": "muse-image-2.0"
+    "model": "muse-image-unknown"
    },
    "request": {
     "prompt": "an origami fox",
@@ -939,7 +939,7 @@
        "pool": 120.0
       },
       "body": {
-       "model": "muse-image-2.0",
+       "model": "muse-image-unknown",
        "prompt": "an origami fox",
        "n": 1,
        "response_format": "b64_json",
@@ -2287,7 +2287,7 @@
    "call": "image_generate_with_options",
    "config": {
     "api_key": "placeholder-not-a-key",
-    "model": "muse-image-2.0"
+    "model": "muse-image-unknown"
    },
    "request": {
     "prompt": "an origami fox",
@@ -2325,7 +2325,7 @@
    "call": "image_generate_with_options",
    "config": {
     "api_key": "placeholder-not-a-key",
-    "model": "muse-image-2.0"
+    "model": "muse-image-unknown"
    },
    "request": {
     "prompt": "an origami fox",
@@ -2353,7 +2353,7 @@
        "pool": 120.0
       },
       "body": {
-       "model": "muse-image-2.0",
+       "model": "muse-image-unknown",
        "prompt": "an origami fox",
        "n": 1,
        "response_format": "b64_json",
@@ -5814,14 +5814,14 @@
    "expected": {
     "error": {
      "class": "ProviderError",
-     "message": "Connection error.",
-     "text": "meta: Connection error.",
+     "message": "Request timed out.",
+     "text": "meta: Request timed out.",
      "before_request": false,
      "context_overflow": null,
      "provider": "meta",
      "retryable": true,
      "status_code": null,
-     "raised_from": "APIConnectionError"
+     "raised_from": "APITimeoutError"
     }
    },
    "compare": {

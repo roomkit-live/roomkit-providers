@@ -64,7 +64,35 @@ impl Asked<'_> {
         let field = self.config.thinking_field.as_deref();
         let dialect = self.vendor.dialect().with_thinking_field(field);
         let messages = dialect.messages(request, self.provider)?;
-        let sampling = self.sampling(request);
+        let mut sampling = self.sampling(request);
+        if matches!(self.vendor, Vendor::LlamaCpp { .. })
+            && crate::is_glimmer_15(&self.config.model)
+        {
+            // Its Jinja template defaults to xhigh and does not support a thinking switch.
+            let effort = floored_effort(request, Some("low"), Some("low")).unwrap_or("low");
+            if !matches!(effort, "low" | "medium" | "high" | "xhigh") {
+                return Err(ProviderError::new(
+                    "Glimmer 1.5 requires low, medium, high or xhigh reasoning effort",
+                    ProviderErrorOptions {
+                        provider: self.provider.into(),
+                        before_request: true,
+                        ..Default::default()
+                    },
+                ));
+            }
+            sampling = Sampling::default();
+            sampling.extra.insert(
+                "chat_template_kwargs".into(),
+                json!({"reasoning_effort": effort}),
+            );
+        }
+        if self.vendor == Vendor::MuseInference {
+            crate::muse_inference::validate(
+                sampling.effort.as_deref(),
+                &messages,
+                self.config.vision,
+            )?;
+        }
         let schema = schema_for_generate(
             request,
             self.supports_response_schema(),

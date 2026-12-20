@@ -13,7 +13,7 @@ impl SttVendor for TranscribeCpp {
     const BUILD: Option<Builder> = Some(build);
 }
 
-fn build(config: &str) -> Result<Arc<dyn SttProvider>, String> {
+fn build(config: &str, _key: Option<String>) -> Result<Arc<dyn SttProvider>, String> {
     #[derive(serde::Deserialize)]
     struct Config {
         model_path: PathBuf,

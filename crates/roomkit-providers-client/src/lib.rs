@@ -70,6 +70,7 @@ pub mod retry;
 pub mod stream;
 #[cfg(test)]
 mod testing;
+pub mod video;
 
 pub use self::client::{Client, Settings, Timeouts};
 #[cfg(feature = "replay")]

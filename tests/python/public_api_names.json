@@ -141,6 +141,10 @@
     "Mistral",
     "MistralConfig"
   ],
+  "roomkit_providers.llm.muse_inference": [
+    "MuseInference",
+    "MuseInferenceConfig"
+  ],
   "roomkit_providers.llm.ollama": [
     "Ollama",
     "OllamaConfig"
@@ -181,6 +185,15 @@
   "roomkit_providers.llm.xai": [
     "XAI",
     "XAIConfig"
+  ],
+  "roomkit_providers.media": [
+    "VideoGenerationProvider",
+    "VideoJob",
+    "VideoRequest"
+  ],
+  "roomkit_providers.media.meta": [
+    "MetaMedia",
+    "MetaMediaConfig"
   ],
   "roomkit_providers.messenger.facebook": [
     "FacebookMessenger",
@@ -238,6 +251,10 @@
     "VoiceMeUpConfig",
     "VoiceMeUpSMS",
     "extract_voicemeup_meta"
+  ],
+  "roomkit_providers.stt.meta": [
+    "MetaSttConfig",
+    "MetaSttProvider"
   ],
   "roomkit_providers.stt.mlx_audio": [
     "MLXAudioSTTProvider"

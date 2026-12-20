@@ -82,7 +82,7 @@ impl LlamaCppConfig {
             return Err(error("timeouts must be positive and fit the clock"));
         }
         if let Some(variant) = &self.variant {
-            binary::release()?.assets(variant)?;
+            binary::release(&self.model)?.assets(variant)?;
         }
         Ok(())
     }

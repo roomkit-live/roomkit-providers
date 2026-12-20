@@ -76,6 +76,8 @@ pub(crate) enum Vendor {
     Qwen { enable_thinking: Option<bool> },
     /// Python's `MetaAIProvider`.
     Meta,
+    /// Local Glimmer 1.5 through Muse Inference.
+    MuseInference,
     /// Vercel AI Gateway.
     Vercel,
     /// Amazon Bedrock Runtime.
@@ -113,6 +115,7 @@ impl Vendor {
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure
+            | Self::MuseInference
             | Self::Vllm => OPENAI_CHAT,
             Self::DeepSeek { .. } => DEEPSEEK_CHAT,
             Self::MiniMax => MINIMAX_CHAT,
@@ -139,6 +142,7 @@ impl Vendor {
             Self::Bedrock => "bedrock",
             Self::Vercel => "vercel",
             Self::Vllm => "vllm",
+            Self::MuseInference => "muse_inference",
         }
     }
 
@@ -160,6 +164,7 @@ impl Vendor {
             Self::Bedrock => "bedrock",
             Self::Vercel => "vercel",
             Self::Vllm => "vllm",
+            Self::MuseInference => "muse_inference",
         }
     }
 
@@ -186,7 +191,9 @@ impl Vendor {
             | Self::LiteLlm
             | Self::Azure
             | Self::Vllm => true,
-            Self::DeepSeek { .. } | Self::MiniMax | Self::Qwen { .. } => false,
+            Self::MuseInference | Self::DeepSeek { .. } | Self::MiniMax | Self::Qwen { .. } => {
+                false
+            }
         }
     }
 
@@ -194,7 +201,11 @@ impl Vendor {
     pub(crate) fn base_urls(self) -> &'static [&'static str] {
         match self {
             Self::OpenAi => &[OPENAI_BASE_URL],
-            Self::LlamaCpp { .. } | Self::Azure | Self::Vllm | Self::Bedrock => &[],
+            Self::MuseInference
+            | Self::LlamaCpp { .. }
+            | Self::Azure
+            | Self::Vllm
+            | Self::Bedrock => &[],
             Self::DeepSeek { .. } => &DEEPSEEK_BASE_URLS,
             Self::MiniMax => &[MINIMAX_BASE_URL],
             Self::Kimi => &[KIMI_BASE_URL],
@@ -233,6 +244,7 @@ impl Vendor {
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure
+            | Self::MuseInference
             | Self::Vllm => None,
         }
     }
@@ -259,6 +271,7 @@ impl Vendor {
             | Self::OpenRouter
             | Self::LiteLlm
             | Self::Azure
+            | Self::MuseInference
             | Self::Vllm => None,
         }
     }
@@ -288,6 +301,12 @@ impl Vendor {
     pub(crate) fn keeps_listed(self, model: &str) -> bool {
         if !matches!(self, Self::Meta) {
             return true;
+        }
+        if matches!(
+            model,
+            "muse-spark-1.2-contributor" | "muse-spark-1.3-contributor"
+        ) {
+            return false;
         }
         META_CHAT_PREFIXES
             .iter()
@@ -351,8 +370,8 @@ impl Vendor {
         }
         match self {
             Self::MiniMax | Self::Kimi => !self.is_own_endpoint(base_url),
-            Self::LlamaCpp { .. }
-            | Self::Xai
+            Self::LlamaCpp { .. } => !crate::is_glimmer_15(model),
+            Self::Xai
             | Self::Qwen { .. }
             | Self::Meta
             | Self::Bedrock
@@ -361,7 +380,7 @@ impl Vendor {
             | Self::LiteLlm
             | Self::Azure
             | Self::Vllm => true,
-            Self::Cerebras { .. } => false,
+            Self::MuseInference | Self::Cerebras { .. } => false,
             Self::OpenAi => {
                 !self.is_own_endpoint(base_url) || models::sees_images_by_its_name(model)
             }

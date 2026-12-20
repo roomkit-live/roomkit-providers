@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Literal
 
@@ -49,11 +53,16 @@ class Provider[C: Config](STTProvider):
     def __init__(self, model_dir: str | Path, diarizer_path: str | Path) -> None:
         self._configure(self._config(model_dir=str(model_dir), diarizer_path=str(diarizer_path)))
 
-    def _configure(self, config: Config) -> None:
+    def _configure(self, config: Config, key: str | None = None) -> None:
         _process.enter()
         _native.SttRecognizer.require(config._vendor)
         _process.start()
-        native = _native.SttRecognizer(config._vendor, config.model_dump_json())
+        settings = config.model_dump_json()
+        native = (
+            _native.SttRecognizer(config._vendor, settings)
+            if key is None
+            else _native.SttRecognizer(config._vendor, settings, key)
+        )
         self._native: _native.SttRecognizer | None = native
         self._diarization, self._segmented, self._language, self._previews = native.capabilities()
 
@@ -145,3 +154,62 @@ class EmbeddedProvider[C: Config](Provider[C]):
                 transcript_mode=transcript_mode,
             )
         )
+
+
+class StreamingProvider[C: Config](Provider[C]):
+    """A recognizer with an authenticated, duplex audio stream."""
+
+    def __init__(self, config: C) -> None:
+        if not isinstance(config, self._config):
+            raise TypeError("expected this recognizer's configuration")
+        self._configure(config, getattr(config, config._key).get_secret_value())
+        self._streaming, self._speech_end, self._continuous = (
+            self._recognizer().streaming_capabilities()
+        )
+
+    @property
+    def supports_streaming(self) -> bool:
+        return self._streaming
+
+    @property
+    def supports_speech_end(self) -> bool:
+        return self._speech_end
+
+    @property
+    def keeps_stream_across_turns(self) -> bool:
+        return self._continuous
+
+    async def transcribe_stream(
+        self, audio_stream: AsyncIterator[AudioChunk], *, language: str | None = None
+    ) -> AsyncIterator[TranscriptionResult]:
+        _process.enter()
+        source, output = self._recognizer().stream(language)
+
+        async def upload() -> None:
+            try:
+                async for chunk in audio_stream:
+                    sent = await source.send(
+                        chunk.data, chunk.sample_rate, chunk.channels, chunk.format, chunk.is_final
+                    )
+                    if not sent or chunk.is_final:
+                        return
+                await source.send(b"", 16000, 1, "pcm_s16le", True)
+            except BaseException:
+                output.close()
+                raise
+
+        task = asyncio.create_task(upload())
+        try:
+            while True:
+                with failing_as_roomkit():
+                    batch = await output.next()
+                if batch is None:
+                    break
+                for event in json.loads(batch):
+                    segments = [SpeakerSegment(*s) for s in event.pop("segments")]
+                    yield TranscriptionResult(**event, segments=segments)
+        finally:
+            output.close()
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task

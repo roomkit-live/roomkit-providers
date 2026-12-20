@@ -1,15 +1,115 @@
 # Meta Muse providers
 
-Use one Meta Model API key for conversation, image generation and editing, speech recognition and speech-to-speech calls. Set `META_API_KEY` for the examples.
+Use one Meta Model API key for hosted models. Local Glimmer runs without a key. Set `META_API_KEY` for the examples.
 
 | RoomKit provider | What it does |
 | --- | --- |
 | `Meta`, `MetaConfig` | Stream chat, read an image, call tools and set reasoning effort with Muse Ember, Spark or Wonder. |
+| `MuseInference`, `MuseInferenceConfig` | Talk to a local Glimmer 1.5 deployment. |
+| `MetaMedia` | Create and resume video jobs, stream answers about media and read SAM 3.1 tokens. |
 | `MetaImage`, `MetaImageConfig` | Generate an image with Muse Image or edit one by passing reference images. |
 | `MetaSttProvider`, `MetaSttConfig` | Transcribe a recording or live audio and attribute speech to speakers. |
 | `MetaRealtimeProvider`, `MetaRealtimeConfig` | Stream microphone audio, spoken answers and both transcripts with Muse Realtime Voice. |
 
 The chat and image types are re-exports of the existing OpenAI-compatible implementations.
+
+## Model selection
+
+The provider defaults remain `muse-spark-1.3` and `muse-image-1.0`.
+Use [Ember 1.1](https://dev.meta.ai/docs/muse-ember) explicitly for the new
+rate at all context lengths. [Meta's pricing](https://dev.meta.ai/docs/pricing-rate-limits)
+lists $0.07 input, $0.002 cached input and $0.35 output per million tokens.
+The retired Spark 1.2 and 1.3 Contributor IDs are excluded from discovery.
+
+```python
+import os
+from roomkit_providers.llm.meta import Meta, MetaConfig
+from roomkit_providers.image.meta import MetaImage, MetaImageConfig
+
+key = os.environ["META_API_KEY"]
+chat = Meta(MetaConfig(api_key=key, model="muse-ember-1.1", reasoning_effort="low"))
+images = MetaImage(MetaImageConfig(api_key=key, model="muse-image-2.0"))
+```
+
+[Muse Image 2.0](https://dev.meta.ai/docs/muse-image) accepts `auto` or exact
+dimensions such as `1281x721`. The ratio must be between 1:4 and 4:1. Each side
+rounds up to a multiple of 16 for checking the 262,144 to 4,608,000 pixel budget.
+A request accepts up to ten images and ten references. Edit by passing
+`AIImagePart(url="meta-file://file-abc123")`, a public image URL or inline data.
+The file must already exist in Meta's Files API. Select PNG, JPEG or WebP.
+Tools, reasoning and moderation controls apply only to Image 1.0.
+
+## Local Glimmer 1.5
+
+Start [Muse Inference](https://dev.meta.ai/docs/muse-glimmer/muse-inference)
+separately. Set `model` to the identifier from `/v1/models` if you changed it.
+
+```python
+from roomkit.providers.ai import AIContext, AIMessage
+from roomkit_providers.llm.muse_inference import MuseInference, MuseInferenceConfig
+
+async def ask():
+    provider = MuseInference(MuseInferenceConfig())
+    try:
+        context = AIContext(messages=[AIMessage(role="user", content="Bonjour")], temperature=1.0)
+        return await provider.generate(context)
+    finally:
+        await provider.close()
+```
+
+The default address is `http://127.0.0.1:8000/v1`. The client sends `top_p=0.95`
+and `top_k=64`. Select `low` (default), `medium`, `high` or `xhigh` even with
+tools. Disabling thinking maps to `low`. Enable `vision=True` only with a
+vision checkpoint and supply inline image data. Structured JSON schemas are
+unsupported. [Meta's settings](https://dev.meta.ai/docs/muse-glimmer/settings)
+recommend temperature 1.0. The caller controls temperature.
+
+For the [official GGUF](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF),
+the managed llama.cpp provider selects [b13489](https://github.com/ggml-org/llama.cpp/releases/tag/b13489)
+when the repository or filename contains `Glimmer-1.5`. Pass `--mmproj` and the
+matching projector path in `extra_args` for vision. An explicit `binary` takes
+precedence. For Intel Macs this release needs a user-supplied build.
+
+## Video jobs and multimodal Responses
+
+`MetaMedia` implements `VideoGenerationProvider` in both languages. The
+interface lives in `roomkit_providers.media` and `roomkit_providers_client::video`.
+[Muse Video 2](https://dev.meta.ai/docs/muse-video) accepts 4 to 30 whole seconds
+at 720p, with up to 20 image, five video and five audio references. Use
+`previous_video={"video_id": saved_id}` for a continuation. Check the source
+clips against Meta's frame rate, dimensions and total duration limits before submission.
+
+```python
+from roomkit_providers.media import VideoRequest
+from roomkit_providers.media.meta import MetaMedia, MetaMediaConfig
+
+async def render(key, save_id, saved_id=None):
+    client = MetaMedia(MetaMediaConfig(api_key=key))
+    try:
+        if saved_id is None:
+            job = await client.create(VideoRequest(prompt="A sailboat crosses a lake"))
+            saved_id = job.id
+            await save_id(saved_id)
+        job = await client.wait(saved_id, interval=15, timeout_s=1800)
+        if job.status == "failed":
+            return job.error
+        return await client.download(job.id)
+    finally:
+        await client.close()
+```
+
+Only `create` starts a billable job. A timeout or cancellation stops local
+polling. Resume with `get` or `wait` on the stored id. If the original POST
+lost its reply, check the project's video list before submitting again.
+Downloads require an MP4 and are bounded to 256 MiB.
+
+Use `client.stream("Summarize", [{"file": "file-abc123"}])` for an uploaded PDF.
+Each [media input](https://dev.meta.ai/docs/media-understanding) names one source.
+Use `image_url`, `video_url`, `audio_url` (inline data only), `image_file`,
+`video_file` or `audio_file`. For [SAM 3.1](https://dev.meta.ai/docs/sam/segmenting),
+pass `model="sam-3.1"`, one concept and one image URL, video URL or video file id.
+The stream preserves raw frame, box and mask tokens. Collect the deltas in order
+before decoding masks. Zero matches is a successful empty stream.
 
 ## Muse Realtime Voice
 
@@ -51,6 +151,10 @@ fills microphone pauses with silence. Native VAD waits 600 ms by default,
 adjustable in 200 ms steps from 200 to 1,000. With local VAD, the channel
 signals each turn end and the provider commits the audio. On interruption,
 RoomKit clears playback and Muse trims the interrupted turn.
+
+`preseeded_history` supplies earlier user, assistant or developer turns as
+ordered role/text pairs. In `RESPONSES` mode, `responses_instructions` goes
+to the hosted reasoning model. `delegation_instructions` remains separate.
 
 Settings are fixed when connecting. Start a new session to change the voice
 or tool declarations. Text injections use developer instructions. User and
@@ -102,7 +206,11 @@ The conversation defaults to Muse Ember with minimal reasoning effort. Optionall
 
 `MetaSttProvider` implements RoomKit's `SttProvider` for the Meta Model API.
 The default model is `muse-voice-transcribe-1.0`. Live audio uses the realtime
-WebSocket. Finished clips use the WAV upload endpoint.
+WebSocket. Finished clips use the WAV upload endpoint. In Python, import
+`MetaSttConfig` and `MetaSttProvider` from `roomkit_providers.stt.meta`.
+Set `language_bias=["French"]` and choose `ENDPOINTING`, `PUSH_TO_TALK` or
+`DIARIZATION`. Pass an `AudioChunk` to `transcribe` or an asynchronous
+iterator of chunks to `transcribe_stream`. Call `await provider.close()` after use.
 
 ## Try two speakers on one microphone
 

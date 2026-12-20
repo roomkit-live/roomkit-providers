@@ -63,6 +63,10 @@ impl Vendor {
                 clear_thinking,
             } => cerebras(entry, request, configured, reasoning_format, clear_thinking),
             Self::Qwen { enable_thinking } => qwen(request, enable_thinking),
+            Self::MuseInference => Sampling {
+                effort: floored_effort(request, configured, Some("low")).map(str::to_owned),
+                extra: Metadata::new(),
+            },
             Self::Meta => Sampling {
                 effort: floored_effort(request, configured, Some(META_FLOOR)).map(str::to_owned),
                 extra: Metadata::new(),

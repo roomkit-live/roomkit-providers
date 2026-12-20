@@ -229,7 +229,7 @@ impl OpenAi {
             tried_again: tried_again!("roomkit::providers::openai"),
         };
         let client = match vendor {
-            Vendor::LlamaCpp { .. } => Client::direct(settings),
+            Vendor::MuseInference | Vendor::LlamaCpp { .. } => Client::direct(settings),
             Vendor::OpenAi
             | Vendor::Kimi
             | Vendor::MiniMax

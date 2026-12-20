@@ -29,6 +29,7 @@ mod http;
 mod http_vendor;
 mod image;
 mod image_vendor;
+mod media;
 mod messenger;
 mod messenger_vendor;
 mod model_library;
@@ -76,7 +77,9 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<stream::PythonStream>()?;
     tokens::install(module)?;
     module.add_class::<classifier::PythonClassifier>()?;
+    module.add_class::<media::Media>()?;
     module.add_class::<stt::SttRecognizer>()?;
+    module.add_class::<stt::SttInput>()?;
     vision::register(module)?;
     module.add_class::<realtime::Provider>()?;
     module.add_class::<realtime::Session>()?;

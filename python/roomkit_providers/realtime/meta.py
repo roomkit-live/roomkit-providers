@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 
 from ._config import Config
 from ._provider import Provider
@@ -21,7 +21,21 @@ class MetaRealtimeConfig(Config, vendor="meta"):
     delegation: Literal["DISABLED", "CLIENT", "RESPONSES"] = "DISABLED"
     delegation_instructions: str | None = Field(default=None, repr=False)
     responses_model: str = "muse-ember-1.1"
+    responses_instructions: str | None = Field(default=None, repr=False)
+    preseeded_history: list[dict[str, str]] = Field(default_factory=list, repr=False)
     web_search: bool = False
+
+    @field_validator("preseeded_history")
+    @classmethod
+    def _history(cls, value: list[dict[str, str]]) -> list[dict[str, str]]:
+        for turn in value:
+            if (
+                set(turn) != {"role", "text"}
+                or turn["role"] not in {"user", "assistant", "developer"}
+                or not turn["text"].strip()
+            ):
+                raise ValueError("each prior turn requires a valid role and nonempty text")
+        return value
 
 
 class MetaRealtimeProvider(Provider[MetaRealtimeConfig], config=MetaRealtimeConfig):

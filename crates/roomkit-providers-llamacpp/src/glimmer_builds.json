@@ -1,0 +1,91 @@
+{
+  "build": "b13489",
+  "variants": {
+    "linux-x64-cpu": [
+      [
+        "llama-b13489-bin-ubuntu-x64.tar.gz",
+        "80644bc12ebec962006cc863ffa85656ea457238023c82dc5a9a810970e72584"
+      ]
+    ],
+    "linux-x64-cuda-12": [
+      [
+        "llama-b13489-bin-ubuntu-cuda-12.8-x64.tar.gz",
+        "fd516abf3b9074d71195a0f6c920f7b2649a1aebcbc7e4a7c2cf6d7389d00dfe"
+      ],
+      [
+        "cudart-llama-b13489-bin-ubuntu-cuda-12.8-x64.tar.gz",
+        "9d438ae3f734860ef512a60695941c4094c5822a3f393c43c159011cd8bf67d6"
+      ]
+    ],
+    "linux-x64-cuda-13": [
+      [
+        "llama-b13489-bin-ubuntu-cuda-13.5-x64.tar.gz",
+        "80f0abc7ec1fe82a02ebff3a8ae2fa9aac114562f1a86003c28c80bc4a249d4e"
+      ],
+      [
+        "cudart-llama-b13489-bin-ubuntu-cuda-13.5-x64.tar.gz",
+        "4767ac8f307aa58fc5785ae45d500acbe4b73d2a95ece661ccca85496b8de176"
+      ]
+    ],
+    "linux-x64-vulkan": [
+      [
+        "llama-b13489-bin-ubuntu-vulkan-x64.tar.gz",
+        "273b092ba7299bb968ffe004798f441852861f528af8000c79830cde172c7714"
+      ]
+    ],
+    "linux-arm64-cpu": [
+      [
+        "llama-b13489-bin-ubuntu-arm64.tar.gz",
+        "d1112d37e5e2d39cfd388bf035539dbcb1289a05ab3c79e144a7edcadf8876df"
+      ]
+    ],
+    "linux-arm64-cuda-13": [
+      [
+        "llama-b13489-bin-ubuntu-cuda-13.5-arm64.tar.gz",
+        "1a125829df41146b169c491c5dcd9042af08946028b2a90bf67bcacefbed370c"
+      ],
+      [
+        "cudart-llama-b13489-bin-ubuntu-cuda-13.5-arm64.tar.gz",
+        "de68363e73cb1d6c5b1d86ca61ceedc9ffd269448a82f6de96300a4309259dc7"
+      ]
+    ],
+    "macos-arm64": [
+      [
+        "llama-b13489-bin-macos-arm64.tar.gz",
+        "c0693550a7d4fb29dea809dbc8ff76a7b3ea582229b7c1f16d79e354eead0649"
+      ]
+    ],
+    "windows-x64-cpu": [
+      [
+        "llama-b13489-bin-win-cpu-x64.zip",
+        "1ab2ff207bf1edd28c5703a7a006075deb8a50667a0bc90b6472772863bfa8a2"
+      ]
+    ],
+    "windows-x64-cuda-12": [
+      [
+        "llama-b13489-bin-win-cuda-12.4-x64.zip",
+        "9b5fdb49b571acef613ba2bbb1db9afb2a803bbfcec23a2272cfdf360063feb0"
+      ],
+      [
+        "cudart-llama-bin-win-cuda-12.4-x64.zip",
+        "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"
+      ]
+    ],
+    "windows-x64-cuda-13": [
+      [
+        "llama-b13489-bin-win-cuda-13.5-x64.zip",
+        "cc709e3456156fa67d951a5b745989fd89dfa738ffdaa4fdadba1c80bbf4375f"
+      ],
+      [
+        "cudart-llama-bin-win-cuda-13.5-x64.zip",
+        "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba"
+      ]
+    ],
+    "windows-arm64-cpu": [
+      [
+        "llama-b13489-bin-win-cpu-arm64.zip",
+        "13ae617297a808b94361c0878f76c542adebdfa22db366c0f30ee29c3192d215"
+      ]
+    ]
+  }
+}

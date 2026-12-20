@@ -39,6 +39,9 @@ pub struct MetaImageConfig {
     /// The encoding every request asks (`png`, `jpeg`, `webp`).
     #[serde(default, deserialize_with = "output_format")]
     pub output_format: Option<String>,
+    /// Stable, pseudonymous identifier of the end user, up to 64 characters.
+    #[serde(default)]
+    pub safety_identifier: Option<String>,
     /// How long an answer may take: two minutes unless given.
     #[serde(default = "two_minutes", deserialize_with = "seconds")]
     pub timeout: Duration,
@@ -118,6 +121,7 @@ impl MetaImageConfig {
             reasoning_strength: None,
             moderation: None,
             output_format: None,
+            safety_identifier: None,
             timeout: two_minutes(),
             connect_timeout: five_seconds(),
         }

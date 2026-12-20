@@ -1,8 +1,20 @@
 //! Meta Muse providers for conversation, images, speech recognition and realtime voice.
 //! Voice Transcribe and Realtime Voice use separate WebSocket protocols.
 pub mod realtime;
-pub use realtime::{MetaDelegation, MetaRealtimeConfig, MetaRealtimeProvider};
-pub use roomkit_providers_openai::{Meta, MetaConfig, MetaImage, MetaImageConfig};
+pub use realtime::{
+    MetaDelegation, MetaHistoryRole, MetaHistoryTurn, MetaRealtimeConfig, MetaRealtimeProvider,
+};
+pub use roomkit_providers_openai::{
+    Meta, MetaConfig, MetaImage, MetaImageConfig, MuseInference, MuseInferenceConfig,
+};
+
+mod media;
+mod responses;
+mod video;
+pub use media::MetaMedia;
+pub use responses::MediaInput;
+pub use roomkit_providers_client::video::{VideoGenerationProvider, VideoJob, VideoStatus};
+pub use video::{MetaVideoJob, MetaVideoRequest, VideoReference};
 
 mod audio;
 mod batch;
@@ -54,7 +66,8 @@ fn loopback(url: &url::Url) -> bool {
     })
 }
 /// How Meta delimits turns and whether finals carry speaker labels.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum MetaSttMode {
     #[default]
     /// Let the service detect the end of each utterance.
@@ -74,9 +87,11 @@ impl MetaSttMode {
     }
 }
 /// Language hints use Meta's names (for instance `French`).
-#[derive(Clone)]
+#[derive(Clone, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MetaSttConfig {
     /// API credential sent only to the configured endpoints.
+    #[serde(skip)]
     pub api_key: String,
     /// Meta Voice Transcribe model ID.
     pub model: String,

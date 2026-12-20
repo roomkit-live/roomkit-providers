@@ -155,7 +155,10 @@ class MuseTests(IsolatedAsyncioTestCase):
             MetaRealtimeProvider(MetaRealtimeConfig(api_key=KEY, web_search=True))
 
     async def test_client_delegation_uses_partials_before_a_late_final(self):
-        async with peer("CLIENT", delegation_instructions="Check orders") as (p, connections):
+        history = [{"role": "user", "text": "Order #123"}]
+        async with peer(
+            "CLIENT", delegation_instructions="Check orders", preseeded_history=history
+        ) as (p, connections):
             self.assertTrue(p.supports_integrator_delegation)
             self.assertFalse(p.supports_tools)
             backend = Backend()
@@ -179,6 +182,7 @@ class MuseTests(IsolatedAsyncioTestCase):
                     hello = json.loads(await ws.recv())
                     self.assertEqual(hello["authorization"], {"access_token": KEY})
                     self.assertEqual(hello["session"]["delegation"], {"type": "CLIENT"})
+                    self.assertEqual(hello["session"]["preseeded_history"], history)
                     self.assertEqual(hello["session"]["delegation_instructions"], "Check orders")
                     self.assertFalse(start.done())
                     await emit(ws, "session.created", session={"id": "remote"})
@@ -310,7 +314,10 @@ class MuseTests(IsolatedAsyncioTestCase):
             await p.disconnect(new)
 
     async def test_hosted_call_and_cancellation(self):
-        async with peer("RESPONSES", web_search=True) as (p, connections):
+        async with peer("RESPONSES", web_search=True, responses_instructions="Check orders") as (
+            p,
+            connections,
+        ):
             self.assertFalse(p.supports_integrator_delegation)
             self.assertTrue(p.supports_tools)
             session = VoiceSession("s", "room", "person", "voice")
@@ -325,6 +332,7 @@ class MuseTests(IsolatedAsyncioTestCase):
                 ws = await connections.get()
                 hello = json.loads(await ws.recv())
                 hosted = hello["session"]["delegation"]["responses"]
+                self.assertEqual(hosted["instructions"], "Check orders")
                 self.assertEqual(hosted["model"], "muse-ember-1.1")
                 self.assertEqual(hosted["tools"][1], {"type": "web_search"})
                 await emit(ws, "session.created", session={"id": "remote"})

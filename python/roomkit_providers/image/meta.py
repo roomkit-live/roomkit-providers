@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 
 from ._config import Config
 from ._provider import Provider
@@ -38,6 +38,7 @@ class MetaImageConfig(Config, vendor="meta", stands_for="roomkit.providers.meta.
         reasoning_strength: How many refinement passes every request asks.
         moderation: The moderation every request asks.
         output_format: The encoding every request asks.
+        safety_identifier: Pseudonymous identifier of the end user.
         timeout: The time, in seconds, an answer may take.
         connect_timeout: The time, in seconds, a connection may take.
 
@@ -51,6 +52,7 @@ class MetaImageConfig(Config, vendor="meta", stands_for="roomkit.providers.meta.
     reasoning_strength: Literal["low", "high"] | None = None
     moderation: Literal["auto", "low"] | None = None
     output_format: Literal["png", "jpeg", "webp"] | None = None
+    safety_identifier: str | None = Field(default=None, min_length=1, max_length=64, repr=False)
     timeout: float = 120.0
     connect_timeout: float = 5.0
 
@@ -75,16 +77,10 @@ else:
 
 
 class MetaImage(Provider[_Accepted], config=MetaImageConfig):
-    """Meta's Muse Image, as a RoomKit image provider: one request draws the
-    ``n`` images asked; the tools the generator may use are off unless the
-    configuration or a call's ``search_types`` asks them; a size sets the
-    ratio, ``auto`` included; reference images make an edit. The controls
-    of ``generate_with_options`` are the catalogue's: ``output_format``,
-    ``moderation``, ``thinking_level`` (``minimal`` asks ``low``) and
-    ``search_types``. A mask and a progress callback are refused.
+    """Generate or edit images in one billable request.
 
-    ``config`` is this module's ``MetaImageConfig``, or RoomKit's own, for a
-    host that moves from RoomKit's ``MetaImageProvider``. It is read once,
-    when the provider is built. A paid generation is never tried again on
-    its own.
+    With ``muse-image-2.0``, use exact dimensions, up to ten references and
+    ``output_format``. Pass a reference URL of ``meta-file://file-abc123``
+    to reuse a Files API upload. Image 1.0 keeps its ratio-based sizes,
+    reasoning, search tools and moderation settings.
     """

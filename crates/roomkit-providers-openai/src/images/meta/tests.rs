@@ -97,3 +97,62 @@ async fn an_empty_key_sends_no_bearer() {
         seen.headers
     );
 }
+
+#[test]
+fn image_two_uses_exact_dimensions_and_file_references() {
+    use roomkit_ai::{AiImagePart, image::ImageOptions};
+    let mut config = MetaImageConfig::new("key");
+    config.model = super::IMAGE_2.to_owned();
+    config.safety_identifier = Some("opaque-identifier".into());
+    let body = super::body_of(
+        &config,
+        "edit @Image1",
+        Some("1281x721"),
+        2,
+        &ImageOptions::default(),
+    )
+    .unwrap();
+    let edit = super::edited(
+        body,
+        &[
+            AiImagePart::new("meta-file://file-abc123"),
+            AiImagePart::new("https://example.org/b.png"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        edit["images"],
+        json!([{"file_id":"file-abc123"},{"image_url":"https://example.org/b.png"}])
+    );
+    assert_eq!(edit["size"], "1281x721");
+    assert_eq!(edit["safety_identifier"], "opaque-identifier");
+    assert!(!edit.contains_key("tool_enablement"));
+    assert!(!format!("{config:?}").contains("opaque-identifier"));
+    for size in [
+        "auto",
+        "512x512",
+        "497x497",
+        "2144x2144",
+        "2880x1600",
+        "1024x256",
+    ] {
+        assert!(super::size_of(size, true).is_ok(), "{size}");
+    }
+    for size in [
+        "496x496",
+        "2145x2145",
+        "2881x1600",
+        "1025x256",
+        "256x1025",
+        "4294967295x4294967295",
+    ] {
+        assert!(super::size_of(size, true).is_err(), "{size}");
+    }
+    assert!(super::size_of("16x9", false).is_ok());
+    let provider = MetaImage::new(config.clone()).unwrap();
+    assert!(provider.refuse(&ImageOptions::default(), 10, 10).is_ok());
+    assert!(provider.refuse(&ImageOptions::default(), 10, 11).is_err());
+    assert!(provider.refuse(&ImageOptions::default(), 11, 10).is_err());
+    config.tools.push("shell".into());
+    assert!(super::body_of(&config, "draw", None, 1, &ImageOptions::default()).is_err());
+}

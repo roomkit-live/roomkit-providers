@@ -66,6 +66,7 @@ pub mod live;
 mod meta;
 mod minimax;
 mod models;
+mod muse_inference;
 mod names;
 mod openrouter;
 mod provider;
@@ -99,6 +100,7 @@ pub use kimi::{Kimi, KimiConfig};
 pub use litellm::{LiteLlm, LiteLlmConfig};
 pub use meta::{Meta, MetaConfig};
 pub use minimax::{MiniMax, MiniMaxConfig};
+pub use muse_inference::{MuseInference, MuseInferenceConfig, is_glimmer_15};
 pub use openrouter::{OpenRouter, OpenRouterConfig};
 pub use provider::OpenAi;
 #[cfg(feature = "replay")]
