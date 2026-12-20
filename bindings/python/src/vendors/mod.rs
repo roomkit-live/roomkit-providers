@@ -76,7 +76,7 @@ mod qwen;
 mod relay_buzz;
 mod sendgrid_email;
 mod sinch_sms;
-mod soniox;
+mod soniox_realtime;
 mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
@@ -210,7 +210,7 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
 pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<bedrock_realtime::Bedrock>(),
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
-    RealtimeEntry::of::<soniox::Soniox>(),
+    RealtimeEntry::of::<soniox_realtime::Soniox>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),
     RealtimeEntry::of::<meta_realtime::Meta>(),
 ];

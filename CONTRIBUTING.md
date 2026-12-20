@@ -305,6 +305,15 @@ its own: what a provider sends and reads stays in the provider crates.
   Adding a provider must change none of the shared files:
   `tests/python/test_generic.py` lists them and fails when one of them
   holds a vendor's name or reads the name of a class.
+- Named configuration presets are class methods that return the same
+  configuration with keyword arguments. Optional session operations belong
+  to a shared subclass such as `InteractiveProvider`. The vendor selects
+  that subclass and inherits the guarded session methods.
+- A standalone client such as the Fish turn detector or ElevenLabs media
+  client has no corresponding RoomKit provider factory. Pair its Python
+  module with its native entry in `STANDALONE_CLIENTS` in
+  `tests/python/test_generic.py`. These entries must check for a fork and
+  take their settings from the caller. Test their operations separately.
 - **What guards a provider is written once too**, so that no provider can
   leave it out: a configuration held where no frame shows it while a
   provider is built, and a `repr` that shows no secret; the key opened in

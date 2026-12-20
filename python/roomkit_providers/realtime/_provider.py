@@ -325,3 +325,17 @@ class Provider[C: Config](RealtimeVoiceProvider):
     async def close(self) -> None:
         for call in list(self._calls.values()):
             await self.disconnect(call.session)
+
+
+class InteractiveProvider[C: Config](Provider[C]):
+    """Realtime sessions that accept application state and user interface events."""
+
+    async def set_state(self, session: VoiceSession, name: str, content: str | None) -> None:
+        """Replace a named piece of application state, or clear it with None."""
+        await self.reconfigure(
+            session, provider_config={"state": {"name": name, "content": content}}
+        )
+
+    async def user_event(self, session: VoiceSession, content: str) -> None:
+        """Inform the model of a click or other user-initiated action."""
+        await self.reconfigure(session, provider_config={"user_event": content})

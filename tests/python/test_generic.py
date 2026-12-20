@@ -215,11 +215,16 @@ READ_BY_ROOMKIT_S_COPY = "python/roomkit_providers/buzz/_url_refusal.py: __name_
 
 # The two classes a vendor's own derive from, each by the shared module that
 # defines it, and the keywords each takes in a class statement.
-STT_PROVIDERS = {"WorkerProvider", "EmbeddedProvider", "StreamingProvider"}
+SPECIALIZED_PROVIDERS = {
+    "WorkerProvider": "stt",
+    "EmbeddedProvider": "stt",
+    "StreamingProvider": "stt",
+    "InteractiveProvider": "realtime",
+}
 SHARED_CLASSES = {
     "Config": "_config",
     "Provider": "_provider",
-    **dict.fromkeys(STT_PROVIDERS, "_provider"),
+    **dict.fromkeys(SPECIALIZED_PROVIDERS, "_provider"),
     "LocalModel": "_provider",
     "ManagedModel": "_provider",
     "ManagedServer": "_provider",
@@ -303,6 +308,14 @@ def kinds() -> list[Path]:
 LANGUAGE_MODELS = "llm"
 
 
+# These standalone clients expose operations outside the RoomKit provider
+# contracts. Each has a dedicated native entry and no vendor factory.
+STANDALONE_CLIENTS = {
+    PACKAGE / "realtime/fish_atd.py": BINDING / "fish_atd.rs",
+    PACKAGE / "elevenlabs.py": BINDING / "elevenlabs.rs",
+}
+
+
 def package_modules() -> dict[str, Path]:
     """The vendors' modules of the package, by vendor as the binding names
     it: the public modules of each kind."""
@@ -312,7 +325,7 @@ def package_modules() -> dict[str, Path]:
         if module.parent.name == LANGUAGE_MODELS
         else f"{module.stem}_{module.parent.name}": module
         for module in modules
-        if not module.name.startswith("_")
+        if not module.name.startswith("_") and module not in STANDALONE_CLIENTS
     }
 
 
@@ -344,6 +357,8 @@ def vendors() -> set[str]:
 def found_shared() -> set[str]:
     """Every file of the package and of the binding that is no vendor's."""
     own = {*package_modules().values(), *binding_modules().values(), ROOT / VENDOR_LIST}
+    own.update(STANDALONE_CLIENTS)
+    own.update(STANDALONE_CLIENTS.values())
     package = [*PACKAGE.rglob("*.py"), *PACKAGE.rglob("*.pyi")]
     found = [path for path in [*package, *BINDING.rglob("*.rs")] if path not in own]
     return {str(path.relative_to(ROOT)) for path in found}
@@ -446,6 +461,28 @@ def _is_a_member_s_rule(node: ast.AST) -> bool:
     return sorted(decorators) in (["classmethod", "field_validator"], ["model_validator"])
 
 
+def _is_preset(node: ast.AST) -> bool:
+    """A named constructor only selects keyword values for the same configuration."""
+    if not isinstance(node, ast.FunctionDef) or node.name.startswith("_"):
+        return False
+    if [ast.unparse(d) for d in node.decorator_list] != ["classmethod"]:
+        return False
+    if not node.args.args or node.args.args[0].arg != "cls":
+        return False
+    body = [part for part in node.body if not _is_docstring(part)]
+    if len(body) != 1 or not isinstance(body[0], ast.Return):
+        return False
+    call = body[0].value
+    if not isinstance(call, ast.Call) or ast.unparse(call.func) != "cls" or call.args:
+        return False
+    return all(kw.arg is not None for kw in call.keywords) and all(
+        ast.unparse(child.func) in {"SecretStr", "isinstance"}
+        for kw in call.keywords
+        for child in ast.walk(kw.value)
+        if isinstance(child, ast.Call)
+    )
+
+
 def imported_beyond_the_list(tree: ast.AST, *, classifiers: bool = False) -> list[str]:
     """What `tree`, a vendor's module, imports that it may not, wherever
     the import is written. A module imported whole is a handle on all it
@@ -505,7 +542,7 @@ def kind_of(node: ast.ClassDef) -> str | None:
     # its provider.
     if not managed and isinstance(over, ast.Name) and over.id in SOURCES:
         return "provider" if keywords == OF_A_PROVIDER else None
-    if not managed and isinstance(over, ast.Name) and over.id in STT_PROVIDERS:
+    if not managed and isinstance(over, ast.Name) and over.id in SPECIALIZED_PROVIDERS:
         return "provider" if keywords == OF_A_PROVIDER else None
     if isinstance(over, ast.Name) and over.id == "Provider":
         stated = OF_A_PROVIDER <= keywords <= OF_A_PROVIDER | OF_A_KIND_S_PROVIDER
@@ -634,7 +671,7 @@ def taken_from_the_shared_class(tree: ast.Module, defined: dict[str, set[str]]) 
         for base in node.bases:
             over = base.value if isinstance(base, ast.Subscript) else base
             shared = defined.get(getattr(over, "id", ""), set())
-            if isinstance(over, ast.Name) and over.id in STT_PROVIDERS:
+            if isinstance(over, ast.Name) and over.id in SPECIALIZED_PROVIDERS:
                 shared = shared | defined["Provider"]
             taken += [f"{node.name}.{name}" for name in sorted(defined_in(node) & shared)]
     return taken
@@ -654,6 +691,19 @@ class GenericTests(unittest.TestCase):
         # module's name too.
         alone = {"acme_image": PACKAGE / "image/acme.py"}
         self.assertIn("acme", names_of(alone, {"acme_image": BINDING / "vendors/acme_image.rs"}))
+
+    def test_standalone_clients_are_not_vendor_factories(self) -> None:
+        for module, binding in STANDALONE_CLIENTS.items():
+            with self.subTest(module=module.name):
+                tree = ast.parse(module.read_text(encoding="utf-8"))
+                classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
+                self.assertTrue(classes)
+                for node in classes:
+                    self.assertFalse(node.bases or node.keywords)
+                native = binding.read_text(encoding="utf-8")
+                self.assertNotIn("Vendor for", native)
+                self.assertEqual(reading_the_environment(native), [])
+                self.assertIn("fork::ensure_unforked()?", native)
 
     def test_what_is_shared_is_every_file_that_is_no_vendor_s(self) -> None:
         self.assertEqual(found_shared(), SHARED_MODULES)
@@ -781,11 +831,13 @@ class GenericTests(unittest.TestCase):
                     for base in node.bases
                     if isinstance(base, ast.Subscript)
                     and isinstance(base.value, ast.Name)
-                    and base.value.id in STT_PROVIDERS
+                    and base.value.id in SPECIALIZED_PROVIDERS
                 }
                 if specialized:
-                    self.assertEqual(module.parent.name, "stt")
                     self.assertEqual(len(specialized), 1)
+                    self.assertEqual(
+                        module.parent.name, SPECIALIZED_PROVIDERS[next(iter(specialized))]
+                    )
                 provider = next(iter(specialized), "Provider")
                 expected = {"_config.Config", f"_provider.{provider}"}
                 mixins = ("ManagedServer", "ModelLibrary")
@@ -823,8 +875,7 @@ class GenericTests(unittest.TestCase):
     def test_a_vendor_s_classes_hold_a_class_statement_s_worth(self) -> None:
         """A vendor's provider is a class statement and a docstring: it
         defines no method, so it overrides none. Its configuration states
-        its members, and the rules of a member, or of members together,
-        that RoomKit's configuration has: nothing else."""
+        its members, their validation rules and named presets."""
         for vendor, module in sorted(package_modules().items()):
             tree = ast.parse(module.read_text(encoding="utf-8"))
             classes = [node for node in tree.body if isinstance(node, ast.ClassDef)]
@@ -856,7 +907,11 @@ class GenericTests(unittest.TestCase):
                         others = [
                             getattr(part, "name", type(part).__name__)
                             for part in body
-                            if not (isinstance(part, ast.AnnAssign) or _is_a_member_s_rule(part))
+                            if not (
+                                isinstance(part, ast.AnnAssign)
+                                or _is_a_member_s_rule(part)
+                                or _is_preset(part)
+                            )
                         ]
                         self.assertEqual(others, [])
 
@@ -1001,6 +1056,14 @@ class ChecksBiteTests(unittest.TestCase):
             with self.subTest(found=found, inside="a rule"):
                 tree = self.written(RULE, f"{RULE}        {found}\n")
                 self.assertEqual(imported_beyond_the_list(tree), [found])
+
+    def test_presets_only_build_the_same_configuration(self) -> None:
+        for expression in ("Other(key=key)", "cls(**values)", "cls(key=read())", "cls(key)"):
+            with self.subTest(expression=expression):
+                function = ast.parse(f"@classmethod\ndef demo(cls, key): return {expression}")
+                self.assertFalse(_is_preset(function.body[0]))
+        preset = ast.parse("@classmethod\ndef demo(cls, key): return cls(key=SecretStr(key))")
+        self.assertTrue(_is_preset(preset.body[0]))
 
     def test_a_class_of_another_shape_is_found(self) -> None:
         others = {
