@@ -7664,6 +7664,7 @@ dependencies = [
  "roomkit",
  "roomkit-providers-client",
  "roomkit-providers-http",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.30.0",
@@ -7696,6 +7697,7 @@ version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "futures-util",
  "roomkit",
  "roomkit-ai",
  "roomkit-core",
@@ -7705,6 +7707,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite 0.30.0",
+ "tokio-util",
 ]
 
 [[package]]
@@ -7758,6 +7761,22 @@ dependencies = [
  "thiserror 2.0.21",
  "url",
  "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "roomkit-providers-inworld"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
 ]
 
 [[package]]
@@ -7916,15 +7935,20 @@ dependencies = [
 name = "roomkit-providers-mistral"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
  "reqwest 0.13.5",
  "roomkit",
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-client",
  "roomkit-providers-python-forms",
+ "roomkit-providers-speech",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-tungstenite 0.30.0",
 ]
 
 [[package]]
@@ -8205,13 +8229,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-soniox"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-realtime",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.30.0",
+]
+
+[[package]]
 name = "roomkit-providers-speech"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
+ "reqwest 0.13.5",
  "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde_json",
  "tokio",
+ "tokio-tungstenite 0.30.0",
 ]
 
 [[package]]

@@ -11,6 +11,7 @@ pub(super) struct FishAudio;
 #[derive(serde::Deserialize)]
 struct Config {
     model: String,
+    local_port: Option<u16>,
     base_url: String,
     language: Option<String>,
 }
@@ -22,8 +23,16 @@ impl RealtimeVendor for FishAudio {
     fn configure(json: &str, mut keys: Keys) -> Result<Factory, String> {
         let options: Config =
             serde_json::from_str(json).map_err(|_| "invalid Fish Audio realtime configuration")?;
-        let mut config =
-            FishAudioRealtimeConfig::new(keys.remove("api_key").flatten().unwrap_or_default());
+        let key = keys.remove("api_key").flatten().unwrap_or_default();
+        let mut config = if let Some(port) = options.local_port {
+            let local = FishAudioRealtimeConfig::local(port);
+            if !key.is_empty() || options.base_url != local.base_url {
+                return Err("use local() without credentials for Fish local".into());
+            }
+            local
+        } else {
+            FishAudioRealtimeConfig::new(key)
+        };
         config.model = options.model;
         config.base_url = options.base_url;
         config.language = options.language;

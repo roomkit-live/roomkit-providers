@@ -1,5 +1,7 @@
 """Fish Audio Realtime speech-to-speech conversations."""
 
+from typing import Self
+
 from pydantic import Field, SecretStr
 
 from ._config import Config
@@ -15,7 +17,15 @@ class FishAudioRealtimeConfig(Config, vendor="fish_audio"):
     model: str = "realtime-1-mini"
     base_url: str = Field(default="wss://api.fish.audio/v1/realtime", repr=False)
     language: str | None = None
+    local_port: int | None = Field(default=None, ge=1, le=65535)
+
+    @classmethod
+    def local(cls, port: int = 8795) -> Self:
+        """Connect to fish_duplex on loopback with 24 kHz input and output."""
+        return cls(
+            api_key=SecretStr(""), base_url=f"ws://127.0.0.1:{port}/v1/realtime", local_port=port
+        )
 
 
 class FishAudioRealtimeProvider(Provider[FishAudioRealtimeConfig], config=FishAudioRealtimeConfig):
-    """Use the hosted model with RoomKit's audio, transcript and tool callbacks."""
+    """Use a hosted or local model with RoomKit's audio, transcript and tool callbacks."""

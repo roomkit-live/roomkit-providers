@@ -64,6 +64,10 @@ impl Failure {
         Self::last(said, label, true)
     }
 
+    pub(crate) fn operation(said: &str, label: &str) -> Self {
+        Self::last(bounded(said), label, false)
+    }
+
     /// The failure of a call whose work panicked: what it did is unknown,
     /// and it is not asked again.
     pub(crate) fn panicked(label: &str) -> Self {

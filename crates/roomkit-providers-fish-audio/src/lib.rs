@@ -1,4 +1,5 @@
-//! Fish Audio Realtime speech-to-speech sessions over a single authenticated WebSocket.
+//! Fish Audio Realtime speech-to-speech sessions over a single WebSocket.
+pub mod atd;
 mod config;
 mod wire;
 
@@ -130,6 +131,11 @@ impl RealtimeVoiceProvider for FishAudioRealtimeProvider {
                 .connections
                 .get(&s)
                 .ok_or("Fish Audio is not connected")?;
+            if self.config.local
+                && (o.voice.is_some() || o.provider_config.as_ref().is_some_and(|v| !v.is_empty()))
+            {
+                return Err("Fish local voice settings are fixed by the server".into());
+            }
             let mut patch = config::patch(o, c.settings.server_vad)?;
             patch
                 .as_object_mut()

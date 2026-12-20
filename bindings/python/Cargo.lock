@@ -5991,6 +5991,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-deepgram"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "bytes",
+ "futures-util",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "roomkit-providers-discord"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -6025,11 +6042,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-elevenlabs"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "reqwest 0.13.5",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "url",
+]
+
+[[package]]
 name = "roomkit-providers-fish-audio"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "futures-util",
  "roomkit",
  "roomkit-ai",
  "roomkit-core",
@@ -6039,6 +6075,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-tungstenite",
+ "tokio-util",
 ]
 
 [[package]]
@@ -6072,6 +6109,20 @@ dependencies = [
  "thiserror 2.0.21",
  "url",
  "webpki-roots 1.0.12",
+]
+
+[[package]]
+name = "roomkit-providers-inworld"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "futures-util",
+ "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-speech",
+ "serde",
+ "serde_json",
+ "tokio-tungstenite",
 ]
 
 [[package]]
@@ -6152,13 +6203,17 @@ dependencies = [
 name = "roomkit-providers-mistral"
 version = "0.1.0-alpha.1"
 dependencies = [
+ "base64 0.22.1",
+ "futures-util",
  "reqwest 0.13.5",
  "roomkit",
  "roomkit-ai",
  "roomkit-core",
  "roomkit-providers-client",
+ "roomkit-providers-speech",
  "serde",
  "serde_json",
+ "tokio-tungstenite",
 ]
 
 [[package]]
@@ -6278,10 +6333,13 @@ dependencies = [
  "roomkit-providers-bedrock",
  "roomkit-providers-buzz",
  "roomkit-providers-client",
+ "roomkit-providers-deepgram",
  "roomkit-providers-discord",
  "roomkit-providers-elasticemail",
+ "roomkit-providers-elevenlabs",
  "roomkit-providers-fish-audio",
  "roomkit-providers-gemini",
+ "roomkit-providers-inworld",
  "roomkit-providers-jev",
  "roomkit-providers-llamacpp",
  "roomkit-providers-messenger",
@@ -6297,6 +6355,7 @@ dependencies = [
  "roomkit-providers-python-forms",
  "roomkit-providers-sendgrid",
  "roomkit-providers-sinch",
+ "roomkit-providers-soniox",
  "roomkit-providers-system-one",
  "roomkit-providers-teams",
  "roomkit-providers-telegram",
@@ -6357,12 +6416,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "roomkit-providers-soniox"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "roomkit",
+ "roomkit-ai",
+ "roomkit-providers-client",
+ "roomkit-realtime",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "roomkit-providers-speech"
 version = "0.1.0-alpha.1"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
+ "reqwest 0.13.5",
  "roomkit",
+ "roomkit-providers-client",
+ "roomkit-providers-http",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]

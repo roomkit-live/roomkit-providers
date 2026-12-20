@@ -28,6 +28,11 @@ pub trait Protocol<S: Transport = Socket>: Send + 'static {
     fn is_audio(_action: &Self::Action) -> bool {
         false
     }
+    /// Next protocol-generated write, for example a playback acknowledgement.
+    /// A fresh deadline is read after each frame, command or callback.
+    fn scheduled(&self) -> Option<(tokio::time::Instant, Self::Action)> {
+        None
+    }
     /// A frame to send for each missing interval of microphone audio.
     /// The timer starts after setup and resets on every microphone write.
     fn silence(&self) -> Option<(Duration, Value)> {

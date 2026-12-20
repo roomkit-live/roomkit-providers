@@ -7,7 +7,7 @@ use futures_util::{
 };
 pub use phrases::{has_speech, phrases};
 use roomkit::{ChannelError, voice::AudioChunk};
-pub use wav::{collect_wav, collect_wav_bounded};
+pub use wav::{collect_wav, collect_wav_bounded, pcm_wav};
 
 /// Fallible stream of audio frames.
 pub type Audio<'a> = BoxStream<'a, Result<AudioChunk, ChannelError>>;
@@ -32,3 +32,6 @@ pub fn finish_audio(audio: Audio<'_>, rate: u32) -> Audio<'_> {
     })
     .boxed()
 }
+
+#[cfg(feature = "remote")]
+pub mod remote;

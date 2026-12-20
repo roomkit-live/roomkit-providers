@@ -41,3 +41,6 @@ pub use provider::Mistral;
 #[cfg(feature = "replay")]
 #[doc(hidden)]
 pub use provider::ReplayWaits;
+
+mod voxtral;
+pub use voxtral::{VoxtralSTTConfig, VoxtralSTTProvider, VoxtralTTSConfig, VoxtralTTSProvider};

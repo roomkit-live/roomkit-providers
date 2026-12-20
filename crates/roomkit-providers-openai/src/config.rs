@@ -237,6 +237,15 @@ impl OpenAiConfig {
         }
     }
 
+    /// Use the `AssemblyAI` LLM Gateway for Gemma 4 31B.
+    pub fn assemblyai_gemma(api_key: impl Into<String>) -> Self {
+        Self {
+            base_url: Some("https://llm-gateway.assemblyai.com/v1".into()),
+            include_stream_usage: false,
+            ..Self::new(api_key, "assemblyai-gemma-4-31b")
+        }
+    }
+
     /// Whether the token bound goes as `max_completion_tokens`: the switch
     /// when set, else Python's profile of a modern model on `OpenAI`'s own
     /// endpoint (`OpenAIConfig.model_post_init`).

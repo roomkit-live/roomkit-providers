@@ -1,5 +1,7 @@
 //! ElevenLabs text-to-speech for RoomKit (RFC §12.2 and §12.2.2).
 mod catalog;
+mod operations;
+pub use operations::ElevenLabsOperation;
 mod config;
 mod stitching;
 mod streaming;

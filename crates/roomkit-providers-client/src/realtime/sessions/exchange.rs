@@ -13,6 +13,15 @@ use tokio::time::{Instant, Interval, timeout_at};
 // unread audio. Limit the wait for a free slot, not the duration of a tool.
 const CALLBACK_STALL: Duration = Duration::from_secs(20);
 
+async fn at_deadline<A>(scheduled: Option<(Instant, A)>) -> A {
+    if let Some((deadline, action)) = scheduled {
+        tokio::time::sleep_until(deadline).await;
+        action
+    } else {
+        std::future::pending().await
+    }
+}
+
 // Apply backpressure before reading another frame. A callback can still write
 // a tool result or stop the session while the event queue is full.
 pub(super) async fn converse<S: Transport, P: Protocol<S>>(
@@ -34,6 +43,9 @@ pub(super) async fn converse<S: Transport, P: Protocol<S>>(
         let connected = !recovery.under_way();
         // Why the socket is lost, with the vendor's close code.
         let lost: Option<(Option<u16>, roomkit::ChannelError)> = tokio::select! {
+            action = at_deadline(protocol.scheduled()), if connected => {
+                protocol.write(socket, action).await.err().map(|error| (None, error))
+            }
             command = commands.recv() => {
                 let Some(command) = command else { return Ok(()); };
                 let timer = silence.as_mut().map(|(timer, _)| timer);
@@ -75,10 +87,7 @@ pub(super) async fn converse<S: Transport, P: Protocol<S>>(
                             timer.reset();
                         }
                         session.set_state(VoiceSessionState::Active)?;
-                        resend(socket, protocol, &mut recovery)
-                            .await
-                            .err()
-                            .map(|error| (None, error))
+                        resend(socket, protocol, &mut recovery).await.err().map(|err| (None, err))
                     }
                     Err(error) => {
                         // The previous socket was cut before this attempt. A failed

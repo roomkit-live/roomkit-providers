@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 #[derive(Clone)]
 pub struct FishAudioRealtimeConfig {
     pub(crate) api_key: String,
+    pub(crate) local: bool,
     /// Model negotiated during the WebSocket upgrade.
     pub model: String,
     /// WebSocket endpoint without a model query parameter.
@@ -30,14 +31,40 @@ impl FishAudioRealtimeConfig {
     pub fn new(api_key: impl Into<String>) -> Self {
         Self {
             api_key: api_key.into(),
+            local: false,
             model: "realtime-1-mini".into(),
             base_url: "wss://api.fish.audio/v1/realtime".into(),
             language: None,
         }
     }
 
+    /// Use the open-weight `fish_duplex` server on loopback without credentials.
+    /// It expects 24 kHz PCM in both directions and automatic turns.
+    pub fn local(port: u16) -> Self {
+        Self {
+            local: true,
+            base_url: format!("ws://127.0.0.1:{port}/v1/realtime"),
+            ..Self::new("")
+        }
+    }
+
     pub(crate) fn url(&self) -> Result<String> {
         let mut url = websocket_url(&self.base_url, "Fish Audio")?;
+        if self.local {
+            if url.scheme() != "ws"
+                || url.host_str() != Some("127.0.0.1")
+                || url.path() != "/v1/realtime"
+                || url.query().is_some()
+                || url.fragment().is_some()
+                || self.language.is_some()
+                || self.model != "realtime-1-mini"
+            {
+                return Err(
+                    "Fish local requires its unmodified loopback endpoint and model".into(),
+                );
+            }
+            return Ok(url.into());
+        }
         if self.api_key.trim().is_empty() || self.model.trim().is_empty() {
             return Err("Fish Audio requires an API key and model".into());
         }
@@ -127,6 +154,19 @@ fn tools(values: &[Value]) -> Result<Vec<Value>> {
 
 pub(crate) fn initial(config: &FishAudioRealtimeConfig, o: &ConnectOptions) -> Result<Value> {
     let mut settings = Settings::parse(o.provider_config.as_ref())?;
+    if config.local {
+        if !o.server_vad
+            || o.input_sample_rate != 24000
+            || o.output_sample_rate != 24000
+            || o.voice.is_some()
+            || o.provider_config.as_ref().is_some_and(|v| !v.is_empty())
+        {
+            return Err(
+                "Fish local requires automatic turns, 24 kHz PCM and server voice settings".into(),
+            );
+        }
+        settings.transcription = Some(false);
+    }
     settings.language = settings.language.or_else(|| config.language.clone());
     update(o, &settings, Some(o.server_vad))
 }

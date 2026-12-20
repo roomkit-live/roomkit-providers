@@ -94,6 +94,16 @@ class OpenAIConfig(
     scheme, its host and its port.
     """
 
+    @classmethod
+    def assemblyai_gemma(cls, api_key: SecretStr | str) -> Self:
+        """Use AssemblyAI Gemma 4 31B through its Chat Completions gateway."""
+        return cls(
+            api_key=api_key if isinstance(api_key, SecretStr) else SecretStr(api_key),
+            base_url="https://llm-gateway.assemblyai.com/v1",
+            model="assemblyai-gemma-4-31b",
+            include_stream_usage=False,
+        )
+
     api_key: SecretStr | None = None
     base_url: str | None = None
     model: str

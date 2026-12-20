@@ -30,6 +30,21 @@ pub async fn collect_wav_bounded(
         }
         pcm.extend_from_slice(&chunk.data);
     }
+    let wav = pcm_wav(&pcm, rate)?;
+    let mut audio = AudioContent::new(format!("data:audio/wav;base64,{}", STANDARD.encode(wav)))?;
+    audio.mime_type = "audio/wav".into();
+    audio.transcript = Some(text.to_owned());
+    audio.duration_seconds = Some(f64::from(u32::try_from(pcm.len())?) / (2.0 * f64::from(rate)));
+    Ok(audio)
+}
+
+/// Encode little-endian signed 16-bit mono samples as a WAV file.
+/// # Errors
+/// Fails on invalid rate, partial samples or oversized clips.
+pub fn pcm_wav(pcm: &[u8], rate: u32) -> Result<Vec<u8>, ChannelError> {
+    if !pcm.len().is_multiple_of(2) {
+        return Err("incomplete PCM16 sample".into());
+    }
     let length = u32::try_from(pcm.len())?;
     let riff = length.checked_add(36).ok_or("WAV exceeds 4 GiB")?;
     let bytes_per_sec = rate
@@ -48,12 +63,8 @@ pub async fn collect_wav_bounded(
     wav.extend(16u16.to_le_bytes());
     wav.extend(b"data");
     wav.extend(length.to_le_bytes());
-    wav.extend(pcm);
-    let mut audio = AudioContent::new(format!("data:audio/wav;base64,{}", STANDARD.encode(wav)))?;
-    audio.mime_type = "audio/wav".into();
-    audio.transcript = Some(text.to_owned());
-    audio.duration_seconds = Some(f64::from(length) / f64::from(bytes_per_sec));
-    Ok(audio)
+    wav.extend_from_slice(pcm);
+    Ok(wav)
 }
 
 #[cfg(test)]

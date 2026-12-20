@@ -60,6 +60,9 @@
     "default_message_parser",
     "parse_discord_message"
   ],
+  "roomkit_providers.elevenlabs": [
+    "ElevenLabs"
+  ],
   "roomkit_providers.email.elasticemail": [
     "ElasticEmail",
     "ElasticEmailConfig"
@@ -214,6 +217,9 @@
     "NovaSonicConfig",
     "NovaSonicProvider"
   ],
+  "roomkit_providers.realtime.fish_atd": [
+    "FishAtd"
+  ],
   "roomkit_providers.realtime.fish_audio": [
     "FishAudioRealtimeConfig",
     "FishAudioRealtimeProvider"
@@ -225,6 +231,10 @@
   "roomkit_providers.realtime.meta": [
     "MetaRealtimeConfig",
     "MetaRealtimeProvider"
+  ],
+  "roomkit_providers.realtime.soniox": [
+    "SonioxOmnioConfig",
+    "SonioxOmnioProvider"
   ],
   "roomkit_providers.sms": [
     "extract_sms_meta"
@@ -251,6 +261,14 @@
     "VoiceMeUpConfig",
     "VoiceMeUpSMS",
     "extract_voicemeup_meta"
+  ],
+  "roomkit_providers.stt.deepgram": [
+    "DeepgramSTTConfig",
+    "DeepgramSTTProvider"
+  ],
+  "roomkit_providers.stt.inworld": [
+    "InworldSTTConfig",
+    "InworldSTTProvider"
   ],
   "roomkit_providers.stt.meta": [
     "MetaSttConfig",

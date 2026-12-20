@@ -38,6 +38,7 @@ mod bot_discord;
 mod botapi_telegram;
 mod botframework_teams;
 mod cerebras;
+mod deepgram_stt;
 mod deepseek;
 mod elasticemail_email;
 mod facebook_messenger;
@@ -46,6 +47,7 @@ mod gemini;
 mod gemini_classifiers;
 mod gemini_image;
 mod gemini_realtime;
+mod inworld_stt;
 mod jev_classifiers;
 mod kimi;
 mod litellm;
@@ -74,6 +76,7 @@ mod qwen;
 mod relay_buzz;
 mod sendgrid_email;
 mod sinch_sms;
+mod soniox;
 mod system_one_classifiers;
 mod telnyx_rcs;
 mod telnyx_sms;
@@ -181,6 +184,8 @@ pub(crate) static MEDIA_VENDORS: &[super::media::Entry] =
 
 pub(crate) static STT_VENDORS: &[super::stt::SttEntry] = &[
     super::stt::SttEntry::of::<meta_stt::Meta>(),
+    super::stt::SttEntry::of::<deepgram_stt::Deepgram>(),
+    super::stt::SttEntry::of::<inworld_stt::Inworld>(),
     super::stt::SttEntry::of::<mlx_audio_stt::MlxAudio>(),
     super::stt::SttEntry::of::<parakeet_stt::Parakeet>(),
     super::stt::SttEntry::of::<transcribe_cpp_stt::TranscribeCpp>(),
@@ -205,6 +210,7 @@ pub(crate) static CLASSIFIERS: &[Entry] = &[
 pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
     RealtimeEntry::of::<bedrock_realtime::Bedrock>(),
     RealtimeEntry::of::<fish_audio_realtime::FishAudio>(),
+    RealtimeEntry::of::<soniox::Soniox>(),
     RealtimeEntry::of::<gemini_realtime::Gemini>(),
     RealtimeEntry::of::<meta_realtime::Meta>(),
 ];

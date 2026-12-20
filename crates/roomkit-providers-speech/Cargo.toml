@@ -13,8 +13,18 @@ base64.workspace = true
 futures-util.workspace = true
 roomkit.workspace = true
 
+roomkit-providers-client = { workspace = true, features = ["realtime"], optional = true }
+roomkit-providers-http = { workspace = true, optional = true }
+reqwest = { workspace = true, features = ["json", "rustls-no-provider"], optional = true }
+tokio = { workspace = true, features = ["rt", "macros", "time", "sync"], optional = true }
+tokio-tungstenite = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]
 workspace = true
+
+[features]
+remote = ["dep:roomkit-providers-client", "dep:roomkit-providers-http", "dep:reqwest", "dep:tokio", "dep:tokio-tungstenite", "dep:serde_json"]

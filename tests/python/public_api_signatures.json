@@ -131,6 +131,16 @@
   "roomkit_providers.discord.bot.parse_discord_message": {
     "__call__": ["def", "message", "channel_id", "*", "bot_user_id=None", "ignore_bots=True"]
   },
+  "roomkit_providers.elevenlabs.ElevenLabs": {
+    "__init__": ["def", "api_key"],
+    "design": ["async def", "description", "*", "text=None"],
+    "dub": ["async def", "source_url", "target_language"],
+    "dubbing_status": ["async def", "project_id", "language_id=None"],
+    "lipsync": ["async def", "video_url", "audio_url"],
+    "lipsync_status": ["async def", "lipsync_id"],
+    "save_voice": ["async def", "generated_voice_id", "name", "description"],
+    "voice_checks": ["async def", "agent_id", "*", "synthetic_voice=None", "human_voice=None"]
+  },
   "roomkit_providers.email.elasticemail.ElasticEmail": {
     "__bases__": ["bases", "roomkit.providers.email.base.EmailProvider"],
     "__init__": ["def", "config"],
@@ -633,6 +643,7 @@
   "roomkit_providers.llm.openai.OpenAIConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
     "__init__": ["def", "*", "api_key=None", "base_url=None", "model", "max_tokens=1024", "timeout=30.0", "connect_timeout=5.0", "max_retries=0", "include_stream_usage=True", "use_max_completion_tokens=False", "supports_custom_temperature=True", "reasoning_effort=None", "default_headers=None", "extra_body=None", "supports_response_schema=None", "supports_response_schema_with_tools=None", "supports_reasoning_effort_with_tools=None", "thinking_field=None", "api='chat_completions'", "token_source=None", "tool_namespace=None"],
+    "assemblyai_gemma": ["classmethod", "api_key"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.llm.openrouter.OpenRouter": {
@@ -954,9 +965,17 @@
     "supports_mid_session_reconfigure": ["property"],
     "supports_tools": ["property"]
   },
+  "roomkit_providers.realtime.fish_atd.FishAtd": {
+    "__init__": ["def", "port=9300"],
+    "audio": ["async def", "pcm"],
+    "close": ["async def"],
+    "next_tick": ["async def"],
+    "playing": ["async def", "value"]
+  },
   "roomkit_providers.realtime.fish_audio.FishAudioRealtimeConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],
-    "__init__": ["def", "*", "api_key", "model='realtime-1-mini'", "base_url='wss://api.fish.audio/v1/realtime'", "language=None"],
+    "__init__": ["def", "*", "api_key", "model='realtime-1-mini'", "base_url='wss://api.fish.audio/v1/realtime'", "language=None", "local_port=None"],
+    "local": ["classmethod", "port=8795"],
     "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.realtime.fish_audio.FishAudioRealtimeProvider": {
@@ -1044,6 +1063,38 @@
     "supports_mid_session_reconfigure": ["property"],
     "supports_tools": ["property"]
   },
+  "roomkit_providers.realtime.soniox.SonioxOmnioConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='omnio-v1'", "voice='Maya'", "base_url='wss://interactions-rt.soniox.com/v1/interactions-websocket'"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.realtime.soniox.SonioxOmnioProvider": {
+    "__bases__": ["bases", "roomkit.voice.realtime.provider.RealtimeVoiceProvider"],
+    "__init__": ["def", "config"],
+    "available_models": ["classmethod"],
+    "available_voices": ["classmethod"],
+    "close": ["async def"],
+    "connect": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "input_sample_rate=16000", "output_sample_rate=24000", "server_vad=True", "provider_config=None"],
+    "disconnect": ["async def", "session"],
+    "full_duplex": ["property"],
+    "inject_image": ["async def", "session", "image_data", "mime_type='image/png'", "*", "prompt=''", "silent=False"],
+    "inject_text": ["async def", "session", "text", "*", "role='user'", "silent=False"],
+    "interrupt": ["async def", "session"],
+    "is_responding": ["def", "session_id"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "reconfigure": ["async def", "session", "*", "system_prompt=None", "voice=None", "tools=None", "temperature=None", "provider_config=None"],
+    "send_activity_end": ["async def", "session"],
+    "send_audio": ["async def", "session", "audio"],
+    "set_state": ["async def", "session", "name", "content"],
+    "submit_delegation_output": ["async def", "session", "delegation_id", "text", "*", "spoken"],
+    "submit_tool_error": ["async def", "session", "call_id", "result"],
+    "submit_tool_result": ["async def", "session", "call_id", "result"],
+    "supports_integrator_delegation": ["property"],
+    "supports_mid_session_reconfigure": ["property"],
+    "supports_tools": ["property"],
+    "user_event": ["async def", "session", "content"]
+  },
   "roomkit_providers.sms.extract_sms_meta": {
     "__call__": ["def", "provider", "payload"]
   },
@@ -1125,6 +1176,48 @@
   },
   "roomkit_providers.sms.voicemeup.extract_voicemeup_meta": {
     "__call__": ["def", "payload"]
+  },
+  "roomkit_providers.stt.deepgram.DeepgramSTTConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model", "language=None", "keyterm=<factory>", "eot_threshold=None", "eot_timeout_ms=None", "mip_opt_out=False"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.stt.deepgram.DeepgramSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
+  },
+  "roomkit_providers.stt.inworld.InworldSTTConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "model='inworld/inworld-stt-1.5'", "language=None", "prompts=<factory>", "end_of_turn_confidence_threshold=None"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.stt.inworld.InworldSTTProvider": {
+    "__bases__": ["bases", "roomkit.voice.stt.base.STTProvider"],
+    "__init__": ["def", "config"],
+    "close": ["async def"],
+    "keeps_stream_across_turns": ["property"],
+    "open_diarization_session": ["def"],
+    "supports_batch_previews": ["property"],
+    "supports_diarization": ["property"],
+    "supports_language_override": ["property"],
+    "supports_segmented_diarization": ["property"],
+    "supports_speech_end": ["property"],
+    "supports_streaming": ["property"],
+    "transcribe": ["async def", "audio", "*", "language=None"],
+    "transcribe_stream": ["async gen def", "audio_stream", "*", "language=None"],
+    "warmup": ["async def"]
   },
   "roomkit_providers.stt.meta.MetaSttConfig": {
     "__bases__": ["bases", "pydantic.main.BaseModel"],

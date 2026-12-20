@@ -4,7 +4,9 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use roomkit::{model::Metadata, voice::VoiceSession};
 use roomkit_providers_client::{
     Secrets,
-    realtime::{Event, Protocol, Socket, dial, function_arguments, send, update_session},
+    realtime::{
+        Event, Protocol, Socket, dial_with_header, function_arguments, send, update_session,
+    },
 };
 use roomkit_realtime::TranscriptionRole::{Assistant, User};
 use serde_json::{Value, json};
@@ -21,13 +23,10 @@ pub(super) async fn open(
     update: Value,
     secrets: Secrets,
 ) -> Result<(Socket, Option<String>)> {
-    let socket = dial(
-        &url,
-        "authorization",
-        &format!("Bearer {key}"),
-        "Fish Audio",
-    )
-    .await?;
+    // Only the validated loopback constructor accepts an empty key.
+    let bearer = format!("Bearer {key}");
+    let header = (!key.is_empty()).then_some(("authorization", bearer.as_str()));
+    let socket = dial_with_header(&url, header, "Fish Audio").await?;
     update_session(
         socket,
         &update,

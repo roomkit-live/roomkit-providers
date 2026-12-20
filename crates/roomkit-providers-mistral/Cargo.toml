@@ -22,6 +22,11 @@ categories = ["api-bindings"]
 replay = ["roomkit-providers-client/replay"]
 
 [dependencies]
+roomkit-providers-speech = { path = "../roomkit-providers-speech", features = ["remote"] }
+futures-util.workspace = true
+base64.workspace = true
+tokio-tungstenite.workspace = true
+
 # RoomKit's core: what a provider is, the request it is given and what it
 # answers; and how a text from outside is fenced and a name written.
 roomkit = { workspace = true }
@@ -29,15 +34,16 @@ roomkit-ai = { workspace = true }
 roomkit-core = { workspace = true }
 # The HTTP client the provider is built on: its requests and their tries,
 # the bounds of an answer, and the one exit of its failures.
-roomkit-providers-client = { workspace = true }
+roomkit-providers-client = { workspace = true, features = ["realtime"] }
 # The URLs and the headers of a request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.
-reqwest = { workspace = true, features = ["rustls-no-provider"] }
+reqwest = { workspace = true, features = ["rustls-no-provider","multipart","json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+axum = { workspace = true, features = ["json"] }
 # The replay of the recorded cases, and the local fake of the endpoint it
 # and the other tests send to.
 roomkit-providers-client = { workspace = true, features = ["harness"] }
