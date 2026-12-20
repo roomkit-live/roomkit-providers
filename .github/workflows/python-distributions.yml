@@ -14,7 +14,7 @@ permissions:
 
 env:
   ROOMKIT_EXAMPLES_DIR: ${{ github.workspace }}/.ci-examples
-  ROOMKIT_EXAMPLES_REV: 40253d368a01f0c5c66f93c78539c12e05061d29
+  ROOMKIT_EXAMPLES_REV: 511e4f07c9c04f0f584b5daae3fafd538f1c92da
 
 jobs:
   build:

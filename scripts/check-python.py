@@ -208,8 +208,17 @@ def run_tests(python: Path, root: Path, work: Path) -> None:
 
 
 def run_examples(python: Path, root: Path, work: Path) -> None:
+    # Keep the installation under test first on sys.path. Isolated mode
+    # excludes the catalogue root, where the examples share loopback helpers.
+    launch = (
+        "import runpy, sys; "
+        "sys.path.append(sys.argv.pop(1)); "
+        "sys.argv.pop(0); "
+        "runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+    source = CATALOGUE / "python"
     for script, *arguments in EXAMPLES:
-        example = (str(python), "-I", str(CATALOGUE / "python" / script), *arguments)
+        example = (str(python), "-I", "-c", launch, str(source), str(source / script), *arguments)
         run(str(root / NO_NETWORK), *example, cwd=work)
 
 

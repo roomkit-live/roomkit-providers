@@ -10,7 +10,7 @@ permissions:
 
 env:
   ROOMKIT_EXAMPLES_DIR: ${{ github.workspace }}/.ci-examples
-  ROOMKIT_EXAMPLES_REV: f2d48c1d397f28c6bc0a2761a7a122d6827baa60
+  ROOMKIT_EXAMPLES_REV: 511e4f07c9c04f0f584b5daae3fafd538f1c92da
   CARGO_TERM_COLOR: always
 
 jobs:
