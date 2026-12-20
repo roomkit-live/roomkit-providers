@@ -19,7 +19,7 @@ on Apple Silicon. Installation includes RoomKit, NumPy for audio levels and
 the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.3.0
+python -m pip install roomkit-providers==0.3.1
 ```
 
 To build from source, run these commands from the repository root.

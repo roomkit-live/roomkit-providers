@@ -4,10 +4,15 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-20
+
 - The Mistral catalogue now resolves `mistral-large-latest` to Large 4
   for display, context length and pricing, matching the Python SDK.
 - Mistral chat preserves the status and retryability of errors sent inside
   an HTTP 200 event stream, including overloads reported with code 503.
+- The Rust workspace now requires Rust 1.94.1 or later. Amazon Bedrock
+  uses AWS SDK 1.161.0, matching the Python extension and removing the
+  indirect dependency on the unmaintained `pin-utils` crate.
 
 ## 0.3.0 — 2026-12-20
 
