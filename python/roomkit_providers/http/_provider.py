@@ -210,16 +210,19 @@ def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], InboundMessag
         the application's: check who posts to it before reading what is
         posted."""
         _process.start()
+        if not isinstance(payload, dict):
+            raise TypeError("payload must be a dict")
+        # Keep the JSON validation and an independent snapshot. Python
+        # preserves the integer precision of the original JSON document.
+        snapshot = json.loads(json.dumps(payload, allow_nan=False))
         # Only the routing fields need a native JSON round trip. Preserve
         # opaque identifiers beyond the native JSON number range (RFC §5.2).
-        envelope = {k: payload[k] for k in ("sender_id", "body", "external_id") if k in payload}
-        metadata = payload.get("metadata", {})
+        envelope = {k: snapshot[k] for k in ("sender_id", "body", "external_id") if k in snapshot}
+        metadata = snapshot.get("metadata", {})
         if not isinstance(metadata, dict):
             raise ValueError("the webhook's metadata is no object")
         read = _native.http_webhook(vendor, json.dumps(envelope), channel_id)
         message = InboundMessage.model_validate_json(read)
-        return message.model_copy(
-            update={"metadata": deepcopy(metadata), "raw_payload": deepcopy(payload)}
-        )
+        return message.model_copy(update={"metadata": deepcopy(metadata), "raw_payload": snapshot})
 
     return parse

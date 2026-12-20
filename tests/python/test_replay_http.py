@@ -68,6 +68,15 @@ class EveryWebhookIsReadAsPython(unittest.TestCase):
                 message.metadata["ids"].clear()
                 self.assertEqual(message.raw_payload["metadata"], {"ids": [number]})
 
+    def test_only_json_objects_are_accepted(self) -> None:
+        for payload in ([], "example", None, {"sender_id": "a", "metadata": {"bad": object()}}):
+            with self.subTest(payload=payload), self.assertRaises(TypeError):
+                webhook.parse_http_webhook(payload, "http")
+        with self.assertRaises(ValueError):
+            webhook.parse_http_webhook({"sender_id": "a", "metadata": []}, "http")
+        with self.assertRaises(ValueError):
+            webhook.parse_http_webhook({"sender_id": "a", "extra": float("nan")}, "http")
+
     def test_webhooks(self) -> None:
         counts, wrong = every_case(WEBHOOK, "inbound", received, WEBHOOK.webhooks)
         self.assertEqual(wrong, [])
