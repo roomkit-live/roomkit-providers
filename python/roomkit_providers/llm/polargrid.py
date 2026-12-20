@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from pydantic import Field, SecretStr
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import RegionalProvider
 
 __all__ = ["PolarGrid", "PolarGridConfig"]
 
@@ -73,7 +73,7 @@ else:
     _Accepted = PolarGridConfig
 
 
-class PolarGrid(Provider[_Accepted], config=PolarGridConfig):
+class PolarGrid(RegionalProvider[_Accepted], config=PolarGridConfig):
     """A model of a PolarGrid edge, as a RoomKit provider: the edge pinned or
     picked by the autorouter, a turn's thinking switch as
     ``enable_thinking``, read back from ``<think>`` tags, an answer bounded
@@ -89,9 +89,8 @@ class PolarGrid(Provider[_Accepted], config=PolarGridConfig):
     and the certificate authorities; and, for an empty key,
     ``POLARGRID_API_KEY``.
 
-    RoomKit's ``available_regions`` and ``connected_region`` are not here
-    yet: the Rust provider has them, and this module gives a provider's
-    contract only.
+    ``available_regions()`` returns the offline catalog. Await
+    ``connected_region()`` to read the active edge of this client.
 
     Cancelling the task that awaits a call stops its request and closes its
     connection; so does closing a stream, or leaving it unread.

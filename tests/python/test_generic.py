@@ -93,6 +93,8 @@ SHARED_MODULES = {
     "python/roomkit_providers/llm/_failure.py",
     "python/roomkit_providers/llm/_provider.py",
     "python/roomkit_providers/llm/_tokens.py",
+    "python/roomkit_providers/llm/_transport.py",
+    "bindings/python/src/transport.rs",
     "python/roomkit_providers/image/__init__.py",
     "python/roomkit_providers/image/_config.py",
     "python/roomkit_providers/image/_provider.py",
@@ -220,6 +222,8 @@ SPECIALIZED_PROVIDERS = {
     "EmbeddedProvider": "stt",
     "StreamingProvider": "stt",
     "InteractiveProvider": "realtime",
+    "HttpProvider": "llm",
+    "RegionalProvider": "llm",
 }
 SHARED_CLASSES = {
     "Config": "_config",

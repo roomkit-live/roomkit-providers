@@ -19,7 +19,7 @@ on Apple Silicon. Installation includes RoomKit, NumPy for audio levels and
 the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.3.1
+python -m pip install roomkit-providers==0.4.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -701,10 +701,15 @@ server says under `detail`, not its whole body. Beside the wire:
   given**, where RoomKit's `ValidationError` shows it, a key given as text
   included: a line ends with `[type=missing]` here, with
   `[type=missing, input_value={'api_key': '...'}, input_type=dict]` there.
-- **No `transport` parameter.** `OpenAI(config)` takes the configuration
-  alone. The provider builds its own HTTP client: a host that gave RoomKit's
-  provider a transport, to pin addresses or to answer a test, has no place
-  to give it here.
+- **Custom HTTP transport.** Pass an `httpx2.AsyncBaseTransport` as
+  `OpenAI(config, transport=transport)` to handle chat, streams and model
+  listings on the calling event loop. It receives credentials and message
+  bodies. Use only trusted transports. The client ignores proxy variables
+  and sends every redirect through the transport. A policy can raise
+  `ValueError` to refuse a request without retry. The provider closes the
+  transport on `await provider.close()`. Omit this argument for native HTTP.
+  The same option is available on Azure AI, Cerebras, DeepSeek, Kimi,
+  LiteLLM, Meta, MiniMax, OpenRouter, Qwen, vLLM and xAI.
 - **OpenAI's own configuration only.** The configuration of a provider
   derived from OpenAI's (a subclass of either `OpenAIConfig`) is refused
   with a `TypeError`: that provider's rules are not this one's.
@@ -957,9 +962,8 @@ drawn = await images.generate_with_options("an origami fox", n=2, on_progress=to
 - **A failed generation no callback failed** is raised from nothing, where
   RoomKit's is raised from its provider's own failure: its attributes and
   its attempts are RoomKit's.
-- **There is no `transport` parameter**, as for the providers of language
-  models: the provider builds its own HTTP client. Nor has `GeminiImage`
-  RoomKit's `resolve_size`: a size is translated on each request.
+- **Image clients own their HTTP connections.** They have no `transport`
+  parameter. `GeminiImage` translates the requested size on each request.
 - **Failures** are RoomKit's: a `ValueError` for a request the model cannot
   serve, refused before anything is sent; an `ImageGenerationError`, with
   every attempt and the images kept, once a request was made; a
@@ -1274,7 +1278,7 @@ await kit.process_inbound(parse_http_webhook(payload, "webhook"))
   methods run in Python, and the native provider posts what they build.
 - **The URL** must name a public destination: the configuration refuses one
   that does not when it is built, in the words of RoomKit's. There is no
-  `transport` parameter, as for the other providers: RoomKit's provider
+  `transport` parameter on this client. RoomKit's provider
   takes one a host pins the connection with, to the address checked. The
   client resolves the name again at each send (RMK-1856); a URL whose host
   is an address rules rebinding out.

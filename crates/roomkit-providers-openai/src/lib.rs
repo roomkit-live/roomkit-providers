@@ -107,6 +107,8 @@ pub use provider::OpenAi;
 #[doc(hidden)]
 pub use provider::ReplayWaits;
 pub use qwen::{Qwen, QwenConfig};
-pub use roomkit_providers_client::{TokenError, TokenFuture, TokenSource};
+pub use roomkit_providers_client::{
+    HttpTransport, HttpTransportError, HttpTransportFuture, TokenError, TokenFuture, TokenSource,
+};
 pub use vllm::{Vllm, VllmConfig};
 pub use xai::{Xai, XaiConfig};

@@ -57,6 +57,7 @@ mod exchange;
 pub mod failure;
 #[cfg(any(test, feature = "harness"))]
 pub mod harness;
+mod http_transport;
 pub mod items;
 mod key;
 pub mod multipart;
@@ -80,6 +81,7 @@ pub use self::exchange::{
     ANSWER_LIMIT, Answered, Call, Pace, USER_AGENT, Wait, configured_header, is_json,
 };
 pub use self::failure::{Cut, Exit, Failure, Secrets, Transport};
+pub use self::http_transport::{HttpTransport, HttpTransportError, HttpTransportFuture};
 pub use self::key::request_api_key;
 pub use self::object_only::ObjectOnly;
 pub use self::proxy::{idna_encoded, proxy_variables};

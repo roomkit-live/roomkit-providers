@@ -143,7 +143,10 @@ impl VllmConfig {
     /// The provider the configuration builds: `OpenAI`'s wire at the
     /// server, the configuration's effort riding the chat template, never
     /// `reasoning_effort`.
-    pub(crate) fn provider(self) -> Result<crate::OpenAi, ProviderError> {
+    pub(crate) fn provider(
+        self,
+        transport: Option<std::sync::Arc<dyn crate::HttpTransport>>,
+    ) -> Result<crate::OpenAi, ProviderError> {
         let extra_body = self.body();
         let openai = crate::OpenAiConfig {
             base_url: Some(self.base_url),
@@ -158,7 +161,7 @@ impl VllmConfig {
             supports_response_schema_with_tools: self.supports_response_schema_with_tools,
             ..crate::OpenAiConfig::new(self.api_key, self.model)
         };
-        crate::OpenAi::for_vendor(openai, Self::VENDOR)
+        crate::OpenAi::routed(openai, Self::VENDOR, transport)
     }
 }
 
@@ -361,5 +364,5 @@ vendor_provider!(
     /// whether it reads images is the server's to answer.
     Vllm,
     VllmConfig,
-    built by its configuration
+    built with transport
 );

@@ -131,6 +131,7 @@ pub struct Settings {
 #[derive(Clone)]
 pub struct Client {
     pub(crate) http: reqwest::Client,
+    pub(crate) transport: Option<Arc<dyn crate::HttpTransport>>,
     timeouts: Timeouts,
     pub(crate) max_retries: u32,
     pub(crate) retry: Rule,
@@ -194,6 +195,20 @@ impl Client {
         Self::with_proxies(settings, Proxies::default())
     }
 
+    /// Route each attempt through a trusted host's transport without
+    /// consulting proxy variables. A refused attempt is final.
+    ///
+    /// # Errors
+    /// Returns the same initialization errors as [`Self::direct`].
+    pub fn with_transport(
+        settings: Settings,
+        transport: Arc<dyn crate::HttpTransport>,
+    ) -> Result<Self, Failure> {
+        let mut client = Self::direct(settings)?;
+        client.transport = Some(transport);
+        Ok(client)
+    }
+
     fn with_proxies(settings: Settings, proxies: Proxies) -> Result<Self, Failure> {
         let tls = roomkit_providers_http::tls_config();
         let tls = tls.map_err(|unset| without_tls(&unset))?;
@@ -237,6 +252,7 @@ impl Client {
         let http = http.map_err(|_| Failure::unbuilt("the HTTP client could not be built"))?;
         Ok(Self {
             http,
+            transport: None,
             timeouts,
             max_retries: settings.max_retries,
             retry: settings.retry,

@@ -17,7 +17,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["Qwen", "QwenConfig"]
 
@@ -136,15 +136,16 @@ else:
     _Accepted = QwenConfig
 
 
-class Qwen(Provider[_Accepted], config=QwenConfig):
+class Qwen(HttpProvider[_Accepted], config=QwenConfig):
     """A Qwen model on Alibaba Model Studio, as a RoomKit provider: a thinking
     setting goes as Qwen's ``enable_thinking`` and ``thinking_budget``, and
     its listing is its catalogue, Model Studio publishing none.
 
     ``config`` is this module's ``QwenConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``QwenAIProvider``. It is read once,
-    when the provider is built. There is no ``transport`` parameter: the
-    provider builds its own HTTP client.
+    when the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

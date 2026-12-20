@@ -17,7 +17,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["DeepSeek", "DeepSeekConfig"]
 
@@ -148,15 +148,16 @@ else:
     _Accepted = DeepSeekConfig
 
 
-class DeepSeek(Provider[_Accepted], config=DeepSeekConfig):
+class DeepSeek(HttpProvider[_Accepted], config=DeepSeekConfig):
     """A DeepSeek model, as a RoomKit provider: a round's reasoning goes back in
     ``reasoning_content``, a reasoning setting in DeepSeek's ``thinking``
     object, and its cache hits are read as DeepSeek reports them.
 
     ``config`` is this module's ``DeepSeekConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``DeepSeekAIProvider``. It is read once,
-    when the provider is built. There is no ``transport`` parameter: the
-    provider builds its own HTTP client.
+    when the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

@@ -20,6 +20,12 @@ macro_rules! vendor_provider {
             /// not ASCII, where the configuration refuses one; and what
             /// [`OpenAi::new`]($crate::OpenAi::new) refuses.
             pub fn new(config: $config) -> Result<Self, roomkit_ai::ProviderError> {
+                Self::build(config, None)
+            }
+
+            $crate::vendor::vendor_provider!(@transport $config);
+
+            fn build(config: $config, transport: Option<std::sync::Arc<dyn $crate::HttpTransport>>) -> Result<Self, roomkit_ai::ProviderError> {
                 let vendor = config.vendor();
                 let refused = |failure| {
                     let name = vendor.provider();
@@ -37,7 +43,7 @@ macro_rules! vendor_provider {
                 if $config::ASCII_KEY && !config.api_key.is_ascii() {
                     return refused($crate::vendor::refused_key());
                 }
-                let inner = $crate::OpenAi::for_vendor(config.into_openai(), vendor)?;
+                let inner = $crate::OpenAi::routed(config.into_openai(), vendor, transport)?;
                 Ok(Self { inner })
             }
 
@@ -55,6 +61,35 @@ macro_rules! vendor_provider {
             /// [`OpenAi::new`]($crate::OpenAi::new) refuse.
             pub fn new(config: $config) -> Result<Self, roomkit_ai::ProviderError> {
                 let inner = config.provider()?;
+                Ok(Self { inner })
+            }
+        }
+    };
+    (@transport $config:ident) => {
+        /// Use a trusted HTTP transport for all attempts, including streaming and listings.
+        ///
+        /// # Errors
+        /// Returns the same configuration errors as [`Self::new`], ignoring proxy variables.
+        pub fn with_transport(config: $config, transport: std::sync::Arc<dyn $crate::HttpTransport>) -> Result<Self, roomkit_ai::ProviderError> {
+            Self::build(config, Some(transport))
+        }
+    };
+    ($(#[$doc:meta])* $provider:ident, $config:ident, built with transport) => {
+        $crate::vendor::vendor_provider!(@shared $(#[$doc])* $provider, $config);
+
+        impl $provider {
+            /// The provider `config` configures.
+            ///
+            /// # Errors
+            /// A failure before any request, as for [`OpenAi::new`]($crate::OpenAi::new).
+            pub fn new(config: $config) -> Result<Self, roomkit_ai::ProviderError> {
+                Self::build(config, None)
+            }
+
+            $crate::vendor::vendor_provider!(@transport $config);
+
+            fn build(config: $config, transport: Option<std::sync::Arc<dyn $crate::HttpTransport>>) -> Result<Self, roomkit_ai::ProviderError> {
+                let inner = config.provider(transport)?;
                 Ok(Self { inner })
             }
         }

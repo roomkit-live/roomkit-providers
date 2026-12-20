@@ -31,6 +31,13 @@ impl Vendor for LiteLlm {
         config
     }
 
+    fn transported(config: Self::Config) -> Result<Self::Provider, ProviderError> {
+        Self::Provider::with_transport(
+            config,
+            std::sync::Arc::new(crate::transport::PythonTransport),
+        )
+    }
+
     fn built(config: LiteLlmConfig) -> Result<Self::Provider, ProviderError> {
         Self::Provider::new(config)
     }

@@ -13,6 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
 
+use crate::HttpTransportError;
 use crate::client::Client;
 use crate::credential::TokenSource;
 use crate::endpoint::{has_user_information, shown_url};
@@ -167,11 +168,24 @@ fn bearer(token: &str) -> Result<Bearer, Failed> {
     if token.is_empty() {
         return Ok(Bearer::Absent);
     }
-    let no_header = || {
-        let said = "the token of the host's source is no value of a header";
+    let invalid = |fault: &str| {
+        let said =
+            format!("the token source gave a token that is not a valid HTTP header value: {fault}");
         Failed::Final(Failure::before_request(said))
     };
-    let mut bearer = HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| no_header())?;
+    // HeaderValue accepts tabs and non-ASCII bytes, and the Bearer prefix
+    // hides a leading space. Check the token before attaching that prefix.
+    if token.trim() != token {
+        return Err(invalid("it starts or ends with whitespace"));
+    }
+    if token.bytes().any(|byte| byte.is_ascii_control()) {
+        return Err(invalid("it holds a control character"));
+    }
+    if !token.is_ascii() {
+        return Err(invalid("it holds a character outside visible ASCII"));
+    }
+    let mut bearer = HeaderValue::from_str(&format!("Bearer {token}"))
+        .map_err(|_| invalid("it cannot be encoded"))?;
     bearer.set_sensitive(true);
     Ok(Bearer::Token(bearer))
 }
@@ -457,15 +471,31 @@ impl Client {
         };
         let hidden = Hidden::of(token.as_deref());
         let bearer = token.as_deref().map(bearer).transpose()?;
-        let response = match self.request(call, method, bearer).send().await {
+        let request = self.request(call, method, bearer);
+        let response = match self.dispatch(request).await {
             Ok(response) => response,
             // A request that could not be built never left: it fails the
             // same however many times it is tried, so it is final.
-            Err(error) if error.is_builder() => {
+            Err(HttpTransportError::Unavailable) => {
+                let failure = Failure::said(
+                    vec![crate::failure::own("HTTP transport failed")],
+                    true,
+                    None,
+                );
+                return Err(self.lost(failure, retries_taken));
+            }
+            Err(HttpTransportError::Refused) => {
+                return Err(Failed::Final(Failure::before_request(
+                    "HTTP transport refused the request",
+                )));
+            }
+            Err(HttpTransportError::Network(error)) if error.is_builder() => {
                 let unbuilt = Failure::before_request("the request could not be built");
                 return Err(Failed::Final(unbuilt));
             }
-            Err(error) => return Err(self.lost(Failure::transport(&error), retries_taken)),
+            Err(HttpTransportError::Network(error)) => {
+                return Err(self.lost(Failure::transport(&error), retries_taken));
+            }
         };
         let status = response.status();
         if status.is_success() {

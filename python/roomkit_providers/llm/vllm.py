@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import SecretStr
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["VLLM", "VLLMConfig"]
 
@@ -93,7 +93,7 @@ else:
     _Accepted = VLLMConfig
 
 
-class VLLM(Provider[_Accepted], config=VLLMConfig):
+class VLLM(HttpProvider[_Accepted], config=VLLMConfig):
     """A model a vLLM server loaded, as a RoomKit provider: a reasoning
     setting rides the chat template's ``chat_template_kwargs``, the turn's
     over the configuration's, on a turn with tools as on any other; vLLM's
@@ -101,8 +101,9 @@ class VLLM(Provider[_Accepted], config=VLLMConfig):
 
     ``config`` is this module's ``VLLMConfig``, or RoomKit's own, for a host
     that moves from RoomKit's ``create_vllm_provider``. It is read once, when
-    the provider is built. There is no ``transport`` parameter: the provider
-    builds its own HTTP client.
+    the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

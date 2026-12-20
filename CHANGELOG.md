@@ -4,6 +4,21 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-20
+
+- OpenAI and eleven compatible chat clients accept an optional HTTP
+  transport. Use `with_transport` in Rust and `transport=` in Python.
+  Streaming, retries and model listings use the supplied transport.
+  Python transports run on the caller's event loop. A policy refusal
+  stops delivery without a direct connection.
+- PolarGrid now exposes the offline region list and the connected edge
+  of the current client in Python, matching Rust.
+- Reject malformed bearer tokens before dispatch. OpenAI usage counts
+  decimal strings in the declared cache write detail.
+- Gemini preserves the error status and retryability when a successful
+  HTTP response carries a stream error. Invalid numeric bounds in tool
+  declarations fail before the request and identify the affected tool.
+
 ## 0.3.1 — 2026-12-20
 
 - The Mistral catalogue now resolves `mistral-large-latest` to Large 4

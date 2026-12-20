@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.3.1
+python -m pip install roomkit-providers==0.4.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -238,8 +238,12 @@ are refused with `ValueError` when the source is built.
 PolarGrid, on the chat completions of its edges, is in Python too:
 `PolarGrid` and `PolarGridConfig` from `roomkit_providers.llm.polargrid`, in
 place of RoomKit's `PolarGridAIProvider`. It takes RoomKit's own
-`PolarGridConfig` as well. RoomKit's `available_regions` and
-`connected_region` are on the Rust provider only, for now.
+`PolarGridConfig` as well. Use `PolarGrid.available_regions()` for the offline
+catalog and `await client.connected_region()` for the edge serving this client.
+
+OpenAI and eleven compatible chat clients accept a trusted HTTP transport.
+See [Python transport configuration](guide/python.md#what-a-roomkit-user-sees-differently) and the
+[Rust example](crates/roomkit-providers-openai/README.md).
 
 ## Goals
 

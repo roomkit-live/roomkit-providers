@@ -41,6 +41,10 @@ impl Vendor for OpenAi {
         })
     }
 
+    fn transported(config: Self::Config) -> Result<Self::Provider, ProviderError> {
+        Self::Provider::with_transport(config, Arc::new(crate::transport::PythonTransport))
+    }
+
     fn built(config: OpenAiConfig) -> Result<Self::Provider, ProviderError> {
         Self::Provider::new(config)
     }

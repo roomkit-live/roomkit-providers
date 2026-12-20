@@ -27,6 +27,13 @@ use super::runtime;
 use super::stream::PythonStream;
 use super::tokens::{PythonTokenAsks, asking};
 
+/// Reports the active edge of this same provider instance.
+pub(crate) trait Routing: Send + Sync {
+    fn connected(
+        self: Arc<Self>,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<String, Failure>> + Send>>;
+}
+
 /// Optional lifecycle of a service that belongs to the provider.
 pub(crate) trait Managed: Send + Sync {
     fn base_url(&self) -> String;
@@ -113,6 +120,7 @@ pub(crate) struct PythonProvider {
     said: Said,
     managed: Kept<Option<Arc<dyn Managed>>>,
     library: Kept<Option<Arc<dyn Library>>>,
+    routing: Kept<Option<Arc<dyn Routing>>>,
 }
 
 impl PythonProvider {
@@ -123,6 +131,7 @@ impl PythonProvider {
         label: &str,
         managed: Option<Arc<dyn Managed>>,
         library: Option<Arc<dyn Library>>,
+        routing: Option<Arc<dyn Routing>>,
     ) -> Result<Self, Failure> {
         let provider: Held = provider;
         let said = Said::of(&provider, label)?;
@@ -131,6 +140,7 @@ impl PythonProvider {
             said,
             managed: Kept::new(managed),
             library: Kept::new(library),
+            routing: Kept::new(routing),
         })
     }
 
@@ -355,7 +365,19 @@ impl PythonProvider {
         Ok(self.managed()?.base_url())
     }
 
-    /// Await startup on the binding's runtime so cancelling the awaitable stops it.
+    /// Read the edge chosen by the provider that handles chat.
+    fn connected_region<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        guarded(py, self.label(), || {
+            let route = self
+                .routing
+                .get()
+                .and_then(Option::as_ref)
+                .cloned()
+                .ok_or_else(|| PyRuntimeError::new_err("this provider has no region selection"))?;
+            runtime::call(py, self.label(), route.connected())
+        })
+    }
+
     fn managed_start<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let label = self.label();
         guarded(py, label, || {

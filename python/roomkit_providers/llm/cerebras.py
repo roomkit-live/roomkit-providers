@@ -17,7 +17,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["Cerebras", "CerebrasConfig"]
 
@@ -152,7 +152,7 @@ else:
     _Accepted = CerebrasConfig
 
 
-class Cerebras(Provider[_Accepted], config=CerebrasConfig):
+class Cerebras(HttpProvider[_Accepted], config=CerebrasConfig):
     """A Cerebras model, as a RoomKit provider: a round's reasoning goes back
     in ``reasoning``, its effort floored by the model's catalogue entry on
     a turn with tools too, and an array the model wrote as the JSON text
@@ -160,8 +160,9 @@ class Cerebras(Provider[_Accepted], config=CerebrasConfig):
 
     ``config`` is this module's ``CerebrasConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``CerebrasAIProvider``. It is read once,
-    when the provider is built. There is no ``transport`` parameter: the
-    provider builds its own HTTP client.
+    when the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

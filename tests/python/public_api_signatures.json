@@ -295,7 +295,7 @@
   },
   "roomkit_providers.llm.azure.AzureAI": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -345,7 +345,7 @@
   },
   "roomkit_providers.llm.cerebras.Cerebras": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -370,7 +370,7 @@
   },
   "roomkit_providers.llm.deepseek.DeepSeek": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -420,7 +420,7 @@
   },
   "roomkit_providers.llm.kimi.Kimi": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -445,7 +445,7 @@
   },
   "roomkit_providers.llm.litellm.LiteLLM": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -497,7 +497,7 @@
   },
   "roomkit_providers.llm.meta.Meta": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -522,7 +522,7 @@
   },
   "roomkit_providers.llm.minimax.MiniMax": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -622,7 +622,7 @@
   },
   "roomkit_providers.llm.openai.OpenAI": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -648,7 +648,7 @@
   },
   "roomkit_providers.llm.openrouter.OpenRouter": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -675,8 +675,10 @@
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
     "__init__": ["def", "config"],
     "available_models": ["classmethod"],
+    "available_regions": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
+    "connected_region": ["async def"],
     "context_window": ["property"],
     "generate": ["async def", "context"],
     "generate_stream": ["async gen def", "context"],
@@ -698,7 +700,7 @@
   },
   "roomkit_providers.llm.qwen.Qwen": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -806,7 +808,7 @@
   },
   "roomkit_providers.llm.vllm.VLLM": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -831,7 +833,7 @@
   },
   "roomkit_providers.llm.xai.XAI": {
     "__bases__": ["bases", "roomkit.providers.ai.base.AIProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],

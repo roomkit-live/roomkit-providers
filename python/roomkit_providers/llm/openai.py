@@ -18,7 +18,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["OpenAI", "OpenAIConfig"]
 
@@ -156,14 +156,15 @@ else:
     _Accepted = OpenAIConfig
 
 
-class OpenAI(Provider[_Accepted], config=OpenAIConfig):
+class OpenAI(HttpProvider[_Accepted], config=OpenAIConfig):
     """OpenAI's Chat Completions and Responses, and the servers that speak
     them behind a base URL, as a RoomKit provider.
 
     ``config`` is this module's ``OpenAIConfig``, or RoomKit's own, for a
     host that moves from RoomKit's OpenAI provider. It is read once, when
-    the provider is built. There is no ``transport`` parameter: the provider
-    builds its own HTTP client.
+    the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

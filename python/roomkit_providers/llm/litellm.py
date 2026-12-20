@@ -17,7 +17,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["LiteLLM", "LiteLLMConfig"]
 
@@ -123,7 +123,7 @@ else:
     _Accepted = LiteLLMConfig
 
 
-class LiteLLM(Provider[_Accepted], config=LiteLLMConfig):
+class LiteLLM(HttpProvider[_Accepted], config=LiteLLMConfig):
     """A model a LiteLLM proxy routes to, as a RoomKit provider: a reasoning
     setting goes as LiteLLM translates it for every upstream, on a turn with
     tools only where the configuration says the proxy takes it, and its
@@ -131,8 +131,9 @@ class LiteLLM(Provider[_Accepted], config=LiteLLMConfig):
 
     ``config`` is this module's ``LiteLLMConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``LiteLLMAIProvider``. It is read once,
-    when the provider is built. There is no ``transport`` parameter: the
-    provider builds its own HTTP client.
+    when the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

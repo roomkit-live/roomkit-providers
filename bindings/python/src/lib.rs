@@ -63,6 +63,7 @@ mod testing_sms;
 #[cfg(feature = "testing")]
 mod testing_telegram;
 mod tokens;
+mod transport;
 mod tts;
 mod vendor;
 mod vendors;
@@ -78,6 +79,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<model_library::Download>()?;
     module.add_class::<stream::PythonStream>()?;
     tokens::install(module)?;
+    transport::install(module)?;
     module.add_class::<classifier::PythonClassifier>()?;
     module.add_class::<media::Media>()?;
     module.add_class::<stt::SttRecognizer>()?;

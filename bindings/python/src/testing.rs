@@ -349,6 +349,7 @@ impl PythonScripted {
             &self.scripted.label,
             None,
             None,
+            None,
         );
         held.map_err(|failure| failure.raised(py))
     }

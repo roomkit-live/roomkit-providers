@@ -13,9 +13,10 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import AsyncIterator, Callable
-from contextlib import suppress
+from contextlib import aclosing, suppress
 from typing import Annotated, Any, ClassVar, Self
 
+import httpx2
 from pydantic import BaseModel, Field, SecretStr, TypeAdapter
 from pydantic_core import PydanticSerializationError
 from roomkit.providers.ai import (
@@ -37,7 +38,8 @@ from roomkit.providers.ai import (
 from .. import _native, _process
 from ._config import Config, Veiled
 from ._failure import failing_as_roomkit
-from ._tokens import Source, answered, asked_with
+from ._tokens import Source, asked_with
+from ._transport import protect_api_key, serving
 
 # The most characters of a refusal's words a failure repeats.
 _SAID_LIMIT = 500
@@ -162,9 +164,12 @@ class Provider[C: BaseModel](AIProvider):
         config: type[Config] | None = None,
         metadata: tuple[str, ...] = (),
         room_as: str | None = None,
+        abstract: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init_subclass__(**kwargs)
+        if abstract:
+            return
         if config is None:
             # A class derived from a provider's is that provider's.
             if not hasattr(cls, "_configured_by"):
@@ -179,9 +184,14 @@ class Provider[C: BaseModel](AIProvider):
         with failing_as_roomkit():
             cls._catalogue = _native.catalogue(config._vendor)
 
+    _http: httpx2.AsyncClient | None = None
+
     def __init__(self, config: C) -> None:
-        # From here on no frame holds the configuration as it shows itself.
         config = Veiled(config, type(self)._configured_by)
+        self._build(config, False)
+
+    def _build(self, config: Veiled, transport: bool) -> None:
+        # From here on no frame holds the configuration as it shows itself.
         if not config.taken():
             raise TypeError(
                 "config must be the provider's own configuration, or RoomKit's of the same "
@@ -189,7 +199,7 @@ class Provider[C: BaseModel](AIProvider):
             )
         _process.enter()
         with failing_as_roomkit():
-            native = config.native()
+            native = config.native(transport=transport)
         self._config = config.held()
         self._token_source = config.token_source()
         self._hold(native)
@@ -261,8 +271,9 @@ class Provider[C: BaseModel](AIProvider):
         """Every model the provider lists, filled from its catalogue where
         it knows the model."""
         _process.start()
-        with failing_as_roomkit(), answered(self._token_source, self._label) as asks:
-            return _MODELS.validate_json(await self._native.list_models(**asked_with(asks)))
+        with failing_as_roomkit():
+            async with serving(self._token_source, self._label, self._http) as asks:
+                return _MODELS.validate_json(await self._native.list_models(**asked_with(asks)))
 
     def catalog_entry(self) -> ModelInfo | None:
         return self._catalog_entry
@@ -290,8 +301,11 @@ class Provider[C: BaseModel](AIProvider):
         request = self._request(context)
         _process.start()
         started = time.monotonic()
-        with failing_as_roomkit(), answered(self._token_source, self._label) as asks:
-            given = await self._native.generate(request, request_key(context), **asked_with(asks))
+        with failing_as_roomkit():
+            async with serving(self._token_source, self._label, self._http) as asks:
+                given = await self._native.generate(
+                    request, request_key(context), **asked_with(asks)
+                )
         response = AIResponse.model_validate_json(given)
         # The time to the whole answer is the time to its first token, for
         # an answer that holds text or reasoning: one of calls alone has
@@ -302,9 +316,10 @@ class Provider[C: BaseModel](AIProvider):
 
     async def generate_stream(self, context: AIContext) -> AsyncIterator[str]:
         """Yield text deltas (thinking content filtered out)."""
-        async for event in self.generate_structured_stream(context):
-            if isinstance(event, StreamTextDelta):
-                yield event.text
+        async with aclosing(self.generate_structured_stream(context)) as stream:
+            async for event in stream:
+                if isinstance(event, StreamTextDelta):
+                    yield event.text
 
     async def generate_structured_stream(self, context: AIContext) -> AsyncIterator[StreamEvent]:
         """Yield the events of one generation as they come: reasoning and
@@ -314,27 +329,28 @@ class Provider[C: BaseModel](AIProvider):
         _process.start()
         # The asks for a token of a provider whose configuration names a
         # source are answered while the stream is read, and no longer.
-        with failing_as_roomkit(), answered(self._token_source, self._label) as asks:
-            stream = self._native.stream(request, request_key(context), **asked_with(asks))
-            # The time to the first token is recorded once, at the first text
-            # or reasoning that is not empty: never at a signature alone, a
-            # redacted block or a call's fragment.
-            started: float | None = time.monotonic()
-            try:
-                while True:
-                    _process.enter()
-                    crossed = await stream.next()
-                    if crossed is None:
-                        break
-                    for event in _EVENTS.validate_json(crossed):
-                        if started is not None and _is_output(event):
-                            self._record_ttfb(started)
-                            started = None
-                        yield event
-            finally:
-                # A forked child leaves its parent's stream as it is.
-                if not _process.forked():
-                    stream.close()
+        with failing_as_roomkit():
+            async with serving(self._token_source, self._label, self._http) as asks:
+                stream = self._native.stream(request, request_key(context), **asked_with(asks))
+                # The time to the first token is recorded once, at the first text
+                # or reasoning that is not empty: never at a signature alone, a
+                # redacted block or a call's fragment.
+                started: float | None = time.monotonic()
+                try:
+                    while True:
+                        _process.enter()
+                        crossed = await stream.next()
+                        if crossed is None:
+                            break
+                        for event in _EVENTS.validate_json(crossed):
+                            if started is not None and _is_output(event):
+                                self._record_ttfb(started)
+                                started = None
+                            yield event
+                finally:
+                    # A forked child leaves its parent's stream as it is.
+                    if not _process.forked():
+                        stream.close()
 
     async def close(self) -> None:
         """Release what the provider holds. It never raises: where nothing
@@ -345,6 +361,55 @@ class Provider[C: BaseModel](AIProvider):
         _process.start()
         with suppress(RuntimeError):
             await self._native.close()
+
+
+class HttpProvider[C: BaseModel](Provider[C], abstract=True):
+    """Allow the application to carry every request with its own transport."""
+
+    def __init__(self, config: C, *, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+        config = Veiled(config, type(self)._configured_by)
+        if transport is not None and not isinstance(transport, httpx2.AsyncBaseTransport):
+            raise TypeError("transport must be an httpx2.AsyncBaseTransport")
+        self._build(config, transport is not None)
+        if transport is not None:
+            timeout = httpx2.Timeout(
+                getattr(self._config, "timeout", 30.0),
+                connect=getattr(self._config, "connect_timeout", 5.0),
+            )
+            self._http = httpx2.AsyncClient(
+                transport=transport,
+                trust_env=False,
+                timeout=timeout,
+                follow_redirects=True,
+                event_hooks={"request": [protect_api_key]},
+            )
+
+    async def close(self) -> None:
+        if not _process.forked() and self._http is not None:
+            await self._http.aclose()
+        await super().close()
+
+
+class Region(BaseModel):
+    """One serving edge, including its catalog location when known."""
+
+    id: str | None = None
+    name: str | None = None
+    location: str | None = None
+
+
+class RegionalProvider[C: BaseModel](Provider[C], abstract=True):
+    """Offline catalog and the actual route selected by the provider."""
+
+    @classmethod
+    def available_regions(cls) -> list[Region]:
+        _process.enter()
+        return TypeAdapter(list[Region]).validate_json(_native.regions(cls._configured_by._vendor))
+
+    async def connected_region(self) -> Region:
+        _process.start()
+        with failing_as_roomkit():
+            return Region.model_validate_json(await self._native.connected_region())
 
 
 class ManagedModel(BaseModel):

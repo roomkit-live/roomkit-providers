@@ -220,3 +220,17 @@ async fn the_events_of_a_stream_show_no_token() {
         [Some("Bearer rotating-0".to_owned())]
     );
 }
+
+#[test]
+fn malformed_bearer_tokens_are_rejected_before_dispatch() {
+    for token in [
+        " leading",
+        "trailing ",
+        "inside\ttab",
+        "x\r\nheader",
+        "café",
+    ] {
+        assert!(super::super::bearer(token).is_err());
+    }
+    assert!(super::super::bearer("inside space").is_ok());
+}

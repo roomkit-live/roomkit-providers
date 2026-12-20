@@ -109,7 +109,10 @@ impl AzureAiConfig {
     /// The provider the configuration builds: `OpenAI`'s wire at the
     /// resource's base, the deployment in the path, the API version in the
     /// query, the key in `api-key`.
-    pub(crate) fn provider(self) -> Result<crate::OpenAi, ProviderError> {
+    pub(crate) fn provider(
+        self,
+        transport: Option<std::sync::Arc<dyn crate::HttpTransport>>,
+    ) -> Result<crate::OpenAi, ProviderError> {
         let label = Self::VENDOR.provider();
         let Some(base) = resource_base(&self.azure_endpoint) else {
             let failure = crate::failure::Failure::unbuilt("its endpoint does not read as a URL");
@@ -132,7 +135,7 @@ impl AzureAiConfig {
             supports_response_schema_with_tools: self.supports_response_schema_with_tools,
             ..crate::OpenAiConfig::new(self.api_key, self.model)
         };
-        crate::OpenAi::for_azure(openai, &api_version)
+        crate::OpenAi::for_azure(openai, &api_version, transport)
     }
 }
 
@@ -302,5 +305,5 @@ vendor_provider!(
     /// is refused before any request.
     AzureAi,
     AzureAiConfig,
-    built by its configuration
+    built with transport
 );

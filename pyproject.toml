@@ -4,12 +4,12 @@ build-backend = "maturin"
 
 [project]
 name = "roomkit-providers"
-version = "0.3.1"
+version = "0.4.0"
 description = "RoomKit providers for AI, messaging and voice, implemented in Rust"
 readme = "README.md"
 requires-python = ">=3.12"
 # RoomKit uses NumPy for realtime audio levels. Segno encodes WhatsApp pairing codes.
-dependencies = ["roomkit>=0.123", "segno>=1.6,<2", "numpy>=1.26"]
+dependencies = ["roomkit>=0.123", "httpx2>=2.17,<3", "segno>=1.6,<2", "numpy>=1.26"]
 # The licenses of the available native extension builds, including local STT.
 # This includes every crate the extension
 # links, each taken under MIT where it offers it

@@ -60,6 +60,14 @@ pub(crate) trait Vendor: 'static {
     /// carries the same.
     const LABEL: &'static str;
 
+    fn regions() -> Result<String, Failure> {
+        written(&(), "the regions")
+    }
+
+    fn routing(_provider: &Arc<Self::Provider>) -> Option<Arc<dyn super::provider::Routing>> {
+        None
+    }
+
     /// Optional installation and warm-up of the provider's local checkpoints.
     fn library(_provider: &Arc<Self::Provider>) -> Option<Arc<dyn super::model_library::Library>> {
         None
@@ -89,6 +97,13 @@ pub(crate) trait Vendor: 'static {
 
     /// The provider `config` configures.
     fn built(config: Self::Config) -> Result<Self::Provider, ProviderError>;
+
+    /// A transport-aware provider must install the host transport before any request.
+    fn transported(_config: Self::Config) -> Result<Self::Provider, ProviderError> {
+        Err(ProviderError::from(
+            "this provider takes no custom HTTP transport".to_owned(),
+        ))
+    }
 
     /// Build for this interpreter. A managed service can request the packager's bundle path.
     fn in_host(
@@ -129,8 +144,9 @@ pub(crate) trait Vendor: 'static {
 pub(crate) struct Entries {
     name: &'static str,
     label: &'static str,
-    provider: fn(Python<'_>, &str, Option<String>, bool) -> PyResult<PythonProvider>,
+    provider: fn(Python<'_>, &str, Option<String>, bool, bool) -> PyResult<PythonProvider>,
     form: fn(Python<'_>, &str) -> PyResult<String>,
+    regions: fn() -> Result<String, Failure>,
     catalogue: fn(Python<'_>) -> PyResult<String>,
     replaying: Replaying,
 }
@@ -153,6 +169,7 @@ impl Entries {
             label: V::LABEL,
             provider: provider_of::<V>,
             form: form_of::<V>,
+            regions: V::regions,
             catalogue: catalogue_of::<V>,
             replaying: replaying_of::<V>,
         }
@@ -173,7 +190,8 @@ fn held<V: Vendor>(py: Python<'_>, provider: V::Provider) -> PyResult<PythonProv
     let managed = V::managed(&provider);
     let provider = Arc::new(provider);
     let library = V::library(&provider);
-    let held = PythonProvider::holding(provider, V::LABEL, managed, library);
+    let routing = V::routing(&provider);
+    let held = PythonProvider::holding(provider, V::LABEL, managed, library, routing);
     let held = held.map_err(|failure| failure.raised(py))?;
     if labelled && held.name() == V::RECORDED_AS {
         Ok(held)
@@ -203,6 +221,7 @@ fn provider_of<V: Vendor>(
     config_json: &str,
     key: Option<String>,
     token_sourced: bool,
+    transport: bool,
 ) -> PyResult<PythonProvider> {
     let mut config = V::keyed(config_of::<V>(config_json)?, key);
     if token_sourced {
@@ -210,8 +229,12 @@ fn provider_of<V: Vendor>(
             PyValueError::new_err("the provider takes no token_source: it sends its key")
         })?;
     }
-    let provider = V::in_host(config, || frozen_bundle(py))
-        .map_err(|error| Failure::from(error).raised(py))?;
+    let provider = if transport {
+        V::transported(config)
+    } else {
+        V::in_host(config, || frozen_bundle(py))
+    }
+    .map_err(|error| Failure::from(error).raised(py))?;
     held::<V>(py, provider)
 }
 
@@ -276,17 +299,18 @@ pub(crate) fn key_of(secret: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
 /// each call answers for its requests (`_TokenAsks`): a vendor whose
 /// provider takes none refuses it, as a `ValueError`.
 #[pyfunction]
-#[pyo3(signature = (vendor, config_json, api_key, token_source=false))]
+#[pyo3(signature = (vendor, config_json, api_key, token_source=false, transport=false))]
 fn provider(
     py: Python<'_>,
     vendor: &str,
     config_json: &str,
     api_key: &Bound<'_, PyAny>,
     token_source: bool,
+    transport: bool,
 ) -> PyResult<PythonProvider> {
     let entries = entries(vendor)?;
     guarded(py, entries.label, || {
-        (entries.provider)(py, config_json, key_of(api_key)?, token_source)
+        (entries.provider)(py, config_json, key_of(api_key)?, token_source, transport)
     })
 }
 
@@ -298,6 +322,15 @@ fn provider(
 fn config_form(py: Python<'_>, vendor: &str, config_json: &str) -> PyResult<String> {
     let entries = entries(vendor)?;
     guarded(py, entries.label, || (entries.form)(py, config_json))
+}
+
+/// Return the offline regions for a provider that supports region selection.
+#[pyfunction]
+fn regions(py: Python<'_>, vendor: &str) -> PyResult<String> {
+    let entries = entries(vendor)?;
+    guarded(py, entries.label, || {
+        (entries.regions)().map_err(|failure| failure.raised(py))
+    })
 }
 
 /// The curated catalogue of `vendor` as a JSON list, with no request.
@@ -369,6 +402,7 @@ fn _replaying(
 pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(provider, module)?)?;
     module.add_function(wrap_pyfunction!(config_form, module)?)?;
+    module.add_function(wrap_pyfunction!(regions, module)?)?;
     module.add_function(wrap_pyfunction!(catalogue, module)?)?;
     module.add_function(wrap_pyfunction!(_replaying, module)?)?;
     module.add_class::<PythonReplayWaits>()

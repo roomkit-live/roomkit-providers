@@ -389,6 +389,24 @@ Each is held to the cases captured on its Python provider
 (`tests/fixtures/python_<vendor>_cases.json`), every one replayed as
 Python, and its configuration to the JSON forms of Python's.
 
+## A custom HTTP transport
+
+`OpenAi::with_transport(config, transport)` takes an `Arc<dyn HttpTransport>`.
+The transport sees the authenticated request before each attempt, including
+retries, streams and model listings. Only install trusted code here. Return
+`HttpTransportError::Refused` to stop delivery. RoomKit never retries a policy
+refusal or falls back to a direct connection.
+
+The supplied HTTP client ignores environment proxies and disables redirects.
+A transport that forwards through it keeps the configured network timeouts.
+A transport must bound its own work, avoid logging credentials, and stop work
+when dropped. The provider still handles response decoding and retries.
+
+The [offline test](src/provider/tests/transport.rs) checks the original URL
+and sends accepted requests to a local fixture. It skips DNS checks because
+the host is never dialled. For untrusted hostnames, enforce address restrictions
+at connection time. Checking a name and resolving it again is insufficient.
+
 ## A source of tokens
 
 `OpenAiConfig::token_source` names where the bearer token of a request
@@ -577,7 +595,7 @@ read in the whole body, repeated in the failure or not.
 ## Where the provider differs from Python's
 
 The provider does as `OpenAIAIProvider` of RoomKit's Python implementation on
-295 of the 344 captured cases: 187 of the 211 of a whole answer, 99 of the
+296 of the 344 captured cases: 188 of the 211 of a whole answer, 99 of the
 119 of a stream of events, the 4 of a stream of text, and 5 of the 10 of a
 model listing. It differs on the others, each for a reason:
 
@@ -622,7 +640,8 @@ model listing. It differs on the others, each for a reason:
   `the provider's certificate is not trusted`, or says that it is for
   another host name or out of date, where Python says `Connection error.`;
   both type it as a connection that failed, worth a new request.
-- **A count of tokens** is read when it is a JSON whole number, a float with
+- **A count of tokens** in `prompt_tokens_details.cache_write_tokens` also accepts
+  a decimal string. Other counts require a JSON whole number, a float with
   no fraction included. Any other (a text, `true`, a fraction, a number below
   zero) stays unknown, whole or streamed, where Python converts some and
   fails on others, with an error of its own on a whole answer.

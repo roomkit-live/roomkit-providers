@@ -75,7 +75,12 @@ pub(crate) struct Asks {
     receiver: TaskMutex<UnboundedReceiver<Answer>>,
     /// Cancelled when Python closes the asks, or no longer holds them: an
     /// ask then fails at once, and one under way fails too.
-    closed: CancellationToken,
+    pub(crate) closed: CancellationToken,
+    pub(crate) http: crate::transport::Requests,
+}
+
+pub(crate) fn current() -> Option<Arc<Asks>> {
+    ASKS.try_with(Option::clone).ok().flatten()
 }
 
 impl Asks {
@@ -85,6 +90,7 @@ impl Asks {
             sender,
             receiver: TaskMutex::new(receiver),
             closed: CancellationToken::new(),
+            http: crate::transport::Requests::new(),
         }
     }
 
@@ -165,6 +171,19 @@ impl PythonTokenAsks {
                     answer: Kept::new(Mutex::new(Some(answer))),
                 }))
             })
+        })
+    }
+
+    /// The next HTTP request of this call, independent of credential requests.
+    fn next_http<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        fork::ensure_unforked()?;
+        let asks = self.held()?;
+        runtime::call(py, &self.label, async move {
+            Ok(asks
+                .closed
+                .run_until_cancelled(asks.http.next())
+                .await
+                .flatten())
         })
     }
 

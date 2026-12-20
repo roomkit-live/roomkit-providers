@@ -17,6 +17,7 @@ use roomkit_providers_client::stream::timed;
 use roomkit_providers_client::{Call, Client, Exit, Settings, Timeouts, TokenSource, tried_again};
 
 use self::build::{exit_of, headers_of, own_endpoint};
+use crate::HttpTransport;
 use crate::answer;
 use crate::config::{OpenAiApi, OpenAiConfig};
 use crate::endpoint::OPENAI_BASE_URL;
@@ -141,6 +142,19 @@ impl OpenAi {
         Self::for_vendor(config, Vendor::OpenAi)
     }
 
+    /// Send each attempt, including model listings and streamed requests,
+    /// through a trusted HTTP transport. It receives the authenticated
+    /// request. A refusal stops delivery without a fallback.
+    ///
+    /// # Errors
+    /// As for [`Self::new`], except that proxy variables are ignored.
+    pub fn with_transport(
+        config: OpenAiConfig,
+        transport: Arc<dyn HttpTransport>,
+    ) -> Result<Self, ProviderError> {
+        Self::routed(config, Vendor::OpenAi, Some(transport))
+    }
+
     /// Chat Completions for a managed llama.cpp server on this machine.
     /// Applies its chat template settings, including on turns that use tools.
     ///
@@ -172,8 +186,16 @@ impl OpenAi {
     }
 
     pub(crate) fn for_vendor(config: OpenAiConfig, vendor: Vendor) -> Result<Self, ProviderError> {
-        // A provider that cannot be built says why in its own words.
-        Self::built(config, vendor).map_err(|failure| Exit::unbuilt(vendor.provider(), &failure))
+        Self::routed(config, vendor, None)
+    }
+
+    pub(crate) fn routed(
+        config: OpenAiConfig,
+        vendor: Vendor,
+        transport: Option<Arc<dyn HttpTransport>>,
+    ) -> Result<Self, ProviderError> {
+        Self::built(config, vendor, transport)
+            .map_err(|failure| Exit::unbuilt(vendor.provider(), &failure))
     }
 
     /// An Azure deployment's provider (Python's `AzureAIProvider`):
@@ -182,21 +204,30 @@ impl OpenAi {
     pub(crate) fn for_azure(
         config: OpenAiConfig,
         api_version: &str,
+        transport: Option<Arc<dyn HttpTransport>>,
     ) -> Result<Self, ProviderError> {
         let vendor = Vendor::Azure;
-        let built = Self::built_for_azure(config, api_version);
+        let built = Self::built_for_azure(config, api_version, transport);
         built.map_err(|failure| Exit::unbuilt(vendor.provider(), &failure))
     }
 
-    fn built(config: OpenAiConfig, vendor: Vendor) -> Result<Self, Failure> {
+    fn built(
+        config: OpenAiConfig,
+        vendor: Vendor,
+        transport: Option<Arc<dyn HttpTransport>>,
+    ) -> Result<Self, Failure> {
         let base_url = config.base_url.as_deref().unwrap_or(OPENAI_BASE_URL);
         let chat = joined(base_url, config.api.path())?;
         let models = joined(base_url, vendor.listing_path())?;
         let headers = headers_of(&config, &chat)?;
-        Self::assembled(config, vendor, chat, models, headers)
+        Self::assembled(config, vendor, chat, models, headers, transport)
     }
 
-    fn built_for_azure(config: OpenAiConfig, api_version: &str) -> Result<Self, Failure> {
+    fn built_for_azure(
+        config: OpenAiConfig,
+        api_version: &str,
+        transport: Option<Arc<dyn HttpTransport>>,
+    ) -> Result<Self, Failure> {
         let base_url = config.base_url.as_deref().unwrap_or_default();
         let deployment = format!("/openai/deployments/{}/chat/completions", config.model);
         let mut chat = joined(base_url, &deployment)?;
@@ -211,7 +242,7 @@ impl OpenAi {
         let mut key = key.map_err(|_| Failure::unbuilt("its key cannot go in a header"))?;
         key.set_sensitive(true);
         headers.insert(AZURE_KEY, key);
-        Self::assembled(config, Vendor::Azure, chat, models, headers)
+        Self::assembled(config, Vendor::Azure, chat, models, headers, transport)
     }
 
     fn assembled(
@@ -220,6 +251,7 @@ impl OpenAi {
         chat: reqwest::Url,
         models: reqwest::Url,
         headers: HeaderMap,
+        transport: Option<Arc<dyn HttpTransport>>,
     ) -> Result<Self, Failure> {
         let settings = Settings {
             timeouts: Timeouts::new(config.timeout, config.connect_timeout)?,
@@ -228,22 +260,26 @@ impl OpenAi {
             refused: failure::status,
             tried_again: tried_again!("roomkit::providers::openai"),
         };
-        let client = match vendor {
-            Vendor::MuseInference | Vendor::LlamaCpp { .. } => Client::direct(settings),
-            Vendor::OpenAi
-            | Vendor::Kimi
-            | Vendor::MiniMax
-            | Vendor::DeepSeek { .. }
-            | Vendor::Xai
-            | Vendor::Cerebras { .. }
-            | Vendor::Qwen { .. }
-            | Vendor::Meta
-            | Vendor::Bedrock
-            | Vendor::Vercel
-            | Vendor::OpenRouter
-            | Vendor::LiteLlm
-            | Vendor::Azure
-            | Vendor::Vllm => Client::new(settings),
+        let client = if let Some(transport) = transport {
+            Client::with_transport(settings, transport)
+        } else {
+            match vendor {
+                Vendor::MuseInference | Vendor::LlamaCpp { .. } => Client::direct(settings),
+                Vendor::OpenAi
+                | Vendor::Kimi
+                | Vendor::MiniMax
+                | Vendor::DeepSeek { .. }
+                | Vendor::Xai
+                | Vendor::Cerebras { .. }
+                | Vendor::Qwen { .. }
+                | Vendor::Meta
+                | Vendor::Bedrock
+                | Vendor::Vercel
+                | Vendor::OpenRouter
+                | Vendor::LiteLlm
+                | Vendor::Azure
+                | Vendor::Vllm => Client::new(settings),
+            }
         }?;
         let exit = exit_of(&config, vendor, &client, &chat);
         Ok(Self {

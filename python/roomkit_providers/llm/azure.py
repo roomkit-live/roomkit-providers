@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import SecretStr
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["AzureAI", "AzureAIConfig"]
 
@@ -96,7 +96,7 @@ else:
     _Accepted = AzureAIConfig
 
 
-class AzureAI(Provider[_Accepted], config=AzureAIConfig):
+class AzureAI(HttpProvider[_Accepted], config=AzureAIConfig):
     """An Azure resource's deployment, as a RoomKit provider: OpenAI's wire at
     the deployment's path, the API version in the query and the key in
     ``api-key``; a reasoning setting on a turn with tools only where the
@@ -104,8 +104,9 @@ class AzureAI(Provider[_Accepted], config=AzureAIConfig):
 
     ``config`` is this module's ``AzureAIConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``AzureAIProvider``. It is read once,
-    when the provider is built. There is no ``transport`` parameter: the
-    provider builds its own HTTP client.
+    when the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

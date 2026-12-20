@@ -17,7 +17,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["OpenRouter", "OpenRouterConfig"]
 
@@ -140,7 +140,7 @@ else:
     _Accepted = OpenRouterConfig
 
 
-class OpenRouter(Provider[_Accepted], config=OpenRouterConfig):
+class OpenRouter(HttpProvider[_Accepted], config=OpenRouterConfig):
     """A model OpenRouter routes to, as a RoomKit provider: a reasoning setting
     goes as OpenRouter's ``reasoning`` object, a constrained answer is routed
     only where every parameter is honoured, and its listing is the routed
@@ -148,8 +148,9 @@ class OpenRouter(Provider[_Accepted], config=OpenRouterConfig):
 
     ``config`` is this module's ``OpenRouterConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``OpenRouterAIProvider``. It is read once,
-    when the provider is built. There is no ``transport`` parameter: the
-    provider builds its own HTTP client.
+    when the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

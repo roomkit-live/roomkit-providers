@@ -17,7 +17,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic.json_schema import SkipJsonSchema
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpProvider
 
 __all__ = ["XAI", "XAIConfig"]
 
@@ -131,7 +131,7 @@ else:
     _Accepted = XAIConfig
 
 
-class XAI(Provider[_Accepted], config=XAIConfig):
+class XAI(HttpProvider[_Accepted], config=XAIConfig):
     """A Grok model, as a RoomKit provider: its effort goes on a turn with
     tools as on any other, withheld from a model the catalogue says does
     not reason, and reasoning it reports beside the completion counts as
@@ -139,8 +139,9 @@ class XAI(Provider[_Accepted], config=XAIConfig):
 
     ``config`` is this module's ``XAIConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``XAIAIProvider``. It is read once,
-    when the provider is built. There is no ``transport`` parameter: the
-    provider builds its own HTTP client.
+    when the provider is built. Pass a trusted
+    ``httpx2.AsyncBaseTransport`` as ``transport=`` to handle all requests,
+    including redirects and retries, without environment proxies.
 
     The environment of the process is read then too, and only then, for
     what RoomKit's provider reads there of the host's network: the proxies

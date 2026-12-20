@@ -75,10 +75,10 @@ fn provider() -> Result<PolarGrid, roomkit_ai::ProviderError> {
 - A refused request reads as the SDK's class of it: a 403 as a 401, a
   status the SDK has no class for as none, retryable by its words.
 
-## Not covered
+## Python regions
 
-The Python binding leaves `available_regions` and `connected_region` out
-for now: a binding gives a provider's contract only; the methods a vendor
-adds beside it wait for a mechanism every vendor can use.
+`PolarGrid.available_regions()` returns the offline catalog. Use
+`await provider.connected_region()` to read the pinned or automatically
+selected edge of the same chat client.
 
 No case is named: every case replays as Python.
