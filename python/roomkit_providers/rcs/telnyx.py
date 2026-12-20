@@ -70,14 +70,13 @@ class TelnyxRCS(
     keys=("public_key=None",),
     verify=("*", "tolerance_seconds=300"),
 ):
-    """Telnyx, as a RoomKit RCS provider: a text and its pictures sent as
-    the configuration's agent, over RCS alone where the send allows no
-    fallback to SMS, the channel that carried it read off Telnyx's answer;
-    a refusal and a request that got no answer are a failed result in
-    RoomKit's words. Its ``check_capability`` asks Telnyx whether a number
-    takes RCS; its ``verify_signature`` checks a webhook's Ed25519
-    signature with the ``public_key`` the provider is built with, its
-    timestamp within ``tolerance_seconds`` of the clock.
+    """Send RCS messages as the configured Telnyx agent.
+
+    This provider posts to ``/v2/messages``. It cannot enforce ``fallback=False``.
+    Check ``channel_used`` and ``fallback`` on the result to see what Telnyx
+    reported. Use ``check_capability`` to query a number before sending.
+    ``verify_signature`` checks the webhook signature with ``public_key``
+    and requires the timestamp to be within ``tolerance_seconds`` of the clock.
 
     ``config`` is this module's ``TelnyxRCSConfig``, or RoomKit's own, for a
     host that moves from RoomKit's ``TelnyxRCSProvider``. It is read once,

@@ -1046,11 +1046,10 @@ check `tolerance_seconds`, VoiceMeUp's `parse_inbound` and `configure_mms`.
 - **A split MMS** is joined as RoomKit's provider joins it: the first part
   is kept, and its timer runs on the event loop running `parse_inbound`.
   With none running, the part waits for the rest however long it takes.
-  Each line RoomKit's provider logs of it (kept, joined, handed to the
-  callback, dropped) is logged on its logger,
-  `roomkit.providers.voicemeup.sms`, in its words, at its level, the
-  dropped text's sender written as the webhook has it (`None` where it has
-  none); what the callback raises, on RoomKit's `roomkit.tasks`.
+  The `roomkit.providers.voicemeup.sms` logger records the vendor and
+  operation. Version 0.2.0 of the standalone package can include phone
+  numbers in those logs. Use the updated binding or the updated SDK
+  adapter for split MMS. Callback exceptions go to `roomkit.tasks`.
 - **What a check or a reader refuses** is Python's own class:
   `ValueError` (a webhook secret or a public key missing, a field of the
   wrong type), `TypeError`, and `NotImplementedError` for VoiceMeUp's
@@ -1068,7 +1067,7 @@ from roomkit_providers.rcs.telnyx import TelnyxRCS, TelnyxRCSConfig, parse_telny
 
 # from roomkit.providers.telnyx import TelnyxRCSProvider, TelnyxRCSConfig
 provider = TelnyxRCS(TelnyxRCSConfig(api_key=..., agent_id="brand_agent"), public_key=...)
-kit.register_channel(RCSChannel("rcs", provider=provider, fallback=False))
+kit.register_channel(RCSChannel("rcs", provider=provider))
 
 if await provider.check_capability("+15145559999"):
     ...
@@ -1087,11 +1086,13 @@ Each method takes what RoomKit's provider of the vendor takes: Twilio's
 `verify_signature` its `url`, Telnyx's constructor its `public_key`, its
 check `tolerance_seconds` and its reader `strict`.
 
-- **What is sent and given is RoomKit's**: the same requests, the same
-  `RCSDeliveryResult`, its `channel_used` and `fallback` among it, a
-  refusal a failed result in RoomKit's words, and the same
-  `roomkit.delivery.send_ms` measure. `send`'s `fallback` is read as
-  RoomKit's providers read it (`if fallback:`).
+- **Delivery** returns an `RCSDeliveryResult` and reports request time
+  through `roomkit.delivery.send_ms`. Check `success` before reading
+  `channel_used` and `fallback`.
+- **SMS fallback** depends on the provider. With `fallback=False`, Twilio
+  prefixes the recipient with `rcs:`. Telnyx uses `/v2/messages` and sends
+  the same request for either value. Its result reflects the channel
+  reported by Telnyx. A capability check cannot guarantee RCS-only delivery.
 - **`check_capability`** answers as RoomKit's provider of the vendor:
   Telnyx asks Telnyx, a refusal or no answer being false; Twilio raises
   `NotImplementedError`, as RoomKit's does.
