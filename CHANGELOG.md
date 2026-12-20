@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Python HTTP webhook reader preserves large integers in metadata
+  and in the original JSON request. Editing either copy leaves the other intact.
 - The Python Teams webhook reader keeps the original activity in
   `raw_payload`, including large integers in attachments.
 - [Meta Muse](crates/roomkit-providers-meta/README.md) adds Ember 1.1 pricing and
