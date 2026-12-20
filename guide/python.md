@@ -1110,6 +1110,8 @@ provider (RFC Appendix A.5), a RoomKit `MessengerProvider` that takes
 RoomKit's own `MessengerConfig` as well, with the reader of its webhook:
 
 ```python
+import json
+
 from roomkit.channels import MessengerChannel
 from roomkit_providers.messenger.facebook import (
     FacebookMessenger,
@@ -1117,25 +1119,30 @@ from roomkit_providers.messenger.facebook import (
     parse_messenger_webhook,
 )
 
-# from roomkit.providers.messenger import FacebookMessengerProvider, MessengerConfig
-provider = FacebookMessenger(MessengerConfig(page_access_token=..., app_secret=...))
+provider = FacebookMessenger(
+    MessengerConfig(page_access_token=page_access_token, app_secret=app_secret)
+)
 kit.register_channel(MessengerChannel("messenger", provider=provider))
 
-# The webhook's endpoint: its signature first, then its messages.
+# Verify the original bytes before decoding the request.
 if provider.verify_signature(body, request.headers["X-Hub-Signature-256"]):
-    for message in parse_messenger_webhook(payload, "messenger"):
+    for message in parse_messenger_webhook(json.loads(body), "messenger"):
         await kit.process_inbound(message)
 ```
 
-- **What is sent and given is RoomKit's**: the same request, a content's
-  body alone, the same `ProviderResult`, a refusal read as RoomKit's reads
-  the Graph API's error (`graph_<code>` and its message), and the same
-  `roomkit.delivery.send_ms` measure.
-- **A connection that failed**, **a token a refusal repeats** and **an
-  answer of success that does not read** are as the SMS providers'
-  (above).
-- **`verify_signature`** raises `ValueError` without an app secret, as
-  RoomKit's does.
+- The webhook reader returns one message per text event and skips receipts.
+  Each message keeps its own event in `raw_payload`. The published 0.2.0
+  reader can round large integers there. Use the updated Git binding or
+  the SDK compatibility function for exact audit fields.
+- Delivery preserves the order of composite parts and sends an attachment
+  before its caption. The result lists accepted IDs in
+  `metadata["sent_message_ids"]`. Once a part succeeds, a later failure
+  stops delivery and prevents retrying the whole message.
+- Graph refusals include a `graph_<code>` error and a retry decision.
+  A successful HTTP response that cannot be read is a final
+  `invalid_response`. A Graph error that repeats the page token is redacted.
+- `verify_signature` raises `ValueError` without an app secret. Recreate
+  the provider after rotating credentials.
 
 ## Telegram provider
 

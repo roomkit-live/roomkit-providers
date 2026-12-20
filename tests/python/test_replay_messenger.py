@@ -69,5 +69,28 @@ class EitherConfigurationTests(unittest.IsolatedAsyncioTestCase):
         await built.close()
 
 
+class MessengerAuditTests(unittest.TestCase):
+    def test_each_event_keeps_its_own_exact_payload(self) -> None:
+        # The message id is optional. A receipt between identical messages
+        # must not shift the audit fields to another message.
+        sequence = 123456789012345678901
+        first = {"sender": {"id": "a"}, "message": {"text": "hi"}, "extra": {"sequence": sequence}}
+        second = {
+            "sender": {"id": "a"},
+            "message": {"text": "hi"},
+            "extra": {"sequence": sequence + 1},
+        }
+        payload = {
+            "entry": [
+                {"messaging": [first, {"read": {"watermark": 1}}]},
+                {"messaging": [{"message": {"attachments": []}}, second]},
+            ]
+        }
+        messages = facebook.parse_messenger_webhook(payload, "fb")
+        self.assertEqual([m.raw_payload for m in messages], [first, second])
+        second["extra"]["sequence"] = 0
+        self.assertEqual(messages[1].raw_payload["extra"]["sequence"], sequence + 1)
+
+
 if __name__ == "__main__":
     unittest.main()
