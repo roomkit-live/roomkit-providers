@@ -20,6 +20,13 @@ User-visible changes in the Python package and Rust workspace.
 - Python Messenger webhooks preserve exact event payloads, recipient IDs and timestamps
   for each text message, including integers beyond 64 bits.
 
+- [Voice integrations](guide/voice-updates.md) add Inworld STT 1.5, Soniox Omnio,
+  local Fish Audio and standalone turn detection, the AssemblyAI Gemma 4 31B
+  preset, ElevenLabs voice checks, Voice Design v4, Dubbing v2.5 and Lipsync.
+- Rust routes pinned Deepgram Flux 1.0 and 1.5 through v2 and preserves multilingual
+  hints. Python exposes Flux and Nova-3 through the native recognizer.
+- Rust adds Voxtral file and realtime transcription and streaming speech synthesis.
+
 - Python split MMS diagnostics retain the vendor and operation and omit phone numbers and the correlation key. This covers VoiceMeUp buffering, merging and both timeout paths.
 - [ZONOS3 Mini](crates/roomkit-providers-zonos/README.md) adds live voice discovery,
   streaming speech and WAV clips to Rust and Python through a local v2 server.

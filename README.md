@@ -27,6 +27,10 @@ See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/ma
 for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
 for release notes.
 
+The [voice integration guide](guide/voice-updates.md) covers Deepgram Flux and Nova,
+Inworld STT, Soniox Omnio, local Fish Audio, Voxtral, ElevenLabs and AssemblyAI Gemma.
+It identifies features that require a build from this checkout.
+
 For [audio telemetry](crates/roomkit-providers-audio-telemetry/README.md), send an authorized PCM track from any backend to an HTTP audio/L16 receiver in Rust or Python.
 
 On macOS, [Apple Vision OCR](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md#apple-vision-ocr)
@@ -475,6 +479,8 @@ check basic behavior. Use representative conversations to assess accuracy.
 | [`crates/roomkit-providers-bedrock`](crates/roomkit-providers-bedrock/README.md) | Amazon Nova 2.5 Sonic speech-to-speech conversations on Bedrock Runtime |
 | [`crates/roomkit-providers-meta`](crates/roomkit-providers-meta/README.md) | Hosted and local Muse chat, image editing, video jobs, media understanding, SAM 3.1, speaker diarization and realtime voice |
 | [`crates/roomkit-providers-deepgram`](crates/roomkit-providers-deepgram/README.md) | Deepgram speech recognition (`DeepgramSttProvider`) for recordings and live microphone input |
+| [`crates/roomkit-providers-inworld`](crates/roomkit-providers-inworld/README.md) | Inworld STT 1.5 for recorded clips and continuous streams |
+| [`crates/roomkit-providers-soniox`](crates/roomkit-providers-soniox/README.md) | Omnio interactions with speech, typed messages, application state and functions |
 | [`crates/roomkit-providers-elevenlabs`](crates/roomkit-providers-elevenlabs/README.md) | ElevenLabs speech synthesis (`ElevenLabsTtsProvider`) for complete audio clips and streamed playback |
 | [`crates/roomkit-providers-transcribe-cpp`](crates/roomkit-providers-transcribe-cpp/README.md) | Embedded Cohere Transcribe 2 and Nano GGUF recognition with CPU, Metal or Vulkan in Rust and Python |
 | [`crates/roomkit-providers-mlx-audio`](crates/roomkit-providers-mlx-audio/README.md) | Local Cohere Transcribe 2 and Nano speech recognition with MLX Audio on Apple silicon, in Rust and Python |

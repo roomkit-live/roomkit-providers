@@ -104,3 +104,18 @@ run against loopback WebSockets without credentials or audio devices.
 cargo test --locked -p roomkit-providers-fish-audio
 python -m pytest tests/python/test_fish_realtime.py
 ```
+
+## Local servers
+
+Use `FishAudioRealtimeConfig::local(8795)` with the
+[reference server](https://github.com/fishaudio/fish-realtime/tree/main/realtime).
+Set both PCM rates to 24000 and enable automatic turns. The server chooses
+the voice and handles turn detection. This mode accepts only loopback and
+sends no credentials. Caller transcription and manual commits are unavailable.
+
+To use just the turn detector, call `atd::FishAtd::connect(9300).await` once
+per call. Send continuous 16 kHz mono PCM16 via `audio`, including silence,
+and mark actual assistant playback with `playing`. Run `next_tick` concurrently.
+Only `TurnEnd` releases a response. Use `Tick::decision()` for a RoomKit
+turn decision and `Tick::events` to handle speculative work and interruptions.
+Call `close` when done. See the [Python example](../../guide/voice-updates.md#local-fish-audio).

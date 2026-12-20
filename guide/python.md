@@ -8,6 +8,9 @@ For the example commands, clone [roomkit-examples](https://github.com/roomkit-li
 alongside this checkout. The [provider index](../examples/README.md) also
 links each Python program to its source in the catalogue.
 
+See the [voice integration guide](voice-updates.md) for recognition, real-time
+conversations and offline turn detection available in a source build.
+
 ## Installation
 
 Install the [Python package](https://pypi.org/project/roomkit-providers/) with pip.

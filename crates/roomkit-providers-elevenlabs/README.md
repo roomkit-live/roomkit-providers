@@ -56,3 +56,13 @@ speaker. To save the raw samples, redirect standard output:
 ```sh
 cargo run --manifest-path ../roomkit-examples/rust/providers/Cargo.toml --locked --example tts_elevenlabs_speaker -- --stdout "Hello" > speech.pcm
 ```
+
+## Agent voice checks and media jobs
+
+Use `ElevenLabsTtsProvider::execute` with an explicit `ElevenLabsOperation`.
+`VoiceChecks` patches only the requested flags on an agent. A flag reports
+a possible human or synthetic voice. It does not authenticate a caller or
+reject a call. Use `Design` for v4 previews and `SaveVoice` for a selected
+preview. Use `Dub` or `Lipsync` with HTTPS sources and then `DubbingStatus`
+or `LipsyncStatus` to read progress. Each call returns the response JSON.
+See [Python usage](../../guide/voice-updates.md#elevenlabs).

@@ -89,3 +89,16 @@ Python, which no provider reproduces; this one fails with a
 `ProviderError`. An empty key goes in its header as it is written, as
 Anthropic's provider sends a request's key; Python's HTTP client refuses
 that header on a wire.
+
+## Voxtral speech
+
+`VoxtralSTTConfig::new(key)` selects the Mini file and realtime transcription
+aliases. Set `model` to `voxtral-small-transcribe-3` to use Small for files.
+Set `realtime_model` independently. `VoxtralSTTProvider` accepts mono PCM16
+for files and live audio. Each realtime stream covers one utterance. Finish
+its input to flush the last text and receive `transcription.done`.
+
+`VoxtralTTSProvider::new(VoxtralTTSConfig::new(key))` produces 24 kHz
+PCM16 from Mini TTS events and WAV from complete requests. Override
+`voice` or `model` on the configuration before construction.
+See [model selection](../../guide/voice-updates.md#voxtral-in-rust).
