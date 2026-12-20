@@ -1,7 +1,7 @@
 ROOMKIT_EXAMPLES_DIR ?= ../roomkit-examples
 export ROOMKIT_EXAMPLES_DIR := $(abspath $(ROOMKIT_EXAMPLES_DIR))
 CARGO ?= cargo
-MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' Cargo.toml).0
+MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' Cargo.toml)
 # The crates moved from RoomKit's Rust core keep the Rust release it
 # supports, below the workspace's: its stores and its telemetry provider.
 ENGINE_MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"$$/\1/p' crates/roomkit-providers-sqlite/Cargo.toml).0

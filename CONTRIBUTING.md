@@ -9,13 +9,13 @@ distinct from what is planned.
 Clone [roomkit-examples](https://github.com/roomkit-live/roomkit-examples) alongside this repository.
 For a different location, set `ROOMKIT_EXAMPLES_DIR` to the absolute path of
 that checkout. The Python installation tests run the examples against each
-built artifact. With Python 3.11+ and Rust 1.94+, `make examples` builds the
+built artifact. With Python 3.11+ and Rust 1.94.1+, `make examples` builds the
 scripted Rust examples against the local crates in a temporary package.
 The [example index](examples/README.md) lists the available programs.
 
 ## Development environment
 
-Rustup selects the toolchain pinned in `rust-toolchain.toml`; the workspace defaults to Rust 1.94. The WhatsApp Personal SDK requires Rust 1.95. The Python binding requires 1.95 on Linux and 1.98 on Apple Silicon for Uzu. On Linux, [LiveKit WebRTC](crates/roomkit-providers-livekit/README.md#check-admission-offline) requires pkg-config and GLib development headers. Checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
+Rustup selects the toolchain pinned in `rust-toolchain.toml`; the workspace defaults to Rust 1.94.1. The WhatsApp Personal SDK requires Rust 1.95. The Python binding requires 1.95 on Linux and 1.98 on Apple Silicon for Uzu. On Linux, [LiveKit WebRTC](crates/roomkit-providers-livekit/README.md#check-admission-offline) requires pkg-config and GLib development headers. Checks that enable all features also build [Uzu with Vulkan](crates/roomkit-providers-uzu/README.md#linux-with-vulkan) and need its shader toolchain.
 The [FFmpeg video stages](crates/roomkit-providers-ffmpeg/README.md) need
 pkg-config, Clang and the development headers for libavcodec, libavformat,
 libavutil, libswscale and libswresample. The codec tests use a build with libx264 and AAC.

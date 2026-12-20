@@ -5,18 +5,18 @@ members = ["crates/*", "bindings/python-forms"]
 [workspace.package]
 version = "0.1.0-alpha.1"
 edition = "2024"
-rust-version = "1.94"
+rust-version = "1.94.1"
 license = "MIT"
 repository = "https://github.com/roomkit-live/roomkit-providers"
 # Not published yet.
 publish = false
 
 [workspace.dependencies]
-aws-sdk-bedrockruntime = { version = "1.135.0", default-features = false, features = ["rt-tokio", "default-https-client"] }
+aws-sdk-bedrockruntime = { version = "1.161.0", default-features = false, features = ["rt-tokio", "default-https-client"] }
 # The in-memory Bedrock test peer reads and writes the signed SDK stream.
-aws-smithy-eventstream = "0.60.21"
-aws-smithy-runtime-api = "1.12.3"
-aws-smithy-types = "1.5.0"
+aws-smithy-eventstream = "0.61.6"
+aws-smithy-runtime-api = "1.23.0"
+aws-smithy-types = "1.10.0"
 http-body = "1"
 http-body-util = "0.1"
 roomkit-tools-desktop = { git = "https://github.com/roomkit-live/roomkit-tools", rev = "676e586c7fe11fc3039adb3af065d98fa02d9fc5", version = "0.6.0" }

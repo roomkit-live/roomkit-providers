@@ -13,7 +13,7 @@ If needed, clone it once with
 ```
 
 These two scenarios need no credentials. Python uses uv and Python 3.12+.
-Rust uses Cargo and Rust 1.94+. For a different scenario, check the notes
+Rust uses Cargo and Rust 1.94.1+. For a different scenario, check the notes
 about live services, devices and permissions before running it.
 
 | Language | Topic | Programs |

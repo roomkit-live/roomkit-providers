@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/roomkit-live/roomkit-providers/actions/workflows/ci.yml/badge.svg)](https://github.com/roomkit-live/roomkit-providers/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/roomkit-live/roomkit-providers/blob/main/LICENSE)
-[![MSRV: 1.94](https://img.shields.io/badge/MSRV-1.94-orange.svg)](https://github.com/roomkit-live/roomkit-providers/blob/main/Cargo.toml)
+[![MSRV: 1.94.1](https://img.shields.io/badge/MSRV-1.94.1-orange.svg)](https://github.com/roomkit-live/roomkit-providers/blob/main/Cargo.toml)
 
 RoomKit Providers is where the clients of model services live for the
 [RoomKit](https://github.com/roomkit-live/roomkit) ecosystem: one

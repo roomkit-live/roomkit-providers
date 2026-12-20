@@ -32,6 +32,6 @@ body:
     id: environment
     attributes:
       label: Operating system and Rust version
-      placeholder: Ubuntu 24.04, Rust 1.94
+      placeholder: Ubuntu 24.04, Rust 1.94.1
     validations:
       required: true
