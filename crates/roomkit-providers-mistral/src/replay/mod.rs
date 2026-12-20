@@ -65,8 +65,8 @@ const BY_ITS_OWN_RULE: &[Entry] = &[
                 r#"[
                 {"id":"mistral-large-latest","display_name":"Mistral Large",
                  "context_window":131072,"supports_vision":true,"capabilities":["tools"],
-                 "pricing":{"input_per_million":0.5,"output_per_million":1.5,
-                            "cache_read_per_million":0.05,"verified":"2026-08-05"}},
+                 "pricing":{"input_per_million":0.7,"output_per_million":2.1,
+                            "cache_read_per_million":0.07,"verified":"2026-12-18"}},
                 {"id":"ministral-8b-2410","capabilities":["tools"]},
                 {"id":"ft:open-mistral-7b:acme","capabilities":["tools"]}
             ]"#,

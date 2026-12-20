@@ -4,6 +4,11 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Mistral catalogue now resolves `mistral-large-latest` to Large 4
+  for display, context length and pricing, matching the Python SDK.
+- Mistral chat preserves the status and retryability of errors sent inside
+  an HTTP 200 event stream, including overloads reported with code 503.
+
 ## 0.3.0 — 2026-12-20
 
 ### Installation and compatibility

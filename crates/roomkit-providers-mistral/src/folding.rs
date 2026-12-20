@@ -238,7 +238,8 @@ impl<'p> Folding<'p> {
     ///
     /// A chunk the SDK does not read, and a call that does not fold.
     pub(crate) fn take(&mut self, data: &str, ready: &mut Vec<StreamEvent>) -> Result<(), Failure> {
-        let chunk: Chunk = serde_json::from_str(data).map_err(|error| failure::no_chunk(&error))?;
+        let chunk: Chunk =
+            serde_json::from_str(data).map_err(|error| failure::no_chunk(data, &error))?;
         self.started = true;
         if !chunk.model.is_empty() {
             self.model = Some(chunk.model);
@@ -353,5 +354,45 @@ fn queue(ready: &mut Vec<StreamEvent>, segments: Vec<Segment>) {
             }
             Segment::Text(text) => StreamEvent::TextDelta(StreamTextDelta::new(text)),
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Folding;
+    use roomkit_providers_client::Exit;
+
+    #[test]
+    fn stream_errors_keep_the_status_after_a_first_chunk() {
+        for (event, status, retryable) in [
+            (
+                r#"{"error":{"message":"busy","type":"server_error","code":503}}"#,
+                Some(503),
+                true,
+            ),
+            (
+                r#"{"error":{"message":"invalid","code":400}}"#,
+                Some(400),
+                false,
+            ),
+            (r#"{"error":{"type":"rate_limit_error"}}"#, Some(429), true),
+            (r#"{"message":"overloaded","code":503}"#, None, false),
+            (r#"{"error":null}"#, None, false),
+            ("invalid event", None, false),
+        ] {
+            let mut folding = Folding::new("test");
+            let mut ready = Vec::new();
+            folding
+                .take(r#"{"id":"1","model":"test","choices":[]}"#, &mut ready)
+                .unwrap();
+            let failure = folding.take(event, &mut ready).unwrap_err();
+            let error = Exit::unbuilt("Mistral", &failure);
+            assert_eq!(
+                (error.status_code, error.retryable),
+                (status, retryable),
+                "{event}"
+            );
+            assert_eq!(ready, []);
+        }
     }
 }

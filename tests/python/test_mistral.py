@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import unittest
 
+from fake_endpoint import EVENT_STREAM, Fake, Reads
 from replay_cases import Replays, every_case
+from roomkit.providers.ai import AIContext, AIMessage, ProviderError
 from roomkit.providers.mistral import MistralConfig as RoomKitMistralConfig
 from roomkit_providers.llm.mistral import Mistral, MistralConfig
 
@@ -50,6 +52,24 @@ class MistralConfigTests(unittest.TestCase):
 
 
 class MistralReplayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_an_overload_in_an_event_stream_is_retryable(self) -> None:
+        async with Fake() as server:
+            url = f"http://127.0.0.1:{server.port}"
+            provider = Mistral(MistralConfig(api_key=KEY, server_url=url))
+            self.addAsyncCleanup(provider.close)
+            request = AIContext(messages=[AIMessage(role="user", content="Hello")])
+            event = b'data: {"error":{"code":503,"type":"server_error","message":"busy"}}\n\n'
+            for mode in ("whole", "stream"):
+                server.answer(Reads(200, EVENT_STREAM, [event]))
+                with self.subTest(mode=mode), self.assertRaises(ProviderError) as raised:
+                    if mode == "whole":
+                        await provider.generate(request)
+                    else:
+                        async for _ in provider.generate_structured_stream(request):
+                            self.fail("An error event produced an answer")
+                self.assertEqual(raised.exception.status_code, 503)
+                self.assertTrue(raised.exception.retryable)
+
     async def test_every_case_replays_as_python_or_is_named(self) -> None:
         counts, wrong = await every_case(MISTRAL)
         self.assertEqual(wrong, [], "\n".join(wrong))

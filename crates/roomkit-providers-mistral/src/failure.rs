@@ -39,8 +39,14 @@ pub(crate) fn no_stream() -> Failure {
     Failure::unreadable("the answer is no stream of events")
 }
 
-/// An event whose data is not a chunk as the SDK reads one.
-pub(crate) fn no_chunk(error: &serde_json::Error) -> Failure {
+/// An SSE error arrives after the HTTP 200. Inspect the envelope only
+/// when decoding a chunk failed, keeping ordinary deltas on one parse.
+pub(crate) fn no_chunk(data: &str, error: &serde_json::Error) -> Failure {
+    if let Ok(event) = serde_json::from_str::<Value>(data)
+        && let Some(detail) = event.get("error").filter(|value| value.is_object())
+    {
+        return Failure::stream_error(detail, "stream error");
+    }
     Failure::malformed(error)
 }
 

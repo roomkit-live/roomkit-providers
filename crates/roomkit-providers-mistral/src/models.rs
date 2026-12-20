@@ -4,37 +4,30 @@ use std::sync::LazyLock;
 
 use roomkit_ai::ModelInfo;
 use roomkit_providers_client::catalogue;
-use serde::Deserialize;
 use serde_json::Value;
 
 const CATALOGUE: &str = include_str!("../catalog/models.json");
 
 static MODELS: LazyLock<Vec<ModelInfo>> = LazyLock::new(|| read().unwrap_or_default());
 
-// The generated snapshot is pinned to RoomKit Python. Keep newer releases
-// separately so regenerating it cannot erase them or introduce duplicate IDs.
-#[derive(Deserialize)]
-struct Supplement {
-    models: Vec<Card>,
-}
-
-#[derive(Deserialize)]
-struct Card {
-    aliases: Vec<String>,
-    #[serde(flatten)]
-    model: ModelInfo,
-}
-
 fn read() -> serde_json::Result<Vec<ModelInfo>> {
     let mut models = catalogue::read(CATALOGUE)?;
-    let extra: Supplement = serde_json::from_str(include_str!("../catalog/mistral-5.json"))?;
-    for Card { model, aliases } in extra.models {
-        for id in std::iter::once(model.id.clone()).chain(aliases) {
-            if catalogue::entry(&models, &id).is_none() {
-                models.push(ModelInfo {
-                    id,
-                    ..model.clone()
-                });
+    // The SDK snapshot supplies the model cards. Add the routing metadata
+    // used by the native client only for these exact Mistral 5 IDs.
+    for card in &mut models {
+        if matches!(
+            card.id.as_str(),
+            "mistral-5-nano" | "mistral-5-0-nano" | "mistral-5-flash" | "mistral-5-0-flash"
+        ) {
+            for tag in [
+                "tools",
+                "structured_outputs",
+                "thinking",
+                "reasoning_floor_low",
+            ] {
+                if !catalogue::tagged(Some(card), tag) {
+                    card.capabilities.push(tag.into());
+                }
             }
         }
     }
@@ -85,6 +78,15 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn latest_uses_the_same_card_as_large_4() {
+        let mut large = catalogue::entry(models(), "mistral-large-4")
+            .unwrap()
+            .clone();
+        large.id = "mistral-large-latest".into();
+        assert_eq!(catalogue::entry(models(), &large.id), Some(&large));
+    }
 
     #[test]
     fn mistral_5_and_versioned_names_have_the_same_verified_metadata() {

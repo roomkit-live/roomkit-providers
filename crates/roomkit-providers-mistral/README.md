@@ -31,9 +31,10 @@ fn provider() -> Result<Mistral, roomkit_ai::ProviderError> {
 
 ## Model discovery
 
-`available_models()` combines the generated RoomKit catalogue with
-[the Mistral 5 supplement](catalog/mistral-5.json). The generated snapshot
-wins on exact ID collisions. Nano and Flash support the short IDs
+`available_models()` uses the generated RoomKit catalogue. The
+`mistral-large-latest` alias points to Large 4. The provider adds the
+[Mistral 5](https://docs.mistral.ai/resources/release-notes/2026-12-17-mistral-5-nano-and-flash-public-preview)
+capabilities and minimum reasoning effort for the short IDs
 `mistral-5-nano` and `mistral-5-flash` and the versioned IDs
 `mistral-5-0-nano` and `mistral-5-0-flash`.
 

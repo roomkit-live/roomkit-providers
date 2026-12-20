@@ -40,9 +40,9 @@
               "tools"
             ],
             "pricing": {
-              "input_per_million": 0.5,
-              "output_per_million": 1.5,
-              "cache_read_per_million": 0.05,
+              "input_per_million": 0.7,
+              "output_per_million": 2.1,
+              "cache_read_per_million": 0.07,
               "cache_write_per_million": null,
               "image_input_per_million": null,
               "image_output_per_million": null,
@@ -50,7 +50,7 @@
               "long_context_input_multiplier": 1.0,
               "long_context_output_multiplier": 1.0,
               "currency": "USD",
-              "verified": "2026-08-05"
+              "verified": "2026-12-18"
             }
           },
           {

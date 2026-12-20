@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_mistral_catalogue.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_version": "0.127.0.dev0",
+ "roomkit_commit": "aff673b1562fbd428e770c8881c670bb5885908c",
  "roomkit_dirty": false,
  "pins_file": "scripts/mistral_capture_requirements.txt",
  "pins": {
@@ -31,6 +31,90 @@
  },
  "models": [
   {
+   "id": "mistral-5-flash",
+   "display_name": "Mistral 5 Flash",
+   "context_window": 1048576,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [],
+   "pricing": {
+    "input_per_million": 0.21,
+    "output_per_million": 0.6,
+    "cache_read_per_million": 0.025,
+    "cache_write_per_million": null,
+    "image_input_per_million": null,
+    "image_output_per_million": null,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-18"
+   }
+  },
+  {
+   "id": "mistral-5-0-flash",
+   "display_name": "Mistral 5 Flash",
+   "context_window": 1048576,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [],
+   "pricing": {
+    "input_per_million": 0.21,
+    "output_per_million": 0.6,
+    "cache_read_per_million": 0.025,
+    "cache_write_per_million": null,
+    "image_input_per_million": null,
+    "image_output_per_million": null,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-18"
+   }
+  },
+  {
+   "id": "mistral-5-nano",
+   "display_name": "Mistral 5 Nano",
+   "context_window": 1048576,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [],
+   "pricing": {
+    "input_per_million": 0.105,
+    "output_per_million": 0.3,
+    "cache_read_per_million": 0.0125,
+    "cache_write_per_million": null,
+    "image_input_per_million": null,
+    "image_output_per_million": null,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-18"
+   }
+  },
+  {
+   "id": "mistral-5-0-nano",
+   "display_name": "Mistral 5 Nano",
+   "context_window": 1048576,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [],
+   "pricing": {
+    "input_per_million": 0.105,
+    "output_per_million": 0.3,
+    "cache_read_per_million": 0.0125,
+    "cache_write_per_million": null,
+    "image_input_per_million": null,
+    "image_output_per_million": null,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-18"
+   }
+  },
+  {
    "id": "mistral-large-4-0",
    "display_name": "Mistral Large 4",
    "context_window": 1048576,
@@ -48,7 +132,7 @@
     "long_context_input_multiplier": 1.0,
     "long_context_output_multiplier": 1.0,
     "currency": "USD",
-    "verified": "2026-11-01"
+    "verified": "2026-12-18"
    }
   },
   {
@@ -69,20 +153,20 @@
     "long_context_input_multiplier": 1.0,
     "long_context_output_multiplier": 1.0,
     "currency": "USD",
-    "verified": "2026-11-01"
+    "verified": "2026-12-18"
    }
   },
   {
    "id": "mistral-large-latest",
-   "display_name": "Mistral Large 3",
-   "context_window": 262144,
+   "display_name": "Mistral Large 4",
+   "context_window": 1048576,
    "supports_vision": true,
    "deprecated": false,
    "capabilities": [],
    "pricing": {
-    "input_per_million": 0.5,
-    "output_per_million": 1.5,
-    "cache_read_per_million": 0.05,
+    "input_per_million": 0.7,
+    "output_per_million": 2.1,
+    "cache_read_per_million": 0.07,
     "cache_write_per_million": null,
     "image_input_per_million": null,
     "image_output_per_million": null,
@@ -90,7 +174,7 @@
     "long_context_input_multiplier": 1.0,
     "long_context_output_multiplier": 1.0,
     "currency": "USD",
-    "verified": "2026-08-05"
+    "verified": "2026-12-18"
    }
   },
   {
@@ -98,7 +182,7 @@
    "display_name": "Mistral Large 3",
    "context_window": 262144,
    "supports_vision": true,
-   "deprecated": false,
+   "deprecated": true,
    "capabilities": [],
    "pricing": {
     "input_per_million": 0.5,
@@ -119,7 +203,7 @@
    "display_name": "Mistral Medium 3.5",
    "context_window": 262144,
    "supports_vision": true,
-   "deprecated": false,
+   "deprecated": true,
    "capabilities": [],
    "pricing": {
     "input_per_million": 1.5,
@@ -140,7 +224,7 @@
    "display_name": "Mistral Medium 3.5",
    "context_window": 262144,
    "supports_vision": true,
-   "deprecated": false,
+   "deprecated": true,
    "capabilities": [],
    "pricing": {
     "input_per_million": 1.5,
