@@ -265,12 +265,6 @@ const QUESTIONED_OTHERWISE: &[Entry] = &[
         counts(COUNTED),
     ),
     (
-        "usage_cache_write_written_as_text_in_the_details",
-        COUNT,
-        ANOTHER_RESPONSE,
-        counts(COUNTED),
-    ),
-    (
         "usage_counts_below_zero",
         COUNT,
         ANOTHER_RESPONSE,

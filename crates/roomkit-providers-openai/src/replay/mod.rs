@@ -80,7 +80,7 @@ async fn replayed_or_named_for(call: &str) -> (usize, usize) {
 /// what the provider does instead.
 #[tokio::test]
 async fn every_generate_case_replays_as_python_or_is_named() {
-    assert_eq!(replayed_or_named_for("generate").await, (187, 24));
+    assert_eq!(replayed_or_named_for("generate").await, (188, 23));
 }
 
 /// Every `generate_structured_stream` case, the same way: the events in

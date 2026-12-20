@@ -48,8 +48,8 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             counts,
             {
-                ("generate", "as Python"): 187,
-                ("generate", "named"): 24,
+                ("generate", "as Python"): 188,
+                ("generate", "named"): 23,
                 ("generate_structured_stream", "as Python"): 99,
                 ("generate_structured_stream", "named"): 20,
                 ("generate_stream", "as Python"): 4,
@@ -93,7 +93,7 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
     def test_every_named_case_is_a_case_of_the_fixture(self) -> None:
         names = {case["name"] for case in OPENAI.fixture()["cases"]}
         self.assertEqual(set(OPENAI.named()) - names, set())
-        self.assertEqual(len(OPENAI.named()), 49)
+        self.assertEqual(len(OPENAI.named()), 48)
 
 
 class ReplayRefusesTests(unittest.IsolatedAsyncioTestCase):

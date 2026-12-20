@@ -346,24 +346,6 @@
       }
     },
     {
-      "name": "usage_cache_write_written_as_text_in_the_details",
-      "list": "questioned_otherwise",
-      "reason": "A count that is no JSON whole number stays unknown: it is neither converted nor fatal.",
-      "differs": [
-        "the response: "
-      ],
-      "requests": 1,
-      "does": {
-        "kind": "answers",
-        "text": "Hello there.",
-        "finish_reason": "stop",
-        "usage": {
-          "input_tokens": 1200,
-          "output_tokens": 45
-        }
-      }
-    },
-    {
       "name": "usage_counts_below_zero",
       "list": "questioned_otherwise",
       "reason": "A count that is no JSON whole number stays unknown: it is neither converted nor fatal.",
