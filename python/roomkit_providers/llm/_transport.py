@@ -13,7 +13,7 @@ from ._tokens import Source, answered
 
 
 async def protect_api_key(request: httpx2.Request) -> None:
-    """Apply the origin boundary to Azure's nonstandard credential header."""
+    """Keep the api-key credential on the original request origin."""
     # httpx2 strips Authorization on cross-origin redirects. The redirect
     # carries the original request extensions, including this per-call origin.
     origin = request.extensions.setdefault("roomkit_origin", request.url.origin)
