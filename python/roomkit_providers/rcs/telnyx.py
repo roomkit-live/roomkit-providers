@@ -73,8 +73,9 @@ class TelnyxRCS(
     """Send RCS messages as the configured Telnyx agent.
 
     This provider posts to ``/v2/messages``. It cannot enforce ``fallback=False``.
-    Check ``channel_used`` and ``fallback`` on the result to see what Telnyx
-    reported. Use ``check_capability`` to query a number before sending.
+    On success, a missing ``data.type`` or the exact value ``RCS`` maps to RCS.
+    Any other value maps to SMS with ``fallback=True``.
+    Use ``check_capability`` to query a number before sending.
     ``verify_signature`` checks the webhook signature with ``public_key``
     and requires the timestamp to be within ``tolerance_seconds`` of the clock.
 

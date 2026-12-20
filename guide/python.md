@@ -1087,12 +1087,15 @@ Each method takes what RoomKit's provider of the vendor takes: Twilio's
 check `tolerance_seconds` and its reader `strict`.
 
 - **Delivery** returns an `RCSDeliveryResult` and reports request time
-  through `roomkit.delivery.send_ms`. Check `success` before reading
-  `channel_used` and `fallback`.
+  through `roomkit.delivery.send_ms`. Check `success` first. Twilio reports
+  `rcs` and `fallback=False` on acceptance. Use the status callback to
+  determine the actual delivery channel.
 - **SMS fallback** depends on the provider. With `fallback=False`, Twilio
   prefixes the recipient with `rcs:`. Telnyx uses `/v2/messages` and sends
-  the same request for either value. Its result reflects the channel
-  reported by Telnyx. A capability check cannot guarantee RCS-only delivery.
+  the same request for either value. The adapter treats `data.type` equal
+  to `RCS` or missing as RCS. Other values, including lowercase `rcs`,
+  produce `channel_used="sms"` and `fallback=True`. A capability check
+  cannot guarantee RCS-only delivery.
 - **`check_capability`** answers as RoomKit's provider of the vendor:
   Telnyx asks Telnyx, a refusal or no answer being false; Twilio raises
   `NotImplementedError`, as RoomKit's does.
