@@ -10,9 +10,9 @@ and each module holds the provider's class and its configuration:
     roomkit_providers.stt        the speech recognizers
     roomkit_providers.tts        the speech synthesizers
     roomkit_providers.realtime   speech-to-speech conversations
-    roomkit_providers.whatsapp   linked devices, text and voice
+    roomkit_providers.whatsapp   linked devices, text, voice and video
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = ["__version__"]

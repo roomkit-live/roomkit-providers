@@ -1,15 +1,14 @@
 # Voice integrations
 
-This guide describes the source tree on 20 December 2026. Build the
-[Python extension from this checkout](python.md#installation) to use the new
-imports. The examples assume server-side credentials. The offline tests use
+This guide covers RoomKit Providers 0.3.0. [Install the Python package](python.md#installation)
+to use the Python integrations. The examples assume server-side credentials. The offline tests use
 local HTTP and WebSocket peers. They verify requests, event ordering and
 cancellation. Account access, audio quality and deployed model revisions
 need separate verification.
 
 ## Coverage
 
-| Service | What an application can use | Status in this checkout |
+| Service | What an application can use | Availability in 0.3.0 |
 | --- | --- | --- |
 | Deepgram | Flux 1.5 automatic turns and Nova-3 recognition | Fixed version routing in Rust and exposed both through Python |
 | Inworld | STT 1.5 for recorded clips and continuous turns | New Rust and Python providers |

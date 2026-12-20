@@ -46,7 +46,7 @@ let provider = Arc::new(FishAudioRealtimeProvider::new(config)?);
 Pass `provider` as the second argument to `RealtimeVoiceChannel::new`.
 See the [Rust example](https://github.com/roomkit-live/roomkit-examples/blob/main/rust/providers/voice/gpt_live/order_conversation.rs)
 for channel registration and teardown. In Python, use the
-[package built from this checkout](../../guide/python.md#fish-audio-realtime).
+[Fish Audio realtime provider](../../guide/python.md#fish-audio-realtime).
 
 The default endpoint is `wss://api.fish.audio/v1/realtime`. Set `model`
 separately from `base_url`. Keep credentials out of URLs. Plain WebSockets

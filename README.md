@@ -20,8 +20,12 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.2.0
+python -m pip install roomkit-providers==0.3.0
 ```
+
+Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
+For example, use `from roomkit_providers.llm.openai import OpenAI, OpenAIConfig`.
+Existing applications can still pass matching configuration objects from RoomKit.
 
 See the [Python guide](https://github.com/roomkit-live/roomkit-providers/blob/main/guide/python.md)
 for examples and the [changelog](https://github.com/roomkit-live/roomkit-providers/blob/main/CHANGELOG.md)
@@ -29,7 +33,7 @@ for release notes.
 
 The [voice integration guide](guide/voice-updates.md) covers Deepgram Flux and Nova,
 Inworld STT, Soniox Omnio, local Fish Audio, Voxtral, ElevenLabs and AssemblyAI Gemma.
-It identifies features that require a build from this checkout.
+It lists the Python and Rust interfaces and the models that need a local server.
 
 For [audio telemetry](crates/roomkit-providers-audio-telemetry/README.md), send an authorized PCM track from any backend to an HTTP audio/L16 receiver in Rust or Python.
 
@@ -339,7 +343,7 @@ A classifier answers a batch of named questions about the same state. Use
 option or `answers.score(name)` for the expected level (starting at zero).
 The choice and score answers also carry their probabilities.
 
-For these Python classifiers, [build the wheel from this checkout](guide/python.md#installation).
+The [Python package](guide/python.md#installation) includes these classifiers.
 
 | `CLASSIFIER` in the examples | Rust type | Python module under `roomkit_providers.classifiers` | Default model and settings |
 | --- | --- | --- | --- |

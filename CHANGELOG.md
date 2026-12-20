@@ -4,25 +4,37 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
-- The Python HTTP webhook reader preserves large integers in metadata
-  and in the original JSON request. Editing either copy leaves the other intact.
-- The Python Teams webhook reader keeps the original activity in
-  `raw_payload`, including large integers in attachments.
+## 0.3.0 — 2026-12-20
+
+### Installation and compatibility
+
+- Python providers load their own configuration classes without importing
+  the SDK's vendor modules. You can still pass a matching SDK configuration
+  instance. Classifiers load SDK adapters only for explicitly supplied clients.
+- Rust uses RoomKit 0.5.0. The optional [console provider](crates/roomkit-providers-console/README.md)
+  adds interactive Markdown chat and a room-scoped voice dashboard.
+- The [examples](https://github.com/roomkit-live/roomkit-examples) now live in
+  the shared catalogue. Clone it next to this repository to run them.
+
+### Chat and model discovery
+
+- [Vercel AI Gateway and Amazon Bedrock Runtime](guide/python.md#amazon-ergo-on-vercel-and-bedrock)
+  join the Rust and Python chat providers with Amazon Ergo 1.0 profiles,
+  streaming, tool calls and renewable bearer tokens.
+- [Gemini Helium](crates/roomkit-providers-gemini/README.md) joins the Gemini
+  catalogue with pricing, a 1M-token context window and all five reasoning levels.
+- [Mistral 5 Nano and Flash](guide/python.md#mistral-5) join the offline catalogue
+  with their versioned aliases, prices, vision support and reasoning floor.
+- Chat model discovery retains more server metadata for newly released and
+  locally hosted models, including context limits and vision support where
+  reported. Existing account filters and offline catalogues still apply.
 - [Meta Muse](crates/roomkit-providers-meta/README.md) adds Ember 1.1 pricing and
   drops retired Spark Contributor IDs from discovery. The hosted chat and image
   defaults remain Spark 1.3 and Image 1.0.
 - Rust and Python support local Glimmer 1.5 through Muse Inference and a compatible
   llama.cpp build. Muse Image 2.0 accepts exact sizes and Files API references.
-- `MetaMedia` submits and resumes Video 2.0 renders, downloads MP4s, and streams
-  multimedia answers and SAM 3.1 segmentation records. Realtime voice accepts
-  prior turns and hosted reasoning instructions. Python exposes the native
-  streaming and batch `MetaSttProvider`.
 
-- Telegram's Python readers preserve original webhook and edited message data,
-  including large integers in file metadata and formatting entities.
-
-- Python Messenger webhooks preserve exact event payloads, recipient IDs and timestamps
-  for each text message, including integers beyond 64 bits.
+### Voice and realtime sessions
 
 - [Voice integrations](guide/voice-updates.md) add Inworld STT 1.5, Soniox Omnio,
   local Fish Audio and standalone turn detection, the AssemblyAI Gemma 4 31B
@@ -30,57 +42,56 @@ User-visible changes in the Python package and Rust workspace.
 - Rust routes pinned Deepgram Flux 1.0 and 1.5 through v2 and preserves multilingual
   hints. Python exposes Flux and Nova-3 through the native recognizer.
 - Rust adds Voxtral file and realtime transcription and streaming speech synthesis.
-
-- Python split MMS diagnostics retain the vendor and operation and omit phone numbers and the correlation key. This covers VoiceMeUp buffering, merging and both timeout paths.
 - [ZONOS3 Mini](crates/roomkit-providers-zonos/README.md) adds live voice discovery,
   streaming speech and WAV clips to Rust and Python through a local v2 server.
-
-- Python providers use their own configuration classes without importing the SDK's vendor configurations. Applications can still pass the matching SDK instance. Classifiers only load SDK adapters for explicitly supplied clients.
-- LiveKit supplies packed RGB24 frames to vision providers. The GPT-Live catalogue reports Tanyang as male and Bailin as female.
-
-- Rust uses RoomKit 0.5.0. The optional [console provider](crates/roomkit-providers-console/README.md)
-  adds interactive Markdown chat and a room-scoped voice dashboard.
-
-- Rust realtime providers release a lost connection before notifying subscribers.
-  A subscriber that reconnects immediately keeps the session transport.
-- The Rust GPT-Live adapter reads validated WebRTC answers through the SDK accessors.
-
-- [AudioTelemetry](crates/roomkit-providers-audio-telemetry/README.md) sends a selected PCM
-  track to a live HTTP audio/L16 receiver from Rust or Python. The sender uses
-  a bounded queue and leaves the call independent of the receiver.
-
 - [Amazon Nova 2.5 Sonic](crates/roomkit-providers-bedrock/README.md) joins
   RoomKit's Rust and Python speech-to-speech providers with bidirectional
   audio, transcripts, interruptions and function calls on Bedrock Runtime.
-
-- [Vercel AI Gateway and Amazon Bedrock Runtime](guide/python.md#amazon-ergo-on-vercel-and-bedrock)
-  join the Rust and Python chat providers with Amazon Ergo 1.0 profiles,
-  streaming, tool calls and renewable bearer tokens.
-
-- `OpenAILiveProvider::negotiate_webrtc` accepts direct caller offers for
-  [GPT-Live 1.2 camera input](crates/roomkit-providers-openai/README.md#direct-gpt-live-camera-input).
-
-- [Gemini Helium](crates/roomkit-providers-gemini/README.md) joins the Gemini
-  catalogue with pricing, a 1M-token context window and all five reasoning levels.
-- [GPT-Live 1.2 audio](crates/roomkit-providers-openai/README.md#gpt-live-reply-timing-and-caller-audio)
-  adds ten voices and configurable reply timing to the Rust OpenAI provider.
-
-- [WhatsApp Personal video](guide/whatsapp-personal/python.md#direct-video-calls)
-  adds incoming and outgoing one-to-one calls with H.264 and Opus. Python's
-  `WhatsAppVideoBackend` shares one RoomKit call between audio and video.
-  The existing voice backend continues to ignore video offers.
-- Rust adds `CensorVideoFilter` and `WatermarkFilter`. The webcam example accepts `--censor LABEL` and `--watermark TEXT`.
-- [Mistral 5 Nano and Flash](guide/python.md#mistral-5) join the offline catalogue
-  with their versioned aliases, prices, vision support and reasoning floor.
-- Chat model discovery retains more server metadata for newly released and
-  locally hosted models, including context limits and vision support where
-  reported. Existing account filters and offline catalogues still apply.
-
-- Rust gains native text, image and table overlays. The room recorder example can preview and record live subtitles from local speech recognition.
 - [Muse Realtime Voice](crates/roomkit-providers-meta/README.md#muse-realtime-voice)
   supports 24 kHz speech-to-speech calls in Rust and Python, with transcripts,
   interruptions, local or server turn detection and optional delegation to
   RoomKit or a hosted Muse model. Try `gpt_live --serve-meta` with `META_API_KEY`.
+- [GPT-Live 1.2 audio](crates/roomkit-providers-openai/README.md#gpt-live-reply-timing-and-caller-audio)
+  adds ten voices and configurable reply timing to the Rust OpenAI provider.
+- The GPT-Live catalogue reports Tanyang as male and Bailin as female.
+- Rust realtime providers release a lost connection before notifying subscribers.
+  A subscriber that reconnects immediately keeps the session transport.
+- [AudioTelemetry](crates/roomkit-providers-audio-telemetry/README.md) sends a selected PCM
+  track to a live HTTP audio/L16 receiver from Rust or Python. The sender uses
+  a bounded queue and leaves the call independent of the receiver.
+
+### Video and media
+
+- `MetaMedia` submits and resumes Video 2.0 renders, downloads MP4s, and streams
+  multimedia answers and SAM 3.1 segmentation records. Realtime voice accepts
+  prior turns and hosted reasoning instructions. Python exposes the native
+  streaming and batch `MetaSttProvider`.
+- [WhatsApp Personal video](guide/whatsapp-personal/python.md#direct-video-calls)
+  adds incoming and outgoing one-to-one calls with H.264 and Opus. Python's
+  `WhatsAppVideoBackend` shares one RoomKit call between audio and video.
+  The existing voice backend continues to ignore video offers.
+- `OpenAILiveProvider::negotiate_webrtc` accepts direct caller offers for
+  [GPT-Live 1.2 camera input](crates/roomkit-providers-openai/README.md#direct-gpt-live-camera-input).
+- The Rust GPT-Live adapter reads validated WebRTC answers through the SDK accessors.
+- LiveKit supplies packed RGB24 frames to vision providers.
+- Rust adds `CensorVideoFilter` and `WatermarkFilter`. The webcam example
+  accepts `--censor LABEL` and `--watermark TEXT`.
+- Rust gains native text, image and table overlays. The room recorder example
+  can preview and record live subtitles from local speech recognition.
+
+### Messaging and webhook fixes
+
+- Split MMS diagnostics keep the vendor and operation while omitting phone
+  numbers and the correlation key during buffering, merging and both timeout paths.
+- The Python HTTP webhook reader preserves large integers in metadata
+  and in the original JSON request. Editing either copy leaves the other intact.
+- The Python Teams webhook reader keeps the original activity in
+  `raw_payload`, including large integers in attachments.
+- Python RCS webhook readers keep large integers intact in the original payload.
+- Telegram's Python readers preserve original webhook and edited message data,
+  including large integers in file metadata and formatting entities.
+- Python Messenger webhooks preserve exact event payloads, recipient IDs and timestamps
+  for each text message, including integers beyond 64 bits.
 
 ## 0.2.0 — 2026-12-18
 

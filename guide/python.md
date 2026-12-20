@@ -9,7 +9,7 @@ alongside this checkout. The [provider index](../examples/README.md) also
 links each Python program to its source in the catalogue.
 
 See the [voice integration guide](voice-updates.md) for recognition, real-time
-conversations and offline turn detection available in a source build.
+conversations and local turn detection.
 
 ## Installation
 
@@ -19,7 +19,7 @@ on Apple Silicon. Installation includes RoomKit, NumPy for audio levels and
 the WhatsApp QR code encoder.
 
 ```sh
-python -m pip install roomkit-providers==0.2.0
+python -m pip install roomkit-providers==0.3.0
 ```
 
 To build from source, run these commands from the repository root.
@@ -35,15 +35,15 @@ wheel uses the stable ABI and works on CPython 3.12 and later.
 
 For [WhatsApp Personal](whatsapp-personal/python.md), import
 `WhatsAppDevice` from `roomkit_providers.whatsapp.personal`. The same
-installation supports text messages, contact lookup and individual voice calls.
+installation supports text messages, contact lookup and one-to-one audio and video calls.
 
 For local inference on Apple Silicon, install the arm64 wheel and select a model with
 `UzuConfig`. The [Uzu guide](../crates/roomkit-providers-uzu/README.md) includes a runnable example.
 
 ## Audio telemetry
 
-Build from source for the unreleased `AudioTelemetry` provider. It accepts
-decoded frames from any backend. To observe both sides of a voice channel,
+`AudioTelemetry` accepts decoded frames from any backend.
+To observe both sides of a voice channel,
 register taps once on the channel, then enable individual sessions explicitly.
 
 ```python
@@ -831,7 +831,7 @@ is `Anthropic`. What is Anthropic's own:
 
 ## Decision classifiers
 
-Build the wheel from this checkout for the latest [decision providers](../README.md#decision-classifiers).
+The wheel includes the [decision providers](../README.md#decision-classifiers).
 Use RoomKit's own `YesNoQuestion`, `ChoiceQuestion` and `ScoreQuestion` in one
 call to `classify(state, questions)`. Read the probability, selected label or
 expected level with `answers.yes(name)`, `answers.choice(name)` and
@@ -1050,9 +1050,8 @@ check `tolerance_seconds`, VoiceMeUp's `parse_inbound` and `configure_mms`.
   is kept, and its timer runs on the event loop running `parse_inbound`.
   With none running, the part waits for the rest however long it takes.
   The `roomkit.providers.voicemeup.sms` logger records the vendor and
-  operation. Version 0.2.0 of the standalone package can include phone
-  numbers in those logs. Use the updated binding or the updated SDK
-  adapter for split MMS. Callback exceptions go to `roomkit.tasks`.
+  operation. Upgrade to 0.3.0 to keep phone numbers and correlation keys
+  out of these logs. Callback exceptions go to `roomkit.tasks`.
 - **What a check or a reader refuses** is Python's own class:
   `ValueError` (a webhook secret or a public key missing, a field of the
   wrong type), `TypeError`, and `NotImplementedError` for VoiceMeUp's
@@ -1134,9 +1133,8 @@ if provider.verify_signature(body, request.headers["X-Hub-Signature-256"]):
 ```
 
 - The webhook reader returns one message per text event and skips receipts.
-  Each message keeps its own event in `raw_payload`. The published 0.2.0
-  reader can round large integers there. Use the updated Git binding or
-  the SDK compatibility function for exact audit fields.
+  Each message keeps its own event in `raw_payload`. Version 0.3.0 preserves
+  large integers in the original event, including values beyond 64 bits.
 - Delivery preserves the order of composite parts and sends an attachment
   before its caption. The result lists accepted IDs in
   `metadata["sent_message_ids"]`. Once a part succeeds, a later failure
@@ -1150,9 +1148,8 @@ if provider.verify_signature(body, request.headers["X-Hub-Signature-256"]):
 ## Telegram provider
 
 The Python webhook reader keeps an independent copy of the original update
-in `raw_payload`. The 0.2.0 wheel can round integers beyond 64 bits in
-that copy. Use the updated Git binding or the SDK compatibility reader
-for these fields. Numbers outside the native JSON parser's range are
+in `raw_payload`. Version 0.3.0 preserves integers beyond 64 bits in
+that copy. Numbers outside the native JSON parser's range are
 rejected before a message can be delivered.
 
 `roomkit_providers.telegram.botapi` holds the Telegram Bot API provider

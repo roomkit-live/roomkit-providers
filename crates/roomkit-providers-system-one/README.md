@@ -43,7 +43,7 @@ server accepts it.
 
 ## Python
 
-[Build the Python wheel from this checkout](../../guide/python.md#installation).
+[Install the Python package](../../guide/python.md#installation).
 Pass credentials directly to the provider. The `CLASSIFIER_*` variables
 above configure the Rust examples.
 
