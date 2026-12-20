@@ -110,7 +110,7 @@ class TelegramBotAPI(Api, config=TelegramConfig):
     ``TelegramBotAPI``."""
 
 
-parse_telegram_webhook = webhook_reader("botapi")
+parse_telegram_webhook = webhook_reader("botapi", "message")
 parse_telegram_message = message_reader("botapi")
 parse_telegram_update = update_reader("botapi")
 parse_telegram_callback = callback_reader("botapi")

@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Telegram's Python readers preserve original webhook and edited message data,
+  including large integers in file metadata and formatting entities.
+
 - Python Messenger webhooks preserve exact event payloads, recipient IDs and timestamps
   for each text message, including integers beyond 64 bits.
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from contextlib import suppress
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, ClassVar, Self
 
@@ -342,15 +343,69 @@ def read(vendor: str, function: str, **arguments: Any) -> Any:
         return json.loads(_native.telegram_read(vendor, function, json.dumps(arguments)))
 
 
+def _message_ids(msg: dict[str, Any]) -> dict[str, Any]:
+    """Pass integer identifiers as exact decimal strings where the reader
+    projects them to text. This keeps large adjacent message IDs distinct."""
+    if not isinstance(msg, dict):
+        return msg
+    result = msg.copy()
+    for field in ("message_id", "media_group_id"):
+        if type(msg.get(field)) is int:
+            result[field] = str(msg[field])
+    for key, field in (("chat", "id"), ("from", "id"), ("reply_to_message", "message_id")):
+        nested = msg.get(key)
+        if isinstance(nested, dict) and type(nested.get(field)) is int:
+            result[key] = {**nested, field: str(nested[field])}
+    return result
+
+
+def _callback(query: dict[str, Any], fields: dict[str, Any]) -> TelegramCallback:
+    """A callback retains its message ID as an integer."""
+    if not isinstance(query, dict):
+        return TelegramCallback(**fields)
+    if type(query.get("id")) is int and query["id"]:
+        fields["id"] = str(query["id"])
+    msg = query.get("message")
+    if isinstance(msg, dict):
+        if type(msg.get("message_id")) is int:
+            fields["message_id"] = msg["message_id"]
+        chat = msg.get("chat")
+        if isinstance(chat, dict) and type(chat.get("id")) is int:
+            fields["chat_id"] = str(chat["id"])
+    sender = query.get("from")
+    if isinstance(sender, dict) and type(sender.get("id")) is int and sender["id"]:
+        fields["sender_id"] = str(sender["id"])
+    return TelegramCallback(**fields)
+
+
+def _original_metadata(msg: dict[str, Any], metadata: dict[str, Any]) -> None:
+    """Restore fields the reader passed through the native JSON number range."""
+    if "date" in msg:
+        metadata["date"] = deepcopy(msg["date"])
+    if "media_type" not in metadata:
+        return
+    media = msg.get(metadata["media_type"])
+    if isinstance(media, list) and media:
+        media = media[-1]
+    if isinstance(media, dict):
+        for key in ("duration", "file_size", "file_name", "mime_type"):
+            if key in metadata and key in media:
+                metadata[key] = deepcopy(media[key])
+
+
 def message_reader(vendor: str) -> Callable[[dict[str, Any]], TelegramMessageParts | None]:
     """The vendor's ``parse_telegram_message(msg)``."""
 
     def parse_telegram_message(msg: dict[str, Any]) -> TelegramMessageParts | None:
         """Read a ``message`` object into its parts, attributing nothing:
         RoomKit's function of the same name."""
-        parts = read(vendor, "parse_telegram_message", msg=msg)
+        parts = read(vendor, "parse_telegram_message", msg=_message_ids(msg))
         if parts is None:
             return None
+        _original_metadata(msg, parts["metadata"])
+        if parts["entities"]:
+            entities = msg.get("entities") or msg["caption_entities"]
+            parts["entities"] = [deepcopy(item) for item in entities if isinstance(item, dict)]
         content = _CONTENT.validate_python(parts["content"])
         return TelegramMessageParts(**{**parts, "content": content})
 
@@ -363,7 +418,7 @@ def callback_reader(vendor: str) -> Callable[[dict[str, Any]], TelegramCallback]
     def parse_telegram_callback(cq: dict[str, Any]) -> TelegramCallback:
         """Read a ``callback_query`` into its parts: RoomKit's function of the
         same name."""
-        return TelegramCallback(**read(vendor, "parse_telegram_callback", cq=cq))
+        return _callback(cq, read(vendor, "parse_telegram_callback", cq=cq))
 
     return parse_telegram_callback
 
@@ -378,10 +433,11 @@ def update_reader(vendor: str) -> Callable[[dict[str, Any]], TelegramUpdate | No
         if update is None:
             return None
         callback = update["callback"]
+        source = "edited_message" if update["edited"] else "message"
         return TelegramUpdate(
-            message=update["message"],
+            message=deepcopy(payload[source]) if update["message"] is not None else None,
             edited=update["edited"],
-            callback=None if callback is None else TelegramCallback(**callback),
+            callback=None if callback is None else _callback(payload["callback_query"], callback),
         )
 
     return parse_telegram_update
@@ -414,7 +470,9 @@ def mention_reader(vendor: str) -> Callable[..., bool]:
     return mentions_bot
 
 
-def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], list[InboundMessage]]:
+def webhook_reader(
+    vendor: str, message_key: str | None = None
+) -> Callable[[dict[str, Any], str], list[InboundMessage]]:
     """The vendor's ``parse_telegram_webhook(payload, channel_id)``: the
     messages a webhook brings, received on ``channel_id``."""
 
@@ -424,7 +482,17 @@ def webhook_reader(vendor: str) -> Callable[[dict[str, Any], str], list[InboundM
         Check the webhook's signature first: the endpoint is public, and a
         forged payload reads as well as the vendor's."""
         _process.start()
-        read = _native.telegram_webhook(vendor, json.dumps(payload), channel_id)
-        return [InboundMessage.model_validate(message) for message in json.loads(read)]
+        request = payload
+        if message_key and isinstance(payload, dict) and message_key in payload:
+            request = {**payload, message_key: _message_ids(payload[message_key])}
+        read = _native.telegram_webhook(vendor, json.dumps(request), channel_id)
+        messages = json.loads(read)
+        if message_key:
+            # This webhook contains one update. Other readers can split
+            # batches and provide their own per-message audit records.
+            for message in messages:
+                message["raw_payload"] = deepcopy(payload)
+                _original_metadata(payload[message_key], message["metadata"])
+        return [InboundMessage.model_validate(message) for message in messages]
 
     return parse

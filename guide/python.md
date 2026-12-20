@@ -1146,6 +1146,12 @@ if provider.verify_signature(body, request.headers["X-Hub-Signature-256"]):
 
 ## Telegram provider
 
+The Python webhook reader keeps an independent copy of the original update
+in `raw_payload`. The 0.2.0 wheel can round integers beyond 64 bits in
+that copy. Use the updated Git binding or the SDK compatibility reader
+for these fields. Numbers outside the native JSON parser's range are
+rejected before a message can be delivered.
+
 `roomkit_providers.telegram.botapi` holds the Telegram Bot API provider
 (RFC Appendix A.13), a RoomKit `TelegramProvider` that takes RoomKit's own
 `TelegramConfig` as well, the Bot API's methods alone (`TelegramBotAPI`),

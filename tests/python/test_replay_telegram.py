@@ -53,6 +53,58 @@ class EverySignatureWebhookAndReaderIsAsPython(unittest.TestCase):
         self.assertEqual(every_reader(BOT), [])
 
 
+class TelegramAuditTests(unittest.TestCase):
+    def test_readers_preserve_the_original_update_and_entities(self) -> None:
+        number = 123456789012345678901
+        entity = {"type": "bold", "offset": 0, "length": 2, "extra": number}
+        message = {
+            "message_id": 5,
+            "chat": {"id": 9},
+            "from": {"id": 7},
+            "date": number,
+            "voice": {"file_id": "abc", "file_size": number},
+            "caption": "hi",
+            "caption_entities": [None, entity],
+        }
+        payload = {"update_id": number, "message": message}
+        (inbound,) = botapi.parse_telegram_webhook(payload, "tg")
+        parts = botapi.parse_telegram_message(message)
+        update = botapi.parse_telegram_update({"edited_message": message})
+        self.assertEqual(inbound.raw_payload, payload)
+        self.assertEqual(inbound.metadata["date"], number)
+        self.assertEqual(parts.metadata["file_size"], number)
+        self.assertEqual(parts.entities, [entity])
+        self.assertEqual(update.message, message)
+        entity["extra"] = 0
+        self.assertEqual(inbound.raw_payload["message"]["caption_entities"][1]["extra"], number)
+        self.assertEqual(parts.entities[0]["extra"], number)
+        self.assertEqual(update.message["caption_entities"][1]["extra"], number)
+
+    def test_large_integer_ids_stay_distinct_across_updates(self) -> None:
+        number = 123456789012345678901
+        keys = []
+        for mid in (number, number + 1):
+            message = {
+                "message_id": mid,
+                "chat": {"id": -number},
+                "from": {"id": number},
+                "text": "Hi",
+            }
+            (inbound,) = botapi.parse_telegram_webhook({"message": message}, "tg")
+            keys.append(inbound.idempotency_key)
+            self.assertEqual(inbound.provider_message_id, str(mid))
+            self.assertEqual(inbound.sender_id, str(number))
+            self.assertEqual(botapi.parse_telegram_message(message).message_id, str(mid))
+            query = {"id": "x", "message": message}
+            callback = botapi.parse_telegram_callback(query)
+            self.assertEqual(callback.message_id, mid)
+            self.assertEqual(callback.chat_id, str(-number))
+            self.assertEqual(
+                botapi.parse_telegram_update({"callback_query": query}).callback, callback
+            )
+        self.assertEqual(keys, [f"-{number}:{number}", f"-{number}:{number + 1}"])
+
+
 class EitherConfigurationTests(unittest.IsolatedAsyncioTestCase):
     # RoomKit's own configuration builds the same provider as the package's,
     # for a host that moves from RoomKit's provider.
