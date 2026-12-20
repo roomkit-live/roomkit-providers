@@ -51,6 +51,9 @@ async fn read(provider: &Gemini, request: &AiContext, out: &Yielder<Item>) -> Re
             Ok(chunk) => chunk,
             Err(error) => return Err(Failure::malformed(&error)),
         };
+        if chunk.get("error").is_some_and(|error| !error.is_null()) {
+            return Err(Failure::error_object(&chunk));
+        }
         folding.take(&chunk, &mut ready);
         for event in ready.drain(..) {
             out.give(Ok(event)).await;
@@ -65,4 +68,31 @@ async fn read(provider: &Gemini, request: &AiContext, out: &Yielder<Item>) -> Re
         out.give(Ok(event)).await;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use roomkit_ai::{AiContext, AiMessage, AiProvider, AiRole};
+    use roomkit_providers_client::harness::fake::{Ending, Fake, Reply};
+
+    use crate::{Gemini, GeminiConfig};
+
+    #[tokio::test]
+    async fn error_events_in_successful_http_responses_fail_the_turn() {
+        for (code, status) in [(",\"code\":503", Some(503)), ("", None)] {
+            let data = format!("data: {{\"error\":{{\"message\":\"busy\"{code}}}}}\n\n");
+            let fake =
+                Fake::serving(vec![Reply::stream(vec![data.into_bytes()], Ending::Ends)]).await;
+            let mut provider = Gemini::new(GeminiConfig::new("fixture")).unwrap();
+            provider.point_at(fake.address);
+            let request = AiContext {
+                messages: vec![AiMessage::new(AiRole::User, "Hello")],
+                ..AiContext::default()
+            };
+            let error = provider.generate(&request).await.unwrap_err();
+            assert_eq!(error.status_code, status);
+            assert_eq!(error.retryable, status.is_some());
+            assert!(error.message.contains("busy"));
+        }
+    }
 }

@@ -416,3 +416,58 @@ fn written(schema: Value) -> Value {
     written.sort_by(|(a, _), (b, _)| a.cmp(b));
     Value::Object(written.into_iter().collect())
 }
+
+/// Reject malformed numeric constraints before sending an account's conversation.
+/// Only descend through schema nodes. A property can itself be called "minimum".
+pub(super) fn check_bounds(
+    schema: &mut Value,
+    tool: &str,
+    provider: &str,
+) -> Result<(), roomkit_ai::ProviderError> {
+    for key in ["minimum", "maximum"] {
+        if let Some(bound) = schema.get_mut(key).filter(|bound| !bound.is_number()) {
+            let number = bound
+                .as_str()
+                .and_then(|text| text.parse::<f64>().ok())
+                .and_then(serde_json::Number::from_f64)
+                .ok_or_else(|| {
+                    roomkit_ai::ProviderError::new(
+                        format!("tool '{tool}' requires a numeric {key}"),
+                        roomkit_ai::ProviderErrorOptions {
+                            provider: provider.to_owned(),
+                            context_overflow: Some(false),
+                            before_request: true,
+                            ..roomkit_ai::ProviderErrorOptions::default()
+                        },
+                    )
+                })?;
+            *bound = Value::Number(number);
+        }
+    }
+    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        for property in properties.values_mut() {
+            check_bounds(property, tool, provider)?;
+        }
+    }
+    if let Some(items) = schema.get_mut("items") {
+        check_bounds(items, tool, provider)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_bounds;
+    use serde_json::json;
+
+    #[test]
+    fn invalid_nested_bounds_name_the_tool_before_dispatch() {
+        let mut schema = json!({"properties":{"minimum":{"items":{"maximum":"low"}}}});
+        let error = check_bounds(&mut schema, "set_rate", "gemini").unwrap_err();
+        assert!(error.before_request && !error.retryable);
+        assert!(error.to_string().contains("set_rate"));
+        schema["properties"]["minimum"]["items"]["maximum"] = json!("4.5");
+        check_bounds(&mut schema, "set_rate", "gemini").unwrap();
+        assert_eq!(schema["properties"]["minimum"]["items"]["maximum"], 4.5);
+    }
+}

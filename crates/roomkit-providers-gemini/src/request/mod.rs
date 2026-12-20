@@ -52,18 +52,20 @@ impl Asked<'_> {
             body.insert("systemInstruction".to_owned(), instruction);
         }
         if !request.tools.is_empty() {
-            let declarations: Vec<Value> = request
+            let declarations = request
                 .tools
                 .iter()
                 .map(|tool| {
                     let parameters = roomkit_ai::declared_parameters(Some(&tool.parameters));
-                    json!({
+                    let mut parameters = schema::declared(&parameters);
+                    schema::check_bounds(&mut parameters, &tool.name, self.provider)?;
+                    Ok(json!({
                         "description": tool.description,
                         "name": tool.name,
-                        "parameters": schema::declared(&parameters),
-                    })
+                        "parameters": parameters,
+                    }))
                 })
-                .collect();
+                .collect::<Result<Vec<_>, ProviderError>>()?;
             body.insert(
                 "tools".to_owned(),
                 json!([{"functionDeclarations": declarations}]),
