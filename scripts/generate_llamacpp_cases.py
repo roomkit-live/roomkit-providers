@@ -12,8 +12,6 @@ from capture_pins import pins_header, roomkit_source
 from roomkit import __version__
 from roomkit.providers.ai import AIContext, AIMessage, AITool
 from roomkit.providers.llamacpp import LlamaCppAIProvider, LlamaCppConfig
-from roomkit.providers.llamacpp._builds import ASSETS, BUILD
-from roomkit.providers.llamacpp.binary import LlamaBinary
 from roomkit.providers.openai import OpenAIAIProvider
 
 # The environment the script runs in (``capture_pins``).
@@ -27,7 +25,18 @@ def write(path: Path, value: object) -> None:
 
 
 async def main() -> None:
+    # Keep the independent Python reference. The current SDK delegates to the
+    # native client under test, so capturing it would compare the client to itself.
+    commit, dirty = roomkit_source()
+    fixture = ROOT / "tests/fixtures/python.json"
+    if commit != json.loads(fixture.read_text())["roomkit_commit"] or dirty:
+        raise SystemExit(
+            f"Use a clean RoomKit checkout at the roomkit_commit in {fixture}. "
+            "See CONTRIBUTING.md for the capture environment."
+        )
     pinned = pins_header(PINS_FILE)
+    from roomkit.providers.llamacpp.binary import LlamaBinary
+
     default = LlamaCppConfig(model="example/model:Q4_K_M")
     config = LlamaCppConfig(model=default.model, enable_thinking=False, port=18080)
     sent = []
@@ -76,9 +85,8 @@ async def main() -> None:
                     )
                 )
         args = provider._server._arguments(LlamaBinary(Path("llama-server")))
-        commit, dirty = roomkit_source()
         write(
-            ROOT / "tests/fixtures/python.json",
+            fixture,
             {
                 "roomkit_version": __version__,
                 "roomkit_commit": commit,
@@ -92,7 +100,6 @@ async def main() -> None:
         )
     finally:
         await provider.close()
-    write(ROOT / "src/builds.json", {"build": BUILD, "variants": ASSETS})
 
 
 if __name__ == "__main__":

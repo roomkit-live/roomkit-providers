@@ -498,6 +498,12 @@ named-cases:
 	VERTEX_NAMED_CASES_OUT=$(abspath crates/roomkit-providers-gemini/tests/fixtures/vertex_named_cases.json) \
 		$(NO_NETWORK) $(CARGO) test --locked --offline -p roomkit-providers-gemini --lib vertex::replay::the_named_cases_file
 
-.PHONY: python-llamacpp-cases
+.PHONY: update-llamacpp test-llamacpp-build python-llamacpp-cases
+update-llamacpp:
+	$(PYTHON) scripts/update_llamacpp_build.py $${BUILD:+"$$BUILD"}
+
+test-llamacpp-build:
+	$(PYTHON) -m unittest discover -s scripts -p test_llamacpp_build.py
+
 python-llamacpp-cases:
 	$(PYTHON) scripts/generate_llamacpp_cases.py

@@ -47,6 +47,7 @@ jobs:
       - run: |
           rm -rf target/sherpa-onnx-prebuilt
           cargo clean --locked -p sherpa-onnx-sys
+      - run: make test-llamacpp-build
       - run: make fmt-check clippy test doc
 
   windows-stt:

@@ -283,6 +283,26 @@ A case may carry `before`, the calls made on the same provider before its
 own, for a behaviour that depends on them: the key of one request, which
 must not be left to the next.
 
+## Maintaining the llama.cpp build
+
+Run `make update-llamacpp` for the latest stable release or
+`make update-llamacpp BUILD=b12359` for a numbered build. A stable release
+tag such as `BUILD=v1.1.1` resolves through its `nightly-tag.txt`. Review
+`crates/roomkit-providers-llamacpp/src/builds.json` and test the new build
+before committing. If the release lacks an archive for a supported platform,
+the command leaves the manifest unchanged. Pick a build with all the
+required archives. The Glimmer build stays pinned independently.
+`make test-llamacpp-build` checks archive selection and digest validation
+offline.
+
+The Python comparison uses the independent SDK implementation recorded in
+`crates/roomkit-providers-llamacpp/tests/fixtures/python.json`. Check out
+its `roomkit_commit` in a clean worktree and use the environment described
+in `scripts/openai_capture_requirements.txt` with that worktree installed
+in editable mode. Run `make python-llamacpp-cases PYTHON=/path/to/venv/bin/python`.
+The capture writes only the reference requests and server arguments.
+Current RoomKit calls the native implementation under test.
+
 ## The Python package
 
 `python/roomkit_providers` is RoomKit's: a provider there is a RoomKit
