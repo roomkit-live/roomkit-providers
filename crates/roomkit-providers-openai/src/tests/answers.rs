@@ -72,6 +72,20 @@ fn a_cache_write_is_kept_where_the_prompt_s_count_is_left_out() {
     );
 }
 
+#[test]
+fn decimal_cache_writes_are_read_only_in_the_declared_detail() {
+    let message = json!({"content": "Hi"});
+    let mut usage = json!({"prompt_tokens": 100, "cache_write_tokens": "12"});
+    let response = read(&completion_body(&message, &usage)).unwrap();
+    assert_eq!(Value::Object(response.usage), json!({"input_tokens": 100}));
+    usage["prompt_tokens_details"] = json!({"cache_write_tokens": "12"});
+    let response = read(&completion_body(&message, &usage)).unwrap();
+    assert_eq!(
+        Value::Object(response.usage),
+        json!({"input_tokens": 88, "cache_creation_input_tokens": 12})
+    );
+}
+
 // Source: src/wire.rs::tests::a_whole_answer_s_entry_with_no_function_is_no_call
 #[test]
 fn a_whole_answer_s_entry_with_no_function_is_no_call() {

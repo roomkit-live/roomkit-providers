@@ -120,7 +120,10 @@ pub(crate) fn usage_of(raw: &Value, vendor: Vendor) -> Metadata {
     let completion = count(raw.get("completion_tokens"));
     let details = raw.get("prompt_tokens_details");
     let detail = |name: &str| count(details.and_then(|details| details.get(name)));
+    // The typed prompt detail accepts a decimal string as well as a JSON
+    // number. The extension at the top level accepts numbers only.
     let written = detail("cache_write_tokens")
+        .or_else(|| details?.get("cache_write_tokens")?.as_str()?.parse().ok())
         .filter(|written| *written > 0)
         .or_else(|| count(raw.get("cache_write_tokens")))
         .unwrap_or_default();
