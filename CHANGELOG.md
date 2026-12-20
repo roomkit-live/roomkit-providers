@@ -4,6 +4,7 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Python split MMS diagnostics retain the vendor and operation and omit phone numbers and the correlation key. This covers VoiceMeUp buffering, merging and both timeout paths.
 - [ZONOS3 Mini](crates/roomkit-providers-zonos/README.md) adds live voice discovery,
   streaming speech and WAV clips to Rust and Python through a local v2 server.
 

@@ -315,7 +315,7 @@ class SplitMmsTests(unittest.IsolatedAsyncioTestCase):
             provider.parse_inbound(FIRST, "sms-main")
             await asyncio.sleep(0.05)
         said = (
-            "Scripted MMS timeout: discarding orphaned text from +15145559999 "
+            "Scripted MMS timeout: discarding orphaned text "
             "(set on_timeout via configure_mms to handle this)"
         )
         self.assertEqual([record.getMessage() for record in logged.records], [said])

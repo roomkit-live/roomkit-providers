@@ -229,20 +229,18 @@ class Provider[C: BaseModel](RoomKitSMSProvider):
         given = self._native.take_timed_out(key)
         if given is None:
             return
-        taken, sender = given
+        taken, _ = given
         message = InboundMessage.model_validate_json(taken)
         on_timeout = self._mms_on_timeout
         lines, vendor = _mms_logger(self), type(self)._mms_vendor
         if on_timeout is None:
-            # The sender as the webhook has it: None where it has none.
             lines.warning(
-                "%s MMS timeout: discarding orphaned text from %s "
+                "%s MMS timeout: discarding orphaned text "
                 "(set on_timeout via configure_mms to handle this)",
                 vendor,
-                sender,
             )
             return
-        lines.debug("%s MMS timeout: invoking callback for %s", vendor, key)
+        lines.debug("%s MMS timeout: invoking callback", vendor)
         handed = on_timeout(message)
         if inspect.iscoroutine(handed):
             await handed
@@ -284,12 +282,12 @@ def _parse_inbound(
     lines, vendor = _mms_logger(self), type(self)._mms_vendor
     if given is not None:
         if key is not None:
-            lines.debug("%s MMS: merged text + media for %s", vendor, key)
+            lines.debug("%s MMS: merged text + media", vendor)
         return InboundMessage.model_validate_json(given)
     with suppress(RuntimeError):
         timer = asyncio.get_running_loop().create_task(self._timed(key))
         timer.add_done_callback(_logged)
-    lines.debug("%s MMS: buffered first part for %s", vendor, key)
+    lines.debug("%s MMS: buffered first part", vendor)
     return None
 
 

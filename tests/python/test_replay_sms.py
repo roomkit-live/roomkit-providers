@@ -187,11 +187,8 @@ VOICEMEUP = SmsReplays(
 )
 
 
-class SplitMmsLinesAreRoomKitS(unittest.IsolatedAsyncioTestCase):
-    """The lines RoomKit's VoiceMeUp provider logs of a split MMS: of the
-    fixture's first part and its picture, of one sender at one time."""
-
-    KEY = "14188050723:14184805945:2026-01-28 14:00:00"
+class SplitMmsLogs(unittest.IsolatedAsyncioTestCase):
+    """Keep MMS diagnostics without logging phone numbers or the correlation key."""
 
     def setUp(self) -> None:
         cases = VOICEMEUP.fixture("inbound")["cases"]
@@ -206,28 +203,20 @@ class SplitMmsLinesAreRoomKitS(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait(timers)
         return timers
 
-    # Each line RoomKit's provider logs, on its logger, at its level, in its
-    # words: a first part kept, then joined with its picture; kept, then
-    # handed to the callback once its time passed; kept, then dropped with
-    # no callback, its sender written as the webhook has it, None where it
-    # has none.
-    async def test_each_line_is_roomkit_s(self) -> None:
+    async def test_only_the_vendor_and_operation_are_logged(self) -> None:
         handed: list[Any] = []
         unsent = {name: value for name, value in self.first.items() if name != "source_number"}
-        unsent_key = self.KEY.removeprefix("14188050723")
         dropped = (
-            "VoiceMeUp MMS timeout: discarding orphaned text from {} "
+            "VoiceMeUp MMS timeout: discarding orphaned text "
             "(set on_timeout via configure_mms to handle this)"
         )
-        merged = f"VoiceMeUp MMS: merged text + media for {self.KEY}"
-        invoked = f"VoiceMeUp MMS timeout: invoking callback for {self.KEY}"
         cases = [
-            ("joined", self.first, self.KEY, merged),
-            ("handed", self.first, self.KEY, invoked),
-            ("dropped", self.first, self.KEY, dropped.format("14188050723")),
-            ("dropped, no sender", unsent, unsent_key, dropped.format("None")),
+            ("joined", self.first, "VoiceMeUp MMS: merged text + media"),
+            ("handed", self.first, "VoiceMeUp MMS timeout: invoking callback"),
+            ("dropped", self.first, dropped),
+            ("dropped, no sender", unsent, dropped),
         ]
-        for name, first, key, then in cases:
+        for name, first, then in cases:
             on_timeout = None if name.startswith("dropped") else handed.append
             self.provider.configure_mms(timeout_seconds=0.0, on_timeout=on_timeout)
             with (
@@ -240,7 +229,7 @@ class SplitMmsLinesAreRoomKitS(unittest.IsolatedAsyncioTestCase):
                 await self.timers_ran()
                 lines = [(record.levelname, record.getMessage()) for record in logged.records]
                 level = "WARNING" if on_timeout is None else "DEBUG"
-                kept = f"VoiceMeUp MMS: buffered first part for {key}"
+                kept = "VoiceMeUp MMS: buffered first part"
                 self.assertEqual(lines, [("DEBUG", kept), (level, then)])
 
     # What the callback raises is logged as RoomKit's logger of a task
