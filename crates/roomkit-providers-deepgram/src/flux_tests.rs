@@ -28,15 +28,16 @@ fn flux_uses_v2_turn_options_and_only_hints_the_multilingual_model() {
         ("flux-general-multi", Some("en-GB"), Some("en-GB")),
         ("flux-general-multi", None, Some("de")),
         ("flux-general-en", None, None),
+        ("flux-general-en-v1.0", Some("fr"), None),
+        ("flux-general-en-v1.5", Some("fr"), None),
+        ("flux-general-multi-v1.0", None, Some("de")),
+        ("flux-general-multi-v1.5", Some("fr"), Some("fr")),
     ] {
         config.model = model.into();
         let stt = DeepgramSttProvider::new(config.clone()).unwrap();
         assert_eq!(stt.streaming_url.path(), "/v2/listen");
         assert!(stt.keeps_stream_across_turns());
-        assert_eq!(
-            stt.supports_language_override(),
-            model == "flux-general-multi"
-        );
+        assert_eq!(stt.supports_language_override(), expected.is_some());
         let url = flux::stream_url(&config, &stt.streaming_url, hint, pcm).unwrap();
         let q: std::collections::HashMap<_, _> = url.query_pairs().collect();
         assert_eq!(q.get("language_hint").map(AsRef::as_ref), expected);
@@ -65,6 +66,14 @@ fn flux_uses_v2_turn_options_and_only_hints_the_multilingual_model() {
 
 #[test]
 fn invalid_flux_options_fail_at_setup() {
+    for model in [
+        "nova-3",
+        "flux-general-en-v1",
+        "flux-general-multi-v1.50",
+        "flux-general-en-v1.0-v1.5",
+    ] {
+        assert!(!config(model).is_flux());
+    }
     for threshold in [f64::NAN, 0.49, 1.01] {
         let mut config = config("flux-general-en");
         config.eot_threshold = Some(threshold);

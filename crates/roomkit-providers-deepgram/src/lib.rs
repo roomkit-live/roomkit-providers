@@ -135,7 +135,7 @@ impl SttProvider for DeepgramSttProvider {
         true
     }
     fn supports_language_override(&self) -> bool {
-        self.config.model != "flux-general-en"
+        self.config.flux_family() != "flux-general-en"
     }
     fn supports_diarization(&self) -> bool {
         self.config.diarize_model.is_some()

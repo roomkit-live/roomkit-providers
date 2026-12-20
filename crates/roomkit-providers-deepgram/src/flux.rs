@@ -43,7 +43,7 @@ pub(super) fn stream_url(
     let hint = language
         .filter(|s| !s.is_empty())
         .unwrap_or(&config.language);
-    if config.model == "flux-general-multi" && !hint.is_empty() {
+    if config.flux_family() == "flux-general-multi" && !hint.is_empty() {
         pairs.append_pair("language_hint", hint);
     }
     if let Some(threshold) = config.eot_threshold {

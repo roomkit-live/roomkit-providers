@@ -121,10 +121,15 @@ impl DeepgramConfig {
 
     /// Whether this model uses the turn-based Flux streaming API.
     pub fn is_flux(&self) -> bool {
-        matches!(
-            self.model.as_str(),
-            "flux-general-en" | "flux-general-multi"
-        )
+        matches!(self.flux_family(), "flux-general-en" | "flux-general-multi")
+    }
+
+    // Keep the version in the request. Only strip documented pins for routing.
+    pub(crate) fn flux_family(&self) -> &str {
+        self.model
+            .strip_suffix("-v1.0")
+            .or_else(|| self.model.strip_suffix("-v1.5"))
+            .unwrap_or(&self.model)
     }
 
     pub(crate) fn url(&self, base: &Url, language: Option<&str>) -> Url {

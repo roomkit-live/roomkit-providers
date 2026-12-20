@@ -36,7 +36,11 @@ The result carries the detected language when Deepgram reports it.
 
 ## Conversational turns with Flux
 
-Select `flux-general-multi` or `flux-general-en` in `DeepgramConfig.model` and
+Select `flux-general-multi-v1.5` (55 languages) or `flux-general-en-v1.5`
+for cross-turn context. The provider also accepts the explicit `-v1.0`
+versions and the unversioned aliases `flux-general-multi` and `flux-general-en`.
+[Deepgram chooses the version behind each alias](https://developers.deepgram.com/docs/flux/model-versions).
+Set `DeepgramConfig.model` and
 use `transcribe_stream`. The provider opens Deepgram’s v2 streaming API. The
 multilingual model uses the requested language as a hint. Clear
 `config.language` to let it detect the language automatically. Flux accepts
