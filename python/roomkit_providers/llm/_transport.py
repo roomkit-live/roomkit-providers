@@ -59,6 +59,7 @@ async def _exchange(
             on_error(error)
         # A policy refusal is final. Never copy a host exception into native
         # failures: it may contain the URL, authorization or a request body.
+        timed_out = isinstance(error, httpx2.TimeoutException)
         if writer is None:
             refused = not isinstance(error, httpx2.TransportError) or isinstance(
                 error.__cause__, ValueError
@@ -66,9 +67,9 @@ async def _exchange(
             unsent = isinstance(
                 error, (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
             )
-            ask.fail(refused, unsent)
+            ask.fail(refused, unsent, timed_out)
         else:
-            await writer.write(None)
+            await writer.write(None, timed_out)
     finally:
         # Dropping the last sender is EOF, including for an empty HTTP body.
         del writer

@@ -25,6 +25,13 @@ pub enum HttpTransportError {
     NotSent,
     /// A host transport lost the connection without a native error.
     Unavailable,
+    /// A host transport's timeout ran out without a native error: it fails
+    /// as the default client's own timeout does.
+    TimedOut {
+        /// Whether it ran out before the request could leave: while a
+        /// connection was made or awaited from a pool.
+        unsent: bool,
+    },
     /// A network error, handled like one from the default client.
     Network(reqwest::Error),
 }

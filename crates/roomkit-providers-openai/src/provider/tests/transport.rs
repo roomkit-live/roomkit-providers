@@ -142,3 +142,37 @@ async fn dropping_a_custom_stream_closes_the_connection() {
         .await
         .expect("the custom connection stayed open after cancellation");
 }
+
+/// A transport of the application's whose timeout ran out, by its attempts.
+struct TimingOut {
+    unsent: bool,
+    attempts: Mutex<u32>,
+}
+
+impl HttpTransport for TimingOut {
+    fn send(&self, _: reqwest::Client, _: reqwest::Request) -> HttpTransportFuture<'_> {
+        *self.attempts.lock().unwrap() += 1;
+        let unsent = self.unsent;
+        Box::pin(async move { Err(HttpTransportError::TimedOut { unsent }) })
+    }
+}
+
+#[tokio::test]
+async fn a_timeout_of_the_transport_fails_as_the_client_s_own() {
+    for unsent in [false, true] {
+        let transport = Arc::new(TimingOut {
+            unsent,
+            attempts: Mutex::default(),
+        });
+        let config = OpenAiConfig {
+            max_retries: 0,
+            ..behind("https://model.example/v1")
+        };
+        let asked = Arc::<TimingOut>::clone(&transport);
+        let provider = OpenAi::with_transport(config, asked).unwrap();
+        let failure = provider.generate(&hello()).await.unwrap_err();
+        assert_eq!(failure.message, "Request timed out.");
+        assert!(failure.retryable && !failure.before_request);
+        assert_eq!(*transport.attempts.lock().unwrap(), 1);
+    }
+}

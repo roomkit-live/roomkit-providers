@@ -9,6 +9,9 @@ User-visible changes in the Python package and Rust workspace.
   `roomkit.store.written`. SQLite thread summaries now retain microseconds.
 - The Python package has a wheel for Linux arm64 (glibc 2.34 or later). It runs
   on any 64-bit Armv8 CPU, a Raspberry Pi 4 included, and needs no compiler.
+- A timeout met by an application's own HTTP transport reads
+  `Request timed out.`, as the native client's does, before the answer or
+  while its body is read. `HttpTransportError` gains `TimedOut` in Rust.
 - Rust SQLite and PostgreSQL stores now share voice delivery reservations
   with Python. Concurrent attempts for the same key have one owner. A retry
   requires matching content and an explicit retryable failure before submission.

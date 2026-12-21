@@ -115,10 +115,12 @@ impl Exchange {
         ))
     }
 
-    #[pyo3(signature=(refused, unsent=false))]
-    fn fail(&self, refused: bool, unsent: bool) -> PyResult<()> {
+    #[pyo3(signature=(refused, unsent=false, timed_out=false))]
+    fn fail(&self, refused: bool, unsent: bool, timed_out: bool) -> PyResult<()> {
         self.answer(Err(if refused {
             HttpTransportError::Refused
+        } else if timed_out {
+            HttpTransportError::TimedOut { unsent }
         } else if unsent {
             HttpTransportError::NotSent
         } else {
@@ -154,7 +156,15 @@ struct Writer {
 
 #[pymethods]
 impl Writer {
-    fn write<'py>(&self, py: Python<'py>, chunk: Option<Vec<u8>>) -> PyResult<Bound<'py, PyAny>> {
+    /// Hands `chunk` on, or, for None, the failure that cut the body: its
+    /// timeout when `timed_out`.
+    #[pyo3(signature=(chunk, timed_out=false))]
+    fn write<'py>(
+        &self,
+        py: Python<'py>,
+        chunk: Option<Vec<u8>>,
+        timed_out: bool,
+    ) -> PyResult<Bound<'py, PyAny>> {
         fork::ensure_unforked()?;
         let sender = self
             .sender
@@ -162,7 +172,13 @@ impl Writer {
             .cloned()
             .ok_or_else(|| PyRuntimeError::new_err("released response"))?;
         runtime::call(py, "transport", async move {
-            let data = chunk.ok_or_else(|| std::io::Error::other("response stream interrupted"));
+            // The client reads a timeout off the error's kind.
+            let cut = if timed_out {
+                std::io::ErrorKind::TimedOut
+            } else {
+                std::io::ErrorKind::Other
+            };
+            let data = chunk.ok_or_else(|| std::io::Error::new(cut, "response stream interrupted"));
             Ok(sender.send(data).await.is_ok())
         })
     }

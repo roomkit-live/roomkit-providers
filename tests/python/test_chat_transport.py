@@ -48,6 +48,17 @@ class BlockingBody(httpx2.AsyncByteStream):
         self.closed.set()
 
 
+class TimingOutBody(httpx2.AsyncByteStream):
+    """A body whose first bytes come, then whose next read times out."""
+
+    def __init__(self, first):
+        self.first = first
+
+    async def __aiter__(self):
+        yield self.first
+        raise httpx2.ReadTimeout("sensitive reason")
+
+
 class ChatTransportTests(unittest.IsolatedAsyncioTestCase):
     async def test_all_clients_send_through_the_supplied_transport(self):
         for name in CLIENTS:
@@ -137,6 +148,79 @@ class ChatTransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(raised.exception.retryable)
         self.assertNotIn("sensitive", str(raised.exception))
         self.assertEqual(len(calls), 1)
+
+    async def failure_through(self, handler, *, stream=False):
+        """What OpenAI's failure through `handler` says, with no other try."""
+        provider = OpenAI(
+            OpenAIConfig(api_key="fixture", model="local", max_retries=0),
+            transport=httpx2.MockTransport(handler),
+        )
+        self.addAsyncCleanup(provider.close)
+        with self.assertRaises(ProviderError) as raised:
+            if stream:
+                async for _ in provider.generate_structured_stream(CONTEXT):
+                    pass
+            else:
+                await provider.generate(CONTEXT)
+        error = raised.exception
+        self.assertNotIn("sensitive", str(error))
+        return str(error), error.retryable, error.before_request
+
+    async def test_a_timeout_reads_as_the_native_client_s_own(self):
+        async with asyncio.timeout(5):
+            silent = await asyncio.start_server(lambda *_: None, "127.0.0.1", 0)
+            port = silent.sockets[0].getsockname()[1]
+            config = OpenAIConfig(
+                api_key="fixture",
+                model="local",
+                base_url=f"http://127.0.0.1:{port}/v1",
+                timeout=0.2,
+                max_retries=0,
+            )
+            said = []
+            for transport in (None, httpx2.AsyncHTTPTransport()):
+                provider = OpenAI(config, transport=transport)
+                self.addAsyncCleanup(provider.close)
+                with self.assertRaises(ProviderError) as raised:
+                    await provider.generate(CONTEXT)
+                said.append((str(raised.exception), raised.exception.retryable))
+            silent.close()
+        self.assertEqual(said, [("openai: Request timed out.", True)] * 2)
+
+    async def test_a_timeout_says_so_before_and_during_the_answer(self):
+        timed_out = ("openai: Request timed out.", True, False)
+        for kind in (httpx2.ConnectTimeout, httpx2.PoolTimeout, httpx2.ReadTimeout):
+
+            def before(request, kind=kind):
+                raise kind("sensitive reason")
+
+            for stream in (False, True):
+                with self.subTest(kind=kind.__name__, stream=stream):
+                    self.assertEqual(await self.failure_through(before, stream=stream), timed_out)
+
+        def during(request):
+            event = b'data: {"choices":[{"index":0,"delta":{"content":"Hi"}}]}\n\n'
+            headers = {"Content-Type": "text/event-stream"}
+            return httpx2.Response(200, headers=headers, stream=TimingOutBody(event))
+
+        for stream in (False, True):
+            with self.subTest(during=True, stream=stream):
+                self.assertEqual(await self.failure_through(during, stream=stream), timed_out)
+
+    async def test_a_lost_connection_is_no_timeout_and_a_refusal_stays_final(self):
+        def lost(request):
+            raise httpx2.ReadError("sensitive reason")
+
+        def refused(request):
+            raise httpx2.ConnectTimeout("sensitive reason") from ValueError("policy")
+
+        self.assertEqual(
+            await self.failure_through(lost), ("openai: HTTP transport failed", True, False)
+        )
+        self.assertEqual(
+            await self.failure_through(refused),
+            ("openai: HTTP transport refused the request", False, True),
+        )
 
     async def test_streaming_and_immediate_close(self):
         body = BlockingBody()

@@ -481,6 +481,9 @@ impl Client {
                     Failure::host_transport(matches!(reason, HttpTransportError::NotSent));
                 return Err(self.lost(failure, retries_taken));
             }
+            Err(HttpTransportError::TimedOut { unsent }) => {
+                return Err(self.lost(Failure::host_timeout(unsent), retries_taken));
+            }
             Err(HttpTransportError::Refused) => {
                 return Err(Failed::Final(Failure::before_request(
                     "HTTP transport refused the request",

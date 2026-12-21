@@ -103,6 +103,9 @@ pub fn told(text: impl Into<String>, limit: usize) -> Said {
     Said(Piece::Told(text.into(), limit))
 }
 
+/// What a request whose timeout ran out says, whoever's timeout it was.
+const TIMED_OUT: &str = "Request timed out.";
+
 /// How a failure was built.
 #[derive(Clone)]
 enum Built {
@@ -458,7 +461,7 @@ impl Failure {
 
     fn transport_cut(error: &reqwest::Error, cut: Option<Cut>) -> Self {
         let said = if error.is_timeout() {
-            "Request timed out."
+            TIMED_OUT
         } else {
             match certificate_refused(error) {
                 Some(CertificateRefused::Untrusted) => "the provider's certificate is not trusted",
@@ -487,11 +490,20 @@ impl Failure {
 
     /// Preserve the billing boundary without disclosing a host exception.
     pub(crate) fn host_transport(unsent: bool) -> Self {
-        let mut failure = Self::said(vec![own("HTTP transport failed")], true, None);
+        Self::of_the_host("HTTP transport failed", unsent, false)
+    }
+
+    /// The failure of a host transport's timeout: the default client's own.
+    pub(crate) fn host_timeout(unsent: bool) -> Self {
+        Self::of_the_host(TIMED_OUT, unsent, true)
+    }
+
+    fn of_the_host(said: &'static str, unsent: bool, timed_out: bool) -> Self {
+        let mut failure = Self::said(vec![own(said)], true, None);
         if let Built::Here { transport, .. } = &mut failure.0 {
             *transport = Some(Transport {
                 unsent,
-                timed_out: false,
+                timed_out,
                 cut: None,
                 os_error: None,
                 greeting_lost: false,

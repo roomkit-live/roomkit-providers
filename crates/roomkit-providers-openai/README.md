@@ -402,6 +402,8 @@ The transport sees the authenticated request before each attempt, including
 retries, streams and model listings. Only install trusted code here. Return
 `HttpTransportError::Refused` to stop delivery. RoomKit never retries a policy
 refusal or falls back to a direct connection.
+`HttpTransportError::TimedOut` says that the transport's own timeout ran out:
+the provider fails as it does on its client's timeout.
 
 The supplied HTTP client ignores environment proxies and disables redirects.
 A transport that forwards through it keeps the configured network timeouts.
