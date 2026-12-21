@@ -22,7 +22,9 @@ For the larger model, download
 at revision `5084d9c8cb806833dbd92568fb333dfb12a4c49a`.
 See the [Nano model card](https://huggingface.co/mlx-community/cohere-transcribe-2.0-nano-6bit)
 for the smaller checkpoint. The provider reads files already on disk and
-starts its worker in offline mode. Choose a trusted interpreter and model
+starts its worker in offline mode. The worker drops `OPENAI_API_KEY` and
+`TYPESAFE_API_KEY` before starting Python. Other environment variables
+may still be inherited. Choose a trusted interpreter and model
 directory. Audio stays on the machine.
 
 ## Python

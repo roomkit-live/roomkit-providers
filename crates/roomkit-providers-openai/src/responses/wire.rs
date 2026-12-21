@@ -378,6 +378,10 @@ mod request_tests {
         assert_eq!(body["max_output_tokens"], 384);
         assert!(!body.contains_key("metadata"));
         set_strict_tools(&mut context, false);
-        assert_eq!(render(&context)["tools"][0]["strict"], false);
+        context.max_tokens = Some(0);
+        let reset = render(&context);
+        assert_eq!(reset["tools"][0]["strict"], false);
+        assert!(!reset.contains_key("max_output_tokens"));
+        assert!(!reset.contains_key("metadata"));
     }
 }
