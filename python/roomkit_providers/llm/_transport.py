@@ -19,6 +19,22 @@ async def protect_api_key(request: httpx2.Request) -> None:
     origin = request.extensions.setdefault("roomkit_origin", request.url.origin)
     if request.url.origin != origin:
         request.headers.pop("api-key", None)
+        request.headers.pop("x-goog-api-key", None)
+
+
+def host_client(transport: httpx2.AsyncBaseTransport, config: object) -> httpx2.AsyncClient:
+    """Pass every attempt and redirect through the application's own transport."""
+    timeout = httpx2.Timeout(
+        getattr(config, "timeout", 30.0),
+        connect=getattr(config, "connect_timeout", 5.0),
+    )
+    return httpx2.AsyncClient(
+        transport=transport,
+        trust_env=False,
+        timeout=timeout,
+        follow_redirects=True,
+        event_hooks={"request": [protect_api_key]},
+    )
 
 
 async def _exchange(client: httpx2.AsyncClient, ask: _native._HttpRequest) -> None:
@@ -41,7 +57,10 @@ async def _exchange(client: httpx2.AsyncClient, ask: _native._HttpRequest) -> No
             refused = not isinstance(error, httpx2.TransportError) or isinstance(
                 error.__cause__, ValueError
             )
-            ask.fail(refused)
+            unsent = isinstance(
+                error, (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
+            )
+            ask.fail(refused, unsent)
         else:
             await writer.write(None)
     finally:
@@ -49,33 +68,29 @@ async def _exchange(client: httpx2.AsyncClient, ask: _native._HttpRequest) -> No
         del writer
 
 
-async def _serve(client: httpx2.AsyncClient, asks: _native._TokenAsks) -> None:
-    current = None
-    try:
+async def _serve(client: httpx2.AsyncClient, asks: _native._TokenAsks, parallel: bool) -> None:
+    # A chat retry supersedes the preceding exchange. A single image batch
+    # can instead contain concurrent, independently billed exchanges.
+    async with asyncio.TaskGroup() as group:
+        current = None
         while (ask := await asks.next_http()) is not None:
-            # A retry can arrive while its predecessor is still sending a body.
-            if current:
+            if current is not None and not parallel:
                 current.cancel()
                 with suppress(asyncio.CancelledError):
                     await current
-            current = asyncio.create_task(_exchange(client, ask))
-    finally:
-        if current:
-            current.cancel()
-            with suppress(asyncio.CancelledError):
-                await current
+            current = group.create_task(_exchange(client, ask))
 
 
 @asynccontextmanager
 async def serving(
-    source: Source | None, label: str, client: httpx2.AsyncClient | None
+    source: Source | None, label: str, client: httpx2.AsyncClient | None, *, parallel: bool = False
 ) -> AsyncIterator[_native._TokenAsks | None]:
     with answered(source, label) as tokens:
         if client is None:
             yield tokens
             return
         asks = tokens if tokens is not None else _native._TokenAsks(label)
-        worker = asyncio.create_task(_serve(client, asks))
+        worker = asyncio.create_task(_serve(client, asks, parallel))
         try:
             yield asks
         finally:

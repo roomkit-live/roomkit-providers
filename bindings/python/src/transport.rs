@@ -115,9 +115,12 @@ impl Exchange {
         ))
     }
 
-    fn fail(&self, refused: bool) -> PyResult<()> {
+    #[pyo3(signature=(refused, unsent=false))]
+    fn fail(&self, refused: bool, unsent: bool) -> PyResult<()> {
         self.answer(Err(if refused {
             HttpTransportError::Refused
+        } else if unsent {
+            HttpTransportError::NotSent
         } else {
             HttpTransportError::Unavailable
         }))

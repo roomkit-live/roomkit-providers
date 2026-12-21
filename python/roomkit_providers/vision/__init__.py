@@ -1,4 +1,4 @@
-"""Local vision providers for RoomKit video pipelines."""
+"""Vision providers for RoomKit video pipelines."""
 
 from importlib import import_module as _import_module
 

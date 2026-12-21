@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from pydantic import SecretStr
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpImageProvider
 
 __all__ = ["OpenAIImage", "OpenAIImageConfig"]
 
@@ -64,7 +64,7 @@ else:
     _Accepted = OpenAIImageConfig
 
 
-class OpenAIImage(Provider[_Accepted], config=OpenAIImageConfig):
+class OpenAIImage(HttpImageProvider[_Accepted], config=OpenAIImageConfig):
     """OpenAI's image models, as a RoomKit image provider: a request with
     reference images is an edit; ``partial_images`` streams previews, each
     told to the progress callback.

@@ -48,6 +48,9 @@ pub(crate) trait ImageVendor: 'static {
     /// The provider `config` configures.
     fn built(config: Self::Config) -> Result<Self::Provider, ProviderError>;
 
+    /// Use a trusted HTTP transport for every authenticated request.
+    fn transported(config: Self::Config) -> Result<Self::Provider, ProviderError>;
+
     /// `provider` as a replay of recorded cases drives it: sending to
     /// `fake`, a loopback address, its clock at `clock`.
     fn replaying(
@@ -62,7 +65,7 @@ pub(crate) trait ImageVendor: 'static {
 pub(crate) struct ImageEntries {
     name: &'static str,
     label: &'static str,
-    provider: fn(Python<'_>, &str, Option<String>) -> PyResult<PythonImageProvider>,
+    provider: fn(Python<'_>, &str, Option<String>, bool) -> PyResult<PythonImageProvider>,
     catalogue: fn(Python<'_>) -> PyResult<String>,
     replaying: Replaying,
 }
@@ -109,9 +112,15 @@ fn provider_of<V: ImageVendor>(
     py: Python<'_>,
     config_json: &str,
     key: Option<String>,
+    transport: bool,
 ) -> PyResult<PythonImageProvider> {
     let config = V::keyed(config_of::<V>(config_json)?, key);
-    let provider = V::built(config).map_err(|error| Failure::from(error).raised(py))?;
+    let provider = (if transport {
+        V::transported(config)
+    } else {
+        V::built(config)
+    })
+    .map_err(|error| Failure::from(error).raised(py))?;
     held::<V>(py, provider)
 }
 
@@ -147,16 +156,17 @@ fn entries(vendor: &str) -> PyResult<&'static ImageEntries> {
 /// The image provider of `vendor` that the configuration `config_json`
 /// writes configures, with the key `api_key` holds: the key crosses apart,
 /// never inside the JSON text.
-#[pyfunction]
+#[pyfunction(signature=(vendor, config_json, api_key, transport=false))]
 fn image_provider(
     py: Python<'_>,
     vendor: &str,
     config_json: &str,
     api_key: &Bound<'_, PyAny>,
+    transport: bool,
 ) -> PyResult<PythonImageProvider> {
     let entries = entries(vendor)?;
     guarded(py, entries.label, || {
-        (entries.provider)(py, config_json, key_of(api_key)?)
+        (entries.provider)(py, config_json, key_of(api_key)?, transport)
     })
 }
 

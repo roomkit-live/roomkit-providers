@@ -36,7 +36,7 @@ roomkit-ai = { workspace = true }
 roomkit-core = { workspace = true }
 # The HTTP client the provider is built on: its requests and their tries,
 # the bounds of an answer, and the one exit of its failures.
-roomkit-providers-client = { workspace = true }
+roomkit-providers-client = { workspace = true, features = ["vision"] }
 # The URLs and the headers of a request, as the client takes them.
 # `rustls-no-provider` makes the HTTP client take the configuration given
 # it.

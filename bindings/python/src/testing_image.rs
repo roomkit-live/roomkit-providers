@@ -111,6 +111,12 @@ impl ImageVendor for ScriptedImageVendor {
         Ok(ScriptedImages { script: config })
     }
 
+    fn transported(_: ImageScript) -> Result<ScriptedImages, ProviderError> {
+        Err(ProviderError::from(
+            "a script has no HTTP transport".to_owned(),
+        ))
+    }
+
     fn replaying(
         _provider: ScriptedImages,
         _fake: SocketAddr,

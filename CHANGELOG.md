@@ -4,6 +4,15 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-20
+
+- Azure OpenAI supports image generation and editing by deployment name.
+- OpenAI and Gemini can describe individual frames and return structured
+  descriptions in Rust and Python. Gemini remembers when a model rejects
+  its automatic thinking budget.
+- All six image clients and both vision clients support trusted host HTTP
+  transports. Concurrent images retain independent progress and billing
+  outcomes. Older SDK configurations inherit newly added optional defaults.
 - OpenAI Responses accepts strict function schemas per request through
   `set_strict_tools` and honors positive output token limits.
 - The local MLX Audio worker drops the OpenAI and TypeSafe API keys from its environment.

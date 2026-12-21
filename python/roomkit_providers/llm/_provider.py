@@ -39,7 +39,7 @@ from .. import _native, _process
 from ._config import Config, Veiled
 from ._failure import failing_as_roomkit
 from ._tokens import Source, asked_with
-from ._transport import protect_api_key, serving
+from ._transport import host_client, serving
 
 # The most characters of a refusal's words a failure repeats.
 _SAID_LIMIT = 500
@@ -372,17 +372,7 @@ class HttpProvider[C: BaseModel](Provider[C], abstract=True):
             raise TypeError("transport must be an httpx2.AsyncBaseTransport")
         self._build(config, transport is not None)
         if transport is not None:
-            timeout = httpx2.Timeout(
-                getattr(self._config, "timeout", 30.0),
-                connect=getattr(self._config, "connect_timeout", 5.0),
-            )
-            self._http = httpx2.AsyncClient(
-                transport=transport,
-                trust_env=False,
-                timeout=timeout,
-                follow_redirects=True,
-                event_hooks={"request": [protect_api_key]},
-            )
+            self._http = host_client(transport, self._config)
 
     async def close(self) -> None:
         if not _process.forked() and self._http is not None:

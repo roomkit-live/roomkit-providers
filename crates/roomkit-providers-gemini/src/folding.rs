@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use crate::request::contents::SIGNATURE;
 
 /// The finish reasons that mean the model withheld its answer: a refusal.
-const REFUSALS: [&str; 5] = [
+pub(crate) const REFUSALS: [&str; 5] = [
     "SAFETY",
     "RECITATION",
     "PROHIBITED_CONTENT",
@@ -291,7 +291,7 @@ fn input_counters(usage: &Metadata) -> Metadata {
 }
 
 /// A finish reason in the contract's words; none for one with no word.
-fn finish_reason_of(finish: Option<&str>) -> Option<FinishReason> {
+pub(crate) fn finish_reason_of(finish: Option<&str>) -> Option<FinishReason> {
     match finish? {
         "STOP" => Some(FinishReason::Stop),
         "MAX_TOKENS" => Some(FinishReason::Length),

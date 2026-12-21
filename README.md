@@ -20,7 +20,7 @@ Install the [Python package](https://pypi.org/project/roomkit-providers/) on CPy
 3.12 or later. One package includes the providers and their shared native extension.
 
 ```sh
-python -m pip install roomkit-providers==0.4.0
+python -m pip install roomkit-providers==0.5.0
 ```
 
 Version 0.3.0 loads chat providers without importing the SDK's vendor modules.
@@ -136,11 +136,30 @@ Ollama, on its native API, is in Python too: `Ollama` and `OllamaConfig`
 from `roomkit_providers.llm.ollama`, in place of RoomKit's
 `OllamaAIProvider`. It takes RoomKit's own `OllamaConfig` as well.
 
-The image providers (RFC §25) are in Python too, each in its module of
-`roomkit_providers.image`: `OpenAIImage` and `OpenAIImageConfig` from
-`.openai`, in place of RoomKit's `OpenAIImageProvider`, and `GeminiImage` and
-`GeminiImageConfig` from `.gemini`, in place of RoomKit's
-`GeminiImageProvider`. Each takes RoomKit's own configuration as well.
+The image providers (RFC §25) live in `roomkit_providers.image`. Import
+`OpenAIImage`, `AzureImage`, `GeminiImage`, `OpenRouterImage`, `MetaImage` or
+`XAIImage` from the corresponding vendor module. Each accepts its own
+configuration or the SDK equivalent. Azure uses a deployment name as the
+model. Paid generations and edits never retry automatically.
+
+```python
+from roomkit_providers.image.azure import AzureImage, AzureImageConfig
+from roomkit_providers.vision.openai import OpenAIVision, OpenAIVisionConfig
+
+images = AzureImage(AzureImageConfig(api_key=key, azure_endpoint=endpoint, model=deployment))
+vision = OpenAIVision(OpenAIVisionConfig(base_url=local_url, model=local_model))
+```
+
+`OpenAIVision` and `GeminiVision` implement RoomKit’s single-frame vision
+contract. Call `await vision.analyze_frame(frame, prompt="Read the sign")`
+and close the session with `await vision.close()`. Both bindings encode raw RGB24
+and BGR24 frames as JPEG in Rust and support structured descriptions.
+Decode video packets into pixel frames before requesting a description.
+
+To supply your own HTTP policy, use `transport=` with a trusted
+`httpx2.AsyncBaseTransport` in Python or `with_transport` in Rust. The
+transport sees credentials and media. Parallel generation requests share
+the transport for the lifetime of the provider.
 
 The email providers (RFC Appendix A.2) are in Rust and in Python, each in its
 module of `roomkit_providers.email`: `SendGrid` and `SendGridConfig` from

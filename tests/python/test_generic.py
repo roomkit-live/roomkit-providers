@@ -75,6 +75,7 @@ SHARED_MODULES = {
     "python/roomkit_providers/vision/_config.py",
     "python/roomkit_providers/vision/_provider.py",
     "bindings/python/src/vision.rs",
+    "bindings/python/src/remote_vision.rs",
     "python/roomkit_providers/tts/__init__.py",
     "python/roomkit_providers/tts/_config.py",
     "python/roomkit_providers/tts/_provider.py",
@@ -223,6 +224,8 @@ SPECIALIZED_PROVIDERS = {
     "StreamingProvider": "stt",
     "InteractiveProvider": "realtime",
     "HttpProvider": "llm",
+    "HttpImageProvider": "image",
+    "RemoteVision": "vision",
     "RegionalProvider": "llm",
 }
 SHARED_CLASSES = {
@@ -966,7 +969,7 @@ class GenericTests(unittest.TestCase):
             with self.subTest(module=module.name):
                 text = module.read_text(encoding="utf-8")
                 kinds = "Image|Email|Sms|Rcs|Messenger|Telegram|Teams|Http|Discord|Buzz|Stt|Tts"
-                kinds += "|Classifier|Realtime|Vision|Media"
+                kinds += "|Classifier|Realtime|Vision|RemoteVision|Media"
                 self.assertRegex(text, rf"impl ({kinds})?Vendor for")
                 # Nothing Python calls is declared there.
                 self.assertNotIn("pyo3", text)

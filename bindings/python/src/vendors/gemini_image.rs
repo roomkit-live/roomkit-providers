@@ -30,6 +30,13 @@ impl ImageVendor for GeminiImage {
         Self::Provider::new(config)
     }
 
+    fn transported(config: Self::Config) -> Result<Self::Provider, ProviderError> {
+        Self::Provider::with_transport(
+            config,
+            std::sync::Arc::new(crate::transport::PythonTransport),
+        )
+    }
+
     fn replaying(
         provider: Self::Provider,
         fake: SocketAddr,

@@ -476,12 +476,9 @@ impl Client {
             Ok(response) => response,
             // A request that could not be built never left: it fails the
             // same however many times it is tried, so it is final.
-            Err(HttpTransportError::Unavailable) => {
-                let failure = Failure::said(
-                    vec![crate::failure::own("HTTP transport failed")],
-                    true,
-                    None,
-                );
+            Err(reason @ (HttpTransportError::NotSent | HttpTransportError::Unavailable)) => {
+                let failure =
+                    Failure::host_transport(matches!(reason, HttpTransportError::NotSent));
                 return Err(self.lost(failure, retries_taken));
             }
             Err(HttpTransportError::Refused) => {

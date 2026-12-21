@@ -62,7 +62,7 @@ pub struct Gemini {
     pub(crate) class_name: &'static str,
     /// The billing labels each request carries, on Vertex AI.
     pub(crate) labels: Option<Vec<(String, String)>>,
-    exit: Arc<Exit>,
+    pub(crate) exit: Arc<Exit>,
 }
 
 /// What a provider on another endpoint than the Developer API is built
@@ -88,7 +88,7 @@ impl Gemini {
     /// A failure before any request: a key that cannot go in a header, a
     /// model that cannot go in a URL, a timeout the clock cannot count.
     pub fn new(config: GeminiConfig) -> Result<Self, ProviderError> {
-        Self::built(config).map_err(|failure| Exit::unbuilt(LABEL, &failure))
+        Self::built(config, None).map_err(|failure| Exit::unbuilt(LABEL, &failure))
     }
 
     /// Authenticate each Developer API request with a fresh bearer token. The
@@ -133,7 +133,10 @@ impl Gemini {
         Ok(provider)
     }
 
-    fn built(config: GeminiConfig) -> Result<Self, Failure> {
+    pub(crate) fn built(
+        config: GeminiConfig,
+        transport: Option<Arc<dyn roomkit_providers_client::HttpTransport>>,
+    ) -> Result<Self, Failure> {
         let path = format!("/models/{}:streamGenerateContent", config.model);
         let mut generate = joined(DEVELOPER_API, &path)?;
         generate.query_pairs_mut().append_pair("alt", "sse");
@@ -145,7 +148,11 @@ impl Gemini {
         let mut key = key.map_err(|_| Failure::unbuilt("its key cannot go in a header"))?;
         key.set_sensitive(true);
         headers.insert(HeaderName::from_static(KEY_HEADER), key);
-        let client = client(Timeouts::new(config.timeout, config.connect_timeout)?)?;
+        let options = settings(Timeouts::new(config.timeout, config.connect_timeout)?);
+        let client = match transport {
+            Some(host) => Client::with_transport(options, host)?,
+            None => Client::new(options)?,
+        };
         let exit = client.exit(LABEL, [config.api_key.clone()], [], &generate);
         Ok(Self {
             config: Arc::new(config),
@@ -265,13 +272,17 @@ impl Gemini {
 
 /// The client of a provider: no try again, as the SDK takes none.
 pub(crate) fn client(timeouts: Timeouts) -> Result<Client, Failure> {
-    Client::new(Settings {
+    Client::new(settings(timeouts))
+}
+
+fn settings(timeouts: Timeouts) -> Settings {
+    Settings {
         timeouts,
         max_retries: 0,
         retry: RETRY,
         refused: failure::status,
         tried_again: tried_again!("roomkit::providers::gemini"),
-    })
+    }
 }
 
 /// A refusal the done event carries: Gemini's refusal stop reason, or why

@@ -183,9 +183,26 @@
   "roomkit_providers.http.webhook.parse_http_webhook": {
     "__call__": ["def", "payload", "channel_id"]
   },
+  "roomkit_providers.image.azure.AzureImage": {
+    "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
+    "__init__": ["def", "config", "*", "transport=None"],
+    "available_models": ["classmethod"],
+    "catalog_entry": ["def"],
+    "close": ["async def"],
+    "generate": ["async def", "prompt", "*", "size=None", "n=1", "reference_images=None"],
+    "generate_with_options": ["async def", "prompt", "*", "size=None", "n=1", "reference_images=None", "options=None", "mask=None", "on_progress=None"],
+    "model_name": ["property"],
+    "name": ["property"],
+    "supports_editing": ["property"]
+  },
+  "roomkit_providers.image.azure.AzureImageConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key", "azure_endpoint", "api_version='2025-04-01-preview'", "model", "quality=None", "background=None", "output_format=None", "timeout=120.0", "connect_timeout=5.0"],
+    "model_post_init": ["def", "context", "/"]
+  },
   "roomkit_providers.image.gemini.GeminiImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -202,7 +219,7 @@
   },
   "roomkit_providers.image.meta.MetaImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -219,7 +236,7 @@
   },
   "roomkit_providers.image.openai.OpenAIImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -236,7 +253,7 @@
   },
   "roomkit_providers.image.openrouter.OpenRouterImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -253,7 +270,7 @@
   },
   "roomkit_providers.image.xai.XAIImage": {
     "__bases__": ["bases", "roomkit.providers.image.base.ImageProvider"],
-    "__init__": ["def", "config"],
+    "__init__": ["def", "config", "*", "transport=None"],
     "available_models": ["classmethod"],
     "catalog_entry": ["def"],
     "close": ["async def"],
@@ -1428,6 +1445,32 @@
     "analyze_frame": ["async def", "frame", "*", "prompt=None", "response_schema=None"],
     "close": ["async def"],
     "warmup": ["async def"]
+  },
+  "roomkit_providers.vision.GeminiVision": {
+    "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],
+    "__init__": ["def", "config=None", "*", "transport=None"],
+    "analyze_frame": ["async def", "frame", "*", "prompt=None", "response_schema=None"],
+    "close": ["async def"],
+    "name": ["property"],
+    "supports_response_schema": ["property"]
+  },
+  "roomkit_providers.vision.GeminiVisionConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key=SecretStr('')", "model='gemini-3.8-flash'", "prompt='Describe what you see in this image briefly and precisely. Include key objects, people, actions, and any visible text.'", "max_tokens=1024", "temperature=0.3", "extra_config={}", "timeout=30.0", "connect_timeout=5.0"],
+    "model_post_init": ["def", "context", "/"]
+  },
+  "roomkit_providers.vision.OpenAIVision": {
+    "__bases__": ["bases", "roomkit.video.vision.base.VisionProvider"],
+    "__init__": ["def", "config=None", "*", "transport=None"],
+    "analyze_frame": ["async def", "frame", "*", "prompt=None", "response_schema=None"],
+    "close": ["async def"],
+    "name": ["property"],
+    "supports_response_schema": ["property"]
+  },
+  "roomkit_providers.vision.OpenAIVisionConfig": {
+    "__bases__": ["bases", "pydantic.main.BaseModel"],
+    "__init__": ["def", "*", "api_key=SecretStr('**********')", "base_url='http://localhost:11434/v1'", "model='qwen3.5'", "prompt='Describe what you see in this image briefly and precisely. Include key objects, people, actions, and any visible text.'", "max_tokens=100", "temperature=0.3", "timeout=30.0", "detail='low'", "connect_timeout=5.0", "supports_response_schema=True"],
+    "model_post_init": ["def", "context", "/"]
   },
   "roomkit_providers.whatsapp.personal.Pairing": {
     "__init__": ["def", "device", "session"],

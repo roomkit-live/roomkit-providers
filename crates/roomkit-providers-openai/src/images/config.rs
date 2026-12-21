@@ -52,11 +52,11 @@ pub struct OpenAiImageConfig {
     pub default_headers: Option<BTreeMap<String, String>>,
 }
 
-fn two_minutes() -> Duration {
+pub(super) fn two_minutes() -> Duration {
     Duration::from_secs(120)
 }
 
-fn five_seconds() -> Duration {
+pub(super) fn five_seconds() -> Duration {
     Duration::from_secs(5)
 }
 

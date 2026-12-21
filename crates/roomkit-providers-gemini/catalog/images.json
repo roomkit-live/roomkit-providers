@@ -1,7 +1,7 @@
 {
  "generator": "scripts/generate_gemini_catalogue.py",
- "roomkit_version": "0.119.0.dev0",
- "roomkit_commit": "5603a760fa9f1ba15530ac55cd0c9693f2bc243a",
+ "roomkit_version": "0.127.0.dev0",
+ "roomkit_commit": "4d6ef7b2799ab4679efbfb284abfbfb6a395d597",
  "roomkit_dirty": false,
  "pins_file": "scripts/gemini_capture_requirements.txt",
  "pins": {
@@ -39,6 +39,87 @@
   "websockets": "16.1.1"
  },
  "models": [
+  {
+   "id": "gemini-nano-banana-3",
+   "display_name": "Gemini Nano Banana 3",
+   "context_window": null,
+   "supports_vision": true,
+   "deprecated": false,
+   "capabilities": [
+    "image_gen",
+    "edit"
+   ],
+   "pricing": {
+    "input_per_million": 1.5,
+    "output_per_million": 7.5,
+    "cache_read_per_million": null,
+    "cache_write_per_million": null,
+    "image_input_per_million": 1.5,
+    "image_output_per_million": 30.0,
+    "long_context_threshold_tokens": null,
+    "long_context_input_multiplier": 1.0,
+    "long_context_output_multiplier": 1.0,
+    "currency": "USD",
+    "verified": "2026-12-08"
+   },
+   "image": {
+    "options": [
+     "aspect_ratio",
+     "image_size",
+     "output_format",
+     "previous_interaction_id",
+     "store",
+     "search_types",
+     "thinking_level"
+    ],
+    "qualities": [],
+    "formats": [
+     "png",
+     "jpeg"
+    ],
+    "backgrounds": [],
+    "aspect_ratios": [
+     "1:1",
+     "2:3",
+     "3:2",
+     "3:4",
+     "4:3",
+     "4:5",
+     "5:4",
+     "9:16",
+     "16:9",
+     "21:9",
+     "1:4",
+     "4:1",
+     "1:8",
+     "8:1"
+    ],
+    "image_sizes": [
+     "1K",
+     "2K",
+     "4K"
+    ],
+    "thinking_levels": [
+     "minimal",
+     "medium",
+     "high"
+    ],
+    "sizes": [],
+    "flexible_size": false,
+    "max_images": null,
+    "max_references": 14,
+    "mask": false,
+    "continuity": true,
+    "search_types": [
+     "web_search",
+     "image_search"
+    ],
+    "streaming": false,
+    "retirement_date": null,
+    "verified": "2026-12-08"
+   },
+   "aliases": []
+  },
   {
    "id": "gemini-nano-banana-2.1",
    "display_name": "Gemini Nano Banana 2.1",

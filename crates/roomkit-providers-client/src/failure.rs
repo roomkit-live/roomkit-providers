@@ -485,6 +485,21 @@ impl Failure {
         failure
     }
 
+    /// Preserve the billing boundary without disclosing a host exception.
+    pub(crate) fn host_transport(unsent: bool) -> Self {
+        let mut failure = Self::said(vec![own("HTTP transport failed")], true, None);
+        if let Built::Here { transport, .. } = &mut failure.0 {
+            *transport = Some(Transport {
+                unsent,
+                timed_out: false,
+                cut: None,
+                os_error: None,
+                greeting_lost: false,
+            });
+        }
+        failure
+    }
+
     /// What the failure of the transport was, for one: an image provider
     /// tells a request that never left, which the vendor did not run, from
     /// one lost once sent, which it may have run and billed (RFC §25.2).

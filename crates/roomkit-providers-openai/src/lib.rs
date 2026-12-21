@@ -81,6 +81,7 @@ mod stream;
 #[cfg(test)]
 mod tests;
 mod vendor;
+mod vision;
 mod vllm;
 #[cfg(feature = "live")]
 mod websocket;
@@ -93,8 +94,8 @@ pub use decisions::{OpenAiClassifier, OpenAiClassifierOptions, OpenAiDecisionCli
 pub use deepseek::{DeepSeek, DeepSeekConfig};
 pub use gateways::{Bedrock, BedrockConfig, Vercel, VercelConfig};
 pub use images::{
-    MetaImage, MetaImageConfig, OpenAiImage, OpenAiImageConfig, OpenRouterImage,
-    OpenRouterImageConfig, XaiImage, XaiImageConfig,
+    AzureImage, AzureImageConfig, MetaImage, MetaImageConfig, OpenAiImage, OpenAiImageConfig,
+    OpenRouterImage, OpenRouterImageConfig, XaiImage, XaiImageConfig,
 };
 pub use kimi::{Kimi, KimiConfig};
 pub use litellm::{LiteLlm, LiteLlmConfig};
@@ -113,3 +114,5 @@ pub use roomkit_providers_client::{
 };
 pub use vllm::{Vllm, VllmConfig};
 pub use xai::{Xai, XaiConfig};
+
+pub use vision::{OpenAiVision, OpenAiVisionConfig};

@@ -76,6 +76,10 @@
     "WebhookHTTP",
     "parse_http_webhook"
   ],
+  "roomkit_providers.image.azure": [
+    "AzureImage",
+    "AzureImageConfig"
+  ],
   "roomkit_providers.image.gemini": [
     "GeminiImage",
     "GeminiImageConfig"
@@ -316,10 +320,22 @@
     "ZonosTTSProvider"
   ],
   "roomkit_providers.vision": [
-    "AppleVisionOCR"
+    "AppleVisionOCR",
+    "GeminiVision",
+    "GeminiVisionConfig",
+    "OpenAIVision",
+    "OpenAIVisionConfig"
   ],
   "roomkit_providers.vision.apple": [
     "AppleVisionOCR"
+  ],
+  "roomkit_providers.vision.gemini": [
+    "GeminiVision",
+    "GeminiVisionConfig"
+  ],
+  "roomkit_providers.vision.openai": [
+    "OpenAIVision",
+    "OpenAIVisionConfig"
   ],
   "roomkit_providers.whatsapp.personal": [
     "Pairing",

@@ -13,6 +13,7 @@ keywords = ["llm", "ai", "provider", "http", "client"]
 categories = ["web-programming::http-client"]
 
 [features]
+vision = ["dep:image", "tokio/rt"]
 # For a replay of recorded cases outside a provider crate's tests, a
 # binding's: a client's clock is set and its waits are kept instead of
 # taken, and a provider's requests go to a loopback address. Not for a host.
@@ -49,6 +50,7 @@ harness = [
 ]
 
 [dependencies]
+image = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 roomkit-realtime = { workspace = true, optional = true }
 # RoomKit's core: what a provider is asked, the events of a stream and the

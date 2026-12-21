@@ -22,6 +22,7 @@ import json
 from contextlib import suppress
 from typing import Any, ClassVar, Self
 
+import httpx2
 from pydantic import BaseModel, TypeAdapter
 from roomkit.providers.ai import AIImagePart, ModelInfo, ProviderError
 from roomkit.providers.image import (
@@ -36,6 +37,7 @@ from roomkit.providers.image import ImageProvider as RoomKitImageProvider
 
 from .. import _native, _process
 from ..llm._failure import failing_as_roomkit
+from ..llm._transport import host_client, serving
 from ._config import Config, Veiled
 
 _RESULTS: TypeAdapter[list[ImageResult]] = TypeAdapter(list[ImageResult])
@@ -169,15 +171,20 @@ class _Generation:
             return self._ended(item["outcome"])
 
     def _cause_of(self, attempts: list[ImageAttempt]) -> Exception | None:
-        """What a failed generation is raised from: the callback's failure
-        where it failed the first attempt that failed, as RoomKit's
-        provider raises it."""
-        failing = [
-            attempt.index
-            for attempt in attempts
-            if attempt.status in ("failed", "unknown") or attempt.index in self._causes
-        ]
-        return self._causes.get(min(failing)) if failing else None
+        """Preserve callback exceptions or reconstruct the first failed vendor call."""
+        for attempt in sorted(attempts, key=lambda item: item.index):
+            if attempt.index in self._causes:
+                return self._causes[attempt.index]
+            if attempt.status in ("failed", "unknown"):
+                if not attempt.error:
+                    return None
+                return ProviderError(
+                    attempt.error,
+                    provider=self._label,
+                    status_code=attempt.status_code,
+                    retryable=False,
+                )
+        return None
 
     def _ended(self, outcome: dict[str, Any]) -> list[ImageResult]:
         if "images" in outcome:
@@ -273,6 +280,7 @@ class Provider[C: BaseModel](RoomKitImageProvider):
             ...
     """
 
+    _http: httpx2.AsyncClient | None = None
     _configured_by: ClassVar[type[Config]]
     """The provider's configuration, which names its vendor."""
 
@@ -280,8 +288,12 @@ class Provider[C: BaseModel](RoomKitImageProvider):
     """The provider's curated catalogue, as a JSON list, read once when the
     class is defined."""
 
-    def __init_subclass__(cls, *, config: type[Config] | None = None, **kwargs: Any) -> None:
+    def __init_subclass__(
+        cls, *, config: type[Config] | None = None, abstract: bool = False, **kwargs: Any
+    ) -> None:
         super().__init_subclass__(**kwargs)
+        if abstract:
+            return
         if config is None:
             if not hasattr(cls, "_configured_by"):
                 raise TypeError("an image provider's class names its configuration (config=...)")
@@ -294,6 +306,9 @@ class Provider[C: BaseModel](RoomKitImageProvider):
     def __init__(self, config: C) -> None:
         # From here on no frame holds the configuration as it shows itself.
         config = Veiled(config, type(self)._configured_by)
+        self._build(config, False)
+
+    def _build(self, config: Veiled, transport: bool) -> None:
         if not config.taken():
             raise TypeError(
                 "config must be the provider's own configuration, or RoomKit's of the same "
@@ -301,7 +316,7 @@ class Provider[C: BaseModel](RoomKitImageProvider):
             )
         _process.enter()
         with failing_as_roomkit():
-            native = config.native_image()
+            native = config.native_image(transport=transport)
         self._config = config.held()
         self._hold(native)
 
@@ -399,8 +414,17 @@ class Provider[C: BaseModel](RoomKitImageProvider):
         self, asked: dict[str, Any], callback: ImageProgressCallback | None
     ) -> list[ImageResult]:
         _process.start()
+        async with serving(None, self._label, self._http, parallel=True) as asks:
+            return await self._outcome(asked, callback, asks)
+
+    async def _outcome(
+        self,
+        asked: dict[str, Any],
+        callback: ImageProgressCallback | None,
+        asks: _native._TokenAsks | None,
+    ) -> list[ImageResult]:
         with failing_as_roomkit():
-            call = self._native.generation(json.dumps(asked))
+            call = self._native.generation(json.dumps(asked), asks)
         generation = _Generation(call, callback, self._label)
         try:
             return await generation.outcome()
@@ -418,3 +442,20 @@ class Provider[C: BaseModel](RoomKitImageProvider):
         _process.start()
         with suppress(RuntimeError):
             await self._native.close()
+
+
+class HttpImageProvider[C: BaseModel](Provider[C], abstract=True):
+    """Carry generation and edit requests through a trusted transport."""
+
+    def __init__(self, config: C, *, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+        config = Veiled(config, type(self)._configured_by)
+        if transport is not None and not isinstance(transport, httpx2.AsyncBaseTransport):
+            raise TypeError("transport must be an httpx2.AsyncBaseTransport")
+        self._build(config, transport is not None)
+        if transport is not None:
+            self._http = host_client(transport, self._config)
+
+    async def close(self) -> None:
+        if not _process.forked() and self._http is not None:
+            await self._http.aclose()
+        await super().close()

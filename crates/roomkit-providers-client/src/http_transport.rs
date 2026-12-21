@@ -21,6 +21,8 @@ pub trait HttpTransport: Send + Sync {
 pub enum HttpTransportError {
     /// The request was rejected before any data left the host.
     Refused,
+    /// Connection or pool setup failed before the request could leave.
+    NotSent,
     /// A host transport lost the connection without a native error.
     Unavailable,
     /// A network error, handled like one from the default client.

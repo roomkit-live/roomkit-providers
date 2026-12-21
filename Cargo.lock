@@ -7529,6 +7529,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-util",
+ "image",
  "jiff 0.2.46",
  "rcgen",
  "reqwest 0.13.5",

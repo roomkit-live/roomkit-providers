@@ -104,10 +104,24 @@ impl MetaImage {
     /// `https` URL, a key that can go in no header, or a client that could
     /// not be built.
     pub fn new(config: MetaImageConfig) -> Result<Self, ProviderError> {
-        Self::built(config).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
+        Self::built(config, None).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
     }
 
-    fn built(config: MetaImageConfig) -> Result<Self, Failure> {
+    /// Use a trusted host transport for every authenticated image request.
+    ///
+    /// # Errors
+    /// Returns the same configuration failures as [`Self::new`].
+    pub fn with_transport(
+        config: MetaImageConfig,
+        transport: Arc<dyn roomkit_providers_client::HttpTransport>,
+    ) -> Result<Self, ProviderError> {
+        Self::built(config, Some(transport)).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
+    }
+
+    fn built(
+        config: MetaImageConfig,
+        transport: Option<Arc<dyn roomkit_providers_client::HttpTransport>>,
+    ) -> Result<Self, Failure> {
         let generations = joined(&config.base_url, "/images/generations")?;
         let edits = joined(&config.base_url, "/images/edits")?;
         let headers = headers_of(&config, &generations)?;
@@ -118,7 +132,10 @@ impl MetaImage {
             refused: common::sdk_refusal,
             tried_again: tried_again!("roomkit::providers::meta"),
         };
-        let mut client = Client::new(settings)?;
+        let mut client = match transport {
+            Some(host) => Client::with_transport(settings, host)?,
+            None => Client::new(settings)?,
+        };
         client.read_up_to(ANSWER_LIMIT, ANSWER_LIMIT);
         let exit = client.exit(PROVIDER, [config.api_key.clone()], [], &generations);
         Ok(Self {

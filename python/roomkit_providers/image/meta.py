@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field, SecretStr, field_validator
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpImageProvider
 
 __all__ = ["MetaImage", "MetaImageConfig"]
 
@@ -76,7 +76,7 @@ else:
     _Accepted = MetaImageConfig
 
 
-class MetaImage(Provider[_Accepted], config=MetaImageConfig):
+class MetaImage(HttpImageProvider[_Accepted], config=MetaImageConfig):
     """Generate or edit images in one billable request.
 
     With ``muse-image-2.0``, use exact dimensions, up to ten references and

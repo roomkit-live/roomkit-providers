@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from pydantic import SecretStr
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpImageProvider
 
 __all__ = ["OpenRouterImage", "OpenRouterImageConfig"]
 
@@ -70,7 +70,7 @@ else:
     _Accepted = OpenRouterImageConfig
 
 
-class OpenRouterImage(Provider[_Accepted], config=OpenRouterImageConfig):
+class OpenRouterImage(HttpImageProvider[_Accepted], config=OpenRouterImageConfig):
     """OpenRouter's image models, as a RoomKit image provider: ``n`` images
     are ``n`` requests made at once, at most ten, the first failure stopping
     the others; reference images ride the same request.

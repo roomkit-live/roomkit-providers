@@ -333,11 +333,14 @@ class Veiled:
         RoomKit checked it."""
         if type(self._held) is self._own:
             return self._held
-        members = self._own.model_fields
-        return self._own.model_construct(
-            _fields_set=set(members),
-            **{name: getattr(self._held, name) for name in members},
-        )
+        # Older SDKs lack some optional fields introduced by a newer
+        # provider. Let the native configuration supply their defaults.
+        fields = {
+            name: getattr(self._held, name)
+            for name, field in self._own.model_fields.items()
+            if field.is_required() or hasattr(self._held, name)
+        }
+        return self._own.model_construct(_fields_set=set(fields), **fields)
 
     def token_source(self) -> Any:
         """The configuration's source of bearer tokens, or None where it
@@ -453,9 +456,9 @@ class Veiled:
             own_parser,
         )
 
-    def native_image(self) -> _native._ImageProvider:
+    def native_image(self, *, transport: bool = False) -> _native._ImageProvider:
         """The native image provider of the configuration, with the key it
         states."""
         own = self.own()
         key = getattr(own, type(own)._key, None)
-        return _native.image_provider(self._own._vendor, own.model_dump_json(), key)
+        return _native.image_provider(self._own._vendor, own.model_dump_json(), key, transport)

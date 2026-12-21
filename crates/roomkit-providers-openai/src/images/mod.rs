@@ -11,6 +11,7 @@
 //! it billed: the host decides, RFC §25.2).
 
 mod answer;
+mod azure;
 mod common;
 mod config;
 mod meta;
@@ -35,6 +36,7 @@ use roomkit_providers_client::{
 use serde_json::Value;
 
 use self::answer::{Event, PROVIDER, Previews};
+pub use self::azure::{AzureImage, AzureImageConfig};
 pub use self::config::OpenAiImageConfig;
 pub use self::meta::{MetaImage, MetaImageConfig};
 pub use self::openrouter::{OpenRouterImage, OpenRouterImageConfig};
@@ -69,6 +71,7 @@ static CATALOGUE: LazyLock<Vec<ImageCatalogEntry>> = LazyLock::new(|| {
 /// the provider absorbs it (RFC §25.4).
 #[derive(Clone)]
 pub struct OpenAiImage {
+    label: &'static str,
     config: Arc<OpenAiImageConfig>,
     generations: reqwest::Url,
     edits: reqwest::Url,
@@ -94,14 +97,41 @@ impl OpenAiImage {
     /// `https` URL, a key or a default header that can go in no header, or
     /// a client that could not be built.
     pub fn new(config: OpenAiImageConfig) -> Result<Self, ProviderError> {
-        Self::built(config).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
+        Self::built(config, None, None).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
     }
 
-    fn built(config: OpenAiImageConfig) -> Result<Self, Failure> {
-        let base_url = config.base_url.as_deref().unwrap_or(OPENAI_BASE_URL);
-        let generations = joined(base_url, "/images/generations")?;
-        let edits = joined(base_url, "/images/edits")?;
-        let headers = headers_of(&config, &generations)?;
+    /// Use a trusted host transport for every authenticated image request.
+    ///
+    /// # Errors
+    /// Returns the same configuration failures as [`Self::new`].
+    pub fn with_transport(
+        config: OpenAiImageConfig,
+        transport: Arc<dyn roomkit_providers_client::HttpTransport>,
+    ) -> Result<Self, ProviderError> {
+        Self::built(config, Some(transport), None)
+            .map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
+    }
+
+    fn built(
+        config: OpenAiImageConfig,
+        transport: Option<Arc<dyn roomkit_providers_client::HttpTransport>>,
+        azure_version: Option<&str>,
+    ) -> Result<Self, Failure> {
+        let (label, generations, edits) = if let Some(v) = azure_version {
+            (
+                azure::LABEL,
+                azure::endpoint(&config, v, "generations")?,
+                azure::endpoint(&config, v, "edits")?,
+            )
+        } else {
+            let base_url = config.base_url.as_deref().unwrap_or(OPENAI_BASE_URL);
+            (
+                PROVIDER,
+                joined(base_url, "/images/generations")?,
+                joined(base_url, "/images/edits")?,
+            )
+        };
+        let headers = headers_of(&config, &generations, azure_version.is_some())?;
         let settings = Settings {
             timeouts: Timeouts::new(config.timeout, config.connect_timeout)?,
             max_retries: 0,
@@ -109,14 +139,18 @@ impl OpenAiImage {
             refused: crate::failure::status,
             tried_again: tried_again!("roomkit::providers::openai"),
         };
-        let mut client = Client::new(settings)?;
+        let mut client = match transport {
+            Some(host) => Client::with_transport(settings, host)?,
+            None => Client::new(settings)?,
+        };
         // A generated image is megabytes of base64: up to ten of them in an
         // answer, one in an event of a stream.
         client.read_up_to(ANSWER_LIMIT, EVENT_LIMIT);
         let configured = config.default_headers.iter().flatten();
         let values = configured.map(|(_, value)| value.as_str());
-        let exit = client.exit(PROVIDER, [config.api_key.clone()], values, &generations);
+        let exit = client.exit(label, [config.api_key.clone()], values, &generations);
         Ok(Self {
+            label,
             config: Arc::new(config),
             generations,
             edits,
@@ -201,7 +235,7 @@ impl OpenAiImage {
         if checked.stream {
             attempt.results.clear();
         }
-        answer::read(&answer, expected, attempt).map_err(Failed::of)
+        answer::read(self.label, &answer, expected, attempt).map_err(Failed::of)
     }
 
     /// The stream of previews `call` answers, read to its end into
@@ -278,30 +312,34 @@ impl OpenAiImage {
             mask: options.mask.as_ref(),
             told: callback.is_some(),
         };
-        let checked = request::checked(&self.config, &asked, self.catalog_entry().as_ref())?;
+        let entry = (self.label == PROVIDER)
+            .then(|| self.catalog_entry())
+            .flatten();
+        let checked = request::checked(&self.config, &asked, entry.as_ref())?;
         let attempt = ImageAttempt {
             effective_options: checked.effective.clone(),
             ..ImageAttempt::default()
         };
         // The request is in flight once the attempt is told started: a
         // failure or a cancellation of that first telling sent nothing.
-        notify_image_progress(callback, &attempt, PROVIDER).await?;
+        notify_image_progress(callback, &attempt, self.label).await?;
         let mut in_flight = InFlight::new(attempt, callback);
         let attempted = self
             .attempted(&checked, options.n, &mut in_flight.attempt, callback)
             .await;
         let mut attempt = in_flight.settled();
-        if let Err(failed) = attempted {
+        if let Err(mut failed) = attempted {
+            self.label.clone_into(&mut failed.error.provider);
             attempt.status = failed.status;
             attempt.error = Some(failed.error.message.clone());
             attempt.status_code = failed.error.status_code;
-            notify_image_progress(callback, &attempt, PROVIDER).await?;
+            notify_image_progress(callback, &attempt, self.label).await?;
             let message = failed.error.message.clone();
-            let generation = ImageGenerationError::new(message, PROVIDER, vec![attempt]);
+            let generation = ImageGenerationError::new(message, self.label, vec![attempt]);
             return Err(generation.with_source(failed.error).into());
         }
         attempt.status = ImageAttemptStatus::Succeeded;
-        notify_image_progress(callback, &attempt, PROVIDER).await?;
+        notify_image_progress(callback, &attempt, self.label).await?;
         Ok(attempt.results)
     }
 }
@@ -382,10 +420,19 @@ impl Failed {
 /// The headers every request carries: the key as a bearer, unless the base
 /// URL holds user information, then the configuration's, which replace the
 /// provider's of the same name.
-fn headers_of(config: &OpenAiImageConfig, url: &reqwest::Url) -> Result<HeaderMap, Failure> {
+fn headers_of(
+    config: &OpenAiImageConfig,
+    url: &reqwest::Url,
+    azure: bool,
+) -> Result<HeaderMap, Failure> {
     let mut headers = HeaderMap::new();
     headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
-    if !config.api_key.is_empty() && !has_user_information(url) {
+    if azure {
+        let mut key = HeaderValue::from_str(&config.api_key)
+            .map_err(|_| Failure::unbuilt("its key cannot go in a header"))?;
+        key.set_sensitive(true);
+        headers.insert("api-key", key);
+    } else if !config.api_key.is_empty() && !has_user_information(url) {
         let bearer = HeaderValue::from_str(&format!("Bearer {}", config.api_key));
         let mut bearer = bearer.map_err(|_| Failure::unbuilt("its key cannot go in a header"))?;
         bearer.set_sensitive(true);

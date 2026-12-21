@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from pydantic import SecretStr
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpImageProvider
 
 __all__ = ["GeminiImage", "GeminiImageConfig"]
 
@@ -56,7 +56,7 @@ else:
     _Accepted = GeminiImageConfig
 
 
-class GeminiImage(Provider[_Accepted], config=GeminiImageConfig):
+class GeminiImage(HttpImageProvider[_Accepted], config=GeminiImageConfig):
     """Gemini's image models, as a RoomKit image provider: one interaction
     per image, ``n`` made at once and each settled alone, a size asked as
     Gemini's ratio and tier, an interaction cut at the decode limit

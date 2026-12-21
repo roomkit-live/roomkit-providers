@@ -52,6 +52,7 @@ mod replay;
 mod request;
 mod stream;
 mod vertex;
+mod vision;
 
 pub use config::GeminiConfig;
 pub use decisions::{GeminiClassifier, GeminiClassifierOptions, GeminiDecisionClient};
@@ -65,3 +66,5 @@ pub use vertex::{GeminiVertex, GeminiVertexConfig};
 
 #[cfg(test)]
 mod oauth_tests;
+
+pub use vision::{GeminiVision, GeminiVisionConfig};

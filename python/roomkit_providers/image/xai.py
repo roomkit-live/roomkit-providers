@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from pydantic import SecretStr
 
 from ._config import Config
-from ._provider import Provider
+from ._provider import HttpImageProvider
 
 __all__ = ["XAIImage", "XAIImageConfig"]
 
@@ -56,7 +56,7 @@ else:
     _Accepted = XAIImageConfig
 
 
-class XAIImage(Provider[_Accepted], config=XAIImageConfig):
+class XAIImage(HttpImageProvider[_Accepted], config=XAIImageConfig):
     """xAI's Grok Imagine models, as a RoomKit image provider: one request
     draws the ``n`` images asked; a size is sent as an aspect ratio and a
     resolution tier, refused when xAI offers neither; reference images make

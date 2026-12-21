@@ -93,10 +93,24 @@ impl GeminiImage {
     /// A failure before any request: a key that can go in no header, a
     /// timeout the clock cannot count, or a client that could not be built.
     pub fn new(config: GeminiImageConfig) -> Result<Self, ProviderError> {
-        Self::built(config).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
+        Self::built(config, None).map_err(|failure| Exit::unbuilt(PROVIDER, &failure))
     }
 
-    fn built(config: GeminiImageConfig) -> Result<Self, Failure> {
+    /// Send every image request through a trusted application transport.
+    ///
+    /// # Errors
+    /// The same configuration errors as [`Self::new`].
+    pub fn with_transport(
+        config: GeminiImageConfig,
+        host: Arc<dyn roomkit_providers_client::HttpTransport>,
+    ) -> Result<Self, ProviderError> {
+        Self::built(config, Some(host)).map_err(|f| Exit::unbuilt(PROVIDER, &f))
+    }
+
+    fn built(
+        config: GeminiImageConfig,
+        host: Option<Arc<dyn roomkit_providers_client::HttpTransport>>,
+    ) -> Result<Self, Failure> {
         let interactions = joined(DEVELOPER_API, "/interactions")?;
         let mut headers = HeaderMap::new();
         headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
@@ -112,7 +126,10 @@ impl GeminiImage {
             refused: crate::failure::status,
             tried_again: tried_again!("roomkit::providers::gemini"),
         };
-        let mut client = Client::new(settings)?;
+        let mut client = match host {
+            Some(transport) => Client::with_transport(settings, transport)?,
+            None => Client::new(settings)?,
+        };
         client.read_up_to(ANSWER_LIMIT, ANSWER_LIMIT);
         let exit = client.exit(PROVIDER, [config.api_key.clone()], [], &interactions);
         Ok(Self {

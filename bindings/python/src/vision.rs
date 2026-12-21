@@ -37,7 +37,11 @@ impl VisionEntry {
 }
 
 pub(super) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
-    let names: Vec<_> = VISION_VENDORS.iter().map(|entry| entry.name).collect();
+    let names: Vec<_> = VISION_VENDORS
+        .iter()
+        .map(|entry| entry.name)
+        .chain(crate::vendors::REMOTE_VISION.iter().map(|entry| entry.name))
+        .collect();
     module.add("_vision_vendors", names)?;
     module.add_class::<Provider>()
 }

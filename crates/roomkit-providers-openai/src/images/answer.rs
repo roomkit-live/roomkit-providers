@@ -146,6 +146,7 @@ fn answered_type(answer: &Value, attempt: &ImageAttempt) -> String {
 /// An image the answer sends no bytes of, or a count other than the one
 /// asked, in the provider's own words: the images read stay in the attempt.
 pub(crate) fn read(
+    provider: &str,
     answer: &Value,
     expected: u32,
     attempt: &mut ImageAttempt,
@@ -170,7 +171,7 @@ pub(crate) fn read(
     for (at, image) in images.iter().enumerate() {
         let Some(payload) = text_of(image, "b64_json") else {
             unsent.push(format!(
-                "{PROVIDER} returned image {at} without inline bytes"
+                "{provider} returned image {at} without inline bytes"
             ));
             continue;
         };
@@ -186,7 +187,7 @@ pub(crate) fn read(
     }
     if images.len() != usize::try_from(expected).unwrap_or(usize::MAX) {
         let count = images.len();
-        let said = format!("{PROVIDER} returned {count} images for a request of {expected}");
+        let said = format!("{provider} returned {count} images for a request of {expected}");
         return Err(own_failure(said));
     }
     Ok(())

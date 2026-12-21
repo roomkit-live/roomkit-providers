@@ -344,7 +344,7 @@ impl Asked<'_> {
 }
 
 /// The `response_format` that constrains an answer to `schema`, strictly.
-fn json_schema_format(schema: &Map<String, Value>) -> Value {
+pub(crate) fn json_schema_format(schema: &Map<String, Value>) -> Value {
     json!({
         "type": "json_schema",
         "json_schema": {"name": "response", "schema": schema, "strict": true},

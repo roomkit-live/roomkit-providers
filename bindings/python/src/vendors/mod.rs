@@ -32,6 +32,7 @@ use super::vision::VisionEntry;
 mod anthropic;
 mod apple_vision;
 mod azure;
+mod azure_image;
 mod bedrock;
 mod bedrock_realtime;
 mod bot_discord;
@@ -47,6 +48,7 @@ mod gemini;
 mod gemini_classifiers;
 mod gemini_image;
 mod gemini_realtime;
+mod gemini_vision;
 mod inworld_stt;
 mod jev_classifiers;
 mod kimi;
@@ -67,6 +69,7 @@ mod ollama;
 mod openai;
 mod openai_classifiers;
 mod openai_image;
+mod openai_vision;
 mod openrouter;
 mod openrouter_image;
 mod parakeet_stt;
@@ -128,6 +131,7 @@ pub(crate) static VENDORS: &[Entries] = &[
 
 /// The entries of every image vendor (RFC §25).
 pub(crate) static IMAGE_VENDORS: &[ImageEntries] = &[
+    ImageEntries::of::<azure_image::AzureImage>(),
     ImageEntries::of::<openai_image::OpenAiImage>(),
     ImageEntries::of::<gemini_image::GeminiImage>(),
     ImageEntries::of::<openrouter_image::OpenRouterImage>(),
@@ -218,3 +222,8 @@ pub(crate) static REALTIME_VENDORS: &[RealtimeEntry] = &[
 /// Local vision providers available to the Python video pipeline.
 pub(crate) static VISION_VENDORS: &[VisionEntry] =
     &[VisionEntry::of::<apple_vision::AppleVision>()];
+
+pub(crate) static REMOTE_VISION: &[crate::remote_vision::Entry] = &[
+    crate::remote_vision::Entry::of::<openai_vision::OpenAiVision>(),
+    crate::remote_vision::Entry::of::<gemini_vision::GeminiVision>(),
+];

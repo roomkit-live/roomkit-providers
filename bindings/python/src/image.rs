@@ -348,14 +348,20 @@ impl Drop for PythonImageCall {
 }
 
 impl PythonImageCall {
-    fn of(provider: HeldImages, label: &str, request_json: &str) -> Result<Self, Failure> {
+    fn of(
+        provider: HeldImages,
+        label: &str,
+        request_json: &str,
+        asks: Option<Arc<crate::tokens::Asks>>,
+    ) -> Result<Self, Failure> {
         let asked: Asked = serde_json::from_str(request_json)
             .map_err(|error| Failure::refused(&error.to_string(), label))?;
         // The items a generation is ahead of Python by: past them, it waits
         // for Python to take some.
         let (sender, receiver) = mpsc::channel(64);
         let closed = CancellationToken::new();
-        let work = generated(provider, asked, sender, label.to_owned());
+        let work =
+            crate::tokens::asking(asks, generated(provider, asked, sender, label.to_owned()));
         let stopping = closed.clone();
         let unbegun: Held<'static, ()> = Box::pin(async move {
             // Closed, the generation is dropped: its attempts in flight are
@@ -556,11 +562,18 @@ impl PythonImageProvider {
 
     /// The call of one generation, which `request_json` asks: nothing is
     /// sent before its first `next()`.
-    fn generation(&self, py: Python<'_>, request_json: &str) -> PyResult<PythonImageCall> {
+    #[pyo3(signature=(request_json, asks=None))]
+    fn generation(
+        &self,
+        py: Python<'_>,
+        request_json: &str,
+        asks: Option<Bound<'_, crate::tokens::PythonTokenAsks>>,
+    ) -> PyResult<PythonImageCall> {
         guarded(py, &self.said.label, || {
             fork::ensure_unforked()?;
             let provider = Arc::clone(self.held()?);
-            PythonImageCall::of(provider, &self.said.label, request_json)
+            let asks = asks.map(|asks| asks.get().held()).transpose()?;
+            PythonImageCall::of(provider, &self.said.label, request_json, asks)
                 .map_err(|failure| failure.raised(py))
         })
     }

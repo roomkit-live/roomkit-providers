@@ -124,7 +124,7 @@ pub struct OpenAi {
     /// Where every failure leaves, cleaned of the configuration's secrets:
     /// the failure of a generation with its request, whose own key it is
     /// then cleaned of too.
-    exit: Arc<Exit>,
+    pub(crate) exit: Arc<Exit>,
 }
 
 impl OpenAi {

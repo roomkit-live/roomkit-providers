@@ -39,6 +39,7 @@ mod provider;
 mod rcs;
 mod rcs_vendor;
 mod realtime;
+mod remote_vision;
 mod runtime;
 mod sms;
 mod sms_vendor;
@@ -87,6 +88,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(elevenlabs::elevenlabs, module)?)?;
     module.add_class::<fish_atd::Detector>()?;
     vision::register(module)?;
+    remote_vision::register(module)?;
     module.add_class::<realtime::Provider>()?;
     module.add_class::<realtime::Session>()?;
     module.add_class::<tts::Synthesizer>()?;

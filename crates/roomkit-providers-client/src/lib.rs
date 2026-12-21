@@ -72,6 +72,8 @@ pub mod stream;
 #[cfg(test)]
 mod testing;
 pub mod video;
+#[cfg(feature = "vision")]
+pub mod vision;
 
 pub use self::client::{Client, Settings, Timeouts};
 #[cfg(feature = "replay")]
