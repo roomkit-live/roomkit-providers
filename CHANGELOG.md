@@ -4,6 +4,9 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- Use the native SQLite conversation store from Python with
+  `roomkit_providers.store.SQLiteStore` and an SDK providing
+  `roomkit.store.written`. SQLite thread summaries now retain microseconds.
 - The Python package has a wheel for Linux arm64 (glibc 2.34 or later). It runs
   on any 64-bit Armv8 CPU, a Raspberry Pi 4 included, and needs no compiler.
 - Rust SQLite and PostgreSQL stores now share voice delivery reservations

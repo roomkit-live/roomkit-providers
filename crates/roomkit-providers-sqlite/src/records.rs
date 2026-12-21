@@ -9,6 +9,8 @@
 //! structure of its own. The record's maps (`metadata`, `raw_payload`, ...)
 //! are written as the record holds them: a key it removed stays removed.
 
+use std::time::Duration;
+
 use roomkit::model::{ChannelType, EventContent, Identity, Timestamp};
 use roomkit_core::json;
 use serde::Serialize;
@@ -188,14 +190,22 @@ pub(crate) fn seconds(instant: Timestamp) -> f64 {
 }
 
 /// The instant `seconds` after the Unix epoch, a `created_ts` column read
-/// back, at the model's millisecond precision.
+/// back, at the same microsecond precision as Python.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "a created_ts holds an instant the model wrote, well inside i64 milliseconds"
+    reason = "a created_ts holds an instant the model wrote, well inside i64 microseconds"
 )]
 pub(crate) fn instant(seconds: f64) -> Result<Timestamp, Failure> {
-    let millis = (seconds * 1000.0).round() as i64;
-    Timestamp::from_unix_millis(millis).map_err(|_| Failure::OutOfRange("an instant"))
+    if !seconds.is_finite() {
+        return Err(Failure::OutOfRange("an instant"));
+    }
+    let micros = (seconds * 1_000_000.0).round() as i64;
+    let base = Timestamp::from_unix_millis(micros.div_euclid(1000))
+        .map_err(|_| Failure::OutOfRange("an instant"))?;
+    base.checked_add(Duration::from_micros(
+        micros.rem_euclid(1000).unsigned_abs(),
+    ))
+    .ok_or(Failure::OutOfRange("an instant"))
 }
 
 /// An index, a cursor or a bound of `what` ("an event's index", "a room") as
@@ -211,6 +221,15 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn thread_times_keep_microseconds_on_either_side_of_the_epoch() {
+        for at in ["2026-01-01T12:00:00.048439Z", "1969-12-31T23:59:59.999999Z"] {
+            let time: Timestamp = at.parse().unwrap();
+            assert_eq!(instant(seconds(time)).unwrap(), time);
+        }
+        assert!(instant(f64::NAN).is_err());
+    }
 
     fn rewritten(record: &Value, kind: Kind, stored: &Value) -> Value {
         let written = written(record, kind, Some(&stored.to_string())).unwrap();

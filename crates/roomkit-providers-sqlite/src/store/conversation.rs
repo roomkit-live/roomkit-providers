@@ -464,6 +464,7 @@ impl ConversationStore for SqliteStore {
                 // (HITL 4ee4d298). Logged here, on the caller's task.
                 tracing::warn!(
                     target: "roomkit.store.sqlite",
+                    unreadable_identity = id.as_str(),
                     "Identity {id} has a record the model cannot read"
                 );
                 None

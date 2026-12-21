@@ -43,6 +43,7 @@ mod remote_vision;
 mod runtime;
 mod sms;
 mod sms_vendor;
+mod store;
 mod stream;
 mod stt;
 mod teams;
@@ -78,6 +79,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("_engines", vendors::ENGINES.to_vec())?;
     module.add_class::<provider::PythonProvider>()?;
     module.add_class::<model_library::Download>()?;
+    module.add_class::<store::PythonSqlite>()?;
     module.add_class::<stream::PythonStream>()?;
     tokens::install(module)?;
     transport::install(module)?;

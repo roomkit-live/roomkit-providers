@@ -364,6 +364,37 @@ to switch a RoomKit agent to it, what the provider holds, how a call is
 cancelled and how it fails, and where it differs from RoomKit's own
 provider.
 
+## SQLite conversation storage
+
+The Python adapter runs the Rust SQLite store in process. It requires a
+RoomKit SDK that exports `roomkit.store.written`. Other providers still work
+with the package's minimum SDK version.
+
+```python
+import asyncio
+
+from roomkit.models import Room
+from roomkit_providers.store import SQLiteStore
+
+
+async def main() -> None:
+    store = SQLiteStore(":memory:")
+    try:
+        await store.create_room(Room(id="demo"))
+        print(await store.get_room("demo"))
+    finally:
+        await store.close()
+
+
+asyncio.run(main())
+```
+
+Pass a file path to persist conversations across restarts. Close the previous
+store before opening the file with another SQLite driver. The native store
+opens schema 14 and upgrades versions 12 and 13 on first use. Back up older
+files and migrate them with the SDK's Python store before switching drivers.
+Unsupported versions raise `SQLiteSchemaError`.
+
 ## Decision classifiers
 
 A classifier answers a batch of named questions about the same state. Use
