@@ -107,6 +107,7 @@ pub use provider::OpenAi;
 #[doc(hidden)]
 pub use provider::ReplayWaits;
 pub use qwen::{Qwen, QwenConfig};
+pub use responses::set_strict_tools;
 pub use roomkit_providers_client::{
     HttpTransport, HttpTransportError, HttpTransportFuture, TokenError, TokenFuture, TokenSource,
 };

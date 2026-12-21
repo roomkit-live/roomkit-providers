@@ -49,6 +49,15 @@ pub(crate) fn input(messages: &[AiMessage]) -> Result<Vec<Value>, Failure> {
     Ok(input)
 }
 
+const STRICT_TOOLS: &str = "openai.responses.strict_tools";
+
+/// Require the Responses API to enforce function parameter schemas for this
+/// request. The caller supplies strict-compatible schemas for all functions.
+/// Other APIs ignore this option. The default remains non-strict.
+pub fn set_strict_tools(request: &mut AiContext, strict: bool) {
+    request.metadata.insert(STRICT_TOOLS.into(), strict.into());
+}
+
 /// Build the Responses body of `request` using its rendered `input`, its
 /// answer constrained to `schema` when the request carries one.
 pub(crate) fn request(
@@ -57,13 +66,18 @@ pub(crate) fn request(
     mut input: Vec<Value>,
     schema: Option<&Map<String, Value>>,
 ) -> Result<Map<String, Value>, Failure> {
+    let strict = request
+        .metadata
+        .get(STRICT_TOOLS)
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let tools: Vec<_> = request
         .tools
         .iter()
         .map(|tool| {
             json!({
                 "type": "function", "name": tool.name, "description": tool.description,
-                "parameters": tool.parameters, "strict": false,
+                "parameters": tool.parameters, "strict": strict,
             })
         })
         .collect();
@@ -91,6 +105,9 @@ pub(crate) fn request(
     let mut body = Map::new();
     body.insert("model".into(), config.model.as_str().into());
     body.insert("input".into(), input.into());
+    if let Some(limit) = request.max_tokens.filter(|n| *n > 0) {
+        body.insert("max_output_tokens".into(), limit.into());
+    }
     body.insert("stream".into(), true.into());
     body.insert("store".into(), false.into());
     body.insert("include".into(), json!(["reasoning.encrypted_content"]));
@@ -337,4 +354,30 @@ pub(super) fn validate_namespace(value: &Value, expected: Option<&str>) -> Resul
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod request_tests {
+    use super::{OpenAiConfig, request, set_strict_tools};
+    use roomkit_ai::{AiContext, AiTool};
+    #[test]
+    fn strict_functions_and_token_bound_are_per_request() {
+        let config = OpenAiConfig::new("test", "model");
+        let mut context = AiContext {
+            tools: vec![AiTool::new("observe", "Observe").unwrap()],
+            ..Default::default()
+        };
+        let render = |ctx: &AiContext| request(&config, ctx, vec![], None).unwrap();
+        let original = render(&context);
+        assert_eq!(original["tools"][0]["strict"], false);
+        assert!(!original.contains_key("max_output_tokens"));
+        set_strict_tools(&mut context, true);
+        context.max_tokens = Some(384);
+        let body = render(&context);
+        assert_eq!(body["tools"][0]["strict"], true);
+        assert_eq!(body["max_output_tokens"], 384);
+        assert!(!body.contains_key("metadata"));
+        set_strict_tools(&mut context, false);
+        assert_eq!(render(&context)["tools"][0]["strict"], false);
+    }
 }

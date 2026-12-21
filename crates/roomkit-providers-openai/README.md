@@ -217,6 +217,12 @@ fn provider() -> Result<OpenAi, roomkit_ai::ProviderError> {
   answer.
 - **The reasoning effort** goes as `reasoning.effort`, as it is stated.
 
+For a single Responses request, call `set_strict_tools(&mut context, true)`
+to enforce each function's parameter schema. Supply strict-compatible schemas
+for all functions. The default remains non-strict. A positive
+`AiContext.max_tokens` sets `max_output_tokens` on that request. Leaving the
+limit unset omits the field.
+
 RoomKit's Python implementation has its own Responses API
 (`OpenAIConfig.api`); the wire cases do not cover either. The Python package
 of this repository runs this one, `api` and `tool_namespace` read from the

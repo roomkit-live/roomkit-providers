@@ -4,6 +4,10 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- OpenAI Responses accepts strict function schemas per request through
+  `set_strict_tools` and honors positive output token limits.
+- The local MLX Audio worker drops the OpenAI and TypeSafe API keys from its environment.
+
 ## 0.4.0 — 2026-12-20
 
 - OpenAI and eleven compatible chat clients accept an optional HTTP

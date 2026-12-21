@@ -27,6 +27,8 @@ const PROTOCOL: MlxAudioError = MlxAudioError::Worker("invalid response");
 impl Worker {
     pub(super) async fn start(config: &Config) -> Result<Self, MlxAudioError> {
         let mut child = Command::new(&config.python)
+            .env_remove("OPENAI_API_KEY")
+            .env_remove("TYPESAFE_API_KEY")
             .args(["-I", "-u", "-c", include_str!("worker.py")])
             .arg(&config.model)
             .arg(&config.options.transcript_mode)

@@ -10,6 +10,7 @@ mod items;
 mod replay;
 mod transcript;
 mod wire;
+pub use wire::set_strict_tools;
 
 use roomkit_ai::{AiContext, AiResponse, ProviderError, ProviderStream, StreamEvent};
 use roomkit_providers_client::items::{Yielder, next};
