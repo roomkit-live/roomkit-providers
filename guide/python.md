@@ -14,9 +14,10 @@ conversations and local turn detection.
 ## Installation
 
 Install the [Python package](https://pypi.org/project/roomkit-providers/) with pip.
-The wheels target Linux x86_64 with glibc 2.34 or later and macOS 26 or later
-on Apple Silicon. Installation includes RoomKit, NumPy for audio levels and
-the WhatsApp QR code encoder.
+The wheels target Linux x86_64 and arm64 with glibc 2.34 or later, and macOS
+26 or later on Apple Silicon. The Linux arm64 wheel runs on any 64-bit Armv8
+CPU, a Raspberry Pi 4 included. Installation includes RoomKit, NumPy for audio
+levels and the WhatsApp QR code encoder.
 
 ```sh
 python -m pip install roomkit-providers==0.4.0

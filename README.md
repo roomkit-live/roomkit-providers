@@ -299,7 +299,7 @@ In this order:
    whole or as a stream and lists its endpoint's models, replaying the cases
    captured on RoomKit's Python provider;
 2. a Python package holding the same implementation behind a native
-   extension, `roomkit-providers`, for Linux x86_64 and macOS arm64.
+   extension, `roomkit-providers`, for Linux x86_64 and arm64, and macOS arm64.
    A provider is a RoomKit `AIProvider`, and what translates between RoomKit
    and the contract is written once for every provider ([Python](#python));
 3. a provider for Anthropic's Messages API,

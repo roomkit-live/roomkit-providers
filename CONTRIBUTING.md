@@ -446,8 +446,9 @@ its own: what a provider sends and reads stays in the provider crates.
   children forked under load that hang. None is a test or a gate.
 
 CI runs `make python-check` on CPython 3.12 and 3.14, and the binding's
-MSRV check; the `Python distributions` workflow builds the Linux x86_64
-wheel and the source distribution on demand and checks both. Each installs
+MSRV check; the `Python distributions` workflow builds the Linux x86_64 and
+arm64 wheels and the source distribution on demand and checks each on its own
+architecture. Each installs
 RoomKit 0.123.0 and runs the WhatsApp tests alongside the other providers.
 Neither workflow publishes packages.
 

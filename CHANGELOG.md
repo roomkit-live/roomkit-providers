@@ -4,6 +4,8 @@ User-visible changes in the Python package and Rust workspace.
 
 ## Unreleased
 
+- The Python package has a wheel for Linux arm64 (glibc 2.34 or later). It runs
+  on any 64-bit Armv8 CPU, a Raspberry Pi 4 included, and needs no compiler.
 - Rust SQLite and PostgreSQL stores now share voice delivery reservations
   with Python. Concurrent attempts for the same key have one owner. A retry
   requires matching content and an explicit retryable failure before submission.
